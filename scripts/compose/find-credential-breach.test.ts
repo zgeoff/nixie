@@ -1,100 +1,65 @@
 import { expect, test } from 'bun:test';
 import { findCredentialBreach } from './find-credential-breach.ts';
 
-test('it finds no breach when only the backup service holds the backup variables and mounts only staging', () => {
-  expect(
-    findCredentialBreach({
+function setupTest() {
+  const volumes = [
+    { source: 'data', target: '/backup', volume: { subpath: 'backup' } },
+    { source: 'data', target: '/files', read_only: true, volume: { subpath: 'files' } },
+  ];
+
+  return {
+    volumes,
+    build: (nixieEnv: Readonly<Record<string, string>>, mounts: readonly unknown[]) => ({
       services: {
-        nixie: { environment: { NIXIE_ORIGIN: 'http://127.0.0.1:8080' } },
-        'nixie-backup': {
-          environment: { NIXIE_BACKUP_DATA_PASSWORD: 'data-pass' },
-          volumes: [{ source: 'data', target: '/backup', volume: { subpath: 'backup' } }],
+        nixie: { environment: { NIXIE_BACKUP_DIR: '/data/backup', ...nixieEnv } },
+        backup: {
+          environment: { NIXIE_BACKUP_DATA_PASSWORD: 'data-word', AWS_SECRET_ACCESS_KEY: 'spade' },
+          volumes: mounts,
         },
       },
     }),
-  ).toBeNull();
+  };
+}
+
+test('it finds no breach when each service holds only its own', () => {
+  const ctx = setupTest();
+
+  expect(findCredentialBreach(ctx.build({}, ctx.volumes))).toBeNull();
 });
 
-test('it finds a backup variable in the nixie service', () => {
-  expect(
-    findCredentialBreach({
-      services: {
-        nixie: { environment: { NIXIE_BACKUP_KEY_PASSWORD: 'key-pass' } },
-        'nixie-backup': {
-          volumes: [{ source: 'data', target: '/backup', volume: { subpath: 'backup' } }],
-        },
-      },
-    }),
-  ).toBe('the nixie service holds a backup variable');
+test.each(['NIXIE_BACKUP_DATA_PASSWORD', 'AWS_SECRET_ACCESS_KEY'])(
+  'it finds %s of the backup job in the nixie service',
+  (name) => {
+    const ctx = setupTest();
+
+    expect(findCredentialBreach(ctx.build({ [name]: 'spade' }, ctx.volumes))).toBe(
+      `the nixie service holds ${name} of the backup job`,
+    );
+  },
+);
+
+test.each([
+  ['the secrets beside its own', { source: 'secrets', target: '/run/secrets', volume: {} }],
+  ['the whole data volume too', { source: 'data', target: '/data', volume: {} }],
+])('it finds a backup service that mounts %s', (_name, mount) => {
+  const ctx = setupTest();
+
+  expect(findCredentialBreach(ctx.build({}, [...ctx.volumes, mount]))).toStartWith(
+    'the backup service mounts ',
+  );
 });
 
-test('it finds the secrets volume mounted in the backup service', () => {
-  expect(
-    findCredentialBreach({
-      services: {
-        nixie: { environment: {} },
-        'nixie-backup': {
-          volumes: [
-            { source: 'data', target: '/backup', volume: { subpath: 'backup' } },
-            { source: 'secrets', target: '/secrets' },
-          ],
-        },
-      },
-    }),
-  ).toBe('the nixie-backup service mounts the secrets volume');
-});
+test('it finds a backup service that can write to the files', () => {
+  const ctx = setupTest();
+  const volumes = ctx.volumes.map((mount) => ({ ...mount, read_only: false }));
 
-test('it finds the whole data volume mounted in the backup service', () => {
-  expect(
-    findCredentialBreach({
-      services: {
-        nixie: { environment: {} },
-        'nixie-backup': { volumes: [{ source: 'data', target: '/backup' }] },
-      },
-    }),
-  ).toBe('the nixie-backup service mounts more than the staging subpath of data');
-});
-
-test('it finds a second mount beside staging in the backup service', () => {
-  expect(
-    findCredentialBreach({
-      services: {
-        nixie: { environment: {} },
-        'nixie-backup': {
-          volumes: [
-            { source: 'data', target: '/backup', volume: { subpath: 'backup' } },
-            { source: 'cache', target: '/cache' },
-          ],
-        },
-      },
-    }),
-  ).toBe('the nixie-backup service mounts more than the staging subpath of data');
+  expect(findCredentialBreach(ctx.build({}, volumes))).toStartWith('the backup service mounts ');
 });
 
 test('it finds a backup service with no mount', () => {
-  expect(
-    findCredentialBreach({ services: { nixie: { environment: {} }, 'nixie-backup': {} } }),
-  ).toBe('the nixie-backup service mounts more than the staging subpath of data');
-});
+  const ctx = setupTest();
 
-test('it finds no breach in the reference recipe, which runs the backup job on its own', async () => {
-  const text = await Bun.file('deploy/compose/compose.yaml').text();
-
-  const recipe: unknown = Bun.YAML.parse(text);
-
-  expect(findCredentialBreach(recipe)).toBeNull();
-});
-
-test('it finds the reference recipe pinning the backup image by tag and digest', async () => {
-  const text = await Bun.file('deploy/compose/compose.yaml').text();
-
-  expect(text).toMatch(/image: ghcr\.io\/zgeoff\/nixie-backup:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}/u);
-});
-
-test('it finds the reference configuration leaving backups on', async () => {
-  const text = await Bun.file('deploy/compose/config.yaml').text();
-
-  const config: unknown = Bun.YAML.parse(text);
-
-  expect(config).not.toHaveProperty('backup.enabled', false);
+  expect(findCredentialBreach(ctx.build({}, []))).toBe(
+    'the backup service mounts nothing, not data/backup writes, data/files reads',
+  );
 });

@@ -1,0 +1,25 @@
+import type { JsonObject } from '@heynixie/kernel';
+import type { ToolSpec, ToolUse } from '../../types.ts';
+import type { ToolUseRef } from '../state/types.ts';
+import { collectSeenResults } from './collect-seen-results.ts';
+import { getUseKey } from './get-use-key.ts';
+import type { StepRun } from './types.ts';
+
+// What the model asked for, and the tools it had when it asked.
+export interface ReadToolUse {
+  readonly input: JsonObject;
+  readonly loaded: readonly ToolSpec[] | null;
+}
+
+export function buildToolUse(run: StepRun, ref: ToolUseRef, read: ReadToolUse): ToolUse {
+  return {
+    threadID: run.thread.threadID,
+    toolUseID: getUseKey(run.records, ref.id),
+    name: ref.name,
+    input: read.input,
+    loaded: read.loaded,
+    ...collectSeenResults(run.records),
+    zone: run.runtime.timeZone,
+    signal: run.ctx.signal,
+  };
+}

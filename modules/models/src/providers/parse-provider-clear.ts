@@ -1,0 +1,55 @@
+import { parseStored } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
+import { z } from 'zod';
+import { PROVIDER_KINDS } from '../constants.ts';
+
+const connected = z.object({
+  provider: z.string(),
+  by: z.enum(['you', 'deployment']),
+  actionID: z.string().nullable(),
+
+  // The first characters of the credential's keyed digest, for the user to tell two keys apart.
+  fingerprint: z.string(),
+  lastDay: z.string().exactOptional(),
+
+  // Where the deployment's key goes. It belongs to the server at this address and to no other.
+  origin: z.string().exactOptional(),
+});
+
+const refused = z.object({ provider: z.string(), atMs: z.int() });
+const disconnected = z.object({ provider: z.string() });
+const taken = z.object({ provider: z.string(), digest: z.string() });
+
+export type ProviderClear =
+  | { readonly kind: typeof PROVIDER_KINDS.connected; readonly clear: z.infer<typeof connected> }
+  | { readonly kind: typeof PROVIDER_KINDS.keyRefused; readonly clear: z.infer<typeof refused> }
+  | {
+      readonly kind: typeof PROVIDER_KINDS.disconnected;
+      readonly clear: z.infer<typeof disconnected>;
+    }
+  | { readonly kind: typeof PROVIDER_KINDS.keyTaken; readonly clear: z.infer<typeof taken> };
+
+// The one reader of what the events of a provider keep in the clear.
+export function parseProviderClear(kind: string, clear: unknown): ProviderClear {
+  return match(kind)
+    .returnType<ProviderClear>()
+    .with(PROVIDER_KINDS.connected, (named) => ({
+      kind: named,
+      clear: parseStored(named, connected, clear),
+    }))
+    .with(PROVIDER_KINDS.keyRefused, (named) => ({
+      kind: named,
+      clear: parseStored(named, refused, clear),
+    }))
+    .with(PROVIDER_KINDS.disconnected, (named) => ({
+      kind: named,
+      clear: parseStored(named, disconnected, clear),
+    }))
+    .with(PROVIDER_KINDS.keyTaken, (named) => ({
+      kind: named,
+      clear: parseStored(named, taken, clear),
+    }))
+    .otherwise(() => {
+      throw new Error(`${kind} is not an event kind of a model provider`);
+    });
+}

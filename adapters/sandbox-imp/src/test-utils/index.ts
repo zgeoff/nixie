@@ -1,2 +1,1 @@
-export { startFakeImp } from './start-fake-imp';
-export { startSharedImpd } from './start-impd';
+export { startHostImpd } from './start-host-impd.ts';

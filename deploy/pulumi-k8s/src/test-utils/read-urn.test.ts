@@ -1,8 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { core } from '@pulumi/kubernetes';
 import { runtime } from '@pulumi/pulumi';
-import { buildStubResourceMocks } from './build-stub-resource-mocks';
-import { readURN } from './read-urn';
+import { buildStubResourceMocks } from './build-stub-resource-mocks.ts';
+import { readURN } from './read-urn.ts';
 
 test("it reads a resource's URN once the resource is registered", async () => {
   await runtime.setMocks(buildStubResourceMocks().mocks, 'assistant', 'test');

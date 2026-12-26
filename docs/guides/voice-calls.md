@@ -1,92 +1,39 @@
-# Set up voice calls
+# Talk with the assistant on a call
 
-Use Grok Voice to talk to your assistant through a browser. The speech model answers directly and
-can ask nixie to use tools. See [how calls work](../architecture/channels/calls.md).
+You can talk with the assistant out loud from a browser, and it can ring you. The speech service is
+Grok Voice, from xAI. During a call, your voice, the persona and what the tools give back go to that
+service. xAI charges for each minute.
 
-## Before you start
+## Connect the speech service
 
-- Get an xAI API key. Check the provider's retention terms before calling.
-- The provider receives live microphone audio, the persona, tool descriptions, call briefs and tool
-  results, including any text history it requests.
-- Check out your definitions repo. Make sure `nixie.yaml` holds `format: 5`.
+1. Sign up at the [xAI console](https://console.x.ai), and add credit.
+2. Make a key on its [API keys page](https://console.x.ai/team/default/api-keys).
+3. On nixie's "Calls" page, paste the key in the field under "Grok Voice".
+4. Press "Save the key".
+5. Under "Settings", choose a voice.
+6. In "Dollars a minute", give the price of the model that the page names, from
+   [xAI's prices](https://docs.x.ai/developers/pricing).
+7. Press "Save".
 
-## Add the key
+   Without a price, the "Spending" page shows the cost of a call as unknown. When you change the
+   model, fill in the price again.
 
-Keep your xAI key on the server. Only the host sends it to xAI.
+## Make a call
 
-1. Open your sops secrets file for editing.
-2. Under `connector_credentials`, add `xai_voice` with your xAI API key. Use a separate entry so a
-   change of provider cannot send the previous key to xAI.
+1. Press "Start a call", and let the browser use the microphone. Expect: "Connected".
+2. Talk. You can move to any other page of nixie during the call.
 
-   ```yaml
-   connector_credentials:
-     xai_voice: <speech_api_key>
-   ```
+When the call ends, the conversation gets a summary of it. To read every word, press "Show the
+words" on the "Calls" page before you load the page again or start another call. nixie keeps no
+sound.
 
-## Turn on Grok Voice
+## Let the assistant ring you
 
-1. Remove `models.roles.call` if present. The speech provider answers directly, and the conversation
-   profile writes the closing report. In the deployment config, add or replace the `voice` section.
+A ring reaches you as a notice, also while nixie is open, so [turn on notices](notices.md) in the
+browser you want it on. Press the notice to answer. Under "Settings", choose how long a ring waits,
+how many rings an hour you allow, and whether nixie may ring in quiet hours. Then press "Save".
 
-   ```yaml
-   voice:
-     provider: grok-voice
-     credential: deployment:xai_voice
-   ```
+To stop every ring for a while, tick "Do not disturb". To try a ring, ask for one, such as "Ring me
+now, to test it."
 
-2. In your definitions repo, edit `voice/voice.yaml`. Replace the example price with your actual
-   price per minute in US dollars. Set all four fields together so nixie can charge the right rate
-   for the selected voice. The call budgets count started minutes. Check
-   [xAI pricing](https://docs.grok.com/developers/pricing) for separate text input charges. Those
-   charges can bring your invoice above the call budgets.
-
-   ```yaml
-   provider: grok-voice
-   model: grok-voice-3.0
-   voice: eve
-   price_per_minute: 0.08
-   ```
-
-3. Merge the definitions and restart nixie. Allow WebSocket upgrades on `/rpc/calls/audio` through
-   your reverse proxy. Use the same origin as the app so the browser sends its session cookie. Keep
-   the API key on the server.
-
-Start a call and speak when the app connects. If the app asks you to repeat a missed interruption,
-speak again on the same call. When the assistant says goodbye you can keep talking for two seconds
-after it finishes. Press **Hang up** to disconnect immediately.
-
-If calls refuse to start, check the xAI credential and price settings. If calls connect but lose
-audio, check WebSocket forwarding. A missing key leaves the server running with calls unavailable.
-Replace a revoked key in the secrets file and restart nixie.
-
-## Let nixie ring you
-
-nixie rings you through web push, so turn on
-[notices](../architecture/channels/web-client.md#push-subscriptions-and-notices) with a
-`channels.push` section, and turn notices on in each browser that should ring. Without that section,
-nixie never rings.
-
-To change how a ring behaves, set these keys in the `voice` section, then restart nixie. Set
-`quiet_hours` in the deployment config, as
-[defer](../architecture/policy/approvals.md#the-proposal-and-its-card) says.
-
-```yaml
-voice:
-  provider: grok-voice
-  credential: deployment:xai_voice
-  ring_seconds: 45 # an unanswered ring ends as missed after this
-  ring_in_quiet_hours: false # true lets a ring through quiet_hours
-  rings_per_hour: 3 # the most rings in an hour, after which nixie sends a message instead
-```
-
-When nixie rings, each browser with notices on shows "nixie is calling". Open that notice to reach
-the answer screen. An open app shows nothing for a ring by itself.
-
-To stop rings for a while, turn on the do not disturb switch on the call screen.
-
-## Change the voice or notices
-
-Choose a supported xAI voice in `voice/voice.yaml`. In `voice/lines.yaml`, set `reconnect` and
-`budget` to the lines the assistant should say after reconnecting or when a budget runs out. Remove
-`hold_after_ms` from the voice file and remove `holding`, `couldnt_finish` and `needs_approval` from
-the lines file. Merge the changes before the next call.
+To change how the assistant talks on a call, edit "call" on the "Instructions" page.

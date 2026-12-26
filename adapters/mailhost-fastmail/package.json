@@ -2,20 +2,18 @@
   "name": "@heynixie/mailhost-fastmail",
   "version": "0.0.0",
   "private": true,
+  "description": "one mailbox at Fastmail, over JMAP",
   "type": "module",
-  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./mocks": "./src/mocks/index.ts"
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
-    "@heynixie/mail": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/egress": "workspace:*",
-    "@heynixie/mock-server": "workspace:*",
-    "@zgeoff/testing": "catalog:",
-    "msw": "catalog:"
+    "@zgeoff/testing": "catalog:"
   }
 }

@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/v1-definitions",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's definitions: written skills, and the user's persona, prompt overrides and skills",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/skills": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/instructions": "workspace:*"
+  }
+}

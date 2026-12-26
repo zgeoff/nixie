@@ -1,9 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { core } from '@pulumi/kubernetes';
 import { runtime } from '@pulumi/pulumi';
-import { buildStubResourceMocks } from './build-stub-resource-mocks';
-import { readURN } from './read-urn';
-import { recordDependencies } from './record-dependencies';
+import { buildStubResourceMocks } from './build-stub-resource-mocks.ts';
+import { readURN } from './read-urn.ts';
+import { recordDependencies } from './record-dependencies.ts';
 
 test('it records the URNs a registration depends on', async () => {
   const stub = buildStubResourceMocks();

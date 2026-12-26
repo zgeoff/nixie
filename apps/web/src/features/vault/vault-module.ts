@@ -1,0 +1,27 @@
+import type { AnyRoute } from '@tanstack/react-router';
+import { createRoute } from '@tanstack/react-router';
+import type { WebModule } from '../../system/modules/types.ts';
+import { ENTRY_SUBJECT_TYPE, GROUP_SUBJECT_TYPE } from './constants.ts';
+import { lockTapOpener } from './lock-tap-opener.ts';
+import { nameVaultSubject } from './name-vault-subject.ts';
+import { readPasskeyNote } from './read-passkey-note.tsx';
+import { VaultPage } from './vault-page.tsx';
+
+// The page of your accounts, cards and locks, and what opens a locked secret when you tap your passkey.
+export const vaultModule: WebModule<'vault'> = {
+  name: 'vault',
+  nav: [{ label: 'Vault', to: '/vault' }],
+  needs: ['vault.read-entries'],
+  routes: (root: AnyRoute) => [
+    createRoute({ getParentRoute: () => root, path: '/vault', component: VaultPage }),
+  ],
+  watches: [
+    { eventKindPrefix: 'vault.', operations: ['vault.read-entries', 'vault.read-lock'] },
+    { eventKindPrefix: 'events.erased', operations: ['vault.read-entries'] },
+  ],
+  subjects: { types: [ENTRY_SUBJECT_TYPE, GROUP_SUBJECT_TYPE], name: nameVaultSubject },
+  forgets: (subject) => ({ operation: 'vault.forget', input: { entryID: subject.id } }),
+  erasingOperations: ['vault.forget'],
+  tapOpener: lockTapOpener,
+  readPasskeyNote,
+};

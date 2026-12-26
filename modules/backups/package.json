@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/backups",
+  "version": "0.0.0",
+  "private": true,
+  "description": "backups on a schedule and after each forget: which set is due, what became of each one, and whether the newest still opens",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/backup-set": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/storage": "workspace:*",
+    "tiny-invariant": "catalog:"
+  }
+}

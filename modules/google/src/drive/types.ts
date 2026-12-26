@@ -1,48 +1,20 @@
-// A file as Drive holds it, with the fields the Drive tools read.
+import type { FileFacts } from './file-facts.ts';
+
+// A file as Google holds it now.
 export interface DriveFile {
-  readonly id: string;
-  readonly name: string;
-  readonly mimeType: string;
+  readonly googleID: string;
 
-  // null for a Google Doc, Sheet or Slides file, which has no stored size
-  readonly size: number | null;
-
-  // RFC 3339, as Drive gives it
-  readonly modifiedTime: string;
-
-  // Drive's version number, which advances on every change of the file, whatever its modifiedTime
+  // Moves on with every change of the file, also one that leaves its time of change alone.
   readonly version: string;
+  readonly facts: FileFacts;
 
-  // whether the file is shared with anyone
-  readonly isShared: boolean;
+  // null for a Doc, a Sheet and other types of Google's own, which have no size.
+  readonly bytes: number | null;
 
-  // the shared drive the file sits in; null for a file of My Drive
-  readonly driveID: string | null;
-  readonly isTrashed: boolean;
+  // In ISO 8601, or null when Google gives none that can be read.
+  readonly modifiedAt: string | null;
   readonly link: string | null;
 
-  // the properties that only nixie's OAuth client reads, which hold nixie's markers
-  readonly appProperties: Readonly<Record<string, string>>;
+  // The marks of nixie's latest changes, or an empty text for none.
+  readonly marks: string;
 }
-
-// the kinds of file the model reads, as a fixed list so a type cannot carry words
-export type DriveType =
-  | 'google_doc'
-  | 'google_sheet'
-  | 'google_slides'
-  | 'folder'
-  | 'text'
-  | 'pdf'
-  | 'image'
-  | 'other';
-
-export const driveTypes: readonly DriveType[] = [
-  'google_doc',
-  'google_sheet',
-  'google_slides',
-  'folder',
-  'text',
-  'pdf',
-  'image',
-  'other',
-];

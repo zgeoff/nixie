@@ -1,0 +1,25 @@
+{
+  "name": "@heynixie/v1-import",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the offline reader of a stopped v1 store, and the import into a new store",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./extension": "./src/extension/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/store-sqlite": "workspace:*",
+    "zod": "catalog:"
+  }
+}

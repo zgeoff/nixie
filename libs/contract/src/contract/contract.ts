@@ -1,413 +1,283 @@
-import { oc } from '@orpc/contract';
-import { openapi } from '@orpc/openapi';
+import { eventIterator } from '@orpc/contract';
 import { z } from 'zod';
-import { codeFileSchema } from '../file/code-file-schema';
-import { adminContract } from './admin-contract';
-import { approvalContract } from './approval-contract';
-import { audioRefusedError } from './audio-refused-error';
-import { callsContract } from './calls-contract';
-import { clientLockContract } from './client-lock-contract';
-import { computerContract } from './computer-contract';
-import { connectionsContract } from './connections-contract';
-import { definitionsContract } from './definitions-contract';
-import { devicesContract } from './devices-contract';
-import { erasureContract } from './erasure-contract';
-import { featureIDs } from './feature-ids';
-import { featureOffErrors } from './feature-off-errors';
-import { followLive } from './follow-live';
-import { forgetBackupSchema } from './forget-backup-schema';
-import { imageNotFoundError } from './image-not-found-error';
-import { imageRefusedError } from './image-refused-error';
-import { imagesContract } from './images-contract';
-import {
-  actionCountSchema,
-  listedStateSchema,
-  listedTaskSchema,
-  taskStateSchema,
-} from './listed-task-schema';
-import { mcpContract } from './mcp-contract';
-import { memoryViewContract } from './memory-view-contract';
-import { notebookContract } from './notebook-contract';
-import { passkeyContract } from './passkey-contract';
-import { pauseStateSchema } from './pause-state-schema';
-import { placesContract } from './places-contract';
-import { pushContract } from './push-contract';
-import { readPayloadContract } from './read-payload-contract';
-import {
-  listedActionSchema,
-  recordSchema,
-  versionRefSchema,
-  versionTextSchema,
-} from './record-schema';
-import { recoverySchema } from './recovery-schema';
-import { remindersContract } from './reminders-contract';
-import { reusedIDErrors } from './reused-id-errors';
-import { ruleContract } from './rule-contract';
-import { sendInputSchema } from './send-input-schema';
-import { sequenceSchema } from './sequence-schema';
-import { signedIn } from './signed-in';
-import { spendSetCountInputSchema } from './spend-set-count-input-schema';
-import { spendSetCountOutputSchema } from './spend-set-count-output-schema';
-import {
-  spendCountsSchema,
-  spendRaiseInputSchema,
-  spendRaiseOutputSchema,
-  spendStopSchema,
-  spendStopStandsError,
-} from './spend-stop-schema';
-import { threadSchema } from './thread-schema';
-import { vaultContract } from './vault-contract';
-import { viewContract } from './view-contract';
-import { walletContract } from './wallet-contract';
+import { invalidResult } from './invalid-result.ts';
+import { keyCopy } from './key-copy.ts';
+import { passkeyOptions } from './passkey-options.ts';
+import { sessionLock } from './session-lock.ts';
+import { forbidden, open, sessionLocked, signedIn } from './signed-in.ts';
+import { tapAnswer } from './tap-answer.ts';
+import { tapKeyNeeds } from './tap-key-needs.ts';
+import { tapOptions } from './tap-options.ts';
+import { tapRefusedWhy } from './tap-refused-why.ts';
+import { wireActionResult } from './wire-action-result.ts';
+import { wireListing } from './wire-listing.ts';
+import { wireLiveEvent } from './wire-live-event.ts';
 
-const clientActionIDSchema = z.uuid();
-const sessionScopeSchema = z.enum(['full', 'device']);
+const enrolmentIDSchema = z.string().trim().min(1).max(200);
 
-const imageRefSchema = z.object({
-  position: z.int().nonnegative(),
-  sequence: sequenceSchema,
-  thread: threadSchema,
+// Kept as it came, so two IDs that differ at all name two presses.
+const clientActionIDSchema = z.string().min(1).max(200);
+
+const clientActionIDReused = {
+  message: 'This client action ID was used for a different action',
+};
+
+const operationSchema = z.string().min(1).max(200);
+
+// What a passkey answered, as the browser gives it.
+// key opens what the act needs, and nixie reads it only once the tap counts.
+const tapSchema = z.object({
+  evidence: z.json(),
+  key: z.object({ keyID: z.string().max(200), key: z.string().max(200) }).optional(),
 });
 
-const writerErrorSchema = z
-  .object({ at: z.date(), code: z.string(), message: z.string().nullable() })
-  .nullable();
+const tapPurposeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('act'), operation: operationSchema, input: z.unknown() }),
+  z.object({ kind: z.literal('unlock'), lockNumber: z.int() }),
+  z.object({ kind: z.literal('add-passkey') }),
+]);
 
-const sessionSchema = z.object({
-  createdAt: z.date(),
-  current: z.boolean(),
-  deviceName: z.string(),
-  lastUsedAt: z.date(),
-  sessionID: z.uuid(),
+const askedPasskeySchema = z.object({ credentialID: z.string(), passkeyID: z.string() });
+
+const askedTapSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('asked'),
+    options: tapOptions,
+
+    // Which passkey each credential in the options is.
+    passkeys: z.array(askedPasskeySchema).readonly(),
+
+    // Left out for a tap that has to do with no key.
+    tapKey: tapKeyNeeds.optional(),
+  }),
+  z.object({ kind: z.literal('no-passkey') }),
+  invalidResult,
+]);
+
+// What lets this session add a passkey: the host's code that signed it in, one that you typed, or a
+// tap asked for with the purpose add-passkey.
+const allowedBySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('sign-in-code') }),
+  z.object({ kind: z.literal('host-code'), code: z.string().min(1).max(100) }),
+  z.object({ kind: z.literal('tap'), evidence: z.json() }),
+]);
+
+const passkeyRefusedSchema = z.object({
+  kind: z.literal('refused'),
+  why: z.enum([
+    'bad-address',
+    'other-address',
+    'too-many',
+    'bad-code',
+    'code-used',
+    'no-proof',
+    'lapsed',
+    'session-changed',
+  ]),
 });
 
-const checkedAction = signedIn.errors(reusedIDErrors);
-const forgetPreviewItemSchema = z.object({ itemID: z.string(), text: z.string() });
+const begunPasskeySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('begun'), options: passkeyOptions }),
+  passkeyRefusedSchema,
+]);
 
-// a private note's title is left out
-const linkingNoteSchema = z.object({ note: z.string(), title: z.string().optional() });
+const endedNamesSchema = z.array(z.string().nullable()).readonly();
 
-const recordForgetPreviewSchema = z.object({
-  momentCount: actionCountSchema,
-  memoryItems: z.array(forgetPreviewItemSchema),
+const addedPasskeySchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('added'),
+    passkeyID: z.string(),
 
-  // the active notes that link to the record
-  notes: z.array(linkingNoteSchema),
+    // The name of each passkey that this one replaced.
+    ended: endedNamesSchema,
+  }),
+  passkeyRefusedSchema,
+]);
+
+const sessionActorSchema = z.object({ id: z.string(), label: z.string() });
+
+const currentSessionSchema = z.object({
+  sessionID: z.string(),
+  sessionKind: z.string(),
+
+  // null when the name can't be read.
+  deviceName: z.string().nullable(),
+  actor: sessionActorSchema,
+  lock: sessionLock,
 });
 
-const controlledTaskSchema = z.object({
-  controlledAt: z.date(),
-  isPauseRequested: z.boolean(),
-  state: taskStateSchema,
-  taskID: threadSchema,
-});
+const unlockRefusedSchema = z.discriminatedUnion('why', [
+  z.object({ kind: z.literal('refused'), why: tapRefusedWhy }),
 
-const taskControl = checkedAction
-  .errors({
-    TASK_NOT_FOUND: { message: 'No task has this ID' },
-    TASK_STATE_REFUSED: {
-      message: 'The task is in a state that does not take this control',
-      data: z.object({ isPauseRequested: z.boolean(), state: taskStateSchema }),
-    },
-    RUNNER_LACKS_CONTROL: {
-      message: 'The runner of the task does not take this control',
-    },
-  })
-  .input(z.object({ clientActionID: clientActionIDSchema, taskID: threadSchema }))
-  .output(controlledTaskSchema);
+  // The lock changed since the tap was asked for, and this is how it stands.
+  z.object({ kind: z.literal('refused'), why: z.literal('newer-lock'), lock: sessionLock }),
+]);
 
-const markedTaskSchema = z.object({
-  changedAt: z.date(),
-  disposable: z.boolean(),
-  taskID: threadSchema,
-});
+const unlockedSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('open'), lock: sessionLock }),
+  unlockRefusedSchema,
+]);
 
-const nixieControl = checkedAction
-  .input(z.object({ clientActionID: clientActionIDSchema }))
-  .output(z.object({ paused: pauseStateSchema }));
+// The devices that were signed out, by name, this one among them.
+const signedOutSchema = z.object({ ended: z.array(z.string().nullable()) });
 
-const spendStopErrors = { SPEND_STOP_STANDS: spendStopStandsError };
-const spendProcedure = signedIn.errors(featureOffErrors);
+const finishedSignInSchema = z.discriminatedUnion('kind', [
+  // The page of nixie to open next.
+  z.object({ kind: z.literal('finished'), to: z.string() }),
+  z.object({
+    kind: z.literal('refused'),
+    reason: z.enum([
+      // These three changed nothing, and the last one can be asked again.
+      'not-found',
+      'other-session',
+      'try-again',
 
-const backupNoticeSchema = z.object({
-  cause: z.enum(['failed', 'missing']),
-  sequence: z.int().positive(),
-  raisedAt: z.date(),
-});
+      // These ended the sign-in.
+      'refused-by-you',
+      'expired',
+      'wrong-issuer',
+      'other-account',
+      'nothing-lasting',
+      'removal-under-way',
+      'provider-refused',
+      'provider-unreachable',
+      'not-kept',
+    ]),
+  }),
+]);
 
-const nixieReadSchema = z.object({
-  paused: pauseStateSchema,
-  features: z.array(z.enum(featureIDs)),
-});
+const listedSchema = z.object({ operations: z.array(wireListing).readonly() });
 
+// The whole hand-written contract. Every feature is reached through operations.act, so adding an
+// operation changes nothing here; its types come from the generated operation types.
 export const contract = {
-  conversation: {
-    read: signedIn
-      .errors({ THREAD_NOT_FOUND: { message: 'No thread has this ID' } })
-      .input(
-        z.object({
-          beforeSequence: sequenceSchema.optional(),
-          clipPayloads: z.boolean().optional(),
-          limit: z.int().min(1).max(200).optional(),
-          thread: threadSchema,
-        }),
-      )
-      .output(
-        z.object({
-          hasEarlier: z.boolean(),
-          readAtSequence: sequenceSchema,
-          records: z.array(recordSchema),
-
-          lastStepEnd: recordSchema.nullable().optional(),
-        }),
-      ),
-
-    send: checkedAction
+  session: {
+    // A cookie client gets the token in Set-Cookie and never sees it; a bearer client gets it once,
+    // here. A retry with the same clientActionID and input answers the same session with a fresh
+    // token that replaces the first.
+    enrol: open
       .errors({
-        AUDIO_REFUSED: audioRefusedError,
-        IMAGE_REFUSED: imageRefusedError,
-        THREAD_NOT_FOUND: { message: 'No thread has this ID' },
-      })
-      .input(sendInputSchema)
-      .output(z.object({ duplicate: z.boolean(), sequence: sequenceSchema })),
-
-    retry: checkedAction
-      .errors({
-        NOTHING_TO_RETRY: {
-          message: 'The last turn of the conversation did not fail, or it runs again already',
-        },
-      })
-      .input(z.object({ clientActionID: clientActionIDSchema }))
-      .output(z.object({ retriedAt: z.date() })),
-
-    readImage: signedIn
-      .errors({ IMAGE_NOT_FOUND: imageNotFoundError })
-      .input(imageRefSchema)
-      .output(z.file()),
-
-    previewForget: signedIn
-      .errors({
-        RECORD_NOT_FOUND: {
-          message:
-            'No record on this thread with its own text that a forget removes has this sequence',
-        },
-      })
-      .input(z.object({ thread: threadSchema, sequence: sequenceSchema }))
-      .output(recordForgetPreviewSchema),
-
-    forget: checkedAction
-      .errors({
-        RECORD_NOT_FOUND: {
-          message:
-            'No record on this thread with its own text that a forget removes has this sequence',
-        },
-        ACTION_NOT_FINISHED: {
-          message: 'The queued action has not run yet. Cancel it, or wait for it to run.',
-        },
+        ENROLMENT_CODE_INVALID: { message: 'The enrolment code is unknown, used or lapsed' },
+        CLIENT_ACTION_ID_REUSED: clientActionIDReused,
+        FORBIDDEN: forbidden,
+        SESSION_LOCKED: sessionLocked,
       })
       .input(
         z.object({
-          clientActionID: clientActionIDSchema,
-          sequence: sequenceSchema,
-          thread: threadSchema,
-        }),
-      )
-      .output(z.object({ forgottenAt: z.date(), backup: forgetBackupSchema })),
-  },
-  tasks: {
-    list: signedIn
-      .input(
-        z
-          .object({
-            definitionID: z.string().min(1).max(200).optional(),
-            states: z
-              .array(listedStateSchema)
-              .min(1)
-              .max(11)
-              .refine((states) => new Set(states).size === states.length, {
-                error: 'Each state may appear once',
-              })
-              .optional(),
-          })
-          .optional(),
-      )
-      .output(
-        z.object({
-          readAtSequence: sequenceSchema,
-          tasks: z.array(listedTaskSchema),
-
-          // the earliest time a listed task changes with no write
-          changesAt: z.date().nullable(),
-        }),
-      ),
-    read: signedIn
-      .errors({ TASK_NOT_FOUND: { message: 'No task has this ID' } })
-      .input(z.object({ taskID: threadSchema }))
-      .output(listedTaskSchema),
-    readActions: signedIn
-      .errors({ TASK_NOT_FOUND: { message: 'No task has this ID' } })
-      .input(z.object({ taskID: threadSchema }))
-      .output(
-        z.object({
-          queued: z.array(listedActionSchema),
-          started: z.array(listedActionSchema),
-        }),
-      ),
-    pause: taskControl,
-    resume: taskControl.errors(spendStopErrors),
-    stop: taskControl,
-    restart: taskControl,
-    close: taskControl.errors({
-      CONVERSATION_NEVER_CLOSES: { message: 'The conversation is never closed' },
-      DEFINITION_TASK_NEVER_CLOSES: {
-        message: 'The task of a definition is never closed',
-      },
-    }),
-    interrupt: taskControl,
-    setDisposable: checkedAction
-      .errors({
-        TASK_NOT_FOUND: { message: 'No task has this ID' },
-        TASK_HAS_NO_MARK: { message: 'The task has no disposable mark' },
-        TASK_STATE_REFUSED: {
-          message: 'The task is in a state that does not take this change',
-          data: z.object({ state: taskStateSchema }),
-        },
-      })
-      .input(
-        z.object({
-          clientActionID: clientActionIDSchema,
-          disposable: z.boolean(),
-          taskID: threadSchema,
-        }),
-      )
-      .output(markedTaskSchema),
-
-    ...viewContract.tasks,
-  },
-  memory: {
-    readVersions: signedIn
-      .input(z.object({ versions: z.array(versionRefSchema).min(1).max(100) }))
-      .output(z.object({ versions: z.array(versionTextSchema) })),
-
-    writerStatus: signedIn.meta(openapi({ deprecated: true })).output(
-      z.object({
-        isEnabled: z.boolean(),
-        backlog: z.int().nonnegative(),
-        batches: z.int().nonnegative(),
-        cursor: sequenceSchema,
-        failures: z.int().nonnegative(),
-        isCatchingUp: z.boolean(),
-        lastError: writerErrorSchema,
-        retryAt: z.date().nullable(),
-      }),
-    ),
-
-    ...memoryViewContract,
-  },
-  notebook: notebookContract,
-  connections: connectionsContract,
-  vault: vaultContract,
-  wallet: walletContract,
-  mcp: mcpContract,
-  images: imagesContract,
-  calls: callsContract,
-  computer: computerContract,
-  files: {
-    read: signedIn
-      .errors({
-        FILE_NOT_FOUND: { message: 'No code-run file or image has this ID' },
-        FILE_FORGOTTEN: { message: 'A forget made this file unreadable' },
-      })
-      .input(z.object({ file: z.string().min(1).max(100) }))
-      .output(z.file()),
-    list: signedIn
-      .input(
-        z.object({
-          cursor: z
-            .string()
-            .max(100)
-            .regex(/^\d+:\d+$/u)
-            .optional(),
-          kind: z.enum(['image', 'other']).optional(),
-        }),
-      )
-      .output(
-        z.object({
-          files: z.array(codeFileSchema).max(30),
-          nextCursor: z.string().nullable(),
-        }),
-      ),
-  },
-  nixie: {
-    read: signedIn.output(nixieReadSchema),
-    pause: nixieControl,
-    resume: nixieControl.errors(spendStopErrors),
-  },
-  spend: {
-    read: spendProcedure.output(spendStopSchema),
-    counts: spendProcedure.output(spendCountsSchema),
-    raise: spendProcedure.input(spendRaiseInputSchema).output(spendRaiseOutputSchema),
-    setCount: spendProcedure.input(spendSetCountInputSchema).output(spendSetCountOutputSchema),
-  },
-  recovery: {
-    read: signedIn.output(z.object({ recovery: recoverySchema })),
-  },
-  backups: {
-    readNotice: signedIn.output(z.object({ notice: backupNoticeSchema.nullable() })),
-  },
-  triggers: viewContract.triggers,
-  reminders: remindersContract,
-  definitions: { ...viewContract.definitions, ...definitionsContract },
-  devices: devicesContract,
-  erasure: erasureContract,
-  rules: ruleContract,
-  approvals: approvalContract,
-  passkeys: passkeyContract,
-  places: placesContract,
-  push: pushContract,
-  admin: adminContract,
-  live: { follow: followLive },
-  records: { readPayload: readPayloadContract },
-  sessions: {
-    ...clientLockContract,
-    enrol: oc
-      .errors(reusedIDErrors)
-      .errors({
-        ENROLMENT_CODE_INVALID: {
-          message: 'The enrolment code is unknown, used or lapsed',
-        },
-      })
-      .input(
-        z.object({
-          clientActionID: clientActionIDSchema,
+          clientActionID: enrolmentIDSchema,
           code: z.string().min(1).max(100),
-          deviceName: z.string().min(1).max(100),
+          deviceName: z.string().trim().min(1).max(100),
           tokenDelivery: z.enum(['cookie', 'bearer']),
         }),
       )
-      .output(
-        z.object({
-          scope: sessionScopeSchema.optional(),
-          sessionID: z.uuid(),
-          token: z.string().optional(),
-        }),
-      ),
+      .output(z.object({ sessionID: z.string(), token: z.string().optional() })),
 
-    issueCode: checkedAction
-      .errors(featureOffErrors)
+    // The actor is the one this session acts as, so a client can tell its own actions and messages
+    // apart.
+    current: signedIn.input(z.object({})).output(currentSessionSchema),
+
+    // It also signs out every device whose code this one made.
+    signOut: signedIn.input(z.object({})).output(signedOutSchema),
+
+    // The options for one tap, which covers this input and no other. One try uses them up.
+    askTap: signedIn.input(z.object({ purpose: tapPurposeSchema })).output(askedTapSchema),
+
+    // Opens the lock of that number, with a tap asked for with the purpose unlock.
+    unlock: signedIn
+      .input(z.object({ lockNumber: z.int(), evidence: z.json() }))
+      .output(unlockedSchema),
+
+    // Somebody touched the page. Null when that lock is no longer the current one. It adds no event but
+    // one a minute.
+    recordInput: signedIn
+      .input(z.object({ lockNumber: z.int() }))
+      .output(z.object({ locksAtMs: z.number().nullable() }).nullable()),
+
+    // The options that the browser makes a passkey from. No code is spent until finishPasskey.
+    beginPasskey: signedIn
+      .input(z.object({ by: allowedBySchema, endsOthers: z.boolean() }))
+      .output(begunPasskeySchema),
+
+    // A retry with the same clientActionID answers the same passkey. A null label names it after this
+    // browser.
+    finishPasskey: signedIn
       .input(
-        z.object({ clientActionID: clientActionIDSchema, scope: sessionScopeSchema.optional() }),
+        z.object({
+          clientActionID: clientActionIDSchema,
+          response: z.json(),
+          label: z.string().trim().min(1).max(64).nullable(),
+
+          // The new passkey's copy of a key, when the passkey that allowed it holds one.
+          keyCopy: keyCopy.optional(),
+        }),
       )
-      .output(z.object({ code: z.string(), expiresAt: z.date() })),
+      .output(addedPasskeySchema),
 
-    // The client calls it when it shows nixie on screen, and every 60 s while it does.
-    shown: signedIn.input(z.object({})).output(z.object({})),
-    signOut: signedIn.input(z.object({})).output(z.object({ signedOutAt: z.date() })),
-    list: signedIn.output(z.object({ sessions: z.array(sessionSchema) })),
+    // Finishes a sign-in to an outside service that this session started, with what the service sent
+    // the browser back with. issuer is the return's iss.
+    finishSignIn: signedIn
+      .input(
+        z.object({
+          state: z.string().min(1).max(200),
+          code: z.string().max(8000).nullable(),
+          error: z.string().max(1000).nullable(),
+          issuer: z.string().max(2000).nullable(),
+        }),
+      )
+      .output(finishedSignInSchema),
+  },
+  operations: {
+    list: signedIn.input(z.object({})).output(listedSchema),
 
-    revoke: checkedAction
-      .errors({ SESSION_NOT_FOUND: { message: 'No session has this ID' } })
-      .input(z.object({ clientActionID: clientActionIDSchema, sessionID: z.uuid() }))
-      .output(z.object({ revokedAt: z.date() })),
+    // clientActionID names one press of the session, and a read carries none. A repeat of the press
+    // answers what the first became. tap is the passkey's answer to the options that session.askTap gave
+    // for this same input.
+    act: signedIn
+      .errors({ CLIENT_ACTION_ID_REUSED: clientActionIDReused })
+      .input(
+        z.object({
+          operation: operationSchema,
+          input: z.unknown(),
+          clientActionID: clientActionIDSchema.optional(),
+          tap: tapSchema.optional(),
+          waitForOutcomeMs: z.int().min(0).max(30_000).optional(),
+        }),
+      )
+      .output(z.discriminatedUnion('kind', [...wireActionResult.options, ...tapAnswer.options])),
+
+    // What the press under this session's clientActionID became, or null when none began. It never
+    // acts.
+    find: signedIn
+      .input(z.object({ operation: operationSchema, clientActionID: clientActionIDSchema }))
+      .output(wireActionResult.nullable()),
+
+    // Only image/png, image/jpeg, image/gif and image/webp keep their type; any other file comes as
+    // application/octet-stream with its stored name, so a client downloads it and never opens it in
+    // nixie's origin.
+    download: signedIn
+      .errors({
+        NOT_DONE: { message: 'The action did not end done', data: wireActionResult },
+        NOT_A_FILE: { message: 'The operation answers no file' },
+      })
+      .input(z.object({ operation: operationSchema, input: z.unknown() }))
+      .output(z.file()),
+  },
+  live: {
+    // The SSE last event ID wins over afterSeq. Previews come only when asked.
+    follow: signedIn
+      .errors({ NOT_FOUND: { message: 'The log has no event at this seq yet' } })
+      .input(
+        z.strictObject({
+          afterSeq: z.int().nonnegative().optional(),
+          previews: z.literal(true).optional(),
+        }),
+      )
+      .output(eventIterator(wireLiveEvent)),
+
+    // A page on screen says so on each change of its thread, and every minute. It adds no event.
+    show: signedIn
+      .errors({ NOT_FOUND: { message: 'This session has no open feed with this ID' } })
+      .input(z.strictObject({ feedID: z.string(), threadID: z.string().nullable() }))
+      .output(z.object({})),
   },
 };

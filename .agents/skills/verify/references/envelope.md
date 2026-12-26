@@ -1,7 +1,8 @@
 # The envelope
 
 Each command prints one JSON envelope as its last line, or text with `--human`. A streaming command,
-such as `doctor`, prints JSON event lines before the envelope.
+such as `doctor`, prints JSON event lines before the envelope. With `--get`, the value follows the
+envelope as the last line.
 
 Read these fields:
 

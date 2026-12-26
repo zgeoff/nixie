@@ -1,0 +1,21 @@
+{
+  "name": "@heynixie/v1-comparison",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the transcript comparison: v1's recorded half, the list of expected differences, and the commands that check v2 against them and record v1 again",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/code": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/nixie": "workspace:*",
+    "@heynixie/v1-definitions": "workspace:*",
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}

@@ -1,44 +1,51 @@
-// The backup passwords reach only the backup container, and nixie's secrets never reach it: the
-// backup container mounts the data volume's staging subpath and nothing else.
+import { isRecord } from '@zgeoff/std';
+
+// What the backup job may mount: nixie's two folders, the files read-only.
+const backupMounts = ['data/backup writes', 'data/files reads'];
+
+// The storage's passwords reach the backup container alone, and nixie's secrets never reach it. Reads
+// what `docker compose config` prints, and returns what is wrong, or null.
 export function findCredentialBreach(config: unknown): string | null {
   const services = findField(config, 'services');
-  const environment = findField(findField(services, 'nixie'), 'environment');
-  const volumes = findField(findField(services, 'nixie-backup'), 'volumes');
-  const nixieNames = isObject(environment) ? Object.keys(environment) : [];
+  const nixie = findField(services, 'nixie');
+  const backup = findField(services, 'backup');
+  const nixieEnv = toNames(findField(nixie, 'environment'));
 
-  if (nixieNames.some((name) => name.startsWith('NIXIE_BACKUP_'))) {
-    return 'the nixie service holds a backup variable';
+  const shared = toNames(findField(backup, 'environment')).filter((name) =>
+    nixieEnv.includes(name),
+  );
+
+  if (shared.length > 0) {
+    return `the nixie service holds ${shared.join(', ')} of the backup job`;
   }
 
-  const mounts = Array.isArray(volumes) ? volumes.map((volume: unknown) => volume) : [];
+  const volumes = findField(backup, 'volumes');
 
-  if (mounts.some((volume) => findField(volume, 'source') === 'secrets')) {
-    return 'the nixie-backup service mounts the secrets volume';
-  }
+  const mounts = (Array.isArray(volumes) ? volumes : [])
+    .map((mount: unknown) => formatMount(mount))
+    .toSorted();
 
-  const [staging] = mounts;
-
-  if (
-    mounts.length !== 1 ||
-    findField(staging, 'source') !== 'data' ||
-    findField(findField(staging, 'volume'), 'subpath') !== 'backup'
-  ) {
-    return 'the nixie-backup service mounts more than the staging subpath of data';
-  }
-
-  return null;
+  return Bun.deepEquals(mounts, backupMounts)
+    ? null
+    : `the backup service mounts ${mounts.join(', ') || 'nothing'}, not ${backupMounts.join(', ')}`;
 }
 
 function findField(value: unknown, key: string): unknown {
-  if (!isObject(value)) {
-    return undefined;
-  }
-
-  const field: unknown = Reflect.get(value, key);
-
-  return field;
+  return isRecord(value) ? value[key] : undefined;
 }
 
-function isObject(value: unknown): value is object {
-  return typeof value === 'object' && value !== null;
+function toNames(environment: unknown): readonly string[] {
+  return isRecord(environment) ? Object.keys(environment) : [];
+}
+
+function formatMount(mount: unknown): string {
+  const source = findField(mount, 'source');
+  const subpath = findField(findField(mount, 'volume'), 'subpath');
+  const access = findField(mount, 'read_only') === true ? 'reads' : 'writes';
+
+  return `${toText(source)}/${toText(subpath)} ${access}`;
+}
+
+function toText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }

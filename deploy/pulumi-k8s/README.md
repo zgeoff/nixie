@@ -1,70 +1,60 @@
 <div align="center">
   <h1>@heynixie/pulumi-k8s</h1>
+
   <p>
     <a href="https://www.npmjs.com/package/@heynixie/pulumi-k8s"><img src="https://img.shields.io/npm/v/@heynixie/pulumi-k8s" alt="npm version"></a>
     <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
+
   <p>
-    <a href="../../docs/architecture/platform/deployment.md#compose-and-kubernetes">Kubernetes</a> •
-    <a href="../../docs/architecture/platform/releases.md#release-artifacts">Release pipeline</a>
+    <a href="../../docs/README.md">Documentation</a> •
+    <a href="../../docs/guides/kubernetes.md">Run nixie on Kubernetes</a>
   </p>
 </div>
 
-**pulumi-k8s** runs nixie on Kubernetes from your Pulumi program.
-
-It registers nixie's StatefulSet and the web client in the namespace you pass, and a backup job when
-you set a backup. Each release of nixie publishes the component at its own version, so bump the
-version to take a change to that shape.
+**pulumi-k8s** runs nixie and its backups on Kubernetes from your Pulumi program. Each release of
+nixie publishes it at its own version, so take the version that matches your image.
 
 ## Install
 
-Run it on Node or Bun with `@pulumi/pulumi` `>=3.268.0 <4` and `@pulumi/kubernetes` `>=4.34.2 <5`.
+Call the component from Node 24 or Bun. [Run nixie on Kubernetes](../../docs/guides/kubernetes.md)
+has the rest of the install.
 
 ```bash
-bun add @heynixie/pulumi-k8s
+bun add @heynixie/pulumi-k8s @pulumi/pulumi @pulumi/kubernetes
 ```
 
 ## Usage
 
 ```ts
-import { createNixie, nixieAPIPort, nixieWebPort } from '@heynixie/pulumi-k8s';
+import { createNixie, NIXIE_PORT } from '@heynixie/pulumi-k8s';
+import { Config } from '@pulumi/pulumi';
 
-const nixie = createNixie(
-  'nixie',
-  {
-    namespace: 'assistant',
-    image: 'ghcr.io/zgeoff/nixie:<version>@sha256:<digest>',
-    web: { image: 'ghcr.io/zgeoff/nixie-web:<version>@sha256:<digest>' },
-    config: configText,
-    secretsFile: sopsFileText,
-    ageKey: ageKeySecret,
-    definitions: { repository: '<owner>/<repo>', ref: 'live', deployKey: deployKeySecret },
-    storageClassName: 'local-path',
-  },
-  { provider: cluster },
-);
+const nixie = createNixie('nixie', {
+  namespace: 'nixie',
+  image: 'ghcr.io/zgeoff/nixie:<version>@sha256:<digest>',
+  origin: 'https://nixie.example.com',
+  rootKey: new Config().requireSecret('rootKey'),
+  storageClassName: 'local-path',
+});
+
+// point your ingress at this service, on this port
+export const backend = { service: nixie.service.metadata.name, port: NIXIE_PORT };
 ```
-
-Point your ingress at its 2 Services: nixie's API on `nixieAPIPort`, and the web client on
-`nixieWebPort`.
 
 ## Features
 
-- You run one nixie replica on a `ReadWriteOnce` claim, with the configuration, the encrypted
-  secrets and a git-sync container that follows your definitions repo on GitHub.
-- You get a web client Deployment that rolls out after nixie and reaches its API by short name.
-- Set a backup and you get a CronJob that, by default, runs the release's backup image on nixie's
-  staging folder, on the node that holds nixie's volume, and ships each snapshot set to your 2
-  restic repositories.
-- You move a stack onto it with no replacement when its root held the same resources, with the same
-  names and types.
+- **[Install](../../docs/guides/kubernetes.md#install):** a job makes the store once, on a volume
+  that outlives the stack.
+- **[Backups](../../docs/guides/kubernetes.md#install):** with `backup`, a job sends each backup to
+  your two repositories.
 
 ## Configuration
 
-Pass the per-deployment values to `createNixie(name, args, opts)` in `args`, and your Kubernetes
-provider in `opts`, with the types in [`src/types.ts`](src/types.ts). To make every resource wait
-for something you create first, pass it in `args.dependsOn`.
+Pass the values of your deployment in the second argument, with the types in
+[`types.ts`](src/types.ts), and your Kubernetes provider in the third. Set the keys of nixie's
+[`config.yaml`](../../apps/nixie/config.schema.json) in `settings`.
 
-`args.config` is the text of nixie's `config.yaml`, which the component passes through unread.
-[Feature switches](../../docs/architecture/platform/feature-switches.md#the-switch) says which
-sections turn each feature on.
+## Documentation
+
+Read more in [the documentation](../../docs/README.md).

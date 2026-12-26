@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/script-process",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the program that replays scripts in a sandbox, each replay in a new process",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts",
+    "./write-guest": "./src/build/write-script-guest.ts"
+  },
+  "dependencies": {
+    "@heynixie/sandbox": "workspace:*",
+    "@heynixie/script-replay": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "quickjs-wasi": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

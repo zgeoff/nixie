@@ -1,25 +1,19 @@
-import { z } from 'zod';
+import type { DownPart } from './collect-down-parts.ts';
 
-const partsSchema = z.record(z.string(), z.object({ isReady: z.boolean() })).optional();
+export type HealthStatus = 'ready' | 'degraded' | 'unready';
 
-export const readinessReportSchema = z.object({
-  status: z.enum(['ready', 'degraded', 'unready']),
-  parts: partsSchema,
-  dependencies: partsSchema,
-});
-
-export type ReadinessReport = z.infer<typeof readinessReportSchema>;
-
-// A degraded nixie still answers, but a dependency such as impd fails it, so the check refuses it as
-// it refuses an unready one, and names each failing part.
-export function pickHealthRefusal(report: ReadinessReport): string | null {
-  if (report.status === 'ready') {
+// A degraded nixie still answers, but a part of it is down, so it fails the check as an unready one
+// does. The refusal names each part that is down.
+export function pickHealthRefusal(
+  status: HealthStatus,
+  downParts: readonly DownPart[],
+): string | null {
+  if (status === 'ready') {
     return null;
   }
 
-  const failing = Object.entries({ ...report.parts, ...report.dependencies })
-    .filter(([, part]) => !part.isReady)
-    .map(([name]) => name);
+  const parts = downParts.map((down) => `${down.part} (${down.reason})`);
+  const named = parts.length === 0 ? ', and its log names no part' : `: ${parts.join(', ')}`;
 
-  return `nixie reports ${report.status}${failing.length === 0 ? '' : `: ${failing.join(', ')}`}`;
+  return `nixie reports ${status}${named}`;
 }

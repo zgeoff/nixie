@@ -1,8 +1,8 @@
 # The nixie-backup image: the backup job bundled with bun build on a slim Bun base, and the restic
-# binary at the version and checksum that binaries.txt pins. It opens no database and holds no
-# deployment key: it reads only the staging directory, mounted at /backup, and the repo passwords
-# and backend credentials in its environment. It runs as nixie's user, so the files it writes in
-# staging are ones nixie can remove. The nixie-backup command on the PATH runs the job's commands.
+# binary at the version and checksum that binaries.txt pins. It holds no key of nixie's. It reads the
+# two folders that a deployment mounts, and the repositories' passwords and the storage's credentials
+# in its environment. It runs as nixie's user, because a staged backup is readable by that user
+# alone, and because nixie removes the files that the job leaves beside one.
 # Build it from the repository root:
 #   docker build -f apps/backup-job/Dockerfile -t nixie-backup .
 
@@ -34,10 +34,8 @@ RUN mkdir -p /out/bin \
   done
 
 COPY . .
-# --development, because tiny-invariant drops each message in a production build
 RUN bun install --frozen-lockfile --ignore-scripts \
-  && bun build apps/backup-job/src/main.ts --target bun --development --define NIXIE_TEST_BUILD=false \
-    --outfile /out/app/main.js
+  && bun build apps/backup-job/src/main.ts --target bun --outfile /out/app/main.js
 
 FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 COPY --from=build /out/bin/restic /usr/local/bin/restic
@@ -49,8 +47,12 @@ RUN groupadd --gid 10001 nixie \
   && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin nixie
 USER 10001:10001
 WORKDIR /app
-ENV NIXIE_BACKUP_STAGING_DIR=/backup
-VOLUME /backup
+# where a deployment mounts nixie's two folders: the staged backups, which the job also writes to, and
+# the files, which it only reads
+ENV NIXIE_BACKUP_DIR=/backup
+ENV NIXIE_FILES_DIR=/files
+# restic keeps its cache under the home folder, and the user has none
+ENV HOME=/tmp
 
 ENTRYPOINT ["bun", "/app/main.js"]
 CMD ["run"]

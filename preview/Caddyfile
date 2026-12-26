@@ -1,13 +1,34 @@
-# One origin for the preview: the API and nixie's health endpoint go to nixie, and every other path
-# to the web client, as the deployment's ingress splits them.
+# One origin for the preview: nixie serves its API, its health endpoint and the web client on the
+# loopback that it shares with this proxy.
 :8080 {
-	handle /rpc* {
-		reverse_proxy nixie:8080
-	}
-	handle /health/* {
-		reverse_proxy nixie:8080
-	}
-	handle {
-		reverse_proxy web:3000
+	route {
+		# the program that runs nixie, for `bun verify` alone: it refuses every request that a page sends
+		reverse_proxy /control/* 127.0.0.1:8083
+
+		# Signs in a browser that opens a page, and only then goes on to nixie. A browser alone sends
+		# this header, so a health check signs nothing in. Another site's form can't sign a browser in,
+		# because only a GET counts. Without handle_response, the browser would get this answer in place
+		# of the page.
+		@page {
+			method GET
+			header Sec-Fetch-Dest document
+		}
+		reverse_proxy @page 127.0.0.1:8083 {
+			method GET
+			rewrite /sign-in
+
+			@enrolled header Set-Cookie *
+			handle_response @enrolled {
+				header +Set-Cookie {rp.header.Set-Cookie}
+
+				# a page address can be a file that nixie lets any cache keep, and no cache may keep the
+				# cookie. The > sets it over nixie's own
+				header >Cache-Control "private, no-store"
+			}
+			handle_response {
+			}
+		}
+
+		reverse_proxy 127.0.0.1:8081
 	}
 }

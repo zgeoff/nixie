@@ -2,31 +2,25 @@
   "name": "@heynixie/wallet",
   "version": "0.0.0",
   "private": true,
+  "description": "how nixie pays at a checkout with one of your cards, and what it bought",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    "./import": "./src/import/index.ts"
   },
   "dependencies": {
-    "@heynixie/actions": "workspace:*",
-    "@heynixie/api": "workspace:*",
-    "@heynixie/budgets": "workspace:*",
-    "@heynixie/clock": "workspace:*",
-    "@heynixie/connectors": "workspace:*",
-    "@heynixie/credentials": "workspace:*",
-    "@heynixie/db": "workspace:*",
-    "@heynixie/egress": "workspace:*",
-    "@heynixie/log": "workspace:*",
-    "@heynixie/policy": "workspace:*",
-    "@heynixie/tools": "workspace:*",
-    "@heynixie/vault": "workspace:*",
-    "@heynixie/wire": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
-    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@zgeoff/testing": "catalog:"
+    "tiny-invariant": "catalog:"
   }
 }

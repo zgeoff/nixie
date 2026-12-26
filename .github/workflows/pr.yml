@@ -1,8 +1,7 @@
 # Runs the shared checks on each pull request: `checks.yml` runs the scripts
 # that `.github/ci.yml` lists, and `pr-gate.yml` reports the one required
-# check, `pr / checks`. The `name-leaks` job is the repo's own, so this file is
-# no longer a repo-sync entry: the shared `checks.yml` has no name-leaks step
-# yet. Drop the job and take `workflow-pr` back into `repo-sync.yml` once it has.
+# check, `pr / checks`. The `name-leaks` job is the repo's own, so repo-sync
+# leaves this file alone. The project-ci-design skill says why.
 name: PR
 
 on:
@@ -19,7 +18,7 @@ jobs:
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@25296e91ea151bf6838469f49877721aad76e180 # main
 
-  # `chex name-leaks` keeps the feature IDs and the outside services' names out of the core code
+  # `chex name-leaks` keeps each feature's name out of the code of the core packages
   name-leaks:
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { renderSessionCookie } from './render-session-cookie';
+import { renderSessionCookie } from './render-session-cookie.ts';
 
 test('it renders a host-only HttpOnly Secure SameSite=Lax cookie for every path', () => {
   expect(renderSessionCookie('abc')).toBe(

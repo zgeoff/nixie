@@ -1,288 +1,214 @@
-import type { Clock } from '@heynixie/clock';
-import type { CheckedTables } from '@heynixie/db/migration';
 import type {
-  Definitions,
-  JSONObject,
-  JSONValue,
-  Log,
-  WriteTransaction,
-} from '@heynixie/log/records';
-import type { Logger } from '@heynixie/logger';
-import type { TasksContext } from '@heynixie/tasks/task';
-import type { ToolRun } from '@heynixie/tools/definition';
-import type { WakeRulesConfig } from '@heynixie/triggers/wake';
-import type { FetchReply } from '@heynixie/wire/fetch';
+  ActionID,
+  ActionOrigin,
+  Actor,
+  Clock,
+  FeatureNetwork,
+  JsonValue,
+  SealedSecret,
+  WiredPort,
+  WiredRead,
+  WiredReadPort,
+} from '@heynixie/kernel';
+import type { PageReader } from '@heynixie/page-text';
+import type { SecretHandle } from '@heynixie/secrets';
 
-// The one interface through which nixie reaches the mail host. An adapter per host implements it;
-// the in-memory host stands in for tests and the test build.
-export interface MailHost {
-  // the host's state now; it finds no mail
-  readonly begin: () => Promise<HostCursor>;
-  readonly readChanges: (cursor: HostCursor) => Promise<HostChanges>;
-  readonly send: (mail: OutgoingMail) => Promise<{ readonly hostMessageID: string }>;
+export interface MailOptions {
+  readonly host: MailHost;
+  readonly clock: Clock;
 
-  // reconciles a send by the Message-ID that nixie set
-  readonly readSentTexts: (
-    messageIDHeader: string,
-  ) => Promise<{ readonly hostMessageID: string } | null>;
+  // Whether you act, the only one who may list sent mail.
+  readonly isOwner: (actor: Actor) => boolean;
 
-  // a push hint, when the host has one
-  readonly watch?: (signal: AbortSignal) => AsyncIterable<void>;
+  // Null when nixie has no sandbox to read HTML in. A mail then shows its plain text.
+  readonly reader: PageReader | null;
+
+  // Puts a link ID in place of each link of a text. Null when nothing opens a link by its ID, and each
+  // link then shows its address.
+  readonly tagLinks: TagLinks | null;
+
+  // Takes every known secret out of a text. A read scrubs a mail's words before it searches, splits or
+  // shortens them.
+  readonly scrubText: (text: string) => string;
+
+  // Whether an address is one of yours, for a wait on @owner.
+  readonly isYours: WiredReadPort<[place: MailPlace], object | null>;
+  readonly settings: MailSettings;
 }
 
-export type HostCursor = JSONValue;
+interface MailSettings {
+  // How often the poll asks the mail service.
+  readonly hostPollIntervalMs: number;
 
-export type HostChanges =
-  | {
-      readonly kind: 'changes' | 'resynced';
-      readonly cursor: HostCursor;
-      readonly mails: readonly HostMail[];
-    }
+  // The least time between two wakes by replies to one mail.
+  readonly wakeWindowMs: number;
 
-  // after: the host's retry time, in ms
-  | { readonly kind: 'failed'; readonly reason: string; readonly after?: number };
+  // How long an answer to a mail wakes whoever sent it, when they name no time.
+  readonly replyExpiryMs: number;
+}
+
+interface MailPlace {
+  readonly kind: string;
+  readonly id: string;
+}
+
+// A text with the marks of its links, and the target of each by its index.
+export interface LinkedText {
+  readonly text: string;
+  readonly links: readonly string[];
+}
+
+// Null when the action comes from no conversation, whose links nobody could open.
+export type TagLinks = WiredPort<
+  [action: Pick<ActionOrigin, 'cause'>, read: LinkedText],
+  string | null
+>;
+
+// The one way to the mail service, which an adapter for each service implements. A failure that the
+// service explains is a SendRefusedError, which may say how long to stay away.
+export interface MailHost {
+  // The places it goes to, known ahead, such as https://api.mail.example.
+  readonly origins: readonly string[];
+
+  // The hosts that the service may name later, each a suffix such as .api.mail.example.
+  readonly hostSuffixes: readonly string[];
+
+  // The place from which readChanges tells what is new.
+  readonly begin: (out: Outside) => Promise<HostCursor>;
+  readonly readChanges: (out: Outside, cursor: HostCursor) => Promise<HostChanges>;
+
+  // Throws SendRefusedError while nothing has gone, and any other error when nobody can tell. It never
+  // submits a Message-ID twice.
+  readonly send: (out: Outside, mail: OutgoingMail) => Promise<SentMail>;
+
+  // The mail with this Message-ID that the service took, or null when it shows none.
+  readonly readSent: (out: Outside, messageID: string) => Promise<SentMail | null>;
+}
+
+export interface Outside {
+  readonly network: Pick<FeatureNetwork, 'fetch'>;
+  readonly signal: AbortSignal;
+  readonly secret: SealedSecret;
+
+  // The mailbox's own address, which names the one that sends and whose mail is read.
+  readonly address: string;
+}
+
+// The service's own words for a place, which only its adapter reads.
+export type HostCursor = JsonValue;
+
+export interface HostChanges {
+  readonly cursor: HostCursor;
+
+  // Oldest first.
+  readonly mails: readonly HostMail[];
+
+  // More waits, so the next read comes at once.
+  readonly hasMore: boolean;
+}
 
 export interface HostMail {
-  readonly hostMessageID: string;
+  readonly hostID: string;
 
-  // epoch ms
-  readonly receivedAt: number;
-
-  // the RFC 5322 message; only the mail module parses mail
+  // By the service's clock, which may count whole seconds.
+  readonly receivedAtMs: number;
   readonly raw: Uint8Array;
 }
 
 export interface OutgoingMail {
-  // its Message-ID is '<actionID>@<the assistant's domain>'
   readonly raw: Uint8Array;
+
+  // Without its angle brackets.
+  readonly messageID: string;
+
+  // An earlier attempt may have left a draft, or sent it.
+  readonly isRepeat: boolean;
 }
 
-export interface MailAttachment {
-  readonly name: string;
-  readonly bytes: number;
+export interface SentMail {
+  readonly hostID: string;
 }
 
-// A mail read from its raw form. Every text is untrusted.
-export interface ParsedMail {
-  // the Message-ID header without its angle brackets, or null
-  readonly messageID: string | null;
+export type MailTokens = Pick<SecretHandle, 'put' | 'remove' | 'seal' | 'list'>;
 
-  // the IDs of the mails it answers, nearest first, without angle brackets
-  readonly references: readonly string[];
+// State.
 
-  // the From address alone, lowered
-  readonly from: string;
-  readonly to: readonly string[];
-  readonly cc: readonly string[];
-  readonly subject: string;
-  readonly text: string;
+interface MailboxesTable {
+  mailbox_id: string;
 
-  // the HTML of the mail as it came; empty when it has none
-  readonly html: string;
-  readonly attachments: readonly MailAttachment[];
+  // The event that holds the address.
+  event_id: string;
+  secret_ref: string;
 
-  // the bytes of each attachment, in the order of the list
-  readonly attachmentContents: readonly Uint8Array<ArrayBuffer>[];
+  // The action that last connected it, which stands in for your answer when the poll goes out.
+  connected_by: string;
+
+  // The seq of the event that first connected it.
+  since_seq: number;
+
+  // No mail from before this is read.
+  starts_at_ms: number;
+  connected_at_ms: number;
+  is_connected: number;
+
+  // The place of the poll as JSON, or null before its first round.
+  cursor: string | null;
+
+  // The places that the service named itself, as a JSON list.
+  found_origins: string;
 }
 
-// An attachment of a stored mail. The mail keeps the bytes of the first attachments, up to a limit.
-interface StoredAttachment extends MailAttachment {
-  readonly isStored: boolean;
+// queued: it waits to go, or is on its way. unsure: nobody can tell whether it went.
+export type MailState = 'received' | 'queued' | 'sent' | 'failed' | 'unsure';
+
+interface MailsTable {
+  mail_id: string;
+  thread_id: string;
+  mailbox_id: string;
+  seq: number;
+  at_ms: number;
+  state: MailState;
+
+  // The service's ID, or null until it took the mail.
+  host_id: string | null;
+
+  // A keyed digest of the Message-ID, or null for a mail with none.
+  message_digest: string | null;
+  is_unread: number;
+
+  // The event that holds the words, or null once they are forgotten.
+  event_id: string | null;
 }
 
-// The text of a stored mail, read from its record's erasable fields.
-export interface StoredMailFields {
-  readonly from: string;
-  readonly to: readonly string[];
-  readonly cc: readonly string[];
-  readonly subject: string;
-  readonly text: string;
-
-  // the HTML of the mail as it came; empty when it has none
-  readonly html: string;
-  readonly attachments: readonly StoredAttachment[];
-
-  // the Message-ID header, empty when the mail has none
-  readonly messageIDHeader: string;
-
-  // the IDs that the mail answers, nearest first
-  readonly references: readonly string[];
+export interface MailTables {
+  mail_mailboxes: MailboxesTable;
+  mail_mails: MailsTable;
 }
 
-// Reads the text and the links of a mail's HTML where the web fetch tool reads a page: in the fetch
-// sandbox, which makes no request.
-export interface MailHTMLReader {
-  readonly readHTML: (html: string) => Promise<FetchReply>;
+export type MailRow = Readonly<MailsTable>;
+
+export interface MailScope {
+  readonly name: 'mail';
+  readonly tables: MailTables;
+  readonly subjects: 'mail.mail' | 'mail.thread' | 'mail.mailbox';
 }
 
-export interface MailSettings {
-  // the assistant's own address
+// The mailbox that is connected now.
+export interface ConnectedMailbox {
+  readonly mailboxID: string;
   readonly address: string;
-  readonly hostPollIntervalMs: number;
-  readonly wake: WakeRulesConfig;
-
-  // the most characters of a link's path that its tag shows, as the web fetch tool sets it
-  readonly linkPathChars: number;
-
-  // the most bytes of one part of a mail's text, as the web fetch tool sets it
-  readonly textBytes: number;
+  readonly secretRef: string;
+  readonly connectedBy: ActionID;
+  readonly sinceSeq: number;
+  readonly startsAtMs: number;
+  readonly connectedAtMs: number;
+  readonly cursor: HostCursor | null;
+  readonly foundOrigins: readonly string[];
 }
 
-// A file of a code run, which a mail sends or a received attachment becomes.
-interface MailFileRow {
-  readonly thread: string;
-  readonly bytes: number;
-  readonly mediaType: string;
-}
-
-export type MailFileEntry =
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'forgotten'; readonly row: MailFileRow }
-  | {
-      readonly kind: 'ok';
-      readonly row: MailFileRow;
-
-      // the last segment of the file's path in the run's result
-      readonly name: string;
-
-      // the file is a kept stream of the run, not a file the program wrote
-      readonly isStream: boolean;
-    };
-
-export type MailFileRead =
-  | { readonly kind: 'ok'; readonly bytes: Uint8Array<ArrayBuffer> }
-  | { readonly kind: 'missing' | 'forgotten' };
-
-// The files of the threads' code runs, which the mail module reads to send them.
-export interface MailFileReader {
-  // the file with its run's result, whatever thread it belongs to
-  readonly readEntry: (fileID: string) => Promise<MailFileEntry>;
-
-  // the file's bytes, when it belongs to the thread
-  readonly readFile: (thread: string, fileID: string) => Promise<MailFileRead>;
-}
-
-// A file that bytes became, for a result record to hold.
-interface MailStoredFile {
-  readonly file: string;
-  readonly mediaType: string;
-  readonly files: readonly {
-    readonly file: string;
-    readonly path: string;
-    readonly bytes: number;
-    readonly mediaType: string;
-  }[];
-  readonly attachments: readonly Uint8Array<ArrayBuffer>[];
-
-  // writes the file's row in the transaction of the result record that holds its bytes
-  readonly writeBeside: (tx: WriteTransaction, sequence: number) => Promise<void>;
-}
-
-interface StoredFileRequest {
-  readonly name: string;
-  readonly bytes: Uint8Array<ArrayBuffer>;
-  readonly thread: string;
-}
-
-interface LinkTagRequest {
-  readonly urls: readonly string[];
-  readonly linkPathChars: number;
-}
-
-interface LinkedTextRequest {
-  // the text of a fetcher's reply, with a mark where each link ends
-  readonly text: string;
-
-  // the target of each mark, by the index the mark names
-  readonly links: readonly string[];
-  readonly textBytes: number;
-  readonly linkPathChars: number;
-}
-
-// What the mail module takes from the web tools and the code files, which the server wires: the
-// two modules never import each other.
-export interface MailPorts extends MailFileReader {
-  // keeps bytes as a file of the thread
-  readonly buildStoredFile: (request: StoredFileRequest) => MailStoredFile;
-
-  // numbers each URL in the session of the call, as a search hit is, and returns each URL's tag, or
-  // null when the session ended
-  readonly writeLinkTags: (
-    run: ToolRun,
-    request: LinkTagRequest,
-  ) => Promise<ReadonlyMap<string, string> | null>;
-
-  // numbers each link of a text the fetcher read, and returns the text with each mark replaced by
-  // its tag, or null when the session ended
-  readonly writeLinkedText: (run: ToolRun, request: LinkedTextRequest) => Promise<string | null>;
-
-  // cuts a text into parts of at most limitBytes, and never inside a link tag of the text
-  readonly collectParts: (linked: PartedText, limitBytes: number) => string[];
-}
-
-// a text with the place of each link tag in it, in UTF-16 code units
-export interface PartedText {
-  readonly text: string;
-  readonly tags: readonly { readonly start: number; readonly end: number }[];
-}
-
-export interface MailActionAttempt {
-  readonly actionID: string;
-  readonly tool: string;
-  readonly arguments: JSONObject;
-}
-
-export type MailProviderResponse =
-  | { readonly kind: 'success'; readonly result: JSONObject }
-  | { readonly kind: 'refused'; readonly reason: string };
-
-export type MailCheckResponse =
-  | { readonly kind: 'found'; readonly result: JSONObject }
-  | { readonly kind: 'not_found' }
-  | { readonly kind: 'inconclusive' };
-
-// The queue's connector of a mail tool, in the shape the actions module runs.
-export interface MailActionConnector {
-  readonly run: (attempt: MailActionAttempt) => Promise<MailProviderResponse>;
-  readonly reconcile: {
-    readonly kind: 'check';
-    readonly tool: string;
-    readonly onNotFound: 'ask';
-  };
-  readonly check: (attempt: MailActionAttempt) => Promise<MailCheckResponse>;
-}
-
-export interface MailContext {
-  readonly log: Log;
-  readonly clock: Clock;
-  readonly definitions: () => Definitions;
-  readonly settings: MailSettings;
-  readonly logEvent: Logger;
-  readonly ports: MailPorts;
-}
-
-// The context of the tools and the connector, which run in a server that holds the whole tasks
-// context.
-export interface MailToolContext extends MailContext {
-  readonly tasks: TasksContext;
-  readonly readOwnerEmails?: (tx: WriteTransaction) => Promise<readonly string[]>;
-}
-
-interface MailMessageTable {
-  readonly message_id: string;
-  readonly short_id: string;
-  readonly thread_short_id: string;
-  readonly host_message_id: string;
-  readonly direction: 'in' | 'out';
-
-  // epoch ms
-  readonly received_at: number;
-  readonly unread: number;
-  readonly header_hash: string;
-
-  // the record that holds the mail's text
-  readonly record_sequence: number;
-  readonly updated_sequence: number;
-}
-
-export type MailTables = CheckedTables<Readonly<{ mail_messages: MailMessageTable }>>;
+// Whether a list that you keep holds a place, and since when by the log's order. This is the shape that
+// rules asks of a list, which no feature may import.
+export type AddressKeeper = (
+  wired: WiredRead,
+  place: MailPlace,
+) => Promise<{ readonly sinceSeq: number } | null>;

@@ -1,0 +1,267 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { match } from 'ts-pattern';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { UNUSED_DAYS } from './constants.ts';
+import { ForgetEverything } from './forget-everything.tsx';
+import { ForgottenItemsContext } from './forgotten-items-context.ts';
+import { formatSearchMode } from './format-search-mode.ts';
+import { MemoryExport } from './memory-export.tsx';
+import { MemoryItemView } from './memory-item-view.tsx';
+import { MemoryList } from './memory-list.tsx';
+import { MemoryRows } from './memory-rows.tsx';
+import { MemoryTopics } from './memory-topics.tsx';
+import { toItemRow } from './to-memory-row.ts';
+import type { MemorySearch, MemoryView } from './types.ts';
+import { useMemoryReadGate } from './use-memory-read-gate.ts';
+
+export interface MemoryPageProps {
+  readonly search: MemorySearch;
+  readonly onSearch: (search: MemorySearch) => void;
+}
+
+// What nixie remembers. Search finds active items only, as memory's own search does, and the lists
+// below it hold the rest.
+export function MemoryPage(props: MemoryPageProps): ReactNode {
+  const search = props.search;
+  const [itemIDs, setItemIDs] = useState<ReadonlySet<string>>(new Set());
+
+  const onForgotten = (forgotten: readonly string[]): void => {
+    setItemIDs((previous) => new Set([...previous, ...forgotten]));
+  };
+
+  return (
+    <ForgottenItemsContext value={{ itemIDs, onForgotten }}>
+      <main className={pageStyles.page}>
+        <h1 className={pageStyles.heading}>Memory</h1>
+        {search.item === undefined ? null : (
+          <MemoryItemView
+            itemID={search.item}
+            key={search.item}
+            onClosed={() => {
+              const { item: _item, ...remaining } = search;
+
+              props.onSearch(remaining);
+            }}
+          />
+        )}
+        <MemorySearchForm
+          key={search.query ?? ''}
+          onSearch={(query) => {
+            const next = query === '' ? {} : { query };
+
+            props.onSearch(next);
+          }}
+          query={search.query ?? ''}
+        />
+        <MemoryViews />
+        <MemoryShown search={search} />
+        <MemoryExport />
+        <ForgetEverything />
+      </main>
+    </ForgottenItemsContext>
+  );
+}
+
+interface MemorySearchFormProps {
+  readonly query: string;
+  readonly onSearch: (query: string) => void;
+}
+
+function MemorySearchForm(props: MemorySearchFormProps): ReactNode {
+  const [query, setQuery] = useState(props.query);
+
+  return (
+    <form
+      aria-label="Search memory"
+      className={pageStyles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+
+        // an empty box ends a search, and does nothing without one
+        if (query.trim() !== '' || props.query !== '') {
+          props.onSearch(query.trim());
+        }
+      }}
+      role="search"
+    >
+      <input
+        aria-label="Words"
+        onChange={(event) => {
+          setQuery(event.target.value);
+        }}
+        placeholder="Words to find"
+        value={query}
+      />
+      <button className={pageStyles.button} type="submit">
+        Search
+      </button>
+    </form>
+  );
+}
+
+const views = [
+  { view: 'self', label: "nixie's self-notes" },
+  { view: 'ending', label: 'Ending soon' },
+  { view: 'unused', label: 'Unused' },
+  { view: 'retired', label: 'Retired' },
+  { view: 'forgotten', label: 'Forgotten' },
+] as const satisfies readonly { readonly view: MemoryView; readonly label: string }[];
+
+function MemoryViews(): ReactNode {
+  return (
+    <nav aria-label="Lists" className={pageStyles.actions}>
+      <Link className={pageStyles.link} search={{}} to="/memory">
+        Overview
+      </Link>
+      {views.map((one) => (
+        <Link className={pageStyles.link} key={one.view} search={{ view: one.view }} to="/memory">
+          {one.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+interface MemoryShownProps {
+  readonly search: MemorySearch;
+}
+
+function MemoryShown(props: MemoryShownProps): ReactNode {
+  const { item: _item, ...shown } = props.search;
+
+  if (shown.query !== undefined) {
+    return <MemoryResults key={shown.query} query={shown.query} />;
+  }
+
+  if (shown.topic !== undefined) {
+    return (
+      <MemoryList
+        empty="No active item has this topic."
+        key={`${shown.subject ?? ''}/${shown.topic}`}
+        search={shown}
+        source={{ kind: 'topic', topic: shown.topic, subject: shown.subject ?? null }}
+        title={`Topic ${shown.topic}`}
+      />
+    );
+  }
+
+  if (shown.view !== undefined) {
+    return <MemoryViewList key={shown.view} view={shown.view} />;
+  }
+
+  return (
+    <>
+      <MemoryList
+        empty="Nothing is pinned."
+        search={shown}
+        source={{ kind: 'state', state: 'pinned' }}
+        title="Pinned"
+      />
+      <MemoryList
+        empty="Nothing is new in the last 7 days."
+        search={shown}
+        source={{ kind: 'state', state: 'new' }}
+        title="New this week"
+      />
+      <MemoryTopics />
+    </>
+  );
+}
+
+interface MemoryResultsProps {
+  readonly query: string;
+}
+
+function MemoryResults(props: MemoryResultsProps): ReactNode {
+  const nixie = useNixieClient();
+  const enabled = useMemoryReadGate();
+
+  const found = useQuery({
+    ...buildOperationQuery(nixie, 'memory.recall', { query: props.query, limit: 50 }),
+    enabled,
+  });
+
+  if (found.isPending) {
+    return <p className={pageStyles.muted}>Searching…</p>;
+  }
+
+  if (found.isError) {
+    return <p role="alert">The search did not finish. {describeRequestError(found.error)}</p>;
+  }
+
+  if (found.data.kind !== 'recalled') {
+    return null;
+  }
+
+  const mode = formatSearchMode(found.data);
+
+  return (
+    <section aria-label="Search results">
+      <h2 className={pageStyles.subheading}>Items that match “{props.query}”</h2>
+      {mode === null ? null : <p className={pageStyles.muted}>{mode}</p>}
+      <MemoryRows
+        empty="No active item matches."
+        label="Matches"
+        rows={found.data.items.map((item) => toItemRow(item))}
+        search={{ query: props.query }}
+      />
+    </section>
+  );
+}
+
+interface MemoryViewListProps {
+  readonly view: MemoryView;
+}
+
+function MemoryViewList(props: MemoryViewListProps): ReactNode {
+  const search = { view: props.view };
+
+  return match(props.view)
+    .with('self', () => (
+      <MemoryList
+        empty="nixie noted nothing about itself."
+        search={search}
+        source={{ kind: 'self' }}
+        title="nixie's self-notes"
+      />
+    ))
+    .with('ending', (state) => (
+      <MemoryList
+        empty="No item ends in the next 30 days."
+        search={search}
+        source={{ kind: 'state', state }}
+        title="Ending within 30 days"
+      />
+    ))
+    .with('unused', () => (
+      <MemoryList
+        empty={`No unpinned item in use has gone more than ${String(UNUSED_DAYS)} days without coming up.`}
+        search={search}
+        source={{ kind: 'unused' }}
+        title={`Unused for ${String(UNUSED_DAYS)} days`}
+      />
+    ))
+    .with('retired', (state) => (
+      <MemoryList
+        empty="No item is retired."
+        search={search}
+        source={{ kind: 'state', state }}
+        title="Retired"
+      />
+    ))
+    .with('forgotten', (state) => (
+      <MemoryList
+        empty="You forgot no item."
+        search={search}
+        source={{ kind: 'state', state }}
+        title="Forgotten"
+      />
+    ))
+    .exhaustive();
+}

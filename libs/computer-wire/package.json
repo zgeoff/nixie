@@ -1,0 +1,13 @@
+{
+  "name": "@heynixie/computer-wire",
+  "version": "0.0.0",
+  "private": true,
+  "description": "what nixie and the program on the assistant's desktop say to each other: requests, replies, questions and the screen's bytes",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  }
+}

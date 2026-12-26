@@ -1,15 +1,18 @@
 import { createConnection } from 'node:net';
-import type { ToolTarget } from '@heynixie/sandbox';
-import { ignoreRejection } from '@zgeoff/std';
-import type { ImpRelay, ImpRelayHandlers } from '../types';
+import type { ImpRelay, ImpRelayHandlers } from '../types.ts';
 
-// impd binds each reverse forward to its imp, so the target belongs to the sandbox's run whatever
-// the guest claims.
+interface RelayTarget {
+  readonly host: string;
+  readonly port: number;
+}
+
+// impd binds each reverse forward to its imp, so the target belongs to the sandbox whatever the
+// guest claims.
 export function startToolRelay(
-  target: ToolTarget,
+  target: RelayTarget,
   accept: (handlers: ImpRelayHandlers) => ImpRelay,
 ): void {
-  const socket = 'path' in target ? createConnection(target.path) : createConnection(target);
+  const socket = createConnection(target);
 
   const relay = accept({
     onData: async (data) => {
@@ -32,11 +35,7 @@ export function startToolRelay(
   socket.on('data', (chunk: Uint8Array) => {
     if (!relay.send(chunk)) {
       socket.pause();
-
-      ignoreRejection(
-        waitForRoom(relay, () => socket.resume()),
-        'a relay that closes destroys the socket that waits for room',
-      );
+      void waitForRoom(relay, () => socket.resume());
     }
   });
 

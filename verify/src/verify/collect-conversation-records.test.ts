@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { collectConversationRecords } from './collect-conversation-records';
+import { collectConversationRecords } from './collect-conversation-records.ts';
 
 test('it keeps the record lines and drops every other line', () => {
   const lines = [

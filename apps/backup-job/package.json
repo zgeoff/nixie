@@ -2,31 +2,27 @@
   "name": "@heynixie/backup-job",
   "version": "0.0.0",
   "private": true,
+  "description": "the `nixie-backup` bin, a program apart from nixie that encrypts the staged backups, ships them to storage and fetches them back",
+  "bin": {
+    "nixie-backup": "./src/main.ts"
+  },
   "type": "module",
   "exports": {
-    "./test-utils": "./src/test-utils/index.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "bun build src/main.ts --target=bun --development --define NIXIE_TEST_BUILD=false --outfile dist/main.js"
+    "build": "bun build src/main.ts --target=bun --outfile dist/main.js"
   },
   "dependencies": {
-    "@heynixie/async": "workspace:*",
+    "@heynixie/backup-set": "workspace:*",
+    "@heynixie/environment": "workspace:*",
     "@heynixie/logger": "workspace:*",
-    "@heynixie/wire": "workspace:*",
-    "gunshi": "catalog:",
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/backup": "workspace:*",
-    "@heynixie/connections": "workspace:*",
-    "@heynixie/db": "workspace:*",
-    "@heynixie/log": "workspace:*",
-    "@heynixie/memory": "workspace:*",
-    "@heynixie/testing": "workspace:*",
     "@zgeoff/rig": "catalog:",
-    "@zgeoff/std": "catalog:",
-    "@zgeoff/testing": "catalog:",
-    "kysely": "catalog:",
-    "tiny-invariant": "catalog:"
+    "@zgeoff/testing": "catalog:"
   }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { pickSignInPage } from './pick-sign-in-page';
+import { pickSignInPage } from './pick-sign-in-page.ts';
 
 test.each([
   {

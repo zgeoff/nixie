@@ -1,10 +1,20 @@
 import { join } from 'node:path';
-import type { Encoder } from '@heynixie/memory';
 import { Tokenizer } from '@huggingface/tokenizers';
-import { collectTextChunks } from './collect-text-chunks';
+import pinnedFilesText from '../model-files.txt' with { type: 'text' };
+import { buildEncoderID } from './build-encoder-id.ts';
+import { collectTextChunks } from './collect-text-chunks.ts';
+import { parsePinnedFiles } from './parse-pinned-files.ts';
+import { readModelFaults } from './read-model-faults.ts';
 
-export interface ONNXEncoder extends Encoder {
-  readonly stop: () => Promise<void>;
+// The shape memory's encoder port takes, so the distribution can hand it over as it is. A query
+// and a stored text encode differently.
+export interface ONNXEncoder {
+  readonly encode: (
+    texts: readonly string[],
+    kind: 'query' | 'document',
+  ) => Promise<readonly Float32Array[]>;
+  readonly splitText: (text: string) => readonly string[];
+  readonly close: () => Promise<void>;
 }
 
 // The model reads at most 512 tokens, its 2 special tokens included, so a stored text of more splits
@@ -16,9 +26,29 @@ const chunkTokens = 100;
 // The model card asks for this prefix on a query and for none on a stored text.
 const queryPrefix = 'Represent this sentence for searching relevant passages: ';
 
+// The id search keys stored vectors by, known without loading the model.
+export const ONNX_ENCODER_ID = buildEncoderID(
+  parsePinnedFiles(pinnedFilesText),
+  `window ${windowTokens}, chunk ${chunkTokens}`,
+);
+
+// Refuses to start on a folder whose files differ from the pinned ones, so a wrong revision or a
+// damaged download never encodes.
 export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
+  const pinned = parsePinnedFiles(pinnedFilesText);
+
+  const faults = await readModelFaults(modelDir, pinned);
+
+  if (faults.length > 0) {
+    throw new Error(`the encoder model in ${modelDir} is not the pinned one: ${faults.join('; ')}`);
+  }
+
   // A dynamic import loads the native ONNX runtime only in a process that runs the encoder.
   const ort = await import('onnxruntime-node');
+
+  // The runtime scans for GPUs even for a CPU session, and on some virtual machines it warns about a
+  // device it can't read.
+  ort.env.logLevel = 'error';
 
   const [tokenizerJSON, tokenizerConfig] = await Promise.all([
     readJSONObject(join(modelDir, 'tokenizer.json')),
@@ -68,16 +98,34 @@ export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
     return normalizeVector(pooled.data);
   };
 
+  // Close can come while a run is in flight, such as when the host stops during a recall. Releasing
+  // the session under a run is unsafe, so close waits for that run and later encodes refuse.
+  let isStopped = false;
+
+  const runs = new Set<Promise<void>>();
+
   return {
     encode: async (texts, kind) => {
       const vectors: Float32Array[] = [];
 
       for (const text of texts) {
+        if (isStopped) {
+          throw new Error('the encoder is stopped');
+        }
+
         const input = kind === 'query' ? `${queryPrefix}${text}` : text;
+        const settled = Promise.withResolvers<void>();
 
-        const vector = await encodeText(input);
+        runs.add(settled.promise);
 
-        vectors.push(vector);
+        try {
+          const vector = await encodeText(input);
+
+          vectors.push(vector);
+        } finally {
+          settled.resolve();
+          runs.delete(settled.promise);
+        }
       }
 
       return vectors;
@@ -86,7 +134,12 @@ export async function startONNXEncoder(modelDir: string): Promise<ONNXEncoder> {
       countTokens(text) <= windowTokens
         ? [text]
         : collectTextChunks(text, countTokens, chunkTokens),
-    stop: () => session.release(),
+    close: async () => {
+      isStopped = true;
+
+      await Promise.all(runs);
+      await session.release();
+    },
   };
 }
 

@@ -1,12 +1,2 @@
-export { startTestVault } from './start-test-vault';
-export type { TestGuestState } from './start-test-computer';
-export { startTestComputer } from './start-test-computer';
-export { seedCardEntry } from './seed-card-entry';
-export type { SeededLockKey } from './seed-lock-key';
-export { seedLockKey } from './seed-lock-key';
-export { seedSealedEntry } from './seed-sealed-entry';
-export { seedLegacyEntry } from './seed-legacy-entry';
-export type { TestLockClient } from './create-test-lock-client';
-export { createTestLockClient } from './create-test-lock-client';
-export { getTestDumpFolder, startTestAccountTools } from './start-test-account-tools';
-export { readEntryFacts } from '../entry/read-entry-facts';
+export { buildEarlierLock } from '../import/test-utils/build-earlier-lock.ts';
+export { createTestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';

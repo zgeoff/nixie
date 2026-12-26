@@ -1,0 +1,28 @@
+{
+  "name": "@heynixie/v1-tasks",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's tasks",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/tasks": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/timers": "workspace:*",
+    "@heynixie/v1-definitions": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/conversation": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/time": "workspace:*",
+    "@zgeoff/testing": "catalog:"
+  }
+}

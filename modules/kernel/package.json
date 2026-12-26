@@ -1,0 +1,25 @@
+{
+  "name": "@heynixie/kernel",
+  "version": "0.0.0",
+  "private": true,
+  "description": "runs operations under the user's policy: actions, keyed repeats, questions, sends and the feature kit",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

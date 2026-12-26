@@ -1,30 +1,18 @@
+export { createMail } from './create-mail.ts';
+export { MAIL_KINDS, MAIL_SUBJECT_TYPE, MOST_LISTED, THREAD_SUBJECT_TYPE } from './constants.ts';
+export { MAIL_MIGRATIONS } from './schema/mail-migrations.ts';
+export type { QueuedPayload, ReceivedPayload } from './state/parse-mail-event.ts';
+export { toMessageDigest } from './state/to-message-digest.ts';
+
 export type {
   HostChanges,
   HostCursor,
   HostMail,
-  MailActionConnector,
-  MailContext,
-  MailFileReader,
-  MailPorts,
+  LinkedText,
   MailHost,
-  MailHTMLReader,
-  MailSettings,
-  MailToolContext,
+  MailOptions,
   OutgoingMail,
-  ParsedMail,
-} from './types';
-
-export type { MailRecordKind } from './record/mail-record-kind';
-export { mailRecordTopics } from './record/mail-record-topics';
-export { mailMessagesProjection } from './store/mail-messages-projection';
-export type { MailConfig } from './config/mail-config-schema';
-export { mailConfigSchema } from './config/mail-config-schema';
-export { buildMailSettings } from './config/build-mail-settings';
-export { MailHostError } from './host/mail-host-error';
-export { buildMailSource } from './source/build-mail-source';
-export { mailWakeSource } from './source/mail-wake-source';
-export { readMailBodyFields } from './connector/read-mail-body-fields';
-export { buildMailConnectors } from './connector/build-mail-connectors';
-export { mailToolNames } from './connector/mail-tool-names';
-export { buildMailTools } from './tool/build-mail-tools';
-export { parseMail } from './parse/parse-mail';
+  Outside,
+  SentMail,
+  TagLinks,
+} from './types.ts';

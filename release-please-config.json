@@ -6,7 +6,7 @@
   "initial-version": "0.1.0",
   "packages": {
     ".": {
-      "extra-files": ["apps/server/src/nixie-version.ts"]
+      "extra-files": ["apps/nixie/src/nixie-version.ts"]
     }
   }
 }

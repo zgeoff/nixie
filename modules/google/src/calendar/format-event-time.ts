@@ -1,30 +1,35 @@
-import { datePattern } from './constants';
+const DAY_MS = 24 * 60 * 60_000;
 
-// An event time for a card: the weekday, the day, the month, the year and the time, in the zone of
-// the time tool, with the zone's city, such as `Wed 18 Nov 2026, 14:00 Sydney`. An all-day event
-// shows its date and `all day`. Text that is no time shows as it is.
-export function formatEventTime(value: string, zone: string): string {
-  if (datePattern.test(value)) {
-    const day = new Date(`${value}T00:00:00Z`).toLocaleDateString('en-GB', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
+// A time as a card shows it, on the clock of the zone given and with its city, such as Sun 14 Mar 2027,
+// 09:30 Auckland. The end of a whole-day event shows the last day, which is the day before the date it
+// holds.
+export function formatEventTime(text: string, place: 'end' | 'start', zone: string): string {
+  const atMs = Date.parse(text);
 
-    return `${day.replaceAll(',', '')} (all day)`;
+  if (Number.isNaN(atMs)) {
+    return 'no time';
   }
 
-  const timeMs = Date.parse(value);
+  if (!text.includes('T')) {
+    const dayMs = place === 'end' ? atMs - DAY_MS : atMs;
 
-  if (Number.isNaN(timeMs)) {
-    return value;
+    return `${formatDay(dayMs, 'UTC')} (all day)`;
   }
 
-  const date = new Date(timeMs);
+  const clock = new Date(atMs).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: zone,
+  });
 
-  const day = date
+  const city = (zone.split('/').at(-1) ?? zone).replaceAll('_', ' ');
+
+  return `${formatDay(atMs, zone)}, ${clock} ${city}`;
+}
+
+function formatDay(atMs: number, zone: string): string {
+  return new Date(atMs)
     .toLocaleDateString('en-GB', {
       weekday: 'short',
       day: 'numeric',
@@ -33,15 +38,4 @@ export function formatEventTime(value: string, zone: string): string {
       timeZone: zone,
     })
     .replaceAll(',', '');
-
-  const clock = date.toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: zone,
-  });
-
-  const city = (zone.split('/').pop() ?? zone).replaceAll('_', ' ');
-
-  return `${day}, ${clock} ${city}`;
 }

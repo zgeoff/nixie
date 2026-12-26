@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/v1-loop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's model loop",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/conversation": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/v1-import": "workspace:*"
+  },
+  "devDependencies": {
+    "@heynixie/v1-conversation": "workspace:*",
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

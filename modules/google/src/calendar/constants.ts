@@ -1,28 +1,24 @@
-import { z } from 'zod';
+// The calendar that every account has.
+export const PRIMARY = 'primary';
+export const EVENT_SUBJECT_TYPE = 'google.event';
+export const CREATE_EFFECT = 'google.calendar-create-event';
+export const CHANGE_EFFECT = 'google.calendar-change-event';
+export const CANCEL_EFFECT = 'google.calendar-cancel-event';
 
-export const datePattern = /^\d{4}-\d{2}-\d{2}$/u;
+// A change that Google emails somebody about, whichever tool makes it.
+export const INVITE_EFFECT = 'google.calendar-invite';
 
-export const dateTimePattern =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u;
+// Google cuts a private property longer than this, and says nothing.
+export const MOST_MARKS_CHARS = 1024;
 
-// the calendar a tool reaches when the call names none
-export const primaryCalendar = 'primary';
-const responseValues = ['accepted', 'declined', 'tentative', 'needsAction'] as const;
+// How the assistant writes the two times of an event.
+export const START_WORDS =
+  'When it starts, as RFC 3339 with an offset, such as 2027-03-14T09:30:00+13:00, or as a date alone for an all-day event, such as 2027-03-14.';
 
-// The fields of an event in a tool's output schema. The fields that cannot carry words are
-// endorsed.
-export const eventOutputShape = {
-  event: z.string(),
-  title: z.string(),
-  start: z.string().nullable().meta({ 'x-endorsed': true }),
-  end: z.string().nullable().meta({ 'x-endorsed': true }),
-  isAllDay: z.boolean().meta({ 'x-endorsed': true }),
-  location: z.string().nullable(),
-  organizer: z.string().nullable(),
-  guests: z.array(z.string()),
-  yourResponse: z.enum(responseValues).nullable().meta({ 'x-endorsed': true }),
-  status: z.enum(['confirmed', 'tentative', 'cancelled']).meta({ 'x-endorsed': true }),
-};
+export const END_WORDS =
+  'When it ends, in the same form as start. For an all-day event, give the day after its last day, so 2027-03-15 ends an event on 2027-03-14.';
 
-// an email address as a guest: no space, comma, semicolon or angle bracket
-export const guestAddressPattern = String.raw`^[^\s@,;<>]+@[^\s@,;<>]+$`;
+export const EVENT_GONE = 'Google no longer has this event.';
+
+export const GUESTS_CHANGED =
+  'The people whom Google would email are not those that were checked, so nixie changed nothing. Read the event again with calendar_read_event, then ask again.';

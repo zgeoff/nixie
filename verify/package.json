@@ -2,30 +2,30 @@
   "name": "@heynixie/verify",
   "version": "0.0.0",
   "private": true,
+  "description": "the verify CLI, which drives a running nixie as its user would and records what it checked",
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "dependencies": {
     "@heynixie/coding-atc": "workspace:*",
-    "@heynixie/connectors": "workspace:*",
     "@heynixie/contract": "workspace:*",
-    "@heynixie/credentials": "workspace:*",
-    "@heynixie/egress": "workspace:*",
-    "@heynixie/log": "workspace:*",
-    "@heynixie/mail": "workspace:*",
-    "@heynixie/mcp": "workspace:*",
-    "@heynixie/memory": "workspace:*",
-    "@heynixie/model-gateway": "workspace:*",
-    "@heynixie/server": "workspace:*",
-    "@heynixie/testing": "workspace:*",
-    "@heynixie/triggers": "workspace:*",
-    "@heynixie/web": "workspace:*",
-    "@stickybeak/cli": "catalog:",
+    "@heynixie/google": "workspace:*",
+    "@heynixie/listener-gemini": "workspace:*",
+    "@heynixie/mail-text": "workspace:*",
+    "@heynixie/mailhost-fastmail": "workspace:*",
+    "@heynixie/model-provider": "workspace:*",
+    "@heynixie/network": "workspace:*",
+    "@heynixie/sandbox-docker": "workspace:*",
+    "@heynixie/speech-xai": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*",
+    "@heynixie/texts-twilio": "workspace:*",
     "@wringer/browser": "catalog:",
     "@wringer/core": "catalog:",
     "@wringer/db": "catalog:",
     "@wringer/gunshi": "catalog:",
     "@wringer/http": "catalog:",
     "@wringer/stream": "catalog:",
-    "@wringer/terminal": "catalog:",
     "@zgeoff/std": "catalog:",
     "playwright-core": "catalog:",
     "tiny-invariant": "catalog:",
@@ -33,6 +33,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/kernel": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

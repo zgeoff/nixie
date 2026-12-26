@@ -1,6 +1,6 @@
 import { FLEET_CONTRACT, toGatewaySessionID } from '@atcx/contract';
 import { ORPCError, implement } from '@orpc/server';
-import type { FakeATCEvent, FakeATCSession, FakeATCState } from './fake-atc-state';
+import type { FakeATCEvent, FakeATCSession, FakeATCState } from './fake-atc-state.ts';
 
 export interface FakeATCContext {
   // the call carries the contract major that the fake serves
@@ -21,15 +21,12 @@ export function createFakeATCRouter(state: FakeATCState) {
     answer: { get: os.answer.get.handler((call) => readAnswer(state, call.input.answer)) },
     events: {
       read: os.events.read.handler((call) => readEvents(state, call.input)),
-      stream: os.events.stream.handler((call) =>
-        streamEvents(state, call.input.cursor, call.signal),
-      ),
+      stream: os.events.stream.handler(refuseUnimplemented),
     },
     session: {
       list: os.session.list.handler(() => ({
         sessions: [...state.sessions.values()].map((session) => toEntry(session)),
-        daemons:
-          state.daemonState === 'missing' ? [] : [{ name: 'cloud', state: state.daemonState }],
+        daemons: listDaemons(state),
       })),
       get: os.session.get.handler((call) => {
         const session = findSession(state, call.input.session);
@@ -201,31 +198,6 @@ function toTrailEvent(event: FakeATCEvent, index: number) {
   };
 }
 
-async function* streamEvents(
-  state: FakeATCState,
-  cursor: string | undefined,
-  signal?: AbortSignal,
-) {
-  let index = cursor === undefined ? state.trail.length : Number(cursor.slice(1));
-
-  for (;;) {
-    if (signal?.aborted === true) {
-      return;
-    }
-
-    const event = state.trail[index];
-
-    if (event === undefined) {
-      await Bun.sleep(5);
-
-      continue;
-    }
-
-    yield { kind: 'event' as const, event: toTrailEvent(event, index) };
-    index += 1;
-  }
-}
-
 function toEntry(session: FakeATCSession) {
   return {
     id: toGatewaySessionID(session.id),
@@ -250,6 +222,14 @@ function toEntry(session: FakeATCSession) {
       attachment: 'local' as const,
     },
   };
+}
+
+function listDaemons(state: FakeATCState) {
+  return state.daemons.flatMap((name) => {
+    const daemonState = state.daemonStates.get(name) ?? 'up';
+
+    return daemonState === 'missing' ? [] : [{ name, state: daemonState }];
+  });
 }
 
 function findSession(state: FakeATCState, id: string): FakeATCSession {

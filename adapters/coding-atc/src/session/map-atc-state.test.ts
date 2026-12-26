@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mapATCState } from './map-atc-state';
+import { mapATCState } from './map-atc-state.ts';
 
 test.each([
   { state: 'idle', harness: 'running', expected: 'idle' },

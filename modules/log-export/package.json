@@ -1,0 +1,20 @@
+{
+  "name": "@heynixie/log-export",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the export of the whole event log to one file, with each text opened and every secret left out",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

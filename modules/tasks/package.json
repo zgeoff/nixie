@@ -2,34 +2,24 @@
   "name": "@heynixie/tasks",
   "version": "0.0.0",
   "private": true,
+  "description": "tasks: an ongoing one works on one thread, a one-off on a thread for each run, with its waits and what it may do",
   "type": "module",
   "exports": {
-    "./inbox": "./src/entries/inbox/index.ts",
-    "./runner": "./src/entries/runner/index.ts",
-    "./runs": "./src/entries/runs/index.ts",
-    "./task": "./src/entries/task/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
-    "@heynixie/budgets": "workspace:*",
-    "@heynixie/clock": "workspace:*",
-    "@heynixie/contract": "workspace:*",
-    "@heynixie/db": "workspace:*",
-    "@heynixie/log": "workspace:*",
-    "@heynixie/logger": "workspace:*",
-    "@heynixie/retry": "workspace:*",
-    "@heynixie/task-control": "workspace:*",
-    "@heynixie/tools": "workspace:*",
-    "@heynixie/wire": "workspace:*",
-    "@zgeoff/std": "catalog:",
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/settings": "workspace:*",
+    "@heynixie/threads": "workspace:*",
     "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/policy": "workspace:*",
-    "@heynixie/testing": "workspace:*",
-    "@zgeoff/testing": "catalog:",
-    "tiny-invariant": "catalog:"
+    "@heynixie/events": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/test-distribution": "workspace:*"
   }
 }

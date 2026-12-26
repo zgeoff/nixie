@@ -1,0 +1,50 @@
+{
+  "variant": "with-schedule-declined",
+  "messages": {
+    "ownerMessagesKept": 1,
+    "ownerMessagesErased": 1,
+    "kept": "Please water the tomatoes at seven."
+  },
+  "summaries": 2,
+  "memory": {
+    "pinned": "The tomatoes get water at seven every evening",
+    "active": "The fern on the landing gets water every Thursday",
+    "retired": "Prefers the kettle filled to the two-cup line",
+    "forgotten": 1
+  },
+  "notes": {
+    "active": "Garden plan 2027",
+    "private": "Spare key spot",
+    "retired": "Old bike lock",
+    "forgotten": 1,
+    "links": 2
+  },
+  "reminders": {
+    "pending": [
+      "Bins (overdue at stop)",
+      "Kiln",
+      "Plumber (updated: about the boiler)",
+      "Chimney (due 90 days after t0, armed through any journey)"
+    ],
+    "fired": ["Starter"],
+    "skipped": ["Seeds"],
+    "cancelled": ["Dentist"]
+  },
+  "job": {
+    "name": "Weekly seed check",
+    "schedule": "every Saturday at 09:00, Europe/London, catch-up once, from 2026-12-19"
+  },
+  "tasks": {
+    "open": "Seed ledger",
+    "held": "Nursery post",
+    "account": "allotment@bothy.example"
+  },
+  "sentinels": [
+    "SENTINEL-ERASED-GATE-7Q2W",
+    "SENTINEL-ERASED-ATTACH-K9V3",
+    "SENTINEL-ERASED-NOTE-T4M8",
+    "SENTINEL-ERASED-LINK-P5H1",
+    "SENTINEL-ERASED-MEMORY-R8J2",
+    "SENTINEL-ERASED-MEMGIST-W3N6"
+  ]
+}

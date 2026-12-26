@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { runtime } from '@pulumi/pulumi';
-import { createNixie } from '../create-nixie';
-import { buildChildURN } from './build-child-urn';
-import { buildStubResourceMocks } from './build-stub-resource-mocks';
-import { buildTestNixieArgs } from './build-test-nixie-args';
-import { readURN } from './read-urn';
+import { createNixie } from '../create-nixie.ts';
+import { buildChildURN } from './build-child-urn.ts';
+import { buildStubResourceMocks } from './build-stub-resource-mocks.ts';
+import { buildTestNixieArgs } from './build-test-nixie-args.ts';
+import { readURN } from './read-urn.ts';
 
 test("it builds the URN that the mock monitor gives the component's StatefulSet", async () => {
   const stub = buildStubResourceMocks();

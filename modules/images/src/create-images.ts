@@ -1,0 +1,111 @@
+import { files } from '@heynixie/files';
+import { defineFeature } from '@heynixie/kernel';
+import { secrets } from '@heynixie/secrets';
+import invariant from 'tiny-invariant';
+import { IMAGE_SUBJECT_TYPE } from './constants.ts';
+import { buildDraw } from './draw/build-draw.ts';
+import { makeStage } from './library/make-stage.ts';
+import { readLineage } from './library/read-lineage.ts';
+import { writeKept } from './library/write-kept.ts';
+import { buildChangeSettings } from './operations/build-change-settings.ts';
+import { buildConnect } from './operations/build-connect.ts';
+import { buildDisconnect } from './operations/build-disconnect.ts';
+import { buildForget } from './operations/build-forget.ts';
+import { buildImport } from './operations/build-import.ts';
+import { buildList } from './operations/build-list.ts';
+import { buildName } from './operations/build-name.ts';
+import { buildPin } from './operations/build-pin.ts';
+import { buildProfiles } from './operations/build-profiles.ts';
+import { buildReadSettings } from './operations/build-read-settings.ts';
+import { buildRead } from './operations/build-read.ts';
+import { IMAGES_MIGRATIONS } from './schema/images-migrations.ts';
+import { buildImagesSettings } from './settings/build-images-settings.ts';
+import { IMAGES_PROJECTION } from './state/images-projection.ts';
+import { makeIsPhoto } from './state/make-is-photo.ts';
+import type {
+  ImagesOptions,
+  ImagesParts,
+  ImagesTables,
+  KeepOptions,
+  KeptPicture,
+  StagedPicture,
+} from './types.ts';
+import { buildSourcesWorker } from './workers/build-sources-worker.ts';
+
+// Draws pictures and keeps them in one library that every thread shares. Each call builds its own kit, so
+// every host installs a fresh images feature.
+export function createImages(options: ImagesOptions) {
+  invariant(
+    Object.hasOwn(options.defaults.profiles, options.defaults.defaultProfile),
+    'the default profile is one of the profiles',
+  );
+
+  const settings = buildImagesSettings(options.defaults);
+
+  const kit = defineFeature<ImagesTables>()({
+    name: 'images',
+
+    // A setting and a connection hold no words of the user, and a forget would leave a key behind.
+    subjects: {
+      image: { shortIDPrefix: 'img', forget: 'plain' },
+      settings: { shortIDPrefix: 'ims', forget: 'never' },
+      connection: { shortIDPrefix: 'imc', forget: 'never' },
+    },
+    migrations: [...settings.migrations, ...IMAGES_MIGRATIONS],
+    uses: { files: files.use(), keys: secrets.use({ type: 'provider-key' }) },
+  });
+
+  const isPhoto = makeIsPhoto(kit, kit.uses.files, options);
+
+  const parts: ImagesParts = {
+    options,
+    files: kit.uses.files,
+    keys: kit.uses.keys,
+    isPhoto,
+  };
+
+  const profiles = { settings, providers: options.providers };
+
+  const feature = kit.feature({
+    about: 'draw a picture, or change one that nixie keeps.',
+    operations: {
+      'images.draw': kit.operation(buildDraw(parts, profiles)),
+      'images.import': kit.operation(buildImport(parts)),
+      'images.list': kit.operation(buildList(options)),
+      'images.read': kit.operation(buildRead(options)),
+      'images.name': kit.operation(buildName()),
+      'images.pin': kit.operation(buildPin('pin')),
+      'images.unpin': kit.operation(buildPin('unpin')),
+      'images.forget': kit.operation(buildForget(options)),
+      'images.profiles': kit.operation(buildProfiles(profiles)),
+      'images.read-settings': kit.operation(buildReadSettings(profiles)),
+      'images.change-settings': kit.operation(buildChangeSettings(profiles)),
+      'images.connect': kit.operation(buildConnect(parts)),
+      'images.disconnect': kit.operation(buildDisconnect(parts)),
+    },
+    projections: [kit.projection(settings.projection), kit.projection(IMAGES_PROJECTION)],
+    workers: [kit.worker(buildSourcesWorker())],
+  });
+
+  const save = kit.port(
+    (
+      tx,
+      staged: Extract<StagedPicture, { kind: 'staged' }>,
+      keep: KeepOptions,
+    ): Promise<KeptPicture> => writeKept(kit.uses.files, tx, staged, keep),
+  );
+
+  return {
+    feature,
+
+    // For another feature that keeps a picture here, such as a wall screen's preview. stage runs in its
+    // prepare, and save in the apply that follows.
+    library: {
+      subjectType: IMAGE_SUBJECT_TYPE,
+      stage: makeStage(kit.uses.files),
+      save,
+      isPhoto,
+      readLineage: kit.readPort(readLineage),
+    },
+  };
+}

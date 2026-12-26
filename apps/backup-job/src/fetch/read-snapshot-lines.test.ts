@@ -1,79 +1,82 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { buildResticClient } from '../restic/build-restic-client';
-import { startRestic } from '../start-restic';
-import { createStubRestic } from '../test-utils/create-stub-restic';
-import { readSnapshotLines } from './read-snapshot-lines';
+import { expect, test } from 'bun:test';
+import { buildMockSnapshotMark } from '../test-utils/build-mock-snapshot-mark.ts';
+import { createTestRepository } from '../test-utils/create-test-repository.ts';
+import { readSnapshotLines } from './read-snapshot-lines.ts';
 
 async function setupTest() {
-  const directory = await mkdtemp(join(tmpdir(), 'nixie-snapshot-lines-'));
+  const repositories = { data: createTestRepository('data'), keys: createTestRepository('keys') };
 
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  await repositories.data.create();
+  await repositories.keys.create();
 
-  const restic = await createStubRestic(directory);
-
-  const repos = {
-    data: buildResticClient(
-      { restic, backendEnv: {}, startRestic },
-      { repository: join(directory, 'data'), password: 'data-pass' },
-      'data',
-    ),
-    keys: buildResticClient(
-      { restic, backendEnv: {}, startRestic },
-      { repository: join(directory, 'keys'), password: 'key-pass' },
-      'key',
-    ),
-  };
-
-  await repos.data.createRepository();
-  await repos.keys.createRepository();
-
-  await writeFile(join(directory, 'copy.bin'), 'copy');
-
-  return { directory, repos };
+  return repositories;
 }
 
 test('it prints one line for each snapshot of the data and key repositories', async () => {
   const ctx = await setupTest();
 
-  const keyID = await ctx.repos.keys.writeSnapshot(join(ctx.directory, 'copy.bin'), 'keys.db', [
-    'set-4',
-    'kind-forget',
-    'publish-7',
-  ]);
+  const mark = buildMockSnapshotMark({ publish: 7, set: 4, why: 'forget' });
 
-  const dataID = await ctx.repos.data.writeSnapshot(join(ctx.directory, 'copy.bin'), 'nixie.db', [
-    'set-4',
-    'kind-forget',
-  ]);
+  ctx.keys.add({
+    snapshotID: 'keys-new',
+    shippedAtMs: Date.UTC(2031, 1, 3, 9, 1),
+    mark,
+    isUnfinished: false,
+    paths: ['/keys.db'],
+  });
 
-  const lines = await readSnapshotLines(ctx.repos);
+  ctx.data.add({
+    snapshotID: 'data-new',
+    shippedAtMs: Date.UTC(2031, 1, 3, 9),
+    mark,
+    isUnfinished: false,
+    paths: [],
+  });
+
+  const lines = await readSnapshotLines(ctx);
 
   expect(lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
     {
       repository: 'data',
-      snapshotID: dataID,
-      time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u),
+      snapshotID: 'data-new',
+      time: '2031-02-03T09:00:00.000Z',
       set: 4,
-      kind: 'forget',
-      publish: null,
+      why: 'forget',
+      publish: 7,
     },
     {
       repository: 'key',
-      snapshotID: keyID,
-      time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u),
+      snapshotID: 'keys-new',
+      time: '2031-02-03T09:01:00.000Z',
       set: 4,
-      kind: 'forget',
+      why: 'forget',
       publish: 7,
+    },
+  ]);
+});
+
+test('it prints a snapshot of another program with its ID and time alone', async () => {
+  const ctx = await setupTest();
+
+  ctx.data.add({ snapshotID: 'foreign', mark: null, isUnfinished: false, paths: ['/photos'] });
+
+  const lines = await readSnapshotLines(ctx);
+
+  expect(lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
+    {
+      repository: 'data',
+      snapshotID: 'foreign',
+      time: '1970-01-01T00:00:01.000Z',
+      set: null,
+      why: null,
+      publish: null,
     },
   ]);
 });
 
 test('it prints nothing for repositories with no snapshot', async () => {
   const ctx = await setupTest();
-  const lines = await readSnapshotLines(ctx.repos);
+  const lines = await readSnapshotLines(ctx);
 
   expect(lines).toStrictEqual([]);
 });

@@ -1,0 +1,25 @@
+{
+  "name": "@heynixie/notifications",
+  "version": "0.0.0",
+  "private": true,
+  "description": "notifications, which tell each browser that you turned on how many things wait, and never what they are",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/settings": "workspace:*",
+    "@heynixie/timers": "workspace:*",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/test-distribution": "workspace:*"
+  }
+}

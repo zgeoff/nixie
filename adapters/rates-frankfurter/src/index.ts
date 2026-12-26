@@ -1,2 +1,1 @@
-export type { FrankfurterRatesOptions } from './build-frankfurter-rates';
-export { buildFrankfurterRates } from './build-frankfurter-rates';
+export { createFrankfurterRates } from './create-frankfurter-rates.ts';

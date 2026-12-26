@@ -1,49 +1,80 @@
 # chat
 
 The user types a message into the conversation page and presses Send. nixie records the message,
-runs a turn of the model, records the reply, and shows the reply under the message. The user can
-also attach audio: the model listens to the file with the `audio.listen` tool, for the first
-question and for a follow-up.
+runs a turn of the model, records the reply, and shows the reply under the message.
 
 ## Sub-features
 
-- turn: the "Conversation" list shows the message after "You", a collapsed group with the turn's
-  details, then the reply after "nixie". The spinner "nixie is working" shows while the turn runs.
-- turn-details: the collapsed group names the session, the tools the turn called, its token count
-  and its time. Expanded, it holds the groups "Step", "Context" and "Tools", which shows each call's
-  input and result.
-- transcript-switch: the conversation's header holds the checkbox "Show what the model was sent",
-  unticked by default. Ticked, the "Step" line of each turn on the loop harness also names the
-  records of what the model was sent, such as `transcript_opened` and `request_started`. The box
-  keeps its state on the device across a reload.
-- tool-search: before the model calls a deferred tool, it calls `tool.search`, whose result loads
-  that tool. A tool is deferred unless its definition sets `loaded`. The search and the call are
-  separate steps, and each step is a collapsed group of its own between the message and the reply.
-  The search's group comes first, with a line such as "tool search: task list definitions", then the
-  group of the deferred tool's call.
-- kept-reply: on the loop harness, a reply that nixie stored before a step was interrupted shows as
-  sent, with no "Not sent" label.
-- overflow: when the model API refuses a request for its size, nixie opens a new transcript and
-  sends the request again, and the turn's group shows the line "session rebuilt from the log · the
-  request overflowed the model window". If the first request on that transcript overflows too, the
-  conversation waits for you, and its step error names the profile and its `context_window`. You
-  can't drive this path on any target: the scripted model on `local` never refuses a request for its
-  size, so name it in `done` as a path you could not drive.
-- audio: an audio message shows an "Audio" list under its text, with each file's name and length.
-  The turn's details name each listen call with its question.
-- forget: each message and reply has a "Forget" button, which erases it from the conversation.
-- composer: the textbox "Message", the buttons "Camera", "Photos", "Audio" and "Send", and "Turn on
-  voice typing".
+- turn: the "Conversation" list shows the message after "You", then the reply after "nixie ·
+  assistant".
+- tool-calls: tools that follow each other share one closed line, which stands between the messages
+  where they ran. The line shows what each tool did, and the last line of a turn ends with the
+  turn's tokens and time. Open a line to see its tools, and open a tool to see its input and its
+  result. A text over 600 characters opens cut, with a button such as "Show all 4,812 characters".
+  The line stays after a reload.
+- memories: when a turn was shown memories, its line counts them. Open the line to see the list.
+- cut-in: when you send a message while the assistant writes, that answer ends. It stays on the open
+  page marked as unfinished. "Your message cut in." stands there, and the next turn answers. While a
+  tool runs, the message waits for the tool to finish.
+- interrupt: while a turn runs, the button "Interrupt" stands beside "Send". A page that you open
+  partway through the turn shows it too. Press it, and the page shows "You interrupted this turn."
+  Your next message starts a turn.
+- pause: the button "Pause" stands under "Start fresh". Press it, and your messages wait until you
+  press "Resume". When all of nixie is paused, you can also press "Resume" here to let the
+  conversation through. After a restore, press "Resume nixie" on the banner.
+- stop: the button "Stop" stands beside "Pause". Press it, and read what the stop cancels and what
+  runs on. Then press "Stop the conversation", or "Keep it running" to change nothing. A stopped
+  conversation offers only "Restart", also after a reload, and your messages wait until you press
+  it. Can't be driven: a send that the stop calls off or a timer that it ends, because the scripted
+  model has no tool that makes one.
+- sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
+  [files map](feature-files.md) says.
+- plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
+  A code such as `12*34*56` keeps its stars, and a link shows its address. The page formats the
+  assistant's replies.
+- reminder: a reminder that came due shows as plain text, with its name and its time on lines of
+  their own. Set one as the [reminders map](feature-reminders.md) says.
+- task-message: a task's message shows as one line that links to `/tasks/<task ID>`.
+- crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
+  open page loses "Interrupt" when the turn ends, with no reload.
+- failed-turn: when the model gives no answer, a message after "nixie · conversation" says why, and
+  an alert with the button "Retry" stands above the composer.
+- forget: each message and reply has a "Forget" button. When you press it, nixie says what text
+  stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
+  as "— forgotten", with a line that starts with "Key backups:" until you leave the page. Open a
+  tool to find its own "Forget" button, which forgets the tool's input and result.
+- forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
+  "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
+  yours at nixie’s request." Type the curved apostrophe when you wait for that text.
+- start-fresh: the button "Start fresh" stands in a row of its own above the messages. After a
+  press, the list shows the line "Started fresh at" with the time, and the model's next turn reads
+  none of the messages before it. The button is off with no messages, right after a fresh start, and
+  while "Interrupt" shows.
+- composer: the textbox "Message", the button "Send", and the buttons "Photos" and "Camera". What
+  you paste or drop reaches the model marked as pasted. Can't be driven: the commands can't paste or
+  pick a file.
+- switch: the checkbox "Show what the model was sent" shows each record of the model's transcript in
+  its place, and stays on after a reload. Under the record of a request that nixie kept a copy of,
+  the button "Download the copy of this request" saves the copy.
+- link: open `/?message=` with a message's long ID, and the conversation opens at that message,
+  however many earlier pages it has to load. When you open a dead link, the page says that the
+  message isn't in the conversation.
+- hidden-tab: a tab gets live updates only while it is on screen. When the user comes back to it, or
+  returns to the page with Back, the page reads what it missed. "Forget" is off until the page has
+  read the new and the forgotten messages. "Start fresh", "Interrupt" and "Retry" are off until it
+  has also read how the last turns ended. A message the user sends goes at once. When buttons stay
+  off for more than a second, the header says "Catching up…". When a read can't reach nixie, a
+  notice says so in place of "Catching up…". Can't be driven: the commands can't take a tab off
+  screen, and the browser they drive keeps no page for Back.
 
 ## How a user reaches it
 
 - Open `/`, the "Conversation" link of the main navigation, type into "Message" and press "Send".
-- Press "Audio" and choose a file, then send the message.
 
 ## How to drive it
 
-On `local`, queue the reply first, then send the message the way a user does, and read the records
-the turn wrote. `data.records` holds your message, then the reply:
+Queue the reply first, then send the message the way a user does, and read the records the turn
+wrote. `data.records` holds your message, then the reply:
 
 ```wringer
 bun verify action script-reply --text 'The heron left the pond at dawn.'
@@ -54,75 +85,134 @@ bun verify browser snapshot --until-text 'The heron left the pond at dawn.'
 bun verify conversation turn
 ```
 
-To see a search, queue a reply that calls a deferred tool, such as `task.list_definitions`. The
-scripted model calls `tool.search` first, then the tool the search loaded. It skips the search for a
-tool that an earlier search in the conversation loaded. When an earlier turn called the tool, run
-`up --restart` first: the fresh start has an empty conversation, with no tool loaded. The query
-reads only the tool calls after your last message:
+To see a tool call, queue a reply that makes one, such as a reminder, and send a message. With
+`--say-first` the model writes some words before the call, so the tool stands between two replies.
+In the records, read which tools the turn called and how each call ended:
 
 ```wringer
-bun verify action script-reply --text 'No task is defined yet.' --mcp-call '{"tool":"task.list_definitions","input":{}}'
-bun verify browser goto /
-bun verify browser type --role textbox --name Message --value 'Which tasks can you run?'
+bun verify action script-reply --say-first 'Let me set that up.' --text 'I will remind you.' --reminder '{"name":"Heron","note":"Feed the heron","inMinutes":600}'
+bun verify browser type --role textbox --name Message --value 'Remind me to feed the heron.'
 bun verify browser click --role button --name Send
-bun verify browser snapshot --until-text 'No task is defined yet.'
-bun verify db query "select kind, json_extract(payload, '$.tool') as tool from records where thread = 'conversation' and kind = 'tool_called' and sequence > (select max(sequence) from records where thread = 'conversation' and kind = 'owner_message') order by sequence desc"
+bun verify browser snapshot --until-text 'I will remind you.'
+bun verify conversation turn
 ```
 
-Expect: under your message, the turn shows a collapsed group whose line holds "tool search: task
-list definitions", then one whose line holds "task list definitions", then the reply. The query's
-rows show `task.list_definitions`, then `tool.search`, newest first.
-
-Attach audio on `local`. A browser that `bun verify` drives can't choose a file, so the test build
-drops a 60 second MP3 named `harbour.mp3` onto the message box when the browser presses
-Control+Shift+Y. Queue the listen turn first:
+Read what the model was sent with `bun verify model input`, or count the requests that hold a text:
 
 ```wringer
-bun verify action listen-to-audio --question 'What is in this recording?' --text 'It holds the sound of a harbour.'
-bun verify browser press Control+Shift+Y
-bun verify browser snapshot --until-text 'harbour.mp3'
+bun verify model received --text 'Where did the heron go?'
 ```
 
-Then type and send the question as above, and wait for the reply with
-`browser snapshot --until-text`, giving an audio turn 30 s. For a follow-up, queue
-`action listen-to-audio` with `--from 0:30 --to 1:00` and send a second question. Read each listen
-call's outcome beyond the page:
+To see a failed turn, send a message with no reply queued. Then queue a reply, and press "Retry".
+
+To cut in on an answer, hold a reply open, and queue the reply to the message that cuts in:
 
 ```wringer
-bun verify db query "select kind, payload from records where kind = 'tool_result' order by sequence desc limit 2"
-```
-
-On the first turn of a transcript, nixie writes `transcript_opened`, `input_added`,
-`request_started` and `message`. On a later turn of the same transcript, nixie writes the same
-records except `transcript_opened`. A run keeps the rows of earlier checks, so read the line of the
-turn you sent. Open the turn's group, then its "Step" group, and read its line with the box unticked
-and ticked. nixie writes `request_ended` only for a request that gets no answer. To see one, send a
-message with no reply queued, which fails the turn, as [Drive this app](../SKILL.md#drive-this-app)
-says.
-
-For a kept reply, run `bun verify up --restart`, and queue an answer that nixie keeps with
-`action script-kept-reply-kill`. The action kills nixie once the step stores that answer.
-`bun verify` then starts nixie again, and nixie ends the killed step as interrupted:
-
-```wringer
-bun verify sign-in
-bun verify use --feature chat
-bun verify action script-kept-reply-kill --text 'I have watered the beans.' --closing 'The beans are done for today.'
-bun verify browser goto /
-bun verify browser type --role textbox --name Message --value 'Water the beans, then tell me the time.'
+bun verify action script-reply --text 'The heron left at dawn.' --hold-seconds 60
+bun verify action script-reply --text 'The egret stayed.'
+bun verify browser type --role textbox --name Message --value 'Where did the heron go?'
 bun verify browser click --role button --name Send
-bun verify browser snapshot --until-text 'The beans are done for today.'
-bun verify db query "select sequence, kind from records where thread = 'conversation' order by sequence desc limit 20"
+bun verify browser snapshot --until-text 'The heron left at dawn.'
+bun verify browser type --role textbox --name Message --value 'And the egret?'
+bun verify browser click --role button --name Send
+bun verify browser snapshot --until-text 'Your message cut in.'
 ```
 
-Expect: the page still shows "I have watered the beans." The last `model.reply` precedes
-`task.step_interrupted`. Check that the log contains no record voiding that reply.
+To interrupt a turn while the model writes, hold a reply open in the same way and press "Interrupt".
+To interrupt one while a tool runs, make a tool call that lasts. Start the test build with
+`NIXIE_VERIFY_CODE=1`, which needs Docker. Queue a program that sleeps, and press "Interrupt" while
+it runs:
+
+```wringer
+bun verify action script-reply --code-run '{"language":"bash","program":"sleep 40"}' --text 'The long program is done.'
+bun verify browser type --role textbox --name Message --value 'Run the long program.'
+bun verify browser click --role button --name Send
+bun verify browser snapshot --until-text 'button "Interrupt"'
+bun verify browser click --role button --name Interrupt
+bun verify browser snapshot --until-text 'You interrupted this turn.'
+bun verify conversation turn
+```
+
+To stop the conversation, press "Stop", then "Stop the conversation", and read the event that nixie
+stored:
+
+```wringer
+bun verify browser click --role button --name Stop
+bun verify browser click --role button --name 'Stop the conversation'
+bun verify browser snapshot --until-text 'button "Restart"'
+bun verify db query "select kind, clear from events_log where kind = 'conversation.stopped' order by seq desc limit 1"
+```
+
+While it is stopped, queue a reply and send a message, and read that no reply comes. Press
+"Restart", and read the reply. To check a pause, do the same with "Pause" and "Resume".
+
+To crash nixie in the middle of a turn, first send a message to use up any reply that an interrupted
+turn left. Then queue and send the program that sleeps, as for "Interrupt". While the page shows
+"Interrupt", end nixie with `kill -9`, as the [sign-in map](feature-sign-in.md) says. The harness
+starts it again. Wait for the closing reply, and read that the page no longer shows "Interrupt".
+Read in `conversation turn` how the call that was running ended, and that your message was answered
+once.
+
+To start fresh, send a message and wait for its reply. Read the conversation's newest message with
+`db query "select seq, type from threads_messages where thread_id = 'conversation' order by seq desc limit 1"`.
+Press "Start fresh", then run the query again until it gives a later `seq`, of the type
+`conversation.startedFresh`. That message is your "Started fresh at" line, which the page shows last
+in the list:
+
+```wringer
+bun verify browser click --role button --name 'Start fresh'
+bun verify browser snapshot
+```
+
+Once the page shows your line, queue another reply, send another message, and read what the model
+was sent for it:
+
+```wringer
+bun verify action script-reply --text 'Good evening.'
+bun verify browser type --role textbox --name Message --value 'Hello again.'
+bun verify browser click --role button --name Send
+bun verify browser snapshot --until-text 'Good evening.'
+bun verify model input
+```
+
+To forget a message, find it in `data.records` of `conversation turn`, and read its event in the log
+with
+`db query "select kind, erased, payload is null as is_empty from events_log where seq = <sequence>"`.
+Press the message's "Forget" by ref, then "Forget for good", and read the same event again:
+
+```wringer
+bun verify browser click --role button --name 'Forget for good'
+bun verify browser snapshot --until-text 'forgotten'
+```
+
+To download the copy of a request, turn copies on at `/models` with "Keep them for a day". Go back
+to `/`, queue a reply and send a message. Then turn on the switch, and press the button under the
+request's record:
+
+```wringer
+bun verify browser click --role checkbox --name 'Show what the model was sent'
+bun verify browser snapshot --until-text 'Download the copy of this request'
+bun verify browser click --role button --name 'Download the copy of this request'
+bun verify db query "select operation, state from kernel_actions where operation = 'models.read-copy'"
+```
+
+To let the assistant ask for a forget, find the item's short ID, such as with
+`db query "select short_id from events_short_ids where subject_id = '<message ID>'"`. Queue
+`action script-reply --text 'It is gone.' --forget '{"messageID":"<short ID>"}'`, or name a tool
+call with `actionID`. Send a message, then queue one more reply for the turn that hears your answer.
+Press "Forget" on the card at `/approvals`, and read the conversation again.
 
 ## Gotchas
 
 - `conversation turn` reads only the records since `use --feature`, so run `use` before you send.
-- The test build's listener repeats the question it was asked, so the turn's details name your
-  question.
-- On `preview`, wait for the spinner to go with
-  `browser snapshot --wait-ms 60000 --until-no-text 'progressbar "nixie is working"'`, and judge the
-  reply by reading it. The audio path needs the test build, so it runs on `local` only.
+- When you interrupt a turn while its tool runs, the closing reply stays in the queue, and your next
+  message takes it. A held reply has left the queue by the time you see its words.
+- A reload drops the words of an answer that was cut off, because nixie stores whole replies only.
+- Only the user can start fresh: the model has no tool for it, so no scripted reply can do it.
+- `model input` prints only the newest message the model was sent. nixie tells the model of a fresh
+  start in an earlier message, so count the requests that hold its words with
+  `model received --text 'because your human started afresh'`.
+- After a fresh start, nixie still tells the model, with the user's next message, how long ago the
+  last turn and the user's last message were. When a tool call from before the fresh start ends
+  later, such as one that waited for approval, the model still gets the result.
+- Drive "Interrupt" with a program on `local` only, because a preview never runs the model's code.

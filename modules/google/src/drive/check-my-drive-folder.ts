@@ -1,75 +1,58 @@
-import type { ConnectorContext } from '@heynixie/connections/connector';
-import type { PrepareRefusal } from '@heynixie/tools/definition';
+import { SendRefusedError } from '@heynixie/kernel';
 import { z } from 'zod';
-import { buildFailureRefusal } from '../call/build-failure-refusal';
-import { buildGoogleFailure } from '../call/build-google-failure';
-import { callGoogle } from '../call/call-google';
-import type { GoogleHosts } from '../types';
+import type { GoogleLine } from '../sends/types.ts';
+import { toRefusedError } from '../wire/to-refused-error.ts';
+import { FOLDER_TYPE } from './constants.ts';
+import { readFile } from './read-file.ts';
+import { toFileURL } from './to-file-url.ts';
 
-const rootSchema = z.object({ id: z.string().min(1) });
+const rootFolder = z.object({ id: z.string().min(1) });
+const OUTSIDE = "Google didn't show that the file is in My Drive, so nixie moved nothing.";
 
-const folderSchema = rootSchema.extend({
-  parents: z.tuple([z.string().min(1)]),
-  mimeType: z.literal('application/vnd.google-apps.folder'),
-  driveId: z.never().optional(),
-  trashed: z.literal(false),
-});
-
-const outside = {
-  status: 'error',
-  message: 'Drive did not confirm that the file is in My Drive.',
-} as const;
-
-// The drive space includes files outside My Drive. Only a chain of folders back to this
-// account's root establishes that the file is inside it.
+// Throws unless the folder is in My Drive. A file can be yours and sit elsewhere, and only its folders,
+// one after the other up to the root, show where it is.
 export async function checkMyDriveFolder(
-  hosts: GoogleHosts,
-  context: ConnectorContext,
+  line: Pick<GoogleLine, 'ask'>,
   folder: string,
-): Promise<PrepareRefusal | null> {
-  const root = await callGoogle(hosts, context, {
-    path: '/drive/v3/files/root',
-    query: { fields: 'id' },
-  });
+): Promise<void> {
+  const reply = await line.ask({ url: toFileURL('root'), query: { fields: 'id' } });
 
-  if (root.kind === 'error') {
-    return buildFailureRefusal(buildGoogleFailure(root));
+  if (reply.kind === 'refused') {
+    throw toRefusedError(reply);
   }
 
-  const parsed = rootSchema.safeParse(root.body);
+  const read = rootFolder.safeParse(reply.body);
 
-  if (!parsed.success) {
-    return outside;
+  if (!read.success) {
+    throw new SendRefusedError(OUTSIDE, { changed: 'nothing' });
   }
 
-  const seen = new Set<string>();
+  const root = read.data.id;
+
+  const passed = new Set<string>();
 
   let current = folder;
 
-  while (current !== parsed.data.id) {
-    if (seen.has(current) || current === '.' || current === '..') {
-      return outside;
+  while (current !== root) {
+    if (passed.has(current)) {
+      throw new SendRefusedError(OUTSIDE, { changed: 'nothing' });
     }
 
-    seen.add(current);
+    passed.add(current);
 
-    const reply = await callGoogle(hosts, context, {
-      path: `/drive/v3/files/${encodeURIComponent(current)}`,
-      query: { fields: 'id,parents,mimeType,driveId,trashed' },
-    });
+    const parent = await readFile(line, current);
 
-    if (reply.kind === 'error') {
-      return buildFailureRefusal(buildGoogleFailure(reply));
+    const facts = parent.facts;
+
+    if (
+      facts.folder === null ||
+      facts.mimeType !== FOLDER_TYPE ||
+      facts.isTrashed ||
+      !facts.isInMyDrive
+    ) {
+      throw new SendRefusedError(OUTSIDE, { changed: 'nothing' });
     }
 
-    const parent = folderSchema.safeParse(reply.body);
-
-    if (!parent.success || parent.data.id !== current) {
-      return outside;
-    }
-
-    current = parent.data.parents[0];
+    current = facts.folder;
   }
-
-  return null;
 }

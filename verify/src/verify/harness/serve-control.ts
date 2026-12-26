@@ -1,242 +1,157 @@
 import type { z } from 'zod';
-import type { ControlRoute } from './control-routes';
-import { controlRoutes } from './control-routes';
+import type { ControlRoute } from './control-routes.ts';
+import { controlRoutes } from './control-routes.ts';
+import { isControlCaller } from './is-control-caller.ts';
+import type { RouteHandler } from './types.ts';
 
-export interface ControlHandlers {
-  readonly isNixieRunning: () => boolean;
+type ControlRoutes = typeof controlRoutes;
 
-  readonly addReply: (reply: z.output<typeof controlRoutes.addReply.input>) => number;
+export type ControlHandlers = {
+  readonly [Name in keyof ControlRoutes]: (
+    input: z.output<ControlRoutes[Name]['input']>,
+  ) => z.input<ControlRoutes[Name]['output']> | Promise<z.input<ControlRoutes[Name]['output']>>;
+};
 
-  readonly addKeptReplyKill: (
-    reply: z.output<typeof controlRoutes.addKeptReplyKill.input>,
-  ) => Promise<number>;
+interface ControlServerOptions {
+  readonly port: number;
 
-  readonly showOnDevice: (
-    show: z.output<typeof controlRoutes.showOnDevice.input>,
-  ) => Promise<number>;
-
-  readonly listenToAudio: (
-    listen: z.output<typeof controlRoutes.listenToAudio.input>,
-  ) => Promise<number>;
-
-  readonly layoutOnDevice: (
-    layout: z.output<typeof controlRoutes.layoutOnDevice.input>,
-  ) => Promise<number>;
-
-  readonly signInToAccount: (text: string) => Promise<{ account: string; replies: number }>;
-  readonly payWithCard: (text: string) => Promise<{ card: string; replies: number }>;
-  readonly signUpForAccount: (text: string) => Promise<{ replies: number }>;
-  readonly approveHeldMandate: () => Promise<number>;
-
-  // adds the site to the directory at read, and returns the short ID of its entry
-  readonly markSiteKnown: (domain: string) => Promise<string>;
-
-  // connects the fake Google account as a tapped sign-in does, and returns the connection's short ID
-  readonly connectGoogle: () => Promise<string>;
-
-  readonly runCallStep: (
-    call: z.output<typeof controlRoutes.callStep.input>,
-  ) => Promise<z.input<typeof controlRoutes.callStep.output>>;
-  readonly deliverMail: (mail: z.output<typeof controlRoutes.deliverMail.input>) => Promise<void>;
-
-  readonly deliverText: (text: z.output<typeof controlRoutes.deliverText.input>) => Promise<void>;
-
-  readonly deliverGmail: (mail: z.output<typeof controlRoutes.deliverGmail.input>) => void;
-
-  readonly setSessionState: (
-    state: z.output<typeof controlRoutes.setSessionState.input>['state'],
-  ) => number;
-
-  readonly readGmailRequests: () => z.input<typeof controlRoutes.gmailRequests.output>;
-
-  readonly advanceClock: (minutes: number) => Promise<number>;
-
-  readonly useComputer: (use: z.output<typeof controlRoutes.useComputer.input>) => Promise<number>;
-
-  // how many requests of the scripted model hold the text, after waiting for one to come
-  readonly countModelRequests: (text: string) => Promise<number>;
-
-  // sends one model request to the route of the spending gateway, and reports its answer
-  readonly probeRoute: (route: string) => Promise<z.input<typeof controlRoutes.probeRoute.output>>;
-
-  readonly readTasks: () => Promise<z.input<typeof controlRoutes.tasks.output>>;
-
-  readonly readActionProposals: () => Promise<z.input<typeof controlRoutes.actionProposals.output>>;
-
-  readonly readModelInput: () => z.input<typeof controlRoutes.modelInput.output>;
-
-  readonly readLiveOpens: () => number;
-
-  readonly readGmailSent: () => z.input<typeof controlRoutes.gmailSent.output>;
-
-  readonly readCalendarWrites: () => z.input<typeof controlRoutes.calendarWrites.output>;
-
-  readonly readDriveFiles: () => z.input<typeof controlRoutes.driveFiles.output>;
+  // more routes, which answer any caller
+  readonly routes: Readonly<Record<string, RouteHandler>>;
 }
 
-export function serveControl(handlers: ControlHandlers): Bun.Server<undefined> {
+export function serveControl(
+  handlers: ControlHandlers,
+  options: ControlServerOptions,
+): Bun.Server<undefined> {
+  const routes = controlRoutes;
+
   return Bun.serve({
     hostname: '127.0.0.1',
-    port: 0,
+    port: options.port,
+
+    // a read of the log waits for its next line
+    idleTimeout: 0,
     routes: {
-      [controlRoutes.health.path]: {
-        GET: makeRouteHandler(controlRoutes.health, () => ({
-          isNixieRunning: handlers.isNixieRunning(),
-        })),
-      },
-      [controlRoutes.tasks.path]: {
-        GET: makeRouteHandler(controlRoutes.tasks, handlers.readTasks),
-      },
-      [controlRoutes.actionProposals.path]: {
-        GET: makeRouteHandler(controlRoutes.actionProposals, handlers.readActionProposals),
-      },
-      [controlRoutes.modelInput.path]: {
-        GET: makeRouteHandler(controlRoutes.modelInput, handlers.readModelInput),
-      },
-      [controlRoutes.gmailSent.path]: {
-        GET: makeRouteHandler(controlRoutes.gmailSent, handlers.readGmailSent),
-      },
-      [controlRoutes.calendarWrites.path]: {
-        GET: makeRouteHandler(controlRoutes.calendarWrites, handlers.readCalendarWrites),
-      },
-      [controlRoutes.driveFiles.path]: {
-        GET: makeRouteHandler(controlRoutes.driveFiles, handlers.readDriveFiles),
-      },
-      [controlRoutes.liveOpens.path]: {
-        GET: makeRouteHandler(controlRoutes.liveOpens, () => ({
-          opened: handlers.readLiveOpens(),
-        })),
-      },
-      [controlRoutes.showOnDevice.path]: {
-        POST: makeRouteHandler(controlRoutes.showOnDevice, async (show) => ({
-          replies: await handlers.showOnDevice(show),
-        })),
-      },
-      [controlRoutes.addKeptReplyKill.path]: {
-        POST: makeRouteHandler(controlRoutes.addKeptReplyKill, async (reply) => ({
-          replies: await handlers.addKeptReplyKill(reply),
-        })),
-      },
-      [controlRoutes.listenToAudio.path]: {
-        POST: makeRouteHandler(controlRoutes.listenToAudio, async (listen) => ({
-          replies: await handlers.listenToAudio(listen),
-        })),
-      },
-      [controlRoutes.signInToAccount.path]: {
-        POST: makeRouteHandler(controlRoutes.signInToAccount, (input) =>
-          handlers.signInToAccount(input.text),
-        ),
-      },
-      [controlRoutes.payWithCard.path]: {
-        POST: makeRouteHandler(controlRoutes.payWithCard, (input) =>
-          handlers.payWithCard(input.text),
-        ),
-      },
-      [controlRoutes.signUpForAccount.path]: {
-        POST: makeRouteHandler(controlRoutes.signUpForAccount, (input) =>
-          handlers.signUpForAccount(input.text),
-        ),
-      },
-      [controlRoutes.approveHeldMandate.path]: {
-        POST: makeRouteHandler(controlRoutes.approveHeldMandate, async () => ({
-          approved: await handlers.approveHeldMandate(),
-        })),
-      },
-      [controlRoutes.layoutOnDevice.path]: {
-        POST: makeRouteHandler(controlRoutes.layoutOnDevice, async (layout) => ({
-          replies: await handlers.layoutOnDevice(layout),
-        })),
-      },
-      [controlRoutes.advanceClock.path]: {
-        POST: makeRouteHandler(controlRoutes.advanceClock, async (advance) => ({
-          minutes: await handlers.advanceClock(advance.minutes),
-        })),
-      },
-      [controlRoutes.deliverMail.path]: {
-        POST: makeRouteHandler(controlRoutes.deliverMail, async (mail) => {
-          await handlers.deliverMail(mail);
-
-          return { delivered: true as const };
-        }),
-      },
-      [controlRoutes.deliverText.path]: {
-        POST: makeRouteHandler(controlRoutes.deliverText, async (text) => {
-          await handlers.deliverText(text);
-
-          return { delivered: true as const };
-        }),
-      },
-      [controlRoutes.deliverGmail.path]: {
-        POST: makeRouteHandler(controlRoutes.deliverGmail, (mail) => {
-          handlers.deliverGmail(mail);
-
-          return { delivered: true as const };
-        }),
-      },
-      [controlRoutes.setSessionState.path]: {
-        POST: makeRouteHandler(controlRoutes.setSessionState, (set) => ({
-          sessions: handlers.setSessionState(set.state),
-        })),
-      },
-      [controlRoutes.gmailRequests.path]: {
-        GET: makeRouteHandler(controlRoutes.gmailRequests, () => handlers.readGmailRequests()),
-      },
-      [controlRoutes.markSiteKnown.path]: {
-        POST: makeRouteHandler(controlRoutes.markSiteKnown, async (site) => ({
-          place: await handlers.markSiteKnown(site.domain),
-        })),
-      },
-      [controlRoutes.connectGoogle.path]: {
-        POST: makeRouteHandler(controlRoutes.connectGoogle, async () => ({
-          connection: await handlers.connectGoogle(),
-        })),
-      },
-      [controlRoutes.useComputer.path]: {
-        POST: makeRouteHandler(controlRoutes.useComputer, async (use) => ({
-          replies: await handlers.useComputer(use),
-        })),
-      },
-      [controlRoutes.callStep.path]: {
-        POST: makeRouteHandler(controlRoutes.callStep, (call) => handlers.runCallStep(call)),
-      },
-      [controlRoutes.modelReceived.path]: {
-        POST: makeRouteHandler(controlRoutes.modelReceived, async (received) => ({
-          requests: await handlers.countModelRequests(received.text),
-        })),
-      },
-      [controlRoutes.probeRoute.path]: {
-        POST: makeRouteHandler(controlRoutes.probeRoute, (probe) =>
-          handlers.probeRoute(probe.route),
-        ),
-      },
-      [controlRoutes.addReply.path]: {
-        POST: makeRouteHandler(controlRoutes.addReply, (reply) => ({
-          replies: handlers.addReply(reply),
-        })),
-      },
+      ...options.routes,
+      [routes.health.path]: makeRouteHandler(routes.health, handlers.health),
+      [routes.resetData.path]: makeRouteHandler(routes.resetData, handlers.resetData),
+      [routes.logs.path]: makeRouteHandler(routes.logs, handlers.logs),
+      [routes.query.path]: makeRouteHandler(routes.query, handlers.query),
+      [routes.addReply.path]: makeRouteHandler(routes.addReply, handlers.addReply),
+      [routes.sendUpload.path]: makeRouteHandler(routes.sendUpload, handlers.sendUpload),
+      [routes.postMessage.path]: makeRouteHandler(routes.postMessage, handlers.postMessage),
+      [routes.advanceClock.path]: makeRouteHandler(routes.advanceClock, handlers.advanceClock),
+      [routes.advanceToTask.path]: makeRouteHandler(routes.advanceToTask, handlers.advanceToTask),
+      [routes.updateSandboxHost.path]: makeRouteHandler(
+        routes.updateSandboxHost,
+        handlers.updateSandboxHost,
+      ),
+      [routes.toolServer.path]: makeRouteHandler(routes.toolServer, handlers.toolServer),
+      [routes.deliverText.path]: makeRouteHandler(routes.deliverText, handlers.deliverText),
+      [routes.textProvider.path]: makeRouteHandler(routes.textProvider, handlers.textProvider),
+      [routes.updateDisk.path]: makeRouteHandler(routes.updateDisk, handlers.updateDisk),
+      [routes.shipBackup.path]: makeRouteHandler(routes.shipBackup, handlers.shipBackup),
+      [routes.backups.path]: makeRouteHandler(routes.backups, handlers.backups),
+      [routes.restoreBackup.path]: makeRouteHandler(routes.restoreBackup, handlers.restoreBackup),
+      [routes.updatePlanSignIn.path]: makeRouteHandler(
+        routes.updatePlanSignIn,
+        handlers.updatePlanSignIn,
+      ),
+      [routes.answerRecording.path]: makeRouteHandler(
+        routes.answerRecording,
+        handlers.answerRecording,
+      ),
+      [routes.listenerReceived.path]: makeRouteHandler(
+        routes.listenerReceived,
+        handlers.listenerReceived,
+      ),
+      [routes.updateCodingService.path]: makeRouteHandler(
+        routes.updateCodingService,
+        handlers.updateCodingService,
+      ),
+      [routes.updateCodingSession.path]: makeRouteHandler(
+        routes.updateCodingSession,
+        handlers.updateCodingSession,
+      ),
+      [routes.codingSessions.path]: makeRouteHandler(
+        routes.codingSessions,
+        handlers.codingSessions,
+      ),
+      [routes.deliverMail.path]: makeRouteHandler(routes.deliverMail, handlers.deliverMail),
+      [routes.answerSends.path]: makeRouteHandler(routes.answerSends, handlers.answerSends),
+      [routes.mailService.path]: makeRouteHandler(routes.mailService, handlers.mailService),
+      [routes.deliverGmail.path]: makeRouteHandler(routes.deliverGmail, handlers.deliverGmail),
+      [routes.gmailSent.path]: makeRouteHandler(routes.gmailSent, handlers.gmailSent),
+      [routes.calendarWritten.path]: makeRouteHandler(
+        routes.calendarWritten,
+        handlers.calendarWritten,
+      ),
+      [routes.driveFiles.path]: makeRouteHandler(routes.driveFiles, handlers.driveFiles),
+      [routes.speak.path]: makeRouteHandler(routes.speak, handlers.speak),
+      [routes.updateSpeechService.path]: makeRouteHandler(
+        routes.updateSpeechService,
+        handlers.updateSpeechService,
+      ),
+      [routes.updateModelService.path]: makeRouteHandler(
+        routes.updateModelService,
+        handlers.updateModelService,
+      ),
+      [routes.speechSessions.path]: makeRouteHandler(
+        routes.speechSessions,
+        handlers.speechSessions,
+      ),
+      [routes.modelReceived.path]: makeRouteHandler(routes.modelReceived, handlers.modelReceived),
+      [routes.modelInput.path]: makeRouteHandler(routes.modelInput, handlers.modelInput),
+      [routes.tasks.path]: makeRouteHandler(routes.tasks, handlers.tasks),
+      [routes.actionProposals.path]: makeRouteHandler(
+        routes.actionProposals,
+        handlers.actionProposals,
+      ),
+      [routes.devices.path]: makeRouteHandler(routes.devices, handlers.devices),
     },
-    fetch: answerUnknownPath,
+    fetch: answerOtherPath,
   });
 }
 
 function makeRouteHandler<Input extends z.ZodType, Output extends z.ZodType>(
   route: ControlRoute<Input, Output>,
   answer: (input: z.output<Input>) => z.input<Output> | Promise<z.input<Output>>,
-) {
-  return async (request: Request): Promise<Response> => {
-    const body: unknown = route.method === 'GET' ? {} : await request.json().catch(() => null);
-    const parsed = route.input.safeParse(body);
+): RouteHandler {
+  return async (request) => {
+    if (!isControlCaller(request)) {
+      return Response.json({ error: 'only the verify CLI may call this' }, { status: 403 });
+    }
+
+    const text = await request.text();
+
+    const parsed = route.input.safeParse(parseBody(text));
 
     if (!parsed.success) {
       return Response.json({ error: parsed.error.message }, { status: 400 });
     }
 
-    const answered = await answer(parsed.data);
+    try {
+      const answered = await answer(parsed.data);
 
-    return Response.json(route.output.parse(answered));
+      return Response.json(route.output.parse(answered));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      return Response.json({ error: message }, { status: 500 });
+    }
   };
 }
 
-function answerUnknownPath(): Response {
-  return new Response(null, { status: 404 });
+// a route with no input needs no body
+function parseBody(text: string): unknown {
+  try {
+    return text === '' ? {} : JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+// `/` says only that the program listens, for the http driver's own check.
+function answerOtherPath(request: Request): Response {
+  return new Response(null, { status: new URL(request.url).pathname === '/' ? 200 : 404 });
 }

@@ -1,0 +1,85 @@
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { ReadProblem } from './read-problem.tsx';
+
+export interface WalletSpendingProps {
+  // such as 2026-11
+  readonly month: string;
+}
+
+const row = css({ borderBottomWidth: '1px', display: 'flex', gap: '3', paddingBlock: '2' });
+const heading = css({ fontWeight: 'semibold' });
+
+// The month's total for each card, and for each shop, highest first.
+export function WalletSpending(props: WalletSpendingProps): ReactNode {
+  const nixie = useNixieClient();
+
+  const read = useQuery(
+    buildOperationQuery(nixie, 'wallet.read', { month: props.month, limit: 1 }),
+  );
+
+  if (read.isError) {
+    return (
+      <ReadProblem
+        error={read.error}
+        onRetry={() => {
+          void read.refetch();
+        }}
+        sentence="The spending did not load."
+      />
+    );
+  }
+
+  if (read.data === undefined) {
+    return <p className={pageStyles.muted}>Loading the spending…</p>;
+  }
+
+  const page = read.data.page;
+  const shops = page?.shops ?? [];
+  const unpriced = page?.unpriced ?? 0;
+
+  return (
+    <>
+      <h3 className={heading}>Cards</h3>
+      <ul aria-label="Spent per card" className={pageStyles.list}>
+        {read.data.cards.map((card) => (
+          <li className={row} key={card.entryID}>
+            <span>{card.label}</span>
+            <span>{card.spent}</span>
+          </li>
+        ))}
+        {page === undefined ? null : (
+          <li className={row}>
+            <span>Forgotten cards</span>
+            <span>{page.forgottenCards}</span>
+          </li>
+        )}
+      </ul>
+      <h3 className={heading}>Shops</h3>
+      {shops.length === 0 ? (
+        <p>nixie spent nothing this month.</p>
+      ) : (
+        <ul aria-label="Spent per shop" className={pageStyles.list}>
+          {shops.map((shop) => (
+            <li className={row} key={shop.shop}>
+              <span>{shop.shop}</span>
+              <span>
+                {shop.spent} in {shop.purchases} {shop.purchases === 1 ? 'purchase' : 'purchases'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {unpriced === 0 ? null : (
+        <p>
+          {unpriced} {unpriced === 1 ? 'purchase has' : 'purchases have'} no figure in dollars,
+          because nixie had no exchange rate for the day.
+        </p>
+      )}
+    </>
+  );
+}

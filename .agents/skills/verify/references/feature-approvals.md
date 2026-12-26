@@ -1,76 +1,100 @@
 # approvals
 
-When an ask rule matches a tool call the model makes, nixie holds the call until the user answers it
-on the approvals page. Nothing runs while the call waits. Once the user approves it, nixie runs the
-call, and the model reads its outcome in a turn of its own. The test build starts with the starter
-rules that the Compose recipe ships, whose rule `ask-permanent-deletes` holds every call that
-deletes, such as `forget.message`.
+nixie holds a call that no rule allows, or that a rule asks about, until the user answers it. Every
+card waits on the approvals page. A card that came from a conversation also pops up over that
+conversation. A card that a call raised pops up on every page but the approvals page, as the
+[calls map](feature-calls.md) says.
 
 ## Sub-features
 
-- empty: with nothing waiting, check for the empty state on the approvals page.
-- held-call: on `/proposals`, find the risk group, such as "Routine", then the task that made the
-  call. Check that the entry is collapsed.
-- card: expand the entry to check the input, why nixie held the call, the task and the deadline. The
-  user can approve the call once, defer it or decline it.
-- permissions: when the user can save a permission, expand "Remember a permission" to see the
-  choices. Check that the call still waits until the user chooses an answer. For site permissions,
-  see the [places map](feature-places.md). For "Always allow", see the
-  [phone map](feature-phone.md).
-- batch: each routine entry has a "Select" checkbox, and the group has "Approve selected" and
-  "Approve all routine".
-- approve: once the user approves a call, nixie runs it and the model reads the outcome. For
-  `forget.message`, the erased message leaves the conversation page.
-- decline: press "Decline" to settle the proposal. Check that the model reads the decline on its
-  next turn.
-- links: check the links to "Mandates" and "Rules" with the [mandates map](feature-mandates.md) and
-  the [rules map](feature-rules.md).
+- parts: `/approvals` lists the cards as "Did it happen?", "Waiting for a tap", "Always asks",
+  "Routine" by task, and "Put off". For when a card waits for a tap, read the
+  [locked-secrets map](feature-locked-secrets.md).
+- card: each card outside "Did it happen?" is one line that opens. It has "Approve", or the action's
+  own name, "Reject" and "Ask me later".
+- reject: "Reject" opens a note, and a second press sends it. "Keep it" goes back.
+- edit: the user changes the card's text before approving. A card under "Did it happen?" has no
+  "Edit", because "Send it again" sends the same words.
+- always-allow: the user saves a rule from the card, under "Remember a permission". That takes a
+  passkey. The card then says "Rule added", with "Undo".
+- several: the user approves the ticked routine cards, or all of them, with one press.
+- follow: after the user approves something that nixie sends, such as a web fetch, the card changes
+  with no reload until it says how the send ended. While a pause or anything else holds what the
+  user approved, the card says that nixie goes on "once the hold ends".
+- pop-up: the conversation shows its cards one at a time over its page, until the user answers or
+  dismisses each. A card in front stays there when a newer one comes. A dismissed card still waits
+  in Approvals.
+- one-card: `/approvals/<question ID>` shows one card, whatever became of it. Nothing links to it.
+- put-off: a card that the user put off pops up when its time comes. Can't be driven: the browser
+  keeps real time, and `advance-clock` moves only nixie's clock.
+- rule-card: a card for a rule or a mandate, as the [rules map](feature-rules.md) says.
+- hidden-tab: what the card does when the user comes back to its tab. Can't be driven: read why in
+  the [chat map](feature-chat.md).
 
 ## How a user reaches it
 
-- In the conversation, ask the model to make a call that an ask rule holds.
-- Open "Proposals" in the main navigation and expand the entry. For a browser click or fill, press
-  "Allow once" as the [computer map](feature-computer.md) describes.
+- Open "Approvals" in the main navigation or in the pop-up, or "Answer in Approvals" under the
+  conversation.
 
 ## How to drive it
 
-With nothing waiting, read the empty page:
+No starter rule allows the forget of a note, so nixie holds that call until you write a rule for it.
+Write a note as the [notebook map](feature-notebook.md) says, and queue
+`action script-reply --forget-note <note ID> --text '<reply>'`. Send a message as the
+[chat map](feature-chat.md) says, then queue the reply for the turn that your answer starts, and
+answer in the pop-up:
 
 ```wringer
-bun verify browser goto /proposals
-bun verify browser snapshot
-```
-
-To hold a call on `local`, send a message as the [chat map](feature-chat.md) says, so the
-conversation has one to erase, and read its sequence with the query below. Queue a reply that calls
-`forget.message` on it with `action script-reply --forget-message <sequence> --text '<reply>'`, then
-send another message. Read the held call, and queue the reply for the turn that the answer starts:
-
-```wringer
-bun verify db query "select sequence, payload from records where kind = 'owner_message' order by sequence desc limit 1"
-bun verify proposals --tool forget.message
+bun verify proposals --tool notebook.forget
 bun verify action script-reply --text 'Thanks, I have your answer.'
+bun verify browser goto /
+bun verify browser click --role button --name 'Forget note'
+bun verify db query "select operation, state from kernel_actions where operation = 'notebook.forget' order by asked_at_ms desc limit 1"
+bun verify model received --text 'Your human approved it at'
 ```
 
-Answer it on the page, the way the user does: open `/proposals`, expand the entry, and press the
-button.
+A task's card has "Edit" and "Remember a permission", which a forget's card lacks. To hold one, take
+`tasks.create` out of the actions of the rule `allow-tasks`, as the [rules map](feature-rules.md)
+says. Queue a task as the [tasks map](feature-tasks.md) says, and send a message. Open the card's
+line, edit the brief, and approve the task:
 
 ```wringer
-bun verify browser goto /proposals
-bun verify browser click --role button --name 'Run forget.message'
+bun verify browser goto /approvals
+bun verify browser click --role button --name 'Create a task'
+bun verify browser click --role button --name Edit
+bun verify browser type --role textbox --name Brief --value 'Write down the harbour tides.'
+bun verify browser click --role button --name Approve
+bun verify browser snapshot --until-text 'nixie ran it'
 ```
 
-Then read the answer and the call's effect beyond the page. Your call has left `data.proposals`, its
-proposal row is approved, and the records hold its settlement, outcome and erasure:
+Hold a second task to save a permission from its card, and take it back:
 
 ```wringer
-bun verify proposals --tool forget.message
-bun verify db query "select state from proposals where family = 'action'"
-bun verify db query "select kind from records where kind in ('proposals.settled', 'action.outcome', 'erasure.finished') order by sequence desc limit 3"
+bun verify browser goto /approvals
+bun verify browser click --role button --name 'Create a task'
+bun verify browser click --text 'Remember a permission'
+bun verify browser click --role button --name 'Always allow'
+bun verify browser click --role button --name Undo
+```
+
+To see a card follow a send, write a rule that asks before each fetch of
+`https://tides.example/slow`, and queue that fetch, as the [web map](feature-web.md) says. The page
+takes 8 seconds to answer. Read the card's ID with the query below, press "Approve", and open
+`/approvals/<question ID>` at once. The card there says that nixie is sending the fetch, then how
+the send ended.
+
+```wringer
+bun verify db query "select question_id from kernel_questions join kernel_actions using (action_id) where kernel_questions.state = 'open' and operation = 'web.fetch' order by raised_at_ms desc limit 1"
 ```
 
 ## Gotchas
 
-- Read only the `proposals` rows whose `family` is `action`. The table also holds rule changes and
-  memory proposals from an older release.
-- After an answer, the page shows the outcome until you reopen the page.
+- Each answer, "Ask me later" too, starts a turn of the conversation, so queue its reply before you
+  answer.
+- Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you press "Always allow".
+- Run `up --restart` after you change `allow-tasks` or save a permission, because the other maps
+  need the starter rules.
+- The pop-up's buttons that answer or dismiss a card stay off for the first moment that the card is
+  in front.
+- "Reject" and "Ask me later" have the same name on every open card, so press them by ref when
+  several are open.

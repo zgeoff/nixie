@@ -1,0 +1,47 @@
+import { buildInvalidOutcome, collectFoundListings } from '@heynixie/agent';
+import type { SurfaceHost, SurfaceStep, ToolOutcome, ToolUse } from '@heynixie/agent';
+import { INVALID_SEARCH_TEXT, LOADING_SEARCH_INPUT, NO_MATCH_TEXT } from '../search/constants.ts';
+import { readRegular } from './read-regular.ts';
+
+// Finds tools among those the thread is offered now, and loads each one that the model doesn't hold.
+// The text names them alone, because the model reads each form with its tools.
+export async function runLoadingSearch(
+  host: SurfaceHost,
+  step: SurfaceStep,
+  use: Pick<ToolUse, 'input' | 'loaded'>,
+): Promise<ToolOutcome> {
+  const asked = LOADING_SEARCH_INPUT.safeParse(use.input);
+
+  if (!asked.success) {
+    return buildInvalidOutcome(INVALID_SEARCH_TEXT);
+  }
+
+  const offered = await host.read((wired) => readRegular(step, wired));
+
+  const found = collectFoundListings(
+    offered.map((one) => one.listing),
+    asked.data,
+  );
+
+  const held = new Set((use.loaded ?? []).map((tool) => tool.name));
+
+  const fresh = found.filter((listing) => !held.has(listing.toolName));
+  const known = found.filter((listing) => held.has(listing.toolName));
+
+  const lines = [
+    ...(fresh.length === 0
+      ? []
+      : [`Loaded, best match first: ${fresh.map((listing) => listing.toolName).join(', ')}.`]),
+    ...(known.length === 0
+      ? []
+      : [`You already have: ${known.map((listing) => listing.toolName).join(', ')}.`]),
+  ];
+
+  return {
+    kind: 'done',
+    text: lines.length === 0 ? NO_MATCH_TEXT : lines.join('\n'),
+    isError: false,
+    sources: [],
+    ...(fresh.length === 0 ? {} : { loads: host.buildSpecs(fresh) }),
+  };
+}

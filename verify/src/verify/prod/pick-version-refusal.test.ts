@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { pickVersionRefusal } from './pick-version-refusal';
+import { pickVersionRefusal } from './pick-version-refusal.ts';
 
 test('it reads the version of a ready pod on the template image', () => {
   const image =

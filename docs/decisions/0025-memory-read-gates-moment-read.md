@@ -14,7 +14,8 @@ The tool opens moments on their original threads regardless of the task's log gr
 - A task can follow a memory item's link to an active moment for context.
 - A task can read a kept moment without access to the rest of its thread.
 
-See [Moments and expiry](../architecture/core/memory.md#moments-and-expiry).
+See
+[Moments and expiry](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/memory.md#moments-and-expiry).
 
 ## Rejected alternatives
 

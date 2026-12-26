@@ -1,71 +1,83 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { browser } from '@wringer/browser';
 import { createHostUploader, createWringer, local } from '@wringer/core';
 import type { Wringer } from '@wringer/core';
 import { db } from '@wringer/db';
 import { http } from '@wringer/http';
 import { stream } from '@wringer/stream';
-import { terminal } from '@wringer/terminal';
-import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { accountSummaries } from './account-summaries';
-import { buildHostCLIArgv } from './build-host-cli-argv';
-import { calendarWrittenCommand } from './calendar-written-command';
-import { callStepSummary } from './call-step-summary';
-import { checkHarness } from './check-harness';
-import { conversationRecordSchema } from './collect-conversation-records';
-import { prodReadPaths, refusalHint, taskListSchema } from './constants';
-import { driveFilesCommand } from './drive-files-command';
-import { enrolCodeCommand } from './enrol-code-command';
-import { gmailRequestsCommand } from './gmail-requests-command';
-import { gmailSentCommand } from './gmail-sent-command';
-import { controlRoutes } from './harness/control-routes';
-import { keptReplyKillAction } from './kept-reply-kill-action';
-import { liveOpensCommand } from './live-opens-command';
-import { mailboxRoundTripCommand } from './mailbox/mailbox-round-trip-command';
-import { modelInputCommand } from './model-input-command';
-import { postControl } from './post-control';
-import { checkPreviewCommit } from './preview/check-preview-commit';
-import { createPreviewHost } from './preview/create-preview-host';
-import { makeCachedRead } from './preview/make-cached-read';
-import { readPreview } from './preview/read-preview';
-import { readPreviewEndpoints } from './preview/read-preview-endpoints';
-import { readPullRequest } from './preview/read-pull-request';
-import { readServedCommit } from './preview/read-served-commit';
-import { buildProdEndpoints } from './prod/build-prod-endpoints';
-import { readProdCall } from './prod/read-prod-call';
-import { readProdErrors } from './prod/read-prod-errors';
-import { readProdHealth } from './prod/read-prod-health';
-import { readProdMail } from './prod/read-prod-mail';
-import { readProdVersion } from './prod/read-prod-version';
-import { readConversationTurn } from './read-conversation-turn';
-import { readHarnessReady } from './read-harness-ready';
-import { readModelReceived } from './read-model-received';
-import { refuseHarnessless } from './refuse-harnessless';
-import { refuseOffProd } from './refuse-off-prod';
-import { runHostCLI } from './run-host-cli';
-import { runPauseFromHost } from './run-pause-from-host';
-import { sessionsSchema } from './sessions-schema';
-import { signInCommand } from './sign-in-command';
-import { taskCommand } from './task-command';
-import { verifyFeatures } from './verify-features';
+import { checkNixie } from './check-nixie.ts';
+import { codingServiceAction } from './coding/coding-service-action.ts';
+import { codingSessionAction } from './coding/coding-session-action.ts';
+import { codingSessionsCommand } from './coding/coding-sessions-command.ts';
+import { conversationRecordSchema } from './collect-conversation-records.ts';
+import { refusalHint } from './constants.ts';
+import { enrolCodeCommand } from './enrol-code-command.ts';
+import { standInAccounts } from './harness/constants.ts';
+import { controlRoutes } from './harness/control-routes.ts';
+import { pickStartSwitches } from './harness/pick-start-switches.ts';
+import { addStandInMicrophone } from './microphone/add-stand-in-microphone.ts';
+import { modelInputCommand } from './model-input-command.ts';
+import { modelServiceAction } from './model-service-action.ts';
+import { postControl } from './post-control.ts';
+import { previewDatabaseClient, previewLogReader } from './preview/constants.ts';
+import { previewHost } from './preview/preview-host.ts';
+import { readPreviewEndpoints } from './preview/read-preview-endpoints.ts';
+import { readServedCommit } from './preview/read-served-commit.ts';
+import { buildProdEndpoints } from './prod/build-prod-endpoints.ts';
+import { buildProdMailCommand } from './prod/build-prod-mail-command.ts';
+import { readProdCount } from './prod/read-prod-count.ts';
+import { readProdErrors } from './prod/read-prod-errors.ts';
+import { readProdHealth } from './prod/read-prod-health.ts';
+import { readProdVersion } from './prod/read-prod-version.ts';
+import { refuseOffProd } from './prod/refuse-off-prod.ts';
+import type { Env } from './prod/types.ts';
+import { addStandInPush } from './push/add-stand-in-push.ts';
+import { readConversationTurn } from './read-conversation-turn.ts';
+import { readHarnessReady } from './read-harness-ready.ts';
+import { readModelReceived } from './read-model-received.ts';
+import { answerRecordingAction } from './recordings/answer-recording-action.ts';
+import { listenerReceivedCommand } from './recordings/listener-received-command.ts';
+import { runGoogleConnect } from './run-google-connect.ts';
+import { runHostCLI } from './run-host-cli.ts';
+import { runTaskAdvance } from './run-task-advance.ts';
+import { sendControlRequest } from './send-control-request.ts';
+import { signInCommand } from './sign-in-command.ts';
+import { speechServiceAction } from './speech-service-action.ts';
+import { addGoogleStandIn } from './tabs/add-google-stand-in.ts';
+import { addPasskeyHolder } from './tabs/add-passkey-holder.ts';
+import { addTabSetups } from './tabs/add-tab-setups.ts';
+import { taskCommand } from './task-command.ts';
+import { toolServerAction } from './tool-server-action.ts';
+import { verifyFeatures } from './verify-features.ts';
+
+const downPartSchema = z.strictObject({ part: z.string(), reason: z.string() });
+
+const prodHealthSchema = z.strictObject({
+  status: z.string(),
+  downParts: z.array(downPartSchema).readonly(),
+});
 
 const conversationTurnSchema = z.strictObject({ records: z.array(conversationRecordSchema) });
+
+const googleAccountSchema = z
+  .enum(standInAccounts.map((account) => account.address))
+  .default(standInAccounts[0].address);
+
+// every control route takes a POST, and the doctor's check, which may only read, sends this one
+const healthGrant = { allow: [{ method: 'POST' as const, path: controlRoutes.health.path }] };
 const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
 
 // The registry's name is not `nixie`: gunshi reads a command group named like the program as the
 // program itself.
-export function createVerifyRegistry(): Wringer {
-  const env = process.env;
-  const pullRequest = makeCachedRead(readPullRequest);
-  const preview = () => readPreview(env, pullRequest);
-  const previewHost = createPreviewHost(env, preview);
+export function createVerifyRegistry(env: Env): Wringer {
+  const withTabSetups = addTabSetups(browser({}), [addPasskeyHolder, addGoogleStandIn]);
+  const withMicrophone = addStandInMicrophone(withTabSetups);
 
   return createWringer({ name: 'nixie-verify' })
-    .use(browser({}))
-    .use(http({}))
+    .use(addStandInPush(withMicrophone))
+    .use(http({ transport: sendControlRequest, timeoutMs: 120_000 }))
     .use(stream({}))
-    .use(terminal({ cols: 120, rows: 30 }))
     .use(db({}))
     .target('local', {
       evidence: 'upload',
@@ -74,28 +86,15 @@ export function createVerifyRegistry(): Wringer {
       refusalHint,
       host: local(),
 
-      // `up` may first install the browser build, and the test build can take 2 minutes to start
-      // on a loaded machine.
-      readyTimeoutMs: 240_000,
-      launch: () => ({
-        command: [process.execPath, '--define', 'NIXIE_TEST_BUILD=true', harnessPath],
-        ready: readHarnessReady,
-      }),
+      // `up` may first install the browser build, and the builds take longer on a loaded machine. The
+      // first build of the drawing image downloads a browser and its fonts.
+      readyTimeoutMs: pickStartSwitches(env).hasDrawing ? 1_800_000 : 240_000,
+      launch: () => ({ command: [process.execPath, harnessPath], ready: readHarnessReady }),
       drivers: {
         browser: () => ({}),
 
         // the harness's control routes, which script the model and report nixie's state
-        http: () => ({ endpoint: 'control', healthPath: controlRoutes.health.path }),
-        terminal: (ctx) => ({
-          programs: {
-            'enrol-code': {
-              command: [...buildHostCLIArgv('local', ctx.endpoints, ['enrol-code'])],
-            },
-            'enrol-device-code': {
-              command: [...buildHostCLIArgv('local', ctx.endpoints, ['enrol-code', 'device'])],
-            },
-          },
-        }),
+        http: () => ({ endpoint: 'control', readOnly: healthGrant }),
         db: (ctx) => ({ via: 'sql', adapter: 'sqlite', url: String(ctx.endpoints['db']) }),
         stream: () => ({}),
       },
@@ -107,264 +106,307 @@ export function createVerifyRegistry(): Wringer {
       access: 'read-write',
       refusalHint,
       host: previewHost,
-      endpoints: () => readPreviewEndpoints(env, preview),
-      revision: () => readServedCommit(preview),
+      endpoints: () => readPreviewEndpoints(),
+      revision: (ctx) => readServedCommit(ctx.drivers.http),
       drivers: {
         browser: () => ({}),
-        http: () => ({ healthPath: '/health/ready' }),
+        http: () => ({ healthPath: '/health/ready', readOnly: healthGrant }),
+
+        // the preview's own program runs each of these, at the origin that comes next
+        db: (ctx) => ({
+          via: 'exec',
+          dialect: 'sqlite',
+          program: [previewDatabaseClient, String(ctx.endpoints['web'])],
+          database: 'nixie.db',
+        }),
+        stream: (ctx) => ({
+          sources: { app: { command: [previewLogReader, String(ctx.endpoints['web'])] } },
+        }),
       },
     })
     .target('prod', {
+      // the nixie that somebody uses, so its evidence never leaves this machine
+      evidence: 'local',
       mode: 'attach',
       access: 'read-only',
       refusalHint,
       host: local(),
       endpoints: () => buildProdEndpoints(env),
 
-      // With no web origin, as in the deploy job, the target runs the doctor's cluster checks alone.
+      // No POST is granted, because one path takes every operation, reads and writes alike. With no
+      // address, as in a deploy job, the target runs the doctor's cluster checks alone.
       drivers:
-        buildProdEndpoints(env)['web'] === undefined
+        (env['NIXIE_PROD_URL'] ?? '') === ''
           ? {}
-          : {
-              http: () => ({
-                healthPath: '/health/ready',
-                readOnly: { allow: prodReadPaths.map((path) => ({ method: 'POST', path })) },
-              }),
-            },
+          : { http: () => ({ healthPath: '/health/ready' }) },
     })
+    .secret('NIXIE_PROD_TOKEN', 'NIXIE_PROD_KUBECONFIG')
     .hook(
       'upload',
       createHostUploader({ urlEnv: 'CLOUD_FILES_URL', tokenEnv: 'CLOUD_FILES_TOKEN' }),
     )
-    .secret('STICKYBEAK_URL', 'STICKYBEAK_TOKEN')
-    .secret('NIXIE_PROD_TOKEN', 'NIXIE_PROD_KUBECONFIG')
-    .secret('NIXIE_FASTMAIL_TOKEN')
     .action({
-      name: 'pause-from-host',
-      summary: 'Pause nixie with `nixie pause`, or resume it with `nixie resume`',
+      name: 'reset-data',
+      summary:
+        "Start nixie fresh, on an empty store and the real time, and sign every browser out, so run `sign-in` next. It drops the queued replies and the count of the model's requests too. --model picks the model that answers from then on: `scripted`, which is the only one on `local`, or `real`, which a preview starts with",
       effect: 'write',
-      input: z.strictObject({ state: z.enum(['paused', 'running']) }),
-      data: z.strictObject({}),
-      run: (input, ctx) => runPauseFromHost(ctx, input.state),
+      timeoutMs: 120_000,
+      input: controlRoutes.resetData.input,
+      data: controlRoutes.resetData.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.resetData, input),
     })
     .action({
       name: 'script-reply',
       summary:
-        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's first message, with --reminder it first sets that reminder and writes a note of the memory that the result names as related, with --forget-message it first asks to erase the record with that event ID, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --task it first starts that task, whose first turn proposes the JSON's memory when it has one, with --coding-task it first starts that coding task on atc, with --mail-watch it first sets a wake rule on the assistant's mailbox for mail from that address, with --mail-read it first lists the unread mail from that address and opens the newest, with --mcp-call it first calls that tool of an MCP server, named server.tool, with that input, with --skill-read it first reads each of those skills, with --phone-watch it first sets a wake rule on the assistant's phone for texts from that number, with --phone-read it first lists the texts from that number and opens the newest, with --phone-send it first queues a text to the number --to with the body --body, with --gmail-watch it first sets a wake rule on the connected Google account's mail for mail from that address, with --gmail-reply it first searches the connected Google account's mail, opens the first mail and replies to it, with --calendar-invite it first lists the connected Google account's events and invites a guest to a new one, with --drive-create it first searches the connected Google account's files and creates a text file, with --handover it first asks the user to take over the computer, for that reason, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that short ID, and with --forget-note it first forgets the note with that short ID, and with --output-tokens the closing reply reports that many output tokens, which a spending gateway prices",
+        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON's memory, or asks the JSON's askRecording question, when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --ask-recording it first asks the question in the JSON about the recording that the user sent last, or about the JSON's fileID, and only about the part between its `from` and `to`, with --computer it first uses the computer once for each step, whose use is a tool's name without computer_ and whose control is a control's name on the page last shown, with --gmail-watch it first waits for mail from that sender in the connected Google account, with --gmail-reply it first searches that account's mail and answers the newest mail it finds, with --calendar-create it first puts that event in the account's calendar, with --drive-create it first makes that file in its Drive, with --draw it first draws the JSON's prompt, or imports its file, then edits, names and pins that picture as the JSON's edit and pinAs say, with --server-tool it first finds and calls that tool of a connected server, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON's list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON's calls name, with its input, where {\"from\":\"<tool>\",\"where\":{\"name\":\"<name>\"},\"field\":\"<field>\"} stands for a value that an earlier result holds and $message stands for the ID of the user's newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --forget it first asks to forget the message or the tool call that the JSON names, with --keep-moment it first keeps the JSON's number of newest messages as a moment with its title, with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part, with --call-ring it first rings you for that reason, and with --call-brief it first passes those words to the last call. With --as only the turns of the task with that name take the reply, with --say-first the model writes those words before its first call, with --hold-seconds the reply shows its words, then stays open for that long, and with --working-line the small model answers with that line when nixie asks what the turn is doing",
       effect: 'write',
-      targets: ['local'],
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.addReply, input),
     })
     .action({
+      name: 'send-upload',
+      summary:
+        'Send the conversation a message with --text and the file at --path, as the web client does, because no browser command can pick a file. Queue a reply first',
+      effect: 'write',
+      input: z.strictObject({ path: z.string().min(1), text: z.string().min(1) }),
+      data: controlRoutes.sendUpload.output,
+      run: async (input, ctx) => {
+        const file = Bun.file(input.path);
+
+        const bytes = await file.bytes();
+
+        const upload = {
+          name: basename(input.path),
+          mediaType: file.type,
+          bytes: bytes.toBase64(),
+          text: input.text,
+        };
+
+        return postControl(ctx.drivers.http, controlRoutes.sendUpload, upload);
+      },
+    })
+    .action({
+      name: 'post-message',
+      summary:
+        "Send the user's message --text with no page, for a check whose browser is signed in as a screen",
+      effect: 'write',
+      input: controlRoutes.postMessage.input,
+      data: controlRoutes.postMessage.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.postMessage, input),
+    })
+    .action({
+      name: 'advance-clock',
+      summary:
+        "Move nixie's clock forward by --minutes, so a reminder or a task comes due with no wait. With --off, nixie is off while its clock moves, so what came due in between is late when nixie starts",
+      effect: 'write',
+      timeoutMs: 120_000,
+      input: controlRoutes.advanceClock.input,
+      data: controlRoutes.advanceClock.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.advanceClock, input),
+    })
+    .action({
+      name: 'advance-to-task',
+      summary:
+        "Move nixie's clock to the next time of the task named --name, so the task starts with no wait",
+      effect: 'write',
+      input: controlRoutes.advanceToTask.input,
+      data: controlRoutes.advanceToTask.output,
+      run: (input, ctx) => runTaskAdvance(ctx.drivers.http, input),
+    })
+    .action({
+      name: 'sandbox-host',
+      summary:
+        "Make nixie's check of its sandbox host fail with --state off, so the failures page and the health page have something to show, or pass again with --state on. It moves the clock a minute, so nixie checks at once",
+      effect: 'write',
+      input: controlRoutes.updateSandboxHost.input,
+      data: controlRoutes.updateSandboxHost.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
+    })
+    .action(toolServerAction)
+    .action({
+      name: 'deliver-text',
+      summary:
+        "Bring a text with the words --body from --from, a phone number or a sender name, to the assistant's number at the stand-in provider. nixie reads it within 20 seconds",
+      effect: 'write',
+      input: controlRoutes.deliverText.input,
+      data: controlRoutes.deliverText.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverText, input),
+    })
+    .command({
+      path: ['texts', 'provider'],
+      summary:
+        'Read what connects the number of the stand-in provider of texts, and each text that nixie sent there',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.textProvider.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.textProvider, {}),
+    })
+    .action({
+      name: 'disk',
+      summary:
+        'Make nixie read its disk as 93% full with --state full, or as it is again with --state real. It fills no disk. It moves the clock a minute, so nixie checks at once',
+      effect: 'write',
+      input: controlRoutes.updateDisk.input,
+      data: controlRoutes.updateDisk.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateDisk, input),
+    })
+    .action({
+      name: 'stage-backup',
+      summary:
+        'Ask for a backup on the host with `nixie stage-backup`, and return what it printed. When nixie refuses, the error holds its reason',
+      effect: 'write',
+      input: z.strictObject({}),
+      data: z.strictObject({ printed: z.string() }),
+      run: async (_input, ctx) => {
+        const printed = await runHostCLI(ctx, ['stage-backup']);
+
+        return { printed: printed.trim() };
+      },
+    })
+    .action({
+      name: 'ship-backup',
+      summary:
+        'Have the backup job make one pass into storage on this disk, which needs restic on the PATH. With --storage broken, storage refuses the copy. It moves the clock a minute, so nixie hears of it at once',
+      effect: 'write',
+      timeoutMs: 120_000,
+      input: controlRoutes.shipBackup.input,
+      data: controlRoutes.shipBackup.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.shipBackup, input),
+    })
+    .action({
+      name: 'restore-backup',
+      summary:
+        'Stop nixie, put the backup whose data has the ID --snapshot in place, and start it again. nixie refuses a backup that the last restore left behind, taken after the restored one, unless --set-store-aside moves the store out of the way first. It signs every browser out, so run `sign-in` next',
+      effect: 'write',
+      timeoutMs: 120_000,
+      input: controlRoutes.restoreBackup.input,
+      data: controlRoutes.restoreBackup.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.restoreBackup, input),
+    })
+    .command({
+      path: ['backups'],
+      summary: 'List the backups in storage, each with its ID and the time the job shipped it',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.backups.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.backups, {}),
+    })
+    .action({
+      name: 'plan-sign-in',
+      summary:
+        'Say what the stand-in for the provider of the ChatGPT plan does: with --state approved the code that the page shows counts as typed, and with --state ended the provider refuses the sign-in from the next request on. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.updatePlanSignIn.input,
+      data: controlRoutes.updatePlanSignIn.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
+    })
+    .action(answerRecordingAction)
+    .command(listenerReceivedCommand)
+    .action(codingServiceAction)
+    .action(codingSessionAction)
+    .command(codingSessionsCommand)
+    .action({
       name: 'deliver-mail',
       summary:
-        "Deliver a mail to the assistant's own mailbox, which a start with NIXIE_VERIFY_MAIL=1 gives it, on a host in memory: from --from, with the subject --subject, the text --text, and an HTML body --html in place of the text",
+        "Bring a mail from --from with --subject, and --text or --html, to the assistant's mailbox at the stand-in for the mail service. With --attachment it carries a file of that name with those words, and with --reply it answers the newest mail that nixie sent. nixie reads it within 30 seconds. Only `local` has the stand-in",
       effect: 'write',
-      targets: ['local'],
       input: controlRoutes.deliverMail.input,
       data: controlRoutes.deliverMail.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverMail, input),
     })
     .action({
-      name: 'deliver-text',
+      name: 'answer-sends',
       summary:
-        "Deliver a text to the assistant's own number, which a start with NIXIE_VERIFY_PHONE=1 gives it, on a provider in memory: from --from, with the body --body. The next poll of the number reads it",
+        'Say how the stand-in for the mail service answers each send from now on: with --as taken it takes the mail, with taken-in-silence it takes the mail and never answers, and with lost-in-silence it loses the mail and never answers. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.answerSends.input,
+      data: controlRoutes.answerSends.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.answerSends, input),
+    })
+    .command({
+      path: ['mail', 'service'],
+      summary:
+        'Read the address and the token that connect the mailbox of the stand-in for the mail service, and each mail that nixie sent there, with how often it was taken for delivery',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.mailService.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.mailService, {}),
+    })
+    .action({
+      name: 'connect-google',
+      summary:
+        'Connect the account --account of the stand-in for Google on the page of nixie, as the user does: set a client when none is set, add a passkey when the page asks for one, and allow the account. Run `sign-in` first',
       effect: 'write',
       targets: ['local'],
-      input: controlRoutes.deliverText.input,
-      data: controlRoutes.deliverText.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverText, input),
+      timeoutMs: 60_000,
+      input: z.strictObject({ account: googleAccountSchema }),
+      data: z.strictObject({ account: z.string() }),
+      run: (input, ctx) => runGoogleConnect(ctx.drivers.browser, input.account),
     })
     .action({
       name: 'deliver-gmail',
       summary:
-        "Deliver a mail to the connected Google account's inbox on the fake Gmail, from --from with the subject --subject; the next poll of the account reads it",
+        'Deliver a mail to the inbox of --account on the stand-in for Google, from --from with the subject --subject and the text --text. nixie reads it at its next look for new mail',
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.deliverGmail.input,
       data: controlRoutes.deliverGmail.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverGmail, input),
     })
-    .action({
-      name: 'set-session-state',
-      summary:
-        "Set the state of every session on the coding gateway double to --state: working, blocked (the session waits on you) or done (the agent finished its turn). nixie reads the state within a second or two, and the task's session state moves. Needs a start with NIXIE_VERIFY_CODING=1",
-      effect: 'write',
+    .command({
+      path: ['gmail', 'sent'],
+      summary: 'List each mail that nixie sent from an account of the stand-in for Google',
+      effect: 'read',
       targets: ['local'],
-      input: controlRoutes.setSessionState.input,
-      data: controlRoutes.setSessionState.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.setSessionState, input),
-    })
-    .action({
-      name: 'show-on-device',
-      summary:
-        'Send the owner message with a photo, and queue the scripted model turn that keeps the photo and shows it on the device named --device, or on the first device enrolled with a code, with the fit --fit and the closing reply --text',
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.showOnDevice.input,
-      data: controlRoutes.showOnDevice.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.showOnDevice, input),
-    })
-    .action(keptReplyKillAction)
-    .action({
-      name: 'listen-to-audio',
-      summary:
-        "Queue the scripted model turn that listens to the audio file of the owner's next message with the question --question, between --from and --to when they are given, and closes with the reply --text. Needs a start with the listen section, which the test build has. The test build drops its MP3 into the message box when the browser presses Control+Shift+Y",
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.listenToAudio.input,
-      data: controlRoutes.listenToAudio.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.listenToAudio, input),
-    })
-    .action({
-      name: 'layout-on-device',
-      summary:
-        'Send an owner message, and queue the scripted model turn that works on the first device enrolled with a code: --step set lays its screen out in 3 regions and fills them, the first for 1 minute, and --step update checks its live widget before changing the second region, --step save saves the layout as evening, --step change lays the screen out again in 2 regions, the second on a teal background, --step restore restores evening, --step preview previews its screen, and --step install installs the package ripple-count 1.0.0, --step package publishes a widget with that package and the source https://tides.test/today, --step place puts the published widget in the first region, and --step approve approves the pending publication or placement as the owner would. --text is the closing reply',
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.layoutOnDevice.input,
-      data: controlRoutes.layoutOnDevice.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.layoutOnDevice, input),
-    })
-    .action({
-      name: 'mark-site-known',
-      summary:
-        'Mark the site --domain known, as the Mark known answer of a card does: it adds the entry or marks the one the site has. Returns the short ID of the entry',
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.markSiteKnown.input,
-      data: controlRoutes.markSiteKnown.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.markSiteKnown, input),
-    })
-    .action({
-      name: 'connect-google',
-      summary:
-        "Connect the fake Google account as a passkey-tapped sign-in does, with the client the connections page registered or a new one. It registers a passkey that the browser doesn't hold. Returns the connection's short ID",
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.connectGoogle.input,
-      data: controlRoutes.connectGoogle.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.connectGoogle, input),
-    })
-    .action({
-      name: 'approve-held-mandate',
-      summary: 'Approve the pending mandate cards as the owner would, with no passkey',
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.approveHeldMandate.input,
-      data: controlRoutes.approveHeldMandate.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.approveHeldMandate, input),
-    })
-    .action({
-      name: 'probe-route',
-      summary:
-        "Send one model request to the spending gateway's route --route, and read its answer: a route at its limit, or on a provider at its limit, answers 403 with the error limit_reached, which names the route and its provider. Needs a start with NIXIE_VERIFY_SPEND=1",
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.probeRoute.input,
-      data: controlRoutes.probeRoute.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.probeRoute, input),
-    })
-    .action({
-      name: 'advance-clock',
-      summary:
-        "Move nixie's clock forward by --minutes, so content that lasts minutes ends with no wait",
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.advanceClock.input,
-      data: controlRoutes.advanceClock.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.advanceClock, input),
-    })
-    .action({
-      name: 'call-step',
-      summary: callStepSummary,
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.callStep.input,
-      data: controlRoutes.callStep.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.callStep, input),
-    })
-    .action({
-      name: 'sign-in-to-account',
-      summary: accountSummaries.signIn,
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.signInToAccount.input,
-      data: controlRoutes.signInToAccount.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.signInToAccount, input),
-    })
-    .action({
-      name: 'pay-with-card',
-      summary: accountSummaries.payWithCard,
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.payWithCard.input,
-      data: controlRoutes.payWithCard.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.payWithCard, input),
-    })
-    .action({
-      name: 'sign-up-for-account',
-      summary: accountSummaries.signUp,
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.signUpForAccount.input,
-      data: controlRoutes.signUpForAccount.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.signUpForAccount, input),
-    })
-    .action({
-      name: 'use-computer',
-      summary:
-        "Send the owner message and queue the scripted model turn that uses the assistant's browser (--kind browser: opens the harness page; --kind browser-two-tabs: opens it and its next page in 2 tabs; --kind browser-navigate: sends the open tab to the harness's next page and reloads it; --kind fetch-and-open: fetches the harness page with web.fetch, then opens it), shell (--kind shell: writes a file and reads it back), shell-processes (--kind shell-processes: runs ps -e in the shell, which waits for approval) or screen (--kind screen: takes a screenshot of the desktop and clicks its middle), with the closing reply --text",
-      effect: 'write',
-      targets: ['local'],
-      input: controlRoutes.useComputer.input,
-      data: controlRoutes.useComputer.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.useComputer, input),
-    })
-    .action({
-      name: 'reset-data',
-      summary:
-        "Reset the preview's data with `nixie reset --keep-sessions`, which keeps each signed-in browser",
-      effect: 'write',
-      targets: ['preview'],
-      input: z.strictObject({}),
-      data: z.strictObject({ printed: z.string() }),
-      timeoutMs: 120_000,
-      run: async (_input, ctx) => ({
-        printed: await runHostCLI(ctx, ['reset', '--keep-sessions', '--yes']),
-      }),
-    })
-    .action({
-      name: 'reset-conversations-from-host',
-      summary:
-        "Reset the conversation with `nixie reset --only conversations`, which forgets each of its messages and restarts the server's next turn with no history",
-      effect: 'write',
-      targets: ['local'],
-      input: z.strictObject({}),
-      data: z.strictObject({ printed: z.string() }),
-      timeoutMs: 120_000,
-      run: async (_input, ctx) => ({
-        printed: await runHostCLI(ctx, ['reset', '--only', 'conversations', '--yes']),
-      }),
+      args: z.strictObject({}),
+      data: controlRoutes.gmailSent.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.gmailSent, {}),
     })
     .command({
-      path: ['sessions'],
-      summary: 'List the signed-in sessions with `nixie sessions`, with each device name',
+      path: ['calendar', 'written'],
+      summary:
+        'List each event that nixie wrote in a calendar of the stand-in for Google, with its guests and the mails that Google sent them',
+      effect: 'read',
+      targets: ['local'],
+      args: z.strictObject({}),
+      data: controlRoutes.calendarWritten.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.calendarWritten, {}),
+    })
+    .command({
+      path: ['drive', 'files'],
+      summary:
+        'List each file that nixie made in a Drive of the stand-in for Google, with its text',
+      effect: 'read',
+      targets: ['local'],
+      args: z.strictObject({}),
+      data: controlRoutes.driveFiles.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.driveFiles, {}),
+    })
+    .action({
+      name: 'speak',
+      summary:
+        'Say --text on the call that is open, as your voice does, and answer it with --reply. With --tool, JSON with a name and an input, the speech model first uses that tool. The stand-in for the speech service takes the key a-stand-in-speech-key. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.speak.input,
+      data: controlRoutes.speak.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.speak, input),
+    })
+    .action(speechServiceAction)
+    .action(modelServiceAction)
+    .command({
+      path: ['speech', 'sessions'],
+      summary:
+        'List what the speech service was told in each session since `up`: the voice, the tools, the background, such as a brief, and what each tool returned',
       effect: 'read',
       args: z.strictObject({}),
-      data: z.strictObject({ sessions: sessionsSchema }),
-      run: async (_args, ctx) => {
-        const printed = await runHostCLI(ctx, ['sessions']);
-
-        return { sessions: sessionsSchema.parse(JSON.parse(printed)) };
-      },
+      data: controlRoutes.speechSessions.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.speechSessions, {}),
     })
     .command({
       path: ['conversation', 'turn'],
       summary:
-        'List the conversation records since `use`, with each owner message, reply, tool call and its outcome',
+        'List the conversation records since `use`, with each message, reply, tool call and its outcome',
       effect: 'read',
       args: z.strictObject({}),
       data: conversationTurnSchema,
@@ -375,7 +417,7 @@ export function createVerifyRegistry(): Wringer {
     .command(enrolCodeCommand)
     .command({
       path: ['model', 'received'],
-      summary: 'Count the requests of the scripted model that hold --text',
+      summary: 'Count the requests of the model that hold --text',
       effect: 'read',
       args: z.strictObject({ text: z.string().min(1) }),
       data: controlRoutes.modelReceived.output,
@@ -388,8 +430,6 @@ export function createVerifyRegistry(): Wringer {
       args: z.strictObject({ tool: z.string().min(1).optional() }),
       data: controlRoutes.actionProposals.output,
       run: async (args, ctx) => {
-        refuseHarnessless(ctx.target, 'proposals');
-
         const listed = await postControl(ctx.drivers.http, controlRoutes.actionProposals, {});
 
         return args.tool === undefined
@@ -398,73 +438,47 @@ export function createVerifyRegistry(): Wringer {
       },
     })
     .command(modelInputCommand)
-    .command(calendarWrittenCommand)
-    .command(driveFilesCommand)
-    .command(gmailRequestsCommand)
-    .command(gmailSentCommand)
-    .command(liveOpensCommand)
-    .command(mailboxRoundTripCommand)
     .command({
-      path: ['prod', 'mail'],
-      summary:
-        "Read from prod's log that its mail source runs and failed no read since a round trip's check mail was sent",
+      path: ['prod', 'health'],
+      summary: "Read whether prod's nixie reports itself ready, and each part that is down",
       effect: 'read',
-      args: z.strictObject({
-        since: z.iso.datetime().describe("the round trip's sentAt"),
-      }),
-      data: z.strictObject({ health: z.string().nullable(), failedReads: z.int().nonnegative() }),
-      run: (args, ctx) => {
-        refuseOffProd(ctx.target, 'prod mail');
+      args: z.strictObject({}),
+      data: prodHealthSchema,
+      run: (_args, ctx) => {
+        refuseOffProd(ctx.target, 'prod health');
 
-        return readProdMail(env, Date.parse(args.since));
+        return readProdHealth(env);
       },
     })
     .command({
       path: ['prod', 'conversation'],
-      summary:
-        "Read prod's conversation a read with the read-only token, and count the records it returned",
+      summary: "Read prod's newest messages with the read-only token, and count them",
       effect: 'read',
       args: z.strictObject({}),
-      data: z.strictObject({ recordCount: z.int().nonnegative() }),
+      data: z.strictObject({ messageCount: z.int().nonnegative() }),
       run: async (_args, ctx) => {
         refuseOffProd(ctx.target, 'prod conversation');
 
-        const answer = await readProdCall(ctx.drivers.http, env, '/rpc/conversation/read', {
-          thread: 'conversation',
-          limit: 5,
-        });
-
-        const page = z.object({ records: z.array(z.unknown()) }).parse(answer);
-
-        return { recordCount: page.records.length };
+        return {
+          messageCount: await readProdCount(env, ctx.endpoints, (client) =>
+            client.readMessageCount(),
+          ),
+        };
       },
     })
+    .command(buildProdMailCommand(env))
     .command({
       path: ['prod', 'tasks'],
-      summary: "Read prod's task list a read with the read-only token, and count its tasks",
+      summary: "Read prod's open tasks with the read-only token, and count them",
       effect: 'read',
       args: z.strictObject({}),
       data: z.strictObject({ taskCount: z.int().nonnegative() }),
       run: async (_args, ctx) => {
         refuseOffProd(ctx.target, 'prod tasks');
 
-        const answer = await readProdCall(ctx.drivers.http, env, '/rpc/tasks/list', {});
-
-        const listed = taskListSchema.parse(answer);
-
-        return { taskCount: listed.tasks.length };
-      },
-    })
-    .command({
-      path: ['prod', 'health'],
-      summary: "Read whether prod's nixie reports itself ready",
-      effect: 'read',
-      args: z.strictObject({}),
-      data: z.strictObject({ status: z.string() }),
-      run: (_args, ctx) => {
-        refuseOffProd(ctx.target, 'prod health');
-
-        return readProdHealth(env);
+        return {
+          taskCount: await readProdCount(env, ctx.endpoints, (client) => client.readTaskCount()),
+        };
       },
     })
     .check({
@@ -479,7 +493,7 @@ export function createVerifyRegistry(): Wringer {
       name: 'prod-health',
       targets: ['prod'],
       input: z.strictObject({}),
-      data: z.strictObject({ status: z.string() }),
+      data: prodHealthSchema,
       timeoutMs: 30_000,
       run: () => readProdHealth(env),
     })
@@ -495,12 +509,9 @@ export function createVerifyRegistry(): Wringer {
       name: 'nixie',
       targets: ['local', 'preview'],
       input: z.strictObject({}),
-      data: z.strictObject({ commit: z.string() }),
-      timeoutMs: 30_000,
-      run: (_input, ctx) =>
-        match(ctx.target)
-          .with('preview', () => checkPreviewCommit(preview))
-          .otherwise(() => checkHarness(ctx.drivers.http)),
+      data: z.strictObject({ commit: z.string(), model: z.string() }),
+      timeoutMs: 15_000,
+      run: (_input, ctx) => checkNixie(ctx.target, ctx.drivers.http),
     })
     .feature(...verifyFeatures)
     .build();

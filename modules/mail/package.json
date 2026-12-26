@@ -2,29 +2,26 @@
   "name": "@heynixie/mail",
   "version": "0.0.0",
   "private": true,
+  "description": "the assistant's own mailbox: the mail that arrives, the mail it sends once, and waits for mail",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts",
-    "./memory-host": "./src/memory-host/index.ts"
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
-    "@heynixie/actions": "workspace:*",
-    "@heynixie/clock": "workspace:*",
-    "@heynixie/credentials": "workspace:*",
-    "@heynixie/db": "workspace:*",
-    "@heynixie/log": "workspace:*",
-    "@heynixie/logger": "workspace:*",
-    "@heynixie/policy": "workspace:*",
-    "@heynixie/tasks": "workspace:*",
-    "@heynixie/tools": "workspace:*",
-    "@heynixie/triggers": "workspace:*",
-    "@heynixie/wire": "workspace:*",
+    "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/mail-text": "workspace:*",
+    "@heynixie/page-text": "workspace:*",
+    "@heynixie/place-form": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
-    "tiny-invariant": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@zgeoff/testing": "catalog:"
+    "tiny-invariant": "catalog:"
   }
 }

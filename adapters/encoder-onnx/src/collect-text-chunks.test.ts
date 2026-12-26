@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { collectTextChunks } from './collect-text-chunks';
+import { collectTextChunks } from './collect-text-chunks.ts';
 
 test.each([
   {

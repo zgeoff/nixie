@@ -1,26 +1,19 @@
 import { expect, test } from 'bun:test';
-import { formatEventTime } from './format-event-time';
+import { formatEventTime } from './format-event-time.ts';
 
 test.each([
-  {
-    title: 'a time in the zone of the owner',
-    value: '2026-11-18T14:00:00+11:00',
-    zone: 'Australia/Sydney',
-    expected: 'Wed 18 Nov 2026, 14:00 Sydney',
-  },
-  {
-    title: 'a time of another offset moved to the owner zone',
-    value: '2026-11-18T03:00:00Z',
-    zone: 'Australia/Sydney',
-    expected: 'Wed 18 Nov 2026, 14:00 Sydney',
-  },
-  {
-    title: 'an all-day date',
-    value: '2026-11-20',
-    zone: 'Australia/Sydney',
-    expected: 'Fri 20 Nov 2026 (all day)',
-  },
-  { title: 'text that is no time', value: 'soon', zone: 'UTC', expected: 'soon' },
-])('#formatEventTime shows $title', (row) => {
-  expect(formatEventTime(row.value, row.zone)).toBe(row.expected);
+  { text: '2027-03-14T09:30:00+13:00', place: 'start', shown: 'Sun 14 Mar 2027, 09:30 Auckland' },
+  { text: '2027-03-13T20:30:00.000Z', place: 'end', shown: 'Sun 14 Mar 2027, 09:30 Auckland' },
+  { text: '2027-03-14T00:15:00+13:00', place: 'start', shown: 'Sun 14 Mar 2027, 00:15 Auckland' },
+  { text: '2027-03-14', place: 'start', shown: 'Sun 14 Mar 2027 (all day)' },
+  { text: '2027-03-15', place: 'end', shown: 'Sun 14 Mar 2027 (all day)' },
+  { text: '', place: 'start', shown: 'no time' },
+] as const)('it shows $text at the $place as $shown', (row) => {
+  expect(formatEventTime(row.text, row.place, 'Pacific/Auckland')).toBe(row.shown);
+});
+
+test('it writes the name of a city of two words with a space', () => {
+  expect(formatEventTime('2027-03-14T09:30:00Z', 'start', 'America/New_York')).toBe(
+    'Sun 14 Mar 2027, 05:30 New York',
+  );
 });

@@ -1,536 +1,152 @@
-import { collectOfferedToolNames } from '@heynixie/server/test-utils';
-import type { ScriptedModelRequest, ScriptedReply } from '@heynixie/testing';
-import invariant from 'tiny-invariant';
-import { z } from 'zod';
-import { buildMandateReplies } from './build-mandate-replies';
-import { buildMemoryReplies } from './build-memory-replies';
-import { buildReminderReplies } from './build-reminder-replies';
-import { buildTaskSkillReplies } from './build-task-skill-replies';
-import type { controlRoutes } from './control-routes';
-
-type ScriptedBody = NonNullable<ScriptedModelRequest['body']>;
+import type { z } from 'zod';
+import type { WaitClock } from '../types.ts';
+import { addToolSearches } from './add-tool-searches.ts';
+import { buildCallReplies } from './build-call-replies.ts';
+import { buildCodeReplies } from './build-code-replies.ts';
+import { buildComputerReplies } from './build-computer-replies.ts';
+import { buildGoogleReplies } from './build-google-replies.ts';
+import { buildImageReplies } from './build-image-replies.ts';
+import { buildMandateReplies } from './build-mandate-replies.ts';
+import { buildMemoryReplies } from './build-memory-replies.ts';
+import { buildMomentReplies } from './build-moment-replies.ts';
+import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPlaceReplies } from './build-place-replies.ts';
+import { buildPromptReplies } from './build-prompt-replies.ts';
+import { buildRecordingReplies } from './build-recording-replies.ts';
+import { buildReminderReplies } from './build-reminder-replies.ts';
+import { buildRingReplies } from './build-ring-replies.ts';
+import { buildServerToolReplies } from './build-server-tool-replies.ts';
+import { buildSkillReplies } from './build-skill-replies.ts';
+import { buildWebReplies } from './build-web-replies.ts';
+import type { controlRoutes } from './control-routes.ts';
+import { hasText } from './has-text.ts';
+import { isWorkingLineRequest } from './is-working-line-request.ts';
+import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 // The replies one `script-reply` queues. A started task's first turn asks the same model while the
-// conversation's next turn does, so each reply names the thread it answers: only the conversation
-// holds the task tool.
+// conversation's next turn does, so each reply names the thread it answers.
 export function buildScriptedReplies(
   reply: z.output<typeof controlRoutes.addReply.input>,
+  clock: Pick<WaitClock, 'nowMs'>,
 ): ScriptedReply[] {
-  const forConversation = pickTurnFilter(reply);
-
-  const forCost =
-    reply.outputTokens === undefined
-      ? {}
-      : { usage: { input_tokens: 10, output_tokens: reply.outputTokens } };
-
+  const forConversation = pickMatch(reply);
   const memory = reply.memory === undefined ? [] : buildMemoryReplies(reply.memory);
-  const reminder = reply.reminder === undefined ? [] : buildReminderReplies(reply.reminder);
-
-  const forgetMessage =
-    reply.forgetMessage === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'mcp__nixie__forget_message',
-              input: { record: reply.forgetMessage },
-            },
-          },
-        ];
 
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
-  const drawing = reply.draw === undefined ? [] : buildDrawingReplies(reply.draw);
-
-  const notebook =
-    reply.notebook === undefined ? [] : buildNotebookReplies(reply.notebook, forConversation);
-
-  const mailWatch =
-    reply.mailWatch === undefined
+  const ruleWrite =
+    reply.ruleWrite === undefined
       ? []
-      : [
-          {
-            toolUse: {
-              name: 'mcp__nixie__mail_wake_set',
-              input: { from: [reply.mailWatch.from], window: '1m' },
-            },
-          },
-        ];
+      : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
-  const mailRead = reply.mailRead === undefined ? [] : buildMailReadReplies(reply.mailRead.from);
+  const places = buildPlaceReplies(reply);
+  const notebook = buildNotebookReplies(reply, forConversation);
 
-  const mcpCall =
-    reply.mcpCall === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: `mcp__nixie__${reply.mcpCall.tool.replace('.', '_')}`,
-              input: reply.mcpCall.input,
-            },
-          },
-        ];
+  const promptAppend =
+    reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
 
-  const skillRead =
-    reply.skillRead === undefined
-      ? []
-      : reply.skillRead.names.map((name) => ({
-          toolUse: { name: 'mcp__nixie__skill_read', input: { name } },
-        }));
+  const backup =
+    reply.backup === true
+      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
+      : [];
 
-  const phoneWatch =
-    reply.phoneWatch === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'mcp__nixie__phone_wake_set',
-              input: { from: [reply.phoneWatch.from], window: '1m' },
-            },
-          },
-        ];
+  const serverTool = reply.serverTool === undefined ? [] : buildServerToolReplies(reply.serverTool);
 
-  const phoneRead =
-    reply.phoneRead === undefined ? [] : buildPhoneReadReplies(reply.phoneRead.from);
+  const calls =
+    reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls, forConversation);
 
-  const phoneSend =
-    reply.phoneSend === undefined
-      ? []
-      : [{ toolUse: { name: 'mcp__nixie__phone_send', input: reply.phoneSend } }];
+  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const computer = reply.computer === undefined ? [] : buildComputerReplies(reply.computer);
+  const draw = reply.draw === undefined ? [] : buildImageReplies(reply.draw);
+  const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
 
-  const gmailWatch =
-    reply.gmailWatch === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'mcp__nixie__gmail_wake_set',
-              input: { from: [reply.gmailWatch.from], window: '1m' },
-            },
-            ...forConversation,
-          },
-        ];
-
-  const gmailReply = reply.gmailReply === undefined ? [] : buildGmailReplyReplies(reply.gmailReply);
-
-  const calendarInvite =
-    reply.calendarInvite === undefined ? [] : buildCalendarInviteReplies(reply.calendarInvite);
-
-  const driveCreate =
-    reply.driveCreate === undefined ? [] : buildDriveCreateReplies(reply.driveCreate);
-
-  const retireNote =
-    reply.retireNote === undefined
-      ? []
-      : [{ toolUse: { name: 'mcp__nixie__notebook_retire', input: { note: reply.retireNote } } }];
-
-  const forgetNote =
-    reply.forgetNote === undefined
-      ? []
-      : [{ toolUse: { name: 'mcp__nixie__notebook_forget', input: { id: reply.forgetNote } } }];
-
-  const handover =
-    reply.handover === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'mcp__nixie__computer_handover',
-              input: { reason: reply.handover.reason },
-            },
-            ...forConversation,
-          },
-        ];
-
-  // the turn reads the record of its own ask as it ends, and answers it with one more reply
-  const handoverAnswer =
-    reply.handover === undefined
-      ? []
-      : [{ text: 'I will wait for you to take over.', ...forConversation }];
-
-  const codingStart =
-    reply.codingTask === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'mcp__nixie__coding_start',
-              input: reply.codingTask,
-            },
-            ...forConversation,
-          },
-        ];
-
-  if (reply.task === undefined) {
-    return [
-      ...memory,
-      ...reminder,
-      ...forgetMessage,
-      ...ruleCondition,
-      ...drawing,
-      ...notebook,
-      ...mailWatch,
-      ...mailRead,
-      ...mcpCall,
-      ...skillRead,
-      ...phoneWatch,
-      ...phoneRead,
-      ...phoneSend,
-      ...gmailWatch,
-      ...gmailReply,
-      ...calendarInvite,
-      ...driveCreate,
-      ...retireNote,
-      ...forgetNote,
-      ...handover,
-      ...codingStart,
-      { text: reply.text, ...forCost, ...forConversation },
-      ...handoverAnswer,
-    ];
-  }
-
-  const { reply: taskReply, memory: taskMemory, skillReads, skillReport, ...task } = reply.task;
-  const forTask = { when: (body: ScriptedBody) => !isConversationTurn(body) };
-
-  // The task must read the conversation log to cite a message when it saves a memory.
-  const taskStart =
-    taskMemory === undefined
-      ? task
-      : { ...task, memory: 'read', tools: ['log.read', 'memory.remember'] };
-
-  const taskProposal = taskMemory === undefined ? [] : buildMemoryReplies(taskMemory, forTask.when);
-
-  return [
+  const replies = addToolSearches(named, [
     ...memory,
-    ...reminder,
-    ...forgetMessage,
+    ...buildReminderReplies(reply, clock),
     ...ruleCondition,
+    ...ruleWrite,
+    ...places,
     ...notebook,
-    ...mailWatch,
-    ...mailRead,
-    ...mcpCall,
-    ...skillRead,
-    ...phoneWatch,
-    ...phoneRead,
-    ...phoneSend,
-    ...gmailWatch,
-    ...gmailReply,
-    ...calendarInvite,
-    ...driveCreate,
-    ...retireNote,
-    ...forgetNote,
-    ...handover,
-    { toolUse: { name: 'mcp__nixie__task_start', input: taskStart }, ...forConversation },
-    { text: reply.text, ...forCost, ...forConversation },
-    ...handoverAnswer,
-    ...taskProposal,
-    ...buildTaskSkillReplies({ skills: task.skills, skillReads, skillReport }, forTask),
-    { text: taskReply, ...forTask },
-    ...(skillReport === undefined ? [] : [{ text: skillReport.answer, ...forConversation }]),
+    ...(reply.keepMoment === undefined ? [] : buildMomentReplies(reply.keepMoment)),
+    ...calls,
+    ...promptAppend,
+    ...buildSkillReplies(reply),
+    ...backup,
+    ...codeRun,
+    ...(reply.askRecording === undefined ? [] : buildRecordingReplies(reply.askRecording)),
+    ...computer,
+    ...draw,
+    ...serverTool,
+    ...buildRingReplies(reply),
+    ...buildWebReplies(reply),
+    ...buildGoogleReplies(reply),
+    ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
+    ...(reply.forget === undefined
+      ? []
+      : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
+    {
+      text: reply.text,
+      ...forConversation,
+      ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
+    },
+    ...(reply.workingLine === undefined
+      ? []
+      : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
+    ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
+  ]);
+
+  const firstCall = replies.findIndex((queued) => 'toolUse' in queued);
+  const call = replies[firstCall];
+
+  return reply.sayFirst === undefined || call === undefined
+    ? replies
+    : replies.with(firstCall, { ...call, sayFirst: reply.sayFirst });
+}
+
+// A reply as a task answers that task alone. One that starts a task answers the conversation, and any
+// other answers whoever asks first.
+function pickMatch(
+  reply: z.output<typeof controlRoutes.addReply.input>,
+): Pick<ScriptedReply, 'when'> {
+  const name = reply.as;
+
+  if (name !== undefined) {
+    return { when: (body) => hasText(body.system, `You are "${name}", a task`) };
+  }
+
+  return reply.task === undefined ? {} : { when: isConversationTurn };
+}
+
+type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
+
+function buildTaskStart(task: TaskScript): ScriptedReply {
+  const { reply: _reply, memory: _memory, askRecording: _asked, persona, ...start } = task;
+
+  return {
+    toolUse: {
+      name: 'tasks_create',
+      input: persona === 'none' ? { ...start, context: { persona: false } } : start,
+    },
+    when: isConversationTurn,
+  };
+}
+
+function buildTaskTurn(task: TaskScript): ScriptedReply[] {
+  return [
+    ...(task.memory === undefined ? [] : buildMemoryReplies(task.memory, isTaskTurn)),
+    ...(task.askRecording === undefined
+      ? []
+      : buildRecordingReplies(task.askRecording, { when: isTaskTurn })),
+    { text: task.reply, when: isTaskTurn },
   ];
 }
 
-// The conversation's turn alone offers the task start tool, loaded or deferred. The SDK's own
-// requests offer none of nixie's tools.
+function isTaskTurn(body: ScriptedBody): boolean {
+  return !isConversationTurn(body) && !isWorkingLineRequest(body);
+}
+
+// Only the prompt of a task says that it is one. The ask for a working line is no turn.
 export function isConversationTurn(body: ScriptedBody): boolean {
-  return collectOfferedToolNames(body).includes('mcp__nixie__task_start');
-}
-
-// The replies for a Gmail wake rule wait for a request that offers the wake tool, so an earlier
-// request of the same turn cannot take them.
-function pickTurnFilter(reply: z.output<typeof controlRoutes.addReply.input>): {
-  when?: (body: ScriptedBody) => boolean;
-} {
-  if (reply.gmailWatch !== undefined) {
-    return { when: isGmailWakeTurn };
-  }
-
-  if (reply.task === undefined && reply.codingTask === undefined) {
-    return {};
-  }
-
-  return { when: isConversationTurn };
-}
-
-function isGmailWakeTurn(body: ScriptedBody): boolean {
-  return collectOfferedToolNames(body).includes('mcp__nixie__gmail_wake_set');
-}
-
-// A draw, an edit of the picture it made, and a list of the pictures. The edit names the picture
-// by the ID the draw's result gave the model.
-function buildDrawingReplies(
-  draw: NonNullable<z.output<typeof controlRoutes.addReply.input>['draw']>,
-) {
-  return [
-    { toolUse: { name: 'mcp__nixie__image_draw', input: { prompt: draw.prompt } } },
-    {
-      toolUse: {
-        name: 'mcp__nixie__image_draw',
-        input: (body: ScriptedBody) => ({ prompt: draw.edit, from: readLastImageID(body) }),
-      },
-    },
-    { toolUse: { name: 'mcp__nixie__image_list', input: {} } },
-    ...(draw.send === true
-      ? [
-          {
-            toolUse: {
-              name: 'mcp__nixie__file_send',
-              input: (body: ScriptedBody) => ({ file: readLastImageID(body) }),
-            },
-          },
-        ]
-      : []),
-  ];
-}
-
-function readLastImageID(body: ScriptedBody): string {
-  const seen = JSON.stringify(body.messages);
-  const imageID = [...seen.matchAll(/image\\*":\\*"(?<id>[a-z0-9]+)/gu)].at(-1)?.groups?.['id'];
-
-  invariant(imageID !== undefined, 'the request holds no image ID');
-
-  return imageID;
-}
-
-interface ReplyCondition {
-  readonly when?: (body: ScriptedBody) => boolean;
-}
-
-// A note, a private note, and a link from the private note to the first. The link names each note
-// by the result of the write that carried its title, so a refused write, or a note from an earlier
-// turn, never gets linked: the request fails instead.
-function buildNotebookReplies(
-  notebook: NonNullable<z.output<typeof controlRoutes.addReply.input>['notebook']>,
-  when: ReplyCondition,
-) {
-  return [
-    {
-      ...when,
-      toolUse: {
-        name: 'mcp__nixie__notebook_write',
-        input: { title: notebook.title, body: notebook.body, tags: ['verify'] },
-      },
-    },
-    {
-      ...when,
-      toolUse: {
-        name: 'mcp__nixie__notebook_write',
-        input: { title: notebook.privateTitle, body: notebook.privateBody, isPrivate: true },
-      },
-    },
-    {
-      ...when,
-      toolUse: {
-        name: 'mcp__nixie__notebook_link',
-        input: (body: ScriptedBody) => ({
-          from: readWrittenNoteID(body, notebook.privateTitle),
-          to: { note: readWrittenNoteID(body, notebook.title) },
-          type: 'cites',
-          reason: 'the private note rests on it',
-        }),
-      },
-    },
-  ];
-}
-
-const toolUseBlockSchema = z.looseObject({
-  type: z.literal('tool_use'),
-  id: z.string(),
-  name: z.string(),
-  input: z.looseObject({ title: z.string().exactOptional() }),
-});
-
-const toolResultBlockSchema = z.looseObject({
-  type: z.literal('tool_result'),
-  tool_use_id: z.string(),
-  content: z.unknown(),
-});
-
-function readWrittenNoteID(body: ScriptedBody, title: string): string {
-  const blocks = (body.messages ?? []).flatMap(
-    (message) => z.array(z.unknown()).safeParse(message.content).data ?? [],
-  );
-
-  const write = blocks
-    .map((block) => toolUseBlockSchema.safeParse(block))
-    .filter((parsed) => parsed.success)
-    .map((parsed) => parsed.data)
-    .findLast((use) => use.name === 'mcp__nixie__notebook_write' && use.input.title === title);
-
-  invariant(write !== undefined, `the request holds no write of the note "${title}"`);
-
-  const result = blocks
-    .map((block) => toolResultBlockSchema.safeParse(block))
-    .filter((parsed) => parsed.success)
-    .map((parsed) => parsed.data)
-    .find((block) => block.tool_use_id === write.id);
-
-  const noteID = /"?note\\*":\\*"(?<id>[a-z0-9]+)/u.exec(JSON.stringify(result?.content))?.groups?.[
-    'id'
-  ];
-
-  invariant(noteID !== undefined, `the write of the note "${title}" returned no note ID`);
-
-  return noteID;
-}
-
-// A list of the unread mail from one sender, and the open of the newest mail it lists. The list
-// puts the newest first, in the order the mailbox stored the mail. The open names the mail by the ID
-// that the list's result gave, so a list with no mail fails the request instead.
-function buildMailReadReplies(from: string) {
-  return [
-    { toolUse: { name: 'mcp__nixie__mail_list', input: { unread: true, from } } },
-    {
-      toolUse: {
-        name: 'mcp__nixie__mail_read',
-        input: (body: ScriptedBody) => ({ message: readListedMailID(body) }),
-      },
-    },
-  ];
-}
-
-function readListedMailID(body: ScriptedBody): string {
-  const blocks = (body.messages ?? []).flatMap(
-    (message) => z.array(z.unknown()).safeParse(message.content).data ?? [],
-  );
-
-  const results = blocks
-    .map((block) => toolResultBlockSchema.safeParse(block))
-    .filter((parsed) => parsed.success)
-    .map((parsed) => parsed.data);
-
-  const listed = JSON.stringify(results.at(-1)?.content);
-  const mailID = /mails\\*":\[\{\\*"message\\*":\\*"(?<id>[a-z0-9]+)/u.exec(listed)?.groups?.['id'];
-
-  invariant(mailID !== undefined, 'the result of the list names no mail');
-
-  return mailID;
-}
-
-// A list of the texts from one sender, and the open of the newest text it lists. The open names the
-// text by the ID that the list's result gave, so a list with no text fails the request instead.
-function buildPhoneReadReplies(from: string) {
-  return [
-    { toolUse: { name: 'mcp__nixie__phone_list', input: { from } } },
-    {
-      toolUse: {
-        name: 'mcp__nixie__phone_read',
-        input: (body: ScriptedBody) => ({ text: readListedTextID(body) }),
-      },
-    },
-  ];
-}
-
-function readListedTextID(body: ScriptedBody): string {
-  const blocks = (body.messages ?? []).flatMap(
-    (message) => z.array(z.unknown()).safeParse(message.content).data ?? [],
-  );
-
-  const results = blocks
-    .map((block) => toolResultBlockSchema.safeParse(block))
-    .filter((parsed) => parsed.success)
-    .map((parsed) => parsed.data);
-
-  const listed = JSON.stringify(results.at(-1)?.content);
-  const textID = /texts\\*":\[\{\\*"text\\*":\\*"(?<id>[a-z0-9]+)/u.exec(listed)?.groups?.['id'];
-
-  invariant(textID !== undefined, 'the result of the list names no text');
-
-  return textID;
-}
-
-// A search of the connected Google account's mail, the open of the first mail it lists, and a reply
-// to that mail. Both later calls name the mail by the ID that the search's result gave, so a search
-// that lists no mail fails the request instead.
-function buildGmailReplyReplies(
-  gmail: NonNullable<z.output<typeof controlRoutes.addReply.input>['gmailReply']>,
-) {
-  return [
-    { toolUse: { name: 'mcp__nixie__gmail_search', input: { query: gmail.query } } },
-    {
-      toolUse: {
-        name: 'mcp__nixie__gmail_read',
-        input: (body: ScriptedBody) => ({ message: readSearchedMailID(body) }),
-      },
-    },
-    {
-      toolUse: {
-        name: 'mcp__nixie__gmail_reply',
-        input: (body: ScriptedBody) => ({
-          message: readSearchedMailID(body),
-          text: gmail.text,
-          ...(gmail.html === undefined ? {} : { html: gmail.html }),
-        }),
-      },
-    },
-  ];
-}
-
-function readSearchedMailID(body: ScriptedBody): string {
-  const seen = JSON.stringify(body.messages);
-
-  const mailID = /messages\\*":\[\{\\*"message\\*":\\*"(?<id>[a-z0-9.]+)/u.exec(seen)?.groups?.[
-    'id'
-  ];
-
-  invariant(mailID !== undefined, 'the result of the search names no mail');
-
-  return mailID;
-}
-
-// A list of the connected Google account's events in the span of the new event, and an invitation
-// of the guest to it.
-function buildCalendarInviteReplies(
-  invite: NonNullable<z.output<typeof controlRoutes.addReply.input>['calendarInvite']>,
-) {
-  return [
-    {
-      toolUse: {
-        name: 'mcp__nixie__calendar_list_events',
-        input: { from: invite.start, to: invite.end },
-      },
-    },
-    {
-      toolUse: {
-        name: 'mcp__nixie__calendar_create_event_with_guests',
-        input: {
-          title: invite.title,
-          start: invite.start,
-          end: invite.end,
-          guests: [invite.guest],
-        },
-      },
-    },
-  ];
-}
-
-// A search of the connected Google account's files, and the creation of a text file. The create
-// reads the first file that the search's result lists, so a search that fails or lists no file
-// fails the request instead of letting the create run.
-function buildDriveCreateReplies(
-  create: NonNullable<z.output<typeof controlRoutes.addReply.input>['driveCreate']>,
-) {
-  return [
-    { toolUse: { name: 'mcp__nixie__drive_search', input: { query: create.query } } },
-    {
-      toolUse: {
-        name: 'mcp__nixie__drive_create',
-        input: (body: ScriptedBody) => {
-          readSearchedFileID(body);
-
-          return { name: create.name, text: create.text, as: 'text' };
-        },
-      },
-    },
-  ];
-}
-
-function readSearchedFileID(body: ScriptedBody): string {
-  const seen = JSON.stringify(body.messages);
-  const fileID = /files\\*":\[\{\\*"file\\*":\\*"(?<id>[^"\\]+)/u.exec(seen)?.groups?.['id'];
-
-  invariant(fileID !== undefined, 'the result of the search lists no file');
-
-  return fileID;
+  return !hasText(body.system, ', a task working for ') && !isWorkingLineRequest(body);
 }

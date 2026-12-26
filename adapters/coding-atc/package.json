@@ -2,8 +2,8 @@
   "name": "@heynixie/coding-atc",
   "version": "0.0.0",
   "private": true,
+  "description": "coding sessions through an atc gateway",
   "type": "module",
-  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
@@ -11,13 +11,11 @@
   "dependencies": {
     "@atcx/client": "catalog:",
     "@atcx/contract": "catalog:",
-    "@heynixie/coding": "workspace:*",
-    "@heynixie/logger": "workspace:*",
-    "@zgeoff/std": "catalog:",
+    "@heynixie/kernel": "workspace:*",
+    "@orpc/server": "catalog:",
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/testing": "workspace:*",
-    "@orpc/server": "catalog:"
+    "@zgeoff/testing": "catalog:"
   }
 }

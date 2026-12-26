@@ -1,0 +1,21 @@
+{
+  "name": "@heynixie/search",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the search service: keyword and vector search over the event kinds that features declare, held in memory and fed by the event log",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

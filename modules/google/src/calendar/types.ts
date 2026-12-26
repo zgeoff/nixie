@@ -1,80 +1,48 @@
-// The `start` or `end` of an event as Google takes it: a date for an all-day event, a date-time
-// with an offset for any other.
-export type EventTimeField = { readonly date: string } | { readonly dateTime: string };
+export type EventAnswer = 'accepted' | 'declined' | 'needsAction' | 'tentative';
 
-export type EventStatus = 'confirmed' | 'tentative' | 'cancelled';
+interface EventGuest {
+  // In its one form, or null when nixie can't write it as an address.
+  readonly address: string | null;
 
-export type EventResponse = 'accepted' | 'declined' | 'tentative' | 'needsAction';
-
-export interface EventAttendee {
-  readonly email: string;
-  readonly responseStatus?: string;
-  readonly resource?: boolean;
-  readonly optional?: boolean;
-  readonly organizer?: boolean;
-  readonly displayName?: string;
-  readonly self?: boolean;
-  readonly id?: string;
-
-  // the guest's note with the response, and the people the guest brings
-  readonly comment?: string;
-  readonly additionalGuests?: number;
+  // As Google gives it.
+  readonly shown: string;
+  readonly answer: EventAnswer | null;
 }
 
-export interface EventGuest {
-  // a bare address in lowercase NFC
-  readonly address: string;
-  readonly response: EventResponse | null;
+// Where an event is: Google's own IDs. calendarID is primary for the account's own calendar.
+export interface EventPlace {
+  readonly calendarID: string;
+  readonly eventID: string;
 }
 
-// An event as Google holds it, with the fields the Calendar tools read.
-export interface CalendarEvent {
-  readonly id: string;
-
-  // the calendar the event was read from: `primary` or a calendar ID
-  readonly calendar: string;
+export interface CalendarEvent extends EventPlace {
   readonly etag: string;
-  readonly status: EventStatus;
+  readonly status: 'cancelled' | 'confirmed' | 'tentative';
   readonly title: string;
   readonly location: string;
   readonly description: string;
 
-  // RFC 3339 with an offset, or a date for an all-day event; empty when Google gave none
+  // RFC 3339 with an offset, or a date for a whole day, whose end is the day after the last.
   readonly start: string;
   readonly end: string;
-  readonly isAllDay: boolean;
   readonly link: string | null;
 
-  // the organizer's address in lowercase NFC; null when Google names none
+  // As Google gives it, and in its one form.
+  readonly shownOrganizer: string | null;
   readonly organizer: string | null;
-  readonly isOrganizedByAccount: boolean;
 
-  // Google marks the organizer `self` when the event sits on the calendar that organizes it. A
-  // calendar the account owns and a calendar it can only write both show that, so it proves nothing
-  // alone.
-  readonly isOrganizerSelf: boolean;
-
-  // Google left some attendees out of the answer, so `attendees` is not the whole list
-  readonly attendeesOmitted: boolean;
-
-  // every attendee except the connection's own account
+  // Everyone but the account itself.
   readonly guests: readonly EventGuest[];
 
-  // the account's own response; null when the account is no attendee
-  readonly yourResponse: EventResponse | null;
+  // Google left some of the guests out.
+  readonly isGuestLeftOut: boolean;
 
-  // every attendee as Google holds it, the account's own entry included, for a write that sends the
-  // list back whole
-  readonly attendees: readonly EventAttendee[];
+  // The account's own answer, or null when it is no guest of the event.
+  readonly ownAnswer: EventAnswer | null;
 
-  // the private properties, which hold nixie's markers
-  readonly privateProperties: Readonly<Record<string, string>>;
-}
+  // The entries as Google gives them, because a change sends the whole list back.
+  readonly attendees: readonly Readonly<Record<string, unknown> & { email: string }>[];
 
-// An event ID that the model passes back: the connection, a dot, Google's event ID, and for an
-// event of a calendar other than `primary`, a second `@` and the calendar's ID.
-export interface EventRef {
-  readonly connection: string;
-  readonly event: string;
-  readonly calendar: string;
+  // The marks of nixie's latest changes, or empty.
+  readonly marks: string;
 }

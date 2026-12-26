@@ -1,114 +1,122 @@
-import type { Definitions, JSONObject, Log } from '@heynixie/log/records';
-import type { EffectDeclaration } from '@heynixie/policy/rules';
-import type { ProposalConfig } from '@heynixie/proposals';
-import type { Kysely, Transaction } from 'kysely';
-import type { McpOverrides, McpReconcile } from './override/types';
+import type { ActionID, FeatureNetwork, JsonObject, SealedSecret } from '@heynixie/kernel';
+import type { SignInHandle } from '@heynixie/secrets';
+import type { z } from 'zod';
+import type { toolOverridesSchema } from './corrections/tool-overrides-schema.ts';
+import type { callAskSchema } from './schema/call-ask-schema.ts';
+import type { leftOutToolSchema } from './schema/left-out-tool-schema.ts';
+import type { listedToolSchema } from './schema/listed-tool-schema.ts';
+import type { protocolFormSchema } from './schema/protocol-form-schema.ts';
+import type { signInSiteSchema } from './schema/sign-in-site-schema.ts';
 
-// The facts in use for one server, folded from records into the mcp_servers projection.
-export interface ServerFacts {
+export interface MCPScope {
+  readonly name: 'mcp';
+  readonly tables: object;
+  readonly subjects: 'mcp.server' | 'mcp.listing';
+}
+
+// Where a server is. Each check and each request reads this, and never the text that the user typed.
+export interface ServerAddress {
   readonly url: string;
+  readonly origin: string;
+  readonly path: string;
+
+  // The one private range that its address may be in, or null for a public address.
+  readonly within: string | null;
+}
+
+export type ListedTool = z.infer<typeof listedToolSchema>;
+
+export type LeftOutTool = z.infer<typeof leftOutToolSchema>;
+
+// Which form of the protocol a server speaks.
+export type ProtocolForm = z.infer<typeof protocolFormSchema>;
+
+// Where you sign in to a server, as the server and the site describe themselves.
+export type SignInSite = z.infer<typeof signInSiteSchema>;
+
+export interface Listing {
+  readonly tools: readonly ListedTool[];
+  readonly leftOut: readonly LeftOutTool[];
+  readonly protocol: ProtocolForm;
+}
+
+// The user's corrections, by the full name of each tool, such as garden.water.
+export type ToolCorrections = z.output<typeof toolOverridesSchema>;
+
+export type ToolCorrection = ToolCorrections[string];
+
+// A tool as the assistant gets it, once the user's correction took the place of its hints.
+export type OfferedTool = ListedTool & {
+  readonly correction: ToolCorrection | null;
+
+  // The input form with each argument that the correction hides, so a change of one is a change of the
+  // tool.
+  readonly listedInput: JsonObject;
+};
+
+export interface Offer {
+  readonly tools: readonly OfferedTool[];
+  readonly leftOut: readonly LeftOutTool[];
+}
+
+export type PickOffer = (server: Pick<ConnectedServer, 'name' | 'listing'>) => Offer;
+
+// A digest of the server and where it is, then one of all that the tool is.
+export type ToolVersion = `${string}-${string}`;
+
+export interface SignInAccess {
   readonly clientID: string;
+  readonly scopes: readonly string[];
+  readonly site: SignInSite | null;
 
-  // space-separated scopes
-  readonly scope: string;
+  // The latest sign-in that you began and that has not come back, with the action that began it.
+  readonly begun: { readonly signIn: string; readonly actionID: ActionID } | null;
 
-  // one CIDR range, or null when the host resolves to a public address
-  readonly privateRange: string | null;
+  // The reference of its token, or null until you have signed in. It stays after the site ended the
+  // sign-in, so that signing in again renews it.
+  readonly tokenRef: string | null;
+
+  // The user was signed in before and has to sign in again, because the site or a change of the server
+  // ended the sign-in.
+  readonly isEnded: boolean;
 }
 
-// Where a server's grant was signed in: the authorization server that issued it and the endpoints
-// that receive its refresh token. A later discovery that names others needs a new sign-in.
-export interface GrantBinding {
-  readonly issuer: string;
-  readonly tokenURL: string;
-  readonly revokeURL: string | null;
-}
-
-// held: waits for the proposal of its widened facts; added: approved, signed in or not
-export type ServerState = 'held' | 'added' | 'removed';
-
-// The operation of an mcp proposal, whose SHA-256 is the proposal's action hash.
-export type McpOperation =
-  | { readonly change: 'server'; readonly serverID: string; readonly facts: ServerFacts }
-  | {
-      readonly change: 'allow';
-      readonly tool: string;
-
-      // null for a tool that has no allowed form yet
-      readonly fromHash: string | null;
-      readonly hash: string;
-    };
-
-// One tool as a server listing returns it. The canonical JSON of this form is what a pin hashes.
-export interface ToolForm {
-  // the server's name for the tool, before the prefix
+export interface ConnectedServer {
+  // What the user calls it, such as garden.
   readonly name: string;
-  readonly title: string | null;
-  readonly description: string | null;
-  readonly inputSchema: JSONObject;
-  readonly outputSchema: JSONObject | null;
+  readonly about: string | null;
+  readonly id: string;
+  readonly address: ServerAddress;
 
-  // _meta is left out
-  readonly annotations: JSONObject | null;
+  // The place in the log of the event that put it at that address.
+  readonly addressSeq: number;
+  readonly access: SignInAccess;
+
+  // The latest action of yours that let nixie go to the address, or null for a server that an import
+  // brought and that you have not signed in to.
+  readonly coveredBy: ActionID | null;
+
+  // null until its tools are listed, as is the ID of the record that holds them.
+  readonly listing: Listing | null;
+  readonly listingID: string | null;
+
+  // The place in the log of the listing since which each tool, by the server's own name for it, stands as
+  // it does now.
+  readonly toolSeqs: ReadonlyMap<string, number>;
+
+  // Each tool that it listed once and has dropped.
+  readonly gone: readonly string[];
+  readonly isUnhealthy: boolean;
 }
 
-export type PinState = 'exposed' | 'stopped_changed' | 'stopped_unfit' | 'hidden_new' | 'removed';
+// What an attempt of a call last asked the user.
+export type CallAsk = z.output<typeof callAskSchema>;
 
-// listed: a tool pinned at its first listing; changed: a form that keeps its input shape; allowed:
-// your accept of a change that widens the input
-export type PinMoveCause = 'allowed' | 'listed' | 'changed' | 'forgotten';
+export type SignIns = Pick<SignInHandle, 'begin' | 'remove' | 'seal'>;
 
-// What the module's writes need: the log, the snapshot the records name, and the clock.
-export interface McpContext {
-  readonly log: Log;
-  readonly definitions: () => Definitions;
-  readonly now: () => number;
-
-  // the lapse of each family; the defaults apply when the server sets none
-  readonly proposalConfig?: ProposalConfig | undefined;
-}
-
-// One move of a pin.
-export interface PinMove {
-  readonly tool: string;
-  readonly fromHash: string | null;
-  readonly toHash: string | null;
-
-  // For a return: the wider form that waits for your accept, while the tool list holds the form
-  // `toHash` names. Absent otherwise.
-  readonly pendingHash?: string | null;
-
-  // dropped: a listing that lacks a tool that tasks hold, which keeps its pin; returned: a listing
-  // that holds such a tool again
-  readonly cause: PinMoveCause | 'dropped' | 'returned';
-}
-
-// Called inside the transaction that moves a pin, so what a move causes commits with it.
-export type OnPinMoved = (tx: Transaction<unknown>, move: PinMove) => Promise<void>;
-
-// The override files of the definitions in force, and the snapshot that held them.
-interface OverridesInForce {
-  readonly definitionsHash: string;
-  readonly servers: McpOverrides;
-}
-
-// Reads through the handle it is given, so a read inside a write transaction stays inside it.
-export type ReadOverrides = (
-  db: Kysely<unknown> | Transaction<unknown>,
-) => Promise<OverridesInForce>;
-
-// The declaration in force for one call of a proxied tool, and where it came from. The records of a
-// call hold the pinned hash and the snapshot, so a replay reads the decision under the form and the
-// declaration it ran under.
-export interface ToolDeclaration {
-  readonly tool: string;
-
-  // the declaration's effects, destinations, amount and content; every result field is untrusted
-  readonly declaration: Omit<EffectDeclaration, 'results'>;
-  readonly reconcile: McpReconcile | null;
-  readonly from: 'annotations' | 'override';
-  readonly pinnedHash: string;
-
-  // the snapshot that held the override; null when the annotations decided
-  readonly definitionsHash: string | null;
+// One server, over the network of the work that asks.
+export interface ServerLine {
+  readonly url: string;
+  readonly network: FeatureNetwork;
+  readonly secret: SealedSecret;
 }

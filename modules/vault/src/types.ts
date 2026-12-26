@@ -1,184 +1,276 @@
-import type { Clock } from '@heynixie/clock';
-import type { SecretGuard } from '@heynixie/connectors/computer';
-import type { CheckedTables } from '@heynixie/db/migration';
-import type { GuardedValue } from '@heynixie/egress/credential';
-import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
-import type { VaultConfig } from './config/vault-config-schema';
+import type { Files } from '@heynixie/files';
+import type {
+  FeatureKit,
+  ReadTx,
+  SubjectRef,
+  WiredPort,
+  WiredReadPort,
+  WriteTx,
+} from '@heynixie/kernel';
+import type {
+  FillReport,
+  FillRequest,
+  PutResult,
+  PutSecret,
+  PutTx,
+  RemoveOptions,
+  SealableHandle,
+} from '@heynixie/secrets';
+import type { FeatureTimers } from '@heynixie/timers';
+import type { FillInputs } from './fill/build-fill-inputs.ts';
+import type { LocksTables } from './lock/locks-projection.ts';
 
-interface VaultEntryTable {
-  readonly entry_id: string;
-  readonly account: string;
-  readonly kind: string;
-  readonly group_id: string;
-  readonly is_locked: number;
-  readonly is_assistant_owned: number;
+// State.
 
-  // a JSON array of origins
-  readonly origins: string;
-  readonly place_id: string | null;
-  readonly username: string | null;
-  readonly label_key_id: string;
-  readonly secret_key_id: string;
+export type EntryKind = 'card' | 'password';
+
+interface EntriesTable {
+  entry_id: string;
+
+  // Names the entry in the mark that takes the place of its password in a text.
+  short_id: string | null;
+
+  // the event that seals its label and username
+  added_event_id: string;
+  kind: EntryKind;
+  group_id: string;
+  is_assistant_owned: number;
+  is_pending: number;
+  is_forgotten: number;
+  version: number;
+
+  // The secret it holds, as a JSON list: the password, or the whole card.
+  refs: string;
+
+  // The password that a change under way types into the page, until the entry keeps one of the two.
+  next_ref: string | null;
+
+  // when an unfinished sign-up was told
+  overdue_at_ms: number | null;
+
+  // where its last change stands in the log
+  seq: number;
+}
+
+interface EntrySitesTable {
+  entry_id: string;
+  place: number;
+  site: string;
+}
+
+interface GroupsTable {
+  group_id: string;
+  name: string;
+  is_default: number;
+}
+
+interface FailedFillsTable {
+  page_id: string;
+  file_id: string;
+  seq: number;
+}
+
+export interface VaultTables extends LocksTables {
+  readonly vault_entries: EntriesTable;
+  readonly vault_entry_sites: EntrySitesTable;
+  readonly vault_groups: GroupsTable;
+  readonly vault_failed_fills: FailedFillsTable;
+}
+
+export type EntryRow = Readonly<EntriesTable>;
+
+export interface VaultScope {
+  readonly name: 'vault';
+  readonly tables: VaultTables;
+  readonly subjects: 'vault.entry' | 'vault.group' | 'vault.lock' | 'vault.page';
+}
+
+export type VaultKit = Pick<FeatureKit<VaultScope>, 'operation' | 'port' | 'readPort' | 'worker'>;
+
+export type VaultReadTx = ReadTx<VaultScope>;
+
+export type VaultWriteTx = WriteTx<VaultScope>;
+
+// An entry that wasn't forgotten, with no word of it but its sites.
+export interface Entry {
+  readonly entryID: string;
+  readonly shortID: string | null;
+  readonly kind: EntryKind;
+  readonly groupID: string;
+  readonly isAssistantOwned: boolean;
+  readonly isPending: boolean;
   readonly version: number;
-  readonly state: string;
-
-  // advances when a forget begins, so a binding made before it never matches again
-  readonly removal_counter: number;
-  readonly updated_sequence: number;
-
-  // when the entry was added, in epoch milliseconds; null for an entry added before the column
-  readonly created_at: number | null;
-
-  // 1 once the notice for a pending entry went out
-  readonly is_noticed: number;
-
-  // a card entry's HMAC of its number, which is the only form of the number that a record holds;
-  // null for any other entry
-  readonly fingerprint: string | null;
-
-  // the key store ID of the entry key sealed to the lock public key; null for an unlocked entry and
-  // for a locked entry whose secret key is wrapped for each of its own passkeys
-  readonly entry_key_id: string | null;
+  readonly refs: readonly string[];
+  readonly nextRef: string | null;
+  readonly sites: readonly string[];
 }
 
-// The vault's one lock key pair, in a single row that the salt's record makes
-interface VaultLockTable {
-  readonly id: number;
-
-  // the vault salt: 32 random bytes, the PRF input of every lock copy
-  readonly salt: Uint8Array<ArrayBuffer>;
-
-  // the lock public key in the SubjectPublicKeyInfo form; null until a first setup
-  readonly public_key: Uint8Array<ArrayBuffer> | null;
-
-  // the key store ID of the lock private key wrapped under the recovery code; null with the public
-  // key
-  readonly recovery_key_id: string | null;
+export interface EntryWords {
+  readonly label: string;
+  readonly username: string | null;
 }
 
-// One passkey's copy of the lock private key, which the web client wrapped under that passkey's PRF
-// output. The wrapped bytes sit in the key store under key_id, a random ID.
-interface VaultLockCopyTable {
-  readonly credential_id: string;
-  readonly key_id: string;
-}
-
-interface VaultGroupTable {
-  readonly group_id: string;
-
-  // the group's short ID, the only ID a rule and the model read
-  readonly short_id: string;
+export interface Group {
+  readonly groupID: string;
   readonly name: string;
-  readonly is_default: number;
-  readonly updated_sequence: number;
+  readonly isDefault: boolean;
 }
 
-// A key that a write made or is about to remove. A start removes each one that is still marked.
-interface VaultKeyMarkTable {
-  readonly key_id: string;
-  readonly marked_at: number;
+// The browser, as the computer gives it.
+
+export interface PageField {
+  readonly control: string;
+
+  // such as username or new-password, or null for one that takes nothing
+  readonly role: string | null;
+  readonly origin: string;
+
+  // 0 in the page, and 1 in a frame directly in it
+  readonly depth: number;
+
+  // the origin that its form sends to
+  readonly postsTo: string | null;
+
+  // the place of its form among the forms of its page or frame, or -1 in none
+  readonly form: number;
+  readonly skipped: string | null;
 }
 
-// One copy of a locked entry's secret key, wrapped under the PRF output of one passkey. The wrapped
-// bytes sit in the key store under key_id, a random ID, so a forget captures them.
-interface LockedWrapperTable {
-  readonly entry_id: string;
-  readonly credential_id: string;
-  readonly key_id: string;
+interface PageControl {
+  readonly control: string;
+  readonly depth: number;
+  readonly form: number;
 
-  // the PRF input; every wrapper of one entry holds the same salt
-  readonly salt: string;
+  // Its middle on the picture, from 0 to 1 across and down, or null out of view.
+  readonly point: { readonly x: number; readonly y: number } | null;
 }
 
-// The columns of a passkey that the vault reads: its ID, and whether the credential is still live
-interface VaultPasskeyView {
-  readonly passkey_id: string;
-  readonly credential_id: string;
-  readonly revoked_at: number | null;
+// A page as the assistant last read it.
+export interface PageView {
+  // names the tab for a fill
+  readonly tab: string;
+
+  // such as https://tide.example
+  readonly origin: string;
+  readonly host: string;
+  readonly desktop: SubjectRef;
+  readonly picture: SubjectRef | null;
+  readonly controls: readonly PageControl[];
+  readonly fields: readonly PageField[];
 }
 
-export type VaultTables = CheckedTables<
-  Readonly<{
-    vault_entries: VaultEntryTable;
-    vault_groups: VaultGroupTable;
-    vault_key_marks: VaultKeyMarkTable;
-    locked_wrappers: LockedWrapperTable;
-    vault_lock: VaultLockTable;
-    vault_lock_copies: VaultLockCopyTable;
-    passkeys: VaultPasskeyView;
-  }>,
-  'passkeys'
->;
+interface LandingAsked {
+  readonly paymentOrigins: readonly string[];
+  readonly signal: AbortSignal;
+}
 
-// What a key store row of the vault holds: the label, a secret plain or sealed under its entry key,
-// that key wrapped under a passkey's PRF output or sealed to the lock public key, or the lock
-// private key as the web client wrapped it for one passkey or under the recovery code
-export type SealedColumn =
-  | 'label'
-  | 'secret'
-  | 'locked_secret'
-  | 'locked_wrapper'
-  | 'entry_key'
-  | 'lock_copy'
-  | 'recovery_copy';
+interface Landing {
+  readonly address: string;
+  readonly hasMoved: boolean;
+  readonly hasPasswordField: boolean;
+}
 
-export type VaultState = 'pending' | 'ready' | 'forgotten';
+export interface VaultBrowser<View extends PageView> {
+  // The subject type of a view, whose short IDs the assistant gives.
+  readonly viewType: string;
+  readonly readView: WiredReadPort<[viewID: string], View | null>;
 
-export interface VaultSettings {
-  readonly defaultGroup: string;
+  // Secrets checks the page before it opens a value, and the browser types it.
+  readonly fillPage: (request: FillRequest, view: View) => Promise<FillReport>;
+  readonly readLanding: (view: View, asked: LandingAsked) => Promise<Landing>;
+  readonly readPageCopy: (view: View, signal: AbortSignal) => Promise<Uint8Array>;
+  readonly clearSite: WiredPort<[origins: readonly string[]], void>;
+}
+
+// The vault's own secrets, whose locks the vault looks after.
+export interface EntrySecrets extends Pick<SealableHandle, 'list' | 'listSealed' | 'seal'> {
+  // With lockWith, the new secret goes under the lock of the one it names, while that one is locked.
+  readonly put: (tx: PutTx, secret: PutSecret, lockWith?: string) => Promise<PutResult>;
+  readonly lock: (tx: PutTx, refs: readonly string[]) => Promise<{ readonly lockID: string }>;
+
+  // Opens everything under the lock of the one it names.
+  readonly unlock: (tx: PutTx, ref: string) => Promise<void>;
+  readonly remove: (
+    tx: Pick<PutTx, 'wired'>,
+    ref: string,
+    options?: RemoveOptions,
+  ) => Promise<boolean>;
+}
+
+// What the operations work with.
+export interface VaultPlan {
+  readonly secrets: EntrySecrets;
+  readonly timers: Pick<FeatureTimers, 'at' | 'cancel'>;
+  readonly files: Pick<Files, 'save' | 'stage'>;
+
+  // Whether a move from one group to another lets nixie do more without asking.
+  readonly isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
+
+  // Whether locks are set up, with a passkey that opens them.
+  readonly readCanLock: (tx: VaultReadTx) => Promise<boolean>;
+  readonly takesCards: boolean;
+  readonly ownerName: string;
   readonly pendingNoticeAfterMs: number;
-  readonly dumpsKept: number;
-
-  // the length under which nixie can't redact a password, so a shorter one saves with a warning
-  readonly redactMinChars: number;
 }
 
-export interface VaultContext {
-  readonly log: Log;
-  readonly clock: Clock;
-  readonly definitions: () => Definitions;
-  readonly settings: VaultSettings;
+// The fills of the assistant.
 
-  // keys the digest of a request, so a binding holds no unkeyed hash of a secret
-  readonly bindingKey: CryptoKey;
+export interface FillPlan<View extends PageView> extends VaultPlan {
+  readonly browser: VaultBrowser<View>;
+  readonly inputs: FillInputs;
 
-  // makes the short ID of an entry or a group, which the model reads
-  readonly createShortID: () => string;
+  // Whether the mail of an account with that username reaches the assistant.
+  readonly readGetsMail: WiredReadPort<[username: string | null], boolean>;
 }
 
-export function toVaultSettings(config: VaultConfig, redactMinChars: number): VaultSettings {
-  return {
-    redactMinChars,
-    defaultGroup: config.default_group,
-    pendingNoticeAfterMs: config.pending_notice_after,
-    dumpsKept: config.dumps_kept,
-  };
+export type FillPurpose = 'change-password' | 'sign-in' | 'sign-up';
+
+// The controls that each value goes into.
+export interface FillControls {
+  readonly username: readonly string[];
+  readonly password: readonly string[];
+  readonly newPassword: readonly string[];
 }
 
-// The queries of the vault read through the writer's handle, or through a transaction when one is given
-export type VaultRowReader = Log['writer']['db'] | WriteTransaction;
+export interface FillIntent {
+  readonly purpose: FillPurpose;
+  readonly viewID: string;
+  readonly submit: string;
+  readonly entryID: string;
 
-interface HeldSecretScan {
-  // the whole request
-  readonly text: string;
-
-  // the parts of the request that a form sends a card's code in
-  readonly codeText: string;
+  // The entry as it was approved. Another version is typed nowhere.
+  readonly version: number;
+  readonly desktop: SubjectRef;
 }
 
-export interface VaultGuard extends SecretGuard {
-  // the length under which a text secret is never matched
-  readonly minChars: number;
+// What became of a field of the page.
+export interface FilledField {
+  readonly control: string;
+  readonly role: string | null;
+  readonly isFilled: boolean;
 
-  // Each secret of the vault that it holds open, with the marker that stands where a scrub cuts it,
-  // before the minimum length leaves any out. The recorder scrubs every tool result with them.
-  readonly readGuardedValues: () => Promise<readonly GuardedValue[]>;
+  // why it takes nothing
+  readonly skipped: string | null;
+}
 
-  // The scrubber of the vault's secrets and these extra values, such as a password that a fill
-  // typed and that no entry holds. A value shorter than the minimum is left in.
-  readonly readScrubber: (extra?: readonly GuardedValue[]) => Promise<(text: string) => string>;
+// What a payment needs of a card, with no part of it.
+export interface Card {
+  readonly entry: SubjectRef;
+  readonly group: SubjectRef;
+  readonly label: string;
+  readonly version: number;
+  readonly isLocked: boolean;
 
-  // Whether a request holds a vault secret: any secret but a card's code in its text, or a card's
-  // code in its code text, because a path or a header may hold a code's few digits by chance
-  readonly probeSecretHeld: (scan: HeldSecretScan) => Promise<boolean>;
+  // names the one secret that holds the whole card, and opens nothing
+  readonly refs: readonly string[];
+}
+
+// The unfinished sign-ups that were told, in the shape that notifications read.
+export interface WaitingEntries {
+  readonly items: readonly {
+    readonly subject: SubjectRef;
+    readonly sinceMs: number;
+    readonly level: 'silent';
+  }[];
+  readonly nextAtMs: number | null;
 }

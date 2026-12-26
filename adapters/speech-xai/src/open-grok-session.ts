@@ -1,630 +1,599 @@
-import type { AudioDevice, OpenSpeech, SpeechEvent, SpeechRequest } from '@heynixie/calls';
-import { ignoreRejection } from '@zgeoff/std';
-import { z } from 'zod';
-import { createTurns } from './create-turns';
-import type { GrokSession, SpeechSocket } from './types';
+import type { Clock, NetworkSocket } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
+import { CLEAR_LIMIT_MS, FRAME_BYTES, SETTLE_LIMIT_MS, SOUND_FORMAT } from './constants.ts';
+import { createEventStream } from './create-event-stream.ts';
+import { createTurns } from './create-turns.ts';
+import { parseServiceEvent } from './parse-service-event.ts';
+import type { ServiceEvent } from './parse-service-event.ts';
+import { startLimit } from './start-limit.ts';
+import type { Limit } from './start-limit.ts';
+import type { GrokEvent, GrokOpening, GrokRequest, GrokSession } from './types.ts';
 
-const incoming = z.object({
-  type: z.string(),
-  response_id: z.string().optional(),
-  item: z
-    .object({
-      call_id: z.string().optional(),
-      id: z.string().optional(),
-      type: z.string().optional(),
-    })
-    .optional(),
-  item_id: z.string().optional(),
-  response: z.object({ id: z.string(), status: z.string().optional() }).optional(),
-  transcript: z.string().optional(),
-  delta: z.string().optional(),
-  name: z.string().optional(),
-  arguments: z.string().optional(),
-  call_id: z.string().optional(),
-  error: z.object({ code: z.string().nullish() }).optional(),
-});
+interface SessionOptions {
+  readonly socket: NetworkSocket;
+  readonly opening: GrokOpening;
+  readonly clock: Pick<Clock, 'sleep'>;
+}
 
-const format = { type: 'audio/pcm', rate: 24_000 };
+interface SpeechEnding {
+  readonly isCutShort: boolean;
+}
 
-export function openGrokSession(
-  socket: SpeechSocket,
-  input: OpenSpeech,
-  remove: () => void,
-): GrokSession {
-  const ready = Promise.withResolvers<boolean>();
-  let output: ReadableStreamDefaultController<SpeechEvent>;
+// The reply that the service sends or the browser plays.
+interface Reply {
+  // Of the service, or null between replies.
+  id: string | null;
 
-  const events = new ReadableStream<SpeechEvent>({
-    start: (controller) => {
-      output = controller;
-    },
-  });
+  // Counts up, and is what the browser knows a reply by.
+  number: number;
+  isPlaying: boolean;
 
-  let device: AudioDevice | null = null;
-  let closed = false;
-  let connected = false;
-  let responseID: string | null = null;
+  // The service has sent all of it.
+  isFinished: boolean;
+  transcript: string;
+  requests: GrokRequest[];
+}
 
-  const awaiting = new Set<string>();
+// What the record says of sound that the service gave no words for.
+const NO_TRANSCRIPT = '[Transcript unavailable]';
 
-  let receipt: ReturnType<typeof Promise.withResolvers<boolean>> | undefined;
-  let resultTimer: ReturnType<typeof setTimeout> | undefined;
-  let clearing = false;
-  let clearTimer: ReturnType<typeof setTimeout> | undefined;
-  let recovered = false;
+const REPLY_PARTS: ReadonlySet<string> = new Set([
+  'response.output_audio.delta',
+  'response.output_audio_transcript.done',
+  'response.function_call_arguments.done',
+]);
+
+// Takes over a socket, and resolves once the service is ready to hear.
+export async function openGrokSession(options: SessionOptions): Promise<GrokSession> {
+  const socket = options.socket;
+  const opening = options.opening;
+  const stream = createEventStream<GrokEvent>();
+  const ready = Promise.withResolvers<undefined>();
+
+  const over = new AbortController();
+
+  const startTimer = (limitMs: number, work: () => void): Limit =>
+    startLimit(options.clock, { limitMs, over: over.signal }, work);
+
+  let isReady = false;
+
+  const reply: Reply = {
+    id: null,
+    number: 0,
+    isPlaying: false,
+    isFinished: false,
+    transcript: '',
+    requests: [],
+  };
+
+  // The items of the reply's sound, which an interruption takes out of what the model remembers.
+  const soundItems = new Set<string>();
+
+  // The results that the service hasn't taken yet, and who waits for that.
+  const untaken = new Map<string, () => void>();
+
+  // Tools whose results the model still has to answer, once it has finished what it says now.
+  let owesReply = false;
+
+  // The user speaks, and the service answers them by itself.
+  let isUserTurn = false;
+
+  // What to say aloud once nothing else is said.
+  const notices: string[] = [];
+
+  // After a turn was given up, the service still sends words of it. Only items that began after count.
+  let isClearing = false;
+  let hasGivenUp = false;
+  let clearLimit: Limit | null = null;
+  let settleLimit: Limit | null = null;
 
   const fresh = new Set<string>();
   const abandoned = new Set<string>();
+  const heardItems = new Set<string>();
+  const askedCalls = new Set<string>();
 
-  const settleResults = (accepted: boolean) => {
-    receipt?.resolve(accepted);
-    receipt = undefined;
-
-    awaiting.clear();
-
-    clearTimeout(resultTimer);
-  };
-
-  let pendingID: string | null = null;
-  let pending: SpeechRequest[] = [];
-  let rounds = 0;
-  let playback = 0;
-  let followup = false;
-
-  const outputItems = new Set<string>();
-
-  let playing = false;
-  let finished = false;
-  let transcript = '';
-  let notice: string | null = null;
-
-  const seen = new Set<string>();
-  const heard = new Set<string>();
-  const names = new Map(input.tools?.map((tool) => [tool.name.replaceAll('.', '__'), tool]));
-
-  const waiting = setTimeout(() => {
-    close('the provider sent no session within 12 s');
-  }, 12_000);
-
-  let attachTimer: ReturnType<typeof setTimeout> | undefined;
-  let settlement: ReturnType<typeof setTimeout> | undefined;
-
-  const emit = (event: SpeechEvent) => {
-    if (!closed) {
-      output.enqueue(event);
-    }
-  };
-
-  // a reason marks a close that nobody asked for, which drops the call
-  const close = (dropReason: string | null = null) => {
-    if (closed) {
+  const close = (reason: Error | null): void => {
+    if (over.signal.aborted) {
       return;
     }
 
-    if (playing) {
-      recordSpeech(true);
+    if (reply.isPlaying) {
+      endSpeech({ isCutShort: true });
     }
 
-    if (dropReason !== null) {
-      emit({ kind: 'dropped', reason: dropReason });
-    }
-
-    closed = true;
-
-    settleResults(false);
-    clearTimeout(clearTimer);
-    remove();
-
-    ready.resolve(false);
-
-    clearTimeout(waiting);
-    clearTimeout(attachTimer);
-    clearTimeout(settlement);
-
+    over.abort();
+    stream.end(reason);
+    ready.reject(reason ?? new Error('the session was closed'));
     socket.close();
-    device?.close();
-    output.close();
   };
 
-  const send = (event: object) => {
-    if (closed) {
+  const send = (event: object): void => {
+    if (over.signal.aborted) {
       return;
     }
 
     try {
       socket.send(JSON.stringify(event));
     } catch (error) {
-      close(`a send failed: ${getMessage(error)}`);
+      close(new Error('a message to the service failed', { cause: error }));
     }
   };
 
-  const recordSpeech = (cut: boolean) => {
-    if (playing && transcript === '') {
-      transcript = '[Transcript unavailable]';
+  const signalBrowser = (text: string): void => {
+    stream.put({ kind: 'signal', text });
+  };
+
+  const endSpeech = (how: SpeechEnding): void => {
+    const text = reply.transcript === '' && reply.isPlaying ? NO_TRANSCRIPT : reply.transcript;
+
+    if (text !== '') {
+      stream.put({ kind: 'spoke', text, isCutShort: how.isCutShort });
     }
 
-    if (transcript !== '') {
-      emit({
-        kind: 'spoke',
-        text: transcript,
-        heardChars: cut ? 0 : transcript.length,
-        ...(cut ? { playbackUnknown: true as const } : {}),
-      });
+    reply.transcript = '';
+    reply.isPlaying = false;
+    reply.isFinished = false;
+  };
+
+  const dropReply = (): void => {
+    if (reply.isPlaying) {
+      endSpeech({ isCutShort: true });
+
+      for (const itemID of soundItems) {
+        send({ type: 'conversation.item.delete', item_id: itemID });
+      }
     }
 
-    transcript = '';
+    soundItems.clear();
+
+    reply.requests = [];
   };
 
   const turns = createTurns(send, () => {
-    settleResults(false);
+    isUserTurn = true;
 
-    followup = false;
+    dropReply();
+    signalBrowser('heard');
 
-    if (playing) {
-      recordSpeech(true);
-
-      for (const itemID of outputItems) {
-        send({ type: 'conversation.item.delete', item_id: itemID });
-      }
-
-      outputItems.clear();
-    }
-
-    playing = false;
-    finished = false;
-    pendingID = null;
-    pending = [];
-    rounds = 0;
-    device?.send('heard');
-    emit({ kind: 'started' });
+    stream.put({ kind: 'started' });
   });
 
-  const recover = () => {
-    if (closed) {
+  // Goes on with what waited for the reply to end. The reply is quiet when nothing did.
+  const goOn = (): void => {
+    if (isUserTurn || turns.hasReply() || reply.requests.length > 0) {
       return;
     }
 
+    if (owesReply) {
+      turns.requestReply(null);
+
+      return;
+    }
+
+    if (reply.isPlaying) {
+      return;
+    }
+
+    const notice = notices.shift();
+
+    if (notice === undefined) {
+      stream.put({ kind: 'quiet' });
+
+      return;
+    }
+
+    turns.requestReply(`Speak this notice verbatim: ${JSON.stringify(notice)}`);
+  };
+
+  // The service didn't settle the interruption, so its sound is dropped and the user says it again.
+  const giveUpTurn = (): void => {
     const stage = turns.recover();
 
     if (stage === null) {
       return;
     }
 
-    clearTimeout(settlement);
-
-    pending = [];
-    pendingID = null;
-    responseID = null;
-    clearing = true;
-    recovered = true;
-
+    settleLimit?.stop();
     fresh.clear();
 
-    clearTimer = setTimeout(() => {
-      close('the provider did not clear its audio within 5 s');
-    }, 5000);
+    reply.id = null;
+    reply.requests = [];
+    isUserTurn = false;
+    isClearing = true;
+    hasGivenUp = true;
 
-    device?.send(`retry:${stage}`);
+    clearLimit = startTimer(CLEAR_LIMIT_MS, () => {
+      close(new Error('the service did not clear its sound within 5 seconds'));
+    });
+
+    signalBrowser(`retry:${stage}`);
   };
 
-  const receive = (data: Uint8Array | string) => {
-    if (closed) {
-      return;
-    }
+  const noteBrowser = (text: string): void => {
+    if (text.startsWith('drained:')) {
+      // An older reply may drain late.
+      if (text === `drained:${String(reply.number)}` && reply.isFinished) {
+        turns.signal('drained');
 
-    if (typeof data !== 'string') {
-      if (data.length !== 960) {
-        close('the device sent an audio frame of the wrong size');
+        endSpeech({ isCutShort: false });
 
-        return;
+        soundItems.clear();
+
+        goOn();
       }
-
-      send({ type: 'input_audio_buffer.append', audio: Buffer.from(data).toString('base64') });
-
-      return;
-    }
-
-    if (data.startsWith('drained:')) {
-      if (data !== `drained:${String(playback)}` || !finished) {
-        return;
-      }
-
-      turns.signal('drained');
-
-      finished = false;
-      playing = false;
-
-      recordSpeech(false);
-
-      outputItems.clear();
-
-      if (pendingID === null && !followup && !receipt) {
-        emit({ kind: 'played' });
-      }
-    } else if (data === 'overlap' || data === 'quiet') {
-      if (turns.signal(data)) {
-        clearTimeout(settlement);
-
-        settlement = setTimeout(recover, 5000);
+    } else if (text === 'overlap' || text === 'quiet') {
+      if (turns.signal(text)) {
+        settleLimit?.stop();
+        settleLimit = startTimer(SETTLE_LIMIT_MS, giveUpTurn);
       }
     } else {
-      close('the device sent an unknown signal');
+      close(new Error('the browser sent an unknown signal'));
     }
   };
 
-  const inform = (text: string) => {
-    send({
-      type: 'conversation.item.create',
-      item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] },
-    });
+  const noteItem = (itemID: string | undefined): void => {
+    if (itemID !== undefined && turns.acceptsTranscript()) {
+      fresh.add(itemID);
+    } else if (itemID !== undefined) {
+      abandoned.add(itemID);
+    }
   };
 
-  const say = (text: string) => {
-    if (!device) {
-      notice = text;
+  const hearWords = (event: ServiceEvent): void => {
+    const itemID = event.item_id ?? null;
+    const isStale = itemID === null ? hasGivenUp : abandoned.has(itemID);
+    const isOld = hasGivenUp && itemID !== null && !fresh.has(itemID);
+    const isRepeat = itemID !== null && heardItems.has(itemID);
 
+    if (!turns.acceptsTranscript() || isStale || isOld || isRepeat) {
       return;
     }
 
-    send({
-      type: 'response.create',
-      response: { instructions: `Speak this notice verbatim: ${JSON.stringify(text)}` },
-    });
+    if (itemID !== null) {
+      heardItems.add(itemID);
+    }
+
+    if (event.transcript !== undefined && event.transcript.trim() !== '') {
+      stream.put({ kind: 'heard', text: event.transcript });
+    }
   };
 
-  const readEvent = (event: z.infer<typeof incoming>) => {
-    if (!connected) {
-      if (event.type === 'error') {
-        close('the provider refused the session');
-
-        return;
-      }
-
-      if (event.type === 'session.updated') {
-        connected = true;
-
-        clearTimeout(waiting);
-
-        attachTimer = setTimeout(() => {
-          close('no device attached within 15 s');
-        }, 15_000);
-
-        ready.resolve(true);
-      }
-
+  const startReply = (event: ServiceEvent): void => {
+    if (event.response === undefined) {
       return;
     }
 
-    if (clearing) {
-      if (event.type === 'input_audio_buffer.cleared') {
-        clearTimeout(clearTimer);
+    // It has every result that the service took before.
+    owesReply = false;
 
-        clearing = false;
-      }
-
-      if (event.item_id !== undefined) {
-        abandoned.add(event.item_id);
-      }
-
-      return;
-    }
-
-    if (event.type === 'conversation.item.added' || event.type === 'conversation.item.created') {
-      const callID = event.item?.call_id;
-
-      if (callID !== undefined && awaiting.delete(callID) && awaiting.size === 0) {
-        settleResults(true);
-
-        followup = true;
-
-        turns.requestFollowup();
-      }
-
-      return;
-    }
-
-    if (event.response_id !== undefined && event.response_id !== responseID) {
-      return;
-    }
-
-    if (event.type === 'input_audio_buffer.speech_started') {
-      turns.speechStarted();
-
-      if (recovered && event.item_id !== undefined && turns.acceptsTranscript()) {
-        fresh.add(event.item_id);
-      }
-
-      return;
-    }
-
-    if (event.type === 'input_audio_buffer.committed') {
-      if (recovered && event.item_id !== undefined && turns.acceptsTranscript()) {
-        fresh.add(event.item_id);
-      }
-
-      if (!turns.acceptsTranscript() && event.item_id !== undefined) {
-        abandoned.add(event.item_id);
-      }
-
-      if (turns.committed()) {
-        clearTimeout(settlement);
-      }
-
-      return;
-    }
-
-    if (event.type === 'conversation.item.input_audio_transcription.completed') {
-      if (
-        !turns.acceptsTranscript() ||
-        (event.item_id !== undefined && abandoned.has(event.item_id))
-      ) {
-        return;
-      }
-
-      if (recovered && (event.item_id === undefined || !fresh.delete(event.item_id))) {
-        return;
-      }
-
-      if (event.item_id !== undefined && heard.has(event.item_id)) {
-        return;
-      }
-
-      if (event.item_id !== undefined) {
-        heard.add(event.item_id);
-      }
-
-      if (event.transcript !== undefined && event.transcript.trim() !== '') {
-        emit({ kind: 'heard', text: event.transcript, startedAtMs: 0, endedAtMs: 0 });
-      }
-
-      return;
-    }
-
-    if (event.type === 'response.created') {
-      if (!event.response || !turns.startReply()) {
-        return;
-      }
-
-      followup = false;
-      playback++;
-      responseID = event.response.id;
-      pending = [];
-      finished = false;
-      device?.send(`response:${String(playback)}`);
-
-      return;
-    }
-
-    if (event.type === 'error') {
-      if (event.error?.code === 'response_cancel_not_active') {
-        turns.cancelInactive();
-
-        return;
-      }
-
+    if (!turns.startReply()) {
+      // Its end is what an interruption waits for.
       if (turns.isInterrupted()) {
-        recover();
-      } else {
-        close(describeProviderError(event.error?.code));
+        reply.id = event.response.id;
       }
 
       return;
     }
 
-    if (responseID === null) {
+    isUserTurn = false;
+    reply.id = event.response.id;
+    reply.number += 1;
+    reply.isFinished = false;
+    reply.requests = [];
+
+    signalBrowser(`response:${String(reply.number)}`);
+  };
+
+  const playSound = (event: ServiceEvent): void => {
+    if (event.delta === undefined || !turns.playAudio()) {
       return;
     }
+
+    if (event.item_id !== undefined) {
+      soundItems.add(event.item_id);
+    }
+
+    reply.isPlaying = true;
+
+    stream.put({ kind: 'sound', bytes: new Uint8Array(Buffer.from(event.delta, 'base64')) });
+  };
+
+  const noteRequest = (event: ServiceEvent): void => {
+    const id = event.call_id;
+    const name = event.name;
 
     if (
-      event.type === 'response.output_audio.delta' &&
-      event.delta !== undefined &&
-      turns.playAudio()
+      !turns.acceptsTools() ||
+      id === undefined ||
+      name === undefined ||
+      event.arguments === undefined ||
+      askedCalls.has(id)
     ) {
-      if (event.item_id !== undefined) {
-        outputItems.add(event.item_id);
-      }
-
-      playing = true;
-      device?.send(new Uint8Array(Buffer.from(event.delta, 'base64')));
-    }
-
-    if (
-      event.type === 'response.output_audio_transcript.done' &&
-      event.transcript !== undefined &&
-      turns.acceptsTools()
-    ) {
-      transcript += event.transcript;
-    }
-
-    if (event.type === 'response.function_call_arguments.done' && turns.acceptsTools()) {
-      if (
-        event.name === undefined ||
-        event.call_id === undefined ||
-        event.arguments === undefined ||
-        seen.has(event.call_id)
-      ) {
-        return;
-      }
-
-      const tool = names.get(event.name);
-
-      if (!tool || pending.length >= 16) {
-        close('the model asked for an unknown tool, or for too many at once');
-
-        return;
-      }
-
-      seen.add(event.call_id);
-      pending.push({ id: event.call_id, name: tool.name, arguments: event.arguments });
-    }
-
-    if (event.type !== 'response.done' || event.response?.id !== responseID) {
       return;
     }
 
-    const completed = responseID;
+    if (!opening.tools.some((tool) => tool.name === name)) {
+      close(new Error('the model asked for an unknown tool'));
 
-    responseID = null;
+      return;
+    }
+
+    askedCalls.add(id);
+    reply.requests.push({ id, name, input: event.arguments });
+  };
+
+  const finishReply = (event: ServiceEvent): void => {
+    if (event.response === undefined || event.response.id !== reply.id) {
+      return;
+    }
+
+    const id = event.response.id;
+
+    reply.id = null;
 
     if (!turns.finishReply()) {
       return;
     }
 
-    if (event.response.status !== 'completed') {
-      pending = [];
-      device?.send('retry');
+    const isWhole = event.response.status === 'completed';
+
+    if (!isWhole) {
+      reply.requests = [];
+
+      signalBrowser('retry');
     }
 
-    if (pending.length > 0) {
-      if (++rounds > 5) {
-        close('the model asked for tools in more than 5 rounds in a row');
+    if (reply.isPlaying) {
+      reply.isFinished = true;
 
-        return;
-      }
+      signalBrowser(`finished:${String(reply.number)}`);
+    }
 
-      pendingID = completed;
-
-      emit({ kind: 'requests', responseID: completed, requests: pending });
+    if (reply.requests.length > 0) {
+      stream.put({ kind: 'asks', id, requests: reply.requests });
     } else {
-      rounds = 0;
-    }
-
-    if (playing) {
-      finished = true;
-      device?.send(`finished:${String(playback)}`);
-    } else if (pendingID === null && !receipt && !followup) {
-      emit({ kind: 'silent' });
+      goOnWhenQuiet();
     }
   };
 
-  const read = async () => {
-    try {
-      for await (const text of socket.messages) {
-        if (closed) {
-          return;
+  const goOnWhenQuiet = (): void => {
+    if (owesReply || !reply.isPlaying) {
+      goOn();
+    }
+  };
+
+  const noteTaken = (event: ServiceEvent): void => {
+    const callID = event.item?.call_id;
+    const taken = callID === undefined ? undefined : untaken.get(callID);
+
+    if (callID === undefined || taken === undefined) {
+      return;
+    }
+
+    untaken.delete(callID);
+
+    taken();
+  };
+
+  const failOrRecover = (event: ServiceEvent): void => {
+    if (event.error?.code === 'response_cancel_not_active') {
+      turns.cancelInactive();
+    } else if (turns.isInterrupted()) {
+      giveUpTurn();
+    } else {
+      close(new Error(describeServiceError(event.error?.code)));
+    }
+  };
+
+  const readWhileClearing = (event: ServiceEvent): void => {
+    if (event.type === 'input_audio_buffer.cleared') {
+      clearLimit?.stop();
+      isClearing = false;
+    } else if (event.item_id === undefined) {
+      noteTaken(event);
+    } else {
+      abandoned.add(event.item_id);
+    }
+  };
+
+  const readWhileOpening = (event: ServiceEvent): void => {
+    if (event.type === 'error') {
+      close(new Error(describeServiceError(event.error?.code)));
+    } else if (event.type === 'session.updated') {
+      isReady = true;
+
+      signalBrowser('ready');
+
+      ready.resolve(undefined);
+    }
+  };
+
+  const readWhileOpen = (event: ServiceEvent): void => {
+    // Of a reply that was cut short, or that nobody began.
+    const isOfOtherReply = event.response_id !== undefined && event.response_id !== reply.id;
+
+    if (isOfOtherReply || (reply.id === null && REPLY_PARTS.has(event.type))) {
+      return;
+    }
+
+    match(event.type)
+      .with('conversation.item.added', 'conversation.item.created', () => {
+        noteTaken(event);
+      })
+      .with('input_audio_buffer.speech_started', () => {
+        turns.speechStarted();
+
+        noteItem(event.item_id);
+      })
+      .with('input_audio_buffer.committed', () => {
+        noteItem(event.item_id);
+
+        if (turns.committed()) {
+          settleLimit?.stop();
         }
+      })
+      .with('conversation.item.input_audio_transcription.completed', () => {
+        hearWords(event);
+      })
+      .with('response.created', () => {
+        startReply(event);
+      })
+      .with('response.output_audio.delta', () => {
+        playSound(event);
+      })
+      .with('response.output_audio_transcript.done', () => {
+        if (turns.acceptsTools()) {
+          reply.transcript += event.transcript ?? '';
+        }
+      })
+      .with('response.function_call_arguments.done', () => {
+        noteRequest(event);
+      })
+      .with('response.done', () => {
+        finishReply(event);
+      })
+      .with('error', () => {
+        failOrRecover(event);
+      })
 
-        readEvent(incoming.parse(JSON.parse(text)));
+      // The service sends more kinds than nixie has a use for.
+      .otherwise(() => {});
+  };
+
+  const readEvents = async (): Promise<void> => {
+    try {
+      for await (const message of socket.messages) {
+        const event = parseServiceEvent(message);
+
+        if (!isReady) {
+          readWhileOpening(event);
+        } else if (isClearing) {
+          readWhileClearing(event);
+        } else {
+          readWhileOpen(event);
+        }
       }
+
+      close(new Error('the service closed the socket'));
     } catch (error) {
-      close(describeReadFailure(error));
-    } finally {
-      close('the provider closed the socket');
+      const reason =
+        error instanceof Error ? error : new Error('the socket failed', { cause: error });
+
+      close(reason);
     }
   };
+
+  opening.signal.throwIfAborted();
+
+  opening.signal.addEventListener(
+    'abort',
+    () => {
+      close(new Error('the session was ended', { cause: opening.signal.reason }));
+    },
+    { once: true },
+  );
 
   send({
     type: 'session.update',
     session: {
       resumption: { enabled: false },
-      instructions: input.instructions,
-      voice: input.voice,
+      instructions: opening.instructions,
+      voice: opening.voice,
       turn_detection: { type: 'server_vad' },
-      audio: { input: { format }, output: { format } },
-      tools: Array.from(names, ([name, tool]) => ({
+      audio: { input: { format: SOUND_FORMAT }, output: { format: SOUND_FORMAT } },
+      tools: opening.tools.map((tool) => ({
         type: 'function',
-        name,
+        name: tool.name,
         description: tool.description,
         parameters: tool.inputSchema,
       })),
     },
   });
 
-  ignoreRejection(read(), 'a failed read closes the session with its reason');
+  void readEvents();
+
+  await ready.promise;
 
   return {
-    events,
-    ready: ready.promise,
-    attach: (client) => {
-      if (device || closed) {
-        return null;
+    events: stream.events,
+    hear: (sound) => {
+      if (sound.length !== FRAME_BYTES) {
+        close(new Error('the browser sent a sound frame of the wrong size'));
+
+        return;
       }
 
-      clearTimeout(attachTimer);
-
-      device = client;
-
-      if (notice !== null) {
-        say(notice);
-      }
-
-      return {
-        receive,
-        end: () => {
-          close('the device closed the audio');
-        },
-      };
+      send({
+        type: 'input_audio_buffer.append',
+        audio: Buffer.from(sound).toString('base64'),
+      });
     },
-    say,
-    inform,
-    results: (id, results) => {
-      if (id !== pendingID || closed || receipt) {
-        return Promise.resolve(false);
+    noteBrowser,
+    say: (text, how) => {
+      match(how)
+        .with('background', () => {
+          send({
+            type: 'conversation.item.create',
+            item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] },
+          });
+        })
+        .with('aloud', () => {
+          notices.push(text);
+
+          if (turns.isIdle()) {
+            goOn();
+          }
+        })
+        .exhaustive();
+    },
+    giveResults: async (_requestID, results) => {
+      if (over.signal.aborted) {
+        throw new Error('the session ended before it took the results');
       }
 
-      if (
-        results.length !== pending.length ||
-        results.some((result, index) => result.id !== pending[index]?.id)
-      ) {
-        close('the tool results do not match the requests');
+      const taken = results.map(
+        (result) =>
+          new Promise<void>((resolve, reject) => {
+            untaken.set(result.id, resolve);
 
-        return Promise.resolve(false);
-      }
-
-      const batch = Promise.withResolvers<boolean>();
-
-      receipt = batch;
-
-      resultTimer = setTimeout(() => {
-        close('the provider did not take the tool results within 5 s');
-      }, 5000);
-
-      pendingID = null;
-      pending = [];
+            over.signal.addEventListener(
+              'abort',
+              () => {
+                reject(new Error('the session ended before it took the results'));
+              },
+              { once: true },
+            );
+          }),
+      );
 
       for (const result of results) {
-        awaiting.add(result.id);
-
         send({
           type: 'conversation.item.create',
           item: { type: 'function_call_output', call_id: result.id, output: result.text },
         });
       }
 
-      return batch.promise;
+      await Promise.all(taken);
+
+      owesReply = true;
+
+      reply.requests = reply.requests.filter(
+        (request) => !results.some((result) => result.id === request.id),
+      );
+
+      goOn();
     },
-    close: () => {
-      close();
+    [Symbol.asyncDispose]: async () => {
+      close(null);
+
+      await socket[Symbol.asyncDispose]();
     },
   };
 }
 
-function getMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-
-  return message.slice(0, 200);
-}
-
-// The reason goes to the log, so it holds a code only when it looks like one.
-function describeProviderError(code: string | null | undefined): string {
-  return code !== null && code !== undefined && /^[\w.-]{1,64}$/u.test(code)
-    ? `the provider sent the error ${code}`
-    : 'the provider sent an error with no readable code';
-}
-
-// The message of a parse error can quote what the provider sent, so the reason never holds it.
-function describeReadFailure(error: unknown): string {
-  if (error instanceof SyntaxError) {
-    return 'the provider sent text that is not JSON';
-  }
-
-  if (error instanceof z.ZodError) {
-    const fields = error.issues.map((issue) => issue.path.join('.')).filter((path) => path !== '');
-
-    return fields.length === 0
-      ? 'the provider sent JSON that is not an event'
-      : `the provider sent an event with an unreadable ${fields.join(', ')}`;
-  }
-
-  return `an event failed: ${getMessage(error)}`;
+// The reason goes to the log, so it holds the code only when that looks like one.
+function describeServiceError(code: string | null | undefined): string {
+  return typeof code === 'string' && /^[\w.-]{1,64}$/u.test(code)
+    ? `the service sent the error ${code}`
+    : 'the service sent an error with no readable code';
 }

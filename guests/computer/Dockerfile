@@ -1,36 +1,23 @@
-# The computer image: Bun, a virtual display with a window manager, headed Chromium, a terminal and
-# a VNC server, and the computer guest bundled into one file beside Playwright's own package. Build
-# it into impd from the repo root. impd refuses a FROM that names its image with a variable, so each
-# FROM writes out the Bun version in .bun-version.
+# The computer image: a virtual display with a window manager, headed Chromium, a terminal, a VNC
+# server, and the guest that drives them. Build it from the repo root with
+# docker build -f guests/computer/Dockerfile. A FROM names its image without a variable, so each FROM
+# writes out its version, and the Bun version equals .bun-version.
 #
-# xdotool injects the screen tools' pointer and key events, x11-utils (xprop, xwininfo) reads the
-# windows, and scrot takes the desktop's picture. The guest runs each as the `screen` account.
+# Chromium's system libraries and fonts are the lists that the browser library names for Debian 13,
+# each at an exact version. Update them with the library. The other tools have no version pin. The
+# library's own installer of system packages would add the Mesa software renderer, about 50 MB
+# compressed, and Chromium paints with a renderer of its own. libgbm1 and xvfb depend on Mesa, so
+# the same layer purges it with the dependency check off.
 #
-# ffmpeg and imagemagick (its `magick` command) give the terminal a video and an image editor. Like
-# the other tools in the first apt line, they have no version pin: each build installs what the
-# distro's mirror holds then, and the image's size budget catches a build that grows. The libraries
-# and fonts that Chromium needs have an exact version.
-#
-# Chromium's system libraries and fonts are the lists that Playwright 1.65.1 names for Chromium on
-# Debian 13. The image does not use `install --with-deps`, which adds the Mesa software renderer
-# (libLLVM, libgallium and libz3, about 50 MB compressed): Chromium paints with its own SwiftShader.
-# libgbm1 and xvfb depend on Mesa, so the same layer purges its packages after apt installs them,
-# with dpkg's dependency check off. Only the headed Chromium is installed, because the headless
-# shell is a second browser that nothing here starts. Update the lists with the pinned Playwright
-# version.
-#
-# The guest runs as root. It starts the display, the window manager and the VNC server as the
-# `screen` account, Chromium as `chrome`, and the terminal and every command as `terminal`. The ids
-# below must match desktop-layout.ts, and a test checks that they do.
+# The guest runs as root, and starts every other process as one of three accounts. Their IDs match
+# adapters/computer-guest/src/desktop/constants.ts, and a test there compares the two.
 
 FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS build
 WORKDIR /src
 COPY . .
-# --development, because tiny-invariant drops each message in a production build
 RUN bun install --frozen-lockfile --ignore-scripts \
-  && bun build guests/computer/src/main.ts --target bun --development --external playwright-core --outfile /out/computer.js \
-  && bun build guests/computer/src/shell/bridge-main.ts --target bun --outfile /out/bridge.js \
-  && cp -rL guests/computer/node_modules/playwright-core /out/playwright-core
+  && bun -e "const { writeComputerGuest } = await import('/src/adapters/computer-guest/src/index.ts'); await writeComputerGuest('/out')" \
+  && cp -rL adapters/computer-guest/node_modules/playwright-core /out/playwright-core
 
 FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
@@ -75,14 +62,15 @@ RUN groupadd -g 1001 chrome \
   && useradd -u 1002 -g 1002 -M -d /home/computer -s /bin/bash terminal \
   && groupadd -g 1003 screen \
   && useradd -u 1003 -g 1003 -m -d /home/screen -s /usr/sbin/nologin screen \
-  && install -d -m 1775 -o root -g terminal /home/computer
-COPY --from=build /out/playwright-core /app/node_modules/playwright-core
-RUN bun /app/node_modules/playwright-core/cli.js install --no-shell chromium \
+  && install -d -m 1775 -o root -g terminal /home/computer \
+  && install -d -m 0700 -o chrome -g chrome /home/computer/profile \
+  && install -d -m 0700 -o terminal -g terminal /home/computer/files
+COPY --from=build /out/playwright-core /opt/nixie/node_modules/playwright-core
+RUN bun /opt/nixie/node_modules/playwright-core/cli.js install --no-shell chromium \
   && chmod -R a+rX /opt/browsers
 RUN chrome="$(find /opt/browsers -path '*/chromium-*' -name chrome -type f | head -n 1)" \
   && test -n "$chrome" \
   && printf '#!/bin/sh\nexec setpriv --reuid=1001 --regid=1001 --clear-groups env HOME=/home/chrome %s "$@"\n' "$chrome" > /usr/local/bin/nixie-chromium \
   && chmod 755 /usr/local/bin/nixie-chromium
-COPY --from=build /out/computer.js /app/computer.js
-COPY --from=build /out/bridge.js /app/bridge.js
-ENTRYPOINT ["/usr/local/bin/bun", "/app/computer.js"]
+COPY --from=build /out/guest.js /opt/nixie/guest.js
+COPY --from=build /out/bridge.js /opt/nixie/bridge.js

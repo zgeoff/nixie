@@ -1,117 +1,37 @@
 # The repo's CI settings: the package scripts every pull request and every main run must pass, and
-# when each slow test of main.yml runs. The scripts step gets twice the 3 minute test budget plus
-# about 90 seconds for the checks around the tests, which the old static job took at the median.
-timeout-minutes: 8
+# when each slow test of main.yml runs.
+# 12 until the unit tests are split over two machines, because a full run takes up to 8 minutes
+timeout-minutes: 12
 scripts:
   - deadcode
   - format:check
   - lint:full
   - typecheck
   - boundaries
-  - test
-  - ci:definitions:check-task-yaml-format
   - verify:lint
+  - bench
+  - test
 slow-tests:
-  test-heavy:
-    run-when-changed:
-      - .dockerignore
-      - bunfig.toml
-      - package.json
-      - rig.config.ts
-      - tsconfig*.json
-      - adapters/**
-      - apps/**
-      - guests/**
-      - libs/**
-      - modules/**
-      - preview/**
-      - scripts/**
-      - testing/**
-  test-e2e:
-    run-when-changed:
-      - .dockerignore
-      - bunfig.toml
-      - package.json
-      - rig.config.ts
-      - tsconfig*.json
-      - adapters/**
-      - apps/**
-      - guests/**
-      - libs/**
-      - modules/**
-      - scripts/**
-      - testing/**
-  test-browser:
-    run-when-changed:
-      - .dockerignore
-      - bunfig.toml
-      - package.json
-      - rig.config.ts
-      - tsconfig*.json
-      - adapters/**
-      - apps/**
-      - guests/**
-      - libs/**
-      - modules/**
-      - scripts/**
-      - testing/**
-  e2e-browser:
-    run-when-changed:
-      - .dockerignore
-      - bunfig.toml
-      - package.json
-      - rig.config.ts
-      - tsconfig*.json
-      - adapters/**
-      - apps/**
-      - guests/**
-      - libs/**
-      - modules/**
-      - scripts/**
-      - testing/**
-  shell-namespaces:
-    run-when-changed:
-      - guests/computer/**
-      - libs/**
-      - scripts/test-utils/**
-      - testing/**
-      - bunfig.toml
-      - package.json
-      - rig.config.ts
-  compose-recipe:
-    run-when-changed:
-      - .dockerignore
-      - bunfig.toml
-      - package.json
-      - tsconfig*.json
-      - adapters/**
-      - apps/**
-      - deploy/compose/**
-      - deploy/kubernetes/**
-      - deploy/pulumi-k8s/package.json
-      - guests/**
-      - libs/**
-      - modules/**
-      - preview/**
-      - scripts/compose/**
-      - scripts/lib/**
-      - testing/**
+  test-docker: always
+  test-e2e: always
+  test-browser: always
+  images: always
+  pack: always
+  # what the preview image copies in, as preview/Dockerfile.dockerignore lists it. The check's own
+  # code is in apps/. A lockfile, toolchain or workflow change runs every slow test already.
   preview:
     run-when-changed:
-      - .dockerignore
       - bunfig.toml
       - package.json
-      - tsconfig*.json
+      - tsconfig.base.json
+      - tsconfig.json
       - adapters/**
       - apps/**
-      - deploy/pulumi-k8s/package.json
-      - guests/**
       - libs/**
       - modules/**
       - preview/**
-      - scripts/compose/**
-      - scripts/lib/**
       - testing/**
-  pack: always
-  images: always
-  model-gateway: always
+      - verify/**
+  # the imp tests on a real impd, which boots a VM per sandbox: on the schedule, or when a dispatch
+  # names it
+  test-imp: daily

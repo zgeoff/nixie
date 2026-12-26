@@ -1,0 +1,25 @@
+{
+  "name": "@heynixie/v1-code",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's code files and their sends",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/code": "workspace:*",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/conversation": "workspace:*"
+  }
+}

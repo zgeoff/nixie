@@ -1,35 +1,44 @@
-import type { ContractClient } from '@heynixie/contract';
+import type { AppClient } from './app-client.ts';
+import type { FollowedEvent } from './types.ts';
 
 export interface SeenRecords {
   sequence: number;
+
+  // every event but the kernel's own, oldest first
+  readonly events: FollowedEvent[];
 }
 
-// Each record on the conversation thread, in the order nixie wrote them, after the last one seen.
+// Each event on the conversation's thread, in the order nixie wrote them, after the last one seen.
+// The live stream carries no message text, so the text comes from a read of the conversation.
 export async function writeRecordLines(
-  client: ContractClient,
+  app: AppClient,
   signal: AbortSignal,
   seen: SeenRecords,
+  onLine: (line: string) => void,
 ): Promise<void> {
-  const records = await client.live.follow(
-    { afterSequence: seen.sequence, thread: 'conversation' },
-    { signal },
-  );
-
-  for await (const event of records) {
-    if (event.kind !== 'record') {
-      continue;
+  for await (const event of app.followEvents(seen.sequence, signal)) {
+    // every read of a page writes kernel events, which would bury the turn
+    if (!event.kind.startsWith('kernel.')) {
+      seen.events.push(event);
     }
 
-    seen.sequence = event.record.sequence;
+    if (event.threadID === 'conversation') {
+      const text = isMessage(event) ? await app.readMessageText(event.subject.id) : event.note;
 
-    const line = {
-      event: 'record',
-      sequence: event.record.sequence,
-      kind: event.record.kind,
-      text: event.record.message?.text ?? null,
-      voidedReply: event.record.voidedReply?.sequence ?? null,
-    };
+      const line = {
+        event: 'record',
+        sequence: event.sequence,
+        kind: event.kind,
+        text,
+      };
 
-    process.stdout.write(`${JSON.stringify(line)}\n`);
+      onLine(JSON.stringify(line));
+    }
+
+    seen.sequence = event.sequence;
   }
+}
+
+function isMessage(event: FollowedEvent): boolean {
+  return event.subject.type === 'threads.message';
 }

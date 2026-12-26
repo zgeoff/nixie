@@ -1,0 +1,302 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { FileStorage } from '@heynixie/files';
+import { createLiveFeeds } from '@heynixie/http-surface';
+import { readSocketPath, serveStarting } from '@heynixie/local-server';
+import { createDeploymentProvider } from '@heynixie/model-provider';
+import type { SandboxRuntime } from '@heynixie/sandbox';
+import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import type { Clock } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
+import { openHostCommands } from '../../host/open-host-commands.ts';
+import type { NixieModelSettings } from '../../model-guest/pick-model-settings.ts';
+import { serveWeb } from '../../serve/serve-web.ts';
+import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
+import { readGuestProgram } from '../../test-utils/read-guest-program.ts';
+import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
+import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
+import type { NixieModelPorts } from '../open-nixie-model.ts';
+import { openNixieModel } from '../open-nixie-model.ts';
+import { pickNetworkSettings } from '../pick-network-settings.ts';
+import type { NixieStartDeps } from '../start-nixie-host.ts';
+import { systemIDs } from '../system-ids.ts';
+import { startInlineNixie } from './start-inline-nixie.ts';
+
+export interface ModelHostPlan {
+  // The store of a host that stopped, for a restart. Left out, a new one.
+  readonly store?: InstalledStore;
+  readonly runtime: SandboxRuntime;
+
+  // Where the provider answers, such as a scripted model API on a local port.
+  readonly baseURL: string;
+
+  // Where a second provider answers, the shed, which has a key of its own and runs claude-sonnet-5-5.
+  // Left out, there is only the model at home.
+  readonly shedURL?: string;
+
+  // A new nixie, whose settings name no model and whose shed holds no key.
+  readonly isNew?: true;
+
+  // The web client's build, which nixie then serves on a free port. Left out, it serves nothing.
+  readonly webDir?: string;
+
+  // Where the copies of the requests go. Left out, nixie offers none.
+  readonly requestCopyStorage?: FileStorage;
+
+  // Makes the network of the start. Left out, the real one.
+  readonly openNetwork?: NixieStartDeps['openNetwork'];
+
+  // Left out, the guest the release build writes.
+  readonly readGuestScript?: NixieModelPorts['readGuestScript'];
+}
+
+// Starts nixie with the model that its settings name, whose requests go out from sandboxes of the
+// given runtime. It stops when the test ends, or before.
+export async function startModelHost(plan: ModelHostPlan) {
+  const folder = await mkdtemp(join(tmpdir(), 'nixie-model-'));
+
+  const stack = createTestStack();
+
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
+
+  const store = await (plan.store ?? writeInstalledStore(folder));
+
+  const clock = buildJourneyClock(Date.now());
+  const keyPath = join(folder, 'model.key');
+
+  await writeFile(keyPath, 'orchard-secret-key\n');
+
+  const shedKeyPath = join(folder, 'shed.key');
+
+  await writeFile(shedKeyPath, 'shed-secret-key\n');
+
+  const mountedSecrets = new Set<string>();
+
+  const logLines: string[] = [];
+
+  const opened = await openNixieModel(
+    {
+      ...(plan.isNew === true
+        ? { choice: null, home: null, homeModels: [], keyPath: null }
+        : { ...buildHomeSettings(plan.baseURL), keyPath }),
+      impdURL: 'http://127.0.0.1:9',
+      impdTokenPath: join(folder, 'impd.token'),
+      image: TEST_IMAGE,
+      codeImage: null,
+      computerImage: null,
+      renderImage: null,
+    },
+    {
+      // only impd holds an image under nixie's name for it
+      openRuntime: (_settings, images) =>
+        Promise.resolve({
+          ...plan.runtime,
+          create: (id, spec, answer) =>
+            plan.runtime.create(id, { ...spec, image: images.model.ref }, answer),
+        }),
+      readGuestScript: plan.readGuestScript ?? readGuestProgram,
+      mounted: { readText: (path) => readFile(path, 'utf8'), secrets: mountedSecrets },
+    },
+  );
+
+  const model = opened.model;
+
+  invariant(model !== undefined, 'the settings name a model');
+
+  const shed =
+    plan.shedURL === undefined
+      ? []
+      : [buildShedProvider(plan.shedURL, shedKeyPath, plan.isNew !== true)];
+
+  const web =
+    plan.webDir === undefined
+      ? null
+      : await serveClient({ store, clock, webDir: plan.webDir, stack });
+
+  const started = await startInlineNixie(
+    { ...store, homeZone: 'UTC' },
+    {
+      ...opened,
+      ...(web === null
+        ? {}
+        : { origin: web.url, live: web.live, readLastShownAtMs: web.live.readLastShownAtMs }),
+      networkSettings: pickNetworkSettings({
+        NIXIE_LOCAL_ORIGINS: [plan.baseURL, plan.shedURL ?? plan.baseURL].map(
+          (url) => new URL(url).origin,
+        ),
+      }),
+      model: { ...model, providers: [...(model.providers ?? []), ...shed] },
+      mountedSecrets,
+      ...(plan.openNetwork === undefined ? {} : { openNetwork: plan.openNetwork }),
+      ...(plan.requestCopyStorage === undefined
+        ? {}
+        : {
+            requestCopies: {
+              storage: plan.requestCopyStorage,
+              startsOn: false,
+              days: 7,
+              bytes: 1024 ** 3,
+            },
+          }),
+      clock,
+      ids: systemIDs,
+      log: (event, fields) => {
+        logLines.push(JSON.stringify([event, fields]));
+
+        throwHookFailure(event, fields);
+      },
+    },
+  );
+
+  invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
+
+  const stopped: { done: Promise<unknown> | null } = { done: null };
+
+  const stop = async (): Promise<void> => {
+    stopped.done ??= started.nixie.stop({ graceMs: 0 });
+
+    await stopped.done;
+  };
+
+  stack.defer(stop);
+
+  const you = started.nixie.you;
+
+  web?.listening.attach({
+    web: serveWeb(started.nixie, { clock, log: started.nixie.log, live: web.live }),
+    health: started.nixie.health.status,
+    commands: openHostCommands(started.nixie, () =>
+      Promise.reject(new Error('this nixie takes no backup')),
+    ),
+  });
+
+  return {
+    store,
+    stop,
+    you,
+    keyPath,
+    logLines,
+    clock,
+    url: web?.url ?? '',
+
+    // What the pages of the web client show, or null when it serves nothing.
+    live: web?.live ?? null,
+    issueCode: async () => {
+      const issued = await started.nixie.hostCommands.act('devices.issue-operator-code', {});
+
+      invariant(issued.kind === 'done', `the code ended ${issued.kind}`);
+
+      return issued.value.code;
+    },
+    downloads: started.nixie.downloads,
+    readPreviews: () => started.nixie.readCurrentPreviews(),
+    readRetryWait: async () => {
+      const previews = await started.nixie.readCurrentPreviews();
+
+      return previews.find((preview) => preview.kind === 'retry-wait') ?? null;
+    },
+    post: async (text: string) => {
+      const posted = await you.act('conversation.post', { text });
+
+      invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
+
+      return posted.value.messageID;
+    },
+    readTexts: async () => {
+      const read = await you.act('conversation.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.map((message) => (message.state === 'present' ? message.text : null));
+    },
+    readTranscript: async () => {
+      const read = await you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+
+      invariant(read.kind === 'done', `the transcript read ended ${read.kind}`);
+
+      return read.value;
+    },
+  };
+}
+
+function buildHomeSettings(
+  baseURL: string,
+): Pick<NixieModelSettings, 'choice' | 'home' | 'homeModels'> {
+  return {
+    choice: { provider: 'home', model: 'claude-haiku-5-5', effort: 'medium' },
+    home: {
+      profile: {
+        api: 'anthropic-messages',
+        model: 'claude-haiku-5-5',
+        baseURL,
+        credential: { kind: 'api_key' },
+        effort: 'medium',
+        cacheLifetime: 'short',
+      },
+      contextWindow: 200_000,
+    },
+    homeModels: [],
+  };
+}
+
+function buildShedProvider(baseURL: string, keyPath: string, hasKey: boolean) {
+  const provider = createDeploymentProvider({
+    profile: {
+      api: 'anthropic-messages',
+      model: 'claude-sonnet-5-5',
+      baseURL,
+      credential: { kind: 'api_key' },
+      effort: 'low',
+      cacheLifetime: 'short',
+    },
+    contextWindow: 200_000,
+    readKey: () => readFile(keyPath, 'utf8'),
+  });
+
+  const connect = provider.connect;
+
+  invariant(connect.kind === 'deployment', 'the shed takes a key');
+
+  return {
+    ...provider,
+    id: 'shed',
+    name: 'The shed',
+    connect: hasKey
+      ? connect
+      : { kind: 'paste' as const, sites: connect.sites, asks: 'Paste the key of the shed.' },
+  };
+}
+
+interface ClientPlan {
+  readonly store: InstalledStore;
+  readonly clock: Clock;
+  readonly webDir: string;
+  readonly stack: AsyncDisposableStack;
+}
+
+// Serves the web client's build on a free port before the host starts, as nixie start does.
+async function serveClient(plan: ClientPlan) {
+  const served = await serveStarting({
+    listen: { hostname: '127.0.0.1', port: 0 },
+    webDir: plan.webDir,
+    socketPath: readSocketPath(plan.store.dataPath),
+    clock: plan.clock,
+    log: throwHookFailure,
+  });
+
+  invariant(served.kind === 'serving', `the server refused: ${JSON.stringify(served)}`);
+
+  const listening = served.listening;
+
+  plan.stack.defer(() => listening.stop());
+
+  return {
+    listening,
+    url: `http://localhost:${String(listening.port)}`,
+    live: createLiveFeeds({ clock: plan.clock, ids: systemIDs, log: throwHookFailure }),
+  };
+}

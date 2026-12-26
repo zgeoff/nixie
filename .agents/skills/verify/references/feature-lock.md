@@ -1,0 +1,33 @@
+# lock
+
+The user locks a browser. It then shows only a cover, until the user opens it with a passkey.
+
+## Sub-features
+
+- lock-now: the user locks the browser from any page.
+- lock-by-itself: the browser locks after some minutes without a touch.
+- offline: a lock pressed with nixie out of reach. Can't be driven: no command takes the browser
+  offline.
+
+## How a user reaches it
+
+- Press "Lock now" on any page. The button shows once nixie holds a passkey.
+- Open "Passkeys" in the main navigation to set the minutes.
+
+## How to drive it
+
+Add a passkey first, as the [sign-in map](feature-sign-in.md) says. Then lock the browser, and open
+it:
+
+```wringer
+bun verify browser click --role button --name 'Lock now'
+bun verify browser click --role button --name 'Open with your passkey'
+```
+
+To make the browser lock by itself, save 1 in "Minutes without a touch" on `/passkeys`, then run
+`bun verify action advance-clock --minutes 2`.
+
+## Gotchas
+
+- Press "Never lock by itself" on `/passkeys` before you check another feature, or the browser can
+  lock in the middle of that check.

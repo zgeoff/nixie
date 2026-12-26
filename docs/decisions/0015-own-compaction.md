@@ -10,7 +10,8 @@
 The host decides when to compact the transcript and asks the model for a summary. nixie keeps
 compaction summaries in the event log and uses them to open a fresh transcript.
 
-See [when and how nixie compacts](../architecture/core/conversation-turns.md#compaction).
+See
+[when and how nixie compacts](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/core/conversation-turns.md#compaction).
 
 ## Why
 

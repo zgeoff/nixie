@@ -1,0 +1,19 @@
+{
+  "name": "@heynixie/events",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the event log: sealed events, erasure, projections, short IDs and derived attachments",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/storage": "workspace:*",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}

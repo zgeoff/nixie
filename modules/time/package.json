@@ -1,0 +1,21 @@
+{
+  "name": "@heynixie/time",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the time now, and the triggers that fire at one time or on a schedule",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/timers": "workspace:*",
+    "kysely": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/storage": "workspace:*"
+  }
+}

@@ -1,84 +1,55 @@
 # devices
 
-A device is a browser that the assistant can show things on. Every signed-in browser is a client
-device from its enrolment, and a browser can also enrol as a device on its own with a device code.
-The device page shows the device full screen, and the Device view draws the browser's own device
-inside the app. The app shows no pop-up or badge when the assistant puts something on the device, so
-the user sees it only the next time they open the device.
+The user sees every browser that is signed in to nixie and signs any of them out. On a page of its
+own, the user sees every passkey, adds one and removes one.
 
 ## Sub-features
 
-- device-page: `/device` in a signed-in browser shows that browser's device full screen, with no
-  name and no code. In a browser with no session, it shows the enrol form of the
-  [sign-in map](feature-sign-in.md).
-- device-mode: after a device enrolment, the page shows "Device mode", with "Switch on screen" or
-  "Switch off screen", "Full screen" and "Sign out". When the screen is off, the user sees a message
-  that the assistant can't show anything on the screen.
-- show: `device.show` puts a picture on a device whose screen is on, and nixie records what the
-  device shows.
-- device-view: "Device view" in the main navigation draws the browser's own device at the size of
-  the content area. During a call, it shows the call bar too.
-- devices: in "Devices", the user can get a code or remove another device, even after its session
-  expires. The user sees "This browser" beside the current device, with no button to remove it.
-- widgets: the user can expand a widget in "Devices" to check its revision, instance inputs,
-  placements and source files. A file opens as plain text.
+- browsers: each browser with its name, its kind and whether it is the one in use. The user signs
+  out any other one, and the page first names every browser that ends with it.
+- signed-out-page: after the user signs a browser out from another one, the signed-out browser shows
+  the enrolment form. Can't be driven: the harness has one browser, which holds one session at a
+  time.
+- passkeys: the user adds a passkey with a code from the host, and removes one with a tap.
+- second-passkey: the user adds one more passkey. Can't be driven: a tab's virtual authenticator
+  refuses to make a second one for nixie.
+- replace-the-others: with ten passkeys, or once nixie's address changed, the user is warned in a
+  dialog that adding one removes every other one. The dialog keeps the name and the code that the
+  user typed on the page. Can't be driven: a tab's virtual authenticator refuses to make a second
+  passkey for nixie.
+- automatic-lock: the user sets when the browser in use locks itself. It shows once nixie holds a
+  passkey, and the [lock map](feature-lock.md) drives it.
+- host-commands: with nobody signed in, the user lists and changes the same things with
+  `nixie sessions`, `nixie session-label` and `nixie passkeys`. The user can rename a browser only
+  on the host. `nixie enrol-code screen` prints a code that signs in a wall screen.
 
 ## How a user reaches it
 
-- Open "Device view" in the main navigation, or open `/device` in a tab.
-- Open "Devices" in the main navigation to add or remove a device.
-- On a new screen, open `/device`, and enrol it with a code from `nixie enrol-code device` on the
-  host.
+- Open "Devices" or "Passkeys" in the main navigation.
+- Run one of the commands on the host.
 
 ## How to drive it
 
-Use a signed-in browser whose device is `hallway tablet`. Check the list of devices. Ask the model
-to show a photo, then open "Device view".
+To put a second browser on the list, sign in again under another name. The first one stays, because
+it never signed out. Then sign the first one out:
 
 ```wringer
-bun verify db query "select name, device_kind, json_extract(capabilities, '$.screen') as screen_on from devices"
-bun verify action show-on-device --device 'hallway tablet' --fit whole --text 'The hallway tablet shows the photo.'
-bun verify db query "select name, typeof(shown_sequence) = 'integer' as shown from devices"
-bun verify browser goto /
-bun verify browser click --role link --name 'Device view'
+bun verify sign-in --reset --device 'garden phone'
+bun verify browser goto /devices
+bun verify browser click --role button --name 'Sign out hallway tablet'
+bun verify browser click --role button --name 'Sign it out'
 ```
 
-Run `up --restart` and enrol from the device page before you sign in.
-
-```wringer
-bun verify browser goto /device
-bun verify enrol-code --kind device --device 'hall display'
-bun verify browser click --role button --name 'Switch on screen'
-```
-
-To remove the hall display, reset the browser after enrolment and sign in as another device. Check
-that the confirmation warns about saved layouts. After you confirm, check that the hall display is
-gone and the other devices remain.
-
-```wringer
-bun verify browser reset
-bun verify browser goto /
-bun verify enrol-code --device 'desk browser'
-bun verify browser click --role link --name Devices
-bun verify browser click --role button --name 'Remove hall display'
-bun verify browser snapshot
-bun verify browser click --role button --name 'Confirm removal'
-bun verify db query "select name from devices"
-```
-
-To check a widget, publish it and then edit a file without publishing again. In "Devices", open the
-widget and the file. Choose "View draft" and reopen the file. Compare the two versions and check
-that the published revision in the database stayed the same.
-
-```wringer
-bun verify browser goto /add-device
-bun verify browser snapshot
-bun verify db query "select widget_id, draft, published from device_widgets"
-```
+- To run a host command, take `cli` and `db` from `data.endpoints` of `bun verify status`, and run
+  `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> sessions`. To sign a wall screen in, run
+  `enrol-code screen` the same way, and type its code as the [screens map](feature-screens.md) says.
+- To add a passkey, open `/passkeys`. Get a code with the host command `enrol-code`, type it into
+  "Code from nixie enrol-code" with `browser type`, and press "Add with the code". Type a made-up
+  code first for the wrong-code path.
+- To remove a passkey, press "Remove" beside it and confirm. The tab answers the tap by itself.
 
 ## Gotchas
 
-- `show-on-device` sends the user's message and queues the turn. Pass `--device` to aim at a device
-  other than the first one enrolled with a code.
-- Enrolling a device replaces the browser's session. To keep the device while you sign in again,
-  reset the browser and enrol with a browser code. Restarting the local app clears the test data.
+- The harness holds a session of its own, which the page lists as `verify harness`. The control API
+  and `proposals` stop working once you sign it out. Run `up --restart` before you check another
+  feature.

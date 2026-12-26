@@ -1,41 +1,45 @@
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { $ } from 'bun';
 import { getStepEnv } from '../lib/get-step-env.ts';
-import { parseStepCommand } from '../lib/parse-step-command.ts';
+import { buildReleaseJSON } from './build-release-json.ts';
+import { configSchemaPath, readReleaseChanges } from './read-release-changes.ts';
 
-const releaseManifestPath = 'apps/server/src/run-release-manifest.ts';
-
-// Publishes release.json, the config schema and the definitions manifest schema; a re-run replaces
-// the assets of an earlier attempt, so it publishes the same files.
+// Uploads the settings schema, then release.json, so whoever finds release.json finds the schema that
+// it names. A rerun uploads only what the release lacks, and replaces nothing.
 async function runCLI(): Promise<void> {
-  const command = parseStepCommand('publish-release-json.ts', [], process.argv.slice(2));
-
-  if (!command.isValid) {
-    console.error(command.usage);
-
-    process.exitCode = 2;
-
-    return;
-  }
-
-  const runnerTemp = getStepEnv(process.env, 'RUNNER_TEMP');
   const tag = getStepEnv(process.env, 'TAG');
-  const migrationsPath = join(runnerTemp, 'migrations.json');
-  const configSchemaPath = join(runnerTemp, 'config-schema.json');
-  const releasePath = join(runnerTemp, 'release.json');
-  const sandboxManifestPath = join(runnerTemp, 'sandbox-manifest.json');
+  const folder = mkdtempSync(join(getStepEnv(process.env, 'RUNNER_TEMP'), 'release-'));
 
-  writeFileSync(sandboxManifestPath, `${getStepEnv(process.env, 'SANDBOX_MANIFEST')}\n`);
-  writeFileSync(migrationsPath, `${getStepEnv(process.env, 'MIGRATIONS')}\n`);
-  writeFileSync(configSchemaPath, `${getStepEnv(process.env, 'CONFIG_SCHEMA')}\n`);
+  const release = buildReleaseJSON({
+    version: getStepEnv(process.env, 'VERSION'),
+    commit: getStepEnv(process.env, 'SHA'),
+    images: {
+      nixie: getStepEnv(process.env, 'NIXIE'),
+      backup: getStepEnv(process.env, 'BACKUP'),
+      code: getStepEnv(process.env, 'CODE'),
+      computer: getStepEnv(process.env, 'COMPUTER'),
+      draw: getStepEnv(process.env, 'DRAW'),
+    },
+    changes: await readReleaseChanges(tag),
+  });
 
-  await $`bun ${releaseManifestPath} --version ${getStepEnv(process.env, 'VERSION')} --commit ${getStepEnv(process.env, 'SHA')} --server ${getStepEnv(process.env, 'NIXIE')} --web ${getStepEnv(process.env, 'WEB')} --sandbox-manifest ${sandboxManifestPath} --backup ${getStepEnv(process.env, 'BACKUP')} --migrations ${migrationsPath} --config-schema ${configSchemaPath} --out ${releasePath}`;
-  await $`bash scripts/release/publish-release-assets.sh ${tag} ${releasePath}`;
+  const text = `${JSON.stringify(release, null, 2)}\n`;
+
+  copyFileSync(configSchemaPath, join(folder, 'config.schema.json'));
+  writeFileSync(join(folder, 'release.json'), text);
+
+  const held = await $`gh release view ${tag} --json assets --jq ${'.assets[].name'}`.text();
+
+  const names = ['config.schema.json', 'release.json'];
+
+  for (const name of names.filter((asset) => !held.split('\n').includes(asset))) {
+    await $`gh release upload ${tag} ${join(folder, name)}`;
+  }
 
   appendFileSync(
     getStepEnv(process.env, 'GITHUB_STEP_SUMMARY'),
-    `## release.json\n\n\`\`\`json\n${readFileSync(releasePath, 'utf8')}\`\`\`\n`,
+    `## release.json\n\n\`\`\`json\n${text}\`\`\`\n`,
   );
 }
 

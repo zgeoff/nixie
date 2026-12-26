@@ -1,11 +1,11 @@
-import type { BackupSetKind } from '@heynixie/wire/backup';
-import type { PublishedSnapshot } from '../publish/backup-repository';
-import type { BackupRepos } from '../publish/publish-backup-set';
+import type { Repositories, Snapshot } from '../types.ts';
 
-// One line of JSON for each snapshot of both repositories, data first
-export async function readSnapshotLines(repos: BackupRepos): Promise<readonly string[]> {
-  const data = await repos.data.readSnapshots();
-  const keys = await repos.keys.readSnapshots();
+// One line of JSON for each snapshot of both repositories, the data first.
+export async function readSnapshotLines(repositories: Repositories): Promise<readonly string[]> {
+  const [data, keys] = await Promise.all([
+    repositories.data.listSnapshots(),
+    repositories.keys.listSnapshots(),
+  ]);
 
   return [
     ...data.map((snapshot) => formatSnapshotLine('data', snapshot)),
@@ -13,24 +13,13 @@ export async function readSnapshotLines(repos: BackupRepos): Promise<readonly st
   ];
 }
 
-interface SnapshotLine {
-  readonly repository: 'data' | 'key';
-  readonly snapshotID: string;
-  readonly time: string;
-  readonly set: number | null;
-  readonly kind: BackupSetKind | null;
-  readonly publish: number | null;
-}
-
-function formatSnapshotLine(repository: SnapshotLine['repository'], snapshot: PublishedSnapshot) {
-  const line: SnapshotLine = {
+function formatSnapshotLine(repository: 'data' | 'key', snapshot: Snapshot): string {
+  return JSON.stringify({
     repository,
     snapshotID: snapshot.snapshotID,
-    time: new Date(snapshot.writtenAt).toISOString(),
-    set: snapshot.set,
-    kind: snapshot.kind,
-    publish: snapshot.publish,
-  };
-
-  return JSON.stringify(line);
+    time: new Date(snapshot.shippedAtMs).toISOString(),
+    set: snapshot.mark?.set ?? null,
+    why: snapshot.mark?.why ?? null,
+    publish: snapshot.mark?.publish ?? null,
+  });
 }

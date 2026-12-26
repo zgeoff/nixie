@@ -4,10 +4,9 @@ export const conversationRecordSchema = z.object({
   event: z.literal('record'),
   sequence: z.int(),
   kind: z.string(),
-  text: z.string().nullable(),
 
-  // on a model.reply_voided record, the sequence of the reply it voids
-  voidedReply: z.int().nullable().optional(),
+  // the words of a message, the name of a called tool, or how a call or a turn ended
+  text: z.string().nullable(),
 });
 
 export type ConversationRecord = z.infer<typeof conversationRecordSchema>;

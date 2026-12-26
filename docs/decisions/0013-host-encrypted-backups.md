@@ -1,7 +1,7 @@
 # 0013: Encrypt offsite backups on the host
 
 - Date: 2026-10-10
-- Updated: 2026-10-29
+- Updated: 2026-12-22
 - Decided by: the user
 - Status: decided
 
@@ -9,8 +9,6 @@
 
 The built-in backup job encrypts offsite backups on the host before upload. The job runs separately
 from nixie and holds the publishing credentials. nixie does not pass the deployment key to the job.
-
-See [how backups and restores work](../architecture/platform/backups.md).
 
 ## Why
 

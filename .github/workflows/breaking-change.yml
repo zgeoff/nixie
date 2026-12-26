@@ -1,14 +1,25 @@
-# Fails a pull request that changes the API contract, a migration or the config schema, unless its
-# title marks a breaking change with "!" before the colon, which also makes release-please list the
-# change under the changelog's breaking changes. The shared workflow runs the compare command at the
-# pull request's head and at its base, so each pull request answers only for its own change. An
-# edit of the title reruns both jobs, because a skipped run would replace a failed one, and the
-# config schema check reads the edited title. An edit cancels only an older edit's run, and a push
-# only an older push's run, so an edit of the description never cancels the run of a push.
+# Fails a pull request that changes a package's public entries or a schema revision, unless its title
+# marks a breaking change with "!" before the colon, which also makes release-please list the change
+# under the changelog's breaking changes. The shared workflow runs the compare command at the pull
+# request's head and at its base, so each pull request answers only for its own change. An edit of
+# the title reruns the job, because a skipped run would replace a failed one. An edit cancels only an
+# older edit's run, and a push only an older push's run, so an edit of the description never cancels
+# the run of a push.
 #
-# The command runs in a checkout of the base too, so it uses only files the base holds. It prints
-# the contract with no descriptions, summaries or examples, so a reworded tool text is no change,
-# and the checksum of each migration, so an edit of an existing migration counts too.
+# The shared job installs the dependencies in each checkout, then runs the command. The command
+# stays inline, because the base may predate any script it would call, and it computes storage's
+# revision checksum itself for the same reason. It prints each package's name and exports map, then
+# one line per schema revision in a `*-schema.ts` file in any workspace package but a testbed: the
+# owner, the revision's position in the owner's list, its name and its checksum. It sorts packages by
+# name and revisions by owner, never by path, so moving a package to another folder changes no line.
+# pipefail fails the job when a step before a pipe fails, such as a schema file that won't import.
+# Then, when the checkout has the distribution's printer, it prints one line per Kysely migration the
+# distribution's start applies, sorted so that moving a feature in the start's list changes no line,
+# with the checksum of the SQL and parameters the migration compiles to. The printer fails on a migration that compiles differently
+# on two runs. A base without the printer prints none of these lines, so they read as added.
+# Appending a revision only adds a line. Editing, renaming, removing or inserting before a released
+# revision changes a line, which counts as breaking, and so does a Kysely update that compiles a
+# released migration differently.
 name: Breaking change
 
 on:
@@ -31,34 +42,14 @@ jobs:
     uses: zgeoff/tools/.github/workflows/breaking-change.yml@25296e91ea151bf6838469f49877721aad76e180 # main
     with:
       compare: >-
-        jq 'del(..|.description?,.summary?,.example?,.examples?)' libs/contract/openapi.json &&
-        sha256sum libs/db/src/migrations/[0-9]*-migration.ts
+        set -o pipefail && git ls-files -z -- '*/package.json' | xargs -0 -r jq -S '{name, exports}'
+        | jq -S -s 'sort_by(.name)' && bun --define NIXIE_TEST_BUILD=false -e 'for (const file of
+        [...new Bun.Glob("*/*/src/**/*-schema.ts").scanSync()].filter((file) =>
+        !file.startsWith("node_modules/") && !file.startsWith("testbeds/"))) for (const value of
+        Object.values(await import("./" + file))) for (const [position, revision] of
+        (value?.revisions ?? []).entries()) console.log(value.owner, position, revision.name, new
+        Bun.CryptoHasher("sha256").update(JSON.stringify({ name: revision.name, statements:
+        revision.statements })).digest("hex"))' | LC_ALL=C sort && if [ -f
+        apps/nixie/src/schema/print-revision-lines.ts ]; then bun
+        apps/nixie/src/schema/print-revision-lines.ts | LC_ALL=C sort; fi
       against: base
-
-  # Compares the pull request's config schema with its base's. It sits here because it reads the
-  # title, and `pr.yml` does not run on a title edit.
-  config-schema:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-          no-cache: true
-
-      # the check imports nothing outside the repo, so it needs no install
-      - name: Check the config schema against the base
-        env:
-          BASE: ${{ github.base_ref }}
-          TITLE: ${{ github.event.pull_request.title }}
-        run: bun run --silent ci:config-schema:run-config-schema-check

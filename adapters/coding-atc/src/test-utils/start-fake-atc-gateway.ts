@@ -2,32 +2,35 @@ import { FLEET_ERROR_MAP, GATEWAY_MAJOR_HEADER } from '@atcx/contract';
 import { CONTRACT_MAJOR } from '@atcx/contract/light';
 import { COMMON_ERROR_STATUSES } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
-import { buildError, createFakeATCRouter } from './create-fake-atc-router';
-import type { FakeATCContext } from './create-fake-atc-router';
+import { buildError, createFakeATCRouter } from './create-fake-atc-router.ts';
+import type { FakeATCContext } from './create-fake-atc-router.ts';
 import type {
   FakeATCCall,
   FakeATCEvent,
   FakeATCFailure,
   FakeATCSession,
   FakeATCState,
-} from './fake-atc-state';
+  FakeDaemonState,
+} from './fake-atc-state.ts';
 
 export interface FakeATCGatewayOptions {
-  // the major version of the contract the gateway serves
-  readonly major?: number;
+  // Left out, the gateway takes any token.
   readonly token?: string;
+  readonly daemons?: readonly string[];
   readonly now?: () => number;
 }
 
 export interface FakeATCGateway {
   // the gateway's base URL; its fleet API is under `/rpc`
   readonly url: string;
-  readonly token: string;
   readonly calls: readonly FakeATCCall[];
   readonly sessions: Map<string, FakeATCSession>;
 
   // adds a session that runs outside nixie, such as one the user started on a configured target
   readonly addSession: (seed: Partial<FakeATCSession> & { readonly id: string }) => FakeATCSession;
+
+  // the ID of the newest message that reached the session, or null
+  readonly findNewestMessage: (sessionID: string) => string | null;
 
   // appends events to the trail
   readonly emit: (...events: readonly FakeATCEvent[]) => void;
@@ -35,8 +38,14 @@ export interface FakeATCGateway {
   // the next call of the procedure, such as `session.spawn`, answers this failure, once
   readonly failNext: (procedure: string, failure: FakeATCFailure) => void;
 
-  // how the gateway reports the daemon `cloud` from now on
-  readonly setDaemonState: (daemonState: FakeATCState['daemonState']) => void;
+  // how the gateway reports a daemon, or each one, from now on
+  readonly setDaemonState: (daemonState: FakeDaemonState, name?: string) => void;
+
+  // whether the gateway takes the token from now on
+  readonly setTokenTaken: (isTaken: boolean) => void;
+
+  // forgets every session, event, call and failure, and takes the token again
+  readonly reset: () => void;
   readonly stop: () => Promise<void>;
 }
 
@@ -50,8 +59,6 @@ const fleetErrorStatusMap: Readonly<Record<string, number>> = {
 // in-memory sessions and an event trail. It checks the bearer and the contract's major version as
 // the real gateway does.
 export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeATCGateway {
-  const token = options.token ?? 'atcs_test_token';
-
   const state: FakeATCState = {
     sessions: new Map(),
     trail: [],
@@ -60,8 +67,9 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
     messageKeys: new Map(),
     failures: new Map(),
     messages: new Map(),
-    daemonState: 'up',
-    major: options.major ?? CONTRACT_MAJOR,
+    isTokenTaken: true,
+    daemons: options.daemons ?? ['cloud'],
+    daemonStates: new Map(),
     nextID: 0,
     now: options.now ?? Date.now,
   };
@@ -75,13 +83,15 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
         if (!call.context.isMajorMatching) {
           throw buildError(
             'protocol_mismatch',
-            `this gateway serves contract major ${state.major}`,
+            `this gateway serves contract major ${String(CONTRACT_MAJOR)}`,
           );
         }
 
         state.calls.push({ procedure, args: toArgs(call.input) });
 
-        const failure = state.failures.get(procedure)?.shift();
+        const failure = state.failures.get(procedure);
+
+        state.failures.delete(procedure);
 
         if (failure?.kind === 'code') {
           throw buildError(failure.code);
@@ -93,8 +103,8 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
 
         const answer = await call.next();
 
-        if (failure?.kind === 'lost') {
-          throw buildError('outcome_unknown');
+        if (failure?.kind === 'held') {
+          await new Promise<never>(() => {});
         }
 
         return answer;
@@ -103,7 +113,12 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
   });
 
   const answerRequest = async (request: Request): Promise<Response> => {
-    if (request.headers.get('authorization') !== `Bearer ${token}`) {
+    const token = /^bearer (?<token>.+)$/iu.exec(request.headers.get('authorization') ?? '')
+      ?.groups?.['token'];
+
+    const isKnown = options.token === undefined ? token !== undefined : token === options.token;
+
+    if (!isKnown || !state.isTokenTaken) {
       return new Response('unauthorized', { status: 401 });
     }
 
@@ -117,7 +132,7 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
 
     const result = await handler.handle(request, {
       prefix: '/rpc',
-      context: { isMajorMatching: major === String(state.major) },
+      context: { isMajorMatching: major === String(CONTRACT_MAJOR) },
     });
 
     return result.matched ? result.response : new Response(null, { status: 404 });
@@ -132,7 +147,6 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
 
   return {
     url: `http://127.0.0.1:${String(server.port)}`,
-    token,
     calls: state.calls,
     sessions: state.sessions,
     addSession: (seed) => {
@@ -156,14 +170,39 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
 
       return session;
     },
+    findNewestMessage: (sessionID) =>
+      [...state.messages].findLast(([, message]) => message.session === sessionID)?.[0] ?? null,
     emit: (...events) => {
       state.trail.push(...events);
     },
     failNext: (procedure, failure) => {
-      state.failures.set(procedure, [...(state.failures.get(procedure) ?? []), failure]);
+      state.failures.set(procedure, failure);
     },
-    setDaemonState: (daemonState) => {
-      state.daemonState = daemonState;
+    setDaemonState: (daemonState, name) => {
+      for (const daemon of name === undefined ? state.daemons : [name]) {
+        state.daemonStates.set(daemon, daemonState);
+      }
+    },
+    setTokenTaken: (isTaken) => {
+      state.isTokenTaken = isTaken;
+    },
+    reset: () => {
+      const kept = [
+        state.sessions,
+        state.spawnKeys,
+        state.messageKeys,
+        state.failures,
+        state.messages,
+        state.daemonStates,
+      ];
+
+      for (const map of kept) {
+        map.clear();
+      }
+
+      state.trail.length = 0;
+      state.calls.length = 0;
+      state.isTokenTaken = true;
     },
     stop: async () => {
       await server.stop(true);
@@ -181,13 +220,13 @@ function toArgs(input: unknown): Readonly<Record<string, unknown>> {
 function readHTTPFailure(state: FakeATCState, request: Request): number | null {
   const procedure = new URL(request.url).pathname.split('/').slice(2).join('.');
 
-  const failure = state.failures.get(procedure)?.[0];
+  const failure = state.failures.get(procedure);
 
   if (failure?.kind !== 'http') {
     return null;
   }
 
-  state.failures.get(procedure)?.shift();
+  state.failures.delete(procedure);
 
   return failure.status;
 }

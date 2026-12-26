@@ -1,27 +1,82 @@
-import type { JSONObject } from '@heynixie/log/records';
-import type { ServerCallOutcome } from './run-server-call';
+import type { Files } from '@heynixie/files';
+import type { Clock, JsonObject, JsonValue, Operation, Scope, WiredTx } from '@heynixie/kernel';
+import type { z } from 'zod';
+import type { callIntentSchema } from '../schema/call-intent-schema.ts';
+import type { unavailableSchema } from '../schema/unavailable-schema.ts';
+import type { ServerTrouble } from '../servers/find-trouble.ts';
+import type { CallAsk, ConnectedServer, PickOffer, SignIns } from '../types.ts';
+import type { ToolReply } from './build-reply.ts';
 
-// A refusal is nixie's own sentence, which names the server and says what to do. A call that is
-// cleared carries the hash its tool's pin holds after any listing the clearance made.
-type CallClearance =
-  | { readonly kind: 'cleared'; readonly pinnedHash: string | null }
-  | { readonly kind: 'refused'; readonly text: string };
+export interface ServerScope extends Scope {
+  readonly tables: object;
+  readonly subjects: never;
+}
 
-// What a proxied tool reaches the server through. Every call passes `clear` first, so a call
-// reaches the server only when the newest server listing passed and left the tool exposed.
-export interface ProxyCalls {
-  // the most characters of a tool's text result that the model gets
-  readonly resultTextChars: number;
+export interface ToolOutput {
+  readonly text: string;
+  readonly data?: JsonValue | undefined;
+  readonly pictures: string[];
+}
 
-  // may list the server first, when its next try is due
-  readonly clear: (tool: string) => Promise<CallClearance>;
+export type Unavailable = z.output<typeof unavailableSchema>;
 
-  // Sends the call with the server's own name for the tool, once the session is open and the tool
-  // still holds the pin whose form the input was checked against.
-  readonly send: (
-    tool: string,
-    serverName: string,
-    input: JSONObject,
-    pinnedHash: string,
-  ) => Promise<ServerCallOutcome>;
+export type CallIntent = z.output<typeof callIntentSchema>;
+
+export type DoneReply = Extract<ToolReply, { kind: 'done' }>;
+
+// What a call keeps of an answer until it is recorded.
+export interface SentReply {
+  readonly text: string;
+  readonly data?: JsonValue;
+
+  // The pictures that wait to be saved.
+  readonly staged: readonly string[];
+}
+
+// It sends null for a call whose answer nixie can't use, once the user said that it did its work.
+export type ServerOperation = Operation<
+  ServerScope,
+  JsonObject,
+  ToolOutput,
+  Unavailable,
+  undefined,
+  CallIntent,
+  SentReply | null
+>;
+
+export type ToolSend = NonNullable<ServerOperation['send']>;
+
+export interface CallParts {
+  readonly signIns: Pick<SignIns, 'seal'>;
+  readonly files: Pick<Files, 'save' | 'stage'>;
+  readonly clock: Clock;
+
+  // How much of a text reply a caller reads.
+  readonly textChars: number;
+  readonly pickOffer: PickOffer;
+
+  // Why the server takes no call now, or null.
+  readonly findTrouble: (serverID: string) => ServerTrouble | null;
+
+  // The server as it stands, or null once it is disconnected.
+  readonly findServer: (serverID: string) => ConnectedServer | null;
+
+  // Comes back once a listing of the server worked since nixie started, or once none can for now. False
+  // when the signal ended the wait.
+  readonly waitForListing: (serverID: string, signal: AbortSignal) => Promise<boolean>;
+
+  // What an attempt of the call last asked the user, by the call's action, or null.
+  readonly findAsk: (actionID: string) => CallAsk | null;
+
+  // Keeps what an attempt is about to ask, so the next one knows what the user's yes was about, also
+  // after a restart.
+  readonly writeAsk: (wired: WiredTx, asked: WaitingAsk) => Promise<void>;
+}
+
+export interface WaitingAsk {
+  readonly serverID: string;
+  readonly actionID: string;
+
+  // null once the call ended.
+  readonly ask: CallAsk | null;
 }

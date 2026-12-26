@@ -1,0 +1,248 @@
+import { expect, test } from 'bun:test';
+import { within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
+import { NotebookPage } from './notebook-page.tsx';
+import type { NotebookSearch } from './types.ts';
+
+function setupTest() {
+  return buildStubNixie({
+    'notebook.list': {
+      notes: [
+        {
+          noteID: 'note-1',
+          shortID: 'nte1',
+          version: 2,
+          editedAtMs: 1_800_000_000_000,
+          isPrivate: true,
+          isRetired: true,
+          linkedFromCount: 1,
+          title: 'Garden plan',
+          tags: ['garden', 'beds'],
+          isChecklist: false,
+        },
+        {
+          noteID: 'note-2',
+          shortID: 'nte2',
+          version: 1,
+          editedAtMs: 1_800_000_000_000,
+          isPrivate: false,
+          isRetired: false,
+          linkedFromCount: 0,
+          title: 'Shed plan',
+          tags: [],
+          isChecklist: false,
+        },
+      ],
+      next: null,
+    },
+  });
+}
+
+test('it shows what each note is', async () => {
+  const rendered = renderWithRouter(
+    <NotebookPage onSearch={() => {}} search={{ private: true, retired: true }} />,
+    { nixie: setupTest().nixie },
+  );
+
+  await rendered.findByRole('link', { name: 'Garden plan' });
+
+  const rows = rendered.getAllByRole('listitem').map((row) => row.textContent);
+
+  expect(rows).toStrictEqual([
+    expect.stringMatching(
+      /^Garden planPrivate · Retired · Tags: garden, beds · 1 note links here · edited /u,
+    ),
+    expect.stringMatching(/^Shed plan0 notes link here · edited /u),
+  ]);
+});
+
+test.each([
+  { searchedBy: 'words', isMeaningPartial: false, expected: /isn't ready/u },
+  { searchedBy: 'both', isMeaningPartial: true, expected: /hasn't reached every note/u },
+] as const)(
+  'it shows the passage that matched, and how far the search by $searchedBy got',
+  async (row) => {
+    const stub = setupTest();
+
+    stub.updateValue('notebook.find', {
+      notes: [
+        {
+          noteID: 'note-1',
+          shortID: 'nte1',
+          version: 1,
+          editedAtMs: 1_800_000_000_000,
+          isPrivate: false,
+          isRetired: false,
+          linkedFromCount: 0,
+          title: 'Garden plan',
+          tags: [],
+          isChecklist: false,
+          match: 'Sow the beans in May.',
+        },
+      ],
+      next: null,
+      searchedBy: row.searchedBy,
+      isMeaningPartial: row.isMeaningPartial,
+    });
+
+    const rendered = renderWithRouter(
+      <NotebookPage onSearch={() => {}} search={{ query: 'beans' }} />,
+      { nixie: stub.nixie },
+    );
+
+    await expect(rendered.findByText('Sow the beans in May.')).resolves.toBeVisible();
+
+    expect(rendered.getByText(row.expected)).toBeVisible();
+  },
+);
+
+test('it shows the next notes below the first ones on "Load more"', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  const note = {
+    shortID: 'nte1',
+    version: 1,
+    editedAtMs: 1_800_000_000_000,
+    isPrivate: false,
+    isRetired: false,
+    linkedFromCount: 0,
+    tags: [],
+    isChecklist: false,
+  };
+
+  stub.updateValueByInput('notebook.list', (input) =>
+    pickField(input, 'after') === 'page-2'
+      ? { notes: [{ ...note, noteID: 'note-2', title: 'Shed plan' }], next: null }
+      : { notes: [{ ...note, noteID: 'note-1', title: 'Garden plan' }], next: 'page-2' },
+  );
+
+  const rendered = renderWithRouter(<NotebookPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const more = await rendered.findByRole('button', { name: 'Load more' });
+
+  await user.click(more);
+  await rendered.findByRole('link', { name: 'Shed plan' });
+
+  const list = within(rendered.getByRole('list', { name: 'Notes' }));
+
+  expect({
+    titles: list.getAllByRole('link').map((link) => link.textContent),
+    more: rendered.queryByRole('button', { name: 'Load more' }),
+  }).toStrictEqual({ titles: ['Garden plan', 'Shed plan'], more: null });
+});
+
+test('it searches for the words and tags you type, without the spaces around them', async () => {
+  const user = userEvent.setup();
+  const searches: NotebookSearch[] = [];
+
+  const rendered = renderWithRouter(
+    <NotebookPage
+      onSearch={(search) => {
+        searches.push(search);
+      }}
+      search={{}}
+    />,
+    { nixie: setupTest().nixie },
+  );
+
+  const words = await rendered.findByRole('textbox', { name: 'Words' });
+
+  await user.type(words, ' beans ');
+  await user.type(rendered.getByRole('textbox', { name: 'Tags' }), ' garden, beds ');
+  await user.click(rendered.getByRole('button', { name: 'Search' }));
+
+  expect(searches).toStrictEqual([{ query: 'beans', tags: 'garden, beds' }]);
+});
+
+test.each<[string, NotebookSearch, string]>([
+  ['no note', {}, 'No notes to show. A note appears here once nixie writes one.'],
+  ['no note that matches', { query: 'beans' }, 'No note matches.'],
+])('it says so when there is %s', async (_case, search, sentence) => {
+  const rendered = renderWithRouter(<NotebookPage onSearch={() => {}} search={search} />, {
+    nixie: buildStubNixie({
+      'notebook.list': { notes: [], next: null },
+      'notebook.find': { notes: [], next: null, searchedBy: 'both', isMeaningPartial: false },
+    }).nixie,
+  });
+
+  const said = await rendered.findByText(sentence);
+
+  expect(said).toBeInTheDocument();
+});
+
+test('it says that the notes did not load, and loads them on a press', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({});
+
+  const rendered = renderWithRouter(<NotebookPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const alert = await rendered.findByRole('alert');
+
+  const said = { alert: alert.textContent, empty: rendered.queryByText(/^No note/u) };
+
+  stub.updateValue('notebook.list', { notes: [], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Load them again' }));
+  await rendered.findByText(/^No notes to show/u);
+
+  expect({ ...said, after: rendered.queryByRole('alert') }).toStrictEqual({
+    alert: expect.toStartWith('The notes did not load.'),
+    empty: null,
+    after: null,
+  });
+});
+
+test('it keeps the words, the tags and the other switch when you turn on a switch', async () => {
+  const user = userEvent.setup();
+  const searches: NotebookSearch[] = [];
+
+  const rendered = renderWithRouter(
+    <NotebookPage
+      onSearch={(search) => {
+        searches.push(search);
+      }}
+      search={{ retired: true }}
+    />,
+    { nixie: setupTest().nixie },
+  );
+
+  const words = await rendered.findByRole('textbox', { name: 'Words' });
+
+  await user.type(words, 'beans');
+  await user.type(rendered.getByRole('textbox', { name: 'Tags' }), 'garden');
+  await user.click(rendered.getByRole('checkbox', { name: 'Show private' }));
+
+  expect(searches).toStrictEqual([
+    { query: 'beans', tags: 'garden', retired: true, private: true },
+  ]);
+});
+
+test('it refuses a search of more than 10 tags without sending it', async () => {
+  const user = userEvent.setup();
+  const searches: NotebookSearch[] = [];
+
+  const rendered = renderWithRouter(
+    <NotebookPage
+      onSearch={(search) => {
+        searches.push(search);
+      }}
+      search={{}}
+    />,
+    { nixie: setupTest().nixie },
+  );
+
+  const tags = await rendered.findByRole('textbox', { name: 'Tags' });
+
+  await user.type(tags, 'a, b, c, d, e, f, g, h, i, j, k{Enter}');
+
+  expect(rendered.getByRole('alert')).toHaveTextContent('Search by at most 10 tags.');
+  expect(searches).toStrictEqual([]);
+});

@@ -1,0 +1,195 @@
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+import { buildOperationKey } from '../act/build-operation-query.ts';
+import { createReadDropper } from '../act/create-read-dropper.ts';
+import { readAgain } from '../act/read-again.ts';
+import { useBrowserLock } from '../lock/use-browser-lock.ts';
+import { buildFileMarksKey } from '../modules/build-file-marks-key.ts';
+import { buildOfferStandingKey } from '../modules/build-offer-standing-key.ts';
+import { collectWatchedCardOffers } from '../modules/collect-watched-card-offers.ts';
+import { collectWatchedFileMarkers } from '../modules/collect-watched-file-markers.ts';
+import { collectWatchedOperations } from '../modules/collect-watched-operations.ts';
+import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-types.ts';
+import type { LiveWatch } from '../modules/types.ts';
+import { useWebModules } from '../modules/use-web-modules.ts';
+import { buildSubjectNameKey } from '../subjects/build-subject-name-key.ts';
+import type { OperationName, WireEvent } from '../types.ts';
+import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { CatchUpContext } from './catch-up-context.ts';
+import { ERASED_EVENT_KIND } from './constants.ts';
+import { createLiveFeed } from './create-live-feed.ts';
+import { createReadBatcher } from './create-read-batcher.ts';
+import { LiveFeedContext } from './live-feed-context.ts';
+import { subscribeToBrowserWake } from './subscribe-to-browser-wake.ts';
+import { useCatchUp } from './use-catch-up.ts';
+
+export interface LiveProviderProps {
+  readonly children: ReactNode;
+  readonly onRefused: () => void;
+
+  // runs when nixie answers that this browser is locked
+  readonly onLocked?: () => void;
+}
+
+// The system views' own reads. A held approval that nixie drops asks its question again, and every
+// action writes an event, so activity changes with any. A pause holds sends and its end lets them go,
+// which their results say.
+const systemWatches: readonly LiveWatch[] = [
+  { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
+  { eventKindPrefix: 'kernel.held-answer-dropped', operations: ['kernel.questions'] },
+  { eventKindPrefix: 'kernel.held', operations: ['kernel.status', 'kernel.result'] },
+  { eventKindPrefix: 'kernel.released', operations: ['kernel.status', 'kernel.result'] },
+  { eventKindPrefix: 'kernel.worker-failing', operations: ['kernel.status'] },
+  { eventKindPrefix: 'kernel.worker-recovered', operations: ['kernel.status'] },
+  { eventKindPrefix: 'kernel.reach-ruled', operations: ['kernel.status'] },
+  { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
+  { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
+  { eventKindPrefix: 'kernel.send-', operations: ['kernel.result'] },
+  { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result', 'kernel.questions'] },
+  { eventKindPrefix: '', operations: ['kernel.activity'] },
+];
+
+// Activity changes on every event and reads up to 200 records a page, so a busy turn reads it at
+// most once a second.
+const batchedOperations: ReadonlySet<OperationName> = new Set(['kernel.activity']);
+
+const batchDelayMs = 1000;
+
+// The reads that show words a forget may have just erased. Each drops them as the erase arrives, so
+// none stays on the page until the new read, which comes after the last erase of the forget.
+const erasableOperations: ReadonlySet<OperationName> = new Set(['kernel.result']);
+
+// Holds the tab's one live stream above every page, so a route change keeps it open.
+export function LiveProvider(props: LiveProviderProps): ReactNode {
+  const nixie = useNixieClient();
+  const queryClient = useQueryClient();
+  const modules = useWebModules();
+  const lock = useBrowserLock();
+
+  const [batcher] = useState(() =>
+    createReadBatcher({
+      startTimer: nixie.startTimer,
+      delayMs: batchDelayMs,
+      read: (operation) => readWhenIdle(queryClient, buildOperationKey(operation)),
+    }),
+  );
+
+  const [dropper] = useState(() => createReadDropper(queryClient));
+
+  const [feed] = useState(() => {
+    const watches = [...systemWatches, ...modules.flatMap((module) => module.watches ?? [])];
+
+    // Answers whether the page now shows what nixie holds.
+    const readOperation = (operation: OperationName, event: WireEvent | null): Promise<boolean> => {
+      if (event !== null && batchedOperations.has(operation)) {
+        batcher.schedule(operation);
+
+        return Promise.resolve(true);
+      }
+
+      return readAgain(queryClient, buildOperationKey(operation));
+    };
+
+    // Drops the old reads of the operation, and of the names that come from it.
+    const dropOld = (operation: OperationName): void => {
+      dropper.dropOldReads(buildOperationKey(operation));
+
+      for (const type of collectWatchedSubjectTypes(modules, operation)) {
+        dropper.dropOldReads(buildSubjectNameKey(type));
+      }
+
+      for (const name of collectWatchedFileMarkers(modules, operation)) {
+        dropper.dropOldReads(buildFileMarksKey(name));
+      }
+
+      for (const name of collectWatchedCardOffers(modules, operation)) {
+        dropper.dropOldReads(buildOfferStandingKey(name));
+      }
+    };
+
+    return createLiveFeed({
+      follow: (input, signal) => nixie.client.follow(input, { signal }),
+      show: (page, signal) => nixie.client.show(page, { signal }),
+      lock,
+      startTimer: nixie.startTimer,
+      page: nixie.page,
+      onRefused: props.onRefused,
+      onLocked: props.onLocked ?? (() => {}),
+      subscribeToWake: subscribeToBrowserWake,
+      readers: collectWatchedOperations(watches, null).map((operation) => ({
+        operation,
+        shouldRead: (event) =>
+          collectWatchedOperations(watches, event.eventKind).includes(operation),
+        dropErased: () => {
+          dropOld(operation);
+
+          if (erasableOperations.has(operation)) {
+            dropWords(queryClient, buildOperationKey(operation));
+          }
+        },
+        read: async (event) => {
+          // The page may have missed an erase.
+          if (event === null) {
+            dropOld(operation);
+          }
+
+          const isCurrent = await readOperation(operation, event);
+
+          // A subject's name reads its module's shared reads, so it reads again only after them. A
+          // first read of it in flight may hold the name from before the change, so it starts over.
+          const names = collectWatchedSubjectTypes(modules, operation).map((type) =>
+            readAgain(queryClient, buildSubjectNameKey(type)),
+          );
+
+          // So does a module's mark on a file.
+          for (const name of collectWatchedFileMarkers(modules, operation)) {
+            void queryClient.invalidateQueries({ queryKey: buildFileMarksKey(name) });
+          }
+
+          // So does how an offer on a card stands. A first read of it in flight may hold the list from
+          // before the change, so it starts over.
+          for (const name of collectWatchedCardOffers(modules, operation)) {
+            void readAgain(queryClient, buildOfferStandingKey(name));
+          }
+
+          await Promise.all(names);
+
+          return isCurrent;
+        },
+      })),
+    });
+  });
+
+  const catchUp = useCatchUp(feed);
+
+  useEffect(() => dropper.start(), [dropper]);
+  useEffect(() => feed.retain(), [feed]);
+  useEffect(() => batcher.stop, [batcher]);
+
+  return (
+    <LiveFeedContext value={feed}>
+      <CatchUpContext value={catchUp}>{props.children}</CatchUpContext>
+    </LiveFeedContext>
+  );
+}
+
+// A batched read waits for a read in flight to end, so it never cancels one; the batch then tries
+// again, and the next read holds the change.
+function readWhenIdle(queryClient: QueryClient, queryKey: QueryKey): boolean {
+  if (queryClient.isFetching({ queryKey }) > 0) {
+    return false;
+  }
+
+  void queryClient.invalidateQueries({ queryKey });
+
+  return true;
+}
+
+// Empties each read under the key, and cancels one in flight, without reading again.
+function dropWords(queryClient: QueryClient, queryKey: QueryKey): void {
+  for (const query of queryClient.getQueryCache().findAll({ queryKey })) {
+    query.reset();
+  }
+}

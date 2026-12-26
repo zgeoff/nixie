@@ -1,26 +1,31 @@
-import type { ScriptedModelRequest } from '@heynixie/testing';
-import { readOwnerEventID } from './read-owner-event-id';
+import { getUserMessageID } from './get-user-message-id.ts';
+import type { ScriptedBody, ScriptedReply } from './types.ts';
 
-type ScriptedBody = NonNullable<ScriptedModelRequest['body']>;
-
-// The model reads the conversation's log, then saves the text and cites the message of the user
-// that the read returned. A reply that carries `when` limits both steps to the turns it names.
-export function buildMemoryReplies(text: string, when?: (body: ScriptedBody) => boolean) {
+// The model reads the user's newest message from the conversation's log, then saves the text and
+// cites that message. A reply that carries `when` limits both steps to the turns it names.
+export function buildMemoryReplies(
+  text: string,
+  when?: (body: ScriptedBody) => boolean,
+): ScriptedReply[] {
   const filter = when === undefined ? {} : { when };
 
   return [
     {
-      toolUse: { name: 'mcp__nixie__log_read', input: { thread: 'conversation' } },
+      toolUse: {
+        name: 'log_read',
+        input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
+      },
       ...filter,
     },
     {
       toolUse: {
-        name: 'mcp__nixie__memory_remember',
+        name: 'memory_remember',
         input: (body: ScriptedBody) => ({
           text,
+          subject: 'owner',
           gist: 'a scripted note',
           topic: 'verify',
-          eventIDs: [readOwnerEventID(body)],
+          sourceIDs: [getUserMessageID(body)],
         }),
       },
       ...filter,

@@ -1,54 +1,49 @@
 # pause
 
-The user can pause nixie from the host with `nixie pause`, or from the page. While nixie is paused,
-no task takes a new step. Each open tab of the web client hears of the pause over its live stream,
-and shows a banner with no reload.
+The user can pause nixie from any page. While nixie is paused, no task takes a new step, and every
+page shows a banner.
 
 ## Sub-features
 
-- banner: every page shows the region "nixie is paused", with who paused it and since when, that no
-  task takes a new step, and a "Resume nixie" button.
-- live: the banner comes and goes in an open tab when the host pauses or resumes nixie, with no
-  reload.
-- resume: "Resume nixie" on the banner, or `nixie resume` on the host, ends the pause.
-- pause-from-page: the tasks page has a "Pause nixie" button.
+- pause: while nixie is not paused, every page has a "Pause nixie" button.
+- banner: while nixie is paused, every page shows the region "nixie is paused", with who paused it
+  and since when, that no task takes a new step, and a "Resume nixie" button.
+- resume: "Resume nixie" on the banner ends the pause, and the work that waited goes on.
+- live: a pause from another device or from the host shows on every open page with no reload.
 
 ## How a user reaches it
 
-- On the host, run `nixie pause` or `nixie resume`.
-- On the tasks page, press "Pause nixie". On any page, press "Resume nixie" on the banner.
+- On any page, press "Pause nixie", then "Resume nixie" on the banner.
 
 ## How to drive it
 
-Open a page, then pause nixie from the host, which is a second client of the same nixie. Read the
-banner, the stored pause, and how many live streams the browser opened:
+Pause nixie, and read the banner and the stored pause:
 
 ```wringer
 bun verify browser goto /
-bun verify action pause-from-host --state paused
+bun verify browser click --role button --name 'Pause nixie'
 bun verify browser snapshot --until-text 'region "nixie is paused"'
-bun verify db query "select cause from nixie_pause"
-bun verify live opens
+bun verify db query "select reason, since_ms from kernel_holds where subject_id = 'everything'"
 ```
 
-Resume from the host, or press "Resume nixie" on the page, and read that the banner goes and the
-pause row is gone:
+To see a task wait, queue a reply that creates a task before you pause, as the
+[triggers map](feature-triggers.md) says, move the clock past its time while nixie is paused, and
+read the task with `bun verify task`. Resume nixie, and read that the banner goes, the pause row is
+gone and the task runs:
 
 ```wringer
-bun verify action pause-from-host --state running
+bun verify browser click --role button --name 'Resume nixie'
 bun verify browser snapshot --until-no-text 'region "nixie is paused"'
-bun verify db query "select cause from nixie_pause"
+bun verify db query "select reason, since_ms from kernel_holds where subject_id = 'everything'"
 ```
 
-To show that the pause reached the tab over its open stream, read `live opens` before and after the
-pause: the same number means the tab got no new stream.
+To pause nixie from its host while a page is open, take `data.endpoints` from `bun verify status`,
+and run `NIXIE_DATA_PATH=<db> bun <cli> pause` with its `db` and `cli`. Run `resume` and the `task-`
+commands the same way.
 
 ## Gotchas
 
-- A tab that comes to the front, a reload and a `goto` each open a new live stream, so the count
-  moves. Keep one tab in front, and don't reload between the two reads.
-- The first pause can land while the stream is still opening. Read `live opens` after the first
-  banner.
-- Resume nixie before you hand the run to another feature: a paused nixie takes no turn.
-- `live opens` reads the test build, so it runs on `local` only. On `preview`, judge the banner
-  alone.
+- A message you send while nixie is paused waits unread, until you resume nixie or press "Resume" on
+  the conversation. Its turn then takes the next plain reply in the queue. Send none while a reply
+  waits for the task's report.
+- Resume nixie before you check another feature: a paused nixie takes no task step.

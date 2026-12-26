@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/spending",
+  "version": "0.0.0",
+  "private": true,
+  "description": "what each model and each tool that costs money for every use has cost",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/test-distribution": "workspace:*"
+  }
+}

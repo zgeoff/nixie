@@ -1,0 +1,61 @@
+import type { ContractInputs, ContractOutputs } from '@heynixie/contract';
+
+export type AskedTap = Extract<ContractOutputs['session']['askTap'], { kind: 'asked' }>;
+
+export type TapOptions = AskedTap['options'];
+
+export type PasskeyOptions = Extract<
+  ContractOutputs['session']['beginPasskey'],
+  { kind: 'begun' }
+>['options'];
+
+export type PasskeyResponse = ContractInputs['session']['finishPasskey']['response'];
+
+export interface AnsweredPrompt {
+  readonly kind: 'answered';
+  readonly response: PasskeyResponse;
+  readonly credentialID: string;
+
+  // What the passkey derived from the salt in the options, or null when it derived nothing. It stays in
+  // this browser.
+  readonly derived: Uint8Array<ArrayBuffer> | null;
+}
+
+// How the browser's passkey sheet ended. needs-press: the browser opens the sheet only in answer to a
+// press, and the last one is too long ago.
+export type PromptEnd =
+  | AnsweredPrompt
+  | { readonly kind: 'needs-press' }
+  | { readonly kind: 'cancelled' }
+  | { readonly kind: 'failed' };
+
+// The browser's own passkey sheets.
+export interface PasskeyPrompts {
+  readonly tap: (options: TapOptions) => Promise<PromptEnd>;
+  readonly makePasskey: (options: PasskeyOptions) => Promise<PromptEnd>;
+}
+
+// Why a passkey can't open what a press needs, in a sentence for you.
+export interface TapClosed {
+  readonly kind: 'lock-closed';
+  readonly sentence: string;
+}
+
+// The key to send beside a tap, for the one act that the tap allows.
+type TapKey = NonNullable<NonNullable<ContractInputs['operations']['act']['tap']>['key']>;
+
+// What a module adds to the tap of a press that needs something it keeps locked.
+export interface TapOpener {
+  // The options to open the sheet with, which may offer fewer passkeys than nixie would take.
+  readonly pickOptions: (
+    asked: AskedTap,
+  ) => { readonly kind: 'offered'; readonly options: TapOptions } | TapClosed;
+
+  // none: the press needs nothing locked.
+  readonly openKey: (
+    asked: AskedTap,
+    answered: AnsweredPrompt,
+  ) => Promise<
+    { readonly kind: 'opened'; readonly key: TapKey } | { readonly kind: 'none' } | TapClosed
+  >;
+}

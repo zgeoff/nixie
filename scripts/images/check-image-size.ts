@@ -1,7 +1,5 @@
 import { $ } from 'bun';
-import { getStepEnv } from '../lib/get-step-env.ts';
-import { parseStepCommand } from '../lib/parse-step-command.ts';
-import { imageNames, isImageName } from './image-names.ts';
+import { isImageName } from './image-names.ts';
 import { pickImageSizeVerdict } from './pick-image-size-verdict.ts';
 import { sumManifestBytes } from './sum-manifest-bytes.ts';
 
@@ -9,31 +7,16 @@ import { sumManifestBytes } from './sum-manifest-bytes.ts';
 // reference through IMAGE. The size is the compressed bytes that the registry holds for the image:
 // its manifest's config and layers. Docker's own size field differs between its image stores.
 async function runCLI(): Promise<void> {
-  const command = parseStepCommand(
-    'check-image-size.ts',
-    [{ choices: imageNames }],
-    process.argv.slice(2),
-  );
+  const image = process.argv.at(2);
+  const reference = process.env['IMAGE'];
 
-  if (!command.isValid) {
-    console.error(command.usage);
+  if (image === undefined || !isImageName(image) || reference === undefined) {
+    console.error('usage: IMAGE=<reference> check-image-size.ts <image>');
 
     process.exitCode = 2;
 
     return;
   }
-
-  const [image] = command.values;
-
-  if (image === undefined || !isImageName(image)) {
-    console.error('usage: check-image-size.ts <image>');
-
-    process.exitCode = 2;
-
-    return;
-  }
-
-  const reference = getStepEnv(process.env, 'IMAGE');
 
   const printed = await $`docker buildx imagetools inspect --raw ${reference}`.text();
 

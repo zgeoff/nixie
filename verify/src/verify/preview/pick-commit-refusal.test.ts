@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { pickCommitRefusal } from './pick-commit-refusal';
+import { pickCommitRefusal } from './pick-commit-refusal.ts';
 
 test('it accepts a preview that serves the commit the tree is at', () => {
   const commit = '4f1c2a9b7e3d5f6a8b9c0d1e2f3a4b5c6d7e8f90';

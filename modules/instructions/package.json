@@ -1,0 +1,19 @@
+{
+  "name": "@heynixie/instructions",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the user's persona and prompt overrides, and the prompts built from them",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/text-edit": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}

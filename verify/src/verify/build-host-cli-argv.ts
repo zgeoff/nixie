@@ -1,22 +1,15 @@
 import type { Endpoints } from '@wringer/core';
-import { match } from 'ts-pattern';
 
-// On `preview`, the command runs inside the running nixie container, so it goes through the image's
-// own entry script.
-export function buildHostCLIArgv(
-  target: string,
-  endpoints: Endpoints,
-  args: readonly string[],
-): readonly string[] {
-  return match(target)
-    .with('preview', () => ['/app/preview/run-preview.sh', ...args])
-    .otherwise(() => [
-      process.execPath,
-      getEndpoint(endpoints, 'cli'),
-      ...args,
-      '--config',
-      getEndpoint(endpoints, 'config'),
-    ]);
+// The command reaches the running nixie through the socket beside its store, so it needs only the
+// store's path.
+export function buildHostCLIArgv(endpoints: Endpoints, args: readonly string[]): readonly string[] {
+  return [
+    'env',
+    `NIXIE_DATA_PATH=${getEndpoint(endpoints, 'db')}`,
+    process.execPath,
+    getEndpoint(endpoints, 'cli'),
+    ...args,
+  ];
 }
 
 function getEndpoint(endpoints: Endpoints, name: string): string {
