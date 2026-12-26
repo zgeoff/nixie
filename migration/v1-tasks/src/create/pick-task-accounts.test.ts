@@ -57,9 +57,7 @@ test.each([
     ],
     expected: {
       accounts: ['conn-work', 'conn-home'],
-      lostHolds: [
-        'the accounts of each tool (gmail.read: k7; gmail.search: k7, m2; gmail.send: none), because all the tools of a task share its accounts',
-      ],
+      lostHolds: [],
     },
   },
   {
@@ -70,9 +68,7 @@ test.each([
     ],
     expected: {
       accounts: ['conn-work', 'conn-home'],
-      lostHolds: [
-        'the accounts of each tool (gmail.read: k7; drive.read: any), because all the tools of a task share its accounts',
-      ],
+      lostHolds: [],
     },
   },
   {
@@ -84,15 +80,18 @@ test.each([
     },
   },
   {
-    title: 'accounts of which one is gone and one is off',
+    title: 'different lists with one account gone and one off',
     pins: [
       {
         tool: 'gmail.read',
         accounts: [
           { shortID: 'k7', accountID: 'conn-work' },
           { shortID: 'p9', accountID: null },
-          { shortID: 'q4', accountID: 'conn-off' },
         ],
+      },
+      {
+        tool: 'gmail.send',
+        accounts: [{ shortID: 'q4', accountID: 'conn-off' }],
       },
     ],
     expected: {

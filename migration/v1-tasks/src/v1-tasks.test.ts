@@ -55,12 +55,23 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
   const carried: { task: CarriedTask | null } = { task: null };
   const readCarriedAfterMs = () => carried.task?.afterMs ?? null;
 
+  const taskTools = [
+    { name: 'notes_list', operation: 'notes.list' },
+    { name: 'gmail_search', operation: 'google.mail-search' },
+    { name: 'gmail_send', operation: 'google.mail-send' },
+  ];
+
   const conversing = createTestConversation({
     ownerID: owner.id,
     assistantID: assistant.id,
     zone: 'Australia/Sydney',
     replies: [{ text: 'Done.' }, { text: 'Done.' }, { text: 'Done.' }, { text: 'Done.' }],
-    operationsFor: () => ['notes.list', 'time.at', 'time.repeats', 'conversation.quiet'],
+    operationsFor: () => [
+      ...taskTools.map((tool) => tool.operation),
+      'time.at',
+      'time.repeats',
+      'conversation.quiet',
+    ],
     readCarriedAfterMs,
   });
 
@@ -92,9 +103,13 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
           { type: 'google.account', id: 'conn-home', name: 'wren@home.example', connectedAtMs: 0 },
         ]),
     },
-    listTools: () => [
-      { name: 'notes_list', operation: 'notes.list', broughtBy: null, canRun: true },
-    ],
+    listTools: () =>
+      taskTools.map((tool) => ({
+        name: tool.name,
+        operation: tool.operation,
+        broughtBy: null,
+        canRun: true,
+      })),
     renderSystem: () => Promise.resolve('Do the work.'),
     time: TIME_OPERATIONS,
     readCarriedTaskID: () => carried.task?.taskID ?? null,
@@ -173,7 +188,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
   const carriedTasks: (CarriedTask | null)[] = [];
 
   const importer = v1Tasks({
-    taskTools: [{ name: 'notes_list', operation: 'notes.list' }],
+    taskTools,
     ownerZone: 'Australia/Sydney',
     toolRenames: {},
     onTasks: (taskIDs) => {
@@ -1401,6 +1416,66 @@ test('it leaves out the persona and memory a v1 task ran without, and lists the 
       {
         what: 'v1 task schedule digest',
         detail: expect.toEndWith(`no run fell due since${dropped}`),
+      },
+    ],
+  });
+});
+
+test('it imports disjoint Google account lists as one waiting task without a warning', async () => {
+  const form = JSON.stringify({
+    name: 'Digest',
+    brief: 'Sum up the mail.',
+    tools: ['gmail.search', 'gmail.send'],
+    connections: { 'gmail.search': ['k7'], 'gmail.send': ['m2'] },
+  });
+
+  const source = buildMockV1TaskSource({
+    connections: [
+      { short_id: 'k7', connection_id: 'conn-work' },
+      { short_id: 'm2', connection_id: 'conn-home' },
+    ],
+    versions: [buildMockV1VersionRow({ form })],
+    triggers: [buildMockV1TaskTriggerRow({ after: Date.parse('2026-03-01T12:00:00Z') })],
+  });
+
+  const ctx = await setupTest(source, { kind: 'done', value: {} });
+  const report = await ctx.convertOnHost();
+  const listed = await ctx.readTasks();
+  const tasks = await Promise.all(listed.map((task) => ctx.readTask(task.taskID)));
+
+  expect({
+    report,
+    tasks: tasks.map((task) => ({
+      state: task.state,
+      actions: task.actions,
+      accounts: task.accounts.toSorted(),
+    })),
+  }).toStrictEqual({
+    report: {
+      applied: [
+        {
+          what: 'v1 task schedule digest',
+          detail:
+            'created as a task, counting from 2026-03-01T12:00Z, when v1 last handled it; no run fell due since',
+        },
+      ],
+      pending: [],
+      unrepresentable: [],
+      accounted: {
+        trigger_definitions: {
+          kind: 'rows',
+          imported: 1,
+          skipped: 0,
+          pending: 0,
+          unrepresentable: 0,
+        },
+      },
+    },
+    tasks: [
+      {
+        state: 'waiting',
+        actions: ['google.mail-search', 'google.mail-send'],
+        accounts: ['wren@home.example', 'wren@work.example'],
       },
     ],
   });

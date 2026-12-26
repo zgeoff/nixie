@@ -208,15 +208,15 @@ What the importers do where v2 holds something in another way than v1:
 - The conversation importer saves each picture and recording as a file, opened to the conversation,
   and names it on its message. An attachment that v1 recorded no known type for stays in the
   history, and the report lists it.
-- Bring Google and the other accounts over before the tasks. In a task's `accounts`, list every
-  account that its tools were held to.
+- Bring Google and the other accounts over before the tasks. A task gets one list of Google
+  accounts. It includes each account that any of its tools could use in v1 and that is still on.
+  Different lists alone cause no pause or warning.
 - v2 has no field for how often a task may use a tool, so a v1 task loses each such cap. The report
   names each one.
-- v1 holds each tool to its own accounts, and v2 holds the whole task. Where passing them all would
-  let a tool use an account that it couldn't, or an account is gone, the task arrives paused and the
-  report says why. When such a task has one time alone, the report gives it, because a one-off that
-  is still paused then ends without running. When that time has passed, the report says to create
-  the task again.
+- If an account named in the task didn't come over or is off, the task arrives paused and the report
+  says why. When such a task has one time alone, the report gives it, because a one-off that is
+  still paused then ends without running. When that time has passed, the report says to create the
+  task again.
 - When two tasks of v1 share a name, the second one gets a number.
 - Pass every tool that v1's task had as `actions`, and `[]` for one that named none. It then has the
   clock alone, as in v1.
