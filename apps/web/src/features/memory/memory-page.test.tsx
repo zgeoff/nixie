@@ -246,7 +246,7 @@ test('it says how far a forget of everything got while it goes on', async () => 
   const line = await rendered.findByText(/^1 item forgotten/u);
 
   expect(line.textContent).toBe(
-    '1 item forgotten, 3 left. Keep this page open. The forget stops when you leave it.',
+    '1 item forgotten, at most 3 left. Keep this page open. The forget stops when you leave it.',
   );
 });
 

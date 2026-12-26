@@ -572,10 +572,11 @@ this week, and the topics with their counts. The topics come from `memory.recall
 - When you tick several facts, you can move, retire, restore or forget them. Moving is all or
   nothing. The others send one action for each fact, so a failure undoes none of those before it.
 - "Forget everything" asks once more, says how many facts go, and says that only a backup can bring
-  them back.
-- While a forget of several facts goes on, the page counts those that went and those left, and says
-  to keep it open, because leaving it stops the forget. After a stop, the page says how many are
-  left, and names each one you had ticked.
+  them back. It keeps facts with a time later than the first forget. A fact saved in that same
+  millisecond or after the clock moves back can still go.
+- While a forget runs, the page shows how many went and at most how many remain. It says to keep it
+  open, because leaving it stops the forget. After a stop, the page says how many are left, and
+  names each one you had ticked.
 - **Export** reads every state page by page, with its history, and saves one JSON file from the
   browser. Locking the browser stops it, and a half-read export saves nothing.
 - Under a turn, a notice such as "Remembered 2 things" opens to each fact's text and end time, with

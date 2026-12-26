@@ -354,11 +354,14 @@ test('it waits for a tap until you press again, when the browser opens no sheet 
 });
 
 test('it cancels a tap when the button that would open the sheet leaves the page', async () => {
-  const ctx = setupTest({
-    'reminders.cancel': { kind: 'needs-tap', level: 'recent', hasPasskey: true },
-  });
-
+  const ctx = setupTest();
   const screen = ctx.openScreen();
+
+  ctx.stub.updateResult('reminders.cancel', {
+    kind: 'needs-tap',
+    level: 'recent',
+    hasPasskey: true,
+  });
 
   ctx.passkeys.tap = () => Promise.resolve({ kind: 'needs-press' });
 

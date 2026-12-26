@@ -13,7 +13,7 @@ export function formatForgetStop(progress: ForgetProgress, errors: readonly unkn
         error.result.kind === 'refused' &&
         pickField(error.result.refusal, 'kind') === 'stale-items'),
   )
-    ? `At least ${formatForgetCounts(progress).replace(', ', ', at most ')}`
+    ? `At least ${formatForgetCounts(progress, 'upper')}`
     : formatForgetCounts(progress);
 
   return `The forget did not finish. ${counts}`;
