@@ -1,14 +1,13 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createDeploymentProvider, streamModelAnswer } from '@heynixie/model-provider';
-import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
+import type { buildMessagesStream } from '@heynixie/model-provider/test-utils';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
-import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { CommandIO } from '../run-nixie-command.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildSplitRuntime } from './build-split-runtime.ts';
+import { createJourneyResponder } from './create-journey-responder.ts';
 import { createTestStack } from './create-test-stack.ts';
 import { readGuestProgram } from './read-guest-program.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
@@ -44,8 +43,6 @@ export interface JourneyModel {
 
 // what the key file holds, which only the host broker reads
 const MODEL_KEY = 'journey-model-key';
-const MODEL = 'claude-haiku-5-5';
-const CONTEXT_WINDOW = 200_000;
 
 // Serves a scripted model on a local port until the test ends, and writes its key into folder. Each
 // request runs the release guest as a process of this host, and the next turn answers it. A request
@@ -59,30 +56,9 @@ export async function writeJourneyModel(
 
   await writeFile(keyPath, `${MODEL_KEY}\n`);
 
-  const requests: string[] = [];
-  const left = [...turns];
+  const responder = createJourneyResponder(turns);
   const code = options.code;
   const processes = setupProcessSandboxes();
-
-  const answerRequest = async (request: Request): Promise<Response> => {
-    const body = await request.text();
-
-    const turn = left.shift();
-
-    requests.push(body);
-
-    const run = turn === undefined ? null : await toSettledResult(Promise.resolve(turn(body)));
-
-    if (run?.status === 'rejected') {
-      return Response.json({ type: 'error', error: { type: 'api_error' } }, { status: 503 });
-    }
-
-    const scriptedAnswer = run === null ? null : run.value;
-    const answers = scriptedAnswer === null ? [] : [buildMessagesStream(scriptedAnswer)];
-    const scripted = buildScriptedFetch(answers);
-
-    return scripted.send(request.url, { method: request.method, body });
-  };
 
   const answerBrokerRequest = (request: Request): Promise<Response> => {
     invariant(
@@ -90,7 +66,7 @@ export async function writeJourneyModel(
       'the broker sent the model a request without the key',
     );
 
-    return answerRequest(request);
+    return responder.answerRequest(request);
   };
 
   const server = Bun.serve({
@@ -107,12 +83,12 @@ export async function writeJourneyModel(
   return {
     env: {
       NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: MODEL,
+      NIXIE_MODEL: responder.model,
       NIXIE_MODEL_BASE_URL: origin,
       NIXIE_LOCAL_ORIGINS: origin,
       NIXIE_MODEL_EFFORT: 'medium',
       NIXIE_MODEL_KEY_PATH: keyPath,
-      NIXIE_MODEL_CONTEXT_WINDOW: String(CONTEXT_WINDOW),
+      NIXIE_MODEL_CONTEXT_WINDOW: String(responder.contextWindow),
       NIXIE_IMPD_URL: 'http://127.0.0.1:9',
       NIXIE_IMPD_TOKEN_PATH: join(folder, 'impd.token'),
       NIXIE_MODEL_IMAGE: TEST_IMAGE,
@@ -133,31 +109,7 @@ export async function writeJourneyModel(
       },
       readGuestScript: readGuestProgram,
     },
-    direct: {
-      providers: [
-        createDeploymentProvider({
-          profile: {
-            api: 'anthropic-messages',
-            model: MODEL,
-            baseURL: origin,
-            credential: { kind: 'api_key' },
-            effort: 'medium',
-            cacheLifetime: 'short',
-          },
-          contextWindow: CONTEXT_WINDOW,
-        }),
-      ],
-      first: { choice: { provider: 'home', model: MODEL, effort: 'medium' } },
-      harness: (profile) => ({
-        stream: (request, signal) =>
-          streamModelAnswer(
-            profile,
-            request,
-            (url, init) => answerRequest(new Request(url, init)),
-            signal,
-          ),
-      }),
-    },
-    requests,
+    direct: responder.buildDirect(origin),
+    requests: responder.requests,
   };
 }

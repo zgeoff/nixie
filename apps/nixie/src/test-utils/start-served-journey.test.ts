@@ -20,6 +20,7 @@ import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { createJourneyResponder } from './create-journey-responder.ts';
 import { createTestStack } from './create-test-stack.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { startMemoryJourney } from './start-memory-journey.ts';
@@ -243,10 +244,10 @@ async function setupTest() {
       });
     },
 
-    startOnDisk: async (model: JourneyModel, deviceName: string) => {
+    startOnDisk: async (model: JourneyModel['direct'], deviceName: string) => {
       const started = await startNixieHost(
         { ...store, homeZone: 'UTC' },
-        { clock, ids: systemIDs, log: () => {}, model: model.direct },
+        { clock, ids: systemIDs, log: () => {}, model },
       );
 
       invariant(started.kind === 'started', 'nixie started');
@@ -1207,7 +1208,7 @@ test('it answers you in the conversation once you resume a restored store, and a
 test('it tells the assistant once that nixie was restored, at your next message, and asks the model nothing before it', async () => {
   const ctx = await setupTest();
 
-  const model = await ctx.writeModel([
+  const model = createJourneyResponder([
     () => ({ blocks: [{ type: 'text', text: 'Sow them in April.' }], stopReason: 'end_turn' }),
     () => ({ blocks: [{ type: 'text', text: 'We spoke of peas.' }], stopReason: 'end_turn' }),
     () => ({ blocks: [{ type: 'text', text: 'You are welcome.' }], stopReason: 'end_turn' }),
@@ -1218,7 +1219,9 @@ test('it tells the assistant once that nixie was restored, at your next message,
       expect(model.requests).toHaveLength(count);
     });
 
-  const first = await ctx.startOnDisk(model, 'Laptop');
+  const direct = model.buildDirect('https://model.example.test');
+
+  const first = await ctx.startOnDisk(direct, 'Laptop');
 
   const before = first.you;
 
@@ -1227,7 +1230,7 @@ test('it tells the assistant once that nixie was restored, at your next message,
   await first.stop();
   await ctx.restoreStore();
 
-  const second = await ctx.startOnDisk(model, 'Tablet');
+  const second = await ctx.startOnDisk(direct, 'Tablet');
 
   const you = second.you;
 
