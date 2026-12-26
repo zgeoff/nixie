@@ -41,6 +41,9 @@ export function usePress<Name extends OperationName>(
 
   const run = async (input: InputOf<Name>): Promise<PressEnd<Name>> => {
     const signal = screen.current.signal;
+
+    const left = new Error('The passkey button left the page.');
+
     const open = ownPresses ?? openPresses.get(nixie) ?? new Map<string, OpenPress>();
     const key = JSON.stringify([name, input]);
     const kept = open.get(key);
@@ -84,10 +87,14 @@ export function usePress<Name extends OperationName>(
         },
         waitForPress: () =>
           new Promise((resolve, reject) => {
-            signal.throwIfAborted();
+            if (signal.aborted) {
+              reject(left);
+
+              return;
+            }
 
             const cancel = (): void => {
-              reject(signal.reason);
+              reject(left);
             };
 
             signal.addEventListener('abort', cancel, { once: true });
@@ -113,7 +120,7 @@ export function usePress<Name extends OperationName>(
 
       return ended;
     } catch (error) {
-      if (signal.aborted && error === signal.reason) {
+      if (error === left) {
         keep();
 
         return { kind: 'tap-cancelled' };
