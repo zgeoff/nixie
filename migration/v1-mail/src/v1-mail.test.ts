@@ -376,7 +376,18 @@ test('it counts what came in, what you forgot and the waits that stay behind', a
     ],
   });
 
-  expect({ counts: manifest.counts, excluded: manifest.excluded }).toStrictEqual({
+  expect({
+    counts: manifest.counts,
+    byHand: manifest.followUps.filter((step) => step.kind === 'by-hand'),
+    excluded: manifest.excluded,
+  }).toStrictEqual({
+    byHand: [
+      {
+        kind: 'by-hand',
+        importer: 'mail',
+        detail: expect.stringContaining('Connect your mailbox'),
+      },
+    ],
     counts: {
       'history.events': 7,
       'history.erased': 1,

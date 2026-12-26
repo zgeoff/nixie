@@ -171,8 +171,13 @@ test('it brings in each text with its IDs, its words and the time it came, and l
   const started = await ctx.startImported();
   const listed = await started.you.act('texts.list', {});
 
-  expect({ counts: outcome.manifest.counts, listed }).toMatchObject({
+  expect({
+    counts: outcome.manifest.counts,
+    byHand: outcome.manifest.followUps.filter((step) => step.kind === 'by-hand'),
+    listed,
+  }).toMatchObject({
     counts: { 'texts.arrived': 2 },
+    byHand: [{ importer: 'texts', detail: expect.stringContaining('Connect your number') }],
     listed: {
       kind: 'done',
       value: {
