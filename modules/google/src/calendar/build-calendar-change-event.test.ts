@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { pick } from '@zgeoff/std';
+import { z } from 'zod';
 import { startCalendarHost } from '../test-utils/calendar/start-calendar-host.ts';
 
 async function setupTest() {
@@ -187,6 +188,21 @@ test('it gives your rules and the card a null field as one that is left out', as
         ]),
       },
     },
+  });
+});
+
+test('it says how to write each field on the field itself', async () => {
+  const ctx = await setupTest();
+
+  const operation = ctx.getFeature().feature.operations['google.calendar-change-event'];
+  const schema = z.toJSONSchema(operation.input, { io: 'input' });
+
+  expect(schema.properties).toMatchObject({
+    title: { description: expect.any(String) },
+    start: { description: expect.stringContaining('RFC 3339') },
+    end: { description: expect.stringContaining('the day after its last day') },
+    location: { description: expect.any(String) },
+    description: { description: expect.any(String) },
   });
 });
 

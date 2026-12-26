@@ -15,7 +15,14 @@ import { buildEventsURL } from './build-events-url.ts';
 import { changedOutput } from './changed-output.ts';
 import { checkReached } from './check-reached.ts';
 import { collectReached } from './collect-reached.ts';
-import { CHANGE_EFFECT, EVENT_GONE, INVITE_EFFECT, MOST_MARKS_CHARS } from './constants.ts';
+import {
+  CHANGE_EFFECT,
+  END_WORDS,
+  EVENT_GONE,
+  INVITE_EFFECT,
+  MOST_MARKS_CHARS,
+  START_WORDS,
+} from './constants.ts';
 import type { EventFacts } from './event-facts.ts';
 import { EVENT_FIELD_INPUTS } from './event-field-inputs.ts';
 import { eventIDInput } from './event-id-input.ts';
@@ -44,8 +51,8 @@ const changeInput = z
       .nullable()
       .exactOptional()
       .describe('The new title, such as Dentist. Leave it out to keep the title.'),
-    start: EVENT_FIELD_INPUTS.start.nullable().exactOptional(),
-    end: EVENT_FIELD_INPUTS.end.nullable().exactOptional(),
+    start: EVENT_FIELD_INPUTS.start.nullable().exactOptional().describe(START_WORDS),
+    end: EVENT_FIELD_INPUTS.end.nullable().exactOptional().describe(END_WORDS),
     location: EVENT_FIELD_INPUTS.location
       .nullable()
       .exactOptional()
