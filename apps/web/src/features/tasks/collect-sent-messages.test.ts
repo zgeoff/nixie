@@ -36,7 +36,9 @@ test('it gives each message its task, and the time it came to the task after a c
       atMs: 1000,
       taskID: 'task-9',
       taskName: 'Moss watch',
-      placeAtMs: 9000,
+      sentAtMs: 9000,
+      messageID: 'message-1',
+      queuedText: null,
     },
   ]);
 });
@@ -57,7 +59,9 @@ test("it gives a message that waits for the task's next start no place", () => {
       atMs: 1_800_000_000_000,
       taskID: 'task-9',
       taskName: 'Moss watch',
-      placeAtMs: null,
+      sentAtMs: 1_800_000_000_000,
+      messageID: null,
+      queuedText: null,
     },
   ]);
 });

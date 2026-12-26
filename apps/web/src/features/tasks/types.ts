@@ -41,6 +41,7 @@ export interface SentMessage {
   // the task's name as the message went
   readonly taskName: string;
 
-  // when the message came to the task's thread, or null for one that waits for the next start
-  readonly placeAtMs: number | null;
+  readonly sentAtMs: number;
+  readonly messageID: string | null;
+  readonly queuedText: string | null;
 }

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { SentMessageLine } from './sent-message-line.tsx';
 import { buildMockRun } from './test-utils/build-mock-run.ts';
 import { buildMockTask } from './test-utils/build-mock-task.ts';
@@ -23,6 +24,23 @@ function setupTest() {
     },
   });
 
+  stub.updateValueByInput('threads.read', (input) => ({
+    entries:
+      pickField(input, 'threadID') === 'tasks/task-1/start-1'
+        ? [
+            {
+              messageID: 'direct',
+              atMs: 2000,
+              who: 'others',
+              sentBy: { thread: 'conversation' },
+              text: 'Water now.',
+              isCut: false,
+            },
+          ]
+        : [],
+    next: null,
+  }));
+
   return {
     stub,
     updateTasks: (tasks: readonly Task[]) => {
@@ -36,7 +54,9 @@ function setupTest() {
             atMs: 1500,
             taskID: 'task-1',
             taskName: 'Fern watch',
-            placeAtMs: 2000,
+            sentAtMs: 2000,
+            messageID: 'direct',
+            queuedText: null,
             ...message,
           }}
         />,
@@ -88,6 +108,42 @@ test('it opens the earlier thread of an ongoing task whose stop was undone', asy
   });
 });
 
+test('it opens the original thread for a quiet message before a stop and a later run', async () => {
+  const ctx = setupTest();
+
+  ctx.updateTasks([buildMockTask()]);
+  ctx.stub.updateValue('tasks.read', buildMockWholeTask({ threadID: 'tasks/task-1/again' }));
+
+  ctx.stub.updateValue('tasks.runs', {
+    runs: [buildMockRun({ threadID: 'tasks/task-1/again', openedAtMs: 3000 })],
+    passed: [],
+    cursor: null,
+  });
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      {
+        messageID: 'direct',
+        atMs: 2000,
+        who: 'others',
+        sentBy: { thread: 'conversation' },
+        text: 'Water now.',
+        isCut: false,
+      },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.render();
+
+  await waitFor(() => {
+    expect(rendered.getByRole('link')).toHaveAttribute(
+      'href',
+      '/tasks/task-1?thread=tasks%2Ftask-1#at-2000',
+    );
+  });
+});
+
 test('it looks for no earlier thread of an ongoing task that kept its first', async () => {
   const ctx = setupTest();
 
@@ -106,12 +162,48 @@ test('it looks for no earlier thread of an ongoing task that kept its first', as
   });
 });
 
+test.each([
+  { text: 'Water now.', href: '/tasks/task-1?thread=tasks%2Ftask-1%2Fstart-1#at-3000' },
+  { text: null, href: null },
+])('it follows a queued message after delivery unless forgotten ($text)', async (row) => {
+  const ctx = setupTest();
+
+  ctx.updateTasks([buildMockTask({ isOngoing: false })]);
+
+  ctx.stub.updateValue('tasks.runs', {
+    runs: [buildMockRun({ openedAtMs: 3000, endedAtMs: 4000 })],
+    passed: [],
+    cursor: null,
+  });
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [
+      {
+        messageID: 'delivery',
+        atMs: 3000,
+        who: 'others',
+        sentBy: { thread: 'conversation' },
+        text: row.text,
+        isCut: false,
+      },
+    ],
+    next: null,
+  });
+
+  const rendered = ctx.render({ messageID: null, queuedText: 'Water now.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toContain('threads.read');
+    expect(rendered.queryByRole('link')?.getAttribute('href') ?? null).toBe(row.href);
+  });
+});
+
 test("it opens the page alone for a message that waits for the task's next start", async () => {
   const ctx = setupTest();
 
   ctx.updateTasks([buildMockTask({ isOngoing: false })]);
 
-  const rendered = ctx.render({ placeAtMs: null });
+  const rendered = ctx.render({ messageID: null, queuedText: 'Water now.' });
 
   const link = await rendered.findByRole('link', { name: /^Sent a message/u });
 

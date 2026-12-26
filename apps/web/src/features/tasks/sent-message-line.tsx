@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatTaskSubject } from './format-task-subject.ts';
@@ -21,14 +21,13 @@ const quiet = css({ color: 'textMuted', fontSize: 'sm' });
 export function SentMessageLine(props: SentMessageLineProps): ReactNode {
   const nixie = useNixieClient();
   const message = props.message;
-  const placeAtMs = message.placeAtMs;
   const listed = useQuery(buildOperationQuery(nixie, 'tasks.list', { include: 'all' }));
   const task = listed.data?.tasks.find((one) => one.taskID === message.taskID);
   const name = listed.data === undefined ? message.taskName : (task?.name ?? null);
 
   const whole = useQuery({
     ...buildOperationQuery(nixie, 'tasks.read', { taskID: message.taskID }),
-    enabled: placeAtMs !== null && task?.isOngoing === true,
+    enabled: task?.isOngoing === true,
   });
 
   // The page opens at the newest thread. Each start of a one-off has a thread of its own. An ongoing
@@ -38,15 +37,30 @@ export function SentMessageLine(props: SentMessageLineProps): ReactNode {
 
   // A run that opens or ends reads again which thread the message went to.
   const thread = useQuery({
-    queryKey: ['sent-message-thread', message.taskID, placeAtMs, task?.run?.runID ?? null, latest],
+    queryKey: [
+      ...buildOperationKey('threads.read'),
+      'sent-message-thread',
+      message.actionID,
+      task?.run?.runID ?? null,
+      latest,
+    ],
     queryFn: () =>
-      placeAtMs === null ? Promise.resolve(null) : readPastThread(nixie, message.taskID, placeAtMs),
-    enabled: placeAtMs !== null && (task?.isOngoing === false || isReopened),
+      task === undefined ? Promise.resolve(null) : readPastThread(nixie, message, task),
+    enabled: task?.isOngoing === false || isReopened,
+    gcTime: 0,
     refetchOnWindowFocus: false,
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-  const threadID = thread.data ?? null;
+  if (
+    thread.data === 'forgotten' ||
+    (message.messageID === null && task?.isOngoing !== true && thread.data === undefined)
+  ) {
+    return null;
+  }
+
+  const threadID = thread.data?.threadID ?? null;
+  const placeAtMs = thread.data?.atMs ?? (message.messageID === null ? null : message.sentAtMs);
 
   return name === null ? null : (
     <li className={quiet}>

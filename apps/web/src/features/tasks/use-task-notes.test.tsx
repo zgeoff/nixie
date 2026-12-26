@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
+import { useQueryClient } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { dropActionWords } from '../../system/activity/drop-action-words.ts';
 import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
@@ -53,12 +55,16 @@ function setupTest() {
   ];
 
   const Timeline = (props: TimelineProps): ReactNode => {
+    const queryClient = useQueryClient();
     const [isWhole, setWhole] = useState(false);
     const shown = isWhole ? messages : messages.slice(1);
     const notes = useThreadNotes(props.threadID, shown);
 
     return (
       <>
+        <button type="button" onClick={() => void dropActionWords(queryClient)}>
+          Forget action
+        </button>
         <button
           onClick={() => {
             setWhole(true);
@@ -149,6 +155,21 @@ test.each(['threads.delivered', 'tasks.message-kept'])(
     expect(link).toBeVisible();
   },
 );
+
+test('it drops the sent line when the page clears forgotten action words before a fresh read', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render('conversation');
+
+  await rendered.findByRole('link', { name: /Seed prices/u });
+
+  ctx.stub.hold('kernel.activity');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Forget action' }));
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('link')).toBeNull();
+  });
+});
 
 test('it takes a line away once its message or its task is forgotten', async () => {
   const ctx = setupTest();

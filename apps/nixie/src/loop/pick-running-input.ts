@@ -12,7 +12,7 @@ export function pickRunningInput(
 ): string | null {
   const secretFields = features.flatMap((feature) =>
     Object.entries(feature.operations)
-      .filter(([name]) => pickToolName(name, feature.operations) === toolName)
+      .filter(([name]) => name === toolName || pickToolName(name, feature.operations) === toolName)
       .flatMap(([, operation]) => operation.secret?.input ?? []),
   );
 

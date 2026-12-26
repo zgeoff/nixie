@@ -15,10 +15,14 @@ test('it finds the thread of the first run that ended since, on the last page', 
       : { runs: [newer], passed: [], cursor: '9' },
   );
 
-  const threadID = await readPastThread(stub.nixie, 'task-1', 150);
+  const place = await readPastThread(
+    stub.nixie,
+    { taskID: 'task-1', sentAtMs: 150, messageID: 'msg', queuedText: null },
+    { run: null, isOngoing: false },
+  );
 
-  expect({ threadID, inputs: stub.calls.map((call) => call.input) }).toStrictEqual({
-    threadID: 'tasks/task-1/start-2',
+  expect({ place, inputs: stub.calls.map((call) => call.input) }).toStrictEqual({
+    place: { threadID: 'tasks/task-1/start-2', atMs: 150 },
     inputs: [
       { taskID: 'task-1', since: 150 },
       { taskID: 'task-1', since: 150, cursor: '9' },
@@ -29,7 +33,11 @@ test('it finds the thread of the first run that ended since, on the last page', 
 test('it finds no thread when no run has ended since', async () => {
   const stub = buildStubNixie({ 'tasks.runs': { runs: [], passed: [], cursor: null } });
 
-  const threadID = await readPastThread(stub.nixie, 'task-1', 150);
+  const place = await readPastThread(
+    stub.nixie,
+    { taskID: 'task-1', sentAtMs: 150, messageID: 'msg', queuedText: null },
+    { run: null, isOngoing: false },
+  );
 
-  expect(threadID).toBeNull();
+  expect(place).toBeNull();
 });

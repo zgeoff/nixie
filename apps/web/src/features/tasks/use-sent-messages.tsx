@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { readAgain } from '../../system/act/read-again.ts';
 import { HELD_ACTIONS_KEY } from '../../system/activity/constants.ts';
 import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
@@ -26,22 +26,16 @@ export function useSentMessages(threadID: string, sinceMs: number | null): Timel
   // How many erases this page heard of. The lines show only what was read after the last of them, so a
   // forgotten name goes at once, also while the page holds an older read in place of one on its way.
   const [erasures, setErasures] = useState(0);
-  const latestErasures = useRef(erasures);
   const isShown = threadID === CONVERSATION_THREAD_ID && sinceMs !== null;
 
   const read = useQuery({
-    queryKey: [...sentKey, sinceMs],
-    queryFn: async (context) => {
-      const erasuresBefore = latestErasures.current;
-
-      const records = await readSentActions(nixie, sinceMs ?? 0, context.signal);
-
-      return { erasures: erasuresBefore, records };
-    },
+    queryKey: [...sentKey, sinceMs, erasures],
+    queryFn: (context) => readSentActions(nixie, sinceMs ?? 0, context.signal),
     enabled: isShown,
 
     // The lines stay while the page reads for the earlier messages that it just loaded.
-    placeholderData: (previous) => previous,
+    placeholderData: (previous, query) =>
+      query?.queryKey.at(-1) === erasures ? previous : undefined,
     refetchOnWindowFocus: false,
     staleTime: Number.POSITIVE_INFINITY,
 
@@ -57,9 +51,7 @@ export function useSentMessages(threadID: string, sinceMs: number | null): Timel
             shouldRead: (event) =>
               sentEventKinds.has(event.eventKind) || event.eventKind === ERASED_EVENT_KIND,
             dropErased: () => {
-              latestErasures.current += 1;
-
-              setErasures(latestErasures.current);
+              setErasures((count) => count + 1);
             },
             read: () => readAgain(queryClient, sentKey),
           })
@@ -67,8 +59,7 @@ export function useSentMessages(threadID: string, sinceMs: number | null): Timel
     [feed, isShown, queryClient],
   );
 
-  const messages =
-    isShown && read.data?.erasures === erasures ? collectSentMessages(read.data.records) : [];
+  const messages = isShown ? collectSentMessages(read.data ?? []) : [];
 
   return {
     notes: messages.map((message) => ({ key: message.actionID, atMs: message.atMs })),

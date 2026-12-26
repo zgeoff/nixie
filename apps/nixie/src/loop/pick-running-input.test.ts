@@ -42,6 +42,12 @@ function setupTest() {
 
 test.each([
   [
+    'leaves out a secret when the model used the operation name',
+    'shed.set-lock',
+    '{"door":"north","code":"4412"}',
+    '{"door":"north"}',
+  ],
+  [
     'leaves out a field that the operation keeps secret',
     'shed_set_lock',
     '{"door":"north","code":"4412"}',

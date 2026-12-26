@@ -30,7 +30,17 @@ export async function readThreadToolUses(
       all.filter((call) => call.ended?.actionID === asked.actionID).slice(0, limit),
     )
     .with({ turn: 'open' }, () => {
-      const ofTurn = all.filter((call) => call.input.turnID === turn?.turnID);
+      // One reply can queue several calls. Only the one that started is running.
+      const running = turn?.records.findLast((record) => record.kind === 'tool-use-started');
+
+      const ofTurn = all.filter(
+        (call) =>
+          call.input.turnID === turn?.turnID &&
+          (call.ended !== null ||
+            (running !== undefined &&
+              running.seq > call.input.seq &&
+              running.toolUseID === call.input.toolUseID)),
+      );
 
       return ofTurn.slice(Math.max(0, ofTurn.length - limit));
     })

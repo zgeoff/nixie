@@ -25,7 +25,7 @@ export function collectSentMessages(records: readonly ActionRecord[]): readonly 
     }
 
     // A message that waits for the task's next start is on no thread yet.
-    const isOnThread = sources.some((source) => source.type === 'threads.message');
+    const messageID = sources.find((source) => source.type === 'threads.message')?.id ?? null;
 
     // The message went in the write that made the last check, which can come long after the call when
     // a card waited for you.
@@ -37,7 +37,12 @@ export function collectSentMessages(records: readonly ActionRecord[]): readonly 
         atMs: record.atMs,
         taskID,
         taskName: field.value,
-        placeAtMs: isOnThread ? sentAtMs : null,
+        sentAtMs,
+        messageID,
+        queuedText:
+          messageID === null
+            ? (record.summary?.fields.find((shown) => shown.label === 'Message')?.value ?? null)
+            : null,
       },
     ];
   });
