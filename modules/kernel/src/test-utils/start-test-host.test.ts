@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
@@ -360,3 +360,44 @@ test('#startTestHost draws each ID from the source it is given, on the host and 
     second: { kind: 'done', actionID: expect.stringMatching(sourceID) },
   });
 });
+
+test.each(['crash', 'restart'] as const)(
+  'it stops a host still starting after %s when the test ends',
+  async (method) => {
+    const gate = Promise.withResolvers<void>();
+    const events: string[] = [];
+
+    onTestFinished(() => {
+      setImmediate(() => {
+        events.push('ready');
+        gate.resolve();
+      });
+    });
+
+    const first = await startTestHost({
+      features: [],
+      services: [{ key: 'gate', start: () => ({}) }],
+    });
+
+    onTestFinished(() => {
+      expect(events).toStrictEqual(['ready', 'stopped']);
+    });
+
+    void first[method](
+      [],
+      [
+        {
+          key: 'gate',
+          start: () => ({
+            ready: gate.promise,
+            stop: () => {
+              events.push('stopped');
+
+              return Promise.resolve([]);
+            },
+          }),
+        },
+      ],
+    );
+  },
+);

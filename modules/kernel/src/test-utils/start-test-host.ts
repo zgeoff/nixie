@@ -3,6 +3,7 @@ import { openLocalKeyRing } from '@heynixie/events';
 import type { Store } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { TestStore } from '@heynixie/storage/test-utils';
+import { toSettledResult } from '@zgeoff/std';
 import { allowAll } from '../authoring/allow-all.ts';
 import type { BroughtReach } from '../authoring/to-brought-reach.ts';
 import type { PayloadRead } from '../core-tier/types.ts';
@@ -205,24 +206,46 @@ export async function startTestHost<
     storeOptions,
   );
 
-  return startOnStore(options, 'create', {
-    store,
-    clock: manualClock(options.startMs ?? 0),
-    ids: options.ids ?? createTestIDs(),
-    notices: [],
-    stops,
-    crashed: new Map(),
-  });
+  return trackStart(stops, () =>
+    startOnStore(options, 'create', {
+      store,
+      clock: manualClock(options.startMs ?? 0),
+      ids: options.ids ?? createTestIDs(),
+      notices: [],
+      stops,
+      crashed: new Map(),
+    }),
+  );
 }
 
 // Bun 1.5 keeps each onTestFinished callback, and all it can reach, until the process ends. So the
 // cleanup empties the list, and is made out here, where it can reach nothing else of its test.
 function makeStopHosts(stops: (() => Promise<void>)[]): () => Promise<void> {
   return async () => {
-    for (const stop of stops.splice(0)) {
-      await stop();
+    const errors: unknown[] = [];
+
+    for (const stop of stops) {
+      const result = await toSettledResult(stop());
+
+      if (result.status === 'rejected') {
+        errors.push(result.reason);
+      }
+    }
+
+    stops.length = 0;
+
+    if (errors.length > 0) {
+      throw new AggregateError(errors, 'test host cleanup failed');
     }
   };
+}
+
+function trackStart<T>(stops: (() => Promise<void>)[], start: () => Promise<T>): Promise<T> {
+  const pending = createStartWait(start);
+
+  stops.push(pending.waitForEnd);
+
+  return pending.started;
 }
 
 interface SharedParts {
@@ -442,19 +465,20 @@ async function startOnStore<
       }),
     readOpenedLog: () => readOpenedLog(opened.context),
     runWorker,
-    restart: async (features, services, onStopped) => {
-      if (handle.ended === 'crashed') {
-        throw new Error('this host has crashed; restart the host that crash() returned');
-      }
+    restart: (features, services, onStopped) =>
+      trackStart(shared.stops, async () => {
+        if (handle.ended === 'crashed') {
+          throw new Error('this host has crashed; restart the host that crash() returned');
+        }
 
-      handle.ended = 'restarted';
+        handle.ended = 'restarted';
 
-      await host.stop({ graceMs: 0 });
+        await host.stop({ graceMs: 0 });
 
-      onStopped?.();
+        onStopped?.();
 
-      return startNext(store, features, services);
-    },
+        return startNext(store, features, services);
+      }),
     crash: (features, services) => {
       if (handle.ended !== null) {
         return Promise.reject(
@@ -470,12 +494,7 @@ async function startOnStore<
         shared.crashed.set(part, refusal);
       }
 
-      const start = createStartWait(() => startNext(nextStore, features, services));
-
-      // A test may end before the next host is up; its stop then joins the list behind this wait.
-      shared.stops.push(start.waitForEnd);
-
-      return start.started;
+      return trackStart(shared.stops, () => startNext(nextStore, features, services));
     },
     writeRestored: async (copy) => {
       await opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy));
