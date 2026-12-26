@@ -76,6 +76,16 @@ test('it follows a new message while you are close to the end', () => {
   expect(ctx.view.scrollTop).toBe(1200);
 });
 
+test('it follows a picture after the conversation shrinks to fit the screen', () => {
+  const ctx = setupTest();
+
+  ctx.resizeView({ viewHeight: 400, listHeight: 400, messageTop: 0 });
+  ctx.scrollTo(0, { viewHeight: 400, listHeight: 700, messageTop: 0 });
+  ctx.resizeList(700);
+
+  expect(ctx.view.scrollTop).toBe(700);
+});
+
 test('it follows pictures that load before the scroll to the end arrives', () => {
   const ctx = setupTest();
 
