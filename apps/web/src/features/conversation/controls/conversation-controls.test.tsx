@@ -62,7 +62,7 @@ function setupTest() {
           .getAllByRole('paragraph')
           .map((line) => line.textContent);
 
-        expect(lines).toStrictEqual(expected);
+        expect(lines).toStrictEqual([...expected]);
       });
     },
 
