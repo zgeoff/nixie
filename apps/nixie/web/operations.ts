@@ -9896,6 +9896,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly entries: readonly {
           readonly entryID: string;
+          readonly shortID: string | null;
           readonly kind: 'card' | 'password';
           readonly groupID: string;
           readonly label: string | null;

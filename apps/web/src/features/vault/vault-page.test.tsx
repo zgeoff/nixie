@@ -54,6 +54,7 @@ function setupTest() {
     },
     buildEntry: (entry: Partial<VaultEntry> = {}): VaultEntry => ({
       entryID: 'entry-1',
+      shortID: 'acc_k3m9',
       kind: 'password',
       groupID: 'group-1',
       label: 'Tide shop',
@@ -112,7 +113,7 @@ test('it still shows the locks when the entries did not load', async () => {
   expect(rendered.getByRole('heading', { name: 'Locked secrets' })).toBeInTheDocument();
 });
 
-test('it shows each entry with its group and its marks, and a forgotten one with its ID alone', async () => {
+test('it shows each entry with its group and its marks, and names a forgotten one by its short ID alone', async () => {
   const ctx = setupTest();
 
   const shown = await ctx.showEntries(
@@ -128,6 +129,7 @@ test('it shows each entry with its group and its marks, and a forgotten one with
     }),
     ctx.buildEntry({
       entryID: 'entry-3',
+      shortID: 'acc_p7w2',
       label: null,
       username: null,
       sites: [],
@@ -146,7 +148,7 @@ test('it shows each entry with its group and its marks, and a forgotten one with
       'Group default · Locked · Pending, no sign-in yet · https://tide.example · marlow',
     ],
     ['Garden card', 'Group market · Card'],
-    ['Forgotten entry entry-3', 'entry-3'],
+    ['Forgotten entry acc_p7w2', 'Forgotten'],
   ]);
 });
 
