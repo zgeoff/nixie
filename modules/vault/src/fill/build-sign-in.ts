@@ -5,12 +5,14 @@ import { readIsLocked } from '../entry/read-is-locked.ts';
 import { vaultRefusal } from '../entry/vault-refusal.ts';
 import { writeEntryReady } from '../entry/write-entry-ready.ts';
 import { readEntry } from '../state/read-entry.ts';
+import { readGroupName } from '../state/read-group-name.ts';
 import type { FillPlan, PageView, VaultKit } from '../types.ts';
 import { buildFillFields } from './build-fill-fields.ts';
 import { buildFillImpact } from './build-fill-impact.ts';
 import { buildFillSend } from './build-fill-send.ts';
 import { buildFillResult, fillResult, listResultSources, pickSignInStatus } from './fill-result.ts';
 import { readFillTarget } from './read-fill-target.ts';
+import { readStayedAdvice } from './read-stayed-advice.ts';
 import { requireTarget } from './require-target.ts';
 import type { FillAttempt } from './run-fill-attempt.ts';
 import { writeFailedPage } from './write-failed-page.ts';
@@ -24,7 +26,7 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
       'You never see the password: the username and the password are typed and the form is submitted in one step.',
       'signed-in means that the page moved on and asks for no password, even when it asks for a code.',
       'next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again.',
-      'stayed means that the site did not take the password, and message says what to do.',
+      'stayed means that the page did not move on, and message says what to do.',
       'The page has to be on one of the sites of the account.',
     ].join(' '),
     input: plan.inputs.signIn,
@@ -32,7 +34,10 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
     effects: ['vault.sign-in', 'vault.open-locked'],
-    pins: { viewID: 'any', submit: 'any' },
+
+    // The entry is among what the action uses, which the offered rule holds by its short ID.
+    pins: { viewID: 'any', submit: 'any', entryID: 'any' },
+    content: [],
     sources: listResultSources,
     check: async (input, tx) => {
       const target = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
@@ -61,7 +66,13 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
 
       return {
         sentence: `Sign in on ${target.view.host}`,
-        fields: buildFillFields(target.view, target.words, input.submit),
+        fields: buildFillFields({
+          view: target.view,
+          words: target.words,
+          groupName: await readGroupName(tx, target.entry.groupID),
+          submit: input.submit,
+        }),
+        approveLabel: 'Sign in',
         basis: `${String(target.entry.version)} ${input.viewID}`,
       };
     },
@@ -93,13 +104,16 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
             await writeEntryReady(tx, plan, entry);
           }
 
-          return done({
-            status: pickSignInStatus(sent),
-            ...buildFillResult(
-              sent,
-              `The page stayed after the submit, so the site did not take the password. Ask ${plan.ownerName} to fix the password in the vault, and do not guess another one.`,
-            ),
-          });
+          const sentPassword = sent.fields.some(
+            (field) => field.isFilled && field.role === 'password',
+          );
+
+          const advice =
+            sentPassword && !sent.hasMoved
+              ? await readStayedAdvice(tx, plan, entry)
+              : 'Only the username was sent. Read the page again.';
+
+          return done({ status: pickSignInStatus(sent), ...buildFillResult(sent, advice) });
         };
 
         const attempt = outcome.kind === 'done' ? outcome.sent : null;

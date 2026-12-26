@@ -14,6 +14,7 @@ test('it keeps a password in the default group, and shows it to nobody', async (
     entries: [
       {
         entryID,
+        shortID: expect.stringMatching(/^acc_/u),
         kind: 'password',
         groupID: expect.any(String),
         label: 'Tide shop',

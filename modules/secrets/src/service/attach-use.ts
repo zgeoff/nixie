@@ -1,4 +1,11 @@
-import type { ActionID, InstalledUse, SealedSecret, WiredRead, WiredTx } from '@heynixie/kernel';
+import type {
+  ActionID,
+  InstalledUse,
+  SealedSecret,
+  WiredRead,
+  WiredReadPort,
+  WiredTx,
+} from '@heynixie/kernel';
 import type { ValueKey } from '../key-holder/types.ts';
 import type {
   BeginSignIn,
@@ -45,6 +52,9 @@ export interface SecretOptions {
 
   // Whether you may see a value on a page, with secrets.reveal. Left out, nobody sees one.
   readonly isRevealable?: boolean;
+
+  // Why you may not see this one now, as a sentence for the page, or null. It is asked before the tap.
+  readonly readRevealRefusal?: WiredReadPort<[ref: string], string | null>;
 }
 
 export interface PutSites {

@@ -7,6 +7,7 @@ import type { VaultKit, VaultPlan } from '../types.ts';
 
 const entry = z.object({
   entryID: z.string(),
+  shortID: z.string().nullable(),
   kind: z.enum(['card', 'password']),
   groupID: z.string(),
 
@@ -44,6 +45,7 @@ export function buildReadEntries(kit: VaultKit, plan: Pick<VaultPlan, 'secrets' 
       return done({
         entries: listed.map((one) => ({
           entryID: one.entryID,
+          shortID: one.shortID,
           kind: one.kind,
           groupID: one.groupID,
           label: one.words?.label ?? null,

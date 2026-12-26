@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readRevealRefusal } from '../card/read-reveal-refusal.ts';
 import { readEntry } from '../state/read-entry.ts';
 import type { AskedAct, LockOptions, LocksReadTx } from './types.ts';
 
@@ -18,13 +19,17 @@ const OPENS_ENTRY: ReadonlyMap<string, typeof named | typeof replaced> = new Map
 // the distribution says for its operation and input.
 export async function readRefsToOpen(
   tx: Pick<LocksReadTx, 'db' | 'wired'>,
-  options: Pick<LockOptions, 'opens'>,
+  options: Pick<LockOptions, 'opens' | 'takesCards'>,
   act: AskedAct,
 ): Promise<readonly string[]> {
   if (act.operation === 'secrets.reveal') {
     const input = revealed.safeParse(act.input);
 
-    return input.success ? [input.data.ref] : [];
+    if (!input.success || (await readRevealRefusal(tx, options, input.data.ref)) !== null) {
+      return [];
+    }
+
+    return [input.data.ref];
   }
 
   const own = OPENS_ENTRY.get(act.operation);

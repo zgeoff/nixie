@@ -5,7 +5,13 @@ import type { VaultOptions } from '../create-vault.ts';
 
 type EntryOptions = Pick<
   VaultOptions,
-  'browser' | 'failedPagesKept' | 'isWider' | 'ownerName' | 'pendingNoticeAfterMs' | 'takesCards'
+  | 'browser'
+  | 'failedPagesKept'
+  | 'isWider'
+  | 'ownerName'
+  | 'pendingNoticeAfterMs'
+  | 'readGetsMail'
+  | 'takesCards'
 >;
 
 interface VaultPartsOptions {
@@ -29,6 +35,7 @@ export function buildVaultParts(given: VaultPartsOptions = {}) {
       clearSite: () => Promise.resolve(),
     },
     isWider: () => Promise.resolve(false),
+    readGetsMail: () => Promise.resolve(false),
     takesCards: true,
     ownerName: 'marlow',
     pendingNoticeAfterMs: 7 * 24 * 60 * 60_000,

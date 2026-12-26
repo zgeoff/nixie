@@ -8783,9 +8783,14 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly value: string;
       };
-      readonly refusal: {
-        readonly kind: 'not-found' | 'locked';
-      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found' | 'locked';
+          }
+        | {
+            readonly kind: 'withheld';
+            readonly message: string;
+          };
     };
 
     // Edits one file of a skill, and returns the new version. Use it to correct or extend a file you read with skills_read. Give changes to replace passages, append to add at the end, or body to replace all the text. To create a skill or replace all its files, use skills_write. Each file can hold up to 1 MiB and the skill up to 10 MiB.
@@ -10360,7 +10365,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the accounts in the vault that you can sign in to, each with its sites and its username, and never a password. Use it to find the ID that vault_sign_in takes. A locked account needs a tap of the passkey of {{ owner.name }} each time.
+    // Lists the accounts in the vault that you can sign in to, each with its sites and its username, and never a password. It also lists every group by name, an empty one too. Use it to find the ID that vault_sign_in takes, or the ID of a group for vault_sign_up. A locked account needs a tap of the passkey of {{ owner.name }} each time.
     // effects: vault.list
     readonly 'vault.list': {
       readonly input: {
@@ -10382,6 +10387,11 @@ declare module '@heynixie/contract' {
           readonly isLocked: boolean;
           readonly isPending: boolean;
           readonly warning?: string;
+        }[];
+        readonly groups: readonly {
+          // field: id of vault.group
+          readonly groupID: string;
+          readonly name: string;
         }[];
       };
       readonly refusal: {
@@ -10445,6 +10455,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly entries: readonly {
           readonly entryID: string;
+          readonly shortID: string | null;
           readonly kind: 'card' | 'password';
           readonly groupID: string;
           readonly label: string | null;
@@ -10584,7 +10595,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Signs in to one of the accounts in the vault on a page that shows the site's sign-in form. You never see the password: the username and the password are typed and the form is submitted in one step. signed-in means that the page moved on and asks for no password, even when it asks for a code. next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again. stayed means that the site did not take the password, and message says what to do. The page has to be on one of the sites of the account.
+    // Signs in to one of the accounts in the vault on a page that shows the site's sign-in form. You never see the password: the username and the password are typed and the form is submitted in one step. signed-in means that the page moved on and asks for no password, even when it asks for a code. next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again. stayed means that the page did not move on, and message says what to do. The page has to be on one of the sites of the account.
     // effects: vault.sign-in, vault.open-locked
     readonly 'vault.sign-in': {
       readonly input: {

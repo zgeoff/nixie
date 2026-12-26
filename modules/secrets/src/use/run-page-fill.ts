@@ -222,7 +222,7 @@ async function readValues(
       .with({ kind: 'present' }, (found) => {
         present.set(field.use.ref, found.value);
 
-        for (const hidden of collectHiddenTexts(found.value, field.placement.parts)) {
+        for (const hidden of collectHiddenTexts(found.value, field.placement)) {
           plan.scrub.add(hidden.text, { hide: hidden.hide });
         }
       })

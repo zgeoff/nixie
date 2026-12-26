@@ -8,6 +8,7 @@ import type {
   RuleBody,
   RuledUse,
   StoredRule,
+  UseNames,
   WrittenRule,
 } from '../types.ts';
 import type { keptAnswerSchema, madeSuggestionSchema, suggestInputSchema } from './constants.ts';
@@ -30,6 +31,7 @@ export interface SuggestionDeps {
   readonly consent: ConsentOptions;
   readonly placeLists: Readonly<Record<string, ListKeeper>>;
   readonly readZone: WiredReadPort<[], string>;
+  readonly readUseNames: WiredReadPort<[], UseNames>;
   readonly readShownUses: WiredReadPort<[uses: readonly SubjectRef[]], readonly RuledUse[]>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 
