@@ -700,8 +700,6 @@ test('it takes no flag at a start, such as one that names a network', async () =
 test('it refuses a start whose model settings are incomplete, before it opens the store', async () => {
   const ctx = setupTest();
 
-  await ctx.writeInstalledStore();
-
   const code = await ctx.run(['start'], {
     NIXIE_MODEL_API: 'anthropic-messages',
     NIXIE_MODEL: 'garden-model-1',
@@ -715,8 +713,6 @@ test('it refuses a start whose model settings are incomplete, before it opens th
 
 test('it refuses NIXIE_WAKE_AFTER without a model, with the usage line', async () => {
   const ctx = setupTest();
-
-  await ctx.writeInstalledStore();
 
   const code = await ctx.run(['start'], { NIXIE_WAKE_AFTER: '15m' });
 
@@ -743,8 +739,6 @@ test.each(['15', '0m', '1.5h', 'soon'])(
   'it refuses to start with NIXIE_WAKE_AFTER set to %p, and says how to write it',
   async (wakeAfter) => {
     const ctx = setupTest();
-
-    await ctx.writeInstalledStore();
 
     const code = await ctx.run(['start'], { NIXIE_WAKE_AFTER: wakeAfter });
 
@@ -2544,8 +2538,6 @@ test.each([
   'it refuses a start over a bad %s with its own refusal, printing no setting value',
   async (_name, extra, expectedCode, refusal) => {
     const ctx = setupTest();
-
-    await ctx.writeInstalledStore();
 
     const code = await ctx.run(['start'], extra);
 
