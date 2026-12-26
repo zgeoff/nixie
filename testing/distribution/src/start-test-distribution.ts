@@ -200,6 +200,9 @@ export async function startTestDistribution<const Features extends readonly Feat
     hold: (operation) => {
       held.add(operation);
     },
+    release: (operation) => {
+      held.delete(operation);
+    },
     readOpenCards: async () => {
       const questions = await you().act('kernel.questions', { state: 'open' });
 

@@ -1,22 +1,25 @@
 import { expect, test } from 'bun:test';
+import { startTestDistribution } from '@heynixie/test-distribution';
 import invariant from 'tiny-invariant';
-import { startSkillsHost } from '../test-utils/start-skills-host.ts';
+import { buildSkills } from '../test-utils/build-skills.ts';
+import { listSkills } from '../test-utils/list-skills.ts';
+import { writeSkill } from '../test-utils/write-skill.ts';
 
 function setupTest() {
-  return startSkillsHost();
+  return startTestDistribution(() => ({ features: [buildSkills().feature] as const }));
 }
 
 test("it opens the assistant's change to a skill of yours beside your words", async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('you', 'garden', 'Water at dawn.');
-  await ctx.writeWords('conversation', 'garden', 'Water at dusk.');
+  await writeSkill(ctx, 'you', 'garden', 'Water at dawn.');
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dusk.');
 
-  const skills = await ctx.listSkills();
+  const skills = await listSkills(ctx);
 
   const written = skills.find((skill) => skill.layer === 'assistant');
 
-  const opened = await ctx.open(written?.skillID ?? '');
+  const opened = await ctx.owner.attempt('skills.open', { skillID: written?.skillID ?? '' });
 
   expect(opened).toMatchObject({
     kind: 'done',
@@ -44,12 +47,20 @@ test("it opens the assistant's change to a skill of yours beside your words", as
 test('it opens an older version, and none that the skill never had', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('you', 'garden', 'Water at dawn.');
-  await ctx.writeWords('you', 'garden', 'Water at dusk.');
+  await writeSkill(ctx, 'you', 'garden', 'Water at dawn.');
+  await writeSkill(ctx, 'you', 'garden', 'Water at dusk.');
 
-  const [skill] = await ctx.listSkills();
-  const first = await ctx.open(skill?.skillID ?? '', 1);
-  const missing = await ctx.open(skill?.skillID ?? '', 3);
+  const [skill] = await listSkills(ctx);
+
+  const first = await ctx.owner.attempt('skills.open', {
+    skillID: skill?.skillID ?? '',
+    version: 1,
+  });
+
+  const missing = await ctx.owner.attempt('skills.open', {
+    skillID: skill?.skillID ?? '',
+    version: 3,
+  });
 
   expect({ first, missing }).toMatchObject({
     first: {
@@ -63,10 +74,10 @@ test('it opens an older version, and none that the skill never had', async () =>
 test("it opens no skill of yours behind the assistant's once you forget yours", async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('you', 'garden', 'Water at dawn.');
-  await ctx.writeWords('conversation', 'garden', 'Water at dusk.');
+  await writeSkill(ctx, 'you', 'garden', 'Water at dawn.');
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dusk.');
 
-  const skills = await ctx.listSkills();
+  const skills = await listSkills(ctx);
 
   const yours = skills.find((skill) => skill.layer === 'yours');
   const written = skills.find((skill) => skill.layer === 'assistant');
@@ -76,10 +87,12 @@ test("it opens no skill of yours behind the assistant's once you forget yours", 
     'both skills are listed',
   );
 
-  await ctx.you().act('kernel.forget', { subject: { type: 'skills.skill', id: yours.skillID } });
+  await ctx.kernel
+    .capability()
+    .act('kernel.forget', { subject: { type: 'skills.skill', id: yours.skillID } });
 
-  const opened = await ctx.open(written.skillID);
-  const gone = await ctx.open(yours.skillID);
+  const opened = await ctx.owner.attempt('skills.open', { skillID: written.skillID });
+  const gone = await ctx.owner.attempt('skills.open', { skillID: yours.skillID });
 
   expect({ opened, gone }).toMatchObject({
     opened: { kind: 'done', value: { yours: null } },

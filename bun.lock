@@ -1664,6 +1664,9 @@
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@heynixie/test-distribution": "workspace:*",
+      },
     },
     "modules/spending": {
       "name": "@heynixie/spending",
