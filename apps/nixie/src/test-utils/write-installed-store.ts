@@ -1,6 +1,8 @@
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { readInstalledStore } from './read-installed-store.ts';
+import { writeStoreCopy } from './write-store-copy.ts';
+
+// Prepare the default install while test files load, before the first test's budget starts.
+await readInstalledStore();
 
 export interface InstalledStore {
   readonly dataPath: string;
@@ -17,10 +19,5 @@ export async function writeInstalledStore(
 ): Promise<InstalledStore> {
   const installed = await readInstalledStore(installedAtMs, rootKey);
 
-  const store = { dataPath: join(folder, 'nixie.db'), rootKeyPath: join(folder, 'root.key') };
-
-  await writeFile(store.rootKeyPath, installed.rootKey, { mode: 0o600 });
-  await writeFile(store.dataPath, installed.data, { mode: 0o600, flag: 'wx' });
-
-  return store;
+  return writeStoreCopy(folder, installed);
 }
