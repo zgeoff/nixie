@@ -250,10 +250,10 @@ export interface RunnerOptions<S extends Scope> {
   // user. Left out, the network reaches nothing.
   readonly reaches?: (tx: ReadTx<S>) => Promise<readonly Reach[]> | readonly Reach[];
 
-  // What goes on in a pause of all of nixie. Left out, the threads wait, true lets every wake start a
-  // step, and 'user' only a message of the user's and what finishes the turn it opened. A hold on a
-  // subject of a thread's cause always holds it, and the kernel still holds what its steps send.
-  readonly runsWhileHeld?: true | 'user';
+  // Every wake starts a step in a pause of all of nixie too, as a call needs. Left out, the threads
+  // wait. A hold on a subject of a thread's cause always holds it, and the kernel still holds what its
+  // steps send.
+  readonly runsWhileHeld?: true;
 
   // The threads have no column of their own in the capabilities table. Each step reads the column of
   // the thread that started them, and their actions count toward the limits of its run.

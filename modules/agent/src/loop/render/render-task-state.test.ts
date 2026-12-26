@@ -82,6 +82,28 @@ test('it renders each proposal and action in a line of its own, and claims no ap
   ]);
 });
 
+test('it gives one reason for a send that a rule or a stop held back', () => {
+  const text = renderTaskState(
+    [
+      {
+        tool: 'mail.send',
+        result: {
+          kind: 'sent',
+          actionID: toTagged<ActionID>('action-1'),
+          outcome: { kind: 'abandoned', by: 'ruling' },
+        },
+        shortID: 'p4t8',
+        questionShortID: null,
+      },
+    ],
+    'Rowan',
+  );
+
+  expect(text?.split('\n').at(-1)).toBe(
+    '- action p4t8 (mail.send): nixie held this call back before it went. A rule refused it, or Rowan stopped the conversation',
+  );
+});
+
 test('it renders nothing for a turn that never acted', () => {
   expect(renderTaskState([], 'Rowan')).toBeNull();
 });

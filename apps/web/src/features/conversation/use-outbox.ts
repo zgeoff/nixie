@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import type { UnsentEntry } from '../../system/unsent/types.ts';
 import { useUnsentMessages } from '../../system/unsent/use-unsent-messages.ts';
+import { EMPTY_DRAFT } from './composer/constants.ts';
+import type { ComposedMessage, Draft } from './composer/types.ts';
 import { pickPostedMessageID } from './pick-posted-message-id.ts';
 
 export interface Outbox {
@@ -10,13 +12,13 @@ export interface Outbox {
 
   // the newest message this tab sent that nixie took since the stream last opened
   readonly sentMessageID: string | null;
-  readonly add: (text: string) => void;
+  readonly add: (message: ComposedMessage) => void;
   readonly send: (clientActionID: string) => void;
   readonly discard: (clientActionID: string) => void;
 
-  // the words in the composer that you have not sent yet
-  readonly draft: string;
-  readonly setDraft: (draft: string) => void;
+  // the words and the files in the composer that you have not sent yet
+  readonly draft: Draft;
+  readonly updateDraft: (change: (draft: Draft) => Draft) => void;
 }
 
 // The conversation's own messages among the unsent ones, and the composer's draft, which lives in
@@ -24,7 +26,7 @@ export interface Outbox {
 export function useOutbox(): Outbox {
   const unsent = useUnsentMessages();
   const feed = useLiveFeed();
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
   const entries = unsent.entries.filter((entry) => entry.message.about === null);
   const latest = useRef(entries);
@@ -58,9 +60,9 @@ export function useOutbox(): Outbox {
     entries,
     sentMessageID: newest === undefined ? null : pickPostedMessageID(newest),
     draft,
-    setDraft,
-    add: (text) => {
-      unsent.add({ operation: 'conversation.post', about: null, text });
+    updateDraft: setDraft,
+    add: (message) => {
+      unsent.add({ operation: 'conversation.post', about: null, ...message });
     },
     send: unsent.send,
     discard: unsent.discard,

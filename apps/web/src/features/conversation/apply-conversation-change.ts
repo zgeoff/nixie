@@ -1,13 +1,6 @@
 import type { WirePreview } from '@heynixie/contract';
 import { P, match } from 'ts-pattern';
-import type {
-  EndedCall,
-  EndedTurn,
-  Message,
-  ToolUseEnded,
-  TurnCall,
-  TurnPreview,
-} from './types.ts';
+import type { EndedTurn, Message, ToolUseEnded, TurnCall, TurnPreview } from './types.ts';
 
 export interface LiveConversation {
   readonly messages: readonly Message[];
@@ -97,7 +90,7 @@ function applyPreview(
         {
           turnID: ended.turnID,
           outcome: ended.outcome,
-          calls: state.turn?.turnID === ended.turnID ? state.turn.calls.map(endCallUnseen) : [],
+          text: state.turn?.turnID === ended.turnID ? state.turn.text : '',
           afterMessageID: newestMessageID,
         },
       ],
@@ -116,8 +109,4 @@ function endCall(calls: readonly TurnCall[], ended: ToolUseEnded): readonly Turn
   return index === -1
     ? [...calls, { name: ended.name, outcome: ended.outcome }]
     : calls.with(index, { name: ended.name, outcome: ended.outcome });
-}
-
-function endCallUnseen(call: TurnCall): EndedCall {
-  return { name: call.name, outcome: call.outcome ?? 'unseen' };
 }

@@ -230,6 +230,24 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
 
     clickButton,
 
+    // Edits the focused field with the browser's own command, as its keys do: selectAll, cut, paste or undo.
+    pressEditKeys: async (command: 'selectAll' | 'cut' | 'paste' | 'undo' | 'redo') => {
+      await view.cdp('Input.dispatchKeyEvent', { type: 'keyDown', commands: [command] });
+      await view.cdp('Input.dispatchKeyEvent', { type: 'keyUp' });
+    },
+
+    // Picks a file in a file field, as a person does in the browser's own window.
+    updateFileField: async (selector: string, path: string) => {
+      const page = await view.cdp<{ root: { nodeId: number } }>('DOM.getDocument');
+
+      const field = await view.cdp<{ nodeId: number }>('DOM.querySelector', {
+        nodeId: page.root.nodeId,
+        selector,
+      });
+
+      await view.cdp('DOM.setFileInputFiles', { nodeId: field.nodeId, files: [path] });
+    },
+
     // Holds each reply that names the operation in its request, until releaseReplies lets them go.
     holdReplies: async (operation: string) => {
       await addScript(`(() => {
