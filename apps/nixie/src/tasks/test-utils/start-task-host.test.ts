@@ -4,8 +4,10 @@ import { z } from 'zod';
 import { startTaskHost } from './start-task-host.ts';
 import type { TaskHost } from './types.ts';
 
-function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
-  return startTaskHost(options);
+function setupTest(
+  policy: Pick<NonNullable<Parameters<typeof startTaskHost>[0]>, 'asks' | 'isRuled'> = {},
+) {
+  return startTaskHost(policy);
 }
 
 test('it names the thread of the task that a report in the conversation came from', async () => {
@@ -734,7 +736,9 @@ test('it offers no rules for a task that was given no tool', async () => {
 });
 
 test('it tells the conversation that a reply will not wake a task at the wake limit', async () => {
-  const ctx = await setupTest({ wakeLimit: 1 });
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.set-wake-limit', { times: 1 });
 
   const taskID = await ctx.createTask({
     name: 'Peas',

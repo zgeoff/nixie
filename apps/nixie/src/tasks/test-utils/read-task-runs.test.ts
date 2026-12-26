@@ -6,8 +6,8 @@ import { readTaskRuns } from './read-task-runs.ts';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
-function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
-  return startTaskHost(options);
+function setupTest(policy: Pick<NonNullable<Parameters<typeof startTaskHost>[0]>, 'asks'> = {}) {
+  return startTaskHost(policy);
 }
 
 test('it skips each time of a one-off that waits for something with no end, says so, and starts no other run', async () => {
@@ -883,7 +883,10 @@ test('it lets a one-off that asked go on, and starts it anew only once it has re
 });
 
 test('it keeps a task waiting for the answer to a question that came past the wake limit and woke nobody', async () => {
-  const ctx = await setupTest({ wakeLimit: 1 });
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.set-wake-limit', { times: 1 });
+
   const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: [] });
 
   const keeper = await ctx.createTask({

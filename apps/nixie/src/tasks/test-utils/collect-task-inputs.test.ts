@@ -5,8 +5,8 @@ import { countTaskRequests } from './count-task-requests.ts';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
-function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
-  return startTaskHost(options);
+function setupTest(policy: Pick<NonNullable<Parameters<typeof startTaskHost>[0]>, 'asks'> = {}) {
+  return startTaskHost(policy);
 }
 
 test('it starts a one-off now, reports to the conversation and ends', async () => {
@@ -565,7 +565,9 @@ test('it tells a task that asked an ongoing one whose run fails', async () => {
 });
 
 test('it tells a task that asked once its question was forgotten before the asked run read it', async () => {
-  const ctx = await setupTest({ wakeLimit: 1 });
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.set-wake-limit', { times: 1 });
 
   const gate = Promise.withResolvers<void>();
 

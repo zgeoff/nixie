@@ -4,8 +4,8 @@ import { readTaskNotices } from './read-task-notices.ts';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
-function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
-  return startTaskHost(options);
+function setupTest(policy: Pick<NonNullable<Parameters<typeof startTaskHost>[0]>, 'isRuled'> = {}) {
+  return startTaskHost(policy);
 }
 
 test('it puts back the places that a change took from a task', async () => {

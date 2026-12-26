@@ -6,8 +6,8 @@ import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 import type { TaskHost } from './types.ts';
 
-function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
-  return startTaskHost(options);
+function setupTest(policy: Pick<NonNullable<Parameters<typeof startTaskHost>[0]>, 'asks'> = {}) {
+  return startTaskHost(policy);
 }
 
 test('it hands the time of a one-off that still works to the run it has, and opens no other', async () => {
@@ -294,7 +294,9 @@ test.each([
 ])(
   'it tells a task that $cause woke how many messages came past the wake limit, and that a reply wakes their sender',
   async (row) => {
-    const ctx = await setupTest({ wakeLimit: 1 });
+    const ctx = await setupTest();
+
+    await ctx.act('tasks.set-wake-limit', { times: 1 });
 
     const isPeas = ctx.isFor('Peas');
 
@@ -508,7 +510,9 @@ test('it erases what the model read of each ended run of a one-off, and keeps it
 });
 
 test('it stops two tasks that wake each other through questions that fail at the limit on wakes, and says so', async () => {
-  const ctx = await setupTest({ wakeLimit: 3 });
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.set-wake-limit', { times: 3 });
 
   const ongoing = { ongoing: true, actions: [] };
 
@@ -568,7 +572,9 @@ test('it stops two tasks that wake each other through questions that fail at the
 });
 
 test('it counts a stop by another task towards the limit on wakes, so the news of it wakes no asker past that', async () => {
-  const ctx = await setupTest({ wakeLimit: 1 });
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.set-wake-limit', { times: 1 });
 
   const ongoing = { ongoing: true, actions: [] };
 
@@ -860,7 +866,9 @@ test('it holds a task to the accounts it was given, whatever comes to another', 
 });
 
 test('it follows the wake limit that you change while nixie runs from the next message', async () => {
-  const ctx = await setupTest({ wakeLimit: 1 });
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.set-wake-limit', { times: 1 });
 
   const taskID = await ctx.createTask({
     name: 'Peas',

@@ -4,8 +4,10 @@ import { z } from 'zod';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
-function setupTest(options: Parameters<typeof startTaskHost>[0] = {}) {
-  return startTaskHost(options);
+function setupTest(
+  policy: Pick<NonNullable<Parameters<typeof startTaskHost>[0]>, 'asks' | 'isRuled'> = {},
+) {
+  return startTaskHost(policy);
 }
 
 test.each<{ ruling: string; uses: boolean; asked: string[] }>([
@@ -754,7 +756,9 @@ test('it lets one task ask another, and shows each who waits', async () => {
 });
 
 test('it leaves a question open for the next run of an ongoing task when this one never read it', async () => {
-  const ctx = await setupTest({ wakeLimit: 1 });
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.set-wake-limit', { times: 1 });
 
   const gate = Promise.withResolvers<void>();
 
@@ -858,7 +862,9 @@ test('it refuses a question that wakes nobody, and one to a task between its sta
 });
 
 test('it says that an answer did not wake the task past the limit on wakes, until you write to it', async () => {
-  const ctx = await setupTest({ wakeLimit: 1 });
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.set-wake-limit', { times: 1 });
 
   const taskID = await ctx.createTask({
     name: 'Peas',
@@ -1008,7 +1014,9 @@ test('it holds the end of a one-off whose wait lapsed until you resume the task,
 });
 
 test('it leaves a one-off open whose wait lapsed while an answer that it has not read came past the limit on wakes', async () => {
-  const ctx = await setupTest({ wakeLimit: 1 });
+  const ctx = await setupTest();
+
+  await ctx.act('tasks.set-wake-limit', { times: 1 });
 
   const taskID = await ctx.createTask({
     name: 'Tiles',
@@ -1244,8 +1252,9 @@ test.each([
 });
 
 test('it starts a task while the wake limit that you set cannot be read, and says so until you set it again', async () => {
-  const ctx = await setupTest({ wakeLimit: 9 });
+  const ctx = await setupTest();
 
+  await ctx.act('tasks.set-wake-limit', { times: 9 });
   await ctx.damageClear('tasks.settings-changed');
   await ctx.sleep(1000);
 
