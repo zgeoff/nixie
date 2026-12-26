@@ -1498,6 +1498,7 @@
       },
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
+        "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },

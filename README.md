@@ -33,5 +33,5 @@ leaks, secrets and breaking changes.
 
 ## Documentation
 
-Find the architecture, the designs for what isn't built yet and the decisions in the
-[documentation index](./docs/README.md).
+Find the setup guides, the examples to copy, the architecture, the designs for what isn't built yet
+and the decisions in the [documentation index](./docs/README.md).
