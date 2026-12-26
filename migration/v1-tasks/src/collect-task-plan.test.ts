@@ -1016,6 +1016,13 @@ test.each([
   ],
   ['limits that set none', { limits: {} }, []],
   [
+    "v1's number for no limit",
+    { limits: { turns: 1_000_000_000, dollars: 2 } },
+    [
+      'its own limits on a task run (dollars: 2), since a task in v2 has no limit on turns or dollars',
+    ],
+  ],
+  [
     'wakeable',
     { wakeable: true },
     ['a message starting it between runs, since v2 keeps the message for its next start'],
