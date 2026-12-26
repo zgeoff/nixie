@@ -34,12 +34,12 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@dfc677fca8f6fc5c4ed33d3e6a7e21e7adc8b654 # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@25296e91ea151bf6838469f49877721aad76e180 # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@dfc677fca8f6fc5c4ed33d3e6a7e21e7adc8b654 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@25296e91ea151bf6838469f49877721aad76e180 # main
 
   # the tests of what only a real container proves: its isolation, its limits and its clean-up
   test-docker:
@@ -536,7 +536,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@dfc677fca8f6fc5c4ed33d3e6a7e21e7adc8b654 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@25296e91ea151bf6838469f49877721aad76e180 # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       # below 1.0 a breaking change bumps the minor version, so no release waits to batch several
@@ -706,7 +706,7 @@ jobs:
       contents: read
       # npm's trusted publishing takes the job's OIDC token
       id-token: write
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@dfc677fca8f6fc5c4ed33d3e6a7e21e7adc8b654 # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@25296e91ea151bf6838469f49877721aad76e180 # main
     with:
       artifact: npm-tarballs
       packed: ${{ needs.pack.outputs.packed }}
