@@ -1,5 +1,14 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { systemClock } from '@zgeoff/std';
@@ -121,23 +130,52 @@ test.each([
   expect(ctx.wrapped).toStrictEqual([]);
 });
 
-test('it never writes a download over a file, nor through a link that takes its name', async () => {
+test('it replaces an earlier download of the same name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeDownload('list.txt', Buffer.from('the first list'));
+
+  const written = await ctx.writeDownload('list.txt', Buffer.from('second'));
+  const names = await readdir(join(ctx.root, 'downloads'));
+  const text = await readFile(join(ctx.root, 'downloads/list.txt'), 'utf8');
+
+  expect({ written, names, text }).toStrictEqual({
+    written: { kind: 'written', path: 'downloads/list.txt' },
+    names: ['list.txt'],
+    text: 'second',
+  });
+});
+
+test('it puts a download in the place of a link, and leaves the file that the link names', async () => {
   const ctx = await setupTest();
 
   await mkdir(join(ctx.root, 'downloads'));
-  await writeFile(join(ctx.root, 'downloads/list.txt'), 'first');
-  await symlink(join(ctx.base, 'planted.txt'), join(ctx.root, 'downloads/list-2.txt'));
+  await writeFile(join(ctx.base, 'planted.txt'), 'held');
+  await symlink(join(ctx.base, 'planted.txt'), join(ctx.root, 'downloads/list.txt'));
 
   const written = await ctx.writeDownload('list.txt', Buffer.from('second'));
-  const first = await readFile(join(ctx.root, 'downloads/list.txt'), 'utf8');
+  const planted = await readFile(join(ctx.base, 'planted.txt'), 'utf8');
+  const text = await readFile(join(ctx.root, 'downloads/list.txt'), 'utf8');
 
-  expect([written, first]).toStrictEqual([
-    { kind: 'written', path: 'downloads/list-3.txt' },
-    'first',
-  ]);
+  expect({ written, planted, text }).toStrictEqual({
+    written: { kind: 'written', path: 'downloads/list.txt' },
+    planted: 'held',
+    text: 'second',
+  });
 });
 
-test('it tries no other name for a download whose write fails', async () => {
+test('it saves no download through a folder that leaves the files', async () => {
+  const ctx = await setupTest();
+
+  await symlink(ctx.base, join(ctx.root, 'downloads'));
+
+  const written = await ctx.writeDownload('list.txt', Buffer.from('second'));
+
+  expect(written).toStrictEqual({ kind: 'failed', reason: 'failed' });
+  expect(ctx.wrapped).toStrictEqual([]);
+});
+
+test('it says that a download whose name is too long was not saved', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeDownload('a'.repeat(300), Buffer.from('second'));
 

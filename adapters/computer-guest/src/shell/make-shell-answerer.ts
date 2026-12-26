@@ -1,5 +1,4 @@
-import { lstat } from 'node:fs/promises';
-import { extname } from 'node:path';
+import { join } from 'node:path';
 import type { GuestAsk } from '@heynixie/computer-wire';
 import type { Clock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
@@ -31,7 +30,7 @@ export interface ShellAnswererOptions {
 export interface ShellAnswerer {
   readonly answer: (ask: ShellAsk, signal: AbortSignal) => Promise<TabReply>;
 
-  // Saves a file under a name that no file has yet, and gives its path in the folder.
+  // Saves a file in place of any that has its name, and gives its path in the folder.
   readonly writeDownload: WriteDownload;
 }
 
@@ -125,40 +124,24 @@ async function writeAsAccount(
   return stderr.includes('No space left') ? 'disk-full' : 'failed';
 }
 
-// With -C the shell writes no file that is there already, not even through a link.
-const NEW_FILE_SCRIPT = 'mkdir -p "$(dirname "$1")" && set -C && cat > "$1"';
-const NAME_LIMIT = 50;
+// Whatever has the name goes first, a link too, and with -C the shell writes through no link that a
+// command puts there meanwhile.
+const REPLACE_SCRIPT = 'mkdir -p "$(dirname "$1")" && rm -f "$1" && set -C && cat > "$1"';
 
 async function writeDownload(
   options: ShellAnswererOptions,
   name: string,
   bytes: Uint8Array,
 ): Promise<WrittenDownload> {
-  const ending = extname(name);
-  const stem = name.slice(0, name.length - ending.length);
+  const folder = await resolveFilesPath(options.root, 'downloads');
 
-  for (let number = 1; number <= NAME_LIMIT; number += 1) {
-    const path = `downloads/${number === 1 ? name : `${stem}-${String(number)}${ending}`}`;
-
-    const resolved = await resolveFilesPath(options.root, path);
-
-    if (resolved === null) {
-      break;
-    }
-
-    // a link takes its name too, wherever it points
-    const isTaken = await lstat(resolved)
-      .then(() => true)
-      .catch(() => false);
-
-    if (isTaken) {
-      continue;
-    }
-
-    const outcome = await writeAsAccount(options, NEW_FILE_SCRIPT, resolved, bytes);
-
-    return outcome === 'written' ? { kind: 'written', path } : { kind: 'failed', reason: outcome };
+  if (folder === null) {
+    return { kind: 'failed', reason: 'failed' };
   }
 
-  return { kind: 'failed', reason: 'failed' };
+  const outcome = await writeAsAccount(options, REPLACE_SCRIPT, join(folder, name), bytes);
+
+  return outcome === 'written'
+    ? { kind: 'written', path: `downloads/${name}` }
+    : { kind: 'failed', reason: outcome };
 }

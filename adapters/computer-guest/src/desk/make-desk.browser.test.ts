@@ -120,7 +120,7 @@ test('it refuses keys that are not one chord', async () => {
   expect(reply).toMatchObject({ kind: 'stopped', reason: 'unknown-keys', mayHaveActed: false });
 });
 
-test('it saves a download among the files, and names a second one apart', async () => {
+test('it saves a download among the files, in the place of an earlier one of its name', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/list');
 
@@ -144,11 +144,11 @@ test('it saves a download among the files, and names a second one apart', async 
 
   const first = await ctx.ask(download);
   const second = await ctx.ask(download);
-  const saved = await readFile(join(ctx.files, 'downloads/list-2.txt'), 'utf8');
+  const saved = await readFile(join(ctx.files, 'downloads/list.txt'), 'utf8');
 
   expect([first, second]).toMatchObject([
     { kind: 'downloaded', path: 'downloads/list.txt', bytes: 14 },
-    { kind: 'downloaded', path: 'downloads/list-2.txt', bytes: 14 },
+    { kind: 'downloaded', path: 'downloads/list.txt', bytes: 14 },
   ]);
 
   expect(saved).toBe('sow: north bed');

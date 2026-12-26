@@ -194,7 +194,7 @@ async function keepDownload(tab: Tab, download: Download, run: DownloadRun): Pro
   }
 }
 
-// a file system takes 255 bytes, and a name that is taken gets a number too
+// a file system takes 255 bytes
 const NAME_LIMIT_BYTES = 240;
 
 // One plain file name out of the site's own, so it names no other folder and no hidden file.
