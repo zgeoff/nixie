@@ -55,16 +55,18 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 
 ## Resource lifetime
 
-- For host cleanup, use one `AsyncDisposableStack`. In `apps/nixie`,
-  [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts) registers disposal
-  for you. If you create the stack yourself, register disposal immediately in `onTestFinished`.
-- Capture only the stack. Bun 1.5 keeps each callback and everything it can reach until exit. A
-  fixture can hold every model request. The stack releases its callbacks after disposal.
-- Defer cleanup as soon as you acquire a resource that needs it, so a later failure still triggers
-  cleanup. Defer folder removal first, then host shutdown, as in
-  [the Google test](../../../apps/nixie/src/google/build-nixie-google.test.ts). Bun runs
-  `onTestFinished` callbacks in registration order. The stack runs its own in reverse, stopping the
-  host first.
+- Register cleanup as soon as you acquire a resource, so a later setup failure still releases it. If
+  a helper such as
+  [`startSecretProbeHost`](../../../apps/nixie/src/start/test-utils/start-secret-probe-host.ts)
+  already stops the host, leave that stop to the helper.
+- Use the fixture's existing cleanup registry, such as `registerTestCleanup` from `@zgeoff/testing`.
+  For a test without one, see how
+  [the Google test](../../../apps/nixie/src/google/build-nixie-google.test.ts) uses
+  [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts) in `apps/nixie`.
+- Register folder removal first, then host shutdown. Both the registry and the stack run cleanup in
+  reverse order, stopping the host first. Both release their callbacks afterward.
+- Keep fixtures out of `onTestFinished`. Bun 1.5 runs those callbacks in registration order and
+  keeps everything they can reach, including recorded model requests, until exit.
 
 ## Test commands
 
@@ -167,8 +169,8 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
   [`startAssistantTestHost`](../../../apps/nixie/src/loop/test-utils/start-assistant-test-host.ts)
   starts on a copy when you drive the assistant.
 - When [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts) resolves
-  with `kind: 'started'`, immediately defer stopping the host on the [stack](#resource-lifetime).
-  The helper registers no cleanup.
+  with `kind: 'started'`, immediately [register the host's shutdown](#resource-lifetime). The helper
+  registers no cleanup.
 - To add a test feature, pass `add` to `startTestNixie`. Return the feature and a row per operation
   listing allowed callers, such as `you` for the user's client. Missing rows prevent startup.
 - Call added operations with `actByName`. The client's `act` accepts only distribution operations.
