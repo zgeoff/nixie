@@ -849,6 +849,13 @@ test('it reads the list again when a forget ends while the list is on its way', 
 
   const before = ctx.countLists();
   const late = ctx.hold('files.list');
+  const answer = ctx.hold('code.forget');
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(ctx.calls.some((call) => call.operation === 'code.forget')).toBeTrue();
+  });
 
   // The erases reach the page before the answer to the forget, so the read after them is on its way
   // when the forget ends.
@@ -862,8 +869,7 @@ test('it reads the list again when a forget ends while the list is on its way', 
 
   ctx.release('files.list');
   ctx.updateValue('files.list', { files: [ctx.buildFile('seeds')], next: null });
-
-  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+  answer.resolve();
 
   await waitFor(() => {
     expect(ctx.listTiles(rendered)).toStrictEqual(['seeds.csv']);
