@@ -1,9 +1,10 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openNetwork } from '@heynixie/network';
 import type { Network } from '@heynixie/network';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import { startSecretProbeHost } from './test-utils/start-secret-probe-host.ts';
@@ -14,7 +15,7 @@ import { startSecretProbeHost } from './test-utils/start-secret-probe-host.ts';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-denied-'));
 
-  onTestFinished(() => {
+  registerTestCleanup(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 

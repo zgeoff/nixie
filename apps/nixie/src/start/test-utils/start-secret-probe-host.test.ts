@@ -1,8 +1,9 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestCertificate, openTestNetwork } from '@heynixie/network/test-utils';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { startSecretProbeHost } from './start-secret-probe-host.ts';
 
@@ -12,7 +13,7 @@ import { startSecretProbeHost } from './start-secret-probe-host.ts';
 async function setupTest(rootKey?: Uint8Array) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-secret-probe-'));
 
-  onTestFinished(() => {
+  registerTestCleanup(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -33,7 +34,7 @@ async function setupTest(rootKey?: Uint8Array) {
 
   const site = Bun.serve({ hostname: '127.0.0.1', port: 0, tls: certificate, fetch: answerSite });
 
-  onTestFinished(() => site.stop(true));
+  registerTestCleanup(() => site.stop(true));
 
   const origin = `https://shed.test:${String(site.port)}`;
 
@@ -51,9 +52,17 @@ async function setupTest(rootKey?: Uint8Array) {
 
   const mountedSecrets = new Set<string>();
 
-  const started = await startSecretProbeHost({ store, mountedSecrets, origin, network });
+  const probe: { started?: Awaited<ReturnType<typeof startSecretProbeHost>> } = {};
 
-  return { ...started, store, mountedSecrets, reply, requests };
+  registerTestCleanup(async () => {
+    if (probe.started !== undefined) {
+      await expect(probe.started.put('after-stop')).rejects.toThrow();
+    }
+  });
+
+  probe.started = await startSecretProbeHost({ store, mountedSecrets, origin, network });
+
+  return { ...probe.started, store, mountedSecrets, reply, requests };
 }
 
 test('it renews the grant through the network it was given, and scrubs a secret that a reply repeats from the result an action keeps', async () => {
