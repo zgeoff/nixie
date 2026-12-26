@@ -8861,7 +8861,7 @@ declare module '@heynixie/contract' {
             };
             readonly name: string;
             readonly how: 'started' | 'joined';
-            readonly standing: 'open' | 'let-go' | 'ended';
+            readonly standing: 'open' | 'let-go' | 'ended' | 'unsure';
             readonly state: string | null;
             readonly waitsForYou: boolean;
             readonly lastEventAtMs: number | null;

@@ -15,6 +15,10 @@ export function formatWorkStanding(row: Pick<WorkRow, 'how' | 'standing'>): stri
     )
     .with({ how: 'started', standing: 'ended' }, () => 'ran outside nixie, which started it')
     .with(
+      { standing: 'unsure' },
+      () => 'may run outside nixie, which never learned whether it started',
+    )
+    .with(
       { how: 'joined', standing: 'open' },
       () => 'runs outside nixie, which follows it and did not start it',
     )

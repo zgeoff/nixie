@@ -10,6 +10,11 @@ test.each([
   },
   { how: 'started', standing: 'ended', text: 'ran outside nixie, which started it' },
   {
+    how: 'started',
+    standing: 'unsure',
+    text: 'may run outside nixie, which never learned whether it started',
+  },
+  {
     how: 'joined',
     standing: 'open',
     text: 'runs outside nixie, which follows it and did not start it',

@@ -11,8 +11,9 @@ export interface SessionWork {
   readonly name: string;
   readonly how: 'started' | 'joined';
 
-  // let-go: nixie no longer follows it, and it may still run.
-  readonly standing: 'open' | 'let-go' | 'ended';
+  // let-go: nixie no longer follows it, and it may still run. unsure: nixie never learned whether it
+  // started.
+  readonly standing: 'open' | 'let-go' | 'ended' | 'unsure';
 
   // Null for a joined session, whose state nixie tells only to whoever reads it.
   readonly state: string | null;
@@ -59,11 +60,12 @@ export async function readWork(tx: ReadTx<CodingScope>): Promise<readonly Sessio
   });
 }
 
-// nixie doesn't follow a session yet while its start is out, nor one that it can't name.
+// nixie doesn't follow a session yet while its start is out.
 function pickStanding(row: Pick<SessionRow, 'state' | 'is_followed'>): SessionWork['standing'] {
   return match(row.state)
     .with('ended', 'failed', () => 'ended' as const)
-    .with('starting', 'lost', () => 'open' as const)
+    .with('starting', () => 'open' as const)
+    .with('lost', () => 'unsure' as const)
     .with('running', 'waiting', 'idle', 'gone', () =>
       row.is_followed === 1 ? ('open' as const) : ('let-go' as const),
     )

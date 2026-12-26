@@ -12,6 +12,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildSessionQuery } from './build-session-query.ts';
 import { CodingLoadFailure } from './coding-load-failure.tsx';
 import { CODING_SUBJECT_TYPE } from './constants.ts';
+import { formatSessionStanding } from './format-session-standing.ts';
 import { formatSessionState } from './format-session-state.ts';
 import { SessionControls } from './session-controls.tsx';
 import { SessionHistory } from './session-history.tsx';
@@ -137,9 +138,7 @@ function SessionFacts(props: SessionFactsProps): ReactNode {
     <>
       <p className={pageStyles.muted}>
         {state === null ? null : `${state} · `}
-        {session.how === 'started'
-          ? 'runs outside nixie, which started it'
-          : 'runs outside nixie, which did not start it'}
+        {formatSessionStanding(session)}
         {session.target === null ? null : ` · on ${session.target}`}
         {session.lastEventAtMs === null ? null : (
           <>

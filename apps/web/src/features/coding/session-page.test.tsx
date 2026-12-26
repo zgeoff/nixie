@@ -555,6 +555,15 @@ test('it says to look in the service for a session whose start nixie lost', asyn
   ).resolves.toBeInTheDocument();
 });
 
+test('it says that a joined session you let go may still run', async () => {
+  const ctx = setupTest(buildMockSession({ how: 'joined', isFollowed: false }));
+  const rendered = ctx.render();
+
+  await expect(
+    rendered.findByText(/^let go, and may still run outside nixie, which did not start it/u),
+  ).resolves.toBeInTheDocument();
+});
+
 test('it shows no state for a session that nixie joined', async () => {
   const ctx = setupTest(buildMockSession({ how: 'joined', state: 'waiting' }));
   const rendered = ctx.render();
