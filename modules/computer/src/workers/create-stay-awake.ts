@@ -5,7 +5,6 @@ import { tellThread } from '../control/tell-thread.ts';
 import type { LiveHolder } from '../control/types.ts';
 import { writeHandBack } from '../control/write-hand-back.ts';
 import type { HandBackPlan, HandBackRead } from '../control/write-hand-back.ts';
-import { findSiteHost } from '../page/find-site-host.ts';
 import { connectWith, openWithLast } from '../session/open-desktop.ts';
 import type { Desktop, DesktopPlan } from '../session/open-desktop.ts';
 import { startTimeLimit } from '../session/start-time-limit.ts';
@@ -144,9 +143,11 @@ async function readLeft(
     const read = await askHandBack(guest, limit.signal);
 
     // Nobody handed this page back, so its words stay out, whatever its site.
-    return read.front.kind === 'browser' && findSiteHost(read.front.address) !== null
-      ? { ...read, text: '' }
-      : read;
+    const isBrowser =
+      read.front.kind === 'browser' ||
+      (read.front.kind === 'other' && read.front.isBrowser === true);
+
+    return isBrowser ? { ...read, text: '' } : read;
   } catch {
     // The computer comes back whatever its guest says.
     return null;

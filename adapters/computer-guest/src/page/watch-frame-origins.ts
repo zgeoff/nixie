@@ -1,6 +1,6 @@
 import type { Frame, Page } from 'playwright-core';
 import { readWithin } from '../screen/read-within.ts';
-import { readFrameAddress } from './read-frame-address.ts';
+import { isWebOrigin, readFrameSite } from './read-frame-site.ts';
 import { toOrigin } from './to-origin.ts';
 
 export interface FrameWatch {
@@ -9,7 +9,8 @@ export interface FrameWatch {
 }
 
 export interface FrameWatchOptions {
-  // whether the page itself counts among them
+  // Whether the page itself counts among them. One whose address names no site always does, because
+  // nothing else tells which site wrote it.
   readonly countsPage: boolean;
 }
 
@@ -18,7 +19,8 @@ export interface FrameWatchOptions {
 export function watchFrameOrigins(page: Page, options: FrameWatchOptions): FrameWatch {
   const seen = new Set<string>();
 
-  const isCounted = (frame: Frame): boolean => options.countsPage || frame.parentFrame() !== null;
+  const isCounted = (frame: Frame): boolean =>
+    options.countsPage || frame.parentFrame() !== null || !/^https?:/iu.test(frame.url());
 
   const note = (frame: Frame): void => {
     if (isCounted(frame)) {
@@ -36,19 +38,17 @@ export function watchFrameOrigins(page: Page, options: FrameWatchOptions): Frame
     end: async () => {
       page.off('framenavigated', note);
 
-      // a frame with no web address of its own takes that of the page which wrote it
-      const addresses = await Promise.all(
+      // a frame with no web address of its own has the site that wrote it
+      const sites = await Promise.all(
         page
           .frames()
           .filter((frame) => isCounted(frame))
-          .map((frame) => readWithin(readFrameAddress(frame))),
+          .map((frame) => readWithin(readFrameSite(frame))),
       );
 
-      for (const address of addresses) {
-        seen.add(toOrigin(address ?? ''));
-      }
-
-      return [...seen].filter((origin) => /^https?:/u.test(origin));
+      return [...seen, ...sites]
+        .filter((origin) => origin !== null)
+        .filter((origin, index, all) => isWebOrigin(origin) && all.indexOf(origin) === index);
     },
   };
 }
