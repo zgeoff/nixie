@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ignoreRejection } from '@zgeoff/std';
 import { startTestDesk } from '../test-utils/start-test-desk.ts';
@@ -27,6 +27,26 @@ function setupTest(firstTab = 1) {
   );
 }
 
+test('it reads the settled receipt even when the check ended before the first probe', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/receipt');
+
+  const reply = await ctx.ask({
+    kind: 'read-landing',
+    tab: 't1',
+    page: page.page,
+    paymentOrigins: [],
+    receiptOrigin: ctx.shop,
+    timeLimitMs: 1000,
+  });
+
+  expect(reply).toMatchObject({
+    kind: 'landing',
+    bankCheck: 'none',
+    text: expect.stringContaining('Paid in full'),
+  });
+});
+
 test('it takes the picture of the desktop and names the window in front', async () => {
   const ctx = await setupTest();
 
@@ -38,6 +58,53 @@ test('it takes the picture of the desktop and names the window in front', async 
     kind: 'screen',
     picture: { base64: expect.stringMatching(/^\/9j\//u), width: 1280, height: 800 },
     front: { kind: 'browser', tab: 't1', page: 1, address: `${ctx.shop}/`, title: 'Seeds' },
+  });
+});
+
+test('it names the site of every page and frame that the picture of the desktop shows', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/tools');
+  await ctx.open('/order');
+
+  const reply = await ctx.ask({ kind: 'screen' });
+
+  expect(reply).toMatchObject({
+    kind: 'screen',
+    shown: [ctx.shop, `https://pay.example:${String(ctx.site.port)}`],
+  });
+});
+
+test('it names the site of a tab behind the one in front, whose title the browser window shows', async () => {
+  const ctx = await setupTest();
+
+  await ctx.ask({
+    kind: 'open',
+    url: `https://reef.example:${String(ctx.site.port)}/order`,
+    withPicture: false,
+  });
+
+  await ctx.open('/tools');
+
+  const reply = await ctx.ask({ kind: 'screen' });
+
+  expect(reply).toMatchObject({
+    shown: [`https://reef.example:${String(ctx.site.port)}`, ctx.shop],
+  });
+});
+
+test('it names at a hand-back the sites that the words in front come from', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/order');
+  await ctx.ask({ kind: 'take-over', isGoingOn: false });
+
+  const reply = await ctx.ask({ kind: 'hand-back' });
+
+  expect(reply).toMatchObject({
+    kind: 'handed-back',
+    text: expect.stringContaining('Paid in full'),
+    frames: [ctx.shop, `https://pay.example:${String(ctx.site.port)}`],
   });
 });
 
@@ -91,7 +158,7 @@ test('it refuses keys that are not one chord', async () => {
   expect(reply).toMatchObject({ kind: 'stopped', reason: 'unknown-keys', mayHaveActed: false });
 });
 
-test('it saves a download among the files, and names a second one apart', async () => {
+test('it saves a download among the files, in the place of an earlier one of its name', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/list');
 
@@ -115,14 +182,25 @@ test('it saves a download among the files, and names a second one apart', async 
 
   const first = await ctx.ask(download);
   const second = await ctx.ask(download);
-  const saved = await readFile(join(ctx.files, 'downloads/list-2.txt'), 'utf8');
+
+  await writeFile(join(ctx.files, 'downloads/list.txt'), 'keep this list');
+
+  const denied = await ctx.desk.answer(download, {
+    signal: new AbortController().signal,
+    openFill: () => Promise.resolve(null),
+    checkDownload: () => Promise.resolve(false),
+  });
+
+  const saved = await readFile(join(ctx.files, 'downloads/list.txt'), 'utf8');
+
+  expect(denied.kind).toBe('stopped');
 
   expect([first, second]).toMatchObject([
     { kind: 'downloaded', path: 'downloads/list.txt', bytes: 14 },
-    { kind: 'downloaded', path: 'downloads/list-2.txt', bytes: 14 },
+    { kind: 'downloaded', path: 'downloads/list.txt', bytes: 14 },
   ]);
 
-  expect(saved).toBe('sow: north bed');
+  expect(saved).toBe('keep this list');
 });
 
 test('it answers gone for a tab when no browser runs, and starts none', async () => {
@@ -318,7 +396,13 @@ test.each([
   expect(reply).toMatchObject({
     kind: 'screen',
     picture: { base64: expect.any(String) },
-    front: { kind: 'browser', tab: 't2', page: 1, address: page.address },
+    front: {
+      kind: 'browser',
+      tab: 't2',
+      page: 1,
+      address: page.address,
+      pageTop: expect.any(Number),
+    },
   });
 });
 
@@ -341,7 +425,7 @@ test('it acts on nothing while the page in front is too busy to say where it is'
     kind: 'stopped',
     reason: 'moved',
     mayHaveActed: false,
-    front: { kind: 'other', window: 'stub-browser', title: '' },
+    front: { kind: 'other', window: 'stub-browser', title: '', isBrowser: true },
   });
 });
 
@@ -361,6 +445,6 @@ test('it names a popup with its address, and with no tab', async () => {
   expect(reply).toMatchObject({
     kind: 'stopped',
     reason: 'moved',
-    front: { kind: 'other', title: 'Seeds', address: `${ctx.shop}/` },
+    front: { kind: 'other', title: 'Seeds', address: `${ctx.shop}/`, isBrowser: true },
   });
 });

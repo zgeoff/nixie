@@ -1,3 +1,4 @@
+import type { Chord } from '@heynixie/computer-wire';
 import type { Page } from 'playwright-core';
 import type { FrameExtents } from './parse-frame-extents.ts';
 
@@ -34,10 +35,6 @@ export interface DesktopWindows {
   // the window that has focus, if any
   readonly activeID: string | null;
 }
-
-// A key chord such as ctrl+shift+n, as lowercase names: the modifiers in the order ctrl, alt, shift,
-// super, then the key
-export type Chord = readonly string[];
 
 export type MouseButton = 'left' | 'right';
 

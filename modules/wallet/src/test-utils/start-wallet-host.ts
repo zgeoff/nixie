@@ -3,14 +3,13 @@ import { createOutsideStorage } from '@heynixie/files/test-utils';
 import type { Actor, OperationsOf, Policy } from '@heynixie/kernel';
 import { listAllReach, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
-import type { FillRequest } from '@heynixie/secrets';
 import { createStandInBrowser } from '@heynixie/secrets/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
 import { createWallet } from '../create-wallet.ts';
 import type { PayInput } from '../pay/build-pay-input.ts';
-import type { DayRates } from '../types.ts';
+import type { Checkout, CheckoutView, DayRates } from '../types.ts';
 import { buildPurse } from './build-purse.ts';
 import type { HeldCards } from './build-purse.ts';
 import { createFakeCheckouts } from './create-fake-checkouts.ts';
@@ -98,18 +97,20 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
     });
 
     const service = secrets.create({ alsoKnown: new Set() });
-    const type = browser.takeSecrets(service.unsealing);
+    const type = browser.openBrowser(service.unsealing.pageChecks);
 
     scrubbing.text = service.scrubText;
 
-    const fill = async (request: FillRequest) => {
+    const fill: Checkout<CheckoutView>['fill'] = async (request, _view, finish) => {
       await cut('after-note');
 
-      const report = await type(request);
+      return service.unsealing.fillPage(request, async (opened) => {
+        const report = await type(opened);
 
-      await cut('after-press');
+        await cut('after-press');
 
-      return report;
+        return finish(report);
+      });
     };
 
     const checkout = checkouts.buildCheckout(fill);

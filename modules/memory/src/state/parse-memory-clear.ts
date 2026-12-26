@@ -22,6 +22,8 @@ const storedMemory = z.object({
   provenance: z.enum(['owner', 'untrusted']),
   untilMs: z.int().nullable(),
   wordsVersion: z.int(),
+  editedVersion: z.int().optional(),
+  isApproved: z.literal(true).optional(),
   writer: storedWriter,
   ...storedMaker,
 });
@@ -46,6 +48,8 @@ export type ParsedClear =
       readonly provenance: Provenance;
       readonly untilMs: number | null;
       readonly wordsVersion: number;
+      readonly editedVersion: number;
+      readonly isApproved: boolean;
       readonly writer: VersionWriter;
       readonly maker: ChangeMaker | null;
     }
@@ -68,6 +72,8 @@ export function parseMemoryClear(eventKind: string, clear: unknown): ParsedClear
     provenance: memory.provenance,
     untilMs: memory.untilMs,
     wordsVersion: memory.wordsVersion,
+    editedVersion: memory.editedVersion ?? memory.wordsVersion,
+    isApproved: memory.isApproved === true,
     writer: memory.writer,
     maker: pickMaker(memory),
   };

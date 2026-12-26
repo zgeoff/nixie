@@ -9,6 +9,7 @@ import { runRead } from '../../system/act/run-read.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ShownVersion } from './collect-shown-turns.ts';
+import { cutText } from './cut-text.ts';
 import { formatScore } from './format-score.ts';
 
 export interface ShownMemoryListProps {
@@ -138,8 +139,7 @@ const longestLine = 80;
 function formatFirstLine(text: string): string {
   const trimmed = text.trim();
   const line = trimmed.split('\n', 1)[0] ?? '';
+  const preview = cutText({ value: line, selectionStart: null }, longestLine);
 
-  return line.length > longestLine || line.length < trimmed.length
-    ? `${line.slice(0, longestLine)}…`
-    : line;
+  return preview.length < trimmed.length ? `${preview}…` : preview;
 }

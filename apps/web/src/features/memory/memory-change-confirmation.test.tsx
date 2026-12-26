@@ -40,6 +40,23 @@ test('it lets you forget an item only once it has said what else goes', async ()
   });
 });
 
+test('it says before a forget that the model provider keeps what nixie sent it', () => {
+  const rendered = render(
+    <MemoryChangeConfirmation
+      change="forget"
+      item={buildMockMemoryItem()}
+      onClosed={() => {}}
+      onForgotten={() => {}}
+      version={1}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByText(/^Forget this item for good\?/u)).toHaveTextContent(
+    'The model provider keeps anything nixie already sent it.',
+  );
+});
+
 test('it names a feature that can not say what else goes, and still lets you forget', async () => {
   const rendered = render(
     <MemoryChangeConfirmation

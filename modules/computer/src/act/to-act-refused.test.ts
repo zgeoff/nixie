@@ -10,6 +10,16 @@ test('it says when a stopped act may have happened', () => {
   });
 });
 
+test('it passes on what the browser called a page that never came', () => {
+  const refused = toActRefused({
+    reason: 'unreachable',
+    mayHaveActed: false,
+    error: 'net::ERR_NAME_NOT_RESOLVED',
+  });
+
+  expect(refused.message).toBe('The site did not answer: net::ERR_NAME_NOT_RESOLVED.');
+});
+
 test('it says that the disk is full, under a kind of its own', () => {
   expect(toActRefused({ reason: 'disk-full', mayHaveActed: false })).toStrictEqual({
     kind: 'refused',

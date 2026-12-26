@@ -14,6 +14,7 @@ function setupTest() {
     writtenBy: 'owner',
     threadID: null,
     model: null,
+    isApproved: false,
     usage: 'never came up',
     state: 'active',
     subject: 'owner',

@@ -42,3 +42,23 @@ test('it gives nothing for a message that holds no words', () => {
 
   expect(ctx.format('user', null)).toBeNull();
 });
+
+test('it dates a message in the zone where it was written, even when it arrived later', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.format('user', {
+      text: 'Keep it through tonight',
+      zone: 'America/Los_Angeles',
+      writtenAtMs: Date.parse('2031-05-03T01:02:00Z'),
+    }),
+  ).toBe('you, 2 May 2031 18:02 America/Los_Angeles: "Keep it through tonight"');
+});
+
+test('it falls back to the current zone for an unknown device zone', () => {
+  const ctx = setupTest();
+
+  expect(ctx.format('user', { text: 'Order seeds', zone: 'Unknown/Place' })).toBe(
+    'you, 3 May 2031 14:02: "Order seeds"',
+  );
+});

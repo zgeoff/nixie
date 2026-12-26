@@ -72,9 +72,15 @@ const MAY_HAVE_ACTED =
 
 type Stopped = Extract<GuestReply, { kind: 'stopped' }>;
 
-export function toActRefused(stopped: Pick<Stopped, 'mayHaveActed' | 'reason'>): ActRefused {
+export function toActRefused(
+  stopped: Pick<Stopped, 'error' | 'mayHaveActed' | 'reason'>,
+): ActRefused {
   const refusal = REFUSALS[stopped.reason];
-  const message = stopped.mayHaveActed ? `${refusal.message} ${MAY_HAVE_ACTED}` : refusal.message;
+
+  const cause =
+    stopped.error === undefined ? refusal.message : `The site did not answer: ${stopped.error}.`;
+
+  const message = stopped.mayHaveActed ? `${cause} ${MAY_HAVE_ACTED}` : cause;
 
   return buildRefused(refusal.kind, message);
 }

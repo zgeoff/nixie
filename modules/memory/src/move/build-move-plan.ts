@@ -5,6 +5,7 @@ import { pickTopicSpelling } from '../items/pick-topic-spelling.ts';
 import type { LabelRow } from '../items/read-label-rows.ts';
 import { isUnderTopic } from '../topics/is-under-topic.ts';
 import type { MemoryRefusal } from '../types.ts';
+import { countCodePoints } from '../utils/count-code-points.ts';
 
 interface ItemMove {
   readonly row: LabelRow;
@@ -54,13 +55,13 @@ export function buildMovePlan(rows: readonly LabelRow[], input: MoveTopicInput):
     return refusePlan('same-topic', `Every item is already under ${to.subject}, ${topic}.`);
   }
 
-  const long = moves.find((move) => move.toTopic.length > MAX_TOPIC_LENGTH);
+  const long = moves.find((move) => countCodePoints(move.toTopic) > MAX_TOPIC_LENGTH);
 
   if (long !== undefined) {
     // It leaves out the sub-topic, which is the item's own words, so a forget has none to find here.
     return refusePlan(
       'topic-too-long',
-      `With its sub-topic, item ${long.row.shortID} would take a topic that is ${long.toTopic.length - MAX_TOPIC_LENGTH} characters over the limit of ${MAX_TOPIC_LENGTH}.`,
+      `With its sub-topic, item ${long.row.shortID} would take a topic that is ${countCodePoints(long.toTopic) - MAX_TOPIC_LENGTH} characters over the limit of ${MAX_TOPIC_LENGTH}.`,
     );
   }
 

@@ -345,7 +345,7 @@ test('it opens a new connection when you press Watch again', () => {
   });
 });
 
-test('it puts copied text on your clipboard only right after you pressed copy', async () => {
+test('it puts text that the desktop copied on your clipboard at once, with no key pressed here', async () => {
   const ctx = setupTest();
   const written = spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
 
@@ -355,32 +355,19 @@ test('it puts copied text on your clipboard only right after you pressed copy', 
 
   const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
 
-  const copy = (text: string) => {
-    act(() => {
-      ctx.viewers.started.at(-1)?.events.onCopy(text);
-    });
-  };
-
   ctx.showDesktop();
   ctx.tell('here');
 
-  copy('text of a page');
+  await act(async () => {
+    ctx.viewers.started.at(-1)?.events.onCopy('high at six');
 
-  await rendered.findByRole('button', { name: 'Copy it' });
-
-  const unasked = written.mock.calls.length;
-
-  fireEvent.keyDown(rendered.getByRole('application'), { key: 'c', ctrlKey: true });
-
-  copy('text you copied');
-  copy('text of a page again');
-
-  await rendered.findByRole('button', { name: 'Copy it' });
-
-  expect({ unasked, written: written.mock.calls }).toStrictEqual({
-    unasked: 0,
-    written: [['text you copied']],
+    await Promise.resolve();
   });
+
+  expect({
+    written: written.mock.calls,
+    offers: rendered.queryAllByRole('button', { name: 'Copy it' }).length,
+  }).toStrictEqual({ written: [['high at six']], offers: 0 });
 });
 
 test('it keeps text that the browser would not copy for a press of Copy it', async () => {
@@ -399,7 +386,6 @@ test('it keeps text that the browser would not copy for a press of Copy it', asy
 
   ctx.showDesktop();
   ctx.tell('here');
-  fireEvent.keyDown(rendered.getByRole('application'), { key: 'c', ctrlKey: true });
 
   act(() => {
     ctx.viewers.started.at(-1)?.events.onCopy('high at six');
@@ -425,22 +411,32 @@ test('it keeps text that the browser would not copy for a press of Copy it', asy
   expect(written.mock.calls).toStrictEqual([['high at six'], ['high at six'], ['high at six']]);
 });
 
-test('it drops the copied text as your hold ends, and takes none while you only watch', () => {
+test('it drops the copied text as your hold ends, and takes none while you only watch', async () => {
   const ctx = setupTest();
+
+  const written = spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+    new Error('the browser refuses'),
+  );
+
+  onTestFinished(() => {
+    written.mockRestore();
+  });
+
   const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
 
-  const copy = () => {
-    act(() => {
+  const copy = () =>
+    act(async () => {
       ctx.viewers.started.at(-1)?.events.onCopy('high at six');
+
+      await Promise.resolve();
     });
-  };
 
   const countOffers = () => rendered.queryAllByRole('button', { name: 'Copy it' }).length;
 
   ctx.showDesktop();
   ctx.tell('here');
 
-  copy();
+  await copy();
 
   const held = countOffers();
 
@@ -448,10 +444,78 @@ test('it drops the copied text as your hold ends, and takes none while you only 
 
   const released = countOffers();
 
-  copy();
+  await copy();
 
-  expect([held, released, countOffers()]).toStrictEqual([1, 0, 0]);
+  expect({ offers: [held, released, countOffers()], written: written.mock.calls }).toStrictEqual({
+    offers: [1, 0, 0],
+    written: [['high at six']],
+  });
 });
+
+test('it offers no older text whose copy the browser refused after a newer one', async () => {
+  const ctx = setupTest();
+  const older = Promise.withResolvers<undefined>();
+
+  const written = spyOn(navigator.clipboard, 'writeText')
+    .mockReturnValueOnce(older.promise)
+    .mockResolvedValue();
+
+  onTestFinished(() => {
+    written.mockRestore();
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+
+  await act(async () => {
+    ctx.viewers.started.at(-1)?.events.onCopy('high at six');
+    ctx.viewers.started.at(-1)?.events.onCopy('low at noon');
+    older.reject(new Error('the browser refuses'));
+
+    await older.promise.catch(() => {});
+  });
+
+  expect(rendered.queryAllByRole('button', { name: 'Copy it' })).toStrictEqual([]);
+  expect(written).toHaveBeenCalledTimes(2);
+});
+
+test.each([false, true])(
+  'it offers no text from a hold that ended before the copy failed, new hold %s',
+  async (again) => {
+    const ctx = setupTest();
+    const answer = Promise.withResolvers<undefined>();
+    const written = spyOn(navigator.clipboard, 'writeText').mockReturnValue(answer.promise);
+
+    onTestFinished(() => {
+      written.mockRestore();
+    });
+
+    const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+    ctx.showDesktop();
+    ctx.tell('here');
+
+    act(() => {
+      ctx.viewers.started.at(-1)?.events.onCopy('high at six');
+    });
+
+    ctx.tell('nobody');
+
+    if (again) {
+      ctx.tell('here');
+    }
+
+    await act(async () => {
+      answer.reject(new Error('the browser refuses'));
+
+      await answer.promise.catch(() => {});
+    });
+
+    expect(rendered.queryByRole('button', { name: 'Copy it' })).toBeNull();
+  },
+);
 
 test('it says that the computer wakes, and offers no take-over until it shows', () => {
   const ctx = setupTest();

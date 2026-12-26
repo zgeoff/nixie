@@ -1,12 +1,10 @@
 import type { NextWake, ReadTx, Worker } from '@heynixie/kernel';
 import { AWAKE_AFTER_USE_MS, COMPUTER_KINDS, DESKTOP_SUBJECT_TYPE } from '../constants.ts';
 import { askHandBack } from '../control/ask-hand-back.ts';
-import type { ControlPlan } from '../control/build-take-over.ts';
 import { tellThread } from '../control/tell-thread.ts';
 import type { LiveHolder } from '../control/types.ts';
 import { writeHandBack } from '../control/write-hand-back.ts';
-import type { HandBackRead } from '../control/write-hand-back.ts';
-import { findSiteHost } from '../page/find-site-host.ts';
+import type { HandBackPlan, HandBackRead } from '../control/write-hand-back.ts';
 import { connectWith, openWithLast } from '../session/open-desktop.ts';
 import type { Desktop, DesktopPlan } from '../session/open-desktop.ts';
 import { startTimeLimit } from '../session/start-time-limit.ts';
@@ -16,7 +14,7 @@ import type { LastUse } from '../state/read-last-use.ts';
 import { readOpenings } from '../state/read-openings.ts';
 import type { ComputerScope, ControlRow } from '../types.ts';
 
-export interface StayAwakePlan extends ControlPlan {
+export interface StayAwakePlan extends HandBackPlan {
   readonly desktop: DesktopPlan;
   readonly handBackAfterMs: number;
 }
@@ -144,10 +142,12 @@ async function readLeft(
   try {
     const read = await askHandBack(guest, limit.signal);
 
-    // A worker can't ask whether a rule denies the site in front, so its words stay out.
-    return read.front.kind === 'browser' && findSiteHost(read.front.address) !== null
-      ? { ...read, text: '' }
-      : read;
+    // Nobody handed this page back, so its words stay out, whatever its site.
+    const isBrowser =
+      read.front.kind === 'browser' ||
+      (read.front.kind === 'other' && read.front.isBrowser === true);
+
+    return isBrowser ? { ...read, text: '' } : read;
   } catch {
     // The computer comes back whatever its guest says.
     return null;

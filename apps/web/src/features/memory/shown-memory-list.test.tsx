@@ -9,7 +9,7 @@ import { pickField } from '../../system/utils/pick-field.ts';
 import type { ShownMemoryListProps } from './shown-memory-list.tsx';
 import { ShownMemoryList } from './shown-memory-list.tsx';
 
-function setupTest() {
+function setupTest(text = 'Waters the ferns\nEvery Monday') {
   const stub = buildStubNixie({
     'memory.read-versions': {
       versions: [
@@ -17,7 +17,7 @@ function setupTest() {
           itemID: 'item-1',
           shortID: 'mem_1',
           version: 2,
-          text: 'Waters the ferns\nEvery Monday',
+          text,
           score: 1.5,
         },
       ],
@@ -78,6 +78,16 @@ function setupTest() {
       ),
   };
 }
+
+test('it shows the first 80 characters without splitting an emoji', async () => {
+  const line = `a${'🌧'.repeat(79)}`;
+  const ctx = setupTest(`${line}b`);
+  const rendered = ctx.render();
+
+  const preview = await rendered.findByText(`${line}…`);
+
+  expect(preview).toBeVisible();
+});
 
 test('it opens a memory to its whole text', async () => {
   const ctx = setupTest();

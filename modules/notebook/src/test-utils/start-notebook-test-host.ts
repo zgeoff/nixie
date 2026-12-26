@@ -275,6 +275,13 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
           ids.map((id) => ({ type, id })),
         );
       }),
+    countLinksTo: (ids: readonly string[], type: string) =>
+      writePort((wired) =>
+        parts.notes.countLinksTo(
+          wired,
+          ids.map((id) => ({ type, id })),
+        ),
+      ),
     readText: (actor: 'owner' | 'assistant', noteID: string) =>
       writePort((wired) => {
         const reader = actor === 'owner' ? OWNER : ASSISTANT;

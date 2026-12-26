@@ -5,6 +5,7 @@ const id = z.number().int();
 const typedValue = z.strictObject({ control: z.string(), value: z.string() });
 
 const answerSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('check-download'), allowed: z.boolean() }),
   z.strictObject({ kind: z.literal('check-request'), refusal: z.string().nullable() }),
 
   // null when nixie opens nothing, and the guest then types nothing

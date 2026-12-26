@@ -63,6 +63,7 @@ interface ItemEdit {
 
 // A recall by plain item IDs, by a query, or both.
 interface RecallInput {
+  readonly includeHistory?: boolean;
   readonly items?: readonly string[];
   readonly query?: string;
 }
@@ -305,6 +306,7 @@ export async function startV1MemoryImport() {
           // The items a recall returns, for a recall the test expects to answer.
           recallItems: async (input: RecallInput) => {
             const read = await owner.act('memory.recall', {
+              includeHistory: input.includeHistory ?? false,
               ...(input.query === undefined ? {} : { query: input.query }),
               ...(input.items === undefined ? {} : { itemIDs: toItemIDs(input.items) }),
             });

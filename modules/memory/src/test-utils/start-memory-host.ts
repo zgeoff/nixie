@@ -112,6 +112,8 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
             provenance: 'untrusted',
             writer,
             wordsVersion: 1,
+            editedVersion: 1,
+            isApproved: false,
             maker: writer,
           }),
         );

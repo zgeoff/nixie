@@ -20,7 +20,7 @@ import { readLinksTo } from './reads/read-links-to.ts';
 import { readWeekCount } from './reads/read-week-count.ts';
 import { renderWeekLine } from './reads/render-week-line.ts';
 import { MOMENT_MIGRATIONS } from './schema/moment-migrations.ts';
-import { MOMENT_TEXTS } from './search/moment-texts.ts';
+import { MOMENT_TEXTS, createMomentTexts } from './search/moment-texts.ts';
 import { buildMomentItems } from './state/build-moment-items.ts';
 import { stretchesProjection } from './state/stretches-projection.ts';
 import type { MomentOptions, MomentParts, MomentTables } from './types.ts';
@@ -29,6 +29,7 @@ import type { MomentOptions, MomentParts, MomentTables } from './types.ts';
 // is copied, because a result expires long before a message does.
 export function createMoments(options: MomentOptions) {
   const items = buildMomentItems();
+  const texts = createMomentTexts();
 
   const kit = defineFeature<MomentTables>()({
     name: 'moments',
@@ -62,7 +63,7 @@ export function createMoments(options: MomentOptions) {
         'moments.unlink': buildLink(parts, 'unlink'),
         'moments.retire': buildChangeState(parts, 'retire'),
         'moments.restore': buildChangeState(parts, 'restore'),
-        'moments.find': buildFind(parts),
+        'moments.find': buildFind(parts, texts.rank),
         'moments.read': buildRead(parts),
         'moments.note': buildNote(parts),
         'moments.remove-reflection': buildRemoveReflection(parts),
@@ -70,6 +71,7 @@ export function createMoments(options: MomentOptions) {
         'moments.find-items': buildFindItems(parts),
         'moments.forget': buildForget(parts),
       },
+      inMemory: [texts.projection],
       projections: [kit.projection(items.projection), kit.projection(stretchesProjection)],
     }),
 

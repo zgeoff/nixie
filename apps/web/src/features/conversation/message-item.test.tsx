@@ -66,6 +66,31 @@ test("it shows the last error in a failed task's message without the marks for t
   );
 });
 
+test('it says that a damaged message would not open, and offers no forget of it', () => {
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'actor', actorID: 'actor-you' },
+        state: 'damaged',
+        detail: 'the record did not open',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect({
+    item: rendered.getByRole('listitem').textContent,
+    buttons: rendered.queryAllByRole('button'),
+  }).toStrictEqual({
+    item: "You — this message would not open, so its text can't be shown",
+    buttons: [],
+  });
+});
+
 test('it shows a reminder as plain text, with its name and its time on lines of their own', () => {
   const stub = buildStubNixie({});
 

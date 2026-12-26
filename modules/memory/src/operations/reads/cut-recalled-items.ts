@@ -1,4 +1,5 @@
 import type { RecalledItem } from '../../types.ts';
+import { countCodePoints } from '../../utils/count-code-points.ts';
 
 export interface CutItems {
   readonly items: RecalledItem[];
@@ -15,7 +16,7 @@ export function cutRecalledItems(items: readonly RecalledItem[], maxCharacters: 
 
   for (const item of items) {
     const fitted = kept.length === 0 ? cutHistory(item, maxCharacters) : item;
-    const size = JSON.stringify(fitted).length;
+    const size = countCodePoints(JSON.stringify(fitted));
 
     if (kept.length > 0 && used + size > maxCharacters) {
       break;
@@ -32,10 +33,10 @@ export function cutRecalledItems(items: readonly RecalledItem[], maxCharacters: 
 function cutHistory(item: RecalledItem, maxCharacters: number): RecalledItem {
   const history = item.history ?? [];
   let first = 0;
-  let size = JSON.stringify(item).length;
+  let size = countCodePoints(JSON.stringify(item));
 
   while (size > maxCharacters && first < history.length) {
-    size -= JSON.stringify(history[first]).length + 1;
+    size -= countCodePoints(JSON.stringify(history[first])) + 1;
     first += 1;
   }
 

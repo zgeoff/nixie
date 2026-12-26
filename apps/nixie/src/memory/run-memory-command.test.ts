@@ -142,6 +142,11 @@ test('it forgets an active fact and a retired one, and asks you nothing', async 
   const second = await ctx.run('memory-forget', `${retired.shortID}@1`);
   const shown = await ctx.run('memory-show', active.shortID);
 
+  expect(first.lines).toStrictEqual([
+    expect.stringContaining('The model provider keeps anything nixie already sent it.'),
+    expect.stringContaining('"itemIDs"'),
+  ]);
+
   expect({ codes: [first.code, second.code], left: await ctx.countItems(), shown }).toStrictEqual({
     codes: [0, 0],
     left: 0,
@@ -194,6 +199,7 @@ test('it says what a reset forgets and does nothing without --yes, then forgets 
         [
           'This forgets every fact in memory, with every version, and keeps the conversation, the notes and all the rest.',
           'Only a restore from a backup undoes it.',
+          'The model provider keeps anything nixie already sent it.',
           'Run nixie reset --only memories --yes to forget them.',
         ].join('\n'),
       ],
@@ -201,7 +207,9 @@ test('it says what a reset forgets and does nothing without --yes, then forgets 
     kept: 2,
     forgotten: {
       code: 0,
-      lines: ["nixie forgot 2 facts. Backups you've already made keep them until you delete them."],
+      lines: [
+        "nixie forgot 2 facts. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.",
+      ],
     },
     left: 0,
   });
@@ -332,7 +340,7 @@ test('it says after a reset that a damaged record may have left a quote', async 
   expect(ran).toStrictEqual({
     code: 0,
     lines: [
-      "nixie forgot 1 fact. Backups you've already made keep them until you delete them. One of its records was damaged, so a message that quotes it may stay.",
+      "nixie forgot 1 fact. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it. One of its records was damaged, so a message that quotes it may stay.",
     ],
   });
 });
