@@ -24,7 +24,11 @@ test('it reads every page from the time on, and keeps each message to a task', a
     };
   });
 
-  const records = await readSentActions(stub.nixie, 1000, new AbortController().signal);
+  const records = await readSentActions(
+    stub.nixie,
+    { threadID: 'conversation', fromMs: 1000 },
+    new AbortController().signal,
+  );
 
   const about = { type: 'threads.thread', id: 'conversation' };
 
@@ -54,7 +58,12 @@ test('it reads no further page once the caller has left', async () => {
   const caller = new AbortController();
 
   const held = stub.hold('kernel.activity');
-  const read = readSentActions(stub.nixie, 1000, caller.signal);
+
+  const read = readSentActions(
+    stub.nixie,
+    { threadID: 'conversation', fromMs: 1000 },
+    caller.signal,
+  );
 
   caller.abort();
   held.resolve();

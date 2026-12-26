@@ -7,5 +7,5 @@ export type HoldState = 'none' | 'paused' | 'stopped' | 'paused-by-nixie';
 export interface TimelineMessage {
   readonly messageID: string;
   readonly atMs: number;
-  readonly place: 'opens-turn' | 'fresh-start' | 'in-turn';
+  readonly place: 'opens-turn' | 'incoming' | 'fresh-start' | 'in-turn';
 }

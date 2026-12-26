@@ -20,6 +20,7 @@ import { pickField } from '../../system/utils/pick-field.ts';
 import { TaskPage } from './task-page.tsx';
 import { tasksModule } from './tasks-module.tsx';
 import { buildMockAction } from './test-utils/build-mock-action.ts';
+import { buildMockActivityPage } from './test-utils/build-mock-activity-page.ts';
 import { buildMockRun } from './test-utils/build-mock-run.ts';
 import { buildMockTask } from './test-utils/build-mock-task.ts';
 import { buildMockTurn } from './test-utils/build-mock-turn.ts';
@@ -35,6 +36,7 @@ function setupTest(task: WholeTask) {
     },
     'tasks.runs': { runs: [], passed: [], cursor: null },
     'kernel.actors': [],
+    'kernel.activity': buildMockActivityPage([]),
     'kernel.pause': null,
     'threads.read': {
       entries: [
@@ -566,6 +568,10 @@ test('it finds the task that stopped this one beyond the first activity page', a
   });
 
   ctx.stub.updateValueByInput('kernel.activity', (input) => {
+    if (pickField(input, 'fromMs') !== undefined) {
+      return buildMockActivityPage([]);
+    }
+
     const first = isRecord(input) && input['beforeSeq'] === undefined;
 
     return {
@@ -599,7 +605,12 @@ test('it stops looking for a missing stop on the last activity page with a curso
 
   await rendered.findByText('This task has ended, so it takes no more messages.');
 
-  expect(ctx.stub.calls.filter((call) => call.operation === 'kernel.activity')).toHaveLength(1);
+  expect(
+    ctx.stub.calls.filter(
+      (call) =>
+        call.operation === 'kernel.activity' && pickField(call.input, 'fromMs') === undefined,
+    ),
+  ).toHaveLength(1);
 });
 
 test('it says when undoing the schedule stopped the task', async () => {
@@ -915,6 +926,194 @@ test('it lists what a resting task was sent, with who sent each', async () => {
   ]);
 });
 
+test.each([
+  { title: 'the words the task sent', atMs: 150, target: 'Seven pears.' },
+  { title: 'the original entry when the times tie', atMs: 100, target: 'Is the moss dry?' },
+])('it opens at $title and shows the answer outside the tool details', async (row) => {
+  const ctx = setupTest(buildMockWholeTask());
+  const scroll = spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    scroll.mockRestore();
+  });
+
+  ctx.stub.updateValue('agent.turns', [
+    buildMockTurn({
+      startedAtMs: 101,
+      endedAtMs: 200,
+      tools: [{ name: 'tasks_message', outcome: 'done', actionID: 'a-1' }],
+    }),
+  ]);
+
+  const sent = buildMockActionRecord({
+    id: 'a-1',
+    operation: 'tasks.send',
+    cause: [{ type: 'threads.thread', id: 'tasks/task-1' }],
+    atMs: row.atMs,
+    summary: {
+      sentence: 'Message the conversation',
+      fields: [{ label: 'Message', value: 'Seven pears.' }],
+    },
+    sources: [{ type: 'threads.message', id: 'm-3' }],
+  });
+
+  ctx.stub.updateValue(
+    'kernel.activity',
+    buildMockActivityPage([
+      sent,
+      { ...sent, id: 'a-2', summary: null },
+      { ...sent, id: 'a-3', result: 'rejected' },
+      {
+        ...sent,
+        id: 'a-5',
+        summary: {
+          sentence: 'Message a task',
+          fields: [
+            { label: 'Task', value: 'Orchard' },
+            { label: 'Message', value: 'Other count.' },
+          ],
+        },
+      },
+      { ...sent, id: 'a-4', cause: [{ type: 'threads.thread', id: 'tasks/task-2' }] },
+    ]),
+  );
+
+  const held = ctx.stub.hold('kernel.activity');
+  const rendered = ctx.render();
+
+  await rendered.findByText('Misted.');
+  await rendered.router.navigate({ to: '/', hash: `at-${String(row.atMs)}` });
+
+  held.resolve();
+
+  const words = await rendered.findByText('Seven pears.');
+
+  expect({
+    opened: scroll.mock.contexts.map(
+      (item) => item === rendered.getByText(row.target).closest('li'),
+    ),
+    details: words.closest('details'),
+    lines: rendered.getByRole('list', { name: 'Messages' }).textContent,
+  }).toStrictEqual({
+    opened: [true],
+    details: null,
+    lines:
+      'Moss watchIs the moss dry?To the conversationSeven pears.The taskMisted.Used 1 tooltasks_message — done',
+  });
+});
+
+test('it opens the delivered message even after the sending turn has left the turn list', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const scroll = spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    scroll.mockRestore();
+  });
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'm-1', who: 'user', atMs: 100, text: 'Check the plums.', isCut: false }],
+    next: 'older',
+  });
+
+  const sent = buildMockActionRecord({
+    operation: 'tasks.send',
+    cause: [{ type: 'threads.thread', id: 'tasks/task-1' }],
+    atMs: 50,
+    rulings: [
+      {
+        check: 'answer',
+        phase: 'commit',
+        ruling: { kind: 'allow', reason: { text: 'Approved.', credits: [] } },
+        atMs: 200,
+      },
+    ],
+    summary: {
+      sentence: 'Message the conversation',
+      fields: [{ label: 'Message', value: 'Six plums.' }],
+    },
+    sources: [{ type: 'threads.message', id: 'm-4' }],
+  });
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => {
+    const records = pickField(input, 'toMs') === 100 ? [sent] : [];
+
+    return buildMockActivityPage(records);
+  });
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Check the plums.');
+  await rendered.router.navigate({ to: '/', hash: 'at-200' });
+
+  const words = await rendered.findByText('Six plums.');
+
+  await waitFor(() => {
+    expect(scroll.mock.contexts[0]).toBe(words.closest('li'));
+  });
+});
+
+test('it removes the words a task sent while the read after a forget is pending', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  ctx.stub.updateValue(
+    'kernel.activity',
+    buildMockActivityPage([
+      buildMockActionRecord({
+        operation: 'tasks.send',
+        cause: [{ type: 'threads.thread', id: 'tasks/task-1' }],
+        atMs: 150,
+        summary: {
+          sentence: 'Message the conversation',
+          fields: [{ label: 'Message', value: 'Nine ferns.' }],
+        },
+        sources: [{ type: 'threads.message', id: 'm-5' }],
+      }),
+    ]),
+  );
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Nine ferns.');
+
+  ctx.stub.hold('kernel.activity');
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    expect(rendered.queryByText('Nine ferns.')).toBeNull();
+  });
+});
+
+test.each([100, 101])(
+  'it opens the thread at %i even when its actions fail to load',
+  async (atMs) => {
+    const ctx = setupTest(buildMockWholeTask());
+    const scroll = spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
+
+    onTestFinished(() => {
+      scroll.mockRestore();
+    });
+
+    ctx.stub.updateResult('kernel.activity', {
+      kind: 'failed',
+      actionID: 'a-1',
+      reason: 'Unavailable.',
+    });
+
+    const rendered = ctx.render();
+
+    await rendered.findByText(/^The messages it sent did not load/u);
+    await rendered.router.navigate({ to: '/', hash: `at-${atMs}` });
+
+    await waitFor(() => {
+      expect(scroll.mock.contexts[0]).toBe(rendered.getByText('Is the moss dry?').closest('li'));
+    });
+  },
+);
+
 test('it opens at the message that a link names by its time', async () => {
   const ctx = setupTest(buildMockWholeTask());
   const scroll = spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
@@ -1061,6 +1260,7 @@ test.each([
   ['tasks.runs', 'Its runs did not load.'],
   ['threads.read', 'Its messages did not load.'],
   ['agent.turns', 'What its turns did, did not load.'],
+  ['kernel.activity', 'The messages it sent did not load.'],
 ] as const)('it loads %s again after a failure', async (operation, sentence) => {
   const ctx = setupTest(buildMockWholeTask());
   const gate = ctx.stub.hold(operation);

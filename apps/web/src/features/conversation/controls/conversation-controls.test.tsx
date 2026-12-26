@@ -237,7 +237,7 @@ test('it holds the stop until the actions it cancels load, and loads them again 
   ]);
 
   await ctx.user.click(reload);
-  await rendered.findByText('The stop cancels 1 action not yet started: mail.send.');
+  await rendered.findByText('When this list loaded, 1 action was queued — mail.send.');
 
   expect(wasOff).toBeTrue();
   expect(rendered.getByRole('button', { name: 'Stop the conversation' })).toBeEnabled();
@@ -283,7 +283,7 @@ test('it holds the conversation, stops its own sends that it listed, and ends ea
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
   await ctx.user.click(stop);
-  await rendered.findByText('The stop cancels 1 action not yet started: mail.send.');
+  await rendered.findByText('When this list loaded, 1 action was queued — mail.send.');
   await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
 
   await waitFor(() => {
@@ -350,7 +350,7 @@ test('it previews a held approval and leaves cancellation to Stop', async () => 
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
   await ctx.user.click(stop);
-  await rendered.findByText('The stop cancels 1 action not yet started: web.fetch.');
+  await rendered.findByText('When this list loaded, 1 action was queued — web.fetch.');
   await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
 
   await waitFor(() => {
@@ -370,7 +370,7 @@ test('it keeps confirmation and dismissal from racing during the last read', asy
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
   await ctx.user.click(stop);
-  await rendered.findByText('The stop cancels no queued action.');
+  await rendered.findByText('Nothing was queued when this list loaded.');
 
   const read = ctx.stub.hold('kernel.activity');
 
@@ -394,7 +394,7 @@ test('it asks again when a send joined the queue while the confirmation was open
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
   await ctx.user.click(stop);
-  await rendered.findByText('The stop cancels no queued action.');
+  await rendered.findByText('Nothing was queued when this list loaded.');
 
   ctx.updateActivity([
     buildMockActionRecord({
@@ -405,7 +405,7 @@ test('it asks again when a send joined the queue while the confirmation was open
   ]);
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
-  await rendered.findByText('The stop cancels 1 action not yet started: mail.send.');
+  await rendered.findByText('When this list loaded, 1 action was queued — mail.send.');
 
   expect(ctx.readPresses()).toStrictEqual([]);
 });
@@ -439,7 +439,7 @@ test('it finishes a stop when a timer ended in the meantime', async () => {
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
   await ctx.user.click(stop);
-  await rendered.findByText('The stop cancels no queued action.');
+  await rendered.findByText('Nothing was queued when this list loaded.');
   await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
 
   await waitFor(() => {
