@@ -1786,7 +1786,9 @@ test('it sends a recording picked again after removal and keeps it after disconn
   await settings.signInWithPasskey();
   await settings.view.navigate(`${served.url}/recordings`);
   await settings.waitForText('nixie can’t listen to recordings yet.');
-  await page.view.navigate(served.url);
+  await page.view.navigate(`${served.url}/recordings`);
+  await page.waitForText('nixie can’t listen to recordings yet.');
+  await page.view.click('a[href="/"]');
   await page.waitForText('No messages yet.');
 
   const before: unknown = await page.view.evaluate(`document.querySelector('${picker}') === null`);

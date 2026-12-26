@@ -657,7 +657,6 @@ test('it erases the answer with the recording, and keeps the question', async ()
   const question = 'And now?';
 
   const again = await ctx.act('garden').act('recordings.ask', { fileID, question });
-  const unknown = await ctx.act('garden').act('recordings.ask', { fileID: 'never-was', question });
 
   expect({
     answer: answer.after,
@@ -666,7 +665,10 @@ test('it erases the answer with the recording, and keeps the question', async ()
     heard: ctx.scripted.asked.length,
     charges: ctx.paid.listCharges().length,
   }).toStrictEqual({
-    again: unknown,
+    again: {
+      kind: 'invalid',
+      issues: [{ path: ['fileID'], message: expect.stringContaining('no file you can open') }],
+    },
     heard: 1,
     charges: 1,
     answer: [],
