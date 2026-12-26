@@ -521,7 +521,11 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
 
     const names = listed.kind === 'done' ? listed.value.tasks.map((task) => task.name) : [];
 
-    expect(names).toContain(reachable.job.name);
+    expect(names).toIncludeSameMembers([
+      reachable.tasks.held,
+      reachable.tasks.open,
+      reachable.job.name,
+    ]);
   });
 
   await you.act('conversation.post', { text: question });
@@ -679,7 +683,11 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
 
     const names = listed.kind === 'done' ? listed.value.tasks.map((task) => task.name) : [];
 
-    expect(names).toContain(reachable.job.name);
+    expect(names).toIncludeSameMembers([
+      reachable.tasks.held,
+      reachable.tasks.open,
+      reachable.job.name,
+    ]);
   });
 
   const beforeRestart = await readTexts(first);
@@ -745,7 +753,7 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
   });
 });
 
-test('it holds a v1 task to its account on the imported store, and wakes the task that v1 kept open for your message', async () => {
+test('it holds a v1 task to one of the two accounts on the imported store, and wakes the task that v1 kept open for your message', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');

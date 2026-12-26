@@ -2,4 +2,4 @@ name: Nursery post
 brief: Read the mail from the nursery.
 trigger: { at: '2027-12-01T09:00:00Z' }
 tools: [gmail.read]
-connections: { gmail.read: [c48d50c4mt] }
+connections: { gmail.read: [dwdv1mafy5] }
