@@ -171,6 +171,22 @@ test('it drops the sent line when the page clears forgotten action words before 
   });
 });
 
+test('it drops forgotten action words while the page still reads earlier messages', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render('conversation');
+
+  await rendered.findByRole('link', { name: /Seed prices/u });
+
+  ctx.stub.hold('kernel.activity');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Show earlier messages' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Forget action' }));
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('link')).toBeNull();
+  });
+});
+
 test('it takes a line away once its message or its task is forgotten', async () => {
   const ctx = setupTest();
   const rendered = ctx.render('conversation');

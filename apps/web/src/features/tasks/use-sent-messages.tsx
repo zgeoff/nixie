@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { readAgain } from '../../system/act/read-again.ts';
 import { HELD_ACTIONS_KEY } from '../../system/activity/constants.ts';
+import type { ActionRecord } from '../../system/activity/types.ts';
 import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import type { TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
@@ -29,15 +30,18 @@ export function useSentMessages(threadID: string, sinceMs: number | null): Timel
   const isShown = threadID === CONVERSATION_THREAD_ID && sinceMs !== null;
 
   const read = useQuery({
-    queryKey: [...sentKey, sinceMs, erasures],
+    queryKey: [...sentKey, erasures, sinceMs],
     queryFn: (context) => readSentActions(nixie, sinceMs ?? 0, context.signal),
     enabled: isShown,
 
-    // The lines stay while the page reads for the earlier messages that it just loaded.
-    placeholderData: (previous, query) =>
-      query?.queryKey.at(-1) === erasures ? previous : undefined,
+    // Keep earlier lines in the cache while loading more history so a local forget clears them too.
+    initialData: () =>
+      queryClient.getQueriesData<readonly ActionRecord[]>({
+        queryKey: [...sentKey, erasures],
+        type: 'active',
+      })[0]?.[1],
     refetchOnWindowFocus: false,
-    staleTime: Number.POSITIVE_INFINITY,
+    staleTime: 0,
 
     // The words leave with the page, so a forget made elsewhere leaves none to come back to.
     gcTime: 0,
