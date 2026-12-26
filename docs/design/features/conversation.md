@@ -73,7 +73,7 @@ export function createConversation(options: CreateConversationOptions) {
 - **Start fresh replaces the reset.** This was asked for. The assistant starts again with no memory
   of the talk, and you can still scroll back and read it. v1's reset erased it.
 - **Only the conversation can ask to forget a message or a tool call.** In v1 a task can ask it of
-  its own thread too. You still forget anything from a task's page or the task as a whole.
+  its own thread too. You still forget a task as a whole from its page.
 - **[A forget is narrow](../../decisions/0072-forget-is-narrow.md).** A memory that quotes a
   forgotten message keeps its own text and history, and the page says so before you press. In v1 the
   memory lost its history.
@@ -330,7 +330,9 @@ loaded, and "Keep it running" leaves everything as it was.
 
 **Pause and Resume** hold the conversation without canceling anything, through `kernel.pause` and
 `kernel.resume` with `only`. A pause waits for the step that runs. A pause of all of nixie holds the
-conversation too, and Resume here lets it through that pause, as a task's button does.
+conversation too, and Resume here lets it through that pause, as a task's button does. After a
+restore, only the banner's resume of all of nixie lets the conversation go on, so the conversation
+offers no Resume of its own.
 
 ### The composer
 
