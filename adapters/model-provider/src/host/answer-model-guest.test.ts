@@ -42,7 +42,6 @@ function setupTest() {
 
   const routes = {
     'anthropic key': {
-      list: 'anthropic',
       turn: { ...messagesTurn, source: { provider: 'anthropic', api: 'anthropic-messages' } },
       moved: responsesTurn,
       route: {
@@ -52,7 +51,6 @@ function setupTest() {
       },
     },
     'claude plan': {
-      list: 'anthropic',
       turn: { ...messagesTurn, source: { provider: 'anthropic', api: 'anthropic-messages' } },
       moved: responsesTurn,
       route: {
@@ -62,7 +60,6 @@ function setupTest() {
       },
     },
     openrouter: {
-      list: 'openrouter',
       turn: { ...messagesTurn, source: { provider: 'openrouter', api: 'anthropic-messages' } },
       moved: responsesTurn,
       route: {
@@ -72,7 +69,6 @@ function setupTest() {
       },
     },
     'openai key': {
-      list: 'openai',
       turn: { ...responsesTurn, source: { provider: 'openai', api: 'openai-responses' } },
       moved: messagesTurn,
       route: {
@@ -82,7 +78,6 @@ function setupTest() {
       },
     },
     'chatgpt plan': {
-      list: 'chatgpt',
       turn: {
         ...responsesTurn,
         source: { provider: 'openai-codex', api: 'openai-codex-responses' },
@@ -486,12 +481,37 @@ test('it sends the beta features that it checked, whatever the space between the
   ]);
 });
 
-test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt plan'] as const)(
-  'it sends each request of the real guest whole, for each model and effort of the %s route',
-  async (name) => {
+test.each(
+  (
+    [
+      ['anthropic key', 'anthropic'],
+      ['claude plan', 'anthropic'],
+      ['openrouter', 'openrouter'],
+      ['openai key', 'openai'],
+      ['chatgpt plan', 'chatgpt'],
+    ] as const
+  ).flatMap(([name, list]) => {
+    const listed = readListedModels(list).flatMap((model) =>
+      model.efforts.flatMap((effort) =>
+        (['same-model', 'moved', 'small'] as const).map((scenario) => ({
+          name,
+          model: model.id,
+          effort,
+          scenario,
+        })),
+      ),
+    );
+
+    return [
+      listed,
+      { name, model: 'home-moss', effort: 'medium', scenario: 'unlisted' } as const,
+    ].flat();
+  }),
+)(
+  'it sends the $scenario guest request whole for $name with $model at $effort effort',
+  async (entry) => {
     const ctx = setupTest();
-    const row = ctx.routes[name];
-    const route = row.route;
+    const row = ctx.routes[entry.name];
     const inputSchema = { type: 'object', properties: { bed: { type: 'string' } } };
     const picture = { mediaType: 'image/png', data: 'Qg==' };
 
@@ -529,67 +549,61 @@ test.each(['anthropic key', 'claude plan', 'openrouter', 'openai key', 'chatgpt 
       ],
     });
 
+    const profile = { ...row.route, model: entry.model, effort: entry.effort };
+
+    const scenarios = {
+      'same-model': () => ({
+        profile: { ...profile, cacheLifetime: 'long' },
+        request: buildRequest(entry.model, row.turn),
+      }),
+      moved: () => ({
+        profile: { ...profile, cacheLifetime: 'long' },
+        request: buildRequest('fern-1', row.moved),
+      }),
+      small: () => ({
+        profile: { ...profile, cacheLifetime: 'short', maxTokens: 1000 },
+        request: {
+          cacheKey: 'small',
+          system: '',
+          tools: [],
+          messages: [{ role: 'user', text: 'Hi' }],
+        },
+      }),
+      unlisted: () => ({
+        profile: { ...profile, cacheLifetime: 'short', unlisted: { contextWindow: 32_000 } },
+        request: buildRequest(entry.model, row.turn),
+      }),
+    } satisfies Record<
+      typeof entry.scenario,
+      () => { profile: ProviderProfile; request: ModelRequest }
+    >;
+
+    const scenario = scenarios[entry.scenario]();
     const asked: { headers: Record<string, string>; body: unknown }[] = [];
 
-    const readAnswer = async (profile: ProviderProfile, request: ModelRequest): Promise<void> => {
-      const events = streamModelAnswer(
-        toGuestProfile(profile, 'r-1'),
-        request,
-        async (url, init) => {
-          const out = new Request(url, init);
+    const events = streamModelAnswer(
+      toGuestProfile(scenario.profile, 'r-1'),
+      scenario.request,
+      async (url, init) => {
+        const out = new Request(url, init);
 
-          const body: unknown = await out.clone().json();
+        const body: unknown = await out.clone().json();
 
-          asked.push({ headers: Object.fromEntries(out.headers), body });
+        asked.push({ headers: Object.fromEntries(out.headers), body });
 
-          return ctx.answer(profile, out);
-        },
-        new AbortController().signal,
-      );
-
-      await Array.fromAsync(events);
-    };
-
-    const profiles = readListedModels(row.list).flatMap((model) =>
-      model.efforts.map((effort) => ({ ...route, model: model.id, effort })),
+        return ctx.answer(scenario.profile, out);
+      },
+      new AbortController().signal,
     );
 
-    const unlisted = { ...route, model: 'home-moss', effort: 'medium' } as const;
+    await Array.fromAsync(events);
 
-    for (const [index, profile] of profiles.entries()) {
-      // Bun collects late in a process whose heap is large, and the 3,109 requests of the openrouter
-      // route can leave 234 MiB of garbage there. The first collection takes what earlier tests left.
-      // One can take 240 ms, so the test makes few.
-      if (index % 200 === 0) {
-        Bun.gc(true);
-      }
+    const sent = ctx.sent.map((request) => {
+      const body: unknown = JSON.parse(request.body);
 
-      await readAnswer(
-        { ...profile, cacheLifetime: 'long' },
-        buildRequest(profile.model, row.turn),
-      );
+      return { headers: request.headers, body };
+    });
 
-      await readAnswer({ ...profile, cacheLifetime: 'long' }, buildRequest('fern-1', row.moved));
-
-      await readAnswer(
-        { ...profile, cacheLifetime: 'short', maxTokens: 1000 },
-        { cacheKey: 'small', system: '', tools: [], messages: [{ role: 'user', text: 'Hi' }] },
-      );
-    }
-
-    await readAnswer(
-      { ...unlisted, cacheLifetime: 'short', unlisted: { contextWindow: 32_000 } },
-      buildRequest('home-moss', row.turn),
-    );
-
-    const sent = await Promise.all(
-      ctx.sent.map(async (request) => {
-        const body: unknown = await new Response(request.body).json();
-
-        return { headers: request.headers, body };
-      }),
-    );
-
-    expect(sent).toStrictEqual(asked);
+    expect({ askedCount: asked.length, sent }).toStrictEqual({ askedCount: 1, sent: asked });
   },
 );
