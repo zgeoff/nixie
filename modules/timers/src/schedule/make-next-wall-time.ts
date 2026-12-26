@@ -1,24 +1,27 @@
 import { RRuleTemporal } from 'rrule-temporal';
 import type { ByDay, Repeat } from './types.ts';
 
-// Takes and returns wall times: the milliseconds of a local date and time, as if the clock were
-// UTC. The rule has no zone, because the library drops a time inside a spring-forward gap when it
-// has one. Gives null when the rule never fires again, such as the 30th of February.
-export function pickNextWallTime(repeat: Repeat, afterWallMs: number): number | null {
-  const times = [...new Set(repeat.at ?? ['00:00'])];
-  let first: number | null = null;
+// The rule has no zone, because the library drops a time inside a spring-forward gap when it
+// has one. Each cursor only advances, so later slots stay candidates until the walk reaches them.
+export function makeNextWallTime(repeat: Repeat) {
+  const slots = [...new Set(repeat.at ?? ['00:00'])].map((time) => ({
+    rule: new RRuleTemporal({ rruleString: buildRuleText(repeat, time) }),
+    next: Number.NEGATIVE_INFINITY,
+  }));
 
-  for (const time of times) {
-    const rule = new RRuleTemporal({ rruleString: buildRuleText(repeat, time) });
+  return (afterWallMs: number): number | null => {
+    let first = Number.POSITIVE_INFINITY;
 
-    const next = findNextWall(rule, afterWallMs);
+    for (const slot of slots) {
+      if (slot.next <= afterWallMs) {
+        slot.next = findNextWall(slot.rule, afterWallMs) ?? Number.POSITIVE_INFINITY;
+      }
 
-    if (next !== null && (first === null || next < first)) {
-      first = next;
+      first = Math.min(first, slot.next);
     }
-  }
 
-  return first;
+    return Number.isFinite(first) ? first : null;
+  };
 }
 
 const FREQUENCIES = {

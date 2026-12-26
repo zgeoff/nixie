@@ -212,12 +212,25 @@ test.each([
   ctx.prices.dollarsEach = row.dollarsEach;
 
   const usage = { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
+  const isForTask = ctx.isFor('Sow');
+
+  // With 60 tool results the discarded work can grow a busy test process by over 200 MiB.
+  // Collect it in batches while keeping the full transcript and every request.
+  const acceptsTurn: typeof isForTask = (request) => {
+    if (!isForTask(request)) {
+      return false;
+    }
+
+    Bun.gc(true);
+
+    return true;
+  };
 
   ctx.script(
-    ...Array.from({ length: 60 }, () => ({
+    ...Array.from({ length: 60 }, (_, index) => ({
       toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
       usage,
-      when: ctx.isFor('Sow'),
+      when: (index + 1) % 20 === 0 ? acceptsTurn : isForTask,
     })),
     { text: 'Sown.', usage, when: ctx.isFor('Sow') },
     { text: 'Good.', when: ctx.isForConversation },

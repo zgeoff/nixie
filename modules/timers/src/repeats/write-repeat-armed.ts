@@ -1,7 +1,7 @@
 import type { JsonObject, SubjectRef, WiredRead, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { repeatEventKinds, repeatSubjectType } from '../constants.ts';
-import { pickScheduleFire } from '../schedule/pick-next-fire.ts';
+import { pickScheduleFire } from '../schedule/pick-schedule-fire.ts';
 import { pickUnhandledFire } from '../schedule/pick-unhandled-fire.ts';
 import { toNormalizedSchedule } from '../schedule/to-normalized-schedule.ts';
 import type { RepeatSchedule } from '../schedule/types.ts';

@@ -1,4 +1,4 @@
-import { pickScheduleFire } from './pick-next-fire.ts';
+import { pickScheduleFire } from './pick-schedule-fire.ts';
 import type { HandledSlots, NextFire, NormalizedSchedule } from './types.ts';
 
 // The first slot after the ones a repeat has handled. In a zone further west, a local date and time
