@@ -10,6 +10,7 @@ export interface MemoryParts extends Pick<
   | 'readTranscript'
   | 'describeRecord'
   | 'readLinksTo'
+  | 'readMomentsOf'
   | 'probeOwnMessage'
   | 'probeOwnTurn'
   | 'readOwnNotesGrant'
