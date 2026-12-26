@@ -1,29 +1,20 @@
 {
   "name": "@heynixie/contract",
   "version": "0.0.0",
-  "description": "The oRPC contract of the nixie API, with the types a client needs",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/zgeoff/nixie.git",
-    "directory": "libs/contract"
-  },
+  "private": true,
+  "description": "the oRPC contract of nixie's API, and the link every client calls it with",
   "type": "module",
-  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./host": "./src/host/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
-  },
-  "scripts": {
-    "openapi": "bun ../../scripts/openapi/write-openapi-document.ts"
   },
   "dependencies": {
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
-    "@orpc/openapi": "catalog:",
-    "@orpc/tanstack-query": "catalog:",
-    "@orpc/zod": "catalog:",
-    "@tanstack/query-core": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/std": "catalog:"
   }
 }

@@ -1,6 +1,6 @@
 import type { StreamClient } from '@wringer/stream';
-import type { ConversationRecord } from './collect-conversation-records';
-import { collectConversationRecords } from './collect-conversation-records';
+import type { ConversationRecord } from './collect-conversation-records.ts';
+import { collectConversationRecords } from './collect-conversation-records.ts';
 
 // Reads the records the harness printed since `use` last marked the stream. It checks no value: an
 // agent finds the owner's message and the reply its check made in the list.

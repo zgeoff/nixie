@@ -1,0 +1,663 @@
+import { expect, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+import { Conversation } from '../features/conversation/conversation.tsx';
+import { OutboxProvider } from '../features/conversation/outbox-provider.tsx';
+import { buildMockMessage } from '../features/conversation/test-utils/build-mock-message.ts';
+import { FilesPage } from '../features/files/files-page.tsx';
+import { InstructionsPage } from '../features/instructions/instructions-page.tsx';
+import { RemindersPage } from '../features/reminders/reminders-page.tsx';
+import { RulesPage } from '../features/rules/rules-page.tsx';
+import { buildMockListedRule } from '../features/rules/test-utils/build-mock-listed-rule.ts';
+import { TasksPage } from '../features/tasks/tasks-page.tsx';
+import { buildMockTask } from '../features/tasks/test-utils/build-mock-task.ts';
+import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
+import { burstQuietMs } from '../system/live/create-burst-gatherer.ts';
+import { LiveProvider } from '../system/live/live-provider.tsx';
+import type { CardOutcome } from '../system/questions/pick-question-cards.ts';
+import { QuestionCard } from '../system/questions/question-card.tsx';
+import { QuestionsPage } from '../system/questions/questions-page.tsx';
+import { buildLiveStreams } from '../system/test-utils/build-live-streams.ts';
+import { buildMockActionRecord } from '../system/test-utils/build-mock-action-record.ts';
+import { buildMockQuestion } from '../system/test-utils/build-mock-question.ts';
+import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.ts';
+import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
+import type { StubNixie } from '../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../system/test-utils/build-stub-timer.ts';
+import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
+import { render } from '../system/test-utils/render.tsx';
+import { UnsentProvider } from '../system/unsent/unsent-provider.tsx';
+import {
+  buildNotebookModule,
+  codeModule,
+  conversationModule,
+  filesModule,
+  instructionsModule,
+  placesModule,
+  recordingsModule,
+  remindersModule,
+  rulesModule,
+  tasksModule,
+} from './index.ts';
+
+test('it says older backups keep a note on the card that forgets it', () => {
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({ operation: 'notebook.forget' })}
+    />,
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
+  );
+
+  expect(rendered.getByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).toBeInTheDocument();
+});
+
+test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
+  {
+    title: 'once you approve its forget',
+    outcome: {
+      kind: 'answered',
+      answer: { kind: 'answered', result: { kind: 'done', actionID: 'action-1', value: null } },
+      choice: 'approve',
+    },
+  },
+  { title: 'once its forget was answered on another device', outcome: { kind: 'gone' } },
+  {
+    title: 'once nixie runs a forget that a pause held',
+    outcome: { kind: 'released', choice: 'approve' },
+  },
+])('it takes the words nixie erased off the card $title', async (row) => {
+  const rendered = renderWithRouter(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={row.outcome}
+      question={buildMockQuestion({
+        operation: 'notebook.forget',
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Forget the note Shed keys',
+            fields: [{ label: 'Note', value: 'Shed keys' }],
+            approveLabel: 'Forget note',
+          },
+          version: 'version-1',
+        },
+      })}
+    />,
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
+  );
+
+  await expect(rendered.findByText('Forget note')).resolves.toBeInTheDocument();
+
+  expect(rendered.queryByText(/Shed keys/u)).toBeNull();
+});
+
+test('it says that a question came from the conversation by name', async () => {
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled={false}
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'conversation' }] })}
+    />,
+    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [conversationModule] },
+  );
+
+  await expect(rendered.findByText('the conversation')).resolves.toBeInTheDocument();
+});
+
+test('it says in the conversation which places the assistant blocked and took off, below that turn', async () => {
+  const cause = [{ type: 'threads.thread', id: 'conversation' }];
+
+  const stub = buildStubNixie({
+    'conversation.read': [buildMockMessage({ text: 'No more from the shop.', atMs: 1000 })],
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+    'kernel.activity': {
+      records: [
+        buildMockActionRecord({
+          id: 'action-2',
+          operation: 'places.remove',
+          cause,
+          atMs: 3000,
+          summary: {
+            sentence: 'Take a place off the list',
+            fields: [{ label: 'Place', value: 'sam@example.org' }],
+          },
+        }),
+        buildMockActionRecord({
+          id: 'action-1',
+          operation: 'places.block',
+          cause,
+          atMs: 2000,
+          summary: {
+            sentence: 'Block a place',
+            fields: [{ label: 'Place', value: 'shop.example' }],
+          },
+        }),
+      ],
+      nextAfterSeq: 2,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    { nixie: stub.nixie, modules: [conversationModule, placesModule] },
+  );
+
+  await rendered.findAllByRole('listitem', { name: 'place narrowed' });
+
+  const list = within(rendered.getByRole('list', { name: 'Conversation' }));
+
+  expect(list.getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual([
+    expect.stringContaining('No more from the shop.'),
+    'Lowered shop.example to blocked',
+    'Removed sam@example.org',
+  ]);
+});
+
+test('it says nothing of backups on the card that retires a note', () => {
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({ operation: 'notebook.retire' })}
+    />,
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
+  );
+
+  expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).not.toBeInTheDocument();
+});
+
+test('it keeps the program off the card that asks to run code until you open it, and shows each edit of the input, and never the result', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.result': {
+      result: null,
+      input: { kind: 'present', value: { program: 'print(9)' } },
+    },
+  });
+
+  const user = userEvent.setup();
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionCard
+        areNamesSettled
+        onSettled={() => {}}
+        outcome={null}
+        question={buildMockQuestion({ operation: 'code.run', actionID: 'action-9' })}
+      />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [codeModule],
+    },
+  );
+
+  const readsBefore = stub.calls.filter((call) => call.operation === 'kernel.result');
+
+  await user.click(rendered.getByText('What nixie will run'));
+  await rendered.findByText('print(9)');
+
+  stub.updateValue('kernel.result', {
+    result: null,
+    input: { kind: 'present', value: { program: 'print(10)' } },
+  });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.action-edited' }),
+  });
+
+  await rendered.findByText('print(10)');
+
+  stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'action-9', value: { stdout: 'ten' } },
+    input: { kind: 'present', value: { program: 'print(11)' } },
+  });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.action-settled' }),
+  });
+
+  await rendered.findByText('print(11)');
+
+  expect(rendered.queryByRole('region', { name: 'Result' })).not.toBeInTheDocument();
+
+  expect({
+    readsBefore,
+    reads: stub.calls.find((call) => call.operation === 'kernel.result')?.input,
+  }).toStrictEqual({ readsBefore: [], reads: { actionID: 'action-9' } });
+});
+
+test('it offers to attach a recording in the open conversation once you save a key, and takes the offer back with the key', async () => {
+  const streams = buildLiveStreams();
+
+  const read = {
+    isConnected: false,
+    listener: 'Orchard Ear',
+    origin: 'https://ear.orchard.test',
+    model: 'ear-2',
+    dollarsPerSecond: 0.000032,
+    dollarsPerQuestion: 0.009,
+  };
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+    'recordings.read': read,
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [conversationModule, recordingsModule],
+    },
+  );
+
+  await rendered.findByLabelText('Photos');
+
+  const offerBefore = rendered.queryByLabelText('Recording');
+
+  stub.updateValue('recordings.read', { ...read, isConnected: true });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'recordings.connected' }),
+  });
+
+  const offer = await rendered.findByLabelText('Recording');
+
+  stub.updateValue('recordings.read', read);
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'recordings.disconnected' }),
+  });
+
+  await waitFor(() => {
+    expect(offer).not.toBeInTheDocument();
+  });
+
+  expect(offerBefore).toBeNull();
+});
+
+test('it marks a listed file as sent once nixie sends it, with no reload', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'code.read-sent': { sent: [] },
+    'files.list': {
+      files: [
+        {
+          file: 'file-1',
+          name: 'plan.csv',
+          mediaType: 'text/csv',
+          bytes: 2048,
+          durationMs: null,
+          savedAtMs: 0,
+          feature: 'code',
+          threadID: 'conversation',
+          madeWith: { type: 'code.run', id: 'run-1' },
+        },
+      ],
+      next: null,
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <FilesPage kind={undefined} onKind={() => {}} />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [filesModule, codeModule],
+    },
+  );
+
+  await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
+
+  await waitFor(() => {
+    expect(stub.calls.some((call) => call.operation === 'code.read-sent')).toBe(true);
+  });
+
+  const markBefore = rendered.queryByText('Sent to you');
+
+  stub.updateValue('code.read-sent', { sent: ['file-1'] });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'code.file-sent' }),
+  });
+
+  await rendered.findByText('Sent to you');
+
+  expect(markBefore).toBeNull();
+});
+
+test.each<{
+  readonly title: string;
+  readonly page: ReactElement;
+  readonly updateWords: (stub: StubNixie, words: readonly string[]) => void;
+}>([
+  {
+    title: 'tasks',
+    page: <TasksPage onState={() => {}} state={undefined} />,
+    updateWords: (stub, words) => {
+      stub.updateValue('tasks.list', {
+        otherWork: [],
+        tasks: words.map((name) => buildMockTask({ name })),
+      });
+    },
+  },
+  {
+    title: 'reminders',
+    page: <RemindersPage />,
+    updateWords: (stub, words) => {
+      stub.updateValue('reminders.list', {
+        reminders: words.map((name) => ({
+          reminderID: 'reminder-1',
+          name,
+          note: '',
+          timing: 'every Friday at 08:00 (Europe/Lisbon)',
+          state: 'scheduled',
+          nextAtMs: null,
+          cameAtMs: [],
+        })),
+        next: null,
+      });
+    },
+  },
+  {
+    title: 'rules',
+    page: <RulesPage />,
+    updateWords: (stub, words) => {
+      stub.updateValue(
+        'rules.list',
+        words.map((name) =>
+          buildMockListedRule({ body: { name, ruling: 'ask' }, words: { words: 'Ask.' } }),
+        ),
+      );
+    },
+  },
+  {
+    title: 'instructions',
+    page: <InstructionsPage />,
+    updateWords: (stub, words) => {
+      stub.updateValue('instructions.read', {
+        prompt: 'persona',
+        version: null,
+        text: words.join(''),
+      });
+    },
+  },
+])('it takes what you forgot in another browser off the page of $title', async (row) => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'tasks.read-wake-limit': { times: 20, isDamaged: false },
+    'rules.list-standing': { mandates: [], rules: [] },
+    'instructions.list': { prompts: [] },
+    'instructions.versions': { versions: [] },
+  });
+
+  row.updateWords(stub, ['Tide tables']);
+
+  const rendered = renderWithRouter(<LiveProvider onRefused={() => {}}>{row.page}</LiveProvider>, {
+    nixie: {
+      ...stub.nixie,
+      client: { ...stub.nixie.client, follow: streams.clientFollow },
+      startTimer: timer.startTimer,
+    },
+    modules: [tasksModule, remindersModule, rulesModule, instructionsModule],
+  });
+
+  await rendered.findAllByText(/Tide tables/u);
+
+  row.updateWords(stub, []);
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    timer.advance(burstQuietMs);
+
+    expect(rendered.queryAllByText(/Tide tables/u)).toHaveLength(0);
+  });
+});
+
+test('it says that the whole code run goes before you press anything and again as it asks, then forgets the run', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'files.list': {
+      files: [
+        {
+          file: 'file-1',
+          name: 'plan.csv',
+          mediaType: 'text/csv',
+          bytes: 2048,
+          durationMs: null,
+          savedAtMs: 0,
+          feature: 'code',
+          threadID: 'conversation',
+          madeWith: { type: 'code.run', id: 'run-1' },
+        },
+      ],
+      next: null,
+    },
+    'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
+  });
+
+  const rendered = renderWithRouter(<FilesPage kind={undefined} onKind={() => {}} />, {
+    nixie: stub.nixie,
+    modules: [filesModule, codeModule],
+  });
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await rendered.findByText(
+    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
+  );
+
+  await user.click(forget);
+
+  const question = await rendered.findByRole('group', { name: 'Forget this file' });
+
+  await within(question).findByText(/Forgetting a file forgets the whole code run/u);
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const changes = stub.calls.filter((call) => call.clientActionID !== undefined);
+
+  expect(changes).toStrictEqual([
+    { operation: 'code.forget', input: { run: 'run-1' }, clientActionID: expect.any(String) },
+  ]);
+});
+
+test('it says on an open card that its place is blocked now, and stops offering to mark it known, once you block it', async () => {
+  const streams = buildLiveStreams();
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.questions': [
+      buildMockQuestion({
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows web.fetch',
+            credits: [],
+            detail: {
+              answerTakes: 'none',
+              offers: [
+                {
+                  label: 'Mark harbour.example known',
+                  operation: 'places.mark',
+                  input: { place: 'harbour.example', onCard: true },
+                },
+              ],
+            },
+          },
+          sendID: null,
+        },
+      }),
+    ],
+    'places.list': { places: [], total: 0, nextAfter: null },
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [placesModule],
+    },
+  );
+
+  const line = await rendered.findByRole('button', { name: 'Water the tomato bed' });
+
+  await user.click(line);
+
+  const offer = await rendered.findByRole('button', { name: 'Mark harbour.example known' });
+
+  await waitFor(() => {
+    expect(offer).toBeEnabled();
+  });
+
+  stub.updateValue('places.list', {
+    places: [
+      {
+        placeID: 'place-1',
+        place: 'harbour.example',
+        kind: 'site',
+        level: 'blocked',
+        name: null,
+        addedAtMs: 1_800_000_000_000,
+      },
+    ],
+    total: 1,
+    nextAfter: null,
+  });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'places.added' }),
+  });
+
+  const warning = await rendered.findByRole('alert');
+
+  expect(warning).toHaveTextContent(
+    'harbour.example is blocked now. If you approve this, nixie still goes ahead this once.',
+  );
+
+  expect(offer).not.toBeInTheDocument();
+  expect(rendered.getByRole('button', { name: 'Water' })).toBeEnabled();
+
+  // the closed card can still be approved with others
+  await user.click(line);
+
+  expect(rendered.getByRole('alert')).toBe(warning);
+});
+
+test('it takes no approval of a card until it knows how the place it offers to mark known stands', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.questions': [
+      buildMockQuestion({
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows web.fetch',
+            credits: [],
+            detail: {
+              offers: [
+                {
+                  label: 'Mark harbour.example known',
+                  operation: 'places.mark',
+                  input: { place: 'harbour.example', onCard: true },
+                },
+              ],
+            },
+          },
+          sendID: null,
+        },
+      }),
+    ],
+    'places.list': { places: [], total: 0, nextAfter: null },
+  });
+
+  const gate = stub.hold('places.list');
+
+  const rendered = renderWithRouter(<QuestionsPage />, {
+    nixie: stub.nixie,
+    modules: [placesModule],
+  });
+
+  const line = await rendered.findByRole('button', { name: 'Water the tomato bed' });
+
+  await user.click(line);
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  await waitFor(() => {
+    expect(stub.calls.map((call) => call.operation)).toContain('places.list');
+  });
+
+  const isOffBefore = approve.hasAttribute('disabled');
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  expect(isOffBefore).toBeTrue();
+});

@@ -1,52 +1,37 @@
 import { readFileSync } from 'node:fs';
 import { $ } from 'bun';
+import { findPinnedBinary } from '../lib/find-pinned-binary.ts';
 import { getStepEnv } from '../lib/get-step-env.ts';
-import { parseStepCommand } from '../lib/parse-step-command.ts';
 
 const binariesPath = 'apps/backup-job/binaries.txt';
+
+// The first line of a job that starts and finds no settings.
+const startedLine = 'refused no-setting: set NIXIE_BACKUP_DATA_REPOSITORY';
 
 // The backup image holds the restic that the binaries file pins, and starts the job with no network
 // and a read-only root, as a deployment runs it.
 async function runCLI(): Promise<void> {
-  const command = parseStepCommand('check-backup-image.ts', [], process.argv.slice(2));
+  const image = getStepEnv(process.env, 'BACKUP');
+  const pinned = findPinnedBinary(readFileSync(binariesPath, 'utf8'), 'restic');
+  const hardened = ['--rm', '--network', 'none', '--read-only', '--cap-drop', 'ALL'];
 
-  if (!command.isValid) {
-    console.error(command.usage);
+  const version = await $`docker run ${hardened} --entrypoint restic ${image} version`.text();
 
-    process.exitCode = 2;
+  process.stdout.write(version);
 
-    return;
-  }
-
-  const backup = getStepEnv(process.env, 'BACKUP');
-  const binaries = readFileSync(binariesPath, 'utf8');
-
-  const printed =
-    await $`docker run --rm --network none --entrypoint restic ${backup} version`.text();
-
-  process.stdout.write(printed);
-
-  if (!isPinnedResticPrinted(binaries, printed)) {
+  if (pinned === null || !version.startsWith(`restic ${pinned.version} `)) {
     console.log(`::error::the backup image runs another restic than ${binariesPath} pins`);
 
     process.exitCode = 1;
-
-    return;
   }
 
-  await $`docker run --rm --network none --read-only ${backup} --help`;
-}
+  const started = await $`docker run ${hardened} ${image}`.nothrow().text();
 
-function isPinnedResticPrinted(binaries: string, printed: string): boolean {
-  const pinned = binaries
-    .split('\n')
-    .filter((line) => !line.startsWith('#'))
-    .map((line) => line.split(/\s+/u))
-    .find((fields) => fields[0] === 'restic')?.[1];
+  if (!started.startsWith(startedLine)) {
+    console.log(`::error::the job in the backup image printed no "${startedLine}": ${started}`);
 
-  return (
-    pinned !== undefined && printed.split('\n').some((line) => line.startsWith(`restic ${pinned} `))
-  );
+    process.exitCode = 1;
+  }
 }
 
 if (import.meta.main) {

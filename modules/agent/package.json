@@ -1,0 +1,25 @@
+{
+  "name": "@heynixie/agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the agent: the model loop that runs each thread, the tool sets a model works through with the words of their results, and the contracts that a distribution implements",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./import": "./src/loop/import/index.ts",
+    "./test-utils": "./src/loop/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

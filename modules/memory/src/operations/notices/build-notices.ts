@@ -1,0 +1,175 @@
+import { done, field } from '@heynixie/kernel';
+import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
+import type { ItemRead } from '@heynixie/versions';
+import { match } from 'ts-pattern';
+import { z } from 'zod';
+import { DEFAULT_NOTICE_LIMIT, MEMORY_ITEM_TYPE, READS_MEMORY } from '../../constants.ts';
+import { noticesInput } from '../../inputs/notices-input.ts';
+import type { NoticesInput } from '../../inputs/notices-input.ts';
+import type { StoredBody } from '../../items/build-memory-items.ts';
+import { readShownSources } from '../../items/read-shown-sources.ts';
+import { toItemID } from '../../items/to-item-id.ts';
+import type { MemoryChange, MemoryScope } from '../../types.ts';
+import { shownSourceOutput } from '../recalled-item-output.ts';
+import type { MemoryParts } from '../types.ts';
+import { pickUndoState } from './pick-undo-state.ts';
+import { readItemChanges } from './read-item-changes.ts';
+import { movedNotice, readMoveNotice } from './read-move-notice.ts';
+import { readMoveTopics } from './read-move-topics.ts';
+
+const itemNotice = z.object({
+  // the ID of the change, which memory.undo takes
+  noticeID: z.string(),
+  seq: z.int(),
+  atMs: field.time(),
+  actorID: z.string(),
+
+  // the thread that made the change, or null for a change from outside any thread
+  threadID: z.string().nullable(),
+  itemID: field.id('memory.item'),
+  shortID: z.string(),
+  change: z.enum(['remembered', 'edited', 'retired', 'restored', 'pinned', 'unpinned']),
+  version: z.int(),
+  text: z.string().nullable(),
+
+  // when the fact ends, as the version says
+  untilMs: field.time().nullable(),
+  sources: z.array(shownSourceOutput),
+  state: z.enum(['active', 'retired']),
+  undo: z.enum(['available', 'undone', 'changed-since']),
+});
+
+const noticesOutput = z.object({
+  kind: z.literal('notices'),
+  notices: z.array(z.union([itemNotice, movedNotice])),
+});
+
+type Notice = z.infer<typeof noticesOutput>['notices'][number];
+
+// Lists, newest first, each change to memory that an actor other than the owner made, with the
+// item's text at that version, the subjects it cites, and whether undo would still reverse it. A move
+// of many items is one notice. A forgotten item leaves no notice.
+export function buildNotices(
+  parts: MemoryParts,
+): Operation<MemoryScope, NoticesInput, z.infer<typeof noticesOutput>> {
+  return {
+    description:
+      "Lists the changes to memory that an actor other than {{ owner.name }} made, newest first, each with the item's text at that version, its sources, the thread it came from, and whether undo would still reverse it.",
+    input: noticesInput,
+    output: noticesOutput,
+    impact: () => READS_MEMORY,
+    describe: () => ({ sentence: 'List the memory notices', fields: [] }),
+    apply: async (tx, input) => {
+      let changes = tx.db.selectFrom('memory_changes').where('made_by', '=', 'assistant');
+
+      if (input.threadID !== undefined) {
+        changes = changes.where('thread_id', '=', input.threadID);
+      }
+
+      const rows = await changes
+        .select((eb) => [
+          'item_id',
+          'move_id',
+          'thread_id',
+          eb.fn.coalesce('move_id', 'change_id').as('notice_id'),
+          eb.fn.max('seq').as('seq'),
+        ])
+        .groupBy('notice_id')
+        .orderBy('seq', 'desc')
+        .limit(input.limit ?? DEFAULT_NOTICE_LIMIT)
+        .execute();
+
+      const reads = await parts.items.readMany(
+        tx,
+        rows.map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.item_id })),
+      );
+
+      const moveIDs = rows.flatMap((row) => (row.move_id === null ? [] : [row.move_id]));
+
+      const topics = await readMoveTopics(tx, parts.labels, moveIDs);
+
+      const notices: Notice[] = [];
+
+      for (const [index, row] of rows.entries()) {
+        const notice =
+          row.move_id === null
+            ? await readItemNotice(tx, parts, tx.action, {
+                changeID: row.notice_id,
+                itemID: row.item_id,
+                threadID: row.thread_id,
+                current: reads[index],
+              })
+            : await readMoveNotice(tx, {
+                moveID: row.move_id,
+                threadID: row.thread_id,
+                topics: topics.get(row.move_id) ?? null,
+              });
+
+        if (notice !== null) {
+          notices.push(notice);
+        }
+      }
+
+      return done({ kind: 'notices', notices } as const);
+    },
+  };
+}
+
+interface NoticeRow {
+  readonly changeID: string;
+  readonly itemID: string;
+  readonly threadID: string | null;
+  readonly current: ItemRead<StoredBody> | undefined;
+}
+
+async function readItemNotice(
+  tx: ReadTx<MemoryScope>,
+  parts: MemoryParts,
+  action: ActionOrigin,
+  row: NoticeRow,
+): Promise<Notice | null> {
+  const subject = { type: MEMORY_ITEM_TYPE, id: row.itemID };
+
+  const changes = await readItemChanges(tx, row.itemID);
+
+  const change = changes.find((candidate) => candidate.change_id === row.changeID);
+
+  if (row.current?.kind !== 'found' || change === undefined) {
+    return null;
+  }
+
+  const atVersion = await parts.items.read(tx, subject, change.version);
+
+  const body = atVersion.kind === 'found' ? atVersion.item.body : null;
+
+  return {
+    noticeID: row.changeID,
+    seq: change.seq,
+    atMs: change.at_ms,
+    actorID: change.actor_id,
+    threadID: row.threadID,
+    itemID: toItemID(row.itemID),
+    shortID: row.current.item.shortID,
+    change: pickNoticeChange(change.kind, change.is_on),
+    version: change.version,
+    text: body?.text ?? null,
+    untilMs: body?.untilMs ?? null,
+    sources: body === null ? [] : [...(await readShownSources(tx, parts, body.sources, action))],
+    state: row.current.item.state,
+    undo: pickUndoState(row.changeID, changes),
+  };
+}
+
+function pickNoticeChange(
+  kind: 'write' | 'edit' | 'retire' | 'restore' | 'flag',
+  isOn: number | null,
+): MemoryChange {
+  return match(kind)
+    .returnType<MemoryChange>()
+    .with('write', () => 'remembered')
+    .with('edit', () => 'edited')
+    .with('retire', () => 'retired')
+    .with('restore', () => 'restored')
+    .with('flag', () => (isOn === 1 ? 'pinned' : 'unpinned'))
+    .exhaustive();
+}

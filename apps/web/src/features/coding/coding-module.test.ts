@@ -1,0 +1,14 @@
+import { expect, test } from 'bun:test';
+import { collectWatchedOperations } from '../../system/modules/collect-watched-operations.ts';
+import { codingModule } from './coding-module.tsx';
+
+test.each([
+  ['coding.said', ['coding.open', 'coding.read-service']],
+  ['kernel.held', ['coding.open']],
+  ['kernel.released', ['coding.open']],
+  ['events.erased', ['coding.open']],
+])('it reads the pages again after %s', (kind, operations) => {
+  expect<readonly string[]>(
+    collectWatchedOperations(codingModule.watches ?? [], kind),
+  ).toStrictEqual(operations);
+});

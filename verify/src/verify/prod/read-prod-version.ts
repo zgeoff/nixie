@@ -1,9 +1,8 @@
 import { WringerError } from '@wringer/core';
 import { z } from 'zod';
-import { pickVersionRefusal } from './pick-version-refusal';
-import { runProdKubectl } from './run-prod-kubectl';
-
-type Env = Readonly<Record<string, string | undefined>>;
+import { pickVersionRefusal } from './pick-version-refusal.ts';
+import { runProdKubectl } from './run-prod-kubectl.ts';
+import type { Env } from './types.ts';
 
 const containersSchema = z.array(z.object({ name: z.string(), image: z.string() }));
 const conditionsSchema = z.array(z.object({ type: z.string(), status: z.string() })).default([]);

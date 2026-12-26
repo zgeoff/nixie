@@ -1,13 +1,17 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { runtime } from '@pulumi/pulumi';
-import { createNixie } from '../create-nixie';
-import { buildStubResourceMocks } from './build-stub-resource-mocks';
-import { buildTestNixieArgs } from './build-test-nixie-args';
+import { createNixie } from '../create-nixie.ts';
+import { buildStubResourceMocks } from './build-stub-resource-mocks.ts';
+import { buildTestNixieArgs } from './build-test-nixie-args.ts';
 
 test('it builds args that createNixie registers a backup from', async () => {
   const stub = buildStubResourceMocks();
 
   await runtime.setMocks(stub.mocks, 'assistant', 'test');
+
+  onTestFinished(() => {
+    runtime.resetOptions('', '', -1, '', '', false, '');
+  });
 
   createNixie('nixie', buildTestNixieArgs());
 

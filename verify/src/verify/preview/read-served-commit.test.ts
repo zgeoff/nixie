@@ -1,17 +1,37 @@
 import { expect, test } from 'bun:test';
-import { readServedCommit } from './read-served-commit';
+import { readServedCommit } from './read-served-commit.ts';
 
-test('#readServedCommit returns the commit of the newest successful deploy', async () => {
-  const commit = await readServedCommit(() => Promise.resolve({ deployedCommit: '4f2a9c1e' }));
+test('it returns the commit that the preview names', async () => {
+  const commit = await readServedCommit({
+    request: () =>
+      Promise.resolve({
+        status: 200,
+        headers: {},
+        body: '',
+        json: {
+          isNixieRunning: true,
+          commit: '3f9c2b7a1e5d48f06a9b3c2d1e0f4a5b6c7d8e9f',
+          model: 'real',
+        },
+      }),
+  });
 
-  expect(commit).toBe('4f2a9c1e');
+  expect(commit).toBe('3f9c2b7a1e5d48f06a9b3c2d1e0f4a5b6c7d8e9f');
 });
 
-test('#readServedCommit refuses with an environment error before the first deploy succeeds', async () => {
-  const read = readServedCommit(() => Promise.resolve({ deployedCommit: null }));
+test('it keeps what the preview answered out of its error, because it can name the address', async () => {
+  const read = readServedCommit({
+    request: () =>
+      Promise.resolve({
+        status: 502,
+        headers: {},
+        body: '',
+        json: { error: 'no answer from https://fern.example' },
+      }),
+  });
 
   await expect(read).rejects.toMatchObject({
     code: 'environment',
-    message: 'the preview has no successful deploy yet',
+    message: 'the preview named no commit',
   });
 });

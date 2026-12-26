@@ -3,30 +3,10 @@
   "extends": ["github>zgeoff/tools"],
   "packageRules": [
     {
-      "description": "happy-dom stays at the version @zgeoff/bun-test-react pins, so the test preload loads one copy of it. Lift this rule once a bun-test-react release ships happy-dom 20.14.6 (zgeoff/tools#178).",
-      "matchPackageNames": ["happy-dom"],
-      "allowedVersions": "<=20.14.5"
-    },
-    {
-      "description": "Hold msw below 3. msw 3 intercepts fetch at node:net, which Bun's own fetch never uses, so the test mock server catches nothing under Bun and the tests reach the real network. Lift this rule once msw's fetch interception works under Bun.",
-      "matchPackageNames": ["msw"],
-      "allowedVersions": "<3"
-    },
-    {
-      "description": "A CEL library bump can change what a rule condition returns, and a rule's condition decides a call. The library gets its own labelled pull request, out of the weekly patch group, and Renovate never merges it. Run the conformance cases of the condition tests against the new version before you merge.",
+      "description": "A new version of the CEL library can change what the condition of a rule answers, and so what nixie does without asking. Each update opens a pull request of its own, outside every group, and a person merges it.",
       "matchPackageNames": ["@marcbachmann/cel-js"],
-      "groupName": "cel",
-      "schedule": ["at any time"],
-      "automerge": false,
-      "addLabels": ["cel"]
-    },
-    {
-      "description": "A playwright-core bump changes the Chrome that the computer and render guests run, and the browser tests depend on exact Chrome behaviour. It gets its own labelled pull request, out of the weekly patch group, and Renovate never merges it. The pull request fails the Chrome pin check until the same change moves chrome-pin.json to the Chrome build that the new release installs.",
-      "matchPackageNames": ["playwright-core"],
-      "groupName": "chrome",
-      "schedule": ["at any time"],
-      "automerge": false,
-      "addLabels": ["chrome"]
+      "groupName": null,
+      "automerge": false
     }
   ]
 }

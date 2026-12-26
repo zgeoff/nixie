@@ -30,15 +30,12 @@ pre-commit:
       glob: '*.{ts,tsx}'
       exclude:
         - '.claude/hooks/start.ts'
-        - 'apps/web/src/routeTree.gen.ts'
-        - 'apps/web/src/styled-system/**'
-        - 'libs/secret-scan/src/generated/public-rules.generated.ts'
-        - 'research/**'
         - '**/dist/**'
         - 'dist/**'
         - '**/coverage/**'
         - 'coverage/**'
         - '.worktrees/**'
+        - 'modules/secrets/src/scan/public-rules.generated.ts'
       run: node_modules/.bin/format-codemod --quiet {staged_files}
       stage_fixed: true
     # last so it scans what the fixers above re-staged; needs the gitleaks
@@ -71,20 +68,22 @@ pre-push:
         origin/main; run git fetch origin main"; exit 1; }
     - name: boundaries
       run: bun run boundaries
-    - name: task.yaml format
-      run: bun run --silent ci:definitions:check-task-yaml-format
     # The baseline's chex-test job runs rig related alone, so exclude_tags
-    # drops it and this job runs test:related, which builds the models and the
-    # test bundles first. lefthook runs it before the baseline's jobs, so an
-    # uncommitted edit fails here or at chex-uncommitted after it. A
-    # bunfig.toml reaches the job too, because a change to it skips the
-    # related tests.
+    # drops it and this job runs test:related under diet's memory cap.
+    # lefthook runs it before the baseline's jobs, so an uncommitted edit fails
+    # here or at chex-uncommitted after it. A bunfig.toml reaches the job too,
+    # because a change to it skips the related tests.
+    # The tests stop at their lane's budget in rig.config.ts. This budget is for
+    # rig itself, because with none diet allows the whole host.
+    # A v2 branch starts from v2/standard, and a comparison with main would run
+    # nearly every unit test. GITHUB_BASE_REF names another base, and once
+    # v2/standard is gone the script falls back to the default branch.
     - name: test
       files:
-        unset $(git rev-parse --local-env-vars); bun
-        node_modules/@zgeoff/chex/src/branch/read-branch-files.ts
+        unset $(git rev-parse --local-env-vars); GITHUB_BASE_REF="${GITHUB_BASE_REF:-v2/standard}"
+        bun node_modules/@zgeoff/chex/src/branch/read-branch-files.ts
       glob: '*.{ts,tsx,toml}'
-      run: '{clear-git-env} bun x --no-install diet -- bun run test:related {files}'
+      run: '{clear-git-env} bun x --no-install diet --budget 2G -- bun run test:related {files}'
     # The baseline's type-aware lint calls oxlint itself, so it misses the
     # TSRS_FAST=1 that lint:full sets, and tsrs-lint's full mode outgrows the
     # hook's memory budget. lefthook merges this env into the baseline's job.

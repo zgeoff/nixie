@@ -1,51 +1,69 @@
 # images
 
-The assistant draws and edits images, and nixie stores each one. The images page lists the stored
-images, newest first, and shows only the pinned ones until the user ticks "Show all". A tap on an
-image opens a lightbox with its name, its prompt, when it was made and, for an edit, a link to the
-image it was edited from. A forget in the lightbox takes the whole image: its picture, its prompt
-and its name.
+The assistant draws a picture, or changes one, at a provider that the user connected. nixie keeps
+each picture in one library, which the user browses on the Images page.
 
 ## Sub-features
 
-- list: `/images` shows the heading "Images" and the checkbox "Show all". With no pinned image, it
-  says so. "Show all" adds `?all=true` and lists a button "Open <short ID>" per image.
-- lightbox: the dialog shows the picture, the prompt, when it was made, a link to the image it was
-  edited from for an edit, "Close" and "Forget".
-- forget: "Forget", then "Forget for good", erases the image and shows that it is forgotten, with
-  the state of the key backups. The image leaves the list.
+- list: the Images page shows the pinned pictures, and every picture once the user ticks "Show all".
+  Each tile has a label for how the picture came, such as "Edit" or "Imported photo".
+- open: a press on a tile shows the picture in full size, with its name, its prompt and an "Edited
+  from" link to the picture that an edit started from.
+- forget: "Forget", then "Forget for good", takes the picture and its words. An edit of it stays,
+  with "Forgotten" on its link.
+- settings: under "Drawing settings", the user saves a key for each provider, sets the model and the
+  prices of each profile, and picks the default profile. An empty price is an unknown one, and no
+  price stops a drawing. The section stands open while no provider is connected.
+- photo: the assistant asks before a photo of the user's goes to a provider. The approval card shows
+  the photo.
 
 ## How a user reaches it
 
+- Ask in the conversation for a picture, or for a change to one.
 - Open "Images" in the main navigation.
-- Ask in the conversation to draw or edit an image.
 
 ## How to drive it
 
-The local test build answers each image call with a stub, so no image provider is called. Queue a
-reply that draws an image and edits it, send a message as the [chat map](feature-chat.md) says, and
-read the two images:
+The assistant has no tool for drawing until you save a provider's key. A stand-in draws every
+picture on `local`, so any key works. Saving a key takes a passkey, so add a passkey first, as the
+[sign-in map](feature-sign-in.md) says. Then open the page, and save a key under "OpenAI", with the
+refs of the field "API key" and its "Save" from the snapshot:
 
 ```wringer
-bun verify action script-reply --draw '{"prompt":"A heron standing in a pond at dawn.","edit":"Make the sky pink."}' --text 'The heron and its edit are in the gallery.'
-bun verify db query "select image_id, parent_id from images order by created_at desc, rowid desc limit 2"
 bun verify browser goto /images
-bun verify browser check --role checkbox --name 'Show all'
+bun verify browser snapshot --until-text 'Drawing settings'
 ```
 
-Open the edit by its short ID from the query, as
-`browser click --role button --name 'Open <short ID>'`. Follow the "Edited from" link, then forget
-that image:
+Then have the assistant draw a picture, edit it, and pin the edit:
 
 ```wringer
-bun verify browser click --role button --name Forget
-bun verify browser click --role button --name 'Forget for good'
-bun verify browser snapshot
+bun verify action script-reply --draw '{"prompt":"A heron in a pond","edit":"Make the sky stormy","pinAs":"Storm"}' --text 'The heron is on your page.'
+bun verify browser goto /
+bun verify browser type --role textbox --name Message --value 'Draw me a heron, then a storm.'
+bun verify browser click --role button --name Send
+bun verify browser snapshot --until-text 'The heron is on your page.'
 bun verify browser goto '/images?all=true'
+bun verify browser click --role link --name 'Open Storm'
 ```
+
+To draw at Google, connect it on the page, and add `"profile":"google"` to the JSON of `--draw`.
+
+To see the card for a photo, queue a reply and send a photo. Then look up the photo's short ID, with
+the `data.file` that `send-upload` printed as `<file>`:
+
+```wringer
+bun verify action script-reply --text 'I have your fence.'
+bun verify action send-upload --path '<path>' --text 'My fence.'
+bun verify db query "select short_id from events_short_ids where subject_id = '<file>'"
+bun verify action script-reply --draw '{"file":"<short_id>","edit":"Make it a cartoon"}' --text 'Your cartoon is on the page.'
+```
+
+Send another message in the conversation, such as "Make it a cartoon", and answer the card as the
+[approvals map](feature-approvals.md) says.
 
 ## Gotchas
 
-- A forgotten image keeps its row in `images`, with its keys erased. Judge the forget by the list
-  and by the image's `erasure.finished` record.
-- `preview` holds only a placeholder image key, so no image call works there.
+- The stand-in draws one plain colour for a new picture, and another for an edit.
+- The user can't draw, name, pin or unpin on the page. Only the assistant does.
+- A forgotten picture keeps its row in `images_images`, with `is_forgotten` set.
+- A preview has no stand-in, so a drawing there needs a real key and costs money.

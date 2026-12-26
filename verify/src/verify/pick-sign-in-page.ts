@@ -1,4 +1,4 @@
-import type { SignInPage } from './types';
+import type { SignInPage } from './types.ts';
 
 // Each pattern matches an element line of the accessibility snapshot, never the same words inside
 // another element's text.

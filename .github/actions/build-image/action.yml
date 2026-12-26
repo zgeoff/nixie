@@ -1,18 +1,23 @@
 # Builds one nixie image for linux/amd64 from the checkout and pushes it by digest only, with no
-# tag. Buildx's own provenance and SBOM stay off, so the push is a single image manifest with one
-# digest for impd, Renovate and the attestation subject. The caller sets up Buildx and logs in.
+# tag, to the registry the caller names. Buildx's own provenance and SBOM stay off, so the push is a
+# single image manifest whose one digest the caller's checks name. The caller sets up Buildx.
 name: Build an image
 description: Build one nixie image and push it by digest
 
 inputs:
   repository:
-    description: The image repository with no tag, such as ghcr.io/<owner>/nixie-fetch
+    description: The image repository with no tag, such as localhost:5000/nixie
     required: true
   dockerfile:
     description: The Dockerfile, relative to the repository root, which is the build context
     required: true
   cache-scope:
     description: A GitHub Actions cache scope for the layers; empty builds with no cache
+    required: false
+    default: ''
+
+  build-args:
+    description: The values of the Dockerfile's build arguments, one name=value to a line
     required: false
     default: ''
 
@@ -30,6 +35,7 @@ runs:
       with:
         context: .
         file: ${{ inputs.dockerfile }}
+        build-args: ${{ inputs.build-args }}
         platforms: linux/amd64
         provenance: false
         sbom: false

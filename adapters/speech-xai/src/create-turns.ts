@@ -1,17 +1,21 @@
 type PlaybackSignal = 'overlap' | 'quiet' | 'drained';
 
 type Command =
-  | { type: 'session.update'; session: { turn_detection: null | { type: 'server_vad' } } }
   | {
-      type:
-        | 'response.cancel'
-        | 'response.create'
-        | 'input_audio_buffer.commit'
-        | 'input_audio_buffer.clear';
+      readonly type: 'session.update';
+      readonly session: { readonly turn_detection: { readonly type: 'server_vad' } | null };
+    }
+  | {
+      readonly type: 'response.create';
+      readonly response?: { readonly instructions: string };
+    }
+  | {
+      readonly type: 'response.cancel' | 'input_audio_buffer.commit' | 'input_audio_buffer.clear';
     };
 
-// Grok can discard short speech during a reply. Choose manual detection before
-// the first audio reaches the caller. Never resend a recording to recover it.
+// Whose turn it is to speak. The service can drop short speech that comes during a reply, so while a
+// reply plays, the browser finds the speech and nixie says when a turn is over. Between replies the
+// service does.
 export function createTurns(send: (command: Command) => void, heard: () => void) {
   let mode: 'automatic' | 'playing' | 'speaking' | 'committing' = 'automatic';
   let reply: 'idle' | 'requested' | 'active' = 'idle';
@@ -33,10 +37,14 @@ export function createTurns(send: (command: Command) => void, heard: () => void)
   };
 
   return {
-    requestFollowup() {
+    // Asks for one more reply, with instructions for it alone or with none.
+    requestReply(instructions: string | null) {
       reply = 'requested';
 
-      send({ type: 'response.create' });
+      send({
+        type: 'response.create',
+        ...(instructions === null ? {} : { response: { instructions } }),
+      });
     },
     speechStarted() {
       if (mode !== 'automatic') {
@@ -161,6 +169,14 @@ export function createTurns(send: (command: Command) => void, heard: () => void)
     },
     isAutomatic() {
       return mode === 'automatic';
+    },
+
+    // Nothing is asked for, and nothing plays.
+    isIdle() {
+      return mode === 'automatic' && reply === 'idle';
+    },
+    hasReply() {
+      return reply !== 'idle';
     },
     isInterrupted() {
       return mode === 'speaking' || mode === 'committing';

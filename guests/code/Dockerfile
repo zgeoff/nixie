@@ -1,7 +1,7 @@
 # The code image: the tools that one code run uses to run a short program, with no package
-# installer. Build it from the repo root, as docs/runbooks/imp-isolation-tests.md describes. impd
-# refuses a FROM that names its image with a variable, so each FROM writes out its version, and the
-# Bun version equals .bun-version.
+# installer. Build it from the repo root with docker build -f guests/code/Dockerfile. A FROM names
+# its image without a variable, so each FROM writes out its version, and the Bun version equals
+# .bun-version.
 
 FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS bun
 

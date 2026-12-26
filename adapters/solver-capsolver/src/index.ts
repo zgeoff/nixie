@@ -1,1 +1,1 @@
-export { makeCapsolverSolver } from './make-capsolver-solver';
+export { CAPSOLVER_HOST, createCapsolver } from './create-capsolver.ts';

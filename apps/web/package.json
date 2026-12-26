@@ -2,46 +2,36 @@
   "name": "@heynixie/web",
   "version": "0.0.0",
   "private": true,
+  "description": "the web client, which speaks to nixie only through the contract",
   "type": "module",
   "exports": {
-    "./test-utils": "./src/test-utils/index.ts",
-    "./google-return": "./src/client/handle-google-return.ts",
-    "./describe-tool-state": "./src/mcp/describe-tool-state.ts"
+    ".": "./src/index.ts",
+    "./modules": "./src/modules/index.ts"
   },
   "scripts": {
     "build": "vite build",
     "codegen": "panda codegen --silent",
     "dev": "vite dev",
-    "start": "bun dist/server/server.js"
+    "postinstall": "panda codegen --silent"
   },
   "dependencies": {
     "@heynixie/contract": "workspace:*",
-    "@heynixie/retry": "workspace:*",
-    "@heynixie/task-control": "workspace:*",
+    "@heynixie/screen-page": "workspace:*",
     "@novnc/novnc": "catalog:",
     "@orpc/client": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
-    "@tanstack/react-router-ssr-query": "catalog:",
-    "@tanstack/react-start": "catalog:",
     "@zgeoff/std": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-markdown": "catalog:",
     "remark-gfm": "catalog:",
-    "ts-pattern": "catalog:",
-    "xstate": "catalog:",
-    "zod": "catalog:"
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:"
   },
   "devDependencies": {
     "@babel/core": "catalog:",
-    "@faker-js/faker": "catalog:",
-    "@heynixie/mock-server": "workspace:*",
-    "@heynixie/testing": "workspace:*",
-    "@heynixie/wire": "workspace:*",
-    "@msw/data": "catalog:",
-    "@orpc/server": "catalog:",
     "@pandacss/dev": "catalog:",
     "@pandacss/preset-base": "catalog:",
     "@pandacss/preset-panda": "catalog:",
@@ -51,13 +41,9 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "@zgeoff/rig": "catalog:",
+    "@zgeoff/bun-test-react": "catalog:",
     "@zgeoff/testing": "catalog:",
     "babel-plugin-react-compiler": "catalog:",
-    "fake-indexeddb": "catalog:",
-    "happy-dom": "catalog:",
-    "msw": "catalog:",
-    "tiny-invariant": "catalog:",
     "vite": "catalog:"
   }
 }

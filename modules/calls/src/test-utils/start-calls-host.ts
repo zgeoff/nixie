@@ -1,0 +1,444 @@
+import { agent, createModelWords } from '@heynixie/agent';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { allowAll } from '@heynixie/kernel';
+import type { SubjectRef } from '@heynixie/kernel';
+import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { secrets } from '@heynixie/secrets';
+import { text, threads } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { createCalls } from '../create-calls.ts';
+import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
+import { buildTestGarden } from './build-test-garden.ts';
+import { createScriptedSpeech } from './create-scripted-speech.ts';
+import { createTestPaid } from './create-test-paid.ts';
+import { createTestSocket } from './create-test-socket.ts';
+import { openTestTools } from './open-test-tools.ts';
+
+const openedCall = z.object({ callID: z.string() });
+const listedCall = z.looseObject({ endedBy: z.string().nullable() });
+const callList = z.object({ calls: z.array(listedCall) });
+const START_MS = Date.parse('2031-03-05T12:00:00Z');
+
+export const CONVERSATION = 'conversation';
+export const TASK = 'tasks/prune';
+
+interface World {
+  // Whether what others do as a call ends goes wrong.
+  failsAtEnd: boolean;
+
+  // Whether a rule denies the speech service.
+  deniesSpeech: boolean;
+
+  // How many browsers have notifications on.
+  ringable: number;
+  quietEndMs: number | null;
+  readonly lockedSessions: Set<string>;
+}
+
+// Calls on the real kernel, threads, asks and secrets, with a speech service, a record of
+// the costs and notifications that the test plays.
+export async function startCallsHost() {
+  const speech = createScriptedSpeech();
+  const paid = createTestPaid();
+  const summaries = buildScriptedProvider();
+  const network = createTestPassNetwork();
+
+  const rings: { readonly link: string; readonly endsAtMs: number; readonly cause: SubjectRef }[] =
+    [];
+
+  const logged: string[] = [];
+  const ends: string[] = [];
+
+  const world: World = {
+    failsAtEnd: false,
+    deniesSpeech: false,
+    ringable: 1,
+    quietEndMs: null,
+    lockedSessions: new Set<string>(),
+  };
+
+  const createParts = () => {
+    const garden = buildTestGarden();
+
+    const calls = createCalls({
+      speech: speech.service,
+      clock: {
+        now: () => running.host.clock.now(),
+        sleep: (durationMs, signal) => running.host.clock.sleep(durationMs, signal),
+      },
+      log: (name) => {
+        logged.push(name);
+      },
+      conversationThreadID: CONVERSATION,
+      ownerName: 'robin',
+      openTools: openTestTools,
+      wordLateResult: (_wired, message) => {
+        if (CALL_MESSAGE_TYPES.brief.is(message)) {
+          return Promise.resolve(message.value?.text ?? null);
+        }
+
+        const words = text.is(message) ? (message.value?.text ?? null) : message.type;
+
+        return Promise.resolve(words);
+      },
+      renderInstructions: () => Promise.resolve('Talk like a gardener.'),
+      pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
+      isSessionOpen: (_wired, sessionID) => Promise.resolve(!world.lockedSessions.has(sessionID)),
+      countRingable: () => Promise.resolve(world.ringable),
+      ring: (_wired, ring) => {
+        rings.push(ring);
+
+        return Promise.resolve();
+      },
+      readQuietEndMs: () => Promise.resolve(world.quietEndMs),
+      paid: paid.paid,
+      onCallEnd: (_wired, callID) => {
+        if (world.failsAtEnd) {
+          return Promise.reject(new Error('the shed is locked'));
+        }
+
+        ends.push(callID);
+
+        return Promise.resolve();
+      },
+    });
+
+    const small = {
+      kind: 'ready',
+      provider: 'greenhouse',
+      choice: { provider: 'greenhouse', model: 'sprout-1', effort: 'low' },
+      profile: null,
+      model: 'sprout-1',
+      contextWindow: 100_000,
+      isPriced: true,
+      reaches: [{ origin: 'https://models.garden.test' }],
+      send: () => Promise.reject(new Error('the scripted model sends nothing')),
+    } as const;
+
+    const services = [
+      threads.create({
+        actorID: 'assistant',
+        userID: 'owner',
+        operationsFor: (kind) =>
+          kind === 'calls'
+            ? [
+                'garden.dig',
+                'garden.hoe',
+                'garden.look',
+                'garden.sow',
+                'garden.graft',
+                'calls.goodbye',
+                'calls.list',
+              ]
+            : [],
+        isKindNamed: () => true,
+        wakeLimit: { times: 20, tells: CONVERSATION },
+      }),
+      agent.create({
+        harness: () => summaries.provider,
+        model: {
+          readModel: () => Promise.resolve(small),
+          asks: { readModel: () => Promise.resolve(small) },
+        },
+        watchedThreadID: CONVERSATION,
+        scrubber: { scrubText: (words) => words, scanText: () => null },
+        startsLoaded: 'all',
+        surfaces: [],
+        readContext: () => Promise.resolve([]),
+        words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),
+        ownerName: 'Robin',
+        appVersion: '2.0.0',
+        outage: null,
+      }),
+      secrets.create({ alsoKnown: new Set() }),
+    ];
+
+    return { garden, calls, features: [calls.feature, garden.feature] as const, services };
+  };
+
+  const first = createParts();
+
+  const running = {
+    ...first,
+    host: await startTestHost({
+      features: first.features,
+      services: first.services,
+      actors: [
+        { id: 'owner', label: 'you' },
+        { id: 'assistant', label: 'the assistant' },
+      ],
+      startMs: START_MS,
+      workers: 'running',
+      network: network.network,
+      policy: (_wired, input) => {
+        const isDenied =
+          world.deniesSpeech &&
+          input.impact.destinations.some((place) => place.id === 'speech.test');
+
+        return isDenied
+          ? Promise.resolve({ kind: 'deny', reason: { text: 'a rule denies it', credits: [] } })
+          : allowAll();
+      },
+    }),
+  };
+
+  await running.host.write(running.garden.feature, async (tx) => {
+    await running.garden.work.open(tx.wired, { id: CONVERSATION, cause: [] });
+    await running.garden.work.open(tx.wired, { id: TASK, cause: [] });
+  });
+
+  await waitForQuiet();
+
+  const actAs = async (cause: SubjectRef, operation: string, input: object) => {
+    const result = await running.host
+      .capability(undefined, { cause: [cause] })
+      .actByName(operation, input);
+
+    await waitForQuiet();
+
+    if (result.kind === 'done') {
+      return result.value;
+    }
+
+    return result.kind === 'refused' ? { refused: result.refusal } : { kind: result.kind };
+  };
+
+  // Acts as a tab of a signed-in browser, unless the test names a thread's own.
+  const act = (operation: string, input: object, sessionID = 'desk') =>
+    actAs({ type: 'garden.session', id: sessionID }, operation, input);
+
+  const actAsThread = (threadID: string, operation: string, input: object) =>
+    actAs({ type: 'threads.thread', id: threadID }, operation, input);
+
+  const pass = async (durationMs: number) => {
+    for (let passed = 0; passed < durationMs; passed += 500) {
+      running.host.clock.advance(Math.min(500, durationMs - passed));
+
+      await waitForQuiet();
+    }
+  };
+
+  // Opens the sound of a call as the tab's page does.
+  const join = async (callID: string) => {
+    const browser = createTestSocket();
+    const handlers = running.calls.sound.open({ callID }, browser.socket);
+
+    await waitForQuiet();
+
+    return { ...browser, ...handlers };
+  };
+
+  const readSession = (index = -1) => {
+    const session = speech.sessions.at(index);
+
+    invariant(session !== undefined, 'the call opened no speech session');
+
+    return session;
+  };
+
+  const start = async (tabID = 'tab-one-1') => {
+    const call = await act('calls.start', { tabID });
+
+    return openedCall.parse(call).callID;
+  };
+
+  // Forgets the subject as the user does.
+  const forget = async (subject: SubjectRef) => {
+    const forgotten = await running.host.capability().actByName('kernel.forget', { subject });
+
+    invariant(forgotten.kind === 'done', `the forget was ${forgotten.kind}`);
+
+    await waitForQuiet();
+  };
+
+  const listCalls = async () => {
+    const listed = await act('calls.list', {});
+
+    return callList.parse(listed).calls;
+  };
+
+  return {
+    world,
+    speech,
+    paid,
+    rings,
+
+    // Each call that others heard the end of, in order.
+    ends,
+
+    // The name of each line that calls wrote to the log.
+    logged,
+    network,
+    act,
+    actAsThread,
+
+    // Moves the clock half a second at a time, so each wait ends at its own time.
+    pass,
+    settle: () => waitForQuiet(),
+
+    // Moves the clock at once, so what comes next is read before any worker wakes.
+    jump: (durationMs: number) => {
+      running.host.clock.advance(durationMs);
+    },
+    now: () => running.host.clock.now(),
+    listTold: () => running.garden.told,
+    scriptSummary: (words: string) => {
+      summaries.push({ text: words });
+    },
+
+    // The model gives these words only once the gate that it returns resolves.
+    holdSummary: (words: string) => {
+      const gate = Promise.withResolvers<void>();
+
+      summaries.push({ text: words, gate: gate.promise });
+
+      return gate;
+    },
+    listSummaryRequests: () => summaries.requests,
+
+    // What the model was last asked to sum up.
+    readSummaryPrompt: () => {
+      const message = summaries.requests.at(-1)?.messages.at(-1);
+
+      invariant(message?.role === 'user', 'the model was asked for a summary');
+
+      return message.text;
+    },
+
+    // What the conversation reads of the tool that rings.
+    readRingDescription: async () => {
+      const capability = running.host.capability(undefined, {
+        cause: [{ type: 'threads.thread', id: CONVERSATION }],
+      });
+
+      const offered = await running.host.read(running.garden.feature, (tx) =>
+        capability.listOffered(tx.wired),
+      );
+
+      return offered.find((listing) => listing.operation === 'calls.ring')?.description;
+    },
+
+    // Keeps the key, since no call starts without it, and sets the price of a minute.
+    connect: async () => {
+      await act('calls.connect', { key: 'thistle-key-77' });
+      await act('calls.change', { dollarsPerMinute: 0.25 });
+    },
+    join,
+    readSession,
+    start,
+
+    // A call that the user talks on: the tab joined, and the speech service is ready.
+    startLive: async () => {
+      const callID = await start();
+      const browser = await join(callID);
+
+      return { callID, browser, session: readSession() };
+    },
+    ring: async (reason = 'The frost comes tonight.', threadID = CONVERSATION) => {
+      const rung = await actAsThread(threadID, 'calls.ring', { reason });
+
+      return openedCall.parse(rung).callID;
+    },
+    listCalls,
+
+    // Who ended the newest call, or null while it goes on.
+    readEndedBy: async () => {
+      const calls = await listCalls();
+
+      return calls[0]?.endedBy;
+    },
+    deliverText: async (threadID: string, words: string) => {
+      await running.host.write(running.garden.feature, (tx) =>
+        running.garden.messages.deliver(tx.wired, threadID, 'text', {
+          key: words,
+          value: { text: words },
+          copies: [],
+          wake: true,
+        }),
+      );
+
+      await waitForQuiet();
+    },
+
+    // Forgets the message that says these words, as the user does.
+    forgetMessage: async (words: string) => {
+      const events = await running.host.readOpenedLog();
+
+      const found = events.find(
+        (event) =>
+          event.envelope.subject.type === 'threads.message' &&
+          JSON.stringify(event).includes(words),
+      );
+
+      invariant(found !== undefined, 'the log holds the words');
+
+      await forget(found.envelope.subject);
+    },
+    forgetCall: (callID: string) => forget({ type: 'calls.call', id: callID }),
+    forget,
+
+    // Forgets the action that a tool request of a call ran.
+    forgetToolAction: async (toolUseID: string) => {
+      const events = await running.host.readOpenedLog();
+
+      const action = events
+        .filter((event) => JSON.stringify(event.envelope.clear).includes(toolUseID))
+        .flatMap((event) => event.envelope.references)
+        .find((reference) => reference.target.type === 'kernel.action');
+
+      invariant(action !== undefined, 'the tool request ran an action');
+
+      await forget(action.target);
+    },
+
+    // Whether the log still holds the words.
+    readIsKept: async (words: string) => {
+      const events = await running.host.readOpenedLog();
+
+      return JSON.stringify(events).includes(words);
+    },
+
+    // A bed whose label a tool of the call can read.
+    plantBed: (words: string) =>
+      running.host.write(running.garden.feature, (tx) => running.garden.plant(tx, words)),
+    readPorts: () =>
+      running.host.read(running.garden.feature, async (tx) => ({
+        isCallLive: await running.calls.isCallLive(tx.wired),
+        callSession: await running.calls.readCallSession(tx.wired),
+      })),
+    readAskingCall: (threadID: string) =>
+      running.host.read(running.garden.feature, (tx) =>
+        running.calls.readAskingCall(tx.wired, {
+          cause: [{ type: 'threads.thread', id: threadID }],
+        }),
+      ),
+    isRinging: (callID: string) =>
+      running.host.read(running.garden.feature, (tx) =>
+        running.calls.isRinging(tx.wired, { type: 'calls.call', id: callID }),
+      ),
+    noteRung: async (callID: string, reached: number) => {
+      await running.host.write(running.garden.feature, (tx) =>
+        running.calls.noteRung(tx.wired, { cause: { type: 'calls.call', id: callID }, reached }),
+      );
+
+      await waitForQuiet();
+    },
+    endSession: async (sessionID: string) => {
+      await running.host.write(running.garden.feature, (tx) =>
+        running.calls.handleSessionEnd(tx.wired, sessionID),
+      );
+
+      await waitForQuiet();
+    },
+    restart: async (how: 'crash' | 'restart') => {
+      const next = createParts();
+
+      running.host = await running.host[how](next.features, next.services);
+
+      Object.assign(running, next);
+
+      await waitForQuiet();
+    },
+  };
+}

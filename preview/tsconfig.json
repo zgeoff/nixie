@@ -1,6 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
-  // the files import each other by their .ts paths
-  "compilerOptions": { "allowImportingTsExtensions": true },
-  "include": ["**/*.ts"]
+  // the preview starts the standard distribution, and calls the operations it installs
+  "include": ["**/*.ts", "../apps/nixie/web/operations.ts"]
 }

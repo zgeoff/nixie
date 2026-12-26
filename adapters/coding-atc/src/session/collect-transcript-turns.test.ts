@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { collectTranscriptTurns } from './collect-transcript-turns';
+import { collectTranscriptTurns } from './collect-transcript-turns.ts';
 
 test('it groups rows into turns and keeps the newest', () => {
   const turns = collectTranscriptTurns(

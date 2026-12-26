@@ -1,5 +1,5 @@
-# The fetch image builds from the tracked sources only, as the root .dockerignore states, and leaves
-# out the docs, the spikes and the scratch folder too.
+# The computer image builds its guest from the tracked sources, so its build context leaves out
+# everything local: dependencies, build output, git data, docs, spikes and scratch folders.
 **/node_modules
 **/dist
 **/*.tsbuildinfo

@@ -4,18 +4,18 @@ import { imageSizeBudgets } from './image-size-budgets.ts';
 import { pickImageSizeVerdict } from './pick-image-size-verdict.ts';
 
 test('it names an image that is over its budget', () => {
-  const budgetMiB = imageSizeBudgets.fetch;
+  const budgetMiB = imageSizeBudgets.nixie;
 
-  expect(pickImageSizeVerdict('fetch', (budgetMiB + 1) * 1024 * 1024)).toBe(
-    `fetch is ${budgetMiB + 1} MiB, over its ${budgetMiB} MiB budget`,
+  expect(pickImageSizeVerdict('nixie', (budgetMiB + 1) * 1024 * 1024)).toBe(
+    `nixie is ${budgetMiB + 1} MiB, over its ${budgetMiB} MiB budget`,
   );
 });
 
 test('it rounds the size of an image over its budget up to a whole MiB', () => {
-  const budgetMiB = imageSizeBudgets.code;
+  const budgetMiB = imageSizeBudgets.nixie;
 
-  expect(pickImageSizeVerdict('code', budgetMiB * 1024 * 1024 + 1)).toBe(
-    `code is ${budgetMiB + 1} MiB, over its ${budgetMiB} MiB budget`,
+  expect(pickImageSizeVerdict('nixie', budgetMiB * 1024 * 1024 + 1)).toBe(
+    `nixie is ${budgetMiB + 1} MiB, over its ${budgetMiB} MiB budget`,
   );
 });
 

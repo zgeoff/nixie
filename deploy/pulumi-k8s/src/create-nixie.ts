@@ -1,72 +1,70 @@
-// the package root, because Node's ESM loader and TypeScript's node16 resolution refuse the SDK's
-// directory subpaths, which it ships with no exports map
-import type { types } from '@pulumi/kubernetes';
 import { apps, batch, core } from '@pulumi/kubernetes';
-import type {
-  ComponentResourceOptions,
-  CustomResourceOptions,
-  Input,
-  Resource,
-} from '@pulumi/pulumi';
-import { ComponentResource, interpolate, rootStackResource, secret } from '@pulumi/pulumi';
-import { buildBackupJobPodSpec } from './build-backup-job-pod-spec';
-import { buildBackupPodSpec } from './build-backup-pod-spec';
-import {
-  buildNixieSpec,
-  definitionsDeployKeyKey,
-  definitionsKnownHostsKey,
-  nixieAPIPort,
-  nixieAgeKeyKey,
-  nixieConfigKey,
-  nixieLabels,
-  nixieSecretsFileKey,
-} from './build-nixie-spec';
-import { buildNixieWebSpec, nixieWebLabels, nixieWebPort } from './build-nixie-web-spec';
-import { buildServiceArgs } from './build-service-args';
-import { pickBackupImage } from './pick-backup-image';
-import { releaseBackupImage } from './release-backup-image';
-import type { NixieArgs, NixieBackupArgs } from './types';
+import type { ComponentResourceOptions, CustomResourceOptions, Input } from '@pulumi/pulumi';
+import { ComponentResource, all, secret } from '@pulumi/pulumi';
+import { CONFIG_FILE, NIXIE_LABELS, NIXIE_PORT, ROOT_KEY_FILE } from './constants.ts';
+import { mergeDependsOn } from './merge-depends-on.ts';
+import { buildBackupSpec } from './pods/build-backup-spec.ts';
+import { buildInstallSpec } from './pods/build-install-spec.ts';
+import { buildNixieSpec } from './pods/build-nixie-spec.ts';
+import { pickBackupImage } from './release/pick-backup-image.ts';
+import { RELEASE_BACKUP_IMAGE } from './release/release-backup-image.ts';
+import { assertSecretFileKeys } from './settings/assert-secret-file-keys.ts';
+import { buildConfigText } from './settings/build-config-text.ts';
+import { buildSecretFileName } from './settings/build-secret-file-name.ts';
+import type { NixieArgs, NixieBackupArgs } from './types.ts';
 
 export interface Nixie {
   readonly component: ComponentResource;
-  readonly api: core.v1.Service;
-  readonly web: core.v1.Service;
+
+  // your ingress points here, at port 8080
+  readonly service: core.v1.Service;
   readonly statefulSet: apps.v1.StatefulSet;
 }
 
-// Pulumi waits for readiness, and nixie turns ready only once impd has pulled its sandbox images
-// and booted the conversation imp, which a cold start takes longer than Pulumi's default wait
-const rolloutTimeouts = { create: '30m', update: '30m' };
+// Pulumi waits until nixie is ready, and the first start waits for the sandbox host to pull its images
+const ROLLOUT_TIMEOUTS = { create: '30m', update: '30m' };
 
 export function createNixie(
   name: string,
   args: NixieArgs,
   opts: ComponentResourceOptions = {},
 ): Nixie {
+  assertSecretFileKeys(Object.keys(args.secretFiles ?? {}));
+
   const component = new ComponentResource(
     'heynixie:k8s:Nixie',
     name,
     {},
-    withDependsOn(opts, args.dependsOn),
+    { ...opts, dependsOn: mergeDependsOn(opts.dependsOn ?? [], args.dependsOn) },
   );
 
-  // each child keeps the name and the URN it has as a resource of the stack itself, so a stack
-  // that declared these resources one by one moves onto the component with no replacement
-  const childOptions: CustomResourceOptions = withDependsOn(
-    { parent: component, aliases: [{ parent: rootStackResource }] },
-    args.dependsOn,
-  );
+  const childOptions: CustomResourceOptions = {
+    parent: component,
+    dependsOn: mergeDependsOn([], args.dependsOn),
+  };
 
-  const api = new core.v1.Service(
+  const secrets = createSecrets(args, childOptions);
+  const data = createData(args, secrets, childOptions);
+
+  const service = new core.v1.Service(
     'nixie',
-    buildServiceArgs({
-      name: 'nixie',
-      namespace: args.namespace,
-      labels: nixieLabels,
-      port: nixieAPIPort,
-    }),
+    {
+      metadata: {
+        name: 'nixie',
+        namespace: args.namespace,
+
+        // the StatefulSet names this Service, so a wait for ready pods here would never end
+        annotations: { 'pulumi.com/skipAwait': 'true' },
+      },
+      spec: {
+        selector: NIXIE_LABELS,
+        ports: [{ name: 'http', port: NIXIE_PORT, targetPort: 'http' }],
+      },
+    },
     childOptions,
   );
+
+  const ownDependencies = data.install === null ? [] : [data.install];
 
   const statefulSet = new apps.v1.StatefulSet(
     'nixie',
@@ -74,235 +72,177 @@ export function createNixie(
       metadata: { name: 'nixie', namespace: args.namespace },
       spec: buildNixieSpec({
         image: args.image,
-        serviceName: api.metadata.name,
+        serviceName: service.metadata.name,
         configMap: createConfig(args, childOptions),
-        secret: createSecrets(args, childOptions),
-        definitionsSecret: createDefinitionsKey(args, childOptions),
-        definitionsRepository: args.definitions.repository,
-        definitionsRef: args.definitions.ref,
-        storageClassName: args.storageClassName,
+        secret: secrets.metadata.name,
+        claim: data.claim,
+        hasBackup: args.backup !== undefined,
       }),
     },
-    { ...childOptions, customTimeouts: rolloutTimeouts },
+    {
+      ...childOptions,
+      dependsOn: mergeDependsOn(ownDependencies, args.dependsOn),
+      customTimeouts: ROLLOUT_TIMEOUTS,
+    },
   );
-
-  const web = new core.v1.Service(
-    'nixie-web',
-    buildServiceArgs({
-      name: 'nixie-web',
-      namespace: args.namespace,
-      labels: nixieWebLabels,
-      port: nixieWebPort,
-    }),
-    childOptions,
-  );
-
-  // after nixie, so a first deploy starts the API before the client that calls it
-  createWebDeployment(args, api, {
-    ...childOptions,
-    dependsOn: mergeDependsOn([statefulSet], childOptions.dependsOn),
-    customTimeouts: rolloutTimeouts,
-  });
 
   if (args.backup !== undefined) {
-    createBackupJob(args.namespace, args.backup, statefulSet, childOptions);
+    createBackup(args, args.backup, { claim: data.claim, statefulSet, childOptions });
   }
 
-  return { component, api, web, statefulSet };
+  return { component, service, statefulSet };
 }
 
-function withDependsOn<Options extends CustomResourceOptions | ComponentResourceOptions>(
-  opts: Options,
-  caller: CustomResourceOptions['dependsOn'],
-): Options {
-  if (caller === undefined) {
-    return opts;
+// The Secret and the ConfigMap take no fixed name: Pulumi replaces each on a change, so the pod's own
+// spec changes, and nixie restarts with the new values.
+function createSecrets(args: NixieArgs, opts: CustomResourceOptions): core.v1.Secret {
+  const files = Object.entries(args.secretFiles ?? {}).map(
+    ([key, text]) => [buildSecretFileName(key), secret(text)] as const,
+  );
+
+  return new core.v1.Secret(
+    'nixie-secrets',
+    {
+      metadata: { namespace: args.namespace },
+      data: { [ROOT_KEY_FILE]: secret(args.rootKey) },
+
+      // The cluster never gives an empty stringData back, so Pulumi would replace the Secret each time.
+      ...(files.length === 0 ? {} : { stringData: Object.fromEntries(files) }),
+    },
+    opts,
+  );
+}
+
+interface NixieData {
+  readonly claim: Input<string>;
+
+  // null on a claim that already holds a store
+  readonly install: batch.v1.Job | null;
+}
+
+function createData(
+  args: NixieArgs,
+  secrets: core.v1.Secret,
+  opts: CustomResourceOptions,
+): NixieData {
+  if (args.claimName !== undefined) {
+    return { claim: args.claimName, install: null };
   }
 
-  return { ...opts, dependsOn: mergeDependsOn(opts.dependsOn ?? [], caller) };
+  const claim = new core.v1.PersistentVolumeClaim(
+    'nixie-data',
+    {
+      metadata: {
+        name: 'nixie-data',
+        namespace: args.namespace,
+
+        // a class that waits for a pod binds the claim only once the install starts
+        annotations: { 'pulumi.com/skipAwait': 'true' },
+      },
+      spec: {
+        accessModes: ['ReadWriteOnce'],
+        storageClassName: args.storageClassName,
+        resources: { requests: { storage: '10Gi' } },
+      },
+    },
+
+    // everything nixie knows is on it, so it outlives the stack until somebody deletes it by hand
+    { ...opts, retainOnDelete: true },
+  );
+
+  const install = new batch.v1.Job(
+    'nixie-install',
+    {
+      metadata: { name: 'nixie-install', namespace: args.namespace },
+      spec: buildInstallSpec({
+        image: args.image,
+        secret: secrets.metadata.name,
+        claim: claim.metadata.name,
+      }),
+    },
+
+    // a new release or a new secret would otherwise start the job again, on a claim that holds a store
+    { ...opts, ignoreChanges: ['spec'] },
+  );
+
+  return { claim: claim.metadata.name, install };
 }
 
-function mergeDependsOn(
-  own: NonNullable<CustomResourceOptions['dependsOn']>,
-  caller: CustomResourceOptions['dependsOn'],
-): NonNullable<CustomResourceOptions['dependsOn']> {
-  if (caller === undefined) {
-    return own;
-  }
-
-  return [...toEntries(own), ...toEntries(caller)];
-}
-
-function toEntries(dependsOn: NonNullable<CustomResourceOptions['dependsOn']>): Input<Resource>[] {
-  if (Array.isArray(dependsOn)) {
-    return dependsOn;
-  }
-
-  // an Output or a Promise of a list is one entry here, and Pulumi flattens it
-  if (isEntry(dependsOn)) {
-    return [dependsOn];
-  }
-
-  throw new Error('dependsOn is neither a list nor an entry');
-}
-
-function isEntry(
-  dependsOn: NonNullable<CustomResourceOptions['dependsOn']>,
-): dependsOn is Input<Resource> {
-  return !Array.isArray(dependsOn);
-}
-
-// The ConfigMap and the Secrets take no fixed name: Pulumi replaces each on a change, so the
-// StatefulSet rolls and nixie reads the change at its next start.
 function createConfig(args: NixieArgs, opts: CustomResourceOptions): Input<string> {
+  const settings = all({ origin: args.origin, ...args.settings });
+
   const config = new core.v1.ConfigMap(
     'nixie-config',
-    { metadata: { namespace: args.namespace }, data: { [nixieConfigKey]: args.config } },
+    {
+      metadata: { namespace: args.namespace },
+      data: {
+        [CONFIG_FILE]: settings.apply((values) =>
+          buildConfigText(values, Object.keys(args.secretFiles ?? {})),
+        ),
+      },
+    },
     opts,
   );
 
   return config.metadata.name;
 }
 
-function createSecrets(args: NixieArgs, opts: CustomResourceOptions): Input<string> {
-  const secrets = new core.v1.Secret(
-    'nixie-secrets',
-    {
-      metadata: { namespace: args.namespace },
-      stringData: {
-        // the sops file is encrypted already; the age identity beside it is the secret
-        [nixieSecretsFileKey]: args.secretsFile,
-        [nixieAgeKeyKey]: secret(args.ageKey),
-      },
-    },
-    opts,
-  );
-
-  return secrets.metadata.name;
+interface BackupParts {
+  readonly claim: Input<string>;
+  readonly statefulSet: apps.v1.StatefulSet;
+  readonly childOptions: CustomResourceOptions;
 }
 
-// from https://api.github.com/meta (ssh_keys). git-sync reaches GitHub's SSH on 443, because a host
-// may block outbound port 22, and GitHub serves the same key there
-const githubKnownHosts =
-  '[ssh.github.com]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n';
-
-function createDefinitionsKey(args: NixieArgs, opts: CustomResourceOptions): Input<string> {
-  const key = new core.v1.Secret(
-    'nixie-definitions-key',
-    {
-      metadata: { namespace: args.namespace },
-      stringData: {
-        // OpenSSH refuses a private key without its final newline
-        [definitionsDeployKeyKey]: secret(args.definitions.deployKey).apply(
-          (value) => `${value.trimEnd()}\n`,
-        ),
-        [definitionsKnownHostsKey]: githubKnownHosts,
-      },
-    },
-    opts,
-  );
-
-  return key.metadata.name;
-}
-
-function createWebDeployment(
+// The Secret takes a fixed name, because a restore names it.
+function createBackup(
   args: NixieArgs,
-  api: core.v1.Service,
-  opts: CustomResourceOptions,
-): apps.v1.Deployment {
-  return new apps.v1.Deployment(
-    'nixie-web',
-    {
-      metadata: { name: 'nixie-web', namespace: args.namespace },
-      spec: buildNixieWebSpec({
-        image: args.web.image,
-        apiURL: interpolate`http://${api.metadata.name}:${nixieAPIPort}`,
-      }),
-    },
-    opts,
-  );
-}
-
-// fixed names, unlike nixie's own ConfigMap and Secrets, because a restore Job's YAML names them
-const backupScriptConfigMap = 'nixie-backup-script';
-const backupEnvSecret = 'nixie-backup';
-
-// the StatefulSet's claim on its one pod; ReadWriteOnce lets the job mount it beside nixie when
-// both run on one node
-const dataClaim = 'data-nixie-0';
-
-function createBackupJob(
-  namespace: Input<string>,
   backup: NixieBackupArgs,
-  statefulSet: apps.v1.StatefulSet,
-  opts: CustomResourceOptions,
+  parts: BackupParts,
 ): batch.v1.CronJob {
   const env = new core.v1.Secret(
     'nixie-backup',
     {
-      metadata: { name: backupEnvSecret, namespace },
-      stringData: backup.environment,
+      metadata: { name: 'nixie-backup', namespace: args.namespace },
+
+      // Left out when empty, for the same reason as in nixie's own Secret.
+      ...(Object.keys(backup.environment).length === 0
+        ? {}
+        : { stringData: secret(all(backup.environment)) }),
     },
-    opts,
+    parts.childOptions,
   );
 
-  const image = pickBackupImage(backup.image, releaseBackupImage);
-
-  // Pulumi updates the script in place, and the CronJob's next run reads it
   const script =
     backup.script === undefined
       ? null
       : new core.v1.ConfigMap(
           'nixie-backup-script',
-          {
-            metadata: { name: backupScriptConfigMap, namespace },
-            data: { 'backup.sh': backup.script },
-          },
-          opts,
+          { metadata: { namespace: args.namespace }, data: { 'backup.sh': backup.script } },
+          parts.childOptions,
         );
-
-  const jobSpec: types.input.batch.v1.JobSpec =
-    script === null
-      ? {
-          // a new pod skips the failed set for its receipt and exits 0, so a retry would end the
-          // Job as a success
-          backoffLimit: 0,
-          template: {
-            spec: buildBackupJobPodSpec({
-              image,
-              claim: dataClaim,
-              envSecret: backupEnvSecret,
-              pullSecret: backup.pullSecret,
-            }),
-          },
-        }
-      : {
-          backoffLimit: 2,
-          template: {
-            spec: buildBackupPodSpec({
-              image,
-              claim: dataClaim,
-              scriptConfigMap: backupScriptConfigMap,
-              envSecret: backupEnvSecret,
-              pullSecret: backup.pullSecret,
-            }),
-          },
-        };
-
-  const ownDependencies = script === null ? [env, statefulSet] : [env, script, statefulSet];
 
   return new batch.v1.CronJob(
     'nixie-backup',
     {
-      metadata: { name: 'nixie-backup', namespace },
+      metadata: { name: 'nixie-backup', namespace: args.namespace },
       spec: {
         schedule: backup.schedule ?? '*/5 * * * *',
         timeZone: backup.timeZone ?? 'Etc/UTC',
-        suspend: false,
         concurrencyPolicy: 'Forbid',
-        jobTemplate: { spec: jobSpec },
+        jobTemplate: {
+          spec: buildBackupSpec({
+            image: pickBackupImage(backup.image, RELEASE_BACKUP_IMAGE),
+            claim: parts.claim,
+            envSecret: env.metadata.name,
+            pullSecret: backup.pullSecret,
+            scriptConfigMap: script === null ? null : script.metadata.name,
+          }),
+        },
       },
     },
-    { ...opts, dependsOn: mergeDependsOn(ownDependencies, opts.dependsOn) },
+    {
+      ...parts.childOptions,
+      dependsOn: mergeDependsOn([parts.statefulSet], args.dependsOn),
+    },
   );
 }

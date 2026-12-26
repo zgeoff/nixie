@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/v1-vault",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's passwords, cards and their locks",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "@heynixie/vault": "workspace:*",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/storage": "workspace:*",
+    "tiny-invariant": "catalog:"
+  }
+}

@@ -2,26 +2,23 @@
   "name": "@heynixie/skills",
   "version": "0.0.0",
   "private": true,
+  "description": "the skills the model reads, the user's and its own, and the gate that shows one before a tool it covers",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts"
   },
   "dependencies": {
-    "@heynixie/clock": "workspace:*",
-    "@heynixie/compaction": "workspace:*",
-    "@heynixie/db": "workspace:*",
-    "@heynixie/definitions": "workspace:*",
-    "@heynixie/log": "workspace:*",
-    "@heynixie/policy": "workspace:*",
-    "@heynixie/proposals": "workspace:*",
-    "@heynixie/tools": "workspace:*",
-    "kysely": "catalog:",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/text-edit": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/testing": "workspace:*",
-    "@zgeoff/testing": "catalog:"
+    "@heynixie/test-distribution": "workspace:*"
   }
 }

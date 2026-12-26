@@ -1,98 +1,129 @@
 # calls
 
-The user can talk directly to the assistant or answer an incoming call. The server runs tools on the
-call thread and sends a written report to the conversation after hang-up.
+The user talks with the assistant out loud from a browser, and the assistant can ring the user. The
+call goes on while the user changes pages. A summary of what was said goes into the conversation
+afterwards.
 
 ## Sub-features
 
-- call-screen: `/call` shows the heading "Call", the call's status and the button "Start a call".
-  During a call, it shows the call's length and the buttons "Mute" and "Hang up".
-- captions: on a call the browser started or answered, the region "Captions" shows what the user
-  said and what the speech layer said in its own words.
-- do-not-disturb: the call screen holds the checkbox "Do not disturb". The server keeps its setting,
-  so a reloaded page still shows it checked, and nixie records each change.
-- call-bar: on any other page during a call, the region "Call in progress" shows the state, the
-  length, "Mute", "Hang up" and the link "Back to the call".
-- speech: the assistant answers on the call thread. The caller sees each reply in the captions.
-- proposals: the card of a proposal that the call's turn makes shows on the call screen, in the
-  region "Proposals from this call", under "Waiting for you".
-- device-view: the call stays connected when the user opens "Device view".
-- ring: the conversation's `call.ring` pushes a ring to each of the user's browsers, with no reason
-  in the push. Its link opens the answer screen, `/call?ring=<callID>`, with "Answer" and "Decline".
-  When the call connects, nixie asks the provider to say the reason if it is still readable.
-- hang-up: "Hang up" ends the call, the screen says that you hung up, and nixie records who ended
-  it.
-- summary: after a connected call ends, the conversation gets a report. If the task stops or the
-  summary fails, check for a report without a summary.
+- setup: `/calls` takes the key of the speech service, then the price of a minute, the voice and the
+  other settings. No call starts before the key is saved. With no price, a call starts and its cost
+  is unknown. Another model clears the price.
+- call: "Start a call" connects, and the page shows the time, "Mute", "Hang up" and "Show the
+  words".
+- bar: every other page shows the call's state, "Mute", "Hang up" and "Back to the call".
+- ring: the assistant rings, a notification comes, and its link opens a page with "Answer" and
+  "Decline".
+- refused ring: no browser has notices on, "Do not disturb" is on, or it is a quiet hour.
+- brief: the conversation passes words to the call that goes on.
+- tools: the call uses the assistant's tools. A card it raises waits on `/approvals`, and pops up on
+  every other page of each open browser.
+- comes back: the call says "Reconnecting" while nixie or the speech service is away, then goes on.
+  The new speech session is told what was said, what each tool gave back and what became of a card.
+- forget: the call takes a new speech session when the user forgets something the call was given.
+  Any other forget leaves the call alone.
+- refused by a rule: a rule that denies the speech service ends the call within a minute.
+- locked: a browser that locks by itself keeps "Mute" and "Hang up" on its cover. "Lock now" asks
+  first, because it ends the call.
+- cost: `/spending` shows what the minutes of calls cost. A minute with no price set shows as an
+  unknown price.
+- summary: the conversation hears that the call ended. When somebody spoke on it, a summary follows.
+- sound: what the user hears. Can't be driven: the test browser's microphone is silent, and nothing
+  listens to its speaker.
 
 ## How a user reaches it
 
-- Open "Call" in the main navigation, and press "Start a call".
-- Open the ring's push, and press "Answer".
-- During a call, open "Device view" from the main navigation, then "Back to the call".
+- Open "Calls" in the main navigation, and press "Start a call".
+- Ask in the conversation to be rung, then open the notification.
 
 ## How to drive it
 
-Run `up --restart` with `NIXIE_VERIFY_CALLS=1`, which turns calls on with a fake speech layer and
-gives each page a silent microphone. `action call-step` plays the speech provider; its `--help`
-lists the steps. For a call the browser starts, queue its replies first, then start it on the page:
+Save the key that the stand-in for the speech service takes. The dialog "Add a passkey" opens, and
+the key is saved once a passkey is added. Then save the price, or leave it out to see a call of
+unknown cost:
 
 ```wringer
-bun verify action call-step --step prepare
-bun verify browser goto /call
+bun verify browser goto /calls
+bun verify browser type --label Key --value a-stand-in-speech-key
+bun verify browser click --role button --name 'Save the key'
+bun verify browser click --role button --name 'Add a passkey'
+bun verify browser type --label 'Dollars a minute' --value 0.08
+bun verify browser click --role button --name Save
+```
+
+Queue the reply for the turn that a call starts in the conversation. Start the call, open another
+page from the main navigation, and speak. To raise a card, first save a rule that asks before the
+tool's effect, as the [rules map](feature-rules.md) says:
+
+```wringer
+bun verify action script-reply --text 'You started a call.'
 bun verify browser click --role button --name 'Start a call'
-bun verify browser snapshot --until-text 'button "Hang up"'
-bun verify action call-step --step propose
-bun verify browser click --role link --name 'Device view'
+bun verify browser snapshot --until-text 'Connected'
+bun verify browser click --role link --name Notebook
+bun verify action speak --text 'Note the garlic.' --tool '{"name":"notebook_write","input":{"title":"Garlic","body":"Two beds."}}' --reply 'It is noted.'
 ```
 
-After `propose`, check both captions and the memory tool's `applied` result in `data.speech`. The
-starter rules allow the memory write. Check that the call bar stays connected in Device view. Queue
-the closing reply, return to the call and hang up.
+To search on a call, save the search key before you start it, as the [web map](feature-web.md) says.
+Save the speech key before that one, because the first key asks for a passkey. Then speak once for
+the search, and once more to open its first hit:
 
 ```wringer
-bun verify action script-reply --text 'The call is over.'
-bun verify browser click --role link --name 'Back to the call'
-bun verify browser click --role button --name 'Hang up'
-bun verify db query "select kind, payload from records where kind like 'call.%' order by sequence desc limit 8"
+bun verify action speak --text 'Look for the spring tides.' --tool '{"name":"web_search","input":{"query":"spring tides"}}' --reply 'I found two.'
+bun verify action speak --text 'Open the first.' --tool '{"name":"web_fetch","input":{"linkID":"L1"}}' --reply 'I read it.'
 ```
 
-Turn do not disturb on, reload the page, and read the setting the server keeps. Then turn it off
-again:
+To pass a brief, queue it and send a message as the [chat map](feature-chat.md) says. Then list what
+the speech service was told and what each tool gave back:
 
 ```wringer
-bun verify browser click --role checkbox --name 'Do not disturb'
-bun verify browser goto /call
-bun verify browser snapshot
-bun verify db query "select is_on from call_do_not_disturb"
-bun verify browser click --role checkbox --name 'Do not disturb'
+bun verify action script-reply --call-brief 'The gate is at the back.' --text 'I passed it on.'
+bun verify speech sessions
 ```
 
-For a direct reply without a browser, use `action call-step --step start`, then `--step speak` and
-`--step hang-up`. Check for `call.spoke` and `call.ended` in the log.
-
-For a ring, have nixie ring the browser with `action call-step --step ring --get callID`, and open
-the answer screen with `browser goto '/call?ring=<callID>'`, using the call ID that the ring
-printed. Answer the call, then read the `call.rang` record and the opening notice in `data.speech`.
+To see the call come back, take the speech service away for a few seconds. Then restart nixie with
+`advance-clock --off`:
 
 ```wringer
-bun verify browser click --role button --name Answer
-bun verify browser snapshot --until-text 'button "Hang up"'
-bun verify action call-step --step read
-bun verify action call-step --step hang-up
+bun verify action speech-service --state off
+bun verify action speech-service --state on
+bun verify action advance-clock --minutes 1 --off
 ```
+
+To check what a new speech session was told, run `bun verify speech sessions` again. Read the call
+so far in the first `told` entry of the last session.
+
+To end a call by a rule, write one that refuses `calls.*` at the place
+`origin https://api.grok.com`, as the [rules map](feature-rules.md) says. Open `/rules/new` through
+the links in the navigation, so the call goes on. A minute later, run this query to read how the
+call ended and how many minutes it was charged for, then press "Retire" on the rule:
+
+```wringer
+bun verify db query "select state, ended_by, minutes from calls_calls order by opened_seq desc limit 1"
+```
+
+Before you press "Hang up", queue 3 replies with `action script-reply --text`. The end of the call,
+the summary and the report each take one, and the end and the summary can come in either order.
+
+To be rung, turn notices on as the [notifications map](feature-notifications.md) says. Queue the
+ring, and send a message. Then open `/calls?ring=<call_id>` with the ID of the newest call:
+
+```wringer
+bun verify action script-reply --call-ring 'The frost comes tonight.' --text 'I rang you.'
+bun verify db query "select call_id, state, ended_by from calls_calls order by opened_seq desc limit 1"
+```
+
+To miss a ring, run `bun verify action advance-clock --minutes 1`. The page at its link then shows
+"The call went unanswered." To have a ring refused, tick "Do not disturb" on `/calls` first.
 
 ## Gotchas
 
-- A second `ring` step in the same run can name the first ring's call, or fail, because the test
-  build's push service keeps the first push. Drive one ring per run, and run `up --restart` for the
-  next.
-- The browser call's steps act on the first call since `up`. Drive a browser call before any
-  `--step start`, or run `up --restart`.
-- `--step prepare` queues replies for the conversation's turns alone. Queue the closing turn's reply
-  with `action script-reply` before you press "Hang up", or the closing turn fails.
-- Replies stay queued after a browser call, and a later turn takes what is left. Run `up --restart`
-  before a check that queues replies.
-- `data.speech` lists the provider requests and tool results. Check spoken lines in the captions.
-- Leaving `/call` with `goto` drops the browser's call. Use the links of the call bar.
-- The fake speech layer and the silent microphone need the test build, so calls run on `local` only.
+- `browser goto` loads the page again, and the new page doesn't carry the call. Change pages with
+  the links in the navigation while a call goes on.
+- Moving the clock without `--off` drops the browser's connection. To see the cover of a locked
+  browser, save 1 in "Minutes without a touch" on `/lock`, and leave the page alone for over a
+  minute.
+- When nobody speaks on a call, nixie asks for no summary, so a reply that you queued for the
+  summary answers the next turn.
+- After a call, "Start another call" only brings back "Start a call". Press both to start the next.
+- `action speak` with no call open fails, and its replies answer the next call. Run `up --restart`.
+- Only `local` has the stand-in for the speech service.

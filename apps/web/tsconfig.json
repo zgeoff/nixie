@@ -2,15 +2,16 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react-jsx",
-    "lib": ["ESNext", "DOM"],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["bun", "vite/client", "@zgeoff/bun-test-extended", "@zgeoff/bun-test-react"]
   },
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
-    "e2e/**/*.ts",
     "panda.config.ts",
     "postcss.config.js",
-    "vite.config.ts"
+    "vite.config.ts",
+    // the types of the operations that the standard distribution installs, which every page calls
+    "../nixie/web/operations.ts"
   ]
 }

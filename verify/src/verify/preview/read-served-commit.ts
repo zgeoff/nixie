@@ -1,20 +1,22 @@
 import { WringerError } from '@wringer/core';
-import type { Preview } from './types';
+import type { HttpClient } from '@wringer/http';
+import { toSettledResult } from '@zgeoff/std';
+import { controlRoutes } from '../harness/control-routes.ts';
+import { postControl } from '../post-control.ts';
 
-// The commit that the preview's newest successful deploy ran. With none, the preview has not
-// finished its first build, so the agent waits for it. A plain error here would reach the agent as
-// `internal`, which says the CLI has a bug.
-export async function readServedCommit(
-  readPreview: () => Promise<Pick<Preview, 'deployedCommit'>>,
-): Promise<string> {
-  const preview = await readPreview();
+// The commit that the preview was built from. A verdict's warning posts this error on the public pull
+// request, so it leaves out the cause, which can name the preview's private address.
+export async function readServedCommit(http: HttpClient): Promise<string> {
+  const asked = await toSettledResult(postControl(http, controlRoutes.health, {}));
 
-  if (preview.deployedCommit === null) {
+  const commit = asked.status === 'fulfilled' ? asked.value.commit : null;
+
+  if (commit === null) {
     throw new WringerError('environment', {
-      message: 'the preview has no successful deploy yet',
-      hint: 'Run `bun verify attach` again until the preview is ready.',
+      message: 'the preview named no commit',
+      hint: 'Open the preview link on the pull request, wait for the preview to serve, then run `bun verify attach --restart`.',
     });
   }
 
-  return preview.deployedCommit;
+  return commit;
 }

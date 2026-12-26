@@ -1,0 +1,18 @@
+{
+  "name": "@heynixie/sandbox",
+  "version": "0.0.0",
+  "private": true,
+  "description": "what sandbox runtimes share: commands, streams and files in a guest, and the contract each runtime fills",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/wire": "workspace:*"
+  },
+  "devDependencies": {
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

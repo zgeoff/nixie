@@ -1,29 +1,28 @@
-# 0016: Trust your definitions to widen permissions
+# 0016: nixie doesn't ask about a rule change you make yourself
 
 - Date: 2026-11-19
-- Updated: 2026-12-08
+- Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
+- Not built yet: the passkey tap, in [Devices and taps](../design/core/devices-and-taps.md)
 
 ## Decision
 
-nixie applies accepted policy edits from your definitions without asking again, even when you widen
-permissions or raise tool budgets. If a rule change you make in the app conflicts with a policy
-edit, nixie keeps the in-app change in force. You must approve proposed rules and mandates before
-they take effect. You can waive purchase approval in your rules for purchases with unlocked cards.
-The safety checks must pass, and your bank's limit still applies. See
-[the decision to treat rules as consent](0059-the-rules-are-the-consent.md).
+When you change a rule yourself in the app, nixie applies the change without a question, even when
+it widens access. In the standard distribution, a change that widens access needs a passkey tap from
+the last ten minutes, as [decision 0066](0066-presence-is-opaque-evidence.md) says. A rule change
+the assistant proposes is a question, and it takes effect only when you approve it.
 
 ## Why
 
-- You control your definitions, so nixie treats applied policy edits as authorized.
-- The assistant can propose broader permissions after reading untrusted content. You decide whether
-  to approve those proposals, which keeps the assistant from granting itself those permissions.
+- You control your own rules, so a question about your own change would ask you to authorize it
+  twice.
+- The assistant can propose broader rules after reading untrusted content, so its proposals wait for
+  you.
 
 ## Rejected alternatives
 
-| Option                                                                         | Why not                                                                   |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Ask again in the app for every edit to the definitions that widens permissions | You would have to authorize the same change twice.                        |
-| Ask again only for budget raises or new or higher purchase allowances          | nixie would apply other edits while raises and allowances await approval. |
-| Require a separate purchase allowance backed by a nixie spending budget        | If you copy the provider's limit into nixie, the two limits can diverge.  |
+| Option                                                            | Why not                                                                                                    |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Apply accepted edits from a definitions repo without asking again | Rules no longer live in files. They change only in the app or through the assistant's proposals (2026-12). |
+| Ask again in the app for every change that widens access          | You would authorize the same change twice.                                                                 |

@@ -1,6 +1,0 @@
-{
-  "extends": "../tsconfig.base.json",
-  // the script reads the page in a browser
-  "compilerOptions": { "lib": ["ESNext", "DOM"] },
-  "include": ["**/*.ts"]
-}

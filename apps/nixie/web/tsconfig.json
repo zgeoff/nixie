@@ -1,0 +1,13 @@
+{
+  "extends": "../../web/tsconfig.json",
+  "compilerOptions": {
+    // the web client's own types, by path where only the client installs the package
+    "types": [
+      "bun",
+      "../../web/node_modules/vite/client",
+      "@zgeoff/bun-test-extended",
+      "../../web/node_modules/@zgeoff/bun-test-react/dist/index.d.ts"
+    ]
+  },
+  "include": ["**/*"]
+}

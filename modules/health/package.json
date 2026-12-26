@@ -1,0 +1,20 @@
+{
+  "name": "@heynixie/health",
+  "version": "0.0.0",
+  "private": true,
+  "description": "whether each part of nixie works: one report in memory, built from the checks that packages give, which run in the background",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/storage": "workspace:*"
+  }
+}

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { superviseNixie } from './supervise-nixie';
+import { superviseNixie } from './supervise-nixie.ts';
 
 function setupTest(restarts: readonly (() => Promise<void>)[]) {
   const stopped = new AbortController();

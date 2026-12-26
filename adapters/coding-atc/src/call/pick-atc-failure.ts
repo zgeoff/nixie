@@ -1,50 +1,44 @@
-import type { AdapterReply } from '@heynixie/coding';
-import { pickATCReply } from './pick-atc-reply';
+import type { Failure } from '../types.ts';
+import { isUnkeyedAct, pickATCReply } from './pick-atc-reply.ts';
 
-type Failure = Exclude<AdapterReply<never>, { readonly status: 'ok' }>;
-
-// What the adapter knows about the call that threw.
+// What is known about a call that threw.
 export interface ThrownCall {
-  // the fleet procedure, such as `session.spawn`
+  // The gateway's name for it, such as session.spawn.
   readonly procedure: string;
 
-  // the call sent an idempotency key
+  // It sent a key that makes a repeat safe.
   readonly isKeyed: boolean;
 }
 
-// A line typed into a session may have reached the terminal when a proxy answers with an error, and
-// the call has no key to make a resend safe, so its failure is never a refusal.
-const typingProcedure = 'session.submit';
-
-// The reply for a call that threw. atc's typed errors keep their `code`; the client itself throws
-// `UNAUTHORIZED` for an HTTP 401 and `FORBIDDEN` for a refused host. Anything that is no oRPC
-// error came from the network.
+// atc's own errors keep their code. The client itself names an HTTP status in capitals. Anything else
+// came from the network, after the request may have left.
 export function pickATCFailure(error: unknown, call: ThrownCall): Failure {
   const code = findORPCCode(error);
 
   if (code === null) {
-    return pickNetworkFailure(error);
+    return { kind: 'unknown', reason: 'connection_lost' };
   }
 
   if (code === 'UNAUTHORIZED') {
-    return { status: 'refused', canClear: true, reason: 'bearer_refused' };
+    return { kind: 'key-refused', reason: 'it does not take this key' };
   }
 
   if (code === 'FORBIDDEN') {
-    return { status: 'refused', canClear: false, reason: 'forbidden' };
+    return { kind: 'refused', canClear: false, reason: 'forbidden' };
   }
 
+  // A proxy can answer with an error after the gateway did what the call asked.
   if (code === code.toUpperCase()) {
-    return call.isKeyed || call.procedure === typingProcedure
-      ? { status: 'unknown', reason: 'gateway_failed' }
-      : { status: 'refused', canClear: true, reason: 'gateway_failed' };
+    return call.isKeyed || isUnkeyedAct(call.procedure)
+      ? { kind: 'unknown', reason: 'gateway_failed' }
+      : { kind: 'refused', canClear: true, reason: 'gateway_failed' };
   }
 
   return pickATCReply({ code, isKeyed: call.isKeyed, procedure: call.procedure });
 }
 
-// The code of an error that oRPC raised, which carries `defined` and `code` and never a socket's
-// error code.
+// The code of an error that oRPC raised, which carries defined and code. A socket's error has a code
+// alone.
 function findORPCCode(error: unknown): string | null {
   if (!(error instanceof Error)) {
     return null;
@@ -54,15 +48,4 @@ function findORPCCode(error: unknown): string | null {
   const defined: unknown = Reflect.get(error, 'defined');
 
   return typeof code === 'string' && typeof defined === 'boolean' ? code : null;
-}
-
-// Errors of a connect that never reached the gateway, so the call cannot have run.
-const unreachableCodes = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
-
-function pickNetworkFailure(error: unknown): Failure {
-  const code: unknown = error instanceof Error ? Reflect.get(error, 'code') : undefined;
-
-  return typeof code === 'string' && unreachableCodes.has(code)
-    ? { status: 'refused', canClear: true, reason: 'unreachable' }
-    : { status: 'unknown', reason: 'connection_lost' };
 }

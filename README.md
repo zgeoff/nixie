@@ -6,41 +6,32 @@
   </p>
 
   <p>
-    <a href="./docs/README.md">Documentation</a> •
-    <a href="./docs/guides/compose.md">Install</a>
+    <a href="./docs/README.md">Documentation</a>
   </p>
 </div>
 
 **nixie** is a self-hosted personal assistant that can run tasks in the background.
 
-## Packages
-
-- Use [@heynixie/pulumi-k8s](./deploy/pulumi-k8s/README.md) to deploy nixie on Kubernetes.
-- Use [@heynixie/contract](./libs/contract/README.md) for nixie API types.
-
 ## Quick start
-
-To install nixie, follow the [Docker Compose guide](./docs/guides/compose.md) or adapt the
-[Kubernetes reference manifests](./docs/guides/kubernetes.md).
 
 For development, install the Bun version in `.bun-version` and run `bun install --frozen-lockfile`.
 
 ## Checks
 
-CI runs `bun run` with `deadcode`, `format:check`, `lint:full`, `typecheck`, `boundaries`, `test`,
-`ci:definitions:check-task-yaml-format` and `verify:lint`. CI also checks for name leaks, runs
-integration tests and builds release artifacts.
+CI runs each package script listed in [`.github/ci.yml`](./.github/ci.yml), and checks for name
+leaks, secrets and breaking changes.
 
 ## Layout
 
-- Find deployable programs in `apps/` and sandbox programs in `guests/`.
-- Find domain code in `modules/`, integrations in `adapters/` and shared code in `libs/`.
-- Find deployment recipes in `deploy/` and preview recipes in `preview/`.
-- Find build tools in `scripts/`, test-only packages in `testing/` and verification tools in
-  `verify/`.
-- Find documentation in `docs/` and spikes in `research/`.
+- Find core packages and features in `modules/`, pure libraries in `libs/`, and adapters in
+  `adapters/`.
+- Find the `nixie` distribution, which wires the packages together, and the web client in `apps/`.
+- Find what runs inside a sandbox in `guests/`.
+- Find the offline import from v1 in `migration/`.
+- Find the recipe that builds a preview of one pull request in `preview/`.
+- Find repo tooling in `scripts/`, verification tools in `verify/` and documentation in `docs/`.
 
 ## Documentation
 
-Find the guides, runbooks, architecture, designs and decisions in the
-[documentation index](./docs/README.md).
+Find the setup guides, the examples to copy, the architecture, the designs for what isn't built yet
+and the decisions in the [documentation index](./docs/README.md).

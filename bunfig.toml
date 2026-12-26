@@ -22,14 +22,12 @@ minimumReleaseAgeExcludes = [
   "@earendil-works/pi-telemetry",
   "@impz/client",
   "@impz/testing",
-  "@stickybeak/cli",
   "@wringer/browser",
   "@wringer/core",
   "@wringer/db",
   "@wringer/gunshi",
   "@wringer/http",
   "@wringer/stream",
-  "@wringer/terminal",
   "@zgeoff/agent-hooks",
   "@zgeoff/bun-test-extended",
   "@zgeoff/bun-test-react",
@@ -44,58 +42,15 @@ minimumReleaseAgeExcludes = [
   "@zgeoff/rig",
   "@zgeoff/std",
   "@zgeoff/testing",
-  # tsrs 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "tsrs",
-  # @tsrs/win32-x64 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "@tsrs/win32-x64",
-  # @tsrs/darwin-x64 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "@tsrs/darwin-x64",
-  # @tsrs/win32-arm64 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "@tsrs/win32-arm64",
-  # @tsrs/darwin-arm64 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "@tsrs/darwin-arm64",
-  # @tsrs/linux-x64-gnu 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "@tsrs/linux-x64-gnu",
-  # @tsrs/linux-x64-musl 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "@tsrs/linux-x64-musl",
-  # @tsrs/linux-arm64-gnu 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "@tsrs/linux-arm64-gnu",
-  # @tsrs/linux-arm64-musl 7.1.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "@tsrs/linux-arm64-musl",
-  # bun-types 1.5.0 (published 2026-12-18) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "bun-types",
-  # @types/bun 1.5.0 (published 2026-12-19) ages past the gate ~2026-12-26 — remove then (audit-fix)
-  "@types/bun",
 ]
 
 [test]
-# spikes run by hand, and CI only typechecks them
-pathIgnorePatterns = ["docs/design/**", "research/**"]
-
-# registers the jest-extended matchers for `bun test`. The first preload refuses a bare `bun test`
-# over a folder or the suite outside CI, before the others start.
+# registers the jest-extended matchers and the shared test helpers for `bun test`. The first preload
+# refuses a bare `bun test` over a folder or the suite outside CI, before the others start.
 preload = [
-  "./libs/testing/src/refuse-wide-test-run.ts",
-  "./libs/testing/src/define-test-build.ts",
-  "./libs/testing/src/reset-work-tracker.ts",
-  "./libs/testing/src/set-test-tmpdir.ts",
-  "./libs/testing/src/native-web-socket.ts",
+  "./scripts/test-run/refuse-wide-test-run.ts",
+  "./scripts/test-run/set-test-tmpdir.ts",
   "@zgeoff/bun-test-extended",
   "@zgeoff/testing/preload",
-  "@zgeoff/bun-test-react",
-  "./libs/testing/src/restore-native-form-data.ts",
-  "./libs/testing/src/restore-native-base64.ts",
-  "./libs/testing/src/restore-native-web-socket.ts",
-  "./testing/mock-server/src/network.ts",
-  "./apps/web/src/test-utils/mocks/test-preload.ts",
-  "./modules/definitions/src/mocks/test-preload.ts",
-  "./modules/policy/src/mocks/test-preload.ts",
-  "./modules/coding/src/mocks/test-preload.ts",
-  "./adapters/definitions-repo-github/src/mocks/test-preload.ts",
-  "./adapters/search-kagi/src/mocks/test-preload.ts",
-  "./adapters/mailhost-fastmail/src/mocks/test-preload.ts",
-  "./adapters/phone-twilio/src/mocks/test-preload.ts",
-  "./adapters/sandbox-imp/src/mocks/test-preload.ts",
-  "./apps/server/src/mocks/test-preload.ts",
-  "./libs/logger/src/mocks/test-preload.ts",
+  "./scripts/test-run/refuse-outside-request.ts",
 ]

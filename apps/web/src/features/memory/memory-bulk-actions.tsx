@@ -1,0 +1,278 @@
+import { useMutation } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useContext, useState } from 'react';
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
+import { ActionFailureError } from '../../system/act/action-failure-error.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import {
+  BACKUPS_KEEP_FORGOTTEN_TEXT,
+  PROVIDER_KEEPS_FORGOTTEN_TEXT,
+} from '../../system/forget/constants.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { MAX_MOVED, MEMORY_FORGET_KEY } from './constants.ts';
+import { ForgettingLine } from './forgetting-line.tsx';
+import { ForgottenItemsContext } from './forgotten-items-context.ts';
+import { formatForgetStop } from './format-forget-stop.ts';
+import { MemoryTargetFields } from './memory-target-fields.tsx';
+import type { MemoryTarget } from './memory-target-fields.tsx';
+import { runEach } from './run-each.ts';
+import type { FailedRow } from './run-each.ts';
+import type { MemoryRow, MemorySubject } from './types.ts';
+import { useLeaveSignal } from './use-leave-signal.ts';
+import { useRefreshMemory } from './use-refresh-memory.ts';
+
+type BulkChange = 'move' | 'retire' | 'restore' | 'forget';
+
+export interface MemoryBulkActionsProps {
+  // the ticked rows that the list still shows
+  readonly rows: readonly MemoryRow[];
+  readonly onDone: (change: BulkChange) => void;
+}
+
+interface PickedRows {
+  readonly rows: readonly MemoryRow[];
+  readonly active: readonly MemoryRow[];
+  readonly retired: readonly MemoryRow[];
+}
+
+interface OpenedChange {
+  readonly change: BulkChange;
+  readonly picked: PickedRows;
+}
+
+interface EndedChange {
+  readonly change: BulkChange;
+  readonly failed: readonly FailedRow<MemoryRow>[];
+
+  // how many items the change was for
+  readonly picked: number;
+}
+
+const labels = { move: 'Move', retire: 'Retire', restore: 'Restore', forget: 'Forget' } as const;
+
+// The changes of the ticked items. A move is all or nothing, and the others go item by item, so
+// nixie answers other requests in between.
+export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
+  // the change the user opened, with the rows as they were then, so a read that lands while the
+  // confirmation is open can't move the change onto a version the user never saw
+  const [opened, setOpened] = useState<OpenedChange | null>(null);
+  const picked = opened?.picked ?? collectPicked(props.rows);
+  const rows = picked.rows;
+  const active = picked.active;
+  const retired = picked.retired;
+  const [target, setTarget] = useState<MemoryTarget>({ topic: '', subject: null });
+  const [ended, setEnded] = useState<EndedChange | null>(null);
+  const [forgotten, setForgotten] = useState(0);
+  const isCatchingUp = useCatchingUp('memory.recall');
+  const refresh = useRefreshMemory();
+  const pickLeaveSignal = useLeaveSignal();
+  const move = usePress('memory.move-topic', rows);
+  const retire = usePress('memory.retire', rows);
+  const restore = usePress('memory.restore', rows);
+  const removed = useContext(ForgottenItemsContext);
+  const forget = usePress('memory.forget', rows);
+  const topic = target.topic;
+  const subject = target.subject;
+  const tooMany = opened === null ? null : describeTooMany(opened);
+  const isTargetMissing = opened?.change === 'move' && (topic.trim() === '' || subject === null);
+
+  const change = useMutation({
+    ...(opened?.change === 'forget' ? { mutationKey: MEMORY_FORGET_KEY } : {}),
+    mutationFn: (next: BulkChange): Promise<readonly FailedRow<MemoryRow>[]> =>
+      match(next)
+        .with('move', async () => {
+          invariant(subject !== null, 'the button waits for whose the items are');
+
+          await runOperation(move, {
+            items: rows.map((row) => row.itemID),
+            to: { topic, subject },
+          });
+
+          return [];
+        })
+        .with('retire', () => runEach(active, (row) => runOperation(retire, toReference(row))))
+        .with('restore', () => runEach(retired, (row) => runOperation(restore, toReference(row))))
+        .with('forget', () =>
+          runEach(
+            rows,
+            async (row) => {
+              if (row.held !== null) {
+                const done = await runOperation(forget, {
+                  items: [{ itemID: row.itemID, ...row.held }],
+                });
+
+                invariant(done.kind === 'ran', 'a forget sends nothing');
+
+                removed.onForgotten(done.value.itemIDs);
+              }
+            },
+            { isStop: isForgetStop, onDone: setForgotten, signal: pickLeaveSignal() },
+          ),
+        )
+        .exhaustive(),
+    onSuccess: (left, done) => {
+      setEnded({ change: done, failed: left, picked: rows.length });
+      setOpened(null);
+
+      if (left.length === 0) {
+        props.onDone(done);
+      }
+    },
+    onSettled: refresh,
+  });
+
+  const changes: readonly BulkChange[] = [
+    'move',
+    ...(active.length === 0 ? [] : (['retire'] as const)),
+    ...(retired.length === 0 ? [] : (['restore'] as const)),
+    'forget',
+  ];
+
+  return (
+    <div aria-label="Change the picked items" className={pageStyles.stack} role="group">
+      {rows.length === 0 ? null : <p>{formatCount(rows.length)} picked</p>}
+      {opened === null && rows.length > 0 ? (
+        <div className={pageStyles.actions}>
+          {changes.map((next) => (
+            <button
+              className={pageStyles.button}
+              disabled={isCatchingUp}
+              key={next}
+              onClick={() => {
+                setEnded(null);
+                setForgotten(0);
+                setTarget({ topic: '', subject: pickSubject(rows) });
+                setOpened({ change: next, picked: collectPicked(props.rows) });
+              }}
+              type="button"
+            >
+              {labels[next]}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {opened === null ? null : (
+        <div className={pageStyles.confirmation}>
+          {opened.change === 'forget' && change.isPending ? (
+            <ForgettingLine forgotten={forgotten} left={rows.length - forgotten} />
+          ) : (
+            <span>{describeChange(opened.change, picked)}</span>
+          )}
+          {opened.change === 'move' ? (
+            <MemoryTargetFields onChange={setTarget} target={target} />
+          ) : null}
+          {tooMany === null ? null : <span role="alert">{tooMany}</span>}
+          <button
+            disabled={isCatchingUp || change.isPending || isTargetMissing || tooMany !== null}
+            onClick={() => {
+              change.mutate(opened.change);
+            }}
+            type="button"
+          >
+            {opened.change === 'forget' ? 'Forget for good' : `${labels[opened.change]} them`}
+          </button>
+          <button
+            disabled={change.isPending}
+            onClick={() => {
+              setOpened(null);
+            }}
+            type="button"
+          >
+            Keep them as they are
+          </button>
+        </div>
+      )}
+      {[move, retire, restore, forget].map((press) => (
+        <PressWait key={press.name} press={press} />
+      ))}
+      {change.isError ? (
+        <p role="alert">{describePressError('Nothing changed.', change.error)}</p>
+      ) : null}
+      {ended === null || ended.failed.length === 0 ? null : (
+        <div role="alert">
+          <p>{describeLeft(ended)}</p>
+          <ul>
+            {ended.failed.map((one) => (
+              <li key={one.row.itemID}>
+                {one.row.shortID}
+                {one.error === null ? null : `: ${describeRequestError(one.error)}`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function collectPicked(rows: readonly MemoryRow[]): PickedRows {
+  return {
+    rows,
+    active: rows.filter((row) => row.held?.state === 'active'),
+    retired: rows.filter((row) => row.held?.state === 'retired'),
+  };
+}
+
+function describeTooMany(opened: OpenedChange): string | null {
+  return opened.change === 'move' && opened.picked.rows.length > MAX_MOVED
+    ? `One move takes ${String(MAX_MOVED)} items at most. Untick some.`
+    : null;
+}
+
+function toReference(row: MemoryRow): { readonly itemID: string; readonly version: number } {
+  return { itemID: row.itemID, version: row.held?.version ?? 0 };
+}
+
+// Whether a failed forget would fail for the next item too. A refusal speaks of its own item, such as
+// one that changed since.
+function isForgetStop(error: unknown): boolean {
+  return !(error instanceof ActionFailureError && error.result.kind === 'refused');
+}
+
+function formatCount(count: number): string {
+  return `${String(count)} ${count === 1 ? 'item' : 'items'}`;
+}
+
+// Whose the items are, or null when they are not all the same.
+function pickSubject(rows: readonly MemoryRow[]): MemorySubject | null {
+  const [first, ...rest] = new Set(rows.map((row) => row.subject));
+
+  return rest.length === 0 ? (first ?? null) : null;
+}
+
+function describeChange(change: BulkChange, picked: PickedRows): string {
+  return match(change)
+    .with('move', () => `Move ${formatCount(picked.rows.length)} to this topic:`)
+    .with(
+      'retire',
+      () =>
+        `Retire ${formatCount(picked.active.length)}? Recalls stop finding them, and you can restore them.`,
+    )
+    .with(
+      'restore',
+      () => `Restore ${formatCount(picked.retired.length)}? Recalls find them again.`,
+    )
+    .with(
+      'forget',
+      () =>
+        `Forget ${formatCount(picked.rows.length)} for good? You cannot undo it. Copies in messages, replies, notes and summaries stay. ${BACKUPS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_FORGOTTEN_TEXT}`,
+    )
+    .exhaustive();
+}
+
+function describeLeft(ended: EndedChange): string {
+  const left = ended.failed.length;
+
+  return ended.change === 'forget'
+    ? formatForgetStop(
+        { forgotten: ended.picked - left, left },
+        ended.failed.map((one) => one.error),
+      )
+    : `${formatCount(left)} did not change. The rest did.`;
+}

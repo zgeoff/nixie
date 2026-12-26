@@ -1,150 +1,128 @@
-# The reference Compose recipe: nixie, the web client and the backup job from one release, each named
-# by its version tag and digest, and one Caddy origin in front of the web client and nixie. impd runs on the host as its own stack,
-# outside this file, and nixie reaches it outbound by the URL in config.yaml. Run it from this
-# folder, with the paths of your sops file and your host's age key:
-#   NIXIE_SECRETS_FILE=<sops_file> NIXIE_AGE_KEY_FILE=<age_key_file> docker compose up --wait
-# The backup job reads its 2 restic repositories and their passwords from the NIXIE_BACKUP_*
-# variables of your shell, and the credentials of the repositories' backend from the variables that
-# restic reads. Name each backend variable under the job's environment before you start the recipe.
+# Runs nixie and its backup job from the images of one release, on one host. The images named here
+# don't exist: set each to the one in a release's notes, by its version and digest. The guide in
+# docs/guides/compose.md has each step.
 name: nixie
 
 services:
-  # Gives the data volume to nixie's user, makes the backup staging folder that a backup container
-  # mounts as a subpath of that volume, and copies the sops file and the age key into a volume
-  # that only that user reads, mode 0400. Docker creates each volume owned by root, and the host's
-  # files keep their host owner and mode, so nixie's user could otherwise read neither. It runs on
-  # every start, so a changed file on the host reaches nixie at the next up.
+  # Makes the folders that nixie and the backup job mount, and copies the files in ./secrets into a
+  # volume that only nixie's user reads. Docker makes a volume for root, and your files on the host
+  # keep your own user, so nixie's user could otherwise reach neither. It runs at every up, so a
+  # changed secret reaches nixie at the next one.
   setup:
-    image: ghcr.io/zgeoff/nixie:0.170.1@sha256:10c04038444cc6d4b7b380bb57ad7fe8af1afc3e87276c3b971444c1b7e2e6bb
+    image: ghcr.io/zgeoff/nixie:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
     user: '0:0'
     entrypoint:
       - sh
       - -euc
       - |
-        # root holds neither DAC_OVERRIDE nor FOWNER here, so it takes /data and the staging folder
-        # back while it makes the folder and sets its mode
-        chown 0:0 /data
-        mkdir -p /data/backup
-        chown 0:0 /data/backup
-        chmod 0700 /data/backup
-        chown 10001:10001 /data/backup /data
+        # A nixie that runs keeps its folders as they are, so this only makes what is missing. Root
+        # holds neither DAC_OVERRIDE nor FOWNER here, so it changes a folder only while it owns it.
+        make_folder() {
+          [ "$$(stat -c %u "$$1" 2>/dev/null)" = 10001 ] && return
+          [ -d "$$1" ] || { chown 0:0 /data; mkdir "$$1"; }
+          chmod 0700 "$$1"
+          chown 10001:10001 "$$1"
+        }
+        make_folder /data/files
+        make_folder /data/backup
+        chown 10001:10001 /data
+        # each secret changes in one rename, so a start never reads half of one
         chown 0:10001 /secrets
         chmod 0750 /secrets
         umask 077
-        for name in secrets.yaml age.key; do
-          rm -f "/secrets/$$name"
-          cp "/host/$$name" "/secrets/$$name"
-          chmod 0400 "/secrets/$$name"
-          chown 10001:10001 "/secrets/$$name"
+        for file in /host/*; do
+          [ -f "$$file" ] || continue
+          name="$${file##*/}"
+          cp "$$file" "/secrets/.$$name"
+          chmod 0400 "/secrets/.$$name"
+          chown 10001:10001 "/secrets/.$$name"
+          mv -f "/secrets/.$$name" "/secrets/$$name"
+        done
+        for copy in /secrets/*; do
+          [ -e "/host/$${copy##*/}" ] || rm -f "$$copy"
         done
     volumes:
       - data:/data
       - secrets:/secrets
-      - ${NIXIE_SECRETS_FILE:?set NIXIE_SECRETS_FILE to your sops file}:/host/secrets.yaml:ro
-      - ${NIXIE_AGE_KEY_FILE:?set NIXIE_AGE_KEY_FILE to your host's age key}:/host/age.key:ro
+      - ./secrets:/host:ro
     network_mode: none
-    # CHOWN gives each file to nixie's user, and DAC_READ_SEARCH reads host files that root does
-    # not own
+    read_only: true
+    # CHOWN gives each file to nixie's user, and DAC_READ_SEARCH reads your files on the host
     cap_drop: ['ALL']
     cap_add: ['CHOWN', 'DAC_READ_SEARCH']
+    security_opt: ['no-new-privileges:true']
     restart: 'no'
 
   nixie:
-    image: ghcr.io/zgeoff/nixie:0.170.1@sha256:10c04038444cc6d4b7b380bb57ad7fe8af1afc3e87276c3b971444c1b7e2e6bb
-    command: ['serve']
-    environment:
-      # sops finds the age key here when nixie decrypts its secrets file at start
-      SOPS_AGE_KEY_FILE: /etc/nixie/secrets/age.key
-    # the configuration, the definitions, and setup's copies of the sops file and its age key, all
-    # read-only; nixie decrypts the file in its own process and keeps the plaintext in memory only
-    volumes:
-      - data:/data
-      - ./config.yaml:/etc/nixie/config.yaml:ro
-      - ./definitions:/etc/nixie/definitions:ro
-      - secrets:/etc/nixie/secrets:ro
-    tmpfs:
-      - /tmp:size=16m
-    read_only: true
-    cap_drop: ['ALL']
-    security_opt: ['no-new-privileges:true']
-    restart: unless-stopped
-    # past the claim pools' 30 s grace, so a stop lets the steps in flight commit
-    stop_grace_period: 45s
+    image: ghcr.io/zgeoff/nixie:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
     depends_on:
       setup:
         condition: service_completed_successfully
-
-  # the backup job: it ships each set that nixie stages to 2 restic repositories, and it fetches the
-  # newest backup when nixie asks for a restore check. It mounts only the staging folder of the data
-  # volume, and holds the backup passwords and none of nixie's secrets. A variable with no value
-  # passes through from your shell, and the job names the one that is missing when it starts.
-  nixie-backup:
-    image: ghcr.io/zgeoff/nixie-backup:0.170.1@sha256:58989af68e29820f360c1edfc7b7553be1f46029758654e185b58e3ac73f5a4d
-    command: ['loop']
     environment:
-      HOME: /tmp
-      # Check both destinations before starting the job. Data includes all private project
-      # revisions. The key repository holds the keys needed to restore them.
-      NIXIE_BACKUP_DATA_REPOSITORY:
-      NIXIE_BACKUP_DATA_PASSWORD:
-      NIXIE_BACKUP_KEY_REPOSITORY:
-      NIXIE_BACKUP_KEY_PASSWORD:
+      NIXIE_CONFIG_PATH: /etc/nixie/config.yaml
+      NIXIE_PORT: '8080'
+      NIXIE_LISTEN: 0.0.0.0
+      NIXIE_FILES_DIR: /data/files
+      NIXIE_BACKUP_DIR: /data/backup
+      # no backup takes this folder
+      NIXIE_REQUEST_COPIES_DIR: /data/request-copies
+    # this host alone reaches the port, until NIXIE_BIND in .env names another of its addresses. nixie
+    # speaks plain http, so put a proxy that ends https in front before another machine opens it
+    ports:
+      - ${NIXIE_BIND:-127.0.0.1}:${NIXIE_PORT:-8080}:8080
+    volumes:
+      - data:/data
+      - secrets:/run/secrets:ro
+      - ./config.yaml:/etc/nixie/config.yaml:ro
+    tmpfs:
+      - /tmp:size=64m
+    read_only: true
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD', 'nixie', 'health']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # an upgrade of a large store takes minutes, and nixie isn't ready until it ends
+      start_period: 10m
+      start_interval: 2s
+    restart: unless-stopped
+    # longer than nixie's own 30 seconds, so a stop lets the steps under way commit
+    stop_grace_period: 45s
+
+  # Holds the storage's passwords, which nixie never gets, and none of nixie's secrets.
+  backup:
+    image: ghcr.io/zgeoff/nixie-backup:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    command: ['loop']
+    # raw, so a password means the same here as to `docker run --env-file`, which a restore uses
+    env_file:
+      - path: backup.env
+        format: raw
     volumes:
       - type: volume
         source: data
         target: /backup
         volume:
           subpath: backup
+      - type: volume
+        source: data
+        target: /files
+        read_only: true
+        volume:
+          subpath: files
+    # restic keeps its cache here
     tmpfs:
       - /tmp:size=256m
     read_only: true
     cap_drop: ['ALL']
     security_opt: ['no-new-privileges:true']
     restart: unless-stopped
-    depends_on:
-      setup:
-        condition: service_completed_successfully
-
-  # prints a code that signs one device in; start it with docker compose run --rm enrol
-  enrol:
-    image: ghcr.io/zgeoff/nixie:0.170.1@sha256:10c04038444cc6d4b7b380bb57ad7fe8af1afc3e87276c3b971444c1b7e2e6bb
-    command: ['enrol-code']
-    profiles: ['enrol']
-    volumes:
-      - data:/data
-      - ./config.yaml:/etc/nixie/config.yaml:ro
-    read_only: true
-    cap_drop: ['ALL']
-    security_opt: ['no-new-privileges:true']
-    depends_on:
-      nixie:
-        condition: service_healthy
-
-  web:
-    image: ghcr.io/zgeoff/nixie-web:0.170.1@sha256:4147a0d54ec6282bd70c427bc89ada064df7474fde8ccf2cbc9e024c236eb1df
-    environment:
-      NIXIE_API_URL: http://nixie:8080
-    tmpfs:
-      - /tmp:size=16m
-    read_only: true
-    cap_drop: ['ALL']
-    security_opt: ['no-new-privileges:true']
-    restart: unless-stopped
-    depends_on:
-      nixie:
-        condition: service_healthy
-
-  proxy:
-    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-    # loopback by default, so only the host reaches the origin; set NIXIE_BIND to a private address
-    ports:
-      - ${NIXIE_BIND:-127.0.0.1}:${NIXIE_PORT:-8080}:8080
-    restart: unless-stopped
-    depends_on:
-      web:
-        condition: service_healthy
+    # a stop waits for the backup under way
+    stop_grace_period: 5m
 
 volumes:
   data:

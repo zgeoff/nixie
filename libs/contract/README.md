@@ -7,62 +7,71 @@
   </p>
 
   <p>
-    <a href="../../docs/architecture/channels/api.md">API</a> •
-    <a href="../../docs/architecture/platform/releases.md#release-artifacts">Release pipeline</a>
+    <a href="../../docs/README.md">Documentation</a> •
+    <a href="../../docs/architecture/features.md">Features and operations</a>
   </p>
 </div>
 
-**contract** is the typed nixie API: build a client of it and every call is checked.
+**contract** is the typed API of nixie: build a client of it, and the compiler checks every call.
 
-Each release of nixie publishes the contract at that release's version, so bump the package to take
-a change to the API. To start, install the package beside `@orpc/client`, build a client of the
-`ContractClient` type on the link that `buildRPCLink` makes for your nixie's address, and send the
-client header on every call.
+Each release of nixie publishes the contract at its own version, so take the version that matches
+your nixie.
 
 ## Install
 
-The package ships an ES module with its type declarations, so a client on Node, on Bun or in a
-browser bundle loads it. It depends on oRPC and Zod at the versions nixie pins.
+Use it from Node, Bun or a browser bundle.
 
 ```bash
-bun add @heynixie/contract @orpc/client
+bun add @heynixie/contract
 ```
 
 ## Usage
 
-Build a client on the link that `buildRPCLink` makes, and send the client header on every call. Give
-`buildRPCLink` your nixie's address without `/rpc`:
+Sign in once with a code from `nixie enrol-code`, and keep the token:
 
 ```ts
-import type { ContractClient } from '@heynixie/contract';
-import { buildRPCLink, clientHeaderName } from '@heynixie/contract';
-import { createORPCClient } from '@orpc/client';
+import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 
-const nixie = createORPCClient<ContractClient>(
-  buildRPCLink({ baseURL: 'https://nixie.example.test', headers: { [clientHeaderName]: 'web' } }),
-);
+const baseURL = 'https://nixie.example.com';
+
+const { token } = await buildNixieClient({
+  baseURL,
+  fetch,
+  headers: { [clientHeaderName]: 'my-client' },
+}).session.enrol({
+  clientActionID: crypto.randomUUID(),
+  code: '<code>',
+  deviceName: 'my client',
+  tokenDelivery: 'bearer',
+});
 ```
 
-An oRPC error holds no HTTP status, so read the status of a failed call with
-`readErrorStatus(error)`, which gives 401 when the device session is missing, lapsed or revoked.
+Then call an operation by its name. Every ending is a value, a refusal too:
+
+```ts
+const nixie = buildNixieClient({
+  baseURL,
+  fetch,
+  headers: { [clientHeaderName]: 'my-client', authorization: `Bearer ${token}` },
+});
+
+const listed = await nixie.act('tasks.list', {});
+
+if (listed.kind === 'done') {
+  console.log(listed.value.tasks);
+}
+```
+
+When a call throws, `readErrorStatus(error)` gives its HTTP status, such as 401 for a session that
+ended.
 
 ## Features
 
-- **The contract.** `contract` holds every procedure the API serves, with the Zod schema of each
-  input and output, and `hostContract` holds the procedures that the host commands call on the
-  server's local socket.
-- **The client types.** `ContractClient`, `ContractInputs` and `ContractOutputs` give each
-  procedure's call, input and output.
-- **The link.** `buildRPCLink` builds the oRPC link of a client. It keeps the path prefix and the
-  query string of the address you give it, follows no redirect, and turns a refusal that is not an
-  oRPC answer, such as the API's plain-text 403, into the oRPC error for its HTTP status, with the
-  status and headers in the error's `data`.
-- **The error statuses.** `ERROR_STATUS_MAP` holds the HTTP status the API answers for each error
-  code, and `readErrorStatus` reads the status of a failed call.
-- **The call headers.** `clientHeaderName` holds the name of the header the API needs on every call,
-  and `sessionCookieName` holds the name of the cookie that carries a device session.
+- **[Operations](../../docs/architecture/features.md):** `act` runs each operation, with its input,
+  result and refusal typed.
+- **Live events:** `follow` streams what nixie records, as it happens.
+- **Files:** `uploadFile` and `openFile` send and read a file's bytes.
 
-## Configuration
+## Documentation
 
-`buildRPCLink` points a client at the API's `/rpc` path under the address you give it. See
-[the API](../../docs/architecture/channels/api.md) for how a call carries its device session.
+Read more in [the documentation](../../docs/README.md).

@@ -1,0 +1,19 @@
+{
+  "name": "@heynixie/script-replay",
+  "version": "0.0.0",
+  "private": true,
+  "description": "runs a script from its start against what it already heard, and says what it wants next",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pick-used-functions": "./src/check/pick-used-functions.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/sandbox": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "oxc-parser": "catalog:",
+    "quickjs-wasi": "catalog:",
+    "zod": "catalog:"
+  }
+}

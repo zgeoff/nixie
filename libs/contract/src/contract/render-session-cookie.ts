@@ -1,4 +1,4 @@
-import { sessionCookieName } from './session-cookie-name';
+import { sessionCookieName } from './session-cookie-name.ts';
 
 // Browsers cap a cookie's lifetime at 400 days.
 const MAX_AGE_S = 400 * 24 * 60 * 60;

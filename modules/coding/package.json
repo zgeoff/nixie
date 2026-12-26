@@ -2,31 +2,20 @@
   "name": "@heynixie/coding",
   "version": "0.0.0",
   "private": true,
+  "description": "coding sessions in the outside service the user connects: what nixie starts or joins there, what each one says, and who hears it",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
-    "@heynixie/actions": "workspace:*",
-    "@heynixie/api": "workspace:*",
-    "@heynixie/clock": "workspace:*",
-    "@heynixie/connectors": "workspace:*",
-    "@heynixie/db": "workspace:*",
-    "@heynixie/log": "workspace:*",
-    "@heynixie/logger": "workspace:*",
-    "@heynixie/policy": "workspace:*",
-    "@heynixie/sandbox": "workspace:*",
-    "@heynixie/tasks": "workspace:*",
-    "@heynixie/tools": "workspace:*",
-    "@heynixie/triggers": "workspace:*",
-    "@heynixie/wire": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@zgeoff/testing": "catalog:"
   }
 }

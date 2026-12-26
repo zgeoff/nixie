@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { StreamClient } from '@wringer/stream';
-import { readConversationTurn } from './read-conversation-turn';
+import { readConversationTurn } from './read-conversation-turn.ts';
 
 function setupTest(lines: string[]) {
   const client: Pick<StreamClient, 'read'> = {

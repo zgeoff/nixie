@@ -3,55 +3,64 @@
 ## Access
 
 - [sign-in](feature-sign-in.md): Enrol a browser with a code, and sign it in
-- [client-lock](feature-client-lock.md): Lock a signed-in browser and check recovery
-- [admin](feature-admin.md): Read health and keys on the admin page
-- [notices](feature-notices.md): Turn notices on for a browser
+- [devices](feature-devices.md): See and sign out browsers, and add or remove a passkey
+- [lock](feature-lock.md): Lock a browser, and open it with a passkey
+
+## Vault
+
+- [locked-secrets](feature-locked-secrets.md): Lock an entry of the vault, and sign in with it once
+  you tap
+- [sign-in-to-account](feature-sign-in-to-account.md): Add an account to the vault, and have the
+  assistant sign in with it
+- [sign-up-for-account](feature-sign-up-for-account.md): Have the assistant open an account, with a
+  password that nixie makes
+- [pay-with-card](feature-pay-with-card.md): Have the assistant pay at a checkout, and read what it
+  spent
 
 ## Conversation
 
-- [chat](feature-chat.md): Send a message, drop in audio, and read the reply
-- [conversation-reset](feature-conversation-reset.md): Reset the conversation from the host
-- [memory](feature-memory.md): Read what memory cites, and browse memory
-- [notebook](feature-notebook.md): Browse, retire and forget notes
-- [images](feature-images.md): Draw and edit a picture, and browse images
+- [chat](feature-chat.md): Send a message, and read the reply
+- [recordings](feature-recordings.md): Send a recording, and let the assistant ask about it
+- [mail](feature-mail.md): Connect a mailbox, send a mail, and wake on its reply
+- [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
+- [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
+- [skills](feature-skills.md): Read, change, switch off and undo a skill
+- [notebook](feature-notebook.md): Read notes, open a private one, and forget one
+- [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
+- [calls](feature-calls.md): Talk with the assistant on a call, and answer when it rings
+- [screens](feature-screens.md): Sign a screen in with a code, and show something on it
+- [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
+- [moments](feature-moments.md): Keep a stretch, read it back, and forget it
+- [texts](feature-texts.md): Connect a phone number, send a text, and wake on one
 
 ## Approvals
 
-- [approvals](feature-approvals.md): Approve a call that an ask rule held, or see that nothing waits
-- [mandates](feature-mandates.md): Approve a mandate with a conditional rule
-- [rules](feature-rules.md): Resolve a rule conflict between nixie and the repo
-- [places](feature-places.md): Mark a site known or blocked, from the places page or a card
+- [approvals](feature-approvals.md): Approve a call that no rule allows, or see that nothing waits
+- [rules](feature-rules.md): Read and change a rule, and approve a mandate with a condition
+- [places](feature-places.md): Mark a place known, block one, and answer a proposal
 
 ## Work
 
-- [tasks](feature-tasks.md): Start, pause and resume a task, and give a job skills
-- [pause](feature-pause.md): Pause nixie from the host, and see it live
-- [coding](feature-coding.md): Start and supervise a coding session
-
-## Computer
-
-- [computer](feature-computer.md): Use the assistant's shell, browser and desktop, and watch it
-- [vault](feature-vault.md): Read the vault, and add a payment card
-- [vault-accounts](feature-vault-accounts.md): Sign in, sign up and pay from the vault in the
-  browser
-
-## Connections
-
-- [google-connections](feature-google-connections.md): Connect a Google account, and forget it
-- [gmail](feature-gmail.md): Read and answer Gmail, and wake on a mail
-- [calendar](feature-calendar.md): Read the calendar, and approve an invite
-- [drive](feature-drive.md): Search Drive, and create a file
-- [mail](feature-mail.md): Wake on mail to the assistant's own mailbox
-- [phone](feature-phone.md): Wake on a text, and send one from the assistant's number
-- [mcp](feature-mcp.md): Add an MCP server, and call its tool
-
-## Devices
-
-- [devices](feature-devices.md): Enrol a device, open it, and show a picture on it
-- [device-layout](feature-device-layout.md): Lay out a device's screen in regions
-- [calls](feature-calls.md): Start a call, hand off a question, and hang up
-
-## Deployment
-
-- [spend](feature-spend.md): Read each spending route's counts and limits
-- [features-off](feature-features-off.md): Turn a feature off in the config
+- [tasks](feature-tasks.md): Create a task, answer its card, and see it ask, start another and
+  report
+- [coding](feature-coding.md): Connect a coding service, start or join a session, and hear what it
+  says
+- [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
+- [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
+  doing
+- [models](feature-models.md): Connect a model provider, and choose a model
+- [servers](feature-servers.md): Connect an outside tool server, and use its tools
+- [spending](feature-spending.md): Read what paid tools and models cost
+- [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
+  while you look
+- [web](feature-web.md): Set the search key, search the web and read a page
+- [google](feature-google.md): Connect a Google account, and use its mail, calendar and files
+- [pause](feature-pause.md): Pause nixie from any page, and resume it
+- [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
+- [failures](feature-failures.md): See what keeps failing, and that it recovered
+- [health](feature-health.md): See how the plan sign-ins and the backups stand, and which part is
+  not ready
+- [code](feature-code.md): Run a program in a sandbox, and see its card
+- [computer](feature-computer.md): Watch the assistant's computer, take it over, and hand it back
+- [files](feature-files.md): Find, open, save and forget the files nixie keeps
+- [images](feature-images.md): Have a picture drawn or edited, and browse and forget the pictures

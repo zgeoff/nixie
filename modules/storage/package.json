@@ -1,0 +1,18 @@
+{
+  "name": "@heynixie/storage",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the one writer over SQLite through Kysely: transactions, savepoints, commit hooks, per-owner tables and migrations",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/backup-set": "workspace:*",
+    "@zgeoff/kysely-bun-sqlite": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:"
+  }
+}

@@ -1,3 +1,8 @@
+interface ImpExit {
+  readonly code: number | null;
+  readonly signal: string | null;
+}
+
 export interface ImpExec {
   readonly started: Promise<unknown>;
   readonly stdout: ReadableStream<Uint8Array>;
@@ -6,21 +11,13 @@ export interface ImpExec {
   readonly closeStdin: () => Promise<void>;
   readonly sendSignal: (signal: string) => void;
   readonly close: () => void;
-  readonly exit: Promise<{ readonly code: number | null; readonly signal: string | null }>;
+  readonly exit: Promise<ImpExit>;
 }
 
-export interface ImpExecOptions {
+interface ImpExecOptions {
   readonly env: Readonly<Record<string, string>>;
   readonly cwd?: string;
-
   readonly killGraceMs: number;
-
-  readonly requireBroker: boolean;
-}
-
-export interface ImpPolicy {
-  readonly mode: 'none' | 'public' | 'box';
-  readonly allow: readonly string[];
 }
 
 interface ImpCreateInput {
@@ -29,9 +26,16 @@ interface ImpCreateInput {
   readonly vcpus: number;
   readonly memoryMib: number;
   readonly diskMib: number;
-  readonly policy: ImpPolicy;
+  readonly labels: Readonly<Record<string, string>>;
+}
 
-  readonly backup: boolean;
+type ImpState = 'creating' | 'error' | 'running' | 'sleeping' | 'stopped';
+
+interface ImpRow {
+  readonly name: string;
+  readonly labels: Readonly<Record<string, string>>;
+  readonly image: string;
+  readonly state: ImpState;
 }
 
 export interface ImpRelayHandlers {
@@ -53,82 +57,38 @@ export interface ImpForward {
   readonly stop: () => void;
 }
 
-export interface ImpFeatures {
-  readonly publicEgress: boolean;
-  readonly isEgressEnforced: boolean;
-
+interface ImpFeatures {
   readonly hasBackupOptOut: boolean;
+
+  // whether impd holds an imp with no network policy to no network at all
+  readonly isEgressEnforced: boolean;
 }
 
 interface ImpImage {
   readonly name: string;
   readonly digest: string;
 
+  // the reference impd pulled the image from
   readonly ref: string;
 }
 
-interface ImpSecretInput {
-  readonly name: string;
-  readonly value: string;
-  readonly host: string;
-  readonly header: string;
-  readonly scheme: 'bearer' | 'raw';
-
-  // the origin that the broker sends the host's requests to, in place of the host; a test impd that
-  // cannot reach the model host by name sets it, and no product caller does
-  readonly upstream?: string;
-}
-
-// The gateway that counts every model request: a model secret must send to its model URL, and each
-// grant covers only the path of its own sandbox.
-export interface ModelGateway {
-  readonly modelURL: string;
-}
-
-interface GrantFilter {
-  readonly paths: readonly string[];
-}
-
-export interface GrantRow {
-  readonly secret: string;
-
-  // the paths the grant is limited to, or null for a grant with no path filter
-  readonly paths: readonly string[] | null;
-}
-
-interface ImpGrantable {
-  readonly isAll: boolean;
-
-  readonly names: readonly string[];
-}
-
+// The calls to impd that the adapter makes, so a test can hold or fail one at a set moment.
 export interface ImpPort {
   readonly readFeatures: (signal?: AbortSignal) => Promise<ImpFeatures>;
   readonly createImp: (input: ImpCreateInput) => Promise<void>;
+  readonly listImps: () => Promise<readonly ImpRow[]>;
 
-  readonly readImpBackup: (name: string) => Promise<boolean | null>;
-
+  // a name impd does not hold is no error
   readonly removeImp: (name: string) => Promise<void>;
+
+  // null for a name impd does not hold
+  readonly readImpState: (name: string) => Promise<ImpState | null>;
+
+  // keeps the imp's disk; a name impd does not hold is no error
   readonly sleepImp: (name: string) => Promise<void>;
   readonly wakeImp: (name: string) => Promise<void>;
-
-  readonly readSecretHosts: (secret: string) => Promise<readonly string[] | null>;
-
-  // the secrets nixie's token may grant: every secret when it holds a grant on all, else the names
-  // in its grantable list
-  readonly readGrantable: () => Promise<ImpGrantable>;
-
-  // the origin that each rule of the secret sends to, in place of its host, or null for a rule with
-  // none; null for a secret that impd lacks
-  readonly readSecretUpstreams: (secret: string) => Promise<readonly (string | null)[] | null>;
-  readonly readGrants: (name: string) => Promise<readonly GrantRow[]>;
-  readonly addGrant: (name: string, secret: string, filter?: GrantFilter) => Promise<void>;
-  readonly addSecret: (secret: ImpSecretInput) => Promise<void>;
-  readonly removeSecret: (name: string) => Promise<void>;
-
-  readonly listImages: () => Promise<readonly ImpImage[]>;
-
-  readonly addImage: (image: ImpImage) => Promise<void>;
+  readonly listImages: (signal?: AbortSignal) => Promise<readonly ImpImage[]>;
+  readonly addImage: (image: ImpImage, signal?: AbortSignal) => Promise<void>;
   readonly openExec: (
     name: string,
     argv: readonly string[],
@@ -139,4 +99,10 @@ export interface ImpPort {
     guestPort: number,
     onConnection: (accept: (handlers: ImpRelayHandlers) => ImpRelay) => void,
   ) => ImpForward;
+}
+
+// An image as impd holds it: under a name, at the digest that its reference is pinned by.
+export interface PinnedImage {
+  readonly name: string;
+  readonly ref: string;
 }

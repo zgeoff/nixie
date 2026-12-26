@@ -1,18 +1,13 @@
 import type { DriveContext } from '@wringer/core';
 import { WringerError } from '@wringer/core';
-import { parseEnrolmentCode } from './parse-enrolment-code';
-import { runHostCLI } from './run-host-cli';
-import type { EnrolKind } from './types';
+import { parseEnrolmentCode } from './parse-enrolment-code.ts';
+import { runHostCLI } from './run-host-cli.ts';
 
-// Issues a sign-in code with `nixie enrol-code` on the target's host, or a device code with
-// `device`.
+// Issues a sign-in code with `nixie enrol-code` on this machine.
 export async function runEnrolCode(
-  ctx: Pick<DriveContext, 'target' | 'endpoints' | 'exec'>,
-  kind: EnrolKind,
+  ctx: Pick<DriveContext, 'endpoints' | 'exec'>,
 ): Promise<{ code: string }> {
-  const args = kind === 'device' ? ['enrol-code', 'device'] : ['enrol-code'];
-
-  const printed = await runHostCLI(ctx, args);
+  const printed = await runHostCLI(ctx, ['enrol-code']);
 
   const code = parseEnrolmentCode(printed);
 

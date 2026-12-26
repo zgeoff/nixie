@@ -2,23 +2,9 @@
   "name": "@heynixie/wire",
   "version": "0.0.0",
   "private": true,
+  "description": "the frames that carry a guest's requests",
   "type": "module",
   "exports": {
-    "./backup": "./src/entries/backup/index.ts",
-    "./computer": "./src/entries/computer/index.ts",
-    "./fetch": "./src/entries/fetch/index.ts",
-    "./gateway": "./src/entries/gateway/index.ts",
-    "./guest": "./src/entries/guest/index.ts",
-    "./loop": "./src/entries/loop/index.ts",
-    "./render": "./src/entries/render/index.ts",
-    "./text": "./src/entries/text/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
-  },
-  "dependencies": {
-    "tiny-invariant": "catalog:",
-    "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@zgeoff/std": "catalog:"
+    ".": "./src/index.ts"
   }
 }

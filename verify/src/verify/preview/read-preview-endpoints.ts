@@ -1,39 +1,47 @@
 import { WringerError } from '@wringer/core';
 import type { Endpoints } from '@wringer/core';
-import invariant from 'tiny-invariant';
-import { pickPreviewRefusal } from './pick-preview-refusal';
-import { previewSchema } from './preview-schema';
-import { redactAddresses } from './redact-addresses';
-import { runPreviewService } from './run-preview-service';
-import type { Preview } from './types';
+import { parsePreviewLink } from './parse-preview-link.ts';
+import { pickLinkRefusal } from './pick-link-refusal.ts';
+import { readPullRequest } from './read-pull-request.ts';
 
-type Env = Readonly<Record<string, string | undefined>>;
+// The preview's own origin. Opening the pull request's preview link boots the preview, or wakes it,
+// and the link redirects to the preview's origin only once the preview serves the head commit.
+export async function readPreviewEndpoints(): Promise<Endpoints> {
+  const pullRequest = await readPullRequest();
 
-// The preview's own origin. Opening the preview deploys its head commit, or wakes it, and it has
-// an origin to serve from once it is ready.
-export async function readPreviewEndpoints(
-  env: Env,
-  readPreview: () => Promise<Preview>,
-): Promise<Endpoints> {
-  const listed = await readPreview();
+  const preview = parsePreviewLink(pullRequest.comments);
 
-  const answer = await runPreviewService(
-    env,
-    ['open', listed.previewID],
-    AbortSignal.timeout(120_000),
-  );
+  if (preview.kind === 'ended') {
+    throw buildRefusalError(pullRequest.number, pickLinkRefusal(410));
+  }
 
-  const opened = previewSchema.parse(answer);
-  const refusal = pickPreviewRefusal(opened, listed.failure);
-
-  if (refusal !== null) {
+  if (preview.kind === 'missing') {
     throw new WringerError('environment', {
-      message: `The preview ${redactAddresses(refusal.reason, env['STICKYBEAK_URL'] ?? '')}`,
-      hint: refusal.hint,
+      message: `Pull request ${String(pullRequest.number)} has no preview link: the preview service has not commented yet.`,
+      hint: 'The preview service comments on each pull request it builds; wait for the comment, then run `bun verify attach` again.',
     });
   }
 
-  invariant(opened.url !== null);
+  const opened = await fetch(preview.url, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(30_000),
+  });
 
-  return { web: new URL(opened.url).origin };
+  const location = opened.headers.get('location');
+
+  if (opened.status < 300 || opened.status >= 400 || location === null) {
+    throw buildRefusalError(pullRequest.number, pickLinkRefusal(opened.status));
+  }
+
+  return { web: new URL(location, preview.url).origin };
+}
+
+function buildRefusalError(
+  pullRequestNumber: number,
+  refusal: ReturnType<typeof pickLinkRefusal>,
+): WringerError {
+  return new WringerError('environment', {
+    message: `The preview of pull request ${String(pullRequestNumber)} ${refusal.reason}`,
+    hint: refusal.hint,
+  });
 }

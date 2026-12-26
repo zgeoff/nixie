@@ -1,0 +1,70 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLiveFeed } from '../../system/live/use-live-feed.ts';
+import type { UnsentEntry } from '../../system/unsent/types.ts';
+import { useUnsentMessages } from '../../system/unsent/use-unsent-messages.ts';
+import { EMPTY_DRAFT } from './composer/constants.ts';
+import type { ComposedMessage, Draft } from './composer/types.ts';
+import { pickPostedMessageID } from './pick-posted-message-id.ts';
+
+export interface Outbox {
+  // the messages of the conversation that nixie may not have
+  readonly entries: readonly UnsentEntry[];
+
+  // the newest message this tab sent that nixie took since the stream last opened
+  readonly sentMessageID: string | null;
+  readonly add: (message: ComposedMessage) => void;
+  readonly send: (clientActionID: string) => void;
+  readonly discard: (clientActionID: string) => void;
+
+  // the words and the files in the composer that you have not sent yet
+  readonly draft: Draft;
+  readonly updateDraft: (change: (draft: Draft) => Draft) => void;
+}
+
+// The conversation's own messages among the unsent ones, and the composer's draft, which lives in
+// this page alone.
+export function useOutbox(): Outbox {
+  const unsent = useUnsentMessages();
+  const feed = useLiveFeed();
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
+  const entries = unsent.entries.filter((entry) => entry.message.about === null);
+  const latest = useRef(entries);
+
+  latest.current = entries;
+
+  // A turn that ended while the stream was away leaves no word of its end. The stream tells of a turn
+  // that still runs right after it opens, so no earlier send waits on its own.
+  useEffect(
+    () =>
+      feed.subscribe((event) => {
+        if (event.kind === 'opened') {
+          const gone = latest.current.filter(
+            (entry) => entry.state === 'sending' || entry.state === 'sent',
+          );
+
+          setPassed(new Set(gone.map((entry) => entry.message.clientActionID)));
+        }
+      }),
+    [feed],
+  );
+
+  const newest = entries.findLast(
+    (entry) =>
+      entry.state === 'sent' &&
+      entry.isEarlier !== true &&
+      !passed.has(entry.message.clientActionID),
+  );
+
+  return {
+    entries,
+    sentMessageID: newest === undefined ? null : pickPostedMessageID(newest),
+    draft,
+    updateDraft: setDraft,
+    add: (message) => {
+      unsent.add({ operation: 'conversation.post', about: null, ...message });
+    },
+    send: unsent.send,
+    discard: unsent.discard,
+  };
+}

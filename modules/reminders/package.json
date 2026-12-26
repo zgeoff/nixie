@@ -2,24 +2,23 @@
   "name": "@heynixie/reminders",
   "version": "0.0.0",
   "private": true,
+  "description": "reminders, which use a timer and deliver to a conversation",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
-    "@heynixie/contract": "workspace:*",
-    "@heynixie/db": "workspace:*",
-    "@heynixie/log": "workspace:*",
-    "@heynixie/tasks": "workspace:*",
-    "@heynixie/tools": "workspace:*",
-    "@heynixie/triggers": "workspace:*",
-    "@heynixie/wire": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/timers": "workspace:*",
     "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/policy": "workspace:*"
+    "@heynixie/events": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/test-distribution": "workspace:*"
   }
 }

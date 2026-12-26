@@ -4,12 +4,14 @@
 - Updated: 2026-12-14
 - Decided by: the user
 - Status: decided
+- Not built yet: [Calls](../design/features/calls.md)
 
 ## Decision
 
-Use a native speech model for both sides of the [call](../architecture/channels/calls.md). Keep each
-call on its own thread. The conversation can send a brief, and the speech model can ask for relevant
-history. Keep tools, approvals and the transcript on the host. Send longer jobs to the
+Use a native speech model for both sides of the
+[call](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/channels/calls.md).
+Keep each call on its own thread. The conversation can send a brief, and the speech model can ask
+for relevant history. Keep tools, approvals and the transcript on the host. Send longer jobs to the
 [loop](0060-one-harness-a-thin-loop-on-the-event-log.md).
 
 ## Why

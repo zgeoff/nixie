@@ -1,0 +1,76 @@
+import { STORED_MAX, STORED_RANGE, STORED_WIDTH } from '../constants.ts';
+
+interface VectorMatch {
+  readonly key: string;
+  readonly similarity: number;
+}
+
+interface VectorQuery {
+  readonly limit: number;
+  readonly minSimilarity: number;
+}
+
+// Each entry keeps one vector per chunk of its text, in process memory, and drops them once removed.
+// Each vector is the stored form that toStoredVector gives.
+export interface VectorIndex {
+  readonly set: (key: string, vectors: readonly Int8Array[]) => void;
+  readonly remove: (key: string) => void;
+  readonly readMatches: (query: Int8Array, options: VectorQuery) => readonly VectorMatch[];
+}
+
+export function createVectorIndex(): VectorIndex {
+  const entries = new Map<string, readonly Int8Array[]>();
+
+  return {
+    set: (key, vectors) => {
+      entries.set(key, vectors);
+    },
+    remove: (key) => {
+      entries.delete(key);
+    },
+    readMatches: (query, options) => collectVectorMatches(entries, query, options),
+  };
+}
+
+// A model narrower than the stored width pads with zeros, so every stored vector has one length.
+export function toStoredVector(vector: Float32Array): Int8Array {
+  const cut = new Float32Array(STORED_WIDTH);
+
+  cut.set(vector.subarray(0, STORED_WIDTH));
+
+  const norm = Math.hypot(...cut) || 1;
+
+  return Int8Array.from(cut, (value) =>
+    Math.round(Math.max(-1, Math.min(1, value / norm / STORED_RANGE)) * STORED_MAX),
+  );
+}
+
+// An item scores by the best of its chunks.
+function collectVectorMatches(
+  entries: ReadonlyMap<string, readonly Int8Array[]>,
+  query: Int8Array,
+  options: VectorQuery,
+): readonly VectorMatch[] {
+  return [...entries]
+    .filter(([, vectors]) => vectors.length > 0)
+    .map(([key, vectors]) => ({
+      key,
+      similarity: Math.max(...vectors.map((vector) => getSimilarity(query, vector))),
+    }))
+    .filter((match) => match.similarity >= options.minSimilarity)
+    .toSorted(
+      (first, second) =>
+        second.similarity - first.similarity || first.key.localeCompare(second.key),
+    )
+    .slice(0, options.limit);
+}
+
+function getSimilarity(first: Int8Array, second: Int8Array): number {
+  let sum = 0;
+
+  for (const [index, value] of first.entries()) {
+    sum += value * (second[index] ?? 0);
+  }
+
+  return sum * (STORED_RANGE / STORED_MAX) ** 2;
+}

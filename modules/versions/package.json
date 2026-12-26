@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/versions",
+  "version": "0.0.0",
+  "private": true,
+  "description": "versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./import": "./src/import/build-import-records.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/storage": "workspace:*"
+  }
+}

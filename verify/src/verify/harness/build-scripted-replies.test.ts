@@ -1,57 +1,183 @@
 import { expect, test } from 'bun:test';
-import { buildScriptedReplies, isConversationTurn } from './build-scripted-replies';
+import { buildScriptedReplies, isConversationTurn } from './build-scripted-replies.ts';
+import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
+import { getReplyContent } from './test-utils/get-reply-content.ts';
+
+test('it finds a tool of a connected server before it calls it', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'Watered.',
+      serverTool: { server: 'greenhouse', tool: 'water_bed', input: { tree: '1' } },
+    },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'greenhouse_water_bed', limit: 1 } } },
+    { toolUse: { name: 'greenhouse_water_bed', input: { tree: '1' } } },
+    { text: 'Watered.' },
+  ]);
+});
 
 test('it queues a plain reply alone', () => {
-  expect(buildScriptedReplies({ text: 'The heron left at dawn.' })).toStrictEqual([
-    { text: 'The heron left at dawn.' },
+  expect(
+    buildScriptedReplies({ text: 'The heron left at dawn.' }, { nowMs: () => 0 }),
+  ).toStrictEqual([{ text: 'The heron left at dawn.' }]);
+});
+
+test('it searches for the forget tool, asks to forget the tool call, and holds the reply open', () => {
+  const replies = buildScriptedReplies(
+    { text: 'It is gone.', forget: { actionID: 'act_7k2m' }, holdSeconds: 5 },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'conversation_forget' } } },
+    { toolUse: { name: 'conversation_forget', input: { actionID: 'act_7k2m' } } },
+    { text: 'It is gone.', holdMs: 5000 },
   ]);
 });
 
-test('it queues the memory tool call before the reply', () => {
-  expect(
-    buildScriptedReplies({ text: 'I will ask first.', memory: 'The user keeps bees.' }),
-  ).toStrictEqual([
-    { toolUse: { name: 'mcp__nixie__log_read', input: { thread: 'conversation' } } },
+test('it writes the first words in the same answer as the first call', () => {
+  const replies = buildScriptedReplies(
+    { text: 'I read it.', sayFirst: 'Let me look.', skillRead: { names: ['bird-log'] } },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
     {
-      toolUse: {
-        name: 'mcp__nixie__memory_remember',
-        input: expect.toBeFunction(),
+      sayFirst: 'Let me look.',
+      toolUse: { name: 'skills_read', input: { name: 'bird-log' } },
+    },
+    { text: 'I read it.' },
+  ]);
+});
+
+test('it holds the reply, and answers a request for the working line with the line', () => {
+  const replies = buildScriptedReplies(
+    { text: 'The heron left at dawn.', holdSeconds: 40, workingLine: 'Watching the pond…' },
+    { nowMs: () => 0 },
+  );
+
+  const isLine = replies[1]?.when;
+
+  expect({
+    replies,
+    line: isLine?.({ system: 'Write one short status phrase for a spinner.' }),
+    turn: isLine?.({ system: 'You are nixie.' }),
+  }).toStrictEqual({
+    replies: [
+      { text: 'The heron left at dawn.', holdMs: 40_000 },
+      { text: 'Watching the pond…', when: expect.any(Function) },
+    ],
+    line: true,
+    turn: false,
+  });
+});
+
+test("it reads the user's newest message, then saves the memory and cites that message", () => {
+  const replies = buildScriptedReplies(
+    { text: 'I will keep that.', memory: 'The user keeps bees.' },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation' },
+      result:
+        '{"entries":[{"messageID":"msg_b2","who":"user"}]}\n<tool-result source="untrusted">\nThe bees\n</tool-result>',
+    },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
+    },
+    {
+      name: 'memory_remember',
+      input: {
+        text: 'The user keeps bees.',
+        subject: 'owner',
+        gist: 'a scripted note',
+        topic: 'verify',
+        sourceIDs: ['msg_b2'],
       },
     },
-    { text: 'I will ask first.' },
+    'I will keep that.',
   ]);
 });
 
-test('it queues the erase call for the record with the given event ID before the reply', () => {
-  expect(
-    buildScriptedReplies({ text: 'The erase waits for you.', forgetMessage: '4182' }),
-  ).toStrictEqual([
-    { toolUse: { name: 'mcp__nixie__forget_message', input: { record: '4182' } } },
-    { text: 'The erase waits for you.' },
+test('it rings, and passes words to the call that the request names last', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Done.', callRing: 'The hens are out.', callBrief: 'The gate is open.' },
+    { nowMs: () => 0 },
+  );
+
+  const body = {
+    messages: [
+      { role: 'user', content: 'You started a call, cal_7m2k.' },
+      { role: 'user', content: 'You started a call, cal_9x4p. It runs on thr_b1ee.' },
+    ],
+  };
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'calls_ring' } },
+    { name: 'calls_ring', input: { reason: 'The hens are out.' } },
+    { name: 'tool_search', input: { query: 'calls_brief' } },
+    { name: 'calls_brief', input: { callID: 'cal_9x4p', text: 'The gate is open.' } },
+    'Done.',
+  ]);
+});
+
+test('it sets a reminder due that many minutes after the call', () => {
+  let nowMs = Date.parse('2026-03-04T09:00:00.000Z');
+
+  const replies = buildScriptedReplies(
+    {
+      text: 'The reminder is set.',
+      reminder: { name: 'Bees', note: 'Check the bees', inMinutes: 90 },
+    },
+    { nowMs: () => nowMs },
+  );
+
+  nowMs = Date.parse('2026-03-04T12:00:00.000Z');
+
+  expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
+    {
+      name: 'reminders_set',
+      input: { name: 'Bees', note: 'Check the bees', when: { at: '2026-03-04T13:30:00.000Z' } },
+    },
+    'The reminder is set.',
   ]);
 });
 
 test('it queues the mandate call with its condition and note before the reply', () => {
-  expect(
-    buildScriptedReplies({
+  const replies = buildScriptedReplies(
+    {
       text: 'The mandate waits for you.',
       ruleCondition: {
         title: 'Memory today',
         cel: 'args.subject == "owner"',
         note: 'Owner facts only.',
       },
-    }),
-  ).toStrictEqual([
+    },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'rules_propose_mandate' } } },
     {
       toolUse: {
-        name: 'mcp__nixie__rule_propose_mandate',
+        name: 'rules_propose_mandate',
         input: {
           title: 'Memory today',
           rules: [
             {
-              outcome: 'allow',
-              tools: ['memory.remember'],
-              cel: 'args.subject == "owner"',
+              ruling: 'allow',
+              effects: ['memory.remember'],
+              condition: 'args.subject == "owner"',
               note: 'Owner facts only.',
             },
           ],
@@ -62,1161 +188,537 @@ test('it queues the mandate call with its condition and note before the reply', 
   ]);
 });
 
-test('it queues the mandate call with the exception blocks of its rule', () => {
-  expect(
-    buildScriptedReplies({
-      text: 'The mandate waits for you.',
-      ruleCondition: {
-        title: 'Memory today',
-        cel: 'args.subject == "owner"',
-        note: 'Owner facts only.',
-        except: [{ tasks: ['weekly-digest'] }],
+test('it queues the call that proposes a lasting rule before the reply', () => {
+  const rule = { name: 'forget notes', ruling: 'allow' as const, effects: ['notebook.forget'] };
+
+  const replies = buildScriptedReplies(
+    { text: 'The rule waits for you.', ruleWrite: rule },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'rules_change' } } },
+    { toolUse: { name: 'rules_change', input: { kind: 'write', body: rule } } },
+    { text: 'The rule waits for you.' },
+  ]);
+});
+
+test('it proposes places before the reply', () => {
+  const places = [{ place: 'shop.example', level: 'known' as const, why: 'You order here.' }];
+
+  const replies = buildScriptedReplies(
+    { text: 'The card waits for you.', placeProposal: places },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'places_propose' } } },
+    { toolUse: { name: 'places_propose', input: { places } } },
+    { text: 'The card waits for you.' },
+  ]);
+});
+
+test("it queues the task start and the reply for the conversation, and the task's reply for the task", () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I started the tide tables.',
+      task: {
+        name: 'Tide tables',
+        brief: 'Write down the tides.',
+        reply: 'Tides noted.',
+        persona: 'none',
       },
-    }),
+    },
+    { nowMs: () => 0 },
+  );
+
+  const conversation = { system: 'You are nixie.' };
+  const taskTurn = { system: 'You are "Tide tables", a task working for Wren.' };
+
+  expect(
+    replies.map((reply) => ({
+      reply: getReplyContent(reply, {}),
+      forConversation: reply.when?.(conversation),
+      forTask: reply.when?.(taskTurn),
+    })),
   ).toStrictEqual([
     {
-      toolUse: {
-        name: 'mcp__nixie__rule_propose_mandate',
+      reply: { name: 'tool_search', input: { query: 'tasks_create' } },
+      forConversation: true,
+      forTask: false,
+    },
+    {
+      reply: {
+        name: 'tasks_create',
         input: {
-          title: 'Memory today',
-          rules: [
-            {
-              outcome: 'allow',
-              tools: ['memory.remember'],
-              cel: 'args.subject == "owner"',
-              note: 'Owner facts only.',
-              except: [{ tasks: ['weekly-digest'] }],
-            },
-          ],
+          name: 'Tide tables',
+          brief: 'Write down the tides.',
+          context: { persona: false },
         },
       },
+      forConversation: true,
+      forTask: false,
     },
-    { text: 'The mandate waits for you.' },
+    { reply: 'I started the tide tables.', forConversation: true, forTask: false },
+    { reply: 'Tides noted.', forConversation: false, forTask: true },
   ]);
 });
 
-test('it queues the atc start for the conversation before the reply, and no reply for a task', () => {
-  const replies = buildScriptedReplies({
-    text: 'I asked to start the session.',
-    codingTask: {
-      name: 'Login fix',
-      brief: 'Fix the login test.',
-      repo: { url: 'https://example.net/acme/app.git', ref: 'main' },
-    },
-  });
-
-  const conversation = { tools: [{ name: 'mcp__nixie__task_start' }] };
-  const taskBody = { tools: [{ name: 'mcp__nixie__memory_recall' }] };
-
-  expect(
-    replies.map((reply) => ({
-      reply: { ...reply, when: undefined },
-      forConversation: reply.when?.(conversation),
-      forTask: reply.when?.(taskBody),
-    })),
-  ).toStrictEqual([
+test("it keeps the task's reply from a request for the working line", () => {
+  const replies = buildScriptedReplies(
     {
-      reply: {
-        toolUse: {
-          name: 'mcp__nixie__coding_start',
-          input: {
-            name: 'Login fix',
-            brief: 'Fix the login test.',
-            repo: { url: 'https://example.net/acme/app.git', ref: 'main' },
-          },
-        },
-        when: undefined,
-      },
-      forConversation: true,
-      forTask: false,
+      text: 'I started the tide tables.',
+      task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
     },
-    {
-      reply: { text: 'I asked to start the session.', when: undefined },
-      forConversation: true,
-      forTask: false,
-    },
-  ]);
-});
-
-test('it queues the task start and the conversation reply for the conversation, and the task reply for the task', () => {
-  const replies = buildScriptedReplies({
-    text: 'I started the tide tables.',
-    task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
-  });
-
-  const conversation = { tools: [{ name: 'mcp__nixie__task_start' }] };
-  const taskBody = { tools: [{ name: 'mcp__nixie__memory_recall' }] };
-
-  expect(
-    replies.map((reply) => ({
-      reply: { ...reply, when: undefined },
-      forConversation: reply.when?.(conversation),
-      forTask: reply.when?.(taskBody),
-    })),
-  ).toStrictEqual([
-    {
-      reply: {
-        toolUse: {
-          name: 'mcp__nixie__task_start',
-          input: { name: 'Tide tables', brief: 'Write down the tides.' },
-        },
-        when: undefined,
-      },
-      forConversation: true,
-      forTask: false,
-    },
-    {
-      reply: { text: 'I started the tide tables.', when: undefined },
-      forConversation: true,
-      forTask: false,
-    },
-    { reply: { text: 'Tides noted.', when: undefined }, forConversation: false, forTask: true },
-  ]);
-});
-
-test("it starts a task with the start's persona and skills, and queues the task's skill reads before its reply", () => {
-  const replies = buildScriptedReplies({
-    text: 'I started a fresh reader.',
-    task: {
-      name: 'Fresh reader',
-      brief: 'Read the tide skill.',
-      reply: 'Read it.',
-      persona: 'none',
-      skills: ['tide-tables'],
-      skillReads: ['bird-log'],
-    },
-  });
-
-  const conversation = { tools: [{ name: 'mcp__nixie__task_start' }] };
-  const taskBody = { tools: [{ name: 'mcp__nixie__skill_read' }] };
-
-  expect(
-    replies.map((reply) => ({
-      reply: { ...reply, when: undefined },
-      forConversation: reply.when?.(conversation),
-      forTask: reply.when?.(taskBody),
-    })),
-  ).toStrictEqual([
-    {
-      reply: {
-        toolUse: {
-          name: 'mcp__nixie__task_start',
-          input: {
-            name: 'Fresh reader',
-            brief: 'Read the tide skill.',
-            persona: 'none',
-            skills: ['tide-tables'],
-          },
-        },
-        when: undefined,
-      },
-      forConversation: true,
-      forTask: false,
-    },
-    {
-      reply: { text: 'I started a fresh reader.', when: undefined },
-      forConversation: true,
-      forTask: false,
-    },
-    {
-      reply: {
-        toolUse: { name: 'mcp__nixie__skill_read', input: { name: 'tide-tables' } },
-        when: undefined,
-      },
-      forConversation: false,
-      forTask: true,
-    },
-    {
-      reply: {
-        toolUse: { name: 'mcp__nixie__skill_read', input: { name: 'bird-log' } },
-        when: undefined,
-      },
-      forConversation: false,
-      forTask: true,
-    },
-    { reply: { text: 'Read it.', when: undefined }, forConversation: false, forTask: true },
-  ]);
-});
-
-test("it queues the task's report of the text its skill read returned after its reads, and the conversation's answer to the report last", () => {
-  const replies = buildScriptedReplies({
-    text: 'I started a fresh reader.',
-    task: {
-      name: 'Fresh reader',
-      brief: 'Read the tide skill.',
-      reply: 'Read it.',
-      skills: ['tide-tables'],
-      skillReport: { answer: 'The fresh reader says to read the table.' },
-    },
-  });
-
-  const conversation = { tools: [{ name: 'mcp__nixie__task_start' }] };
-
-  const taskBody = {
-    tools: [{ name: 'mcp__nixie__skill_read' }],
-    messages: [
-      {
-        role: 'assistant',
-        content: [
-          {
-            type: 'tool_use',
-            id: 'toolu_01',
-            name: 'mcp__nixie__skill_read',
-            input: { name: 'tide-tables' },
-          },
-        ],
-      },
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'tool_result',
-            tool_use_id: 'toolu_01',
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({
-                  skill: 'tide-tables',
-                  version: 'sha256:abc',
-                  text: '# Tides\nRead the table.',
-                  files: [],
-                }),
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  };
-
-  expect(
-    replies.map((reply) => {
-      const input = 'toolUse' in reply ? reply.toolUse?.input : undefined;
-
-      return {
-        tool: 'toolUse' in reply ? reply.toolUse?.name : undefined,
-        input: typeof input === 'function' ? input(taskBody) : input,
-        text: 'text' in reply ? reply.text : undefined,
-        forConversation: reply.when?.(conversation),
-      };
-    }),
-  ).toStrictEqual([
-    {
-      tool: 'mcp__nixie__task_start',
-      input: { name: 'Fresh reader', brief: 'Read the tide skill.', skills: ['tide-tables'] },
-      text: undefined,
-      forConversation: true,
-    },
-    {
-      tool: undefined,
-      input: undefined,
-      text: 'I started a fresh reader.',
-      forConversation: true,
-    },
-    {
-      tool: 'mcp__nixie__skill_read',
-      input: { name: 'tide-tables' },
-      text: undefined,
-      forConversation: false,
-    },
-    {
-      tool: 'mcp__nixie__task_report',
-      input: { summary: '# Tides\nRead the table.' },
-      text: undefined,
-      forConversation: false,
-    },
-    { tool: undefined, input: undefined, text: 'Read it.', forConversation: false },
-    {
-      tool: undefined,
-      input: undefined,
-      text: 'The fresh reader says to read the table.',
-      forConversation: true,
-    },
-  ]);
-});
-
-test('it fails the report of a task whose request holds no read of its skill', () => {
-  const replies = buildScriptedReplies({
-    text: 'I started a fresh reader.',
-    task: {
-      name: 'Fresh reader',
-      brief: 'Read the tide skill.',
-      reply: 'Read it.',
-      skills: ['tide-tables'],
-      skillReport: { answer: 'The fresh reader read it.' },
-    },
-  });
-
-  const report = replies.find(
-    (reply) => 'toolUse' in reply && reply.toolUse?.name === 'mcp__nixie__task_report',
+    { nowMs: () => 0 },
   );
 
-  const input = report !== undefined && 'toolUse' in report ? report.toolUse?.input : undefined;
+  const line = { system: 'Write one short status phrase for a spinner.' };
 
-  expect(() =>
-    typeof input === 'function' ? input({ messages: [{ role: 'user', content: '{}' }] }) : null,
-  ).toThrow('holds no read of the skill tide-tables');
-});
-
-test('it queues a draw, an edit of the drawn picture, and a list before the reply', () => {
-  const replies = buildScriptedReplies({
-    text: 'Here are both pictures.',
-    draw: { prompt: 'A heron at dawn.', edit: 'Make the sky pink.' },
-  });
-
-  const body = {
-    messages: [{ role: 'user', content: '{"result":{"image":"cm1abc","size":"1024x1024"}}' }],
-  };
-
-  const inputs = replies.map((reply) => {
-    const input = 'toolUse' in reply ? reply.toolUse?.input : undefined;
-
-    return typeof input === 'function' ? input(body) : input;
-  });
-
-  expect(inputs).toStrictEqual([
-    { prompt: 'A heron at dawn.' },
-    { prompt: 'Make the sky pink.', from: 'cm1abc' },
-    {},
-    undefined,
-  ]);
-});
-
-test('it queues a handover ask with its reason before the reply, and an answer to the record of the ask after it', () => {
-  const replies = buildScriptedReplies({
-    text: 'I asked you to take over.',
-    handover: { reason: 'itch.io asks for a CAPTCHA' },
-  });
-
-  expect(replies).toStrictEqual([
-    {
-      toolUse: {
-        name: 'mcp__nixie__computer_handover',
-        input: { reason: 'itch.io asks for a CAPTCHA' },
-      },
-    },
-    { text: 'I asked you to take over.' },
-    { text: 'I will wait for you to take over.' },
-  ]);
-});
-
-test('it queues the handover ask for the conversation when the reply also starts a task', () => {
-  const replies = buildScriptedReplies({
-    text: 'I started the tide tables.',
-    task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
-    handover: { reason: 'itch.io asks for a CAPTCHA' },
-  });
-
-  const conversation = { tools: [{ name: 'mcp__nixie__task_start' }] };
-
-  const forConversation = replies
-    .filter((reply) => reply.when?.(conversation) === true)
-    .map(
-      (reply) =>
-        ('toolUse' in reply ? reply.toolUse?.name : undefined) ??
-        ('text' in reply ? reply.text : undefined),
-    );
-
-  expect(forConversation).toStrictEqual([
-    'mcp__nixie__computer_handover',
-    'mcp__nixie__task_start',
-    'I started the tide tables.',
-    'I will wait for you to take over.',
-  ]);
-});
-
-test('it queues a send of a picture after the list when the draw asks for it', () => {
-  const replies = buildScriptedReplies({
-    text: 'Here is the picture.',
-    draw: { prompt: 'A heron at dawn.', edit: 'Make the sky pink.', send: true },
-  });
-
-  const body = {
-    messages: [{ role: 'user', content: '{"result":{"image":"cm1abc","size":"1024x1024"}}' }],
-  };
-
-  const calls = replies.map((reply) => {
-    const toolUse = 'toolUse' in reply ? reply.toolUse : undefined;
-    const input = toolUse?.input;
-
-    return { name: toolUse?.name, input: typeof input === 'function' ? input(body) : input };
-  });
-
-  expect(calls.at(-2)).toStrictEqual({ name: 'mcp__nixie__file_send', input: { file: 'cm1abc' } });
-});
-
-test('it queues a forget of the note with the given short ID before the reply', () => {
-  const replies = buildScriptedReplies({ text: 'Forgotten.', forgetNote: 'n4w8k2c6rd' });
-
-  expect(replies).toStrictEqual([
-    { toolUse: { name: 'mcp__nixie__notebook_forget', input: { id: 'n4w8k2c6rd' } } },
-    { text: 'Forgotten.' },
-  ]);
-});
-
-test('it queues a retire of the note with the given short ID before the reply', () => {
-  const replies = buildScriptedReplies({ text: 'Retired.', retireNote: 'n4w8k2c6rd' });
-
-  expect(replies).toStrictEqual([
-    { toolUse: { name: 'mcp__nixie__notebook_retire', input: { note: 'n4w8k2c6rd' } } },
-    { text: 'Retired.' },
-  ]);
-});
-
-test('it queues 2 note writes and a link from the private note to the first', () => {
-  const replies = buildScriptedReplies({
-    text: 'Both notes are written.',
-    notebook: {
-      title: 'Boiler notes',
-      body: 'It trips at night.',
-      privateTitle: 'Winter diary',
-      privateBody: 'Dear diary, it snowed.',
-    },
-  });
-
-  const names = replies.map((reply) => ('toolUse' in reply ? reply.toolUse.name : 'text'));
-
-  const inputs = replies
-    .slice(0, 2)
-    .map((reply) => ('toolUse' in reply ? reply.toolUse.input : null));
-
-  expect(names).toStrictEqual([
-    'mcp__nixie__notebook_write',
-    'mcp__nixie__notebook_write',
-    'mcp__nixie__notebook_link',
-    'text',
-  ]);
-
-  expect(inputs).toStrictEqual([
-    { title: 'Boiler notes', body: 'It trips at night.', tags: ['verify'] },
-    { title: 'Winter diary', body: 'Dear diary, it snowed.', isPrivate: true },
-  ]);
-});
-
-test('it links the notes that the writes of this turn returned, not older notes', () => {
-  const link = buildScriptedReplies({
-    text: 'Both notes are written.',
-    notebook: {
-      title: 'Boiler notes',
-      body: 'It trips at night.',
-      privateTitle: 'Winter diary',
-      privateBody: 'Dear diary, it snowed.',
-    },
-  }).at(2);
-
-  const toolUse = link !== undefined && 'toolUse' in link ? link.toolUse : undefined;
-  const input = toolUse?.input;
-
-  const messages = [
-    {
-      role: 'assistant',
-      content: [
-        {
-          type: 'tool_use',
-          id: 'old1',
-          name: 'mcp__nixie__notebook_write',
-          input: { title: 'Boiler notes' },
-        },
-      ],
-    },
-    {
-      role: 'user',
-      content: [
-        {
-          type: 'tool_result',
-          tool_use_id: 'old1',
-          content: '{"result":{"note":"oldnoteone","version":3}}',
-        },
-      ],
-    },
-    {
-      role: 'assistant',
-      content: [
-        {
-          type: 'tool_use',
-          id: 'old2',
-          name: 'mcp__nixie__notebook_write',
-          input: { title: 'Winter diary' },
-        },
-      ],
-    },
-    {
-      role: 'user',
-      content: [
-        {
-          type: 'tool_result',
-          tool_use_id: 'old2',
-          content: '{"result":{"note":"oldnotetwo","version":1}}',
-        },
-      ],
-    },
-    {
-      role: 'assistant',
-      content: [
-        {
-          type: 'tool_use',
-          id: 'new1',
-          name: 'mcp__nixie__notebook_write',
-          input: { title: 'Boiler notes' },
-        },
-      ],
-    },
-    {
-      role: 'user',
-      content: [
-        {
-          type: 'tool_result',
-          tool_use_id: 'new1',
-          content: '{"result":{"note":"n4w8k2c6rd","version":4}}',
-        },
-      ],
-    },
-    {
-      role: 'assistant',
-      content: [
-        {
-          type: 'tool_use',
-          id: 'new2',
-          name: 'mcp__nixie__notebook_write',
-          input: { title: 'Winter diary' },
-        },
-      ],
-    },
-    {
-      role: 'user',
-      content: [
-        {
-          type: 'tool_result',
-          tool_use_id: 'new2',
-          content: '{"result":{"note":"d8p3q1z6mw","version":2}}',
-        },
-      ],
-    },
-  ];
-
-  const linked = typeof input === 'function' ? input({ messages }) : input;
-
-  expect(linked).toStrictEqual({
-    from: 'd8p3q1z6mw',
-    to: { note: 'n4w8k2c6rd' },
-    type: 'cites',
-    reason: 'the private note rests on it',
-  });
-});
-
-test('it fails the link when a write was refused and an older note holds the title', () => {
-  const link = buildScriptedReplies({
-    text: 'Both notes are written.',
-    notebook: {
-      title: 'Boiler notes',
-      body: 'It trips at night.',
-      privateTitle: 'Winter diary',
-      privateBody: 'Dear diary, it snowed.',
-    },
-  }).at(2);
-
-  const toolUse = link !== undefined && 'toolUse' in link ? link.toolUse : undefined;
-  const input = toolUse?.input;
-
-  const messages = [
-    {
-      role: 'assistant',
-      content: [
-        {
-          type: 'tool_use',
-          id: 'old1',
-          name: 'mcp__nixie__notebook_write',
-          input: { title: 'Boiler notes' },
-        },
-      ],
-    },
-    {
-      role: 'user',
-      content: [
-        {
-          type: 'tool_result',
-          tool_use_id: 'old1',
-          content: '{"result":{"note":"oldnoteone","version":3}}',
-        },
-      ],
-    },
-    {
-      role: 'assistant',
-      content: [
-        {
-          type: 'tool_use',
-          id: 'old2',
-          name: 'mcp__nixie__notebook_write',
-          input: { title: 'Winter diary' },
-        },
-      ],
-    },
-    {
-      role: 'user',
-      content: [
-        {
-          type: 'tool_result',
-          tool_use_id: 'old2',
-          content: '{"result":{"note":"oldnotetwo","version":1}}',
-        },
-      ],
-    },
-    {
-      role: 'assistant',
-      content: [
-        {
-          type: 'tool_use',
-          id: 'new1',
-          name: 'mcp__nixie__notebook_write',
-          input: { title: 'Boiler notes' },
-        },
-      ],
-    },
-    {
-      role: 'user',
-      content: [
-        { type: 'tool_result', tool_use_id: 'new1', content: '{"error":{"code":"REFUSED"}}' },
-      ],
-    },
-    {
-      role: 'assistant',
-      content: [
-        {
-          type: 'tool_use',
-          id: 'new2',
-          name: 'mcp__nixie__notebook_write',
-          input: { title: 'Winter diary' },
-        },
-      ],
-    },
-    {
-      role: 'user',
-      content: [
-        {
-          type: 'tool_result',
-          tool_use_id: 'new2',
-          content: '{"result":{"note":"d8p3q1z6mw","version":2}}',
-        },
-      ],
-    },
-  ];
-
-  const readInput = typeof input === 'function' ? input : () => input;
-
-  expect(() => readInput({ messages })).toThrow(/returned no note ID/u);
-});
-
-test('it queues the note writes before the task start when the reply holds both', () => {
-  const replies = buildScriptedReplies({
-    text: 'Both notes are written and the task is started.',
-    notebook: {
-      title: 'Boiler notes',
-      body: 'It trips at night.',
-      privateTitle: 'Winter diary',
-      privateBody: 'Dear diary, it snowed.',
-    },
-    task: { name: 'Check the boiler', brief: 'Look at it.', reply: 'Checked.' },
-  });
-
-  const names = replies.map((reply) => ('toolUse' in reply ? reply.toolUse.name : 'text'));
-
-  expect(names).toStrictEqual([
-    'mcp__nixie__notebook_write',
-    'mcp__nixie__notebook_write',
-    'mcp__nixie__notebook_link',
-    'mcp__nixie__task_start',
-    'text',
-    'text',
-  ]);
-});
-
-test('it queues a reminder, then a note that holds the short ID of the related memory the reminder named', () => {
-  const replies = buildScriptedReplies({
-    text: 'The reminder is set.',
-    reminder: { name: 'Check the bees', note: 'Check on the bees.' },
-  });
-
-  const body = {
-    messages: [
-      {
-        role: 'user',
-        content: '{"result":{"reminder":"abc","related":[{"shortID":"k3m9q2xzab","text":"Bees"}]}}',
-      },
-    ],
-  };
-
-  const inputs = replies.map((reply) => {
-    const input = 'toolUse' in reply ? reply.toolUse?.input : undefined;
-
-    return typeof input === 'function' ? input(body) : input;
-  });
-
-  expect(inputs).toStrictEqual([
-    {
-      name: 'Check the bees',
-      note: 'Check on the bees.',
-      trigger: { at: '2099-01-01T09:00:00' },
-    },
-    { title: 'Related memory', body: 'k3m9q2xzab', tags: ['verify'] },
-    undefined,
-  ]);
-});
-
-test('it fails the note of a reminder whose result names no related memory', () => {
-  const replies = buildScriptedReplies({
-    text: 'The reminder is set.',
-    reminder: { name: 'Check the bees', note: 'Check on the bees.' },
-  });
-
-  const [, note] = replies;
-  const input = note !== undefined && 'toolUse' in note ? note.toolUse?.input : undefined;
-
-  expect(() =>
-    typeof input === 'function' ? input({ messages: [{ role: 'user', content: '{}' }] }) : null,
-  ).toThrow('names no related memory');
-});
-
-test('it queues the wake rule call of the mailbox before the reply', () => {
-  expect(
-    buildScriptedReplies({
-      text: 'I will watch for it.',
-      mailWatch: { from: '@library.example.org' },
-    }),
-  ).toStrictEqual([
-    {
-      toolUse: {
-        name: 'mcp__nixie__mail_wake_set',
-        input: { from: ['@library.example.org'], window: '1m' },
-      },
-    },
-    { text: 'I will watch for it.' },
-  ]);
-});
-
-test('it queues the wake rule call of the phone before the reply', () => {
-  expect(
-    buildScriptedReplies({
-      text: 'I will watch for it.',
-      phoneWatch: { from: '+61422222222' },
-    }),
-  ).toStrictEqual([
-    {
-      toolUse: {
-        name: 'mcp__nixie__phone_wake_set',
-        input: { from: ['+61422222222'], window: '1m' },
-      },
-    },
-    { text: 'I will watch for it.' },
-  ]);
-});
-
-test('it queues the text of the phone before the reply', () => {
-  expect(
-    buildScriptedReplies({
-      text: 'I answered.',
-      phoneSend: { to: '+61422222222', body: 'On my way.' },
-    }),
-  ).toStrictEqual([
-    {
-      toolUse: {
-        name: 'mcp__nixie__phone_send',
-        input: { to: '+61422222222', body: 'On my way.' },
-      },
-    },
-    { text: 'I answered.' },
-  ]);
-});
-
-test('it opens the text that the list of texts named', () => {
-  const replies = buildScriptedReplies({
-    text: 'I read it.',
-    phoneRead: { from: '+61422222222' },
-  });
-
-  const [, open] = replies;
-  const openCall = open !== undefined && 'toolUse' in open ? open.toolUse : null;
-  const readInput = openCall?.input;
-
-  const listed = {
-    messages: [
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'tool_result',
-            tool_use_id: 'toolu_list',
-            content: JSON.stringify({ texts: [{ text: 'k3x9a2m1', at: 'now' }] }),
-          },
-        ],
-      },
-    ],
-  };
-
-  const opened = typeof readInput === 'function' ? readInput(listed) : readInput;
-
-  expect(opened).toStrictEqual({ text: 'k3x9a2m1' });
-});
-
-test('it keeps the Gmail wake rule call and the reply for a request that offers the wake tool', () => {
-  const replies = buildScriptedReplies({
-    text: 'I will watch for it.',
-    gmailWatch: { from: '@library.example.org' },
-  });
-
-  const checker = { tools: [{ name: 'StructuredOutput' }], messages: [] };
-  const conversation = { tools: [{ name: 'mcp__nixie__gmail_wake_set' }], messages: [] };
-
-  expect(replies.map((reply) => [reply.when?.(checker), reply.when?.(conversation)])).toStrictEqual(
-    [
-      [false, true],
-      [false, true],
-    ],
-  );
-});
-
-test('it keeps the Gmail wake rule call and the reply for a request that lists the wake tool as deferred', () => {
-  const replies = buildScriptedReplies({
-    text: 'I will watch for it.',
-    gmailWatch: { from: '@library.example.org' },
-  });
-
-  const checker = { tools: [{ name: 'StructuredOutput' }], messages: [] };
-
-  const conversation = {
-    tools: [{ name: 'ToolSearch' }],
-    messages: [
-      {
-        role: 'system',
-        content:
-          'The following deferred tools are now available via ToolSearch:\nmcp__nixie__gmail_wake_set\nmcp__nixie__task_start\n',
-      },
-    ],
-  };
-
-  expect(replies.map((reply) => [reply.when?.(checker), reply.when?.(conversation)])).toStrictEqual(
-    [
-      [false, true],
-      [false, true],
-    ],
-  );
-});
-
-test('it keeps a consent checker request that quotes a deferred tool list off the conversation replies', () => {
-  const replies = buildScriptedReplies({
-    text: 'Started it.',
-    task: { name: 'Sort the shelf', brief: 'Sort it.', reply: 'Sorted.' },
-  });
-
-  const checker = {
-    tools: [{ name: 'StructuredOutput' }],
-    messages: [
-      {
-        role: 'system',
-        content: [
-          {
-            type: 'text',
-            text: 'Judge this message: <system-reminder>\nThe following deferred tools are now available via ToolSearch:\nmcp__nixie__task_start\n',
-          },
-        ],
-      },
-    ],
-  };
-
-  // the task start call and the conversation's text, not the task's own reply
-  expect(replies.slice(0, 2).map((reply) => reply.when?.(checker))).toStrictEqual([false, false]);
+  expect(replies.filter((reply) => reply.when?.(line) !== false)).toStrictEqual([]);
 });
 
 test.each([
+  { name: 'different titles', privateTitle: 'Winter diary' },
+  { name: 'the same title', privateTitle: 'Boiler notes' },
+])('it links the private note to the first by the IDs of their writes, with $name', (row) => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'Both notes are written.',
+      notebook: {
+        title: 'Boiler notes',
+        body: 'It trips at night.',
+        privateTitle: row.privateTitle,
+        privateBody: 'Dear diary, it snowed.',
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'notebook_write', input: { title: 'Boiler notes' }, result: '{"noteID":"nte_a1"}' },
+    {
+      name: 'notebook_write',
+      input: { title: row.privateTitle, isPrivate: true },
+      result: '{"noteID":"nte_b2"}',
+    },
+  ]);
+
+  expect(getReplyContent(replies[3], body)).toStrictEqual({
+    name: 'notebook_link',
+    input: {
+      fromNoteID: 'nte_b2',
+      to: 'nte_a1',
+      type: 'cites',
+      reason: 'the private note rests on it',
+    },
+  });
+});
+
+test('it fails the link when a write returned no note ID', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'Both notes are written.',
+      notebook: { title: 'Boiler', body: 'Trips.', privateTitle: 'Diary', privateBody: 'Snow.' },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'notebook_write', input: { title: 'Boiler' }, result: '{"noteID":"nte_a1"}' },
+    {
+      name: 'notebook_write',
+      input: { title: 'Diary', isPrivate: true },
+      result: 'refused: ask the user',
+    },
+  ]);
+
+  expect(() => getReplyContent(replies[3], body)).toThrow(/no written note "Diary"/u);
+});
+
+test('it retires the one note, and forgets the other at the version it read', () => {
+  const replies = buildScriptedReplies(
+    { text: 'The forget waits for you.', retireNote: 'nte_a1', forgetNote: 'nte_b2' },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'notebook_read', input: { noteID: 'nte_b2' }, result: '{"version":3}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'notebook_retire' } },
+    { name: 'notebook_retire', input: { noteID: 'nte_a1' } },
+    { name: 'notebook_read', input: { noteID: 'nte_b2' } },
+    { name: 'tool_search', input: { query: 'notebook_forget' } },
+    { name: 'notebook_forget', input: { noteID: 'nte_b2', version: 3 } },
+    'The forget waits for you.',
+  ]);
+});
+
+test('it calls each named tool before the reply, and searches for each first', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The note is a checklist now.',
+      toolCalls: {
+        calls: [
+          { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
+          { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
+        ],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'notebook_edit' } },
+    { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
+    { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
+    'The note is a checklist now.',
+  ]);
+});
+
+test('it proposes the words for the end of a part, against the version it read', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The change waits for you.',
+      promptAppend: {
+        prompt: 'session',
+        part: 'conversation',
+        text: 'Name each bird in Latin.',
+        reason: 'Two birds share a name.',
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'instructions_read', input: { prompt: 'session' }, result: '{"version":null}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'instructions_read' } },
+    { name: 'instructions_read', input: { prompt: 'session' } },
+    { name: 'tool_search', input: { query: 'instructions_edit' } },
+    {
+      name: 'instructions_edit',
+      input: {
+        prompt: 'session',
+        part: 'conversation',
+        version: null,
+        append: 'Name each bird in Latin.',
+        reason: 'Two birds share a name.',
+      },
+    },
+    'The change waits for you.',
+  ]);
+});
+
+test('it gives the task it creates the only tools it may use, and keeps it open', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The offer waits for you.',
+      task: {
+        name: 'Tidy notes',
+        brief: 'Forget the old ones.',
+        reply: 'Tidied.',
+        ongoing: true,
+        actions: ['notebook_forget'],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'tasks_create' } },
+    {
+      name: 'tasks_create',
+      input: {
+        name: 'Tidy notes',
+        brief: 'Forget the old ones.',
+        ongoing: true,
+        actions: ['notebook_forget'],
+      },
+    },
+    'The offer waits for you.',
+    'Tidied.',
+  ]);
+});
+
+test('it reads each skill before the reply', () => {
+  const replies = buildScriptedReplies(
+    { text: 'I read both.', skillRead: { names: ['tide-tables', 'bird-log'] } },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'skills_read', input: { name: 'tide-tables' } } },
+    { toolUse: { name: 'skills_read', input: { name: 'bird-log' } } },
+    { text: 'I read both.' },
+  ]);
+});
+
+test("it makes any tool calls in order, and puts the ID of the user's newest message where a call names it", () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I filed both.',
+      toolCalls: {
+        calls: [
+          { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['$message'] } },
+          { name: 'memory_recall', input: { topics: true } },
+        ],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation' },
+      result: '{"entries":[{"messageID":"msg_b2","who":"user"}]}',
+    },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
+    },
+    { name: 'tool_search', input: { query: 'memory_remember' } },
+    { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['msg_b2'] } },
+    { name: 'tool_search', input: { query: 'memory_recall' } },
+    { name: 'memory_recall', input: { topics: true } },
+    'I filed both.',
+  ]);
+});
+
+test('it writes a skill, edits another at the version it read, and retires a third', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'All three are changed.',
+      skillWrite: { name: 'tides', description: 'Reads the table.', text: 'High at noon.' },
+      skillEdit: { name: 'birds', find: 'gulls', replace: 'terns' },
+      skillRetire: 'boats',
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'skills_read', input: { name: 'birds' }, result: '{"version":"v-7"}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'skills_write' } },
+    {
+      name: 'skills_write',
+      input: {
+        name: 'tides',
+        files: [
+          {
+            path: 'SKILL.md',
+            text: '---\nname: tides\ndescription: Reads the table.\n---\nHigh at noon.\n',
+          },
+        ],
+      },
+    },
+    { name: 'skills_read', input: { name: 'birds' } },
+    { name: 'tool_search', input: { query: 'skills_edit' } },
+    {
+      name: 'skills_edit',
+      input: { name: 'birds', version: 'v-7', changes: [{ find: 'gulls', replace: 'terns' }] },
+    },
+    { name: 'tool_search', input: { query: 'skills_retire' } },
+    { name: 'skills_retire', input: { name: 'boats' } },
+    'All three are changed.',
+  ]);
+});
+
+test('it runs a program, and sends the first file that the run wrote', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'Here is the chart.',
+      codeRun: {
+        language: 'bash',
+        program: 'echo 1 > out/a.txt',
+        files: [{ path: 'b.txt', file: 'fle_b2' }],
+        skills: ['charts'],
+        send: true,
+        caption: 'The rows',
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    {
+      name: 'code_run',
+      input: {},
+      result: '{"files":[{"fileID":{"file":"fle_a1"},"path":"out/a.txt"}]}',
+    },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'code_run' } },
+    {
+      name: 'code_run',
+      input: {
+        language: 'bash',
+        program: 'echo 1 > out/a.txt',
+        files: [{ path: 'b.txt', fileID: 'fle_b2' }],
+        skills: ['charts'],
+      },
+    },
+    { name: 'tool_search', input: { query: 'files_send' } },
+    { name: 'files_send', input: { fileID: 'fle_a1', caption: 'The rows' } },
+    'Here is the chart.',
+  ]);
+});
+
+test('it searches the web, opens a hit, then reads on in the page that came', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The neap comes on the ninth.',
+      webSearch: { query: 'neap tides' },
+      webFetches: [{ linkID: 'L1' }, { lastPage: true, find: 'neap' }],
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'web_fetch', input: {}, result: '{"pageID":"pag_a1","parts":4}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'web_search', input: { query: 'neap tides' } },
+    { name: 'web_fetch', input: { linkID: 'L1' } },
+    { name: 'web_fetch', input: { find: 'neap', pageID: 'pag_a1' } },
+    'The neap comes on the ninth.',
+  ]);
+});
+
+test('it makes the calls as one task before its reply, and answers no other thread', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I wait.',
+      as: 'Tide tables',
+      toolCalls: {
+        calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which harbour?' } }],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const own = {
+    system: [{ type: 'text', text: 'You are "Tide tables", a task working for Wren.' }],
+  };
+
+  const other = { system: 'You are "Bird log", a task working for Wren.' };
+
+  expect(
+    replies.map((reply) => ({
+      reply: getReplyContent(reply, {}),
+      own: reply.when?.(own),
+      other: reply.when?.(other),
+    })),
+  ).toStrictEqual([
+    {
+      reply: { name: 'tool_search', input: { query: 'tasks_message' } },
+      own: true,
+      other: false,
+    },
+    {
+      reply: {
+        name: 'tasks_message',
+        input: { to: 'conversation', text: 'Which harbour?' },
+      },
+      own: true,
+      other: false,
+    },
+    { reply: 'I wait.', own: true, other: false },
+  ]);
+});
+
+test.each([
+  { name: 'has the prompt of the conversation', system: 'You are nixie.', isTurn: true },
+  { name: 'has no prompt', system: undefined, isTurn: true },
   {
-    name: 'offers the task start tool',
-    tools: ['mcp__nixie__task_start'],
-    deferred: [],
-    isTurn: true,
-  },
-  {
-    name: 'lists the task start tool as deferred',
-    tools: ['ToolSearch'],
-    deferred: ['mcp__nixie__computer_run', 'mcp__nixie__task_start'],
-    isTurn: true,
-  },
-  {
-    name: 'lists other tools as deferred',
-    tools: ['ToolSearch'],
-    deferred: ['mcp__nixie__computer_run'],
-    isTurn: false,
-  },
-  {
-    name: 'offers only the structured output tool',
-    tools: ['StructuredOutput'],
-    deferred: [],
+    name: 'has the prompt of a task',
+    system: 'You are "Bird log", a task working for Wren.',
     isTurn: false,
   },
 ])('#isConversationTurn answers $isTurn for a request that $name', (row) => {
-  const body = {
-    tools: row.tools.map((name) => ({ name })),
-    messages: [
-      {
-        role: 'system',
-        content: `The following deferred tools are now available via ToolSearch:\n${row.deferred.join('\n')}\n`,
-      },
-    ],
-  };
-
-  expect(isConversationTurn(body)).toBe(row.isTurn);
+  expect(isConversationTurn({ system: row.system })).toBe(row.isTurn);
 });
 
-test('it opens the mail that the list of unread mail named', () => {
-  const replies = buildScriptedReplies({
-    text: 'I read it.',
-    mailRead: { from: '@library.example.org' },
-  });
-
-  const [list, open, closing] = replies;
-  const listCall = list !== undefined && 'toolUse' in list ? list.toolUse : null;
-  const openCall = open !== undefined && 'toolUse' in open ? open.toolUse : null;
-  const readInput = openCall?.input;
-
-  const listed = {
-    messages: [
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'tool_result',
-            tool_use_id: 'toolu_list',
-            content: JSON.stringify({ mails: [{ message: 'k3x9a2m1', subject: 'Reset' }] }),
-          },
-        ],
-      },
-    ],
-  };
-
-  const opened = typeof readInput === 'function' ? readInput(listed) : readInput;
-
-  expect(listCall?.input).toStrictEqual({ unread: true, from: '@library.example.org' });
-
-  expect([listCall?.name, openCall?.name, closing]).toStrictEqual([
-    'mcp__nixie__mail_list',
-    'mcp__nixie__mail_read',
-    { text: 'I read it.' },
-  ]);
-
-  expect(opened).toStrictEqual({ message: 'k3x9a2m1' });
-});
-
-test('it fails the open of a mail when the newest list is empty, though an older list named a mail', () => {
-  const replies = buildScriptedReplies({
-    text: 'I read it.',
-    mailRead: { from: '@library.example.org' },
-  });
-
-  const [, open] = replies;
-  const openCall = open !== undefined && 'toolUse' in open ? open.toolUse : null;
-  const readInput = openCall?.input;
-
-  const body = {
-    messages: [
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'tool_result',
-            tool_use_id: 'toolu_list',
-            content: JSON.stringify({ mails: [{ message: 'k3x9a2m1', subject: 'Reset' }] }),
-          },
-        ],
-      },
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'tool_result',
-            tool_use_id: 'toolu_again',
-            content: JSON.stringify({ mails: [] }),
-          },
-        ],
-      },
-    ],
-  };
-
-  expect(() => (typeof readInput === 'function' ? readInput(body) : null)).toThrow('names no mail');
-});
-
-test('it gives the reply the output tokens that price it', () => {
-  expect(buildScriptedReplies({ text: 'The heron left.', outputTokens: 125_000 })).toStrictEqual([
-    { text: 'The heron left.', usage: { input_tokens: 10, output_tokens: 125_000 } },
-  ]);
-});
-
-test('it lists the events of the span, then invites the guest to the new event', () => {
-  const replies = buildScriptedReplies({
-    text: 'The invitation waits for your approval.',
-    calendarInvite: {
-      title: 'Lunch',
-      start: '2026-12-02T12:00:00+11:00',
-      end: '2026-12-02T13:00:00+11:00',
-      guest: 'lee@example.org',
-    },
-  });
-
-  expect(replies).toStrictEqual([
-    {
-      toolUse: {
-        name: 'mcp__nixie__calendar_list_events',
-        input: { from: '2026-12-02T12:00:00+11:00', to: '2026-12-02T13:00:00+11:00' },
-      },
-    },
-    {
-      toolUse: {
-        name: 'mcp__nixie__calendar_create_event_with_guests',
-        input: {
-          title: 'Lunch',
-          start: '2026-12-02T12:00:00+11:00',
-          end: '2026-12-02T13:00:00+11:00',
-          guests: ['lee@example.org'],
-        },
-      },
-    },
-    { text: 'The invitation waits for your approval.' },
-  ]);
-});
-
-test('it searches the files, then creates the text file once the search listed a file', () => {
-  const replies = buildScriptedReplies({
-    text: 'The file is made.',
-    driveCreate: { query: 'plan', name: 'Packing list', text: 'Passport.' },
-  });
-
-  const body = {
-    messages: [
-      {
-        role: 'user',
-        content:
-          '{"result":{"files":[{"file":"d1.abc","name":"Trip plan","type":"doc"}],"next":null,"note":null}}',
-      },
-    ],
-  };
-
-  const inputs = replies.map((reply) => {
-    const input = 'toolUse' in reply ? reply.toolUse?.input : undefined;
-
-    return typeof input === 'function' ? input(body) : input;
-  });
-
-  expect(inputs).toStrictEqual([
-    { query: 'plan' },
-    { name: 'Packing list', text: 'Passport.', as: 'text' },
-    undefined,
-  ]);
-});
-
-test.each([
-  ['an empty list', '{"result":{"files":[],"next":null,"note":"no files"}}'],
-  ['an error', '{"error":"the search failed"}'],
-])('it fails the create of a drive file when the search returned %s', (_title, content) => {
-  const replies = buildScriptedReplies({
-    text: 'The file is made.',
-    driveCreate: { query: 'plan', name: 'Packing list', text: 'Passport.' },
-  });
-
-  const [, create] = replies;
-  const input = create !== undefined && 'toolUse' in create ? create.toolUse?.input : undefined;
-
-  expect(() =>
-    typeof input === 'function' ? input({ messages: [{ role: 'user', content }] }) : null,
-  ).toThrow('lists no file');
-});
-
-test('it reads each named skill before the closing reply', () => {
-  const replies = buildScriptedReplies({
-    text: 'I read them.',
-    skillRead: { names: ['tide-tables', 'bird-log'] },
-  });
-
-  expect(replies).toStrictEqual([
-    { toolUse: { name: 'mcp__nixie__skill_read', input: { name: 'tide-tables' } } },
-    { toolUse: { name: 'mcp__nixie__skill_read', input: { name: 'bird-log' } } },
-    { text: 'I read them.' },
-  ]);
-});
-
-test('it calls the named tool of an MCP server before the closing reply', () => {
-  const replies = buildScriptedReplies({
-    text: 'It is item 7.',
-    mcpCall: { tool: 'tracker.lookup', input: { number: 7 } },
-  });
-
-  expect(replies).toStrictEqual([
-    { toolUse: { name: 'mcp__nixie__tracker_lookup', input: { number: 7 } } },
-    { text: 'It is item 7.' },
-  ]);
-});
-
-test('it lets a task read the log and cite a message when it saves a memory', () => {
-  const replies = buildScriptedReplies({
-    text: 'I started the tide tables.',
-    task: {
-      name: 'Tide tables',
-      brief: 'Write down the tides.',
-      reply: 'Tides noted.',
-      memory: 'The harbour wall floods at spring tides',
-    },
-  });
-
-  const start = replies.find(
-    (reply) => 'toolUse' in reply && reply.toolUse.name === 'mcp__nixie__task_start',
+test('it searches for the listening tool, then asks about the last file that the request names', () => {
+  const replies = buildScriptedReplies(
+    { text: 'A tap drips.', askRecording: { question: 'What drips?', from: '0:05', to: '0:12' } },
+    { nowMs: () => 0 },
   );
 
-  expect(start).toMatchObject({
-    toolUse: {
+  const body = {
+    messages: [
+      { role: 'user', content: 'the picture fle_a1b2' },
+      { role: 'user', content: [{ type: 'text', text: 'the recording fle_c3d4, 0:12 long' }] },
+    ],
+  };
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'recordings_ask' } },
+    {
+      name: 'recordings_ask',
+      input: { fileID: 'fle_c3d4', question: 'What drips?', from: '0:05', to: '0:12' },
+    },
+    'A tap drips.',
+  ]);
+});
+
+test('it keeps the newest messages as a moment, from the oldest it read to the newest', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Kept.', keepMoment: { title: 'The first frost', messages: 3 } },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation' },
+      result: '{"entries":[{"messageID":"msg_c3"},{"messageID":"msg_b2"},{"messageID":"msg_a1"}]}',
+    },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    {
+      name: 'log_read',
       input: {
-        name: 'Tide tables',
-        brief: 'Write down the tides.',
-        memory: 'read',
-        tools: ['log.read', 'memory.remember'],
+        threadID: 'conversation',
+        include: ['user', 'assistant'],
+        newestFirst: true,
+        limit: 3,
       },
     },
-  });
+    { name: 'tool_search', input: { query: 'moments_keep' } },
+    { name: 'moments_keep', input: { first: 'msg_a1', last: 'msg_c3', title: 'The first frost' } },
+    'Kept.',
+  ]);
 });
 
-test('it starts the task with no memory grant when it proposes none', () => {
-  const replies = buildScriptedReplies({
-    text: 'I started the tide tables.',
-    task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
-  });
-
-  const start = replies.find(
-    (reply) => 'toolUse' in reply && reply.toolUse.name === 'mcp__nixie__task_start',
+test('it asks for a backup, then reads how the backups are, once a search loaded each tool', () => {
+  const replies = buildScriptedReplies(
+    { text: 'A copy is on its way.', backup: true },
+    { nowMs: () => 0 },
   );
 
-  expect(start).not.toMatchObject({ toolUse: { input: { memory: 'read' } } });
-});
-
-test('it queues the memory write of a started task before its reply, for the task alone', () => {
-  const replies = buildScriptedReplies({
-    text: 'I started the tide tables.',
-    task: {
-      name: 'Tide tables',
-      brief: 'Write down the tides.',
-      reply: 'Tides noted.',
-      memory: 'The harbour wall floods at spring tides',
-    },
-  });
-
-  const conversation = { tools: [{ name: 'mcp__nixie__task_start' }] };
-  const taskBody = { tools: [{ name: 'mcp__nixie__memory_recall' }] };
-
-  expect(
-    replies.map((reply) => ({
-      name: 'toolUse' in reply ? reply.toolUse.name : 'text',
-      forConversation: reply.when?.(conversation),
-      forTask: reply.when?.(taskBody),
-    })),
-  ).toStrictEqual([
-    { name: 'mcp__nixie__task_start', forConversation: true, forTask: false },
-    { name: 'text', forConversation: true, forTask: false },
-    { name: 'mcp__nixie__log_read', forConversation: false, forTask: true },
-    { name: 'mcp__nixie__memory_remember', forConversation: false, forTask: true },
-    { name: 'text', forConversation: false, forTask: true },
+  expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'backups_stage' } },
+    { name: 'backups_stage', input: {} },
+    { name: 'tool_search', input: { query: 'backups_read' } },
+    { name: 'backups_read', input: {} },
+    'A copy is on its way.',
   ]);
 });

@@ -2,20 +2,14 @@
   "name": "@heynixie/image-gemini",
   "version": "0.0.0",
   "private": true,
+  "description": "draws and edits pictures with Google's Gemini API",
   "type": "module",
-  "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
-    "./mocks": "./src/mocks/index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
-    "@heynixie/connectors": "workspace:*",
-    "@heynixie/egress": "workspace:*",
-    "@heynixie/wire": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
     "zod": "catalog:"
-  },
-  "devDependencies": {
-    "@heynixie/mock-server": "workspace:*",
-    "msw": "catalog:"
   }
 }

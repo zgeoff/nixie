@@ -1,120 +1,182 @@
 # tasks
 
-The model can start a task, which works on a brief apart from the conversation, on a thread of its
-own. A job is a task that a definition starts on a schedule. The user sees each task on the tasks
-page and on a page of its own, and can pause, resume, stop or close it there. A job's definition, or
-the `skills` option of `task.start`, lists the skills the task can read.
+A task works on a brief apart from the conversation, and its report comes into the conversation. The
+user can read, message, change and stop it on its own page.
 
 ## Sub-features
 
-- tasks-page: `/tasks` shows "Pause nixie", the filters "Definition" and "State", and the regions
-  "Conversation", "Working" and "Held". Each task shows its name as a link, its state, its last
-  activity, its brief, and a group "Controls for <name>" with "Pause", "Stop" and "Close". A job
-  shows its next run.
-- task-page: `/tasks/<taskID>` shows the name, the state, the brief, "Show the whole prompt", the
-  same controls, the switch "Close when it finishes", and the task's own "Conversation" list.
-- pause-resume: "Pause" moves the task to "Paused" and shows "Resume". "Resume" moves it back to its
-  earlier state.
-- stop: "Stop" asks you to confirm with "Stop the task" or "Keep it running". A stop ends the task's
-  run, and withdraws a proposal the task made that waits for an answer.
-- task-message: the conversation shows that a message came from the task, and links to it on the
-  task's page.
-- job-skills: the task can read the current version of each skill its definition lists. Check that
-  the model sees those names in its catalog and cannot read a skill outside the list.
-- module-skills: the assistant can use a module's skill in conversation. List the skill separately
-  for each task that needs it.
-- start-skills: the assistant can pass skills it can read through the `skills` option of
-  `task.start`. A task with no persona and no memory can still read a listed skill and report what
-  it says.
-- ended-runs: `/tasks/ended` shows the "Trigger report" and the "Ended runs" list.
-- definitions-and-reminders: `/definitions` lists each definition with its schedule and its next
-  fire, and `/reminders` lists the reminders that wait.
+- tasks-page: `/tasks` lists each open task with its state, what it waits for and its last report.
+  The user can pause all of nixie there, and set how many times in a row tasks may wake each other,
+  at its foot.
+- task-page: the page of one task has its brief, its thread, and a box to write to it. "Waiting for
+  its next start" lists what a one-off was sent between its starts. "Change" opens a form.
+- plain-words: on the task's page, the brief and the user's own message show as they came. A code
+  such as `12*34*56` keeps its stars, and a link shows its address. The page formats the task's
+  replies.
+- past-start: `/tasks/<ID>?thread=<thread ID>` shows one past start of a one-off, with a link to the
+  newest.
+- past-runs: `/tasks/ended` lists the task runs that ended, and the start times that came late or
+  were skipped, each with why.
+- report: a task's report comes into the conversation. The report of a task that a time started
+  waits there for the user's next message.
+- card: one card asks for all that a task on a trigger, or an ongoing one, may do without asking
+  again. The task works while the card waits, and asks about each action.
+- change: a change applies at once. One that gives the task more opens a card for what was added.
+- starting: a task that was given `tasks_create` starts another one, whose page says "Started by"
+  with a link.
+- asking: a task asks another task or the conversation, waits, and goes on with the next message
+  from the one it asked. When a one-off ends without an answer, the task that asked hears why.
+- wake-limit: the user sets how many times in a row the conversation and tasks may wake each other.
+  A message past that number arrives without waking its receiver, and nixie tells the conversation.
+  Can't be driven: the line that the number can't be read, because no command damages a stored
+  setting.
+- used: the task's page and `/tasks/ended` show the turns and the cost of a task run. A model with
+  no price gives "cost unknown".
+- ongoing: a task that keeps one thread, and rests until a message comes.
+- waiting: a one-off waits for something it set itself to wait for. The times of its schedule are
+  skipped meanwhile.
+- notices: the conversation has a line for each task that the assistant scheduled, changed or
+  removed, with "Undo".
+- file-handover: a task sends the user a file. Can't be driven: the model opening that file, because
+  no scripted reply opens one.
+- fresh-reader: a task starts with no persona. Can't be driven: a read of what it was sent, because
+  `model input` reads only the newest request.
+- interrupt: the user ends the task's current turn with "Interrupt", or with the host command
+  `task-interrupt` and the task's ID. The task then waits for the user's next message. When the task
+  isn't working, the command says so.
+- lapse: a card nobody answers lapses after 14 days, and the task goes on asking. Move the clock a
+  day at a time, the most that `advance-clock` takes.
+- restored: a list of the tasks that a restore cut off. Can't be driven: no command restores a
+  backup.
 
 ## How a user reaches it
 
-- Ask in the conversation for work that a task does. The model starts it, and the conversation shows
-  the task's message.
-- Open "Tasks", "Ended runs", "Definitions" or "Reminders" in the main navigation, then a task's
-  name.
-- A job starts on its schedule, with no press.
+- Ask in the conversation for work. The model creates the task.
+- Open "Tasks" in the main navigation, then press a task's name for its page, or "Past runs".
+- Press the name of a task in a line of the conversation. The name beside a message from a task
+  opens the task's page at that message, on the start that sent it.
+- Press a task run on `/tasks/ended` for the page of the task at that start.
 
 ## How to drive it
 
-On `local`, queue the replies for a model that starts a task and the task's first turn, which also
-saves a memory, then send a message as the [chat map](feature-chat.md) says. Read the task until its
-first turn has committed a step, and read the tasks page:
+Queue a reply that creates two tasks, an ongoing one and an hourly one. Then send a message as the
+[chat map](feature-chat.md) says:
 
 ```wringer
-bun verify action script-reply --text 'I started the tide tables.' --task '{"name":"Tide tables","brief":"Write down the tides.","reply":"Tides noted.","memory":"The harbour wall floods at spring tides"}'
-bun verify task --name 'Tide tables'
-bun verify browser goto /tasks
+bun verify action script-reply --text 'Both are set.' --tool-calls '{"calls":[{"name":"tasks_create","input":{"name":"Moon tables","brief":"Know the phases of the moon.","ongoing":true,"actions":[]}},{"name":"tasks_create","input":{"name":"Quay log","brief":"Ask for the phase of the moon, and write it down.","actions":[],"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]}'
 ```
 
-Open the task's page from its link, and press "Pause", "Resume", then "Stop" and "Stop the task".
-After each press, read the state that the page shows, and the task's state and last record in
-`data.task`:
+A task writes to another by its ID, so read both IDs from `data.task.taskID`:
 
 ```wringer
-bun verify task --name 'Tide tables'
-bun verify db query "select task_id, state, resume_state from tasks"
+bun verify task --name 'Moon tables'
+bun verify task --name 'Quay log'
 ```
 
-To check job skills, run `NIXIE_VERIFY_JOB_SKILLS=1 bun verify up --restart` and drive the job
-first. Queue a reply for "Water the tomatoes" and advance the clock 5 minutes. Wait for the job to
-finish, then check that the task could read `tide-tables` and could not read `bird-log`. Look for
-`tide-tables` alone in the catalog.
+Queue what each task does with `--as` and the task's name. For the question, use `--as 'Quay log'`
+with
+`--tool-calls '{"calls":[{"name":"tasks_message","input":{"to":"<Moon tables ID>","text":"Which phase?","asks":true}}]}'`.
+For the answer, use `--as 'Moon tables'` with a `tasks_message` to the ID of "Quay log". Give each a
+`--text` too. Then queue the last two replies, and move the clock to the hour. The one without
+`--as` is for the conversation, because the report of "Moon tables" wakes it:
 
 ```wringer
-bun verify action script-reply --text 'The tomatoes are watered.' --skill-read '{"names":["tide-tables","bird-log"]}'
-bun verify action advance-clock --minutes 5
-bun verify db query "select json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread in (select thread from records where kind = 'task.definition_set')"
-bun verify model input --in-system
+bun verify action script-reply --as 'Quay log' --text 'The moon is full.'
+bun verify action script-reply --text 'Noted.'
+bun verify action advance-to-task --name 'Quay log'
+bun verify browser goto /tasks/ended
+bun verify browser snapshot --until-text 'The moon is full.'
 ```
 
-Read the system prompt straight after the fire: `model input` reads the newest model request, and a
-later turn replaces it. Each further 5 minutes fires the job again, and a fire with no reply queued
-ends in `task.step_errored`.
+The line of the task run says "cost unknown" after its turns, because the scripted model has no
+price until the user types one in. To see an amount, do this before the task starts:
 
-To check a module skill, restart with `NIXIE_VERIFY_JOB_SKILLS=1`. Look for `devices:widgets` in the
-conversation's skill list. Queue the `widget.write` call and [send a chat message](feature-chat.md).
-Look for the page API in the model input. Check that the first attempt left no draft. Queue the same
-call and send a second message, then check that the assistant wrote the draft.
+1. On `/models`, open "Models and prices" under "Your own model server", and press "Add a model".
+2. Fill in "ID, as the provider writes it", "Context window, in tokens", and "Input" and "Output"
+   under "Price, in dollars for a million tokens". Give a high price, such as 1000 and 2000, because
+   a scripted turn is short. Press "Save it".
+3. In the "Tasks" form, focus "Model" by its ref, and choose the new model with
+   `browser press End --ref <ref>`. Press "Use it".
+
+For `wake-limit`, type 1 into "Times in a row they may wake each other" at the foot of `/tasks`, and
+press "Save". Expect: "Saved.", and 1 in the field after a reload. A 0 there turns "Save" off. Queue
+the question and the answer again, and two more replies without `--as`, because the conversation
+wakes twice: to hear that the number was passed, and for the report of "Moon tables". Run
+`bun verify action advance-to-task --name 'Quay log'` for the next hour. The question wakes "Moon
+tables", and its answer doesn't wake "Quay log". The page of "Quay log" shows the answer, and says
+that too many messages in a row had woken it. Queue its report with `--as`, and send it a message
+from its page. It then goes on. Set the number back to 20.
+
+For the card, queue a task that names a tool, send a message, and open the card before you answer:
 
 ```wringer
-bun verify action script-reply --text 'I checked the widget instructions.' --mcp-call '{"tool":"widget.write","input":{"name":"Weather card","files":[{"path":"index.html","body":"<output>Clear</output>"}]}}'
-bun verify model received --text 'nixie.onInputsChanged(draw)'
-bun verify db query "select widget_id from device_widgets"
+bun verify action script-reply --task '{"name":"Tidy notes","brief":"Forget the old ones.","reply":"Tidied.","actions":["notebook_forget"],"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}' --text 'Your card is open.'
+bun verify browser snapshot --until-text 'Your card is open.'
+bun verify browser goto /approvals
+bun verify browser snapshot --until-text 'Tidy notes'
 ```
 
-To check skills on a task the assistant starts, use `NIXIE_VERIFY_JOB_SKILLS=1` again. Queue a task
-with access to `tide-tables` alone. Send a message asking the assistant to start the task, then
-check the task's options and calls.
+Add a passkey as the [sign-in map](feature-sign-in.md) says, right after `sign-in`, because the yes
+takes a tap. To see the task work before the yes, run `action advance-to-task --name 'Tidy notes'`
+once, because its first task run takes the `reply` in the JSON. Then queue a `notebook_forget` of a
+note with `--as 'Tidy notes'`, and run `advance-to-task` again. The task asks about that one action.
+Press "Approve" on the card of the task, and the same action in its next task run asks nothing.
+
+For the card of a task that is there already, write a rule for `tasks.create` at `/rules/new`, as
+the [rules map](feature-rules.md) says. Choose "Ask me first" before the first save, because a move
+away from "Refuse it" takes a passkey: on "What nixie does", press `End`, then `ArrowUp`. Queue a
+`tasks_create` with the name and brief of an open task, another `when` and a tool, and send a
+message. On `/approvals`, press "Create a task". The card says "Already there", and lists the new
+start, "Tools it keeps" and the "Tools" asked for. Queue one more reply, and press "Approve". The
+task has the new start, and no second task is there.
+
+For a change, open "Change" on the task's page and add a tool. A card comes for that tool alone. Say
+no, and the next task run asks about that tool and nothing else. A new brief brings no card.
+
+For a task that starts another, create the first with a `tasks_create` call in `--tool-calls`, and
+give it `"actions":["tasks_create"]`. Before you send the message, queue its own `tasks_create` call
+with `--as` and its name:
 
 ```wringer
-bun verify action script-reply --text 'I started a fresh reader.' --task '{"name":"Fresh reader","brief":"Read the tide-tables skill and report what it tells you to do.","reply":"I reported what the skill says.","persona":"none","skills":["tide-tables"],"skillReads":["bird-log"],"skillReport":{"answer":"The fresh reader says the tide-tables skill tells you to read the table."}}'
-bun verify task --name 'Fresh reader' --get task.taskID
-bun verify model input
+bun verify action script-reply --as 'Garden round' --text 'It counts.' --tool-calls '{"calls":[{"name":"tasks_create","input":{"name":"Count the pears","brief":"Count them."}}]}'
 ```
 
-Then read the task's records with `bun verify db query`, using the task's ID as `<taskID>`:
-`select kind, json_extract(payload, '$.options') as options, json_extract(payload, '$.outcome') as outcome, payload from records where thread = '<taskID>' and kind in ('task.created', 'tool_result') order by sequence`.
+- For a one-off that starts now, leave `when` out, or use `--task` as the
+  [triggers map](feature-triggers.md) does. For a task with no persona, add `"persona":"none"` to
+  the JSON of `--task`.
+- For a one-off that waits by itself, name `triggers_set` and the trigger in `actions`, and queue
+  its `triggers_set` call with `--as` and its name. Then move the clock past its next time, and read
+  the skipped time on `/tasks/ended`.
+- To pause, change, message, stop or forget a task, use the buttons and the box of its page.
+- To see a task at work, to interrupt it, or to read "pause requested" after "Pause", queue its
+  reply with `--hold-seconds 30`, which keeps the turn open. To interrupt it from the host, run the
+  command as the [pause map](feature-pause.md) says, with the ID from
+  `bun verify task --name '<task name>'`.
+- To see what a stop cancels, press "Stop" while a card for one action of the task waits.
+- To undo a change of the assistant, press "Undo" on its line in the conversation. When a card
+  covers the line, press "Dismiss" first.
+- To have a task send a file, start the test build with `NIXIE_VERIFY_CODE=1`, which needs Docker.
+  Create the hourly task of the [triggers map](feature-triggers.md), and let it run once, because
+  its first task run takes the `reply` in the JSON. Then queue this, and move the clock again:
 
-Check that the task closes after reporting. Expect no persona, no memory and only `tide-tables` in
-the start options. Check that the task could not read `bird-log` and that the assistant received the
-report with the text of `tide-tables`.
+```wringer
+bun verify action script-reply --code-run '{"language":"bash","program":"mkdir -p out && echo high,low > out/tides.csv","send":true}' --text 'The tide table is ready.'
+bun verify action advance-to-task --name 'Harbour log'
+```
 
 ## Gotchas
 
-- A check that ends before a task uses all its queued replies leaves them for the next turn. Start a
-  run with `up --restart` before a check that depends on its own replies.
-- `task --name` reads the task with the name that changed last, which can be an earlier one. Use a
-  new name, or start a new run.
-- A page that shows the task's card can add a `proposals.seen` record to its thread at any time.
-  Skip it when you read the task's last record.
-- A mandate in force from the [mandates map](feature-mandates.md) can cover the task's memory, so
-  the approvals page shows no card for it.
-- The job's run may take more than 10 s; read its state again before you judge it.
-- The tasks page shows a task that rests between turns as "Idle", while `tasks.state` reads
-  `waiting`.
-- On `/tasks`, each task has its own "Pause", "Stop" and "Close". Press them on the task's own page,
-  where each name is unique, or inside the group "Controls for <name>".
+- A task that leaves `actions` out gets every tool a task may use, and with a trigger one card asks
+  for them all. `[]` names none, and needs no card.
+- The turns of a task run count each request to the model. A reply with one call in `--tool-calls`
+  uses three, because the model searches for the tool first.
+- Give each `script-reply` a `--text`, also beside `--tool-calls`, because the command refuses one
+  without.
+- Your answer to an action's card starts another turn of the task, so queue one more reply with
+  `--as` before you answer.
+- To script the first task run of a task, create it with `tasks_create` in `--tool-calls`. A task
+  made with `--task` takes the `reply` in its JSON before any reply you queue later.
+- Press "Reject" twice, because the first press opens a note.
+- Run `up --restart` after you stop a task that never ran, because its reply stays in the queue.
+- Give each task a new name, because when tasks share a name, `task --name` reads only the one that
+  changed last.

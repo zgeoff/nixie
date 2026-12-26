@@ -1,23 +1,21 @@
 import { expect, test } from 'bun:test';
-import { isSameTrashFile } from './is-same-trash-file';
+import { isSameTrashFile } from './is-same-trash-file.ts';
 
 test.each([
-  { title: 'same file', change: {}, matches: true },
-  { title: 'different account', change: { account: 'shop@example.org' }, matches: false },
-  { title: 'different file', change: { file: 'b' }, matches: false },
-  { title: 'different folder', change: { folder: 'receipts' }, matches: false },
-  { title: 'different name', change: { name: 'Winter' }, matches: false },
-  { title: 'different version', change: { version: '28' }, matches: false },
-  { title: 'different type', change: { type: 'application/pdf' }, matches: false },
-])('it compares the recorded and current file for the $title case', (row) => {
-  const expected = {
-    account: 'garden@example.org',
-    file: 'a',
-    folder: 'seeds',
-    name: 'Plan',
+  { title: 'the same file', change: {}, isSame: true },
+  { title: 'another file', change: { googleID: 'b' }, isSame: false },
+  { title: 'another folder', change: { folder: 'receipts' }, isSame: false },
+  { title: 'another name', change: { name: 'Winter' }, isSame: false },
+  { title: 'another version', change: { version: '28' }, isSame: false },
+  { title: 'another type', change: { mimeType: 'application/pdf' }, isSame: false },
+])('it says whether the card showed $title', (row) => {
+  const shown = {
+    googleID: 'a',
+    folder: 'plans',
+    name: 'Summer',
     version: '27',
-    type: 'text/plain',
+    mimeType: 'text/plain',
   };
 
-  expect(isSameTrashFile(expected, { ...expected, ...row.change })).toBe(row.matches);
+  expect(isSameTrashFile(shown, { ...shown, ...row.change })).toBe(row.isSame);
 });

@@ -1,94 +1,92 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  // repo-sync delivers .claude/ verbatim, and the CLI loads the SDK contract probes' mods by their
-  // paths, so no import reaches their files
-  "ignore": [".claude/**"],
-  "ignoreWorkspaces": ["research/**"],
+  // repo-sync delivers .claude/ verbatim, so no import reaches its files
+  // the comparison's v1 recorder imports v1's packages, and runs only inside a v1 checkout
+  "ignore": [".claude/**", "migration/v1-comparison/recorder/**"],
   // the Bun plugin takes its test files from a `bun test` script, and rig runs the root's tests
   // and runs each benchmark by its path
   "bun": { "entry": ["**/*.test.{ts,tsx}", "**/*.bench.ts"] },
   // the shared oxlint config loads the plugin, the synced start-up stub in .claude/ imports
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
-  // the prod target reads the cluster with the kubectl on the caller's PATH, which no package
-  // provides, and a gateway test makes a named pipe with the host's mkfifo
-  "ignoreBinaries": ["kubectl", "mkfifo"],
-  // it names the types of the web app's own vite by path
-  "ignoreIssues": { "tsconfig.web.json": ["unlisted"] },
+  // GitHub's Ubuntu runner has the first two: only the step that installs restic runs bunzip2, and
+  // only the tests of the computer image run openssl, for a site that they start.
+  // The prod target of the verify CLI reads a cluster with the kubectl on the caller's PATH.
+  "ignoreBinaries": ["bunzip2", "openssl", "kubectl"],
+  // each names the types of the web client's own packages by path
+  "ignoreIssues": {
+    "tsconfig.web.json": ["unlisted"],
+    "apps/nixie/web/tsconfig.json": ["unlisted"]
+  },
   "workspaces": {
-    // a test spawns the stub program as its own process, so no import reaches it
-    "modules/log": { "entry": ["src/test-utils/run-stub-*.ts"] },
-    "modules/credentials": { "entry": ["src/test-utils/run-stub-*.ts"] },
-    // the task.yaml format check runs the samples script by its path, so no import reaches it
-    "modules/definitions": { "entry": ["src/run-task-yaml-samples.ts"] },
-    // the backup image runs the bundle of main.ts, and tests spawn the restic stand-in, so no
-    // import reaches either
-    "apps/backup-job": { "entry": ["src/main.ts", "src/test-utils/run-stub-*.ts"] },
-    "libs/testing": { "entry": ["src/test-utils/run-stub-*.ts"] },
-    // the stub fetcher in the server's test utils spawns the site fetcher, so no import reaches it
-    "guests/fetch": { "entry": ["src/main.ts", "src/test-utils/run-site-fetcher.ts"] },
-    // the image build and `bun run models` run the pinned download by its path, so no import
-    // reaches it
-    "adapters/encoder-onnx": { "entry": ["src/run-pinned-download.ts"] },
-    // the nixie image runs the bundle of main.ts, the image build runs the release build, tests
-    // spawn the sops and fetcher stand-ins, and the workflows run the config schema check and the release.json
-    // script, and a package script runs the template step, so no import reaches them
-    // the release builds the model gateway binary from main.ts, so no import reaches it
-    "apps/model-gateway": { "entry": ["src/main.ts"] },
-    "apps/server": {
-      "entry": [
-        "src/main.ts",
-        "src/run-release-build.ts",
-        "src/test-utils/write-previous-release-build.ts",
-        "src/test-utils/write-test-templates.ts",
-        "src/test-utils/write-test-program.ts",
-        "src/test-utils/run-stub-*.ts",
-        "src/run-config-schema-check.ts",
-        "src/run-release-manifest.ts"
-      ]
+    // the interruption tests start the import child by its path, and the distribution's imported
+    // journeys start the schema seed by its path
+    "migration/v1-import": {
+      "entry": ["src/test-utils/run-import-child.ts", "src/test-utils/seed-newest-v1-schema.ts"]
     },
-    // the release jobs run the migration check and the schema report by their paths, and the
-    // schema loader reaches each migration file by listing its folder, so no import reaches them
-    "libs/db": {
-      "entry": [
-        "src/run-migration-check.ts",
-        "src/run-schema-report.ts",
-        "src/migrations/[0-9][0-9][0-9][0-9]-*.ts"
-      ]
-    },
-    // the test build runs these in place of main.ts, so no import reaches them
-    "guests/computer": { "entry": ["src/main.ts", "src/test-main.ts", "src/shell/bridge-main.ts"] },
-    "guests/render": { "entry": ["src/main.ts", "src/test-main.ts"] },
-    // the image build bundles the guest's entry and runs the bundle script by its path, so no import
-    // reaches them
-    "guests/loop": { "entry": ["src/main.ts", "src/write-guest-bundle.ts"] },
-    // an eval run is a script a contributor runs by its path
-    "modules/memory": { "entry": ["evals/*/run-*-eval.ts"] },
-    // TanStack Router loads each route file by its path, and Vite loads the PostCSS config by its
-    // name, so no import reaches them
-    // the browser loads the service worker by its own URL, so no import reaches it
+    // Vite loads the PostCSS config, which runs the style codegen, by its path, and the image build
+    // names the config that builds the page of previews from its entry; the browser loads the
+    // service worker by its path
     "apps/web": {
       "entry": [
-        "src/routes/**/*.tsx",
-        "src/run-device-preview-build.ts",
-        "src/device/preview.tsx",
         "postcss.config.js",
-        "public/service-worker.js",
-        "public/voice/audio.js"
+        "vite.drawing.config.ts",
+        "src/drawing.tsx!",
+        "public/service-worker.js"
       ]
     },
-    // `bun verify` runs the verify CLI by its path, and the CLI launches the harness and the mailbox
-    // round trip by their paths, so no import reaches any of them
-    "verify": {
+    // the kill tests of the restore and the upgrade copy start each child by its path
+    "adapters/store-sqlite": {
+      "entry": ["src/test-utils/run-restore-child.ts", "src/test-utils/run-upgrade-child.ts"]
+    },
+    // the image build bundles the program by its path
+    "adapters/draw-chromium": { "entry": ["src/main.ts!"] },
+    // the image build downloads the encoder's model with this script, by its path
+    "adapters/encoder-onnx": { "entry": ["src/download/run-pinned-download.ts!"] },
+    "apps/nixie": {
       "entry": [
-        "src/verify/verify.ts",
-        "src/verify/harness/run-verify-harness.ts",
-        "src/verify/mailbox/print-mailbox-round-trip.ts"
+        // The ! marks what is no test, so that a kernel name it uses has a user.
+        // the image build runs the release build by its path
+        "src/release/run-release-build.ts!",
+        // the check of released migrations runs it by its path; knip calls this line redundant, but only
+        // with it do the names it uses have a user in bun run boundaries
+        "src/schema/print-revision-lines.ts!",
+        // the web client's build starts from this entry, by its path
+        "web/main.ts!",
+        "web/test-utils/start-garden-web.tsx",
+        "web/test-utils/start-shelf-web.tsx",
+        // run by hand to measure what a message costs on a long thread
+        "src/loop/test-utils/measure-long-thread.ts",
+        // run by hand to measure what a kept reminder costs
+        "src/reminders/test-utils/measure-write-cost.ts",
+        "src/sandboxes/test-utils/run-sandboxes-child.ts",
+        // rig.config.ts names the test build and its entry by path
+        "src/test-utils/recover/run-fault-nixie.ts",
+        "src/test-utils/recover/write-fault-build.ts",
+        // the e2e test of a killed send starts this program by its path
+        "src/test-utils/recover/run-send-program.ts"
       ]
     },
-    // rig and chex load their configs and the lane start hooks by path
+    // the image build runs the bundler by its path, which starts from the two programs, and the image's
+    // tests copy the stand-in for its network into a container
+    "adapters/computer-guest": {
+      "entry": ["src/main.ts!", "src/shell/bridge-main.ts!", "src/test-utils/run-image-network.ts"]
+    },
+    // each process sandbox preloads this file by its path
+    "libs/sandbox": { "entry": ["src/test-utils/route-guest-fetch.ts"] },
+    // the test of what the server prints starts this program by its path
+    "adapters/local-server": { "entry": ["src/test-utils/run-faulty-server.ts"] },
+    // the verify CLI launches the harness by its path
+    "verify": { "entry": ["src/verify/harness/run-verify-harness.ts"] },
+    // rig and chex load their configs by path, rig loads the imp lane's start hook by path, and the
+    // preview's image bundles its program by its path
     ".": {
-      "entry": ["rig.config.ts", "chex.config.ts", "scripts/test-utils/prepare-*-lane.ts"]
+      "entry": [
+        "rig.config.ts",
+        "chex.config.ts",
+        "scripts/test-utils/prepare-imp-lane.ts",
+        "preview/run-preview.ts"
+      ]
     }
   }
 }

@@ -1,8 +1,7 @@
 import { WringerError } from '@wringer/core';
-import { collectErrorEvents } from './collect-error-events';
-import { runProdKubectl } from './run-prod-kubectl';
-
-type Env = Readonly<Record<string, string | undefined>>;
+import { collectErrorEvents } from './collect-error-events.ts';
+import { runProdKubectl } from './run-prod-kubectl.ts';
+import type { Env } from './types.ts';
 
 // The last hour of the running container's log. Only the event names leave this machine: a line's
 // other fields can hold the owner's data.

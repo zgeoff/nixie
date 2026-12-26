@@ -7,8 +7,8 @@ export function readHarnessReady(line: Record<string, unknown>): Record<string, 
   return {
     web: String(line['web']),
     control: String(line['control']),
-    config: String(line['config']),
     cli: String(line['cli']),
     db: String(line['db']),
+    googlePage: String(line['googlePage']),
   };
 }

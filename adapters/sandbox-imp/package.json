@@ -2,24 +2,22 @@
   "name": "@heynixie/sandbox-imp",
   "version": "0.0.0",
   "private": true,
+  "description": "sandboxes on impd",
   "type": "module",
-  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
-  "scripts": {
-    "test:imp": "bun run --cwd ../.. test:imp adapters/sandbox-imp/"
-  },
   "dependencies": {
     "@heynixie/sandbox": "workspace:*",
     "@impz/client": "catalog:",
-    "@zgeoff/std": "catalog:",
-    "zod": "catalog:"
+    "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/testing": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
     "@impz/testing": "catalog:",
+    "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"
   }
 }

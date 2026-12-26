@@ -1,177 +1,286 @@
-// The secrets file's groups reach code only through the credentials module, which resolves a
-// reference to an entry and reads its value. Any other read of a group goes around the one place
-// that keeps each value out of the model, the log and every error.
+import { readdirSync } from 'node:fs';
+import { buildAssembleOnce } from './build-assemble-once.js';
+import { buildDeclaredNames } from './build-declared-names.js';
+import { buildOpenInEntry } from './build-open-in-entry.js';
+import { isGlobal, pickName, pickPropertyName } from './is-global.js';
+import { isTestCode } from './is-test-code.js';
+import { holdsPath, pickRepoPath } from './pick-repo-path.js';
+
+// nixie's own lint rules for the boundaries that no shared rule holds.
 const nixiePlugin = {
   meta: { name: 'nixie' },
-  rules: { 'no-credential-group-reads': buildRule() },
+  rules: {
+    'no-v1-names': buildNoV1Names(),
+    'no-lib-state': buildNoLibState(),
+    'choose-in-start': buildChooseInStart(),
+    'open-in-entry': buildOpenInEntry(),
+    'assemble-once': buildAssembleOnce(),
+    'declared-names': buildDeclaredNames(),
+  },
 };
 
 export default nixiePlugin;
 
-const groups = new Set(['model_credentials', 'connector_credentials']);
-const secretsNames = new Set(['secrets', 'secretsFile']);
-const settingsOnly = new Set(['settings']);
-
-function buildRule() {
+// v2 is unaware of v1: everything that knows v1 lives in migration/. The rule reads the
+// identifiers, strings and comments of product code. A test may import from v1, so it may say so.
+function buildNoV1Names() {
   return {
     meta: {
       type: 'problem',
       messages: {
         banned:
-          'Read a credential through the credentials module, not from the secrets file group `{{group}}`: resolve the reference with `resolveCredential`, then fetch or grant it through the store.',
+          'v2 names no v1 concept outside migration/ (found `{{text}}`). Move the v1 knowledge into migration/, where the import converts it once, or say what the thing is or does in v2.',
       },
       schema: [],
     },
     create(context) {
-      const report = (node, group) => {
-        context.report({ node, messageId: 'banned', data: { group } });
+      if (isTestCode(context)) {
+        return {};
+      }
+
+      const check = (node, text) => {
+        if (holdsV1Word(text)) {
+          context.report({ node, messageId: 'banned', data: { text: text.slice(0, 60) } });
+        }
       };
 
-      // the names that hold a secrets object: the ones its owners use, and each name one is copied to
-      const aliases = new Set(secretsNames);
-
       return {
-        MemberExpression(node) {
-          const group = findGroup(node, aliases);
-
-          if (group !== null) {
-            report(node, group);
+        Program: () => {
+          for (const comment of context.sourceCode.getAllComments()) {
+            check(comment, comment.value);
           }
         },
-        VariableDeclarator(node) {
-          if (node.id.type === 'ObjectPattern') {
-            collectPatternAliases(node.id, aliases);
-          }
-
-          if (node.init === null || !isSecretsObject(node.init, aliases)) {
-            return;
-          }
-
-          if (node.id.type === 'Identifier') {
-            aliases.add(node.id.name);
-          } else if (node.id.type === 'ObjectPattern') {
-            reportPattern(node.id, settingsOnly, report);
+        Identifier: (node) => {
+          check(node, node.name);
+        },
+        PrivateIdentifier: (node) => {
+          check(node, node.name);
+        },
+        JSXIdentifier: (node) => {
+          check(node, node.name);
+        },
+        Literal: (node) => {
+          if (typeof node.value === 'string') {
+            check(node, node.value);
           }
         },
-        AssignmentExpression(node) {
-          if (node.left.type === 'ObjectPattern') {
-            collectPatternAliases(node.left, aliases);
-          }
-
-          if (!isSecretsObject(node.right, aliases)) {
-            return;
-          }
-
-          if (node.left.type === 'Identifier') {
-            aliases.add(node.left.name);
-          } else if (node.left.type === 'ObjectPattern') {
-            reportPattern(node.left, settingsOnly, report);
-          }
-        },
-        ObjectPattern(node) {
-          reportPattern(node, groups, report);
+        TemplateElement: (node) => {
+          check(node, node.value.cooked ?? node.value.raw);
         },
       };
     },
   };
 }
 
-function findGroup(node, aliases) {
-  const name = findPropertyName(node);
+// A migration package's name or folder, such as @heynixie/v1-import, points into migration/. A
+// version segment of an outside API's path, such as /v1/messages, is not nixie's v1.
+const migrationName = /(?:@heynixie\/|migration\/)v1-[a-z-]+/gu;
 
-  if (name === null) {
-    return null;
-  }
+function holdsV1Word(text) {
+  const plain = text.replaceAll(migrationName, ' ').replaceAll(/\/v1(?![\w-]|\.\w)/gu, '/');
 
-  if (groups.has(name)) {
-    return name;
-  }
-
-  return name === 'settings' && isSecretsObject(node.object, aliases) ? name : null;
+  return splitWords(plain).some((word) => word.toLowerCase() === 'v1');
 }
 
-function findPropertyName(node) {
-  if (!node.computed && node.property.type === 'Identifier') {
-    return node.property.name;
-  }
-
-  if (
-    node.computed &&
-    node.property.type === 'Literal' &&
-    typeof node.property.value === 'string'
-  ) {
-    return node.property.value;
-  }
-
-  return null;
+function splitWords(text) {
+  return text
+    .replaceAll(/(?<before>[a-z0-9])(?<after>[A-Z])/gu, '$<before> $<after>')
+    .replaceAll(/(?<before>[A-Z]+)(?<after>[A-Z][a-z])/gu, '$<before> $<after>')
+    .split(/[^A-Za-z0-9]+/u)
+    .filter((word) => word !== '');
 }
 
-function isSecretsObject(object, aliases) {
-  const inner = unwrap(object);
+const registryTypes = new Set(['Map', 'Set', 'WeakMap', 'WeakSet']);
 
-  if (inner.type === 'Identifier') {
-    return aliases.has(inner.name);
-  }
+// A lib is pure code below everything that uses it: a module-level let, var, Map or Set, and a
+// *-schema.ts file each belong in the module that owns the state. Test code is exempt.
+function buildNoLibState() {
+  return {
+    meta: {
+      type: 'problem',
+      messages: {
+        mutable:
+          'A lib holds no module-level state (`{{kind}} {{name}}`). Keep the state in the module or adapter that owns it, and pass it in.',
+        registry:
+          'A lib holds no registry (`{{name}} = new {{type}}()` at module level). Keep the registry in the module that owns it, and pass it in.',
+        schema:
+          'A lib holds no table schema (`{{file}}`). Put a schema and its tables in the module that owns them.',
+      },
+      schema: [],
+    },
+    create(context) {
+      if (isTestCode(context)) {
+        return {};
+      }
 
-  const name = inner.type === 'MemberExpression' ? findPropertyName(inner) : null;
+      const file = (context.physicalFilename ?? context.filename).split(/[\\/]/u).at(-1) ?? '';
 
-  return name !== null && aliases.has(name);
+      return {
+        Program(program) {
+          if (file.endsWith('-schema.ts')) {
+            context.report({ node: program, messageId: 'schema', data: { file } });
+          }
+
+          for (const statement of program.body) {
+            const declaration =
+              statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+
+            if (declaration?.type === 'VariableDeclaration') {
+              reportDeclaration(context, declaration);
+            }
+          }
+        },
+      };
+    },
+  };
 }
 
-function unwrap(node) {
-  const wrappers = [
-    'TSAsExpression',
-    'TSNonNullExpression',
-    'TSSatisfiesExpression',
-    'ChainExpression',
-    'ParenthesizedExpression',
-  ];
+function reportDeclaration(context, declaration) {
+  for (const declarator of declaration.declarations) {
+    const name = declarator.id.type === 'Identifier' ? declarator.id.name : 'a pattern';
 
-  return wrappers.includes(node.type) ? unwrap(node.expression) : node;
-}
-
-// A pattern that takes a property named like a secrets object, such as `{ secrets: held }`, makes
-// the name it binds a secrets object too.
-function collectPatternAliases(pattern, aliases) {
-  for (const property of pattern.properties) {
-    if (property.type !== 'Property') {
-      continue;
-    }
-
-    const target =
-      property.value.type === 'AssignmentPattern' ? property.value.left : property.value;
-
-    if (target.type === 'ObjectPattern') {
-      collectPatternAliases(target, aliases);
-    } else if (target.type === 'Identifier' && aliases.has(findKeyName(property))) {
-      aliases.add(target.name);
-    }
-  }
-}
-
-function findKeyName(property) {
-  if (property.computed) {
-    return null;
-  }
-
-  if (property.key.type === 'Identifier') {
-    return property.key.name;
-  }
-
-  return property.key.type === 'Literal' && typeof property.key.value === 'string'
-    ? property.key.value
-    : null;
-}
-
-// A group's own name gives it away wherever it is read, so the pattern check for every pattern
-// names the two groups. The settings group shares its name with other things, so it counts only
-// when a pattern takes it from a secrets object.
-function reportPattern(pattern, names, report) {
-  for (const property of pattern.properties) {
-    const name = property.type === 'Property' ? findKeyName(property) : null;
-
-    if (name !== null && names.has(name)) {
-      report(property, name);
+    if (declaration.kind === 'let' || declaration.kind === 'var') {
+      context.report({
+        node: declarator,
+        messageId: 'mutable',
+        data: { kind: declaration.kind, name },
+      });
+    } else if (
+      declarator.init?.type === 'NewExpression' &&
+      declarator.init.callee.type === 'Identifier' &&
+      registryTypes.has(declarator.init.callee.name)
+    ) {
+      context.report({
+        node: declarator,
+        messageId: 'registry',
+        data: { name, type: declarator.init.callee.name },
+      });
     }
   }
+}
+
+// every package in adapters/, by its package name, which follows its folder
+const adapterNames = readdirSync(new URL('../../adapters', import.meta.url), {
+  withFileTypes: true,
+})
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => `@heynixie/${entry.name}`);
+
+// The distribution chooses each adapter, the clock and the ID source in start/ or a process entry
+// file, and passes each in as a value, so a test can hand in a fake. Test code is exempt.
+function buildChooseInStart() {
+  return {
+    meta: {
+      type: 'problem',
+      messages: {
+        chosen:
+          'Only the files that start a distribution, or a process entry file, choose {{what}}. Choose it there, such as in apps/nixie/src/start/, and pass it in as a value.',
+      },
+      schema: [
+        {
+          type: 'object',
+          properties: {
+            allow: { type: 'array', items: { type: 'string' } },
+            ignore: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  files: { type: 'array', items: { type: 'string' } },
+                  movedBy: { type: 'string' },
+                },
+                required: ['files', 'movedBy'],
+                additionalProperties: false,
+              },
+            },
+          },
+          additionalProperties: false,
+        },
+      ],
+    },
+    create(context) {
+      const options = context.options[0] ?? {};
+      const file = pickRepoPath(context);
+      const ignored = (options.ignore ?? []).flatMap((entry) => entry.files);
+
+      if (
+        isTestCode(context) ||
+        [...(options.allow ?? []), ...ignored].some((place) => holdsPath(place, file))
+      ) {
+        return {};
+      }
+
+      const report = (node, what) => {
+        context.report({ node, messageId: 'chosen', data: { what } });
+      };
+
+      const checkSource = (node, source) => {
+        if (typeof source === 'string' && isAdapter(source)) {
+          report(node, `an adapter (\`${source}\`)`);
+        }
+      };
+
+      return {
+        ImportDeclaration: (node) => {
+          if (node.importKind === 'type') {
+            return;
+          }
+
+          const values = node.specifiers.filter((specifier) => specifier.importKind !== 'type');
+
+          if (node.specifiers.length === 0 || values.length > 0) {
+            checkSource(node, node.source.value);
+          }
+
+          for (const specifier of values) {
+            if (
+              specifier.type === 'ImportSpecifier' &&
+              pickName(specifier.imported) === 'systemClock'
+            ) {
+              report(specifier, 'the clock (`systemClock`)');
+            }
+          }
+        },
+        ExportNamedDeclaration: (node) => {
+          if (node.source === null || node.source === undefined || node.exportKind === 'type') {
+            return;
+          }
+
+          checkSource(node, node.source.value);
+
+          for (const specifier of node.specifiers) {
+            if (specifier.exportKind !== 'type' && pickName(specifier.local) === 'systemClock') {
+              report(specifier, 'the clock (`systemClock`)');
+            }
+          }
+        },
+        ExportAllDeclaration: (node) => {
+          if (node.exportKind === 'type') {
+            return;
+          }
+
+          checkSource(node, node.source.value);
+
+          // every name of the package, the clock among them
+          if (node.source.value === '@zgeoff/std') {
+            report(node, 'the clock (`systemClock`)');
+          }
+        },
+        ImportExpression: (node) => {
+          if (node.source.type === 'Literal') {
+            checkSource(node, node.source.value);
+          }
+        },
+        MemberExpression: (node) => {
+          if (pickPropertyName(node) === 'randomUUID' && isGlobal(node.object, 'crypto')) {
+            report(node, 'the ID source (`crypto.randomUUID()`)');
+          }
+        },
+      };
+    },
+  };
+}
+
+function isAdapter(source) {
+  return adapterNames.some((name) => source === name || source.startsWith(`${name}/`));
 }

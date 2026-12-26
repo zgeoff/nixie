@@ -1,3 +1,2 @@
-export type { KagiSearchOptions } from './build-kagi-search';
-export { buildKagiSearch } from './build-kagi-search';
-export { kagiSearchAPI } from './kagi-search-api';
+export { createKagiSearch } from './create-kagi-search.ts';
+export type { KagiOptions, KagiSearch } from './types.ts';

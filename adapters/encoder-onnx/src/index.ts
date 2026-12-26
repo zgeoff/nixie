@@ -1,2 +1,3 @@
-export type { ONNXEncoder } from './start-onnx-encoder';
-export { startONNXEncoder } from './start-onnx-encoder';
+export { checkONNXEncoder } from './check-onnx-encoder.ts';
+export type { ONNXEncoder } from './start-onnx-encoder.ts';
+export { ONNX_ENCODER_ID, startONNXEncoder } from './start-onnx-encoder.ts';

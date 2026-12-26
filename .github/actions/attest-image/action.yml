@@ -6,7 +6,7 @@ description: Attest one pushed image's build provenance, with up to three attemp
 
 inputs:
   repository:
-    description: The image repository with no tag, such as ghcr.io/<owner>/nixie-fetch
+    description: The image repository with no tag, such as ghcr.io/<owner>/nixie-code
     required: true
   digest:
     description: The digest of the pushed image manifest

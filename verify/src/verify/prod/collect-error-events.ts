@@ -1,28 +1,17 @@
-import { z } from 'zod';
+import { parseLogLine } from './parse-log-line.ts';
 
-const logLineSchema = z.looseObject({ event: z.string(), level: z.string().optional() });
-
-// nixie logs one JSON object per line, and leaves `level` out of an info line. A line that is no
-// such object, such as a runtime's own stack trace, counts as an error too.
+// The event of each line at error. A line that is no log object counts as an error too.
 export function collectErrorEvents(logText: string): readonly string[] {
   return logText
     .split('\n')
     .filter((line) => line.trim() !== '')
     .flatMap((line) => {
-      const parsed = logLineSchema.safeParse(parseJSON(line));
+      const parsed = parseLogLine(line);
 
-      if (!parsed.success) {
+      if (parsed === null) {
         return ['unparsed line'];
       }
 
-      return parsed.data.level === 'error' ? [parsed.data.event] : [];
+      return parsed.level === 'error' ? [parsed.event] : [];
     });
-}
-
-function parseJSON(line: string): unknown {
-  try {
-    return JSON.parse(line);
-  } catch {
-    return null;
-  }
 }

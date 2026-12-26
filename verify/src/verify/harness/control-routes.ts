@@ -1,17 +1,20 @@
 import { z } from 'zod';
+import { codingControlRoutes } from './coding-control-routes.ts';
+import { standInAccounts } from './constants.ts';
+import { conversationControlRoutes } from './conversation-control-routes.ts';
+import { listedTaskSchema } from './listed-task-schema.ts';
+import { mailControlRoutes } from './mail-control-routes.ts';
+import { askRecordingFields, recordingControlRoutes } from './recording-control-routes.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
-const exceptBlockSchema = z.record(z.string(), z.array(z.string()));
-const exceptBlocksSchema = z.array(exceptBlockSchema).min(1);
 
-const listedTaskSchema = z.strictObject({
-  taskID: z.string(),
-  name: z.string(),
-  state: z.string(),
-
-  // the kind of each record on the task's thread, oldest first
-  records: z.array(z.string()),
+// a value in a call's input that an earlier result holds, such as an ID that nixie chose: the field
+// of the newest item that matches `where`, in the results of the tool `from`
+export const earlierResultSchema = z.strictObject({
+  from: z.string().min(1),
+  where: toolInputSchema.optional(),
+  field: z.string().min(1),
 });
 
 const startedTaskSchema = z.strictObject({
@@ -19,59 +22,37 @@ const startedTaskSchema = z.strictObject({
   brief: z.string().min(1),
   reply: z.string().min(1),
 
-  // a memory the task proposes in its first turn, before its reply
+  // a memory the task saves in its first turn, before its reply
   memory: z.string().min(1).optional(),
+  ...askRecordingFields,
 
-  // the persona the start gives the task; absent, the start names none
+  // 'none' leaves the user's persona out of what the task reads
   persona: z.enum(['default', 'none']).optional(),
 
-  // the skills the start names, which the task reads in its first turn, before its reply
-  skills: skillNamesSchema.optional(),
+  // what starts the task each time, such as a schedule; absent, the task starts now
+  when: toolInputSchema.optional(),
 
-  // more skills the task reads in its first turn, after the ones its start names
-  skillReads: skillNamesSchema.optional(),
-
-  // after its skill reads, the task reports the text its read of the start's first skill
-  // returned, and the conversation's turn that the report wakes answers with `answer`
-  skillReport: z.strictObject({ answer: z.string().min(1) }).optional(),
+  // a task that stays open after its report, and the only tools it may use
+  ongoing: z.boolean().optional(),
+  actions: z.array(z.string().min(1)).optional(),
 });
 
-const codingTaskSchema = z.strictObject({
+const effectsSchema = z.array(z.string().min(1)).min(1);
+
+const writtenRuleSchema = z.strictObject({
   name: z.string().min(1),
-  brief: z.string().min(1),
-  repo: z.strictObject({ url: z.string().min(1), ref: z.string().min(1) }),
+  ruling: z.enum(['allow', 'ask', 'deny']),
+  effects: effectsSchema,
 });
 
-const sentMailSchema = z.strictObject({
-  to: z.string(),
-  messageID: z.string(),
-  subject: z.string(),
-
-  // the plain text part of the mail
-  text: z.string(),
-  hasHTML: z.boolean(),
+const proposedPlaceSchema = z.strictObject({
+  place: z.string().min(1),
+  level: z.enum(['known', 'blocked']),
+  why: z.string().min(1),
 });
 
-const calendarWriteSchema = z.strictObject({
-  method: z.string(),
-  sendUpdates: z.string(),
-  title: z.string(),
-  guests: z.array(z.string()),
-});
-
-const driveFileSchema = z.strictObject({
-  name: z.string(),
-  mimeType: z.string(),
-  text: z.string(),
-});
-
-const drawnPictureSchema = z.strictObject({
-  prompt: z.string().min(1),
-  edit: z.string().min(1),
-
-  // also send the last picture of the list to the user with the file tool
-  send: z.boolean().optional(),
-});
+const toolCallSchema = z.strictObject({ name: z.string().min(1), input: toolInputSchema });
+const toolCallsSchema = z.strictObject({ calls: z.array(toolCallSchema).min(1) });
 
 const writtenNotesSchema = z.strictObject({
   title: z.string().min(1),
@@ -82,404 +63,517 @@ const writtenNotesSchema = z.strictObject({
   privateBody: z.string().min(1),
 });
 
-const speechCallSchema = z.strictObject({ method: z.string(), text: z.string().nullable() });
+const failedSetSchema = z.strictObject({ set: z.int(), failure: z.string() });
 
-export const callStepSchema = z.enum([
-  'start',
-  'prepare',
-  'speak',
-  'propose',
-  'ring',
-  'hang-up',
-  'read',
-]);
+// a snapshot in storage, as the job's own list tells of it. The job didn't make one with nulls
+const storedBackupSchema = z.strictObject({
+  repository: z.enum(['data', 'key']),
+  snapshotID: z.string(),
+  time: z.string(),
+  set: z.int().nullable(),
+  why: z.string().nullable(),
+  publish: z.int().nullable(),
+});
 
+// 100 years, which keeps the due time a date that JavaScript can write
+const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
+const deviceSchema = z.strictObject({ name: z.string() });
+const modelSchema = z.enum(['real', 'scripted']);
+const toolServerStateSchema = z.enum(['on', 'off', 'changed']);
+const sentTextSchema = z.strictObject({ to: z.string(), body: z.string() });
 
-// The harness's control routes, which the verify CLI's actions and checks call through the http
-// driver. Each side parses the other's JSON against the one schema here.
+// The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
+// CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
+const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+const forgottenMessage = z.strictObject({ messageID: z.string().min(1) });
+const forgottenCall = z.strictObject({ actionID: z.string().min(1) });
+const forgottenSchema = z.union([forgottenMessage, forgottenCall]);
+
+const computerStepSchema = z.strictObject({
+  use: z.string().min(1),
+  input: toolInputSchema.optional(),
+  control: z.string().min(1).optional(),
+});
+
+const drawSteps = {
+  edit: z.string().min(1).optional(),
+  pinAs: z.string().min(1).optional(),
+  profile: z.string().min(1).optional(),
+};
+
+const drawnSchema = z.strictObject({ prompt: z.string().min(1), ...drawSteps });
+const importedSchema = z.strictObject({ file: z.string().min(1), ...drawSteps });
+
+const webFetchSchema = z.strictObject({
+  url: z.string().min(1).optional(),
+  linkID: z.string().min(1).optional(),
+  lastPage: z.boolean().optional(),
+  find: z.string().min(1).optional(),
+  part: z.int().positive().optional(),
+});
+
+// part is left out for the persona
+const promptAppendSchema = z.strictObject({
+  prompt: z.string().min(1),
+  part: z.string().min(1).optional(),
+  text: z.string().min(1),
+  reason: z.string().min(1),
+});
+
+const createdEventSchema = z.strictObject({
+  title: z.string().min(1),
+
+  // each a time with its offset, or a date for a whole day
+  start: z.string().min(1),
+  end: z.string().min(1),
+  guests: z.array(z.string().min(1)).min(1).optional(),
+});
+
+const sentMailSchema = z.strictObject({
+  account: z.string(),
+  to: z.array(z.string()),
+  subject: z.string(),
+  text: z.string(),
+  hasHTML: z.boolean(),
+  isReply: z.boolean(),
+});
+
+const eventEmailSchema = z.strictObject({ to: z.string(), about: z.string() });
+
+const writtenEventSchema = z.strictObject({
+  account: z.string(),
+  title: z.string(),
+  start: z.string(),
+  end: z.string(),
+  status: z.string(),
+  guests: z.array(z.string()),
+
+  // the mails that Google sent about the event
+  emails: z.array(eventEmailSchema),
+});
+
+const driveFileSchema = z.strictObject({
+  account: z.string(),
+  name: z.string(),
+  mimeType: z.string(),
+  text: z.string(),
+  isInTrash: z.boolean(),
+});
+
+// what the speech service was told in one session of a call
+const speechSessionSchema = z.strictObject({
+  voice: z.string(),
+  tools: z.array(z.string()),
+  told: z.array(z.string()),
+  results: z.array(z.string()),
+});
+
+const reminderTimeSchema = z.strictObject({
+  // one time, that many minutes after the call on nixie's clock
+  inMinutes: z.number().positive().max(maxReminderMinutes).optional(),
+
+  // a repeat, as the reminder tool takes it
+  schedule: toolInputSchema.optional(),
+});
+
 export const controlRoutes = {
   health: {
-    method: 'GET',
     path: '/control/health',
     input: z.strictObject({}),
-    output: z.strictObject({ isNixieRunning: z.boolean() }),
+    output: z.strictObject({
+      isNixieRunning: z.boolean(),
+
+      // what nixie was built from: a commit ID, `worktree`, or null when the build can't tell
+      commit: z.string().nullable(),
+      model: modelSchema,
+    }),
+  },
+  resetData: {
+    path: '/control/reset-data',
+
+    // absent, the model is the one the target starts with
+    input: z.strictObject({ model: modelSchema.optional() }),
+    output: z.strictObject({ model: modelSchema }),
+  },
+  logs: {
+    path: '/control/logs',
+
+    // the lines after a count of them, in the log of one start of the program
+    input: z.strictObject({ start: z.string(), after: z.int().nonnegative() }),
+    output: z.strictObject({
+      start: z.string(),
+      after: z.int().nonnegative(),
+      lines: z.array(z.string()),
+    }),
+  },
+  query: {
+    path: '/control/query',
+
+    // what the database's own client reads on its input, and what it printed
+    input: z.strictObject({ script: z.string().min(1) }),
+    output: z.strictObject({ exitCode: z.int(), stdout: z.string(), stderr: z.string() }),
   },
   addReply: {
-    method: 'POST',
     path: '/control/add-reply',
     input: z.strictObject({
       text: z.string().min(1),
 
-      // the output tokens that the closing reply reports, which a spending gateway prices at 4
-      // dollars per million
-      outputTokens: z.int().positive().optional(),
+      // the open task whose turn this answers; absent, any turn takes it
+      as: z.string().min(1).optional(),
 
-      // a memory the model proposes with the memory tool before its reply
+      // how long the model keeps its reply open in real time, once it has sent the words
+      holdSeconds: z.int().min(1).max(300).optional(),
+
+      // what the small model answers when nixie asks what the turn is doing
+      workingLine: z.string().min(1).optional(),
+
+      // a memory the model saves with the memory tool before its reply
       memory: z.string().min(1).optional(),
 
-      // a reminder the model sets with the reminder tool before its reply, and the note it then
-      // writes from the memory that the tool's result names as related: the model's request fails
-      // when the result names none
-      reminder: z.strictObject({ name: z.string().min(1), note: z.string().min(1) }).optional(),
+      // a reminder the model sets before its reply, at one time or on a schedule
+      reminder: reminderTimeSchema
+        .extend({ name: z.string().min(1), note: z.string().min(1) })
+        .refine(
+          (reminder) => (reminder.inMinutes === undefined) !== (reminder.schedule === undefined),
+          'give inMinutes or schedule, and not both',
+        )
+        .optional(),
 
-      // a mandate that the model proposes with the mandate tool before its reply: one allow rule for
-      // the memory tool that remembers a fact, held by a condition with its note, and the exception
-      // blocks the rule lists, which the mandate tool checks
-      ruleCondition: z
+      // a reminder the model changes before its reply; what is left out stays
+      editReminder: reminderTimeSchema
+        .extend({
+          reminderID: z.string().min(1),
+          name: z.string().min(1).optional(),
+          note: z.string().min(1).optional(),
+        })
+        .refine(
+          (edit) => edit.inMinutes === undefined || edit.schedule === undefined,
+          'give inMinutes or schedule, and not both',
+        )
+        .optional(),
+
+      // the ID of a repeat whose next time the model skips before its reply
+      skipReminder: z.string().min(1).optional(),
+
+      // a repeat whose next time the model moves before its reply, to that many minutes after the
+      // call on nixie's clock
+      snoozeReminder: z
         .strictObject({
-          title: z.string().min(1),
-          cel: z.string().min(1),
-          note: z.string().min(1),
-          except: exceptBlocksSchema.optional(),
+          reminderID: z.string().min(1),
+          inMinutes: z.number().positive().max(maxReminderMinutes),
         })
         .optional(),
 
-      // the event ID of a record of the conversation that the model asks to erase with the forget
-      // tool before its reply, which the starter rules hold for your approval
-      forgetMessage: z.string().min(1).optional(),
+      // a mandate that the model proposes with the mandate tool before its reply: one allow rule for
+      // the memory tool that remembers a fact, held by a condition with its note
+      ruleCondition: z
+        .strictObject({ title: z.string().min(1), cel: z.string().min(1), note: z.string().min(1) })
+        .optional(),
 
-      // a task the model starts with the task start tool before its reply, and the task's first reply
+      // a lasting rule that the model proposes with the rule tool before its reply
+      ruleWrite: writtenRuleSchema.optional(),
+
+      // the places the model proposes with the places tool before its reply
+      placeProposal: z.array(proposedPlaceSchema).min(1).optional(),
+
+      // the one contact the model proposes to know before its reply
+      contactProposal: z
+        .strictObject({ place: z.string().min(1), name: z.string().min(1).optional() })
+        .optional(),
+
+      // the place on the list that the model blocks, and the ID of the one it takes off, before its
+      // reply
+      blockPlace: z.string().min(1).optional(),
+      removePlace: z.string().min(1).optional(),
+
+      // a task the model creates with the task tool before its reply, and the task's first reply
       task: startedTaskSchema.optional(),
-
-      // a coding task the model starts on the atc runner with the coding start tool before its reply, which
-      // the starter rules hold for your approval; the coding runner calls no model
-      codingTask: codingTaskSchema.optional(),
-
-      // a wake rule that the model sets on its own mailbox with the mail tool before its reply, for
-      // mail from this address or `@domain`
-      mailWatch: z.strictObject({ from: z.string().min(1) }).optional(),
-
-      // the model lists its unread mail from this address or `@domain` with the mail tool, then
-      // opens the newest, before its reply
-      mailRead: z.strictObject({ from: z.string().min(1) }).optional(),
-
-      // the model calls this tool of a proxied MCP server, named as `<server>.<tool>`, with this input
-      // before its reply
-      mcpCall: z.strictObject({ tool: z.string().min(1), input: toolInputSchema }).optional(),
 
       // the model reads each of these skills with the skill read tool before its reply
       skillRead: z.strictObject({ names: skillNamesSchema }).optional(),
 
-      // a wake rule that the model sets on the assistant's phone with the phone tool before its
-      // reply, for texts from this number or sender name
-      phoneWatch: z.strictObject({ from: z.string().min(1) }).optional(),
+      // a new skill that the model writes, a passage of a skill that it reads and then replaces, and
+      // the name of a skill that it retires, each before its reply
+      skillWrite: z
+        .strictObject({
+          name: z.string().min(1),
+          description: z.string().min(1),
+          text: z.string().min(1),
+        })
+        .optional(),
+      skillEdit: z
+        .strictObject({ name: z.string().min(1), find: z.string().min(1), replace: z.string() })
+        .optional(),
+      skillRetire: z.string().min(1).optional(),
 
-      // the model lists the texts its phone received from this number or sender name, then opens
-      // the newest, before its reply
-      phoneRead: z.strictObject({ from: z.string().min(1) }).optional(),
+      // the model asks for a backup, then reads how the backups are, before its reply
+      backup: z.boolean().optional(),
 
-      // the model queues a text to this number with this body before its reply
-      phoneSend: z.strictObject({ to: z.string().min(1), body: z.string().min(1) }).optional(),
+      // a program the model runs with the code tool before its reply; with `send`, it then sends the
+      // first file the program wrote
+      codeRun: z
+        .strictObject({
+          language: z.enum(['python', 'javascript', 'typescript', 'bash']),
+          program: z.string().min(1),
 
-      // the model searches the connected Google account's mail with this query, opens the first
-      // mail the search lists, and replies to it with this text, before its own reply
+          // files that nixie holds, which the program reads at each path
+          files: z.array(codeFileSchema).optional(),
+
+          // names of skills, whose files the program reads under /skills/
+          skills: skillNamesSchema.optional(),
+          send: z.boolean().optional(),
+
+          // the words under the file it sends
+          caption: z.string().min(1).optional(),
+        })
+        .optional(),
+      ...askRecordingFields,
+
+      // the computer tools the model uses one after another before its reply, such as browser_open. A
+      // step on a page names the control, and the harness adds the IDs that the computer last showed.
+      computer: z.array(computerStepSchema).min(1).optional(),
+
+      // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
+      // pins it as asked, with the default profile unless the script names one
+      draw: z.union([drawnSchema, importedSchema]).optional(),
+
+      // a tool of a connected server that the model finds and calls before its reply
+      serverTool: z
+        .strictObject({
+          server: z.string().min(1),
+          tool: z.string().min(1),
+          input: toolInputSchema.optional(),
+        })
+        .optional(),
+
+      // a search the model makes with the web search tool before its reply
+      webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
+
+      // the pages the model then fetches, in order; lastPage names the page of the fetch before
+      webFetches: z.array(webFetchSchema).min(1).optional(),
+
+      // 2 notes the model writes with the notebook tool before its reply, and the link between them
+      notebook: writtenNotesSchema.optional(),
+
+      // the tools the model calls in order, each with its whole input, before its reply. The text
+      // $message in a list of an input stands for the ID of the user's newest message.
+      toolCalls: toolCallsSchema.optional(),
+
+      // the ID of a note that the model retires, or asks to forget, before its reply
+      retireNote: z.string().min(1).optional(),
+      forgetNote: z.string().min(1).optional(),
+
+      // a moment the model keeps before its reply, from that many of the newest messages
+      keepMoment: z
+        .strictObject({ title: z.string().min(1), messages: z.int().min(1).max(50).default(1) })
+        .optional(),
+
+      // the ID of a message, or of a tool call, that the model asks to forget before its reply
+      forget: forgottenSchema.optional(),
+
+      // what the model writes before its first tool call, in the same answer as the call
+      sayFirst: z.string().min(1).optional(),
+
+      // the sender that the model waits for in the connected Google account's mail, as an address or
+      // `@domain`
+      gmailWatch: z.strictObject({ from: z.string().min(1) }).optional(),
+
+      // the model searches that account's mail, and answers the newest mail it finds with this text
       gmailReply: z
         .strictObject({
           query: z.string().min(1),
           text: z.string().min(1),
 
-          // an HTML version of the reply, which its card shows in a frame
+          // the same words as HTML
           html: z.string().min(1).optional(),
         })
         .optional(),
 
-      // the model lists the connected Google account's events between `start` and `end` and then
-      // invites `guest` to a new event with that title and times, before its own reply
-      calendarInvite: z
-        .strictObject({
-          title: z.string().min(1),
-          start: z.string().min(1),
-          end: z.string().min(1),
-          guest: z.string().min(1),
-        })
-        .optional(),
-
-      // the model searches the connected Google account's files with `query` and then creates a
-      // text file with that name and text, before its own reply
+      // an event the model puts in that account's calendar, and a file it makes in its Drive
+      calendarCreate: createdEventSchema.optional(),
       driveCreate: z
         .strictObject({
-          query: z.string().min(1),
           name: z.string().min(1),
           text: z.string().min(1),
+          as: z.enum(['google_doc', 'text']).default('text'),
         })
         .optional(),
 
-      // a wake rule that the model sets on the connected Google account's mail with the Gmail
-      // tool before its reply, for mail from this address or `@domain`
-      gmailWatch: z.strictObject({ from: z.string().min(1) }).optional(),
+      // words that the model proposes to add to the end of one part of a prompt before its reply
+      promptAppend: promptAppendSchema.optional(),
 
-      // a picture the model draws with the image tool before its reply, the one edit it then makes
-      // to that picture, and a list of its pictures
-      draw: drawnPictureSchema.optional(),
-
-      // an ask the model makes with the computer.handover tool before its reply, for the user to
-      // take over the computer
-      handover: z.strictObject({ reason: z.string().min(1) }).optional(),
-
-      // 2 notes the model writes with the notebook tool before its reply, the second private, and
-      // a link from the second to the first
-      notebook: writtenNotesSchema.optional(),
-
-      // the short ID of a note the model retires with the notebook tool before its reply
-      retireNote: z.string().min(1).optional(),
-
-      // the short ID of a note the model forgets with the notebook tool before its reply
-      forgetNote: z.string().min(1).optional(),
+      // why the model rings you before its reply, and words that it passes to the last call
+      callRing: z.string().min(1).optional(),
+      callBrief: z.string().min(1).optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
-  showOnDevice: {
-    method: 'POST',
-    path: '/control/show-on-device',
-    input: z.strictObject({
-      fit: z.enum(['whole', 'fill']),
-      text: z.string().min(1),
-      device: z.string().min(1).optional(),
-    }),
-    output: z.strictObject({ replies: z.int().positive() }),
-  },
-  addKeptReplyKill: {
-    method: 'POST',
-    path: '/control/add-kept-reply-kill',
-    input: z.strictObject({
-      // the reply the model writes beside a clock read, which nixie keeps
-      text: z.string().min(1),
-
-      // the reply that closes the turn after nixie starts again
-      closing: z.string().min(1),
-    }),
-    output: z.strictObject({ replies: z.int().positive() }),
-  },
-  listenToAudio: {
-    method: 'POST',
-    path: '/control/listen-to-audio',
-    input: z.strictObject({
-      question: z.string().min(1),
-      from: z.string().min(1).optional(),
-      to: z.string().min(1).optional(),
-      text: z.string().min(1),
-    }),
-    output: z.strictObject({ replies: z.int().positive() }),
-  },
-  layoutOnDevice: {
-    method: 'POST',
-    path: '/control/layout-on-device',
-    input: z.strictObject({
-      step: z.enum([
-        'set',
-        'update',
-        'save',
-        'change',
-        'restore',
-        'preview',
-        'page',
-        'message',
-        'install',
-        'package',
-        'place',
-        'approve',
-      ]),
-      text: z.string().min(1),
-    }),
-    output: z.strictObject({ replies: z.int().positive() }),
-  },
-  signInToAccount: {
-    method: 'POST',
-    path: '/control/sign-in-to-account',
-    input: z.strictObject({ text: z.string().min(1) }),
-    output: z.strictObject({ account: z.string().min(1), replies: z.int().positive() }),
-  },
-  payWithCard: {
-    method: 'POST',
-    path: '/control/pay-with-card',
-    input: z.strictObject({ text: z.string().min(1) }),
-    output: z.strictObject({ card: z.string().min(1), replies: z.int().positive() }),
-  },
-  signUpForAccount: {
-    method: 'POST',
-    path: '/control/sign-up-for-account',
-    input: z.strictObject({ text: z.string().min(1) }),
-    output: z.strictObject({ replies: z.int().positive() }),
-  },
-  approveHeldMandate: {
-    method: 'POST',
-    path: '/control/approve-held-mandate',
-    input: z.strictObject({}),
-    output: z.strictObject({ approved: z.int().positive() }),
-  },
-  markSiteKnown: {
-    method: 'POST',
-    path: '/control/mark-site-known',
-    input: z.strictObject({ domain: z.string().min(1) }),
-    output: z.strictObject({ place: z.string().min(1) }),
-  },
-  connectGoogle: {
-    method: 'POST',
-    path: '/control/connect-google',
-    input: z.strictObject({}),
-    output: z.strictObject({ connection: z.string().min(1) }),
-  },
+  ...conversationControlRoutes,
   advanceClock: {
-    method: 'POST',
     path: '/control/advance-clock',
-    input: z.strictObject({ minutes: z.int().min(1).max(60) }),
+
+    // with `off`, nixie is off while the clock moves, and serves again when the answer comes
+    input: z.strictObject({ minutes: z.int().min(1).max(1440), off: z.boolean().optional() }),
     output: z.strictObject({ minutes: z.int().positive() }),
   },
-  useComputer: {
-    method: 'POST',
-    path: '/control/use-computer',
-    input: z.strictObject({
-      kind: z.enum([
-        'browser',
-        'browser-navigate',
-        'browser-two-tabs',
-        'fetch-and-open',
-        'shell',
-        'shell-processes',
-        'screen',
-      ]),
-      text: z.string().min(1),
-    }),
-    output: z.strictObject({ replies: z.int().positive() }),
+  advanceToTask: {
+    path: '/control/advance-to-task',
+    input: z.strictObject({ name: z.string().min(1) }),
+    output: z.strictObject({ dueAt: z.string().nullable() }),
   },
-  probeRoute: {
-    method: 'POST',
-    path: '/control/probe-route',
-    input: z.strictObject({ route: z.string().min(1) }),
+  updateSandboxHost: {
+    path: '/control/update-sandbox-host',
+    input: z.strictObject({ state: z.enum(['on', 'off']) }),
+    output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  toolServer: {
+    path: '/control/tool-server',
 
-    // the gateway's answer to one model request on the route, with the error it names, or null
+    // absent, the state stays as it is
+    input: z.strictObject({ state: toolServerStateSchema.optional() }),
+    output: z.strictObject({ url: z.string(), state: toolServerStateSchema }),
+  },
+  deliverText: {
+    path: '/control/deliver-text',
+    input: z.strictObject({ from: z.string().min(1), body: z.string().min(1) }),
+    output: z.strictObject({ from: z.string(), body: z.string() }),
+  },
+  textProvider: {
+    path: '/control/text-provider',
+    input: z.strictObject({}),
+
+    // what to connect the stand-in's number with, and each text that nixie sent there, oldest first
     output: z.strictObject({
-      status: z.int(),
-      error: z
-        .strictObject({
-          type: z.string(),
-          counter: z.string().optional(),
-          route: z.string().optional(),
-          provider: z.string().optional(),
-        })
-        .nullable(),
+      number: z.string(),
+      accountID: z.string(),
+      keyID: z.string(),
+      keySecret: z.string(),
+      sent: z.array(sentTextSchema),
     }),
   },
-  callStep: {
-    method: 'POST',
-    path: '/control/call-step',
-    input: z.strictObject({ step: callStepSchema }),
-
-    // the call's ID, or null for a call that the browser started, and each call that nixie made on the fake speech layer, oldest first
-    output: z.strictObject({ callID: z.string().nullable(), speech: z.array(speechCallSchema) }),
+  updateDisk: {
+    path: '/control/update-disk',
+    input: z.strictObject({ state: z.enum(['full', 'real']) }),
+    output: z.strictObject({ state: z.enum(['full', 'real']) }),
   },
-  deliverMail: {
-    method: 'POST',
-    path: '/control/deliver-mail',
+  shipBackup: {
+    path: '/control/ship-backup',
+
+    // absent, storage works; broken storage refuses the job
+    input: z.strictObject({ storage: z.enum(['works', 'broken']).optional() }),
+
+    // the number of each copy that reached storage, and of each that didn't
+    output: z.strictObject({ published: z.array(z.int()), failed: z.array(failedSetSchema) }),
+  },
+  backups: {
+    path: '/control/backups',
+    input: z.strictObject({}),
+    output: z.strictObject({ backups: z.array(storedBackupSchema) }),
+  },
+  restoreBackup: {
+    path: '/control/restore-backup',
+
+    // setStoreAside restores with the backup's own keys, as a backup newer than the store needs
+    input: z.strictObject({
+      snapshot: z.string().min(1),
+      setStoreAside: z.boolean().optional(),
+    }),
+    output: z.strictObject({ restored: z.string() }),
+  },
+  updatePlanSignIn: {
+    path: '/control/update-plan-sign-in',
+    input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
+    output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
+  },
+  ...recordingControlRoutes,
+  ...codingControlRoutes,
+  ...mailControlRoutes,
+  deliverGmail: {
+    path: '/control/deliver-gmail',
     input: z.strictObject({
       from: z.string().min(1),
       subject: z.string().min(1),
-      text: z.string(),
-
-      // an HTML body, which the mailbox reads in place of the text
-      html: z.string().min(1).exactOptional(),
+      text: z.string().min(1).default('The note says no more than its subject.'),
+      account: z.string().min(1).default(standInAccounts[0].address),
     }),
-    output: z.strictObject({ delivered: z.literal(true) }),
+    output: z.strictObject({ account: z.string() }),
   },
-  deliverText: {
-    method: 'POST',
-    path: '/control/deliver-text',
-    input: z.strictObject({ from: z.string().min(1), body: z.string().min(1) }),
-    output: z.strictObject({ delivered: z.literal(true) }),
-  },
-  deliverGmail: {
-    method: 'POST',
-    path: '/control/deliver-gmail',
-    input: z.strictObject({ from: z.string().min(1), subject: z.string().min(1) }),
-    output: z.strictObject({ delivered: z.literal(true) }),
-  },
-  setSessionState: {
-    method: 'POST',
-    path: '/control/set-session-state',
-
-    // the coding gateway's own states: working, blocked (the session waits on you) and done (the
-    // agent finished its turn, so the session is idle)
-    input: z.strictObject({ state: z.enum(['working', 'blocked', 'done']) }),
-
-    // how many sessions of the gateway took the state
-    output: z.strictObject({ sessions: z.int().nonnegative() }),
-  },
-  gmailRequests: {
-    method: 'GET',
-    path: '/control/gmail-requests',
+  gmailSent: {
+    path: '/control/gmail-sent',
     input: z.strictObject({}),
+    output: z.strictObject({ sent: z.array(sentMailSchema) }),
+  },
+  calendarWritten: {
+    path: '/control/calendar-written',
+    input: z.strictObject({}),
+    output: z.strictObject({ events: z.array(writtenEventSchema) }),
+  },
+  driveFiles: {
+    path: '/control/drive-files',
+    input: z.strictObject({}),
+    output: z.strictObject({ files: z.array(driveFileSchema) }),
+  },
+  speak: {
+    path: '/control/speak',
+    input: z.strictObject({
+      text: z.string().min(1),
 
-    // how many requests the fake Gmail has answered since nixie last started
-    output: z.strictObject({ requests: z.int().nonnegative() }),
+      // what the speech model answers, or its own short line when left out
+      reply: z.string().min(1).optional(),
+
+      // a tool that the speech model uses before it answers
+      tool: z.strictObject({ name: z.string().min(1), input: toolInputSchema }).optional(),
+    }),
+    output: z.strictObject({ text: z.string() }),
+  },
+  updateSpeechService: {
+    path: '/control/update-speech-service',
+    input: z.strictObject({ state: z.enum(['on', 'off']) }),
+    output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  updateModelService: {
+    path: '/control/update-model-service',
+    input: z.strictObject({ state: z.enum(['on', 'off']) }),
+    output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  speechSessions: {
+    path: '/control/speech-sessions',
+    input: z.strictObject({}),
+    output: z.strictObject({
+      sessions: z.array(speechSessionSchema),
+    }),
   },
   modelReceived: {
-    method: 'POST',
     path: '/control/model-received',
     input: z.strictObject({ text: z.string().min(1) }),
     output: z.strictObject({ requests: z.int().nonnegative() }),
   },
   tasks: {
-    method: 'GET',
     path: '/control/tasks',
     input: z.strictObject({}),
-    output: z.strictObject({
-      tasks: z.array(listedTaskSchema),
-    }),
+    output: z.strictObject({ tasks: z.array(listedTaskSchema) }),
   },
   actionProposals: {
-    method: 'GET',
     path: '/control/action-proposals',
     input: z.strictObject({}),
-    output: z.strictObject({
-      proposals: z.array(actionProposalSchema),
-    }),
+    output: z.strictObject({ proposals: z.array(actionProposalSchema) }),
   },
   modelInput: {
-    method: 'GET',
     path: '/control/model-input',
     input: z.strictObject({}),
 
     // the last message of the newest request, and the system prompt of that request
     output: z.strictObject({ text: z.string(), system: z.string() }),
   },
-  gmailSent: {
-    method: 'GET',
-    path: '/control/gmail-sent',
+  devices: {
+    path: '/control/devices',
     input: z.strictObject({}),
-
-    // each mail that the fake Gmail took through its send call, oldest first
-    output: z.strictObject({ sent: z.array(sentMailSchema) }),
-  },
-  calendarWrites: {
-    method: 'GET',
-    path: '/control/calendar-writes',
-    input: z.strictObject({}),
-
-    // each event write that the fake Calendar took, oldest first, with the event as it now stands
-    output: z.strictObject({ writes: z.array(calendarWriteSchema) }),
-  },
-  driveFiles: {
-    method: 'GET',
-    path: '/control/drive-files',
-    input: z.strictObject({}),
-
-    // each file that the fake Drive holds
-    output: z.strictObject({ files: z.array(driveFileSchema) }),
-  },
-  liveOpens: {
-    method: 'GET',
-    path: '/control/live-opens',
-    input: z.strictObject({}),
-
-    // each live.follow request that the browser sent through the front proxy since the start
-    output: z.strictObject({ opened: z.int().nonnegative() }),
+    output: z.strictObject({ devices: z.array(deviceSchema) }),
   },
 } as const;
 
 export interface ControlRoute<Input extends z.ZodType, Output extends z.ZodType> {
-  // a GET route reads, so a doctor check, which runs read-only, may call it; it takes no body
-  readonly method: 'GET' | 'POST';
   readonly path: string;
   readonly input: Input;
   readonly output: Output;

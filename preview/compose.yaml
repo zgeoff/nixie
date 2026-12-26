@@ -1,73 +1,101 @@
-# A throwaway nixie for one pull request: a test build on the test sandbox, the web client, and one
-# origin in front of both. Every start of a new project makes a fresh database and a fresh
-# deployment key. Run it from this folder:
+# A throwaway nixie for one pull request: a test build that serves the web client too, and one origin
+# in front of it. Every start of a new project makes a fresh store and a fresh root key. Whoever can
+# open the address is signed in and can empty the store, so keep it on a private network, and serve
+# it over https anywhere but on localhost, because a browser drops the session cookie elsewhere. The
+# preview says which commit it runs when PREVIEW_COMMIT is set. Run it from this folder:
 #   docker compose up --build --wait
 name: nixie-preview
 
-# what a preview service reads: the port it opens, and the path that answers once the preview is up
 x-preview:
   port: 8080
   health: /health/ready
 
 services:
+  # holds the network that nixie and the model gateway join. The other way round, a restart of nixie
+  # would take the network from under the proxy, which then refuses every connection
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    # every interface by default, so the preview host's proxy reaches it; a PC run sets 127.0.0.1
+    ports:
+      - ${NIXIE_PREVIEW_BIND:-0.0.0.0}:${NIXIE_PREVIEW_PORT:-8080}:8080
+    healthcheck:
+      # with no request, because one to the preview's origin would fail until nixie is up
+      test: ['CMD-SHELL', 'nc -z 127.0.0.1 8080']
+      interval: 5s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
   nixie:
     build:
       context: ..
       dockerfile: preview/Dockerfile
     image: nixie-preview:local
+    # nixie listens on loopback only, so the proxy reaches it from inside the same network
+    network_mode: service:proxy
+    environment:
+      NIXIE_PORT: '8081'
+      # the address a browser opens, which a passkey belongs to. The host sets it when its proxy serves
+      # the preview at another
+      NIXIE_ORIGIN: ${PREVIEW_URL:-http://localhost:${NIXIE_PREVIEW_PORT:-8080}}
+      # the commit the host says it built, which the preview says over http; empty, it names none
+      PREVIEW_COMMIT: ${PREVIEW_COMMIT:-}
+      # an invented name, so the preview shows how nixie addresses the person it works for
+      NIXIE_OWNER_NAME: Juniper Vale
+      NIXIE_MODEL_API: anthropic-messages
+      NIXIE_MODEL: claude-haiku-5-5
+      NIXIE_MODEL_EFFORT: low
+      # the model's context window in tokens, from the provider's model list
+      NIXIE_MODEL_CONTEXT_WINDOW: '1000000'
+      NIXIE_MODEL_SEES_PICTURES: 'yes'
+      # the model gateway's route, which goes in front of every model API path. The program that runs
+      # nixie stands between the two, so `bun verify` can read each call
+      NIXIE_MODEL_BASE_URL: http://127.0.0.1:8082/preview
+      # a placeholder that the host's credential broker replaces in the authorization header on the
+      # way out; claude_plan sends it in that header
+      NIXIE_MODEL_CREDENTIAL: claude_plan
+      NIXIE_MODEL_KEY_PATH: /data/placeholder
+      # nixie refuses a model without these three, and the test build uses none of them, because it
+      # runs the model's guest as a process
+      NIXIE_IMPD_URL: http://127.0.0.1:9
+      NIXIE_IMPD_TOKEN_PATH: /data/placeholder
+      NIXIE_MODEL_IMAGE: preview@sha256:0000000000000000000000000000000000000000000000000000000000000000
     volumes:
       - data:/data
-      - secrets:/var/lib/nixie-preview
-    # nixie sends its model calls to the gateway
-    depends_on:
-      - gateway
     healthcheck:
-      # one fetch, because a command that starts nixie takes longer than the timeout in a small
-      # container; the exit code is 0 only for a server that reports ready
+      # nixie answers 503 until it is ready, and the program that runs it refuses the connection until
+      # it can sign a browser in
       test:
         - CMD
         - bun
         - -e
         - |
-          const { healthReportSchema } = await import('/app/modules/ops/src/health/health-report-schema.ts');
-          const response = await fetch('http://127.0.0.1:8080/health/ready', { signal: AbortSignal.timeout(3000) });
-          const report = healthReportSchema.parse(await response.json());
-          process.exit(report.status === 'ready' ? 0 : 1);
+          const response = await fetch('http://127.0.0.1:8081/health/ready', { signal: AbortSignal.timeout(3000) });
+          await fetch('http://127.0.0.1:8083/', { signal: AbortSignal.timeout(3000) });
+          process.exit(response.ok ? 0 : 1);
       interval: 5s
       timeout: 5s
       start_period: 60s
       retries: 24
-    # a reset exits the server 0 and leaves its next start to the container runtime, as Kubernetes
-    # does in production; a docker compose stop still keeps it down
     restart: unless-stopped
-    # longer than the claim pools' grace, so a stop lets the steps in flight commit
+    # longer than nixie's own grace, so a stop lets the steps in flight commit
     stop_grace_period: 45s
 
-  # prints a code that signs one device in, once nixie is ready; run it again for another code
-  enrol:
-    image: nixie-preview:local
-    command: ['enrol-code']
-    volumes:
-      - data:/data
-      - secrets:/var/lib/nixie-preview
-    depends_on:
-      nixie:
-        condition: service_healthy
-    restart: 'no'
-
-  # counts what the preview spends on the model, and refuses each call past the limit in
-  # model-gateway.yaml. The count is a file on its volume, so a restart keeps it
+  # counts what the preview spends on the model, and refuses each call past $2. The count is a file
+  # on its volume, so a restart keeps it
   gateway:
-    image: nixie-preview:local
-    entrypoint: ['/app/preview/run-model-gateway.sh']
+    build: ./model-gateway
+    # nixie reaches it on the loopback that it shares with the proxy
+    network_mode: service:proxy
     # On a host with a credential broker, the model calls go through the broker's proxy, which adds
-    # the credential on the way out. The proxy and its CA bundle come from the host's environment, so
-    # every compose command here builds the same container. A host without them leaves each variable
-    # empty, and Bun ignores an empty one
+    # the credential on the way out. The proxy, the hosts that skip it and the CA bundle come from
+    # the host's environment, so every compose command here builds the same container. A host without
+    # them leaves each variable empty. Bun reads NODE_EXTRA_CA_CERTS
     environment:
       HTTPS_PROXY: ${HTTPS_PROXY:-}
-      NO_PROXY: localhost,127.0.0.1,::1
-      NODE_USE_ENV_PROXY: '1'
+      NO_PROXY: ${NO_PROXY:-}
       SSL_CERT_FILE: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
       NODE_EXTRA_CA_CERTS: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
     volumes:
@@ -83,32 +111,6 @@ services:
     # past the gateway's own 30 s drain, so a stop counts the replies still under way
     stop_grace_period: 45s
 
-  web:
-    build:
-      context: ..
-      dockerfile: apps/web/Dockerfile
-    image: nixie-web-preview:local
-    environment:
-      NIXIE_API_URL: http://nixie:8080
-    depends_on:
-      nixie:
-        condition: service_healthy
-
-  proxy:
-    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-    # every interface by default, so the preview host's proxy reaches it; a PC run sets 127.0.0.1
-    ports:
-      - ${NIXIE_PREVIEW_BIND:-0.0.0.0}:${NIXIE_PREVIEW_PORT:-8080}:8080
-    # the origin opens once a sign-in code is printed, and up --wait waits for enrol to finish
-    depends_on:
-      enrol:
-        condition: service_completed_successfully
-      web:
-        condition: service_healthy
-
 volumes:
   data:
-  secrets:
   spend:

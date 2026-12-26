@@ -1,48 +1,77 @@
-import type { ScriptedModelRequest } from '@heynixie/testing';
-import invariant from 'tiny-invariant';
 import type { z } from 'zod';
-import type { controlRoutes } from './control-routes';
+import type { WaitClock } from '../types.ts';
+import type { controlRoutes } from './control-routes.ts';
+import type { ScriptedReply } from './types.ts';
 
-type ScriptedBody = NonNullable<ScriptedModelRequest['body']>;
+type ReminderScripts = Pick<
+  z.output<typeof controlRoutes.addReply.input>,
+  'reminder' | 'editReminder' | 'skipReminder' | 'snoozeReminder'
+>;
 
-// A reminder far in the future, and a note that holds the short ID of the memory that the
-// reminder's result named as related. The note's input reads the ID from the result in the request,
-// so a result with no related memory fails the request instead.
+type TimeScript = Pick<NonNullable<ReminderScripts['editReminder']>, 'inMinutes' | 'schedule'>;
+
+// The calls of the reminder tools, in the order a set, an edit, a skip and a snooze make sense. A
+// time counts from the call, because the clock can move while the reply waits in the queue.
 export function buildReminderReplies(
-  reminder: NonNullable<z.output<typeof controlRoutes.addReply.input>['reminder']>,
-) {
+  reply: ReminderScripts,
+  clock: Pick<WaitClock, 'nowMs'>,
+): ScriptedReply[] {
+  const buildTime = (inMinutes: number) =>
+    new Date(clock.nowMs() + inMinutes * 60_000).toISOString();
+
+  const buildWhen = (time: TimeScript) => {
+    if (time.inMinutes !== undefined) {
+      return { when: { at: buildTime(time.inMinutes) } };
+    }
+
+    return time.schedule === undefined ? {} : { when: { schedule: time.schedule } };
+  };
+
+  const reminder = reply.reminder;
+  const editReminder = reply.editReminder;
+  const skipReminder = reply.skipReminder;
+  const snoozeReminder = reply.snoozeReminder;
+
   return [
-    {
-      toolUse: {
-        name: 'mcp__nixie__reminder_set',
-        input: {
-          name: reminder.name,
-          note: reminder.note,
-          trigger: { at: '2099-01-01T09:00:00' },
-        },
-      },
-    },
-    {
-      toolUse: {
-        name: 'mcp__nixie__notebook_write',
-        input: (body: ScriptedBody) => ({
-          title: 'Related memory',
-          body: readRelatedShortID(body),
-          tags: ['verify'],
-        }),
-      },
-    },
+    ...(reminder === undefined
+      ? []
+      : [
+          {
+            toolUse: {
+              name: 'reminders_set',
+              input: () => ({ name: reminder.name, note: reminder.note, ...buildWhen(reminder) }),
+            },
+          },
+        ]),
+    ...(editReminder === undefined
+      ? []
+      : [
+          {
+            toolUse: {
+              name: 'reminders_edit',
+              input: () => {
+                const { inMinutes: _inMinutes, schedule: _schedule, ...words } = editReminder;
+
+                return { ...words, ...buildWhen(editReminder) };
+              },
+            },
+          },
+        ]),
+    ...(skipReminder === undefined
+      ? []
+      : [{ toolUse: { name: 'reminders_skip', input: { reminderID: skipReminder } } }]),
+    ...(snoozeReminder === undefined
+      ? []
+      : [
+          {
+            toolUse: {
+              name: 'reminders_snooze',
+              input: () => ({
+                reminderID: snoozeReminder.reminderID,
+                until: buildTime(snoozeReminder.inMinutes),
+              }),
+            },
+          },
+        ]),
   ];
-}
-
-function readRelatedShortID(body: ScriptedBody): string {
-  const seen = JSON.stringify(body.messages);
-
-  const shortID = /related\\*":\[\{\\*"shortID\\*":\\*"(?<id>[a-z0-9]+)/u.exec(seen)?.groups?.[
-    'id'
-  ];
-
-  invariant(shortID !== undefined, 'the result of the reminder names no related memory');
-
-  return shortID;
 }

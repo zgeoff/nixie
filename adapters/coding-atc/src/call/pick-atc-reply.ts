@@ -1,20 +1,12 @@
-import type { AdapterReply } from '@heynixie/coding';
+import type { Failure } from '../types.ts';
+import type { ThrownCall } from './pick-atc-failure.ts';
 
-// What the adapter knows about the call that atc answered with a code.
-export interface FailedCall {
-  // atc's error code
+// A call that atc answered with an error code of its own.
+interface FailedCall extends ThrownCall {
   readonly code: string;
-
-  // the call sent an idempotency key
-  readonly isKeyed: boolean;
-
-  // the fleet procedure, such as `session.spawn`
-  readonly procedure: string;
 }
 
-type Failure = Exclude<AdapterReply<never>, { readonly status: 'ok' }>;
-
-const retryableCodes = new Set([
+const RETRYABLE_CODES: ReadonlySet<string> = new Set([
   'target_unavailable',
   'host_unavailable',
   'timeout',
@@ -23,25 +15,55 @@ const retryableCodes = new Set([
   'protocol_mismatch',
 ]);
 
-// One row of the table that maps atc's answers onto queue outcomes, in the design's order.
+// The calls that change a session and take no key.
+const UNKEYED_ACTS: ReadonlySet<string> = new Set(['session.submit', 'session.kill']);
+
+// atc types a line in steps, and looks before each one. So an answer with one of these can follow a
+// part of the line.
+const MID_ACT_CODES: ReadonlySet<string> = new Set([
+  'permission_pending',
+  'session_dead',
+  'timeout',
+  'too_slow',
+  'internal',
+]);
+
+// Whether atc did nothing, or may have done what the call asked.
 export function pickATCReply(call: FailedCall): Failure {
-  if (call.code === 'outcome_unknown' || call.code === 'connection_lost') {
-    return { status: 'unknown', reason: call.code };
+  const code = call.code;
+
+  if (code === 'outcome_unknown' || code === 'connection_lost') {
+    return { kind: 'unknown', reason: code };
   }
 
-  if (call.code === 'daemon_unavailable') {
+  if (isUnkeyedAct(call.procedure) && MID_ACT_CODES.has(code)) {
+    return { kind: 'unknown', reason: code };
+  }
+
+  // The gateway gives it too for an answer that it can't read, after the daemon did what was asked.
+  if (code === 'internal' && call.isKeyed) {
+    return { kind: 'unknown', reason: code };
+  }
+
+  if (code === 'daemon_unavailable') {
     return call.isKeyed
-      ? { status: 'unknown', reason: call.code }
-      : { status: 'refused', canClear: true, reason: call.code };
+      ? { kind: 'unknown', reason: code }
+      : { kind: 'refused', canClear: true, reason: code };
   }
 
-  if (call.code === 'no_such_session' && call.procedure === 'session.spawn') {
-    return { status: 'unknown', reason: call.code };
+  // A spawn that finds no session lost the one that it made.
+  if (code === 'no_such_session') {
+    return call.procedure === 'session.spawn'
+      ? { kind: 'unknown', reason: code }
+      : { kind: 'missing' };
   }
 
   const canClear =
-    retryableCodes.has(call.code) ||
-    (call.code === 'host_leased' && call.procedure === 'session.kill');
+    RETRYABLE_CODES.has(code) || (code === 'host_leased' && call.procedure === 'session.kill');
 
-  return { status: 'refused', canClear, reason: call.code };
+  return { kind: 'refused', canClear, reason: code };
+}
+
+export function isUnkeyedAct(procedure: string): boolean {
+  return UNKEYED_ACTS.has(procedure);
 }

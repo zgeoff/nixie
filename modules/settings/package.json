@@ -1,0 +1,22 @@
+{
+  "name": "@heynixie/settings",
+  "version": "0.0.0",
+  "private": true,
+  "description": "a feature's own settings: a schema, defaults, changes checked against the version read, and an audit line per change",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/storage": "workspace:*"
+  }
+}

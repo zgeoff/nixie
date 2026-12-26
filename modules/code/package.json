@@ -1,0 +1,26 @@
+{
+  "name": "@heynixie/code",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the code the model runs in a sandbox",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/sandbox": "workspace:*",
+    "@zgeoff/testing": "catalog:"
+  }
+}

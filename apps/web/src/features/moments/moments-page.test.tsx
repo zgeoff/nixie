@@ -1,0 +1,261 @@
+import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { MomentsPage } from './moments-page.tsx';
+import { buildMockMomentRead } from './test-utils/build-mock-moment-read.ts';
+import { buildMockMomentSummary } from './test-utils/build-mock-moment-summary.ts';
+import type { MomentsSearch } from './types.ts';
+
+function setupTest() {
+  const stub = buildStubNixie({
+    'moments.find': { moments: [], next: null, isMeaningReady: true },
+  });
+
+  const lock = buildStubLock();
+  const onSearch = mock<(search: MomentsSearch) => void>();
+
+  return {
+    stub,
+    lock,
+    onSearch,
+    user: userEvent.setup(),
+    open: (search: MomentsSearch = {}) =>
+      renderWithRouter(<MomentsPage onSearch={onSearch} search={search} />, {
+        nixie: stub.nixie,
+        lock: lock.lock,
+      }),
+  };
+}
+
+test('it lists the moments newest first, each linked to its page', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [
+      buildMockMomentSummary({ momentID: 'moment-1', title: 'The ladder on the stairs' }),
+      buildMockMomentSummary({
+        momentID: 'moment-2',
+        title: 'The night the boiler gave out',
+        keptAtMs: Date.UTC(2026, 9, 5, 21),
+      }),
+    ],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  const rendered = ctx.open();
+
+  const list = await rendered.findByRole('list', { name: 'Moments' });
+
+  await within(list).findAllByRole('listitem');
+
+  expect(
+    within(list)
+      .getAllByRole('link')
+      .map((link) => [link.textContent, link.getAttribute('href')]),
+  ).toStrictEqual([
+    ['The night the boiler gave out', '/moments/moment-2'],
+    ['The ladder on the stairs', '/moments/moment-1'],
+  ]);
+});
+
+test('it says how to get a moment when there is none yet', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const line = await rendered.findByText(/^No moments yet/u);
+
+  expect(line).toHaveTextContent('No moments yet. Ask nixie to keep a part of your conversation.');
+});
+
+test('it says who kept a moment, when it changed, its reflections and that it is retired', async () => {
+  const ctx = setupTest();
+  const editedAtMs = Date.UTC(2026, 9, 4, 9);
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [
+      buildMockMomentSummary({
+        taskName: 'Garden plan',
+        editedAtMs,
+        reflectionCount: 2,
+        state: 'retired',
+      }),
+    ],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  const rendered = ctx.open({ retired: true });
+
+  const row = await rendered.findByRole('listitem', { name: 'How the garden gets watered' });
+
+  const times = [...row.querySelectorAll('time')].map((time) => time.dateTime);
+
+  expect(row).toHaveTextContent(
+    /Kept by the task “Garden plan”.* · edited .* · 2 reflections · retired$/u,
+  );
+
+  expect(times).toStrictEqual(['2026-10-01T09:00:00.000Z', new Date(editedAtMs).toISOString()]);
+});
+
+test('it shows older moments when you ask for them', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary({ title: 'The ladder on the stairs' })],
+    next: '40',
+    isMeaningReady: true,
+  });
+
+  const rendered = ctx.open();
+
+  const older = await rendered.findByRole('button', { name: 'Show older moments' });
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary({ momentID: 'moment-2', title: 'The first frost' })],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  await ctx.user.click(older);
+  await rendered.findByRole('listitem', { name: 'The first frost' });
+
+  expect(rendered.getAllByRole('listitem')).toHaveLength(2);
+  expect(rendered.queryByRole('button', { name: 'Show older moments' })).toBeNull();
+  expect(ctx.stub.calls.at(-1)?.input).toStrictEqual({ limit: 50, after: '40' });
+});
+
+test('it searches for the words you type', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const words = await rendered.findByRole('textbox', { name: 'Words' });
+
+  await ctx.user.type(words, ' landing ');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Search' }));
+
+  expect(ctx.onSearch).toHaveBeenCalledExactlyOnceWith({ query: 'landing' });
+});
+
+test('it shows retired moments only once you ask, and keeps your words', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open({ query: 'landing' });
+
+  const box = await rendered.findByRole('checkbox', { name: 'Show retired moments' });
+
+  await ctx.user.click(box);
+
+  expect(ctx.stub.calls[0]?.input).toStrictEqual({ query: 'landing', limit: 50 });
+  expect(ctx.onSearch).toHaveBeenCalledExactlyOnceWith({ query: 'landing', retired: true });
+});
+
+test('it says when no moment matches, and when the search went by words alone', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', { moments: [], next: null, isMeaningReady: false });
+
+  const rendered = ctx.open({ query: 'kettle' });
+
+  await rendered.findByText('No moment matches the search.');
+
+  expect(rendered.getByText(/^This search went by words alone/u)).toBeInTheDocument();
+});
+
+test('it loads the moments again after a read that failed', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('moments.find', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'no room',
+  });
+
+  const rendered = ctx.open();
+
+  const again = await rendered.findByRole('button', { name: 'Load them again' });
+
+  ctx.stub.updateValue('moments.find', { moments: [], next: null, isMeaningReady: true });
+
+  await ctx.user.click(again);
+
+  await expect(rendered.findByText(/^No moments yet/u)).resolves.toBeInTheDocument();
+});
+
+test('it saves every moment as one file', async () => {
+  const ctx = setupTest();
+  const files: Blob[] = [];
+
+  const createURL = spyOn(URL, 'createObjectURL').mockImplementation((file) => {
+    if (file instanceof Blob) {
+      files.push(file);
+    }
+
+    return 'blob:moments';
+  });
+
+  onTestFinished(() => {
+    createURL.mockRestore();
+  });
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary()],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ entries: [] }));
+
+  const rendered = ctx.open();
+
+  const save = await rendered.findByRole('button', { name: 'Export' });
+
+  await ctx.user.click(save);
+  await rendered.findByText('Saved 1 moment as nixie-moments.json.');
+
+  const text = await files[0]?.text();
+
+  const saved: unknown = JSON.parse(text ?? 'null');
+
+  expect(saved).toMatchObject({
+    moments: [{ momentID: 'moment-1', title: 'How the garden gets watered' }],
+  });
+});
+
+test('it saves nothing when the browser locks before the export ends', async () => {
+  const ctx = setupTest();
+  const createURL = spyOn(URL, 'createObjectURL');
+
+  onTestFinished(() => {
+    createURL.mockRestore();
+  });
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [buildMockMomentSummary()],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead());
+
+  const rendered = ctx.open();
+
+  const save = await rendered.findByRole('button', { name: 'Export' });
+
+  const gate = ctx.stub.hold('moments.read');
+
+  await ctx.user.click(save);
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toContain('moments.read');
+  });
+
+  ctx.lock.update({ kind: 'covered' });
+  gate.resolve();
+
+  await rendered.findByText(/^The export did not finish, so nothing was saved\./u);
+
+  expect(createURL).not.toHaveBeenCalled();
+});

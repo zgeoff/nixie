@@ -1,1 +1,1 @@
-export { buildGrokSpeech } from './build-grok-speech';
+export { createGrokVoice } from './create-grok-voice.ts';

@@ -1,0 +1,27 @@
+{
+  "name": "@heynixie/v1-notebook",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's notebook",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/memory": "workspace:*",
+    "@heynixie/moments": "workspace:*",
+    "@heynixie/notebook": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/search": "workspace:*"
+  }
+}

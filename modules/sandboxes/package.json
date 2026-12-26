@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/sandboxes",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the sandboxes service: sandboxes that features open, persistent or disposable, and the clean-up of what nobody holds",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
+    "kysely": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

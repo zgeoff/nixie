@@ -3,73 +3,49 @@
 Push your commits and open the pull request first. The preview builds only the pull request's head
 commit.
 
-The preview service makes one preview for each open pull request. `bun verify attach` finds it
-through the service's API and opens it, which starts a build of the head commit or wakes the
-preview. You share its data with whoever else uses this pull request's preview.
-
-## Set it up
-
-Set `STICKYBEAK_URL` and `STICKYBEAK_TOKEN` for every `bun verify` command. A sandboxed session that
-is set up for previews already holds both, so check first with
-`test -n "$STICKYBEAK_URL" && test -n "$STICKYBEAK_TOKEN"`.
-
-Otherwise ask your caller for the address, and for the command that reads the token from their
-password manager. Export both in the same shell call as your `bun verify` commands, with that
-command inside the token's assignment, so the token is never printed, written to a file or pasted
-into the chat:
-
-```bash
-export STICKYBEAK_URL=<address>
-export STICKYBEAK_TOKEN="$(<command>)"
-bun verify use --target preview
-```
-
-Without both variables, report the preview check as blocked.
-
-| Variable           | Holds                              | Example                         |
-| ------------------ | ---------------------------------- | ------------------------------- |
-| `STICKYBEAK_URL`   | the preview service's address      | `https://previews.example.test` |
-| `STICKYBEAK_TOKEN` | your token for the preview service | `<token>`                       |
+The preview service comments a link on each pull request, and that link is all you need. Your first
+`bun verify attach` opens it, which starts a build of the head commit. The preview signs in every
+browser that opens it. You share its data with whoever else opens this pull request's preview.
 
 ## Attach
 
 1. Run `bun verify use --target preview`.
 2. Run `bun verify attach`. Expect: `ok: true`.
 3. When `attach` fails with `error.code` `environment`, read its message.
-   - While the pull request has no preview yet, or the preview is not ready, run `attach` again each
-     minute. After 15 minutes from the first `attach`, tell your caller the preview never built.
-   - When the message says that the deploy failed, or that the try before failed, read the reason.
-     Push a fix when your commit caused it. Otherwise run `attach` again, because opening the
-     preview retries the deploy.
-   - When the preview did not wake, or the machine host has no room to wake it, run `attach` again
-     each minute, for up to 15 minutes, then tell your caller.
-   - When a variable is missing, the service refuses your token or the service did not answer, check
-     [Set it up](#set-it-up), then tell your caller.
+   - While the preview is building, or the pull request has no preview link yet, run `attach` again
+     each minute. After 15 minutes from the first `attach`, tell your caller the preview never
+     built.
+   - When the preview did not start, open the preview link and read the reason on its page.
+     - When the host had no room to wake the preview, run `attach` again each minute, for up to 15
+       minutes, then tell your caller.
+     - When the deploy failed, push a fix, or press the page's retry button, because opening the
+       link again does not retry the build.
    - When the preview has ended, tell your caller.
 4. Run `bun verify doctor`. Expect: `data.passed: true`.
 5. When `doctor` says the preview serves another commit than `HEAD`, push `HEAD` if you have not,
-   and run `bun verify attach --restart`, which opens the preview again and so deploys `HEAD`.
-   Repeat it each minute until it passes, for up to 15 minutes, then run `doctor` again. A plain
-   `attach` keeps the live run.
+   and run `bun verify attach --restart`, which opens the link again and so builds `HEAD`. Repeat it
+   each minute until it passes, for up to 15 minutes as in step 3, then run `doctor` again. Without
+   `--restart`, `attach` never opens the link again while you are attached.
 
-## The model's spend
+## Check a feature there
 
-You can spend $2 on the real model in each preview, counted for the day and for the month in UTC.
-Deploying a pushed commit empties the preview's data and starts a new $2.
+The commands of the maps work on a preview as they do on `local`, with these differences.
 
-Once the $2 is spent, a turn fails with no reply, and you see in the conversation that the model
-provider's quota is reached. You meet the same limit when you press "Retry", and `action reset-data`
-keeps the spend. To go on, push a commit and run `bun verify attach --restart`.
-
-## Empty the data
-
-Run `bun verify action reset-data` after `doctor` passes, when a feature file says to start with no
-messages. It keeps the browser's sign-in. Run it only when nobody else is using the preview, because
-it deletes everything they made there.
-
-## Publish the report
-
-Expect `bun verify publish` to post your verdicts and the list of commands, and to count files in
-`data.local`. It keeps the evidence on your machine, because the evidence holds the preview's
-private address and the pull request is public. Leave that address out of the text you give `done`,
-because `publish` posts that text.
+- To follow a map that queues replies, run `action reset-data --model scripted`, then `sign-in`. The
+  preview starts with the real model, and refuses `action script-reply` until then.
+- Run `action reset-data` only when nobody else is using the preview, because it deletes everything
+  they made there. Run it again with no `--model` when you finish, so the next person finds the real
+  model.
+- Each preview has $2 to spend on the real model. When you push a commit, the next person to open
+  the link replaces the preview's data and starts a new $2. Once the $2 is spent, a turn on the real
+  model fails, and nixie says the model provider refused the request for the account. To go on, run
+  `action reset-data --model scripted`, or push a commit and open the link.
+- On the real model, wait for a turn to end with
+  `browser snapshot --wait-ms 60000 --until-no-text 'button "Interrupt"'`. When no reply stands
+  under your message yet, run the command again. Judge the reply by reading it.
+- Use `local` to check an edit you have not pushed, the enrol form, how nixie recovers from a kill,
+  and a program that the model runs.
+- Expect `bun verify publish` to post your verdicts and the list of commands, and to count files in
+  `data.local`. It keeps the evidence on your machine, because the evidence holds the preview's
+  private address and the pull request is public.
+- Leave the preview's address out of the text you give `done`, because `publish` posts that text.

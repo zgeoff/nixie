@@ -1,0 +1,25 @@
+{
+  "name": "@heynixie/rules",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the user's rules as versioned items, and the policy built from them, with CEL conditions",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "@marcbachmann/cel-js": "catalog:",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/storage": "workspace:*",
+    "@zgeoff/rig": "catalog:",
+    "@zgeoff/testing": "catalog:"
+  }
+}

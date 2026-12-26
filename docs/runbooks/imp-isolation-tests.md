@@ -1,352 +1,94 @@
 # Run the imp isolation tests
 
-Run these tests when you change sandbox isolation or need to check it on a real impd. Pick the suite
-for the behavior you changed. Check the pass, fail and skip counts. For the fetch suite, also check
-which addresses the tests could not verify. For how nixie restricts access, see
-[Sandbox access](../architecture/connectors/sandboxes.md#sandbox-access).
+Run the `*.imp.test.ts` suites when you change the imp runtime in `adapters/sandbox-imp/`, or the
+sandboxes service it runs. The suites create real imps on an impd, and check what a guest can reach,
+what survives a sleep, and how each sandbox kind lives.
 
-## Prepare the test host
+To run every suite on a branch, push the branch and start the `test-imp` job of
+[`main.yml`](../../.github/workflows/main.yml). The job installs an impd on its own runner, so you
+need none of the setup below:
 
-1. Use an impd on a host with `/dev/kvm`. Get a host-wide `manage` token for that impd so the tests
-   can create and remove imps, secrets and grants.
+```bash
+gh workflow run main.yml --ref <branch> -f tests=test-imp
+```
 
-2. From the repo root, set `NIXIE_IMP_TEST_URL` to the impd's HTTP or HTTPS URL and
-   `NIXIE_IMP_TEST_TOKEN` to its token. Export both in the shell that runs the tests. Point the CLI
-   at the same host before you build images or remove resources.
+Expect: the `test-imp` job passes, and its log lists every suite in the table below, with no failed
+or skipped test. CI also runs the job every day on the default branch.
 
-   ```bash
-   unset IMP_HOST
-   export IMP_URL="$NIXIE_IMP_TEST_URL" IMP_TOKEN="$NIXIE_IMP_TEST_TOKEN"
-   impz info
-   ```
+To run one suite from your machine, such as while you debug a failure, use an impd of your own as
+the sections below say.
 
-   Expect impd's version and resource counts. Use the same CLI environment in any other shell you
-   open for relay setup or cleanup.
+| Suite                                                                                                            | What it checks                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [`build-imp-port.imp.test.ts`](../../adapters/sandbox-imp/src/port/build-imp-port.imp.test.ts)                   | impd itself: sleep and wake keep files, no network, and a reverse forward over a sleep   |
+| [`start-imp-runtime.imp.test.ts`](../../adapters/sandbox-imp/src/runtime/start-imp-runtime.imp.test.ts)          | the runtime: answers, isolation, files across a sleep, and each sandbox kind's lifecycle |
+| [`start-sandboxes-host.imp.test.ts`](../../apps/nixie/src/sandboxes/test-utils/start-sandboxes-host.imp.test.ts) | a nixie killed at each of six points of an image change leaves one imp, with its files   |
 
-   Check that impd's major version, which `impz info` prints, matches the major version of
-   `@impz/client` in the root `package.json` catalog, because the client refuses an impd of any
-   other major version. On a mismatch, use an impd of the client's major version. A test against the
-   wrong one fails with `impd <version> does not speak imp client <version>`. A suite that boots a
-   test build of nixie puts `nixie retried its start step <step>:` before that text.
+## Set up the impd
 
-3. Before the tests, save the output of `impz list`, `impz secrets list` and `impz images list`. If
-   other work is creating resources on the host, use a dedicated test impd so you can identify any
-   resources left after testing. Give each image you build a name unique to this test session.
+You need an impd that enforces egress policies, and a token that may create, sleep, wake and destroy
+imps.
 
-   Expect an inventory you can compare with the one after testing.
-
-Pass the path to your suite to `bun run test:imp`. The tests connect to impd and bypass the web
-mocks.
-
-## Check the imp adapter
-
-1. Export `NIXIE_IMP_TEST_IMAGE` with the name of an image on impd with `sh`, `curl` and GNU `tail`.
-   If you need to build an image, export the name you want to give it.
+1. Pick an image that holds `sh` and `curl`, and whose filesystem fits in 4 GiB.
+2. Add the image under two names so a test can change a sandbox's image.
 
    ```bash
-   probe_context=$(mktemp -d)
-   printf '%s\n' 'FROM ubuntu:24.04' \
-     'RUN apt-get update && apt-get install -y curl' > "$probe_context/Dockerfile"
-   impz images build "$probe_context" --name "$NIXIE_IMP_TEST_IMAGE"
+   impz images add <image_ref> --name <image_name>
+   impz images add <image_ref> --name <next_image_name>
    ```
 
-   Expect the image to appear in `impz images list`. Remove the temporary build context when the
-   build finishes.
+   Run `impz images list` and check for both names.
 
-2. To include the gateway route checks, export `NIXIE_IMP_TEST_UPSTREAM_HOST` as a host name or IPv4
-   address that impd can reach on the test machine. For a free port, leave
-   `NIXIE_IMP_TEST_UPSTREAM_PORT` unset or set it to `0`. If impd cannot reach the test machine, use
-   the [relay setup](#start-a-relay) with local port `18081`. Get the relay's IP from `impz list`.
-   Export `NIXIE_IMP_TEST_UPSTREAM_HOST` with that IP and `NIXIE_IMP_TEST_UPSTREAM_PORT` with
-   `18081`.
+## Set the variables
 
-   Expect the relay's forwarder and proxy to stay running if you use a relay.
+The lane refuses to start while any of these is unset;
+[its prepare script](../../scripts/test-utils/prepare-imp-lane.ts) checks them.
 
-3. Run the adapter suite.
+| Variable                        | Holds                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `NIXIE_IMP_TEST_URL`            | the impd's URL                                                           |
+| `NIXIE_IMP_TEST_TOKEN`          | the impd token, read from 1Password into the command that runs the tests |
+| `NIXIE_IMP_TEST_IMAGE`          | the first image name                                                     |
+| `NIXIE_IMP_TEST_NEXT_IMAGE`     | the second image name                                                    |
+| `NIXIE_IMP_TEST_HOST_ADDRESSES` | this machine's addresses that an imp could route to, separated by commas |
 
-   ```bash
-   bun run test:imp adapters/sandbox-imp/src/sandbox/build-imp-port.imp.test.ts
-   ```
+A public sandbox must reach none of the host addresses, and none of the impd's own addresses, so
+list every address of this machine that the impd's network can see.
 
-   Expect `0 fail` and zero skips with the upstream host set. To skip the two route checks, unset
-   `NIXIE_IMP_TEST_UPSTREAM_HOST`. The basic checks then need broker access to the model host.
+## Run a suite
 
-## Check the fetch sandbox
+Run one suite at a time, from the repo root. Replace `<item>` and `<field>` with the 1Password item
+and field that hold your impd's token. The command takes its settings from
+[`bunfig.imp.toml`](../../bunfig.imp.toml), which leaves out the root preload that refuses requests
+to outside hosts, and its limits from [`rig.config.ts`](../../rig.config.ts):
 
-1. Choose a test image name for `NIXIE_IMP_TEST_FETCH_IMAGE` and build the image.
+```bash
+NIXIE_IMP_TEST_TOKEN="$(op read 'op://nixie/<item>/<field>')" bun run test:imp <suite>
+```
 
-   ```bash
-   impz images build . --file guests/fetch/Dockerfile --name "$NIXIE_IMP_TEST_FETCH_IMAGE"
-   ```
+Expect: every test passes. Each test destroys the imps it made, even when it fails.
 
-   Expect the image to appear in `impz images list`.
+impd sleeps an idle imp after about a minute, which is longer than the 60 s limit that
+`rig.config.ts` sets for one imp test. The suites sleep an imp behind the runtime's back to stand in
+for that. To check impd's own idle sleep, leave an imp with an open reverse forward idle for longer
+than its idle timeout, and check that the forward answers again after the runtime opens the sandbox.
 
-2. Set `NIXIE_IMP_TEST_HOST_ADDRESSES` to the impd host's addresses, separated by spaces or commas.
-   If impd uses `IMP_EGRESS_DENY`, set `NIXIE_IMP_TEST_EGRESS_DENY` to the same list. Export the
-   addresses, image name and deny list you set before running the suite.
+Before the first release, also check these by hand:
 
-   ```bash
-   bun run test:imp apps/server/src/part/start-web-fetch.imp.test.ts
-   ```
+1. Keep a sandbox busy while its model stays quiet. nixie's 10-second check must not cut it, because
+   a cut request is sent again and paid for twice.
+2. Time how long a sleep and a wake take. A sleep must end within nixie's 5-second stop limit.
+3. Start nixie with the sandbox host down, send a message, then start the host. The message must be
+   answered.
 
-   Expect `0 fail` and zero skips. Check for `no listener proof` even if the tests pass. For an
-   address named in that output, make a listener reachable from the test machine on the port the
-   probe reports, then rerun the suite. For IPv6, use a test machine with routable IPv6. Expect the
-   warning to clear when the test machine connects to the listener.
+## Clean up
 
-## Check the computer sandbox
+When a run is killed before its tests finish, imps can stay behind. List them, and destroy each one
+whose name starts with `nixie-sbx-` or `nixie-test-`:
 
-1. Choose a test image name for `NIXIE_IMP_TEST_COMPUTER_IMAGE` and build the image.
+```bash
+impz list
+impz remove <imp_name>
+```
 
-   ```bash
-   impz images build . --file guests/computer/Dockerfile --name "$NIXIE_IMP_TEST_COMPUTER_IMAGE"
-   ```
-
-   Expect the image to appear in `impz images list`.
-
-2. Export the image name. Set and export the host addresses and optional deny list as for the
-   [fetch sandbox](#check-the-fetch-sandbox), then run the computer suite.
-
-   ```bash
-   bun run test:imp apps/server/src/part/start-computer-part.imp.test.ts
-   ```
-
-   Expect `0 fail` and one skip for the paste test with characters outside ASCII.
-
-## Start a relay
-
-If impd cannot reach the listener on the test machine directly, start a relay.
-
-1. Set `relay_name` to a unique imp name and `relay_image` to an image on impd with Bun installed.
-
-   ```bash
-   impz create --image "$relay_image" --policy none "$relay_name"
-   ```
-
-   Expect the relay to boot on that image.
-
-2. In a shell with the relay name and CLI environment set, assign the test suite's listener port to
-   `local_port`. Check that the port is free. Start the proxy and leave it running.
-
-   ```bash
-   impz proxy "$relay_name" --reverse "18080:$local_port"
-   ```
-
-   Check that the proxy reports forwarding from port `18080` on the relay to the local port.
-
-3. Copy the forwarder into the imp. Start it in another shell with the relay name and CLI
-   environment set. Leave it running.
-
-   ```bash
-   impz cp apps/server/src/test-utils/relay-forward.ts "$relay_name:/tmp/relay-forward.ts"
-   impz exec "$relay_name" -- bun /tmp/relay-forward.ts 18081 18080
-   ```
-
-   Expect the process to stay running with a listener on port `18081`.
-
-## Check a ChatGPT plan login
-
-1. Follow the [plan login runbook](chatgpt-plan-login.md) to set up the gateway route and sign in.
-
-   Expect `GET /chatgpt-logins` to report the route as `active`.
-
-2. Pass these settings to the [live test](#run-the-live-rows-by-hand) for the ChatGPT plan.
-
-   | Variable                                  | Value                                                |
-   | ----------------------------------------- | ---------------------------------------------------- |
-   | `NIXIE_IMP_TEST_CODEX_PLAN_GATEWAY`       | Model listener URL reachable from impd's broker      |
-   | `NIXIE_IMP_TEST_CODEX_PLAN_CONTROL`       | Control listener URL reachable from the test machine |
-   | `NIXIE_IMP_TEST_CODEX_PLAN_CONTROL_TOKEN` | Control listener token                               |
-   | `NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY`     | Plan route key                                       |
-
-   The route ID defaults to `gpt-6-luna`. For another route, export its ID as
-   `NIXIE_IMP_TEST_CODEX_PLAN_ROUTE`. Set `NIXIE_IMP_LIVE_LOOP_MODEL` to the route's model.
-
-## Check the loop harness
-
-The suite boots a test build whose conversation and task roles run on a loop profile, on your impd.
-Each model request leaves the loop guest in an imp and goes through impd's broker, which adds the
-key. A relay then sends it to a scripted model on the test machine. The suite holds the key in impd
-only. It writes neither the key nor the impd token into nixie's secrets file: the test build's sops
-stand-in takes the impd token from nixie's environment.
-
-1. Write a sandbox manifest for the suite from a published nixie image. Use an image built from a
-   commit that holds the loop guest change you want to check.
-
-   ```bash
-   docker run --rm --network none --read-only --entrypoint nixie <nixie_image> sandbox-manifest |
-     jq '{loop, fetch} | map_values(.ref)' > loop-manifest.json
-   ```
-
-   Expect a JSON object with a `loop` and a `fetch` key, each a reference pinned by `@sha256`.
-   Export `NIXIE_IMP_TEST_LOOP_MANIFEST` with the file's path. The first test pulls each image into
-   impd, which can take a minute.
-
-2. Pick a free local TCP port for the scripted model, such as `18091`. Export it as
-   `NIXIE_IMP_TEST_LOOP_MODEL_PORT`. [Start a relay](#start-a-relay) with `local_port` set to the
-   same port.
-
-   Expect the forwarder to stay running with a listener on port `18081`.
-
-3. Get the relay's IP from `impz list`. Export `NIXIE_IMP_TEST_LOOP_RELAY` as
-   `http://<relay_ip>:18081`. Run the suite.
-
-   ```bash
-   bun run test:imp apps/server/src/sandbox/build-loop-settings.imp.test.ts
-   ```
-
-   Expect `4 pass`, `3 skip` and `0 fail`. The 3 skips are the live rows, which run only by hand, as
-   [Run the live rows by hand](#run-the-live-rows-by-hand) says. The lane builds nixie's test bundle
-   before the tests start. A skipped test has not passed. When one of the other 4 skips, check that
-   the shell sets `NIXIE_IMP_TEST_URL`, `NIXIE_IMP_TEST_TOKEN`, `NIXIE_IMP_TEST_LOOP_MANIFEST`,
-   `NIXIE_IMP_TEST_LOOP_RELAY` and `NIXIE_IMP_TEST_LOOP_MODEL_PORT`.
-
-| Test                                     | What a pass shows                                                                                                                                                                                                                         |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A conversation turn with a tool call     | The guest's 2 requests reached the model with the key that impd added, nixie kept the reply, and each `model.message` record holds its request's usage.                                                                                   |
-| A search, then a call of the loaded tool | The transcript opened with `place.list` deferred, the search result loaded it, the call ran, and each of the turn's 3 requests carried the key that impd added.                                                                           |
-| A started task that ends                 | The task's report ended its task run when its turn ended, the task closed, and the report woke the conversation.                                                                                                                          |
-| A guest killed after a tool call         | The tool call ran and settled, then the guest died while the next request waited for its answer. nixie ended that request as `failed` with the error `guest`, sent the same input again in the next step, and did not run the call again. |
-
-Each test also reads the whole log after nixie stops, with every erasable field and attachment
-decrypted. It checks that no payload, erasable field or attachment holds the key, as it is or
-base64-encoded. Each test but the search test also checks that a `model.reply` record holds the
-reply's text, which shows the read decrypted the fields. A field or an attachment that the read
-cannot decrypt fails the test.
-
-### Run the live rows by hand
-
-The 3 live rows of the same suite start the guest of the manifest's `loop` image in an imp, and run
-one turn with a tool call against a real model API. The turn sends a request that offers a tool,
-then a request with the tool's result. In the third row, the model searches for a deferred tool,
-then asks for a call of the tool that the search loaded, and the row ends there without sending that
-call's result. The third row runs only for a credential that impd holds. Each request leaves the imp
-through impd's broker, which adds the credential. The live rows check the guest, the broker and the
-provider, and run no nixie role. To check the roles, run
-[Check the loop harness](#check-the-loop-harness).
-
-Each row spends 2 requests from the credential's account, so CI never runs one. Set
-`NIXIE_IMP_LIVE_LOOP` to the one credential you check, and the suite runs only that credential's
-rows. With `NIXIE_IMP_LIVE_LOOP` unset, the suite skips all 3 rows. The suite refuses to load in
-these cases:
-
-- `NIXIE_IMP_LIVE_LOOP` names no credential in the table below.
-- `NIXIE_IMP_LIVE_LOOP` is unset, and the shell sets another `NIXIE_IMP_LIVE_LOOP_` variable or one
-  of the 4 gateway variables from [Check a ChatGPT plan login](#check-a-chatgpt-plan-login). Unset
-  that variable before you run [Check the loop harness](#check-the-loop-harness).
-- The credential needs a variable that the shell leaves unset.
-
-The lane builds nixie's test bundle without these variables and without the impd token.
-
-| Credential        | `NIXIE_IMP_LIVE_LOOP` | Row it runs                    | Header the broker sets                    |
-| ----------------- | --------------------- | ------------------------------ | ----------------------------------------- |
-| Anthropic API key | `anthropic-key`       | a secret that impd holds       | `x-api-key`, raw                          |
-| Claude plan       | `claude-plan`         | a secret that impd holds       | `authorization`, as a bearer token        |
-| OpenAI API key    | `openai-key`          | a secret that impd holds       | `authorization`, as a bearer token        |
-| ChatGPT plan      | `chatgpt-plan`        | the model gateway's plan route | the route key of the gateway's plan route |
-
-The suite takes the model API and its base URL from the credential. Pass the model in
-`NIXIE_IMP_LIVE_LOOP_MODEL`.
-
-1. Prepare the test host as [Prepare the test host](#prepare-the-test-host) says, with
-   `NIXIE_IMP_TEST_URL` and `NIXIE_IMP_TEST_TOKEN`. Write the sandbox manifest and export
-   `NIXIE_IMP_TEST_LOOP_MANIFEST`, as step 1 of [Check the loop harness](#check-the-loop-harness)
-   says. The live rows need no relay.
-
-   Expect `impz info` to answer in the same shell.
-
-2. For an API key or a Claude plan, add a secret to impd for the API's host. Read the credential
-   from 1Password straight into impd. To add an Anthropic API key under the name `<secret_name>`,
-   run:
-
-   ```bash
-   op read 'op://nixie/<item>/<field>' |
-     impz secrets add <secret_name> --kind custom --hosts api.anthropic.com \
-       --header x-api-key --scheme raw
-   ```
-
-   For a Claude plan, use `--header authorization --scheme bearer`. For an OpenAI key, use
-   `--hosts api.openai.com --header authorization --scheme bearer`.
-
-   Expect `impz secrets list` to list the secret for the API's host, with no upstream.
-
-3. For a ChatGPT plan, set up the model gateway's plan route and its login, as step 1 of
-   [Check a ChatGPT plan login](#check-a-chatgpt-plan-login) says. The test adds a secret of its own
-   that holds the route key, registers its sandbox with the gateway, and removes both when the row
-   ends. A removal that impd or the gateway refuses fails the row.
-
-   Expect `GET /chatgpt-logins` to report the route as `active`.
-
-4. Run the row for your credential. For an API key or a Claude plan, name the secret from step 2.
-
-   ```bash
-   NIXIE_IMP_LIVE_LOOP=anthropic-key NIXIE_IMP_LIVE_LOOP_MODEL=<model> \
-     NIXIE_IMP_LIVE_LOOP_SECRET=<secret_name> \
-     bun run test:imp apps/server/src/sandbox/build-loop-settings.imp.test.ts -t 'live turn'
-   ```
-
-   For a ChatGPT plan, pass the gateway's URLs, and read its control token and route key from
-   1Password into the command.
-
-   ```bash
-   NIXIE_IMP_LIVE_LOOP=chatgpt-plan NIXIE_IMP_LIVE_LOOP_MODEL=<model> \
-     NIXIE_IMP_TEST_CODEX_PLAN_GATEWAY=<model_listener_url> \
-     NIXIE_IMP_TEST_CODEX_PLAN_CONTROL=<control_listener_url> \
-     NIXIE_IMP_TEST_CODEX_PLAN_CONTROL_TOKEN="$(op read 'op://nixie/<item>/<field>')" \
-     NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY="$(op read 'op://nixie/<item>/<field>')" \
-     bun run test:imp apps/server/src/sandbox/build-loop-settings.imp.test.ts -t 'live turn'
-   ```
-
-   For an API key or a Claude plan, expect `2 pass` and `1 skip`. For a ChatGPT plan, expect
-   `1 pass` and `2 skip`. A pass of the tool turn shows 2 answers. The first stops on a call to
-   `read_tide`. The second ends with text that holds the tool's result, `06:42`. Each answer holds
-   usage with output tokens. A pass of the search turn shows 2 answers, which call
-   `mcp__nixie__tool_search`, then `mcp__nixie__read_tide`. When the first request fails, the test
-   fails with the guest's error code, such as `auth` for a credential the API refused, and never
-   with the API's own error text.
-
-5. If you added a secret in step 2 for this run only, remove it.
-
-   ```bash
-   impz secrets remove <secret_name>
-   ```
-
-   Expect `impz secrets list` no longer to list it.
-
-## Clean up after testing
-
-1. If you started a relay, stop the forwarder and proxy with Ctrl-C in their shells.
-
-   Expect both commands to exit.
-
-2. Compare `impz list` and `impz secrets list` with your starting inventory. The tests register
-   cleanup for their imps and secrets. After an interruption or failed cleanup, verify which
-   resources remain from this test session before you remove anything. The tests use `nixie-<id>`
-   for imps and `nixie-test-<id>` for secrets, except the scripted loop tests, which name their
-   secrets `nixie-model-<hash>`, one per profile. A deployment's model secrets in impd start with
-   `nixie-model-` too, so remove such a secret only when you can attribute it to this test session.
-   To find the name of a deployment's shared model secret, run this with the profile's `credential`
-   value, such as `deployment:openrouter`, its header, `bearer` or `x-api-key`, and the host of its
-   base URL:
-
-   ```bash
-   printf '%s\n%s\n%s' '<credential>' '<header>' '<host>' | sha256sum | cut -c1-19 | sed 's/^/nixie-model-/'
-   ```
-
-   See [model credentials](../architecture/connectors/credentials.md#model-credentials) for how
-   nixie names model secrets.
-
-   Expect the inventories to differ only by resources you can attribute to this test session.
-
-3. If a test imp or your relay remains, run `impz remove` with its exact name. If an interrupted
-   plan test left a gateway registration for that imp, send `DELETE /sandboxes/<sandbox_id>` to the
-   control listener with the control token. Use the imp name from the inventory as `<sandbox_id>`.
-
-   Expect the named imps to disappear from `impz list`. If you sent the gateway request, expect HTTP
-   `204`.
-
-4. If a test secret remains, run `impz secrets remove` with its exact name. If you built an image
-   for this test session, run `impz images remove` with its exact name after removing the imps that
-   use it.
-
-   Expect the named secrets and images to disappear from `impz secrets list` and `impz images list`.
+Leave every other imp alone, because another nixie may own it.

@@ -4,13 +4,16 @@
 - Updated: 2026-11-30
 - Decided by: the user
 - Status: decided
+- Not built yet: voice calls and web push, in [Calls](../design/features/calls.md) and
+  [Notifications](../design/features/notifications.md)
 
 ## Decision
 
 Use nixie's web client for conversation, approvals and optional voice calls. You can install the
 same client as an app. If you enable web push, notices omit conversation text and approval details.
 
-See the [web client architecture](../architecture/channels/web-client.md).
+See the
+[web client architecture](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/channels/web-client.md).
 
 ## Why
 

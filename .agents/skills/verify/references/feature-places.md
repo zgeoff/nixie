@@ -1,69 +1,121 @@
 # places
 
-The places directory is a contact list of the websites, addresses, mail domains and numbers that
-nixie deals with, each shown as Known or Blocked, or as the user's own. The directory holds a mark,
-known or self, and a blocked place sits in the deny rule `place-blocked`. The rules decide what each
-place may do, and the keyword `@known` covers the known ones. The user manages the directory on the
-places page, and can also mark a place known from the card of a held call.
+The user keeps a list of the sites, addresses and phone numbers that they know or block. nixie never
+reaches a blocked place, however it is written, and treats a known one by the rule the user wrote
+for the places they know.
 
 ## Sub-features
 
-- places-page: `/places` shows the form "Add a place", with the textbox "Place", the radio group
-  "Level" and the textbox "Name", and the list "Places". Each entry shows its kind, a radio group
-  "Level of <place>", a "Remove <place>" button, and who added it.
-- levels: the form and each entry offer Known and Blocked only. Block a place or mark it Known
-  without a passkey. Use a passkey to unblock it.
-- place-rules: look for a blocked site in `place-blocked`, and check that Known adds no rule. Check
-  that nixie attributes the changes to the user.
-- one-answer: with a Known site, check that the starter rules allow both `web.fetch` and
-  `computer.browser_open` on the site without a card.
-- mark-known-card: under "Remember a permission", check the site before choosing "Mark known". The
-  choice needs no passkey beyond what the approval itself takes, and approves the waiting call. It
-  marks the site known and adds no rule.
+- list: `/places` shows the known places, then the blocked ones, each with its kind, its name and
+  who added it.
+- form: the user adds a place as Known or Blocked, with a name when they want one. The page says
+  when the list held it already.
+- change: on its row, the user blocks a known place, marks a blocked one known, names it or removes
+  it. Marking a blocked place known, or removing it, takes a passkey.
+- proposal: the assistant proposes places on one card in Approvals. The user can untick a place
+  before they approve. Each approval takes a passkey.
+- contact: the assistant proposes to know one contact, by a name, on a card of its own.
+- narrowing: the assistant blocks a listed place, or takes a known one off, at once. A line under
+  that turn of the conversation says so.
+- host: `nixie places list`, `mark-known` and `unmark` read and change the list on the machine that
+  nixie runs on.
+- own: the user's own addresses and numbers stand above the rest, with no buttons. Connect a number
+  as the [texts map](feature-texts.md) says, or an account as the [Google map](feature-google.md)
+  says.
+- reach: a known site opens to a fetch. nixie sends a blocked one no request, even when another page
+  redirects there.
+- browser-reach: a known site opens to the assistant's browser too. A blocked one doesn't, even when
+  another site redirects there.
+- card-choice: a card about one place offers to mark it known.
+- closed: while the assistant uses its computer, and for up to 15 seconds after, the page says so
+  and its buttons are off.
 
 ## How a user reaches it
 
 - Open "Places" in the main navigation.
-- Expand a held call on the approvals page, as the [approvals map](feature-approvals.md) says. Open
-  "Remember a permission" to choose "Mark known".
+- Open "Approvals" for a proposal of the assistant.
+- Ask the assistant in the conversation to block a place or take one off.
+- Run `nixie places` on the machine that nixie runs on.
 
 ## How to drive it
 
-Add a place at Blocked, then remove it. You need no passkey. Check the directory and rules after
-each change.
+Add a known place and block another:
 
 ```wringer
 bun verify browser goto /places
-bun verify browser type --role textbox --name Place --value library.example.org
-bun verify browser type --role textbox --name Name --value Library
-bun verify browser click --role radio --name 'Add at Blocked'
+bun verify browser type --role textbox --name 'Site, email address or phone number' --value 'Sam@Shop.example'
 bun verify browser click --role button --name 'Add place'
-bun verify db query "select domain, trust, name, removed_sequence from places"
-bun verify db query "select rule_id, rule_hash from rules where rule_id like 'place-%'"
+bun verify browser check --role radio --name 'Blocked'
+bun verify browser type --role textbox --name 'Site, email address or phone number' --value 'https://www.ads.example/offer'
+bun verify browser click --role button --name 'Add place'
 ```
 
-Press `Remove library.example.org`. On `local`, mark the test build's site known, then have the
-assistant fetch and open it. Check the decision for each call.
+To see how the rules treat a place, open a rule or "New rule", and test a call under the form. Name
+any operation, untick "Can be undone", and give the place as the call's destination with the kind
+`address`, `host` or `phone-number`. For a blocked place, expect the rule `deny-blocked` in the
+answer, whichever of its forms you give, such as `CDN.Ads.example` once `ads.example` is blocked.
+
+To check what a fetch reaches, add `tides.example` as known and `harbour.example` as blocked. The
+test build stands in for both sites, and its page `/away` redirects to the harbour site. Queue the
+fetches, and send a message as the [chat map](feature-chat.md) says. Read which sites nixie asked in
+the `web-site.asked` records of `conversation turn`:
 
 ```wringer
-bun verify action mark-site-known --domain pages.test
-bun verify action use-computer --kind fetch-and-open --text 'The assistant fetched and opened the page.'
-bun verify db query "select payload, decision from records where kind = 'tool_called' order by sequence desc limit 2"
+bun verify action script-reply --web-fetches '[{"url":"https://tides.example/long"},{"url":"https://tides.example/away"},{"url":"https://harbour.example/hours"}]' --text 'I read what I may.'
+bun verify conversation turn
 ```
 
-Run `action use-computer --kind screen` and check that a click that acts on the known site still
-asks, because no starter rule allows it. For the Mark known card, open a site that is not known as
-the [computer map](feature-computer.md) describes. Run `action use-computer --kind screen` and
-expand "Remember a permission" on the card.
+To check what the assistant's browser reaches, start nixie with a computer, as the
+[computer map](feature-computer.md) says. Add `tide-shop.example` as blocked, queue this reply, and
+send a message. Then open `/activity`, which shows the open denied and names the rule:
+
+```wringer
+bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"http://www.tide-shop.example/about"}}]' --text 'That site is blocked.'
+```
+
+To see the page closed, queue a command that keeps the computer busy. Send a message, and open the
+page while the command runs. Its buttons work again within 15 seconds of the command's end:
+
+```wringer
+bun verify action script-reply --computer '[{"use":"run","input":{"command":"sleep 20"}}]' --text 'I am done.'
+```
+
+To see a card offer to mark its place known, write a rule that asks first for `web.fetch`, as the
+[rules map](feature-rules.md) says. Then queue a fetch of a site on neither list, send a message,
+and open the card in `/approvals`.
+
+Queue a proposal, and send a message as the [chat map](feature-chat.md) says. Queue a second reply
+for the turn that your answer starts, then answer the card in `/approvals`:
+
+```wringer
+bun verify action script-reply --place-proposal '[{"place":"news.example","level":"known","why":"You read it."},{"place":"ads.example","level":"blocked","why":"It follows you around."}]' --text 'The card waits for you.'
+bun verify action script-reply --text 'Noted.'
+```
+
+Propose a contact the same way, with `--contact-proposal` in place of `--place-proposal`. To have
+the assistant block a listed place, queue a reply with `--block-place`, then send a message and read
+the line below the reply:
+
+```wringer
+bun verify action script-reply --contact-proposal '{"place":"ana@garden.example","name":"Ana"}' --text 'The card waits for you.'
+bun verify action script-reply --block-place 'news.example' --text 'It is blocked.'
+```
+
+To have it take a known place off, queue a reply with `--remove-place` and the place's ID. Read the
+ID with `bun verify db query "select place_id, kind, level from places_places"`.
+
+Run the host commands on the test build with
+`bun verify exec -- env NIXIE_DATA_PATH=<db> NIXIE_ROOT_KEY_PATH=<root key> bun <cli> places list`.
+Read `<db>` and `<cli>` from `data.endpoints` of `bun verify status`. The root key is `root.key` in
+the folder of the store. Run the other two the same way, with these words in place of `list`:
+
+- `mark-known ana@garden.example --name Ana` marks a place known.
+- `unmark <place_id>` takes a known place off. Read `<place_id>` from the output of `places list`.
 
 ## Gotchas
 
-- While the assistant acts in its browser, the page changes nothing and shows an alert that says so.
-  A conversation turn left waiting on a reply keeps the assistant acting; start a new run with
-  `up --restart`.
-- `action mark-site-known` writes the change that the card's Mark known answer writes, and adds the
-  place with no passkey, as that answer does.
-- An earlier check that opened a page in the assistant's browser, such as a computer check that
-  approved a call on `pages.test`, changes what the card shows. Drive one Mark known path per run,
-  before any other check that opens a page there, and start a new run with `up --restart` for the
-  next.
+- Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you lift a block or approve a
+  proposal.
+- A block of a site covers its subdomains, and a known site covers itself alone.
+- Read the address, number or host of a place on the page. `db query` gives only its ID, kind and
+  level, because the tables hold no address.

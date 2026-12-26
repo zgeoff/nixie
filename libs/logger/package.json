@@ -2,13 +2,9 @@
   "name": "@heynixie/logger",
   "version": "0.0.0",
   "private": true,
+  "description": "the one log: a JSON line for each event, with no message of an error, known secrets cut, and the errors that the runtime would print",
   "type": "module",
-  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
-  },
-  "dependencies": {
-    "@logtape/logtape": "catalog:",
-    "tiny-invariant": "catalog:"
   }
 }

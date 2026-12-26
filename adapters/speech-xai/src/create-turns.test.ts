@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createTurns } from './create-turns';
+import { createTurns } from './create-turns.ts';
 
 function setupTest() {
   const sent: string[] = [];
@@ -16,13 +16,13 @@ function setupTest() {
   return { sent, turns };
 }
 
-test('#createTurns a silent gap before the next tool reply returns control to automatic detection', () => {
+test('it lets the service find the speech again in a silent gap before the next reply', () => {
   const turns = setupTest().turns;
 
   turns.startReply();
   turns.playAudio();
   turns.finishReply();
-  turns.requestFollowup();
+  turns.requestReply(null);
   turns.startReply();
   turns.signal('drained');
 
@@ -34,7 +34,7 @@ test('#createTurns a silent gap before the next tool reply returns control to au
   expect(turns.isAutomatic()).toBeFalse();
 });
 
-test('#createTurns a short interruption claims a turn and requests one reply after confirmation', () => {
+test('it commits a short interruption once, and asks for one reply to it', () => {
   const ctx = setupTest();
   const turns = ctx.turns;
   const sent = ctx.sent;
@@ -57,7 +57,7 @@ test('#createTurns a short interruption claims a turn and requests one reply aft
   expect(sent.slice(3)).toStrictEqual(['session.update', 'response.create']);
 });
 
-test('#createTurns ordinary playback returns to automatic detection without creating a user request', () => {
+test('it asks for no reply when one has played to its end', () => {
   const ctx = setupTest();
   const turns = ctx.turns;
   const sent = ctx.sent;
@@ -71,7 +71,7 @@ test('#createTurns ordinary playback returns to automatic detection without crea
   expect(sent).toStrictEqual(['session.update', 'session.update']);
 });
 
-test('#createTurns a cut during generation cancels once and suppresses the unfinished tool round', () => {
+test('it cancels a reply once when it is cut short, and takes no more of it', () => {
   const ctx = setupTest();
   const turns = ctx.turns;
   const sent = ctx.sent;
@@ -87,7 +87,7 @@ test('#createTurns a cut during generation cancels once and suppresses the unfin
   expect(sent.filter((x) => x === 'input_audio_buffer.commit')).toHaveLength(1);
 });
 
-test('#createTurns tool-only responses and out-of-order hints cannot start manual turns', () => {
+test('it takes no interruption of a reply without sound', () => {
   const ctx = setupTest();
   const turns = ctx.turns;
   const sent = ctx.sent;
@@ -103,7 +103,7 @@ test('#createTurns tool-only responses and out-of-order hints cannot start manua
   expect(sent).toStrictEqual([]);
 });
 
-test('#createTurns an interruption waits for a requested tool follow-up to cancel before committing', () => {
+test('it commits an interruption only once the reply it asked for is cancelled', () => {
   const ctx = setupTest();
   const turns = ctx.turns;
   const sent = ctx.sent;
@@ -111,7 +111,7 @@ test('#createTurns an interruption waits for a requested tool follow-up to cance
   turns.startReply();
   turns.playAudio();
   turns.finishReply();
-  turns.requestFollowup();
+  turns.requestReply(null);
   turns.signal('overlap');
   turns.signal('quiet');
 
@@ -130,7 +130,7 @@ test('#createTurns an interruption waits for a requested tool follow-up to cance
 });
 
 test.each(['cancel', 'commit'])(
-  '#createTurns a missing %s confirmation drops the cut and keeps the next turn usable',
+  'it drops an interruption when no answer to the %s comes, and takes the next turn',
   (stage) => {
     const ctx = setupTest();
     const turns = ctx.turns;
@@ -167,7 +167,7 @@ test.each(['cancel', 'commit'])(
 );
 
 test.each([true, false])(
-  '#createTurns an already finished reply releases one commit when quiet comes first = %s',
+  'it commits once when the reply had ended already, with the quiet first = %s',
   (quietFirst) => {
     const ctx = setupTest();
     const turns = ctx.turns;
@@ -201,7 +201,7 @@ test.each([true, false])(
   },
 );
 
-test('it abandons speech rejected before quiet without accepting a late transcript', () => {
+test('it takes no late words of an interruption that it dropped', () => {
   const ctx = setupTest();
 
   ctx.turns.startReply();

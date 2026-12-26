@@ -11,7 +11,8 @@ job writes both snapshots in one publish, it gives them the same number. By defa
 a unique match by publish number when you fetch a numbered pair. If you name an older data snapshot,
 nixie checks whether the keys cover it.
 
-See the [backup pairing rules](../architecture/platform/backups.md#backup-pairs).
+See the
+[backup pairing rules](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/platform/backups.md#backup-pairs).
 
 ## Why
 

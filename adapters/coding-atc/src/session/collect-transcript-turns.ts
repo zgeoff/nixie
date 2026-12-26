@@ -1,4 +1,4 @@
-import type { TranscriptTurn } from '@heynixie/coding';
+import type { SessionTurn } from '../types.ts';
 
 export interface TranscriptRow {
   readonly role: string;
@@ -6,12 +6,12 @@ export interface TranscriptRow {
   readonly tools: readonly { readonly name: string; readonly input: string }[];
 }
 
-// Groups transcript rows, oldest first, into turns: a `user` row and every `assistant` row after it.
+// Groups the transcript rows, oldest first, into turns: a user row and every assistant row after it.
 // Rows before the first user row make a turn with an empty user text. Keeps the last `count` turns.
 export function collectTranscriptTurns(
   rows: readonly TranscriptRow[],
   count: number,
-): TranscriptTurn[] {
+): SessionTurn[] {
   const turns: { user: string; assistant: string[]; tools: string[] }[] = [];
 
   for (const row of rows) {
@@ -44,9 +44,9 @@ export function collectTranscriptTurns(
   }));
 }
 
-const maxInputLength = 200;
+const MAX_INPUT_CHARS = 200;
 
 // atc gives a tool's whole input, which can be a file's worth of text.
 function cutInput(input: string): string {
-  return input.length > maxInputLength ? `${input.slice(0, maxInputLength)}...` : input;
+  return input.length > MAX_INPUT_CHARS ? `${input.slice(0, MAX_INPUT_CHARS)}...` : input;
 }

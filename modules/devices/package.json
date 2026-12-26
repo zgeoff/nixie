@@ -2,33 +2,23 @@
   "name": "@heynixie/devices",
   "version": "0.0.0",
   "private": true,
+  "description": "the devices service: signed-in devices, their sessions, the codes that sign one in, and the passkeys whose tap proves that you are there",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./import": "./src/import/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
-    "@heynixie/api": "workspace:*",
-    "@heynixie/clock": "workspace:*",
-    "@heynixie/connectors": "workspace:*",
-    "@heynixie/contract": "workspace:*",
-    "@heynixie/db": "workspace:*",
-    "@heynixie/egress": "workspace:*",
-    "@heynixie/log": "workspace:*",
-    "@heynixie/logger": "workspace:*",
-    "@heynixie/projects": "workspace:*",
-    "@heynixie/tasks": "workspace:*",
-    "@heynixie/tools": "workspace:*",
-    "@heynixie/wire": "workspace:*",
-    "@zgeoff/std": "catalog:",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@simplewebauthn/server": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/policy": "workspace:*",
-    "@heynixie/testing": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

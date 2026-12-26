@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import type { ElementTarget, GotoRequest, TypeRequest } from '@wringer/browser';
-import { runSignIn } from './run-sign-in';
+import type { HttpClient } from '@wringer/http';
+import { runSignIn } from './run-sign-in.ts';
 
-// The browser stands in for the run's browser driver, and `exec` for the `nixie` host CLI. Only a
-// click on Enrol with the issued code and the device name typed signs the browser in. The page
-// shows the conversation, and nixie lists the session, only from the first hover after that click.
+// Only a click on Enrol with the issued code and the device name typed signs the browser in. The
+// page shows the conversation, and nixie lists the device, from the first hover after that click.
 function setupTest() {
   const calls: string[] = [];
   const page = { state: 'form', code: '', device: '' };
@@ -53,7 +53,7 @@ function setupTest() {
       if (page.state === 'enrolling') {
         page.state = 'signed-in';
 
-        return Promise.reject(new Error('the composer is not on the page yet'));
+        return Promise.reject(new Error('the page offers no passkey'));
       }
 
       return Promise.resolve(pageState);
@@ -72,39 +72,34 @@ function setupTest() {
   };
 
   const exec = (argv: readonly string[]) => {
-    const command = argv[2] ?? '';
+    calls.push(`nixie ${argv.at(-1) ?? ''}`);
 
-    calls.push(`nixie ${command}`);
-
-    const sessions =
-      page.state === 'signed-in'
-        ? [
-            {
-              deviceName: page.device,
-              createdAt: '2026-11-30T09:00:00.000Z',
-              lastUsedAt: '2026-11-30T09:00:00.000Z',
-            },
-          ]
-        : [];
-
-    const stdout =
-      command === 'enrol-code'
-        ? 'K7Q2M-X9P4R\nIt lapses in 10 minutes.\n'
-        : JSON.stringify(sessions);
+    const stdout = 'enrolment code K7Q2M-X9P4R, works once until 2026-03-04T10:15:00.000Z\n';
 
     return Promise.resolve({ exitCode: 0, stdout, stderr: '' });
   };
 
+  const http: HttpClient = {
+    request: (request) => {
+      calls.push(`${request.method} ${request.path}`);
+
+      const devices = page.state === 'signed-in' ? [{ name: page.device }] : [];
+
+      return Promise.resolve({ status: 200, headers: {}, body: '', json: { devices } });
+    },
+  };
+
   const ctx = {
     target: 'local',
-    endpoints: { cli: '/opt/nixie/cli.ts', config: '/opt/nixie/config.json' },
+    endpoints: { cli: '/opt/nixie/cli.ts', db: '/var/lib/nixie/nixie.db' },
     exec,
-    drivers: { browser },
+    drivers: { browser, http },
   };
 
   return {
     calls,
     page,
+    run: ctx,
     signIn: (reset: boolean) => runSignIn(ctx, { device: 'hallway tablet', reset }),
   };
 }
@@ -123,10 +118,10 @@ test('#runSignIn enrols a browser with no session through the enrol form', async
       'type Device name=hallway tablet',
       'type Enrolment code=K7Q2M-X9P4R',
       'click Enrol',
-      'hover Message',
+      'hover Not now',
       'hover Message',
       'snapshot',
-      'nixie sessions',
+      'POST /control/devices',
     ],
   });
 });
@@ -161,10 +156,24 @@ test('#runSignIn clears a signed-in browser first when asked to reset, then enro
       'type Device name=hallway tablet',
       'type Enrolment code=K7Q2M-X9P4R',
       'click Enrol',
-      'hover Message',
+      'hover Not now',
       'hover Message',
       'snapshot',
-      'nixie sessions',
+      'POST /control/devices',
     ],
+  });
+});
+
+test('#runSignIn enrols nothing on a preview, which signs the browser in by itself', async () => {
+  const ctx = setupTest();
+
+  ctx.run.target = 'preview';
+  ctx.page.state = 'signed-in';
+
+  const signedIn = await ctx.signIn(false);
+
+  expect({ signedIn, calls: ctx.calls }).toStrictEqual({
+    signedIn: { enrolled: false, device: null },
+    calls: ['goto /', 'snapshot'],
   });
 });

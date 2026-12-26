@@ -2,20 +2,17 @@
   "name": "@heynixie/image-openai",
   "version": "0.0.0",
   "private": true,
+  "description": "draws and edits pictures with OpenAI's images API",
   "type": "module",
-  "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
-    "./mocks": "./src/mocks/index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
-    "@heynixie/connectors": "workspace:*",
-    "@heynixie/egress": "workspace:*",
-    "@heynixie/wire": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/mock-server": "workspace:*",
-    "msw": "catalog:"
+    "tiny-invariant": "catalog:"
   }
 }

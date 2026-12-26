@@ -1,114 +1,130 @@
 # computer
 
-The assistant has a computer of its own: a shell, a browser and a desktop in the computer sandbox.
-The model writes and reads files in the shell, opens and drives pages in the browser, takes
-screenshots and clicks the screen. A call that only reads runs at once, and a screen act that sends
-to a site waits for the user's approval, unless a rule that you wrote allows the call. The computer
-page shows the desktop live, and the user can take it over and hand it back.
+The assistant has one computer: a desktop with a browser and a terminal, which keeps its files and
+its sign-ins. The user watches it live, takes it over for what only a person can do, and hands it
+back.
 
 ## Sub-features
 
-- shell: `computer.write_file` and `computer.read_file` keep files under the shell's own folder.
-  Check each result to see whether the computer's disk was new. `computer.run` runs a command at
-  once under the starter rule `allow-shell`.
-- browser: `computer.browser_open`, `computer.browser_navigate` and `computer.browser_reload` run at
-  once on a site outside the places directory, and nixie stores each page it loads.
-- browser controls: on a held `computer.browser_click` or `computer.browser_fill`, check the site
-  and what the assistant wants to do. "Allow once" approves this attempt. The browser can reuse a
-  control number, so check that nixie never offers "Always allow" for these calls.
-- screen: `computer.screenshot` runs at once. `computer.screen_click` on a browser window waits on a
-  card. Check the site and click point on the card. To mark the site known, expand "Remember a
-  permission" as the [places map](feature-places.md) describes. Expect a screenshot with the result
-  when it fits and the next request still includes it.
-- turn-details: in the conversation, expand "Tools" in the turn's details. Check each call's region
-  for its name, input, result and "Forget this result".
-- watch: on `/computer`, check the desktop image and the status. Check whether the computer is
-  waking and whether your input reaches it.
-- take-over: press "Take over" to control the desktop with the keyboard and pointer. Check the
-  status, then press "Hand back" to return control. Nixie records both actions for the model. After
-  hand-back, check the model input for every open tab's ID and site. Check that nixie stores these
-  details only in the record's erasable fields.
-- handover: the model can ask the user to take over, for a reason, such as a page that asks for a
-  CAPTCHA.
-- moving: while the computer's disk moves to a new image, `/computer` says that the computer is
-  moving to a new version and connects once the move ends.
+- pages: the assistant opens a web page, reads it, and fills in and presses what is on it.
+- card: when a rule asks before a press or a typed text, the user finds the site, the text and the
+  control on the card. Only the card for a click on the screen has a picture.
+- live-view: the "Computer" page shows the desktop live. The user's keys and pointer do nothing
+  there until they take over. The assistant hears of the view opening and closing, each in a new
+  turn.
+- take-over: the user takes the desktop for that page with "Take over", and returns it with "Hand
+  back". The assistant hears of the hand-back in a new turn.
+- ask: the assistant asks the user to take over. The user reads the reason in a line on every page,
+  which has its own "Take over" button.
+- shell: the assistant runs commands in the terminal, and writes, reads and exports files.
 
 ## How a user reaches it
 
-- Ask in the conversation for work on the computer. The model calls the computer's tools.
-- Open "Computer" in the main navigation, and press "Take over" or "Hand back".
-- Approve a held click on the approvals page.
+- "Computer" in the main menu, at `/computer`.
+- "Take over" in the line that shows on every page while the assistant asks.
+- Ask in the conversation for something on a web page.
 
 ## How to drive it
 
-On `local`, `action use-computer` sends the user's message and queues the model's turn.
-`--kind shell` writes and reads a file, `--kind browser` opens the test build's page on the host
-`pages.test`, and `--kind screen` takes a screenshot and clicks the middle of the screen. Read the
-turn on the conversation page, and each page the browser stored:
+Build the image from the repo root with
+`docker build -f guests/computer/Dockerfile -t computer:local .`. Run
+`NIXIE_VERIFY_COMPUTER=computer:local bun verify up --restart`, and set the variable again on each
+later restart. Open only `tide-shop.example`, a shop that the test build serves over http and https.
+Any other address goes out to the internet.
+
+Queue 5 replies first, because each of these starts a turn, in this order: your message, your answer
+to the card, the live view opening, the hand-back, and the live view closing. In each step of
+`--computer`, name the tool in `use` and put its fields in `input`. To pick a control, put its name
+in `control`, from the page as the assistant last read it:
 
 ```wringer
-bun verify action use-computer --kind shell --text 'The assistant wrote the note and read it back.'
-bun verify action use-computer --kind browser --text 'The assistant opened the page.'
-bun verify browser snapshot --wait-ms 20000 --until-text 'The assistant opened the page.'
-bun verify db query "select url from web_fetch_pages"
+bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"http://tide-shop.example/"}},{"use":"browser_read"},{"use":"browser_fill","control":"Name","input":{"value":"Marlow"}}]' --text 'I typed the name.'
+bun verify action script-reply --computer '[{"use":"hand_over","input":{"reason":"The shop wants a person to type a word"}}]' --text 'I asked you to take over.'
+bun verify action script-reply --text 'You are watching.'
+bun verify action script-reply --computer '[{"use":"browser_read"}]' --text 'The order is placed.'
+bun verify action script-reply --text 'You stopped watching.'
 ```
 
-For browser controls, keep the tab and port from the open page. Queue each tool call with
-`action script-reply --text '<reply>' --mcp-call '{"tool":"<tool>","input":{...}}'`. Send a message
-after each queued reply as the [chat map](feature-chat.md) describes.
-
-- Give `computer.browser_navigate` the `tab` and the full `url` of `/login` on the same site. Read
-  the control numbers in the latest snapshot.
-- For `computer.browser_fill`, pass the `tab`, the email field's number as `element` and an invented
-  address as `value`. Queue a reply before pressing "Allow once". Repeat the fill to check that
-  nixie asks again.
-- For `computer.browser_click`, pass the `tab` and the sign-in button's number as `element`. Check
-  the permissions under "Remember a permission" before you answer.
-
-For a screen click, queue the reply for the turn after the answer. Read the held click on the
-approvals page. Approve it with "Run computer.screen_click to <host>" for the site and port on the
-card. Check that the latest outcome belongs to the click and the model's input includes the result.
+Send a message as the [chat map](feature-chat.md) says, and wait for the first reply. Then open the
+card and approve it. The card shows the typed text under "Text", and the control under "Target",
+such as "Control E1 in tab t1":
 
 ```wringer
-bun verify action use-computer --kind screen --text 'The assistant clicked the middle of the screen.'
-bun verify action script-reply --text 'Thanks, I have your answer.'
-bun verify proposals --tool computer.screen_click
-bun verify browser goto /proposals
-bun verify db query "select kind, payload from records where kind = 'action.outcome' and json_extract(payload, '$.tool') = 'computer.screen_click' order by sequence desc limit 1"
-bun verify model input
+bun verify browser goto /approvals
+bun verify browser click --role button --name 'Fill in a field on tide-shop.example.'
+bun verify browser click --role button --name 'Allow once'
+bun verify browser goto /
+bun verify browser snapshot --until-text 'nixie asks you to take over the computer'
 ```
 
-Watch the desktop, take over and hand back. Queue 2 replies first because nixie calls the model
-twice on hand-back, once for each action. In the second request, check for the open tabs after
-"Tabs:".
+Press "Take over" in the line that asks, on any page but "Computer". It opens the "Computer" page
+and takes the desktop over, with the cursor still in the shop's "Name" field. Type one more letter
+of the name there, and press Enter to send the form:
 
 ```wringer
-bun verify action script-reply --text 'I see you took over.'
-bun verify action script-reply --text 'Thanks for handing it back.'
-bun verify browser goto /computer
 bun verify browser click --role button --name 'Take over'
-bun verify browser click --role button --name 'Hand back'
-bun verify db query "select kind from records where kind like 'computer.%' order by sequence"
-bun verify model input
+bun verify browser snapshot --until-text 'You have taken over the computer'
+bun verify browser press e --role application --name "The computer's desktop"
+bun verify browser press Enter --role application --name "The computer's desktop"
+bun verify browser screenshot
 ```
 
-Run `use-computer` with `browser-two-tabs`, `browser-navigate`, `fetch-and-open` and
-`shell-processes` for the remaining checks. To have the model ask the user to take over, queue
-`action script-reply --handover '{"reason":"<reason>"}'`. Send a message as the
-[chat map](feature-chat.md) describes.
+The shop then asks for the word gull typed backwards. Press l, l, u, g and Enter the same way, one
+key in each command. Take a `browser screenshot`, and check that it shows the shop's thanks to
+"Marlowe", which proves that your keys reached the page. Hand the desktop back. The assistant reads
+the same page in its new turn, so a request to the model holds the name you typed:
+
+```wringer
+bun verify browser click --role button --name 'Hand back'
+bun verify model received --text 'handed the computer back'
+bun verify model received --text 'Thank you, Marlowe'
+```
+
+Once `bun verify conversation turn` shows the reply to the hand-back, close the live view with
+`browser goto /`, and wait there for the last reply.
+
+To check two tabs, run `up --restart` first, because nixie counts tab names from `t1` at each start.
+Queue this reply and send one message. No card shows:
+
+```wringer
+bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"http://tide-shop.example/"}},{"use":"browser_open","input":{"url":"http://tide-shop.example/"}},{"use":"browser_read","input":{"tabID":"t1"}},{"use":"browser_close","input":{"tabID":"t2"}}]' --text 'I closed the second tab.'
+```
+
+To check the screen, keep a page open and queue 2 replies, because your answer to the card starts a
+turn. Send one message. The card "Click a point on tide-shop.example" shows "Page", and "Screen"
+with the picture and a ring at the point. Approve it with "Click":
+
+```wringer
+bun verify action script-reply --computer '[{"use":"screenshot"},{"use":"screen_click","input":{"x":640,"y":400}}]' --text 'I asked to click.'
+bun verify action script-reply --text 'I clicked.'
+```
+
+To check the shell and files, send one message for each of these replies. No card shows for either.
+After the first, `bun verify model input` shows the command's output. After the second, "tides.txt"
+is on the "Files" page:
+
+```wringer
+bun verify action script-reply --computer '[{"use":"run","input":{"command":"echo tide > tides.txt; ls -l"}}]' --text 'I wrote the file.'
+bun verify action script-reply --computer '[{"use":"read_file","input":{"path":"tides.txt"}},{"use":"export_file","input":{"path":"tides.txt"}}]' --text 'I exported the file.'
+```
+
+To let the assistant press a button such as "Continue" without a card, write a rule for
+`computer.send` and `computer.fetch`, as the [rules map](feature-rules.md) says.
 
 ## Gotchas
 
-- `local` can't move the computer to a new image, because every run starts with no earlier disk. To
-  check a move, run `bun run test:heavy` with the paths of the
-  [move tests](../../../../modules/connectors/src/computer/ready-sandbox.heavy.test.ts) and the
-  [computer page tests](../../../../apps/web/src/components/computer-view.heavy.test.tsx).
-- Only the first computer call after `up` finds the disk new. Run `up --restart` to drive a new
-  disk.
-- A click lands on the tab that an earlier `--kind browser` left open. With no tab, the card names
-  no host. Open a page before you click.
-- The test build runs the shell as a plain process and the browser headless, with no network limits,
-  and its desktop is a fixed picture. A pass shows nothing about the sandbox's network.
-- With one reply queued, the hand-back's turn fails with "Claude API error" and retries on nixie's
-  clock. Queue 2 more replies, and move the clock a minute to retry it.
-- `use-computer` waits for nothing: read the page or the records until the closing reply shows.
+- The desktop is a picture, so look at a `browser screenshot`: a snapshot shows none of it. A new
+  page shows a moment late, so take screenshots until one shows the page, then type.
+- A click on the desktop lands in its middle. Move to a field with Tab or Shift+Tab, one press at a
+  time.
+- While the assistant asks, two "Take over" buttons show on the "Computer" page. Click one by its
+  ref.
+- Press `Control+a`, with a small letter. `Control+A` reaches the desktop as Ctrl+Shift+A.
+- The first page waits for the desktop to start. On a busy machine that can outlast a snapshot's 10
+  seconds, so run the snapshot again before you call it a failure.
+- A lapsed ask, and a click or a command that waited for the hand-back, each start a turn too. Queue
+  a reply for each one first.
+- After you reload the page, press "Take over" again, or the assistant gets the desktop back a
+  minute later.
+- Without `NIXIE_VERIFY_COMPUTER`, nixie has no computer. You see that on the page, and each
+  scripted step fails.

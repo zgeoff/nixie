@@ -1,139 +1,86 @@
 import { expect, test } from 'bun:test';
-import { buildComputerReplies } from './build-computer-replies';
-import { isConversationTurn } from './build-scripted-replies';
+import { buildComputerReplies } from './build-computer-replies.ts';
+import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
+import { getReplyContent } from './test-utils/get-reply-content.ts';
 
-test('it queues the screenshot, the click and the reply for the screen kind', () => {
-  const replies = buildComputerReplies(
-    { kind: 'screen', text: 'I clicked the middle.' },
-    'http://pages.test:4000/',
-  );
+test('it names the view, the tab and the control that the computer last showed', () => {
+  const replies = buildComputerReplies([
+    { use: 'browser_open', input: { url: 'http://tide-shop.example/' } },
+    { use: 'browser_fill', control: 'Name', input: { value: 'Marlow' } },
+    { use: 'browser_read' },
+  ]);
 
-  expect(replies).toStrictEqual([
+  const body = buildScriptedBody([
     {
-      toolUse: { name: 'mcp__nixie__computer_screenshot', input: {} },
-      when: isConversationTurn,
+      name: 'computer_browser_open',
+      input: { url: 'http://reef.example/' },
+      result: '{"tabID":"t1","viewID":"v1"}\n[E4 textbox "Name"]',
     },
     {
-      toolUse: {
-        name: 'mcp__nixie__computer_screen_click',
-        input: { x: 640, y: 400, button: 'left' },
-      },
-      when: isConversationTurn,
+      name: 'computer_browser_open',
+      input: { url: 'http://tide-shop.example/' },
+      result: '{"tabID":"t2","viewID":"v2"}\n[E2 link "Name \\"x\\""] [E7 textbox "Name" = "Kim"]',
     },
-    { text: 'I clicked the middle.', when: isConversationTurn },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'computer_browser_open', input: { url: 'http://tide-shop.example/' } },
+    {
+      name: 'computer_browser_fill',
+      input: { value: 'Marlow', viewID: 'v2', control: 'E7' },
+    },
+    { name: 'computer_browser_read', input: { tabID: 't2' } },
   ]);
 });
 
-test('it queues the navigate, the reload and the reply for the browser-navigate kind', () => {
-  const replies = buildComputerReplies(
-    { kind: 'browser-navigate', text: 'I went to the next page and reloaded it.' },
-    'http://pages.test:4000/',
-  );
-
-  expect(replies).toStrictEqual([
-    {
-      toolUse: {
-        name: 'mcp__nixie__computer_browser_navigate',
-        input: { tab: 't1', url: 'http://pages.test:4000/next' },
-      },
-      when: isConversationTurn,
-    },
-    {
-      toolUse: { name: 'mcp__nixie__computer_browser_reload', input: { tab: 't1' } },
-      when: isConversationTurn,
-    },
-    { text: 'I went to the next page and reloaded it.', when: isConversationTurn },
+test('it names the control that a fill of the vault presses', () => {
+  const [reply] = buildComputerReplies([
+    { use: 'vault_sign_in', control: 'Sign in', input: { entryID: 'acc_1' } },
   ]);
+
+  const body = buildScriptedBody([
+    {
+      name: 'computer_browser_open',
+      input: {},
+      result: '{"tabID":"t1","viewID":"v1"}\n[E3 button "Sign in"]',
+    },
+  ]);
+
+  expect(reply && getReplyContent(reply, body)).toStrictEqual({
+    name: 'vault_sign_in',
+    input: { entryID: 'acc_1', viewID: 'v1', submit: 'E3' },
+  });
 });
 
-test('it queues a ps run and the reply for the shell-processes kind', () => {
-  const replies = buildComputerReplies(
-    { kind: 'shell-processes', text: 'I listed them.' },
-    'http://pages.test:4000/',
-  );
-
-  expect(replies).toStrictEqual([
-    {
-      toolUse: { name: 'mcp__nixie__computer_run', input: { command: 'ps -e -o args=' } },
-      when: isConversationTurn,
-    },
-    { text: 'I listed them.', when: isConversationTurn },
+test('it names the control that a payment presses', () => {
+  const [reply] = buildComputerReplies([
+    { use: 'wallet_pay', control: 'Pay now', input: { item: 'a tide table' } },
   ]);
+
+  const body = buildScriptedBody([
+    {
+      name: 'computer_browser_open',
+      input: {},
+      result: '{"tabID":"t1","viewID":"v1"}\n[E7 button "Pay now"]',
+    },
+  ]);
+
+  expect(reply && getReplyContent(reply, body)).toStrictEqual({
+    name: 'wallet_pay',
+    input: { item: 'a tide table', viewID: 'v1', submit: 'E7' },
+  });
 });
 
-test('it leaves the shell-processes replies to the conversation turn when the consent checker asks first', () => {
-  const replies = buildComputerReplies(
-    { kind: 'shell-processes', text: 'I listed them.' },
-    'http://pages.test:4000/',
-  );
+test('it says which control the page lacks', () => {
+  const [reply] = buildComputerReplies([{ use: 'browser_click', control: 'Continue' }]);
 
-  const checker = {
-    tools: [{ name: 'StructuredOutput' }],
-    messages: [{ role: 'user', content: 'Message 35:\nList the processes that your shell shows.' }],
-  };
-
-  const conversation = {
-    tools: [{ name: 'ToolSearch' }],
-    messages: [
-      {
-        role: 'system',
-        content:
-          'The following deferred tools are now available via ToolSearch:\nmcp__nixie__computer_run\nmcp__nixie__task_start\n',
-      },
-    ],
-  };
-
-  expect(replies.map((reply) => [reply.when?.(checker), reply.when?.(conversation)])).toStrictEqual(
-    [
-      [false, true],
-      [false, true],
-    ],
-  );
-});
-
-test('it queues the 2 opens and the reply for the browser-two-tabs kind', () => {
-  const replies = buildComputerReplies(
-    { kind: 'browser-two-tabs', text: 'I opened 2 tabs.' },
-    'http://pages.test:4000/',
-  );
-
-  expect(replies).toStrictEqual([
+  const body = buildScriptedBody([
     {
-      toolUse: {
-        name: 'mcp__nixie__computer_browser_open',
-        input: { url: 'http://pages.test:4000/' },
-      },
-      when: isConversationTurn,
+      name: 'computer_browser_open',
+      input: {},
+      result: '{"tabID":"t1","viewID":"v1"}\n[E4 textbox "Name"]',
     },
-    {
-      toolUse: {
-        name: 'mcp__nixie__computer_browser_open',
-        input: { url: 'http://pages.test:4000/next' },
-      },
-      when: isConversationTurn,
-    },
-    { text: 'I opened 2 tabs.', when: isConversationTurn },
   ]);
-});
 
-test('it queues the fetch, the open and the reply for the fetch-and-open kind', () => {
-  const replies = buildComputerReplies(
-    { kind: 'fetch-and-open', text: 'I fetched and opened it.' },
-    'http://pages.test:4000/',
-  );
-
-  expect(replies).toStrictEqual([
-    {
-      toolUse: { name: 'mcp__nixie__web_fetch', input: { url: 'http://pages.test:4000/' } },
-      when: isConversationTurn,
-    },
-    {
-      toolUse: {
-        name: 'mcp__nixie__computer_browser_open',
-        input: { url: 'http://pages.test:4000/' },
-      },
-      when: isConversationTurn,
-    },
-    { text: 'I fetched and opened it.', when: isConversationTurn },
-  ]);
+  expect(() => reply !== undefined && getReplyContent(reply, body)).toThrow(/named Continue/u);
 });

@@ -1,143 +1,179 @@
-import type { Clock } from '@heynixie/clock';
-import type { CheckedTables } from '@heynixie/db/migration';
-import type { Definitions, Log } from '@heynixie/log/records';
-import type { Selectable } from 'kysely';
+import type {
+  ActionOrigin,
+  Actor,
+  SubjectRef,
+  WiredRead,
+  WiredReadPort,
+  WriteTx,
+} from '@heynixie/kernel';
+import type { SearchQueries } from '@heynixie/search';
+import type { VersionsTables } from '@heynixie/versions';
+import type { z } from 'zod';
+import type { checklistItemSchema, noteContentSchema } from './notes/notebook-notes.ts';
 
-export const linkTypes = ['supersedes', 'disputes', 'part-of', 'cites', 'related'] as const;
+export type LinkType = 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
 
-export type LinkType = (typeof linkTypes)[number];
+// The whole content of one version, sealed in its event.
+export type NoteContent = z.infer<typeof noteContentSchema>;
 
-export type TargetKind = 'note' | 'memory' | 'moment' | 'event';
+export type ChecklistItem = z.infer<typeof checklistItemSchema>;
 
-// A note, a memory item and a moment take a short ID or a UUID, and an event takes the decimal ID
-// that log.read shows.
-export type LinkTarget =
-  | { readonly note: string }
-  | { readonly memory: string }
-  | { readonly moment: string }
-  | { readonly event: string };
-
-type NoteState = 'active' | 'forgetting' | 'forgotten';
-
-interface NotebookNoteTable {
+interface NotesTable {
   readonly note_id: string;
-  readonly short_id: string;
-  readonly state: NoteState;
-  readonly version: number;
-  readonly text_seq: number;
+
+  // set by a write or an edit alone
+  readonly edited_at_ms: number;
   readonly is_private: number;
-  readonly created_at: number;
-  readonly edited_at: number;
-  readonly read_at: number | null;
-  readonly owner_opened_at: number | null;
-  readonly retired_at: number | null;
-  readonly retire_at: number | null;
+  readonly retire_at_ms: number | null;
+
+  // by the user, through open-private
+  readonly opened_at_ms: number | null;
+
+  // by the assistant
+  readonly read_at_ms: number | null;
 }
 
-interface NotebookVersionTable {
-  readonly note_id: string;
-  readonly version: number;
-  readonly seq: number;
-  readonly writer: string;
-  readonly model: string;
-  readonly chars: number;
-  readonly created_at: number;
-}
+export interface LinksTable {
+  // the event that holds the reason
+  readonly event_id: string;
+  readonly from_id: string;
 
-interface NotebookLinkTable {
-  readonly link_key: string;
-  readonly from_note_id: string;
-  readonly from_item: number;
-  readonly target_kind: TargetKind;
-  readonly target_id: string;
+  // the number of a checklist item, or null for a link from the whole note
+  readonly item: number | null;
+  readonly to_type: string;
+  readonly to_id: string;
   readonly type: LinkType;
-  readonly reason_seq: number | null;
-  readonly created_at: number;
+  readonly at_ms: number;
 }
 
-interface MemoryItemView {
-  readonly item_id: string;
-  readonly short_id: string | null;
-  readonly state: string;
+// The tables hold structure only: IDs, versions, privacy, times and links. Every title, text, tag
+// and reason stays sealed in the events.
+export interface NotebookOwnTables {
+  readonly notebook_notes: NotesTable;
+  readonly notebook_links: LinksTable;
 }
 
-interface MomentView {
-  readonly moment_id: string;
-  readonly short_id: string;
-  readonly state: string;
+export type NotebookTables = VersionsTables<'notebook', 'note'> & NotebookOwnTables;
+
+export interface NotebookScope {
+  readonly name: 'notebook';
+  readonly tables: NotebookTables;
+  readonly subjects: 'notebook.note';
 }
 
-// A type alias, because Kysely's table map needs the index signature that an interface lacks.
-export type NotebookTables = CheckedTables<
-  Readonly<{
-    notebook_notes: NotebookNoteTable;
-    notebook_versions: NotebookVersionTable;
-    notebook_links: NotebookLinkTable;
-    memory_items: MemoryItemView;
-    moments: MomentView;
-  }>,
-  'memory_items' | 'moments'
+// The app's words for another feature's record, such as a memory's gist. The action is null for a
+// card, which only the user reads. The answer is null when the action may not read the record.
+export type DescribeRecord = WiredReadPort<
+  [action: ActionOrigin | null, subject: SubjectRef],
+  string | null
 >;
 
-export type NoteRow = Selectable<NotebookNoteTable>;
+// The subject types that a link may point at beside a note. Only a memory can be superseded or
+// disputed.
+export interface LinkTargets {
+  readonly memory: readonly string[];
+  readonly moment: readonly string[];
 
-export type LinkRow = Selectable<NotebookLinkTable>;
+  // records of the log, such as a message
+  readonly event: readonly string[];
+}
 
-export interface NotebookSettings {
-  // the most characters of one body
-  readonly noteChars: number;
+export interface NotebookOptions {
+  // Whether an actor is the user, who sees a private note only when they ask to.
+  readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
 
-  // active notes; a write past it is NOTEBOOK_FULL
+  // The thread that hears when the user forgot a note.
+  readonly threadID: string;
+  readonly ownerName: string;
+  readonly describeRecord: DescribeRecord;
+
+  // Whether another feature's record is retired, or false when the action may not read it.
+  readonly readIsRetired: WiredReadPort<[action: ActionOrigin, subject: SubjectRef], boolean>;
+
+  // The ID that the assistant reads for a record, also once the record is forgotten, or null for a
+  // record with none.
+  readonly readShortID: (wired: WiredRead, subject: SubjectRef) => Promise<string | null>;
+
+  // The model that a thread runs on, kept with each version the thread writes.
+  readonly readThreadModel: (
+    wired: WiredRead,
+    threadID: string,
+  ) => Promise<{ readonly model: string } | null>;
+
+  // Takes every known secret out of a text. A read scrubs a note's text before it cuts it.
+  readonly scrubText: (text: string) => string;
+
+  // The user's time zone, for a note that retires on a date.
+  readonly readZone: (wired: WiredRead) => Promise<string>;
+
+  readonly linksTo: LinkTargets;
+
+  // Retired notes count too.
   readonly maxNotes: number;
-
-  // a related reason on more links than this is repeated
-  readonly checkReasonRepeats: number;
+  readonly noteChars: number;
 }
 
-export const defaultNotebookSettings: NotebookSettings = {
-  noteChars: 50_000,
-
-  // Measured: 1,000 notes of 50,000 characters take about 33 minutes to encode and about 600 MiB
-  // of memory, past the 10 minutes and 512 MiB that fit; 250 notes take about 8 minutes.
-  maxNotes: 250,
-  checkReasonRepeats: 3,
-};
-
-// What the notebook reads of memory: the IDs and the gists. Memory owns the answers.
-export interface NotebookMemory {
-  // each ID, short or UUID, mapped to the item's UUID
-  readonly readItemIDMap: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
-  readonly readShortIDs: (itemIDs: readonly string[]) => Promise<ReadonlyMap<string, string>>;
-
-  // null when the item holds no readable gist
-  readonly readGist: (itemID: string) => Promise<string | null>;
+// What the operations share.
+export interface NotebookParts extends NotebookOptions {
+  readonly search: SearchQueries;
+  readonly writeForgottenNews: (tx: WriteTx<NotebookScope>, note: ForgottenNote) => Promise<void>;
 }
 
-export interface NotebookContext {
-  readonly log: Log;
-  readonly definitions: () => Definitions;
-  readonly clock: Pick<Clock, 'now' | 'sleep'>;
-  readonly settings: NotebookSettings;
-  readonly memory: NotebookMemory;
+interface ForgottenNote {
+  readonly noteID: string;
+  readonly shortID: string;
 }
 
-// The thread whose step called the forget tool: the forget's cleanup waits for that step to end.
-export interface NoteForgetCaller {
-  readonly thread: string;
+// A note that isn't forgotten, from the notebook's tables. Nothing here opens a sealed event.
+export interface NoteRow {
+  readonly noteID: string;
+  readonly shortID: string;
+  readonly version: number;
+  readonly firstVersion: number;
+  readonly isRetired: boolean;
+  readonly isPrivate: boolean;
+  readonly editedAtMs: number;
+  readonly retireAtMs: number | null;
+  readonly openedAtMs: number | null;
+  readonly readAtMs: number | null;
 }
 
-// A step that runs: a rerun or a takeover of the same step key claims a new generation.
-export interface RunningStepClaim {
-  readonly stepKey: string;
-  readonly generation: number;
-
-  // when the step's lease expires, on the clock of the notebook
-  readonly expiresAtMs: number;
+// Who reads, and whether a private note shows to them.
+export interface Reader {
+  readonly isOwner: boolean;
+  readonly showsPrivate: boolean;
 }
 
-// Who writes: the conversation, or the task whose run called the tool. The server sets both from
-// the turn, never from a tool's input.
-export interface NoteWriter {
-  readonly writer: string;
-  readonly model: string;
+// How many notes dispute one record, and how many replace it.
+export interface LinkCounts {
+  readonly disputes: number;
+  readonly supersedes: number;
+}
+
+export type CountLinksTo = WiredReadPort<
+  [items: readonly SubjectRef[]],
+  ReadonlyMap<string, LinkCounts>
+>;
+
+// The notes that link to one record, for another feature to show beside it.
+export interface LinksTo extends LinkCounts {
+  // up to 25, with a null title for a note that won't open
+  readonly notes: readonly {
+    readonly noteID: string;
+    readonly title: string | null;
+    readonly item: number | null;
+    readonly type: LinkType;
+  }[];
+  readonly total: number;
+}
+
+export type ReadLinksTo = WiredReadPort<
+  [action: ActionOrigin, items: readonly SubjectRef[]],
+  ReadonlyMap<string, LinksTo>
+>;
+
+// The whole current version of a note, for a feature that takes a note as its input.
+export interface NoteText {
+  readonly subject: SubjectRef;
+  readonly text: string;
 }

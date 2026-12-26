@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildStubResourceMocks } from './build-stub-resource-mocks';
+import { buildStubResourceMocks } from './build-stub-resource-mocks.ts';
 
 test('it resolves the wait for a resource with the inputs it registered', async () => {
   const stub = buildStubResourceMocks();

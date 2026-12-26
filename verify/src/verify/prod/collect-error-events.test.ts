@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { collectErrorEvents } from './collect-error-events';
+import { collectErrorEvents } from './collect-error-events.ts';
 
 test('it collects the event of each error line', () => {
   const logText = [

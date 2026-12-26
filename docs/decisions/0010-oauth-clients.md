@@ -3,6 +3,7 @@
 - Date: 2026-10-08
 - Decided by: the user
 - Status: decided
+- Not built yet: [Google](../design/features/google.md)
 
 ## Decision
 
@@ -12,8 +13,8 @@ project for each deployment.
 ## Why
 
 - You can connect your accounts without giving the nixie project access to your data.
-- In October 2026, we used our unverified production desktop client to access Gmail on day 8, past
-  the seven-day testing limit.
+- In an October 2026 test, an unverified desktop client in production status still reached Gmail on
+  day 8, past the seven-day testing limit.
 
 ## Rejected alternatives
 

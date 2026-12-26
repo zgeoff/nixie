@@ -1,0 +1,122 @@
+import { expect, test } from 'bun:test';
+import { waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { buildMockPasskey } from '../../system/test-utils/build-mock-passkey.ts';
+import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { render } from '../../system/test-utils/render.tsx';
+import { AutoLock } from './auto-lock.tsx';
+
+function setupTest() {
+  const stub = buildStubNixie({
+    'devices.set-auto-lock': null,
+    'devices.list-passkeys': [buildMockPasskey()],
+  });
+
+  const lock = buildStubLock();
+
+  return {
+    stub,
+    lock,
+    user: userEvent.setup(),
+    show: () => render(<AutoLock />, { nixie: stub.nixie, lock: lock.lock }),
+  };
+}
+
+test('it sets after how many minutes the browser locks itself', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes: null,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  const rendered = ctx.show();
+
+  const minutes = await rendered.findByRole('spinbutton', { name: /Minutes without a touch/u });
+
+  await ctx.user.clear(minutes);
+  await ctx.user.type(minutes, '25');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.lock.counts.checks).toBe(1);
+  });
+
+  expect(ctx.stub.calls).toContainEqual({
+    operation: 'devices.set-auto-lock',
+    input: { afterMinutes: 25 },
+    clientActionID: expect.any(String),
+  });
+});
+
+test('it turns the automatic lock off', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes: 5,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  const rendered = ctx.show();
+
+  await rendered.findByText('It locks once nobody has touched it for 5 minutes.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Never lock by itself' }));
+
+  await waitFor(() => {
+    expect(ctx.lock.counts.checks).toBe(1);
+  });
+
+  expect(ctx.stub.calls).toContainEqual({
+    operation: 'devices.set-auto-lock',
+    input: { afterMinutes: null },
+    clientActionID: expect.any(String),
+  });
+});
+
+test('it still shows a time that is set once you have no passkey left', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', []);
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes: 5,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  const rendered = ctx.show();
+
+  await expect(
+    rendered.findByText('It locks once nobody has touched it for 5 minutes.'),
+  ).resolves.toBeInTheDocument();
+});
+
+test.each([
+  [5, null],
+  [25, 25],
+])('it starts the field at %d minutes when the time set is %p', async (shown, afterMinutes) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  const rendered = ctx.show();
+
+  await expect(
+    rendered.findByRole('spinbutton', { name: /Minutes without a touch/u }),
+  ).resolves.toHaveValue(shown);
+});

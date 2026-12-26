@@ -1,0 +1,2543 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
+import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
+import {
+  COPY_FILES,
+  openSqliteStore,
+  restoreStoreCopy,
+  writeStoreCopy,
+} from '@heynixie/store-sqlite';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { toSettledResult } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
+import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
+import { startModelHost } from '../start/test-utils/start-model-host.ts';
+import { buildJourneyClock } from './build-journey-clock.ts';
+import { buildSearchTurn } from './build-search-turn.ts';
+import { openBrowserPage } from './open-browser-page.ts';
+import { readModelRequestTexts } from './read-model-request-texts.ts';
+import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
+import { startServedJourney } from './start-served-journey.ts';
+import type { ServedJourney } from './start-served-journey.ts';
+import { startStreamCounter } from './start-stream-counter.ts';
+import type { StreamCounter } from './start-stream-counter.ts';
+import type { InstalledStore } from './write-installed-store.ts';
+import { writeJourneyModel } from './write-journey-model.ts';
+import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
+import { writeJourneyStore } from './write-journey-store.ts';
+import { writeWebClientBuild } from './write-web-client-build.ts';
+
+interface StartedOn {
+  readonly served: InstalledStore;
+  readonly model: JourneyModel | null;
+  readonly webDir: string;
+}
+
+async function setupTest() {
+  const folder = await mkdtemp(join(tmpdir(), 'nixie-web-journey-'));
+
+  const running: ServedJourney[] = [];
+
+  // what each nixie was started on, for its restart
+  const starts = new Map<ServedJourney, StartedOn>();
+
+  const counters: StreamCounter[] = [];
+
+  // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
+  onTestFinished(async () => {
+    await Promise.all(counters.map((counter) => counter.stop()));
+    await Promise.all(running.map((served) => served.stop()));
+
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  const store = await writeJourneyStore(folder);
+
+  const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
+
+  // Whether the code runtime refuses to destroy a sandbox now.
+  const runtime = { refusesDestroys: false };
+
+  return {
+    clock,
+    runtime,
+    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
+
+    // Writes a picture of 2 by 2 red dots as a BMP, and returns its path.
+    writeBitmap: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+      const bytes = Buffer.alloc(70);
+
+      bytes.write('BM');
+      bytes.writeUInt32LE(70, 2);
+      bytes.writeUInt32LE(54, 10);
+      bytes.writeUInt32LE(40, 14);
+      bytes.writeInt32LE(2, 18);
+      bytes.writeInt32LE(2, 22);
+      bytes.writeUInt16LE(1, 26);
+      bytes.writeUInt16LE(24, 28);
+      bytes.fill(Buffer.from([0, 0, 255]), 54, 60);
+      bytes.fill(Buffer.from([0, 0, 255]), 62, 68);
+
+      await writeFile(path, bytes);
+
+      return path;
+    },
+
+    // Writes a tenth of a second of silence as a WAV, and returns its path.
+    writeSilence: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+      const bytes = Buffer.alloc(844, 128);
+
+      bytes.write('RIFF');
+      bytes.writeUInt32LE(836, 4);
+      bytes.write('WAVEfmt ', 8);
+      bytes.writeUInt32LE(16, 16);
+      bytes.writeUInt16LE(1, 20);
+      bytes.writeUInt16LE(1, 22);
+      bytes.writeUInt32LE(8000, 24);
+      bytes.writeUInt32LE(8000, 28);
+      bytes.writeUInt16LE(1, 32);
+      bytes.writeUInt16LE(8, 34);
+      bytes.write('data', 36);
+      bytes.writeUInt32LE(800, 40);
+
+      await writeFile(path, bytes);
+
+      return path;
+    },
+
+    // Writes bytes that no player can decode, and returns their path.
+    writeNoise: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+
+      await writeFile(path, 'this holds no sound');
+
+      return path;
+    },
+    writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
+    readTexts: readModelRequestTexts,
+
+    // Puts a server in front of nixie that counts the live streams a browser holds.
+    countStreams: (served: ServedJourney): StreamCounter => {
+      const counter = startStreamCounter(served.url);
+
+      counters.push(counter);
+
+      return counter;
+    },
+
+    // A scripted model whose code runs on a fake runtime, so the test needs no Docker.
+    writeCodeModel: (turns: readonly JourneyTurn[]): Promise<JourneyModel> => {
+      const fake = createFakeCodeRuntime(runFakeLines);
+
+      fake.at = (moment) =>
+        moment === 'destroy' && runtime.refusesDestroys
+          ? Promise.reject(new Error('the runtime is busy'))
+          : Promise.resolve();
+
+      return writeJourneyModel(folder, turns, { code: fake.runtime });
+    },
+
+    // Copies the installed store and restores the copy beside it, with the same root key.
+    restore: async (): Promise<InstalledStore> => {
+      const opened = await openSqliteStore(store.dataPath, {
+        log: throwHookFailure,
+      });
+
+      invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
+
+      const copyFolder = join(folder, 'copy');
+
+      await writeStoreCopy(opened.store, {
+        folder: copyFolder,
+        copyID: 'copy',
+        takenAtMs: Date.UTC(2026, 11, 16, 12),
+        apart: KEY_TABLES,
+        seqFrom: LOG_SEQ,
+        lineID: crypto.randomUUID(),
+      });
+
+      await opened.store.close();
+
+      const dataPath = join(folder, 'restored.db');
+
+      const joined = await restoreStoreCopy({
+        dataPath: join(copyFolder, COPY_FILES.data),
+        apartPath: join(copyFolder, COPY_FILES.apart),
+        apart: KEY_TABLES,
+        storePath: dataPath,
+        lineID: crypto.randomUUID(),
+      });
+
+      invariant(joined.kind === 'joined', `the restore ended ${joined.kind}`);
+
+      return { dataPath, rootKeyPath: store.rootKeyPath };
+    },
+
+    // Serves the web client from a new nixie whose settings name no model. Its shed is a provider
+    // that gives the answer once it holds a key.
+    startNew: async (answer: string) => {
+      const shed = serveScriptedModelAPI([
+        buildMessagesStream({ blocks: [{ type: 'text', text: answer }], stopReason: 'end_turn' }),
+      ]);
+
+      onTestFinished(() => shed.stop());
+
+      const host = await startModelHost({
+        runtime: setupProcessSandboxes(),
+        baseURL: shed.baseURL,
+        shedURL: `${shed.baseURL}/shed`,
+        isNew: true,
+        webDir: await writeWebClientBuild(folder),
+      });
+
+      return { ...host, requests: shed.requests };
+    },
+
+    // Serves the web client's build beside the API, on the installed store unless the test names
+    // another.
+    // A null model starts a nixie with none.
+    start: async (
+      model: JourneyModel | null,
+      served: InstalledStore = store,
+      webEntry?: Parameters<typeof writeWebClientBuild>[1],
+    ) => {
+      const webDir = await writeWebClientBuild(folder, webEntry);
+
+      const started = await startServedJourney(served, 0, {
+        clock,
+        ...(model === null ? {} : { model }),
+        webDir,
+      });
+
+      running.push(started);
+      starts.set(started, { served, model, webDir });
+
+      return started;
+    },
+
+    // Stops nixie, and starts it again on the same store, model and port.
+    restart: async (stopped: ServedJourney) => {
+      const startedOn = starts.get(stopped);
+
+      invariant(startedOn !== undefined, 'the test started this nixie');
+
+      await stopped.stop();
+
+      const started = await startServedJourney(startedOn.served, stopped.port, {
+        clock,
+        ...(startedOn.model === null ? {} : { model: startedOn.model }),
+        webDir: startedOn.webDir,
+      });
+
+      running.push(started);
+      starts.set(started, startedOn);
+
+      return started;
+    },
+  };
+}
+
+test('it pauses nixie from the banner, says who paused it, and resumes it', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.clickButton('Pause nixie');
+
+  const paused = await page.waitForText('No task takes a new step until you resume it.');
+
+  await page.clickButton('Resume nixie');
+
+  const resumed = await page.waitForText('Pause nixie');
+
+  expect({
+    paused:
+      /nixie is paused by you since .+\. No task takes a new step until you resume it\./u.test(
+        paused,
+      ),
+    offersPause: paused.includes('Pause nixie'),
+    isBannerGone: !resumed.includes('nixie is paused'),
+  }).toStrictEqual({ paused: true, offersPause: false, isBannerGone: true });
+});
+
+test('it shows a pause and a resume that another device makes while the page is open, with no reload', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.waitForText('Pause nixie');
+
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('kernel.pause', {});
+
+  const paused = await page.waitForText('No task takes a new step until you resume it.');
+
+  await laptop.act('kernel.resume', {});
+
+  const resumed = await page.waitForText('Pause nixie');
+
+  expect({
+    isPaused: paused.includes('nixie is paused by you'),
+    isBannerGone: !resumed.includes('nixie is paused'),
+  }).toStrictEqual({ isPaused: true, isBannerGone: true });
+});
+
+test('it says a restore paused nixie, that approvals will be asked again, and resumes it', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const restored = await ctx.restore();
+  const served = await ctx.start(model, restored);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  const paused = await page.waitForText(
+    'Approvals you gave before the restore will be asked again.',
+  );
+
+  await page.clickButton('Resume nixie');
+
+  const resumed = await page.waitForText('Pause nixie');
+
+  expect({
+    paused:
+      /nixie is paused by a restore since .+\. No task takes a new step until you resume it\./u.test(
+        paused,
+      ),
+    isBannerGone: !resumed.includes('nixie is paused'),
+  }).toStrictEqual({ paused: true, isBannerGone: true });
+});
+
+test('it offers only the resume of all of nixie in a restored store that was paused before its copy', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const first = await ctx.start(model);
+  const enrolled = await first.enrol('Laptop');
+
+  await first.client(enrolled.token).act('kernel.pause', {});
+  await first.stop();
+
+  const restored = await ctx.restore();
+  const served = await ctx.start(model, restored);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.waitForText('nixie is paused by a restore');
+
+  const shown = await page.waitForText('\nStop');
+
+  await page.clickButton('Resume nixie');
+
+  const resumed = await page.waitForText('Pause nixie');
+
+  expect({
+    resumes: shown.split('\n').filter((line) => line.startsWith('Resume')),
+    isBannerGone: !resumed.includes('nixie is paused'),
+  }).toStrictEqual({ resumes: ['Resume nixie'], isBannerGone: true });
+});
+
+test.each([
+  {
+    name: 'pause',
+    before: [],
+    button: 'Pause nixie',
+    after: 'Resume nixie',
+  },
+  {
+    name: 'resume',
+    before: ['kernel.pause'] as const,
+    button: 'Resume nixie',
+    after: 'Pause nixie',
+  },
+])(
+  'it keeps trying the $name while nixie is stopped, and finishes it once nixie is back',
+  async (row) => {
+    const ctx = await setupTest();
+    const model = await ctx.writeModel([]);
+    const served = await ctx.start(model);
+    const page = await openBrowserPage(served.url, served.issueCode);
+    const enrolled = await served.enrol('Laptop');
+
+    const laptop = served.client(enrolled.token);
+
+    for (const operation of row.before) {
+      await laptop.act(operation, {});
+    }
+
+    await page.signIn();
+    await page.waitForText(row.button);
+    await served.stop();
+    await page.clickButton(row.button);
+    await page.waitForText('nixie has not answered. Trying again…');
+    await ctx.restart(served);
+
+    const shown = await page.waitForText(row.after);
+
+    expect(shown).not.toInclude('nixie has not answered.');
+  },
+);
+
+test('it shows you, in Chrome on the served web client, the reply the model gives after its tool call', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_sweet_peas',
+          name: 'notebook_write',
+          input: { title: 'Sweet peas', body: 'The sweet peas grow by the fence.' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I noted the sweet peas.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('I grow sweet peas by the fence.');
+
+  const shown = await page.waitForText('I noted the sweet peas.');
+  const laptop = await served.enrol('Laptop');
+  const notes = await served.client(laptop.token).act('notebook.list', {});
+
+  expect({
+    isYoursShown: shown.includes('I grow sweet peas by the fence.'),
+    titles: notes.kind === 'done' ? notes.value.notes.map((note) => note.title) : [],
+    result: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
+  }).toStrictEqual({
+    isYoursShown: true,
+    titles: ['Sweet peas'],
+    result: [expect.stringContaining('"version":1')],
+  });
+});
+
+test('it marks for the model the line you paste into a message, and sends a picture of a type that nixie does not take as one it does', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [{ type: 'text', text: 'Saturday it is.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  const picture = await ctx.writeBitmap('seed-swap.bmp');
+
+  // the browser itself cuts and pastes, so the page hears what a person's paste makes it hear
+  await page.view.click('textarea');
+  await page.view.type('Swap moved to Sat 9am');
+  await page.pressEditKeys('selectAll');
+  await page.pressEditKeys('cut');
+  await page.view.type('  Check this: ');
+  await page.pressEditKeys('paste');
+  await page.updateFileField('input[type=file][multiple]', picture);
+  await page.waitForSelector('img[alt="seed-swap.jpg"]');
+  await page.view.press('Enter');
+  await page.waitForText('Saturday it is.');
+
+  const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
+
+  // this journey's model sees no pictures, so the line that names one stands for it
+  expect(read).toMatch(
+    /\nCheck this: <pasted [^>]*>Swap moved to Sat 9am<\/pasted [^>]*>\n<dropped-image /u,
+  );
+});
+
+test.each([
+  [1280, 860, false],
+  [390, 844, true],
+] as const)(
+  'it opens a long conversation at the message that a link names, with nothing past the edge, at %ix%i',
+  async (width, height, isMobile) => {
+    const ctx = await setupTest();
+    const served = await ctx.start(null);
+    const laptop = await served.enrol('Laptop');
+
+    const you = served.client(laptop.token);
+
+    const first = await you.act('conversation.post', { text: `The first bed ${'x'.repeat(300)}` });
+
+    await Promise.all(
+      Array.from({ length: 100 }, (_, index) =>
+        you.act('conversation.post', { text: `Bed ${index}` }),
+      ),
+    );
+
+    await you.act('conversation.post', { text: 'The last bed' });
+
+    invariant(first.kind === 'done', 'the first message was posted');
+
+    const page = await openBrowserPage(served.url, served.issueCode);
+
+    await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      mobile: isMobile,
+      deviceScaleFactor: 1,
+    });
+
+    await page.signIn();
+    await page.waitForText('The last bed');
+    await page.view.navigate(`${served.url}/?message=${first.value.messageID}`);
+    await page.waitForText('The first bed');
+
+    const layout: unknown = await page.view.evaluate(`(() => {
+      const message = document.querySelector('#message-${first.value.messageID}');
+      const scroller = document.querySelector('ol[aria-label="Conversation"]').parentElement;
+      const box = message.getBoundingClientRect();
+      const view = scroller.getBoundingClientRect();
+      return {
+        isInView: box.top >= view.top && box.top < view.bottom,
+        isScrollable: scroller.scrollHeight > scroller.clientHeight,
+        isScrolledSideways: scroller.scrollWidth > scroller.clientWidth,
+        doesPageOverflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    })()`);
+
+    expect(layout).toStrictEqual({
+      isInView: true,
+      isScrollable: true,
+      isScrolledSideways: false,
+      doesPageOverflow: false,
+    });
+  },
+);
+
+test('it keeps the message you read in place on a phone while older ones load above it', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  await you.act('conversation.post', { text: 'The first bed' });
+
+  await Promise.all(
+    Array.from({ length: 110 }, (_, index) =>
+      you.act('conversation.post', { text: `Bed ${index} ${'x'.repeat(index)}` }),
+    ),
+  );
+
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    mobile: true,
+    deviceScaleFactor: 1,
+  });
+
+  await page.holdReplies('beforeMessageID');
+  await page.signIn();
+  await page.waitForSelector('ol[aria-label="Conversation"] li[id^=message-]:nth-of-type(3)');
+
+  const before: unknown = await page.view.evaluate(`(() => {
+    const list = document.querySelector('ol[aria-label="Conversation"]');
+    const read = list.querySelectorAll('li[id^=message-]')[2];
+    const readTop = () => read.getBoundingClientRect().top;
+    list.parentElement.scrollTop += readTop() - list.parentElement.getBoundingClientRect().top - 40;
+    globalThis.readTop = readTop;
+    return Math.round(readTop());
+  })()`);
+
+  await page.waitForText('Loading earlier messages…');
+  await page.waitForPaint();
+  await page.releaseReplies();
+  await page.waitForText('The first bed');
+  await page.waitForPaint();
+
+  const after: unknown = await page.view.evaluate('Math.round(globalThis.readTop())');
+
+  expect(after).toBe(before);
+});
+
+test('it shows the password of a locked account after one tap of the passkey that locked it', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+  await page.view.navigate(`${served.url}/vault`);
+
+  const form = 'form[aria-label="Add an entry"]';
+
+  await page.waitForSelector(form);
+  await page.writeField(`${form} input[name=label]`, 'Tide shop');
+  await page.writeField(`${form} input[name=site]`, 'https://tide.example');
+  await page.writeField(`${form} input[name=password]`, 'marlow-harbour-47');
+  await page.clickButton('Add entry');
+  await page.clickButton('Lock');
+  await page.waitForButton('Unlock');
+  await page.countSheets();
+  await page.clickButton('Reveal password');
+  await page.waitForText('marlow-harbour-47');
+
+  const taps = await page.readSheetCount();
+
+  expect(taps).toBe(1);
+});
+
+test('it says that older backups keep the text when you ask to forget a message, before you confirm', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('The spare key is under the blue pot.');
+  await page.waitForText('Noted.');
+  await page.clickButton('Forget');
+
+  const asked = await page.waitForText('Forget for good');
+
+  expect(asked).toInclude(
+    "Forget this message for good? nixie erases its text. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.",
+  );
+});
+
+test('it keeps the forget button of a note in place when the history loads', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeNote({ title: 'Spare key', body: 'It is under the blue pot.' });
+
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.waitForText('Pause nixie');
+  await page.holdReplies('notebook.versions');
+  await page.watchButton('Forget this note');
+  await page.view.click('a[href="/notebook"]');
+  await page.view.click('ul[aria-label="Notes"] a');
+  await page.waitForText('Forget this note');
+  await page.waitForPaint();
+  await page.releaseReplies();
+  await page.waitForSelector('section[aria-label="History"] li');
+
+  const tops = await page.readButtonTops();
+
+  expect(tops).toStrictEqual([expect.any(Number)]);
+});
+
+test('it keeps the buttons of a page in place when the banner above them loads', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.holdReplies('kernel.status');
+  await page.watchButton('Search');
+  await page.view.navigate(`${served.url}/memory`);
+  await page.waitForSelector('button[aria-label="Menu"]');
+  await page.waitForPaint();
+  await page.releaseReplies();
+  await page.waitForText('Pause nixie');
+  await page.waitForSelector('form[role="search"] button');
+
+  const tops = await page.readButtonTops();
+
+  expect(tops).toStrictEqual([expect.any(Number)]);
+});
+
+test('it brings why an approval was refused into view, on a card taller than a phone', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk, and never at noon. '.repeat(80) },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/approvals`);
+  await page.openCards();
+  await page.waitForSelector('button[name=approve]:enabled');
+
+  await page.replaceReplies('kernel.answer', {
+    kind: 'stale',
+    current: { sentence: 'Write a note', fields: [] },
+  });
+
+  await page.view.evaluate(
+    "document.querySelector('button[name=approve]').scrollIntoView({ block: 'center' })",
+  );
+
+  await page.view.click('button[name=approve]');
+  await page.waitForText('This changed after you opened it.');
+  await page.waitForPaint();
+
+  const shown: unknown = await page.view.evaluate(`(() => {
+    const notice = document.querySelector('[aria-label="What changed"]').getBoundingClientRect();
+    const card = document.querySelector('main section').getBoundingClientRect();
+    return {
+      isCardTallerThanScreen: card.height > innerHeight,
+      isNoticeInView: notice.top >= 0 && notice.bottom <= innerHeight,
+    };
+  })()`);
+
+  expect(shown).toStrictEqual({ isCardTallerThanScreen: true, isNoticeInView: true });
+});
+
+test('it scrolls a show that is longer than a phone to its last line, below the bar', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/my-screen`);
+  await page.waitForSelector('main[aria-label=Screen] [data-screen]');
+
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  const listed = await laptop.act('screens.list', {});
+
+  invariant(listed.kind === 'done', 'nixie lists the screens');
+
+  const own = listed.value.find((screen) => screen.isOnline);
+
+  invariant(own !== undefined, 'the screen of the page is online');
+
+  await laptop.act('screens.show', {
+    screenID: own.screenID,
+    markdown: `${'Low tide at six.\n\n'.repeat(60)}The last line`,
+  });
+
+  await page.waitForText('The last line');
+
+  const shown: unknown = await page.view.evaluate(`(() => {
+    const show = document.querySelector('[data-screen=blocks]');
+    const last = [...show.querySelectorAll('p')].at(-1);
+    const isBelowAtFirst = last.getBoundingClientRect().bottom > innerHeight;
+    show.scrollTop = show.scrollHeight;
+    const main = document.querySelector('main').getBoundingClientRect();
+    return {
+      isBelowAtFirst,
+      isLastInView: last.getBoundingClientRect().bottom <= innerHeight,
+      endsAtWindow: Math.round(main.bottom) === innerHeight,
+      isBelowBar: main.top > 0,
+    };
+  })()`);
+
+  expect(shown).toStrictEqual({
+    isBelowAtFirst: true,
+    isLastInView: true,
+    endsAtWindow: true,
+    isBelowBar: true,
+  });
+});
+
+test('it leaves full screen for the conversation when you close the screen', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/screen`);
+  await page.waitForSelector('main[aria-label=Screen]');
+
+  // shows the buttons of the screen
+  await page.view.click('main[aria-label=Screen]');
+  await page.clickButton('Full screen');
+  await page.waitForButton('Leave full screen');
+  await page.clickButton('Close');
+  await page.waitForSelector('textarea');
+
+  const left: unknown = await page.view.evaluate(
+    '[location.pathname, document.fullscreenElement === null]',
+  );
+
+  expect(left).toStrictEqual(['/', true]);
+});
+
+test('it opens the menu over a phone, and gives the focus back on Escape, a tap beside it or a link', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  // The menu slides in, and a click on what is still off the screen never lands.
+  await page.view.cdp('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
+
+  await page.signIn();
+
+  const readMenu = (): Promise<unknown> =>
+    page.view.evaluate(`(() => {
+      const menu = document.querySelector('dialog[aria-label="Menu"]');
+      return {
+        isOpen: menu.open,
+        holdsFocus: menu.contains(document.activeElement),
+        isButtonFocused: document.activeElement.matches('button[aria-label="Menu"]'),
+      };
+    })()`);
+
+  await page.view.click('button[aria-label="Menu"]');
+
+  const opened = await readMenu();
+
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+
+  const escaped = await readMenu();
+
+  await page.view.click('button[aria-label="Menu"]');
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="true"]');
+  await page.view.click(370, 400);
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+
+  const tapped = await readMenu();
+
+  await page.view.click('button[aria-label="Menu"]');
+  await page.view.click('dialog[aria-label="Menu"] a[href="/activity"]');
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+
+  const followed = await readMenu();
+  const path: unknown = await page.view.evaluate('location.pathname');
+
+  const closed = { isOpen: false, holdsFocus: false, isButtonFocused: true };
+
+  expect({ opened, escaped, tapped, followed, path }).toStrictEqual({
+    opened: { isOpen: true, holdsFocus: true, isButtonFocused: false },
+    escaped: closed,
+    tapped: closed,
+    followed: closed,
+    path: '/activity',
+  });
+});
+
+test('it leaves the menu free beside a card that pops up on a phone', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk.' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+  await page.waitForSelector('aside[aria-label="Approval"] details summary');
+  await page.waitForPaint();
+
+  const top: unknown = await page.view.evaluate(`(() => {
+    const menu = document.querySelector('button[aria-label="Menu"]').getBoundingClientRect();
+    const hit = document.elementFromPoint(menu.x + menu.width / 2, menu.y + menu.height / 2);
+    return hit.closest('button, aside')?.getAttribute('aria-label');
+  })()`);
+
+  expect(top).toBe('Menu');
+});
+
+test('it keeps the place of a card that pops up, with room to grow, as you open what it remembers', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk.' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 1400,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+
+  const summary = 'aside[aria-label="Approval"] details summary';
+
+  await page.waitForSelector(summary);
+  await page.waitForPaint();
+
+  const readTop = (): Promise<unknown> =>
+    page.view.evaluate(
+      `Math.round(document.querySelector(${JSON.stringify(summary)}).getBoundingClientRect().top)`,
+    );
+
+  const before = await readTop();
+
+  await page.view.click(summary);
+  await page.waitForSelector('aside[aria-label="Approval"] details[open]');
+  await page.waitForPaint();
+
+  const after = await readTop();
+
+  expect({ before, after }).toStrictEqual({ before: expect.any(Number), after: before });
+});
+
+test('it draws the page in the theme of the system before the app has loaded', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+  });
+
+  // the app never arrives, as on a slow network
+  await page.view.cdp('Network.setBlockedURLs', { urls: ['*.js'] });
+  await page.view.navigate(`${served.url}/`);
+
+  const shown: unknown = await page.view.evaluate(`({
+    theme: document.documentElement.dataset.theme,
+    isEmpty: document.querySelector('#root').childElementCount === 0,
+  })`);
+
+  expect(shown).toStrictEqual({ theme: 'dark', isEmpty: true });
+});
+
+test('it runs a read that a rule asks about once you approve its card', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_set',
+          name: 'reminders_set',
+          input: {
+            name: 'Ferns',
+            note: 'Water the ferns',
+            when: { at: '2026-12-17T12:00:00.000Z' },
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'tool_use', id: 'toolu_list', name: 'reminders_list', input: {} }],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'The list waits.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'You water the ferns.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['reminders.list'] },
+  });
+
+  await laptop.act('conversation.post', { text: 'Remind me to water the ferns, then list it.' });
+  await page.signIn();
+  await page.view.navigate(`${served.url}/approvals`);
+  await page.openCards();
+  await page.waitForText('List reminders');
+  await page.waitForSelector('button[name=approve]:enabled');
+  await page.view.click('button[name=approve]');
+  await page.waitForText('Approved. nixie ran it.');
+
+  const told = await waitFor(() => {
+    const request = model.requests.at(3);
+
+    invariant(request !== undefined, 'the model has not heard of the approval');
+
+    return ctx.readTexts(request).join('');
+  });
+
+  expect(told).toInclude('Water the ferns');
+});
+
+test('it keeps the second question in place when the first is refused as stale and still waits', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: ['Tomatoes', 'Beans'].map((title) => ({
+        type: 'tool_use',
+        id: `toolu_${title}`,
+        name: 'notebook_write',
+        input: { title, body: 'Water at dusk.' },
+      })),
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'Two notes wait.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
+
+  await waitFor(async () => {
+    const open = await laptop.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done' && open.value.length === 2, 'both questions do not wait yet');
+  });
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/approvals`);
+  await page.openCards();
+
+  await waitFor(async () => {
+    const readyCount: unknown = await page.view.evaluate(
+      'document.querySelectorAll(\'section[aria-label^="Question "] button[name=approve]:enabled\').length',
+    );
+
+    invariant(readyCount === 2, 'the two cards do not take an answer yet');
+  });
+
+  await page.replaceReplies('kernel.answer', {
+    kind: 'stale',
+    current: { sentence: 'Write a note', fields: [] },
+  });
+
+  const readTop = (): Promise<unknown> =>
+    page.view.evaluate(
+      "document.querySelectorAll('section[aria-label^=\"Question \"]')[1].querySelector('button[name=approve]').getBoundingClientRect().top",
+    );
+
+  const before = await readTop();
+
+  await page.view.evaluate(
+    "document.querySelectorAll('section[aria-label^=\"Question \"]')[0].querySelector('button[name=approve]').click()",
+  );
+
+  await page.waitForText('This changed after you opened it.');
+  await page.waitForPaint();
+
+  const after = await readTop();
+
+  expect(before).toBeNumber();
+  expect(after).toBe(before);
+});
+
+test.each([
+  {
+    change: 'Forget',
+    confirm: 'Forget for good',
+    question:
+      "Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them. It applies to version 1.",
+  },
+  {
+    change: 'Retire',
+    confirm: 'Retire this item',
+    question:
+      'Retire this item? Recalls stop finding it, and you can restore it. It applies to version 1.',
+  },
+])('it says what $change does to a memory item, before you confirm', async (row) => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const laptop = await served.enrol('Laptop');
+
+  await served.client(laptop.token).act('memory.remember', {
+    text: 'The spare key is under the blue pot.',
+    subject: 'owner',
+    gist: 'where the spare key is',
+    topic: 'Home',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+  });
+
+  await page.signIn();
+
+  await page.view.evaluate(
+    `document.querySelector('a[href="/memory"]').scrollIntoView({ block: 'nearest', inline: 'center' })`,
+  );
+
+  await page.view.click('a[href="/memory"]');
+  await page.view.click('input[aria-label="Words"]');
+  await page.view.type('spare key');
+  await page.view.press('Enter');
+  await page.view.click('a[href*="item="]');
+  await page.clickButton(row.change);
+
+  const asked = await page.waitForText(row.confirm);
+
+  expect(asked).toInclude(row.question);
+});
+
+test('it says that a code run goes with the file it sent, then forgets the run, its files and the message', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeCodeModel([
+    buildSearchTurn(['code_run', 'files_send']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: { language: 'bash', program: 'write out/plan.csv row,seeds' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    (body) => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_send',
+          name: 'files_send',
+          input: {
+            fileID: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
+            caption: 'The sowing plan',
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I sent you the plan.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('Make me a sowing plan file.');
+  await page.waitForText('I sent you the plan.');
+  await page.view.click('a[href="/files"]');
+  await page.waitForText('A code run wrote it');
+  await page.clickButton('Forget');
+
+  const asked = await page.waitForText('The program and the captions stay');
+
+  await page.waitForSelector('[aria-label="Forget this file"] button:enabled');
+  await page.clickButton('Forget for good');
+
+  const listed = await page.waitForText('No files yet.');
+
+  await page.view.click('a[href="/"]');
+
+  const conversation = await page.waitForText('I sent you the plan.');
+
+  expect(asked).toInclude(
+    "Forget this file for good? nixie erases its name and its bytes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.",
+  );
+
+  expect(asked).toInclude(
+    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
+  );
+
+  expect(listed).not.toInclude('plan.csv');
+  expect(conversation).not.toInclude('The sowing plan');
+});
+
+test('it forgets a whole code run from the conversation, with its file and its long output', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeCodeModel([
+    buildSearchTurn(['code_run']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: { language: 'bash', program: 'write out/plan.csv row,seeds\nfill 40000' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'The plan is made.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  await page.signIn();
+  await page.send('Make me a sowing plan file.');
+  await page.waitForText('The plan is made.');
+
+  const activity = await you.act('kernel.activity', { newestFirst: true, limit: 50 });
+
+  invariant(activity.kind === 'done', 'nixie lists what it did');
+
+  const action = activity.value.records.find((record) => record.operation === 'code.run');
+
+  invariant(action !== undefined, 'nixie recorded the code run');
+
+  const result = await you.act('kernel.result', { actionID: action.id });
+
+  invariant(result.kind === 'done' && result.value.result?.kind === 'done', 'the code run ended');
+
+  const kept = z.object({ fileID: z.string() });
+  const files = z.tuple([kept]);
+  const ran = z.object({ stdout: kept, files }).parse(result.value.result.value);
+
+  await page.view.click('[aria-label="Conversation"] summary');
+  await page.clickButton('Run a bash program in a sandbox with no network → done');
+  await page.waitForText('exitCode');
+
+  await page.view.evaluate(
+    `document.querySelector('section[aria-label=Result]').parentElement.querySelector(':scope > button').click()`,
+  );
+
+  const asked = await page.waitForText('The program and the captions stay');
+
+  await page.waitForSelector('[aria-label="Forget this action"] button:enabled');
+  await page.clickButton('Forget for good');
+
+  const shown = await page.waitForText('This was forgotten.');
+  const file = await you.act('files.open', { file: ran.files[0].fileID });
+  const copy = await you.act('files.open', { file: ran.stdout.fileID });
+
+  expect(asked).toMatch(
+    /nixie forgets the whole code run: its output and all 1 of its files\.\s+plan\.csv/u,
+  );
+
+  expect(shown).not.toInclude('exitCode');
+  expect({ file: file.kind, copy: copy.kind }).toStrictEqual({ file: 'refused', copy: 'refused' });
+});
+
+test('it loads the older files as you scroll, marks the one it sent you, and downloads one from a blob', async () => {
+  const ctx = await setupTest();
+
+  const rows = Array.from({ length: 32 }, (_, index) => String(index + 1).padStart(2, '0'));
+
+  const model = await ctx.writeCodeModel([
+    buildSearchTurn(['code_run', 'files_send']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: rows.map((row) => `write out/row-${row}.csv seeds,${row}`).join('\n'),
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    (body) => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_send',
+          name: 'files_send',
+          input: {
+            fileID: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I sent you the first row.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('Make me a file for each row.');
+  await page.waitForText('I sent you the first row.');
+  await page.view.click('a[href="/files"]');
+
+  const first = await page.waitForText('row-30.csv');
+
+  // A tile grows once it can say what a forget takes, and then offers the forget. A tile that grows
+  // right after the scroll pushes the end of the list out of view before the browser sees it.
+  await page.waitForSelector('main ul[aria-label="Files"]:not(:has(button:disabled))');
+  await page.view.evaluate("document.querySelector('main').scrollIntoView({ block: 'end' })");
+  await page.waitForText('row-32.csv');
+
+  // Holds back the save, so the test leaves no file on the disk, and keeps what it would save. The
+  // page's policy lets no script fetch a blob URL, so it keeps the blob itself.
+  await page.view.evaluate(`(() => {
+    const createURL = URL.createObjectURL.bind(URL);
+    const blobs = new Map();
+    URL.createObjectURL = (blob) => {
+      const url = createURL(blob);
+      blobs.set(url, blob);
+      return url;
+    };
+    HTMLAnchorElement.prototype.click = function () {
+      globalThis.saved = blobs.get(this.href).text().then((text) => [this.download, text]);
+    };
+  })()`);
+
+  await page.view.scrollTo('button[aria-label="Download row-32.csv"]');
+  await page.view.click('button[aria-label="Download row-32.csv"]');
+  await page.waitForPaint();
+
+  const saved: unknown = await waitFor(
+    async () => {
+      const read: unknown = await page.view.evaluate('globalThis.saved');
+
+      expect(read).toBeArray();
+
+      return read;
+    },
+    { label: 'the saved file' },
+  );
+
+  const sent: unknown = await page.view.evaluate(
+    "[...document.querySelectorAll('li')].filter((tile) => tile.innerText.includes('Sent to you')).map((tile) => tile.ariaLabel)",
+  );
+
+  expect(first).not.toInclude('row-31.csv');
+
+  expect({ saved, sent }).toStrictEqual({
+    saved: ['row-32.csv', 'seeds,32'],
+    sent: ['row-01.csv'],
+  });
+});
+
+test('it says that a turn waits for its model, after a reload too, and tries at once when you press Retry', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => Promise.reject(new Error('the model is out of reach')),
+    () => ({ blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('How do the beans look?');
+  await page.waitForText('or when you send a message.');
+  await page.view.navigate(served.url);
+
+  const reloaded = await page.waitForText('or when you send a message.');
+
+  await page.clickButton('Retry');
+
+  const answered = await page.waitForText('The beans need water.');
+
+  expect({
+    isExplained: /nixie failed to answer: .+\. It tries again at/u.test(reloaded),
+    isNoticeGone: !answered.includes('It tries again at'),
+    messages: answered.match(/How do the beans look\?/gu)?.length,
+  }).toStrictEqual({ isExplained: true, isNoticeGone: true, messages: 1 });
+});
+
+test('it shows on the open failures page what keeps failing, and that it recovered, with no reload', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeCodeModel([
+    buildSearchTurn(['code_run']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: { language: 'bash', program: 'write out/plan.csv row,seeds' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'The plan is ready.' }], stopReason: 'end_turn' }),
+  ]);
+
+  ctx.runtime.refusesDestroys = true;
+
+  // This run leaves a sandbox behind, which the clean-up of the next run can't destroy either.
+  const first = await ctx.start(model);
+  const phone = await first.enrol('Phone');
+
+  await first.client(phone.token).act('conversation.post', { text: 'Make me a sowing plan.' });
+
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(3);
+  });
+
+  await first.stop();
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/failures`);
+  await page.waitForText('Nothing keeps failing.');
+
+  // The clean-up waits 10 seconds after a round that failed, and shows from its second.
+  ctx.clock.advance(10_000);
+
+  const failing = await page.waitForText('nixie keeps trying.');
+
+  ctx.runtime.refusesDestroys = false;
+
+  ctx.clock.advance(10_000);
+
+  const recovered = await page.waitForText('Nothing keeps failing.');
+
+  expect({ failing, isGone: !recovered.includes('sandboxes.clean-up') }).toStrictEqual({
+    failing: expect.stringMatching(
+      /sandboxes\.clean-up keeps failing since .+: the sandbox runtime would not destroy 1 sandboxes\. nixie keeps trying\./u,
+    ),
+    isGone: true,
+  });
+});
+
+test('it loads a seventh tab, and sends a message from the first, with seven tabs of one browser open', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const first = await openBrowserPage(served.url, served.issueCode);
+
+  await first.signIn();
+  await first.hide();
+
+  for (let tab = 2; tab <= 7; tab += 1) {
+    const page = await openBrowserPage(served.url, served.issueCode);
+
+    await page.view.navigate(`${served.url}/failures`);
+    await page.waitForText('Nothing keeps failing.');
+    await page.hide();
+  }
+
+  await first.show();
+  await first.send('How do the beans look?');
+
+  const answered = await first.waitForText('The beans need water.');
+
+  expect(answered).toInclude('How do the beans look?');
+});
+
+test('it shows each of ten pages that you open one right after another, and holds one stream', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+
+  const counter = ctx.countStreams(served);
+
+  const page = await openBrowserPage(counter.url, served.issueCode);
+
+  await page.signIn();
+
+  for (let load = 1; load <= 10; load += 1) {
+    await page.view.navigate(`${counter.url}/failures?load=${String(load)}`);
+    await page.waitForText('Nothing keeps failing.');
+  }
+
+  await waitFor(() => {
+    expect(counter.countOpen()).toBe(1);
+  });
+});
+
+test('it lets you press an old approval or forget old words only after a tab you come back to has caught up', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk.' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'The note is there.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const chat = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await laptop.act('conversation.post', { text: 'The key is under the blue pot.' });
+  await chat.signIn();
+  await chat.waitForText('One note waits.');
+
+  const approvals = await openBrowserPage(served.url, served.issueCode);
+
+  await approvals.view.navigate(`${served.url}/approvals`);
+  await approvals.openCards();
+  await approvals.waitForSelector('button[name=approve]:enabled');
+
+  const label = await approvals.view.evaluate<string>(
+    "document.querySelector('button[name=approve]').textContent",
+  );
+
+  await chat.hide();
+  await approvals.hide();
+  await chat.holdReplies('conversation.read');
+  await approvals.holdReplies('kernel.questions');
+  await chat.watchPressable('Forget');
+  await approvals.watchPressable(label);
+
+  const messages = await laptop.act('conversation.read', { newest: true, limit: 10 });
+  const questions = await laptop.act('kernel.questions', { state: 'open' });
+
+  invariant(messages.kind === 'done' && questions.kind === 'done', 'the reads did not run');
+
+  const [message] = messages.value;
+  const [question] = questions.value;
+
+  invariant(message !== undefined && question?.description.kind === 'drawn', 'nothing waits');
+
+  await laptop.act('conversation.forget', { messageID: message.messageID });
+
+  await laptop.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  await chat.show();
+  await approvals.show();
+  await chat.waitForPaint();
+  await approvals.waitForPaint();
+
+  const early = {
+    chat: await chat.waitForText('Catching up…'),
+    approvals: await approvals.waitForText('Catching up…'),
+    canForget: await chat.readPressable(),
+    canApprove: await approvals.readPressable(),
+  };
+
+  await chat.releaseReplies();
+  await approvals.releaseReplies();
+
+  const forgotten = await chat.waitForText('— forgotten');
+
+  await approvals.waitForText('This no longer waits');
+  await chat.waitForSelector('main button:enabled');
+
+  expect({
+    hadWords: early.chat.includes('The key is under the blue pot.'),
+    canForget: early.canForget,
+    canApprove: early.canApprove,
+    hasWords: forgotten.includes('The key is under the blue pot.'),
+    couldApprove: await approvals.readPressable(),
+  }).toStrictEqual({
+    hadWords: true,
+    canForget: false,
+    canApprove: false,
+    hasWords: false,
+    couldApprove: false,
+  });
+});
+
+test('it never lets you press Interrupt for a turn that ended while the tab was hidden, and sends what you write while it catches up', async () => {
+  const ctx = await setupTest();
+
+  const answer = Promise.withResolvers<void>();
+
+  const model = await ctx.writeModel([
+    async () => {
+      await answer.promise;
+
+      return { blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' };
+    },
+    () => ({ blocks: [{ type: 'text', text: 'So do the ferns.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('How do the beans look?');
+  await page.waitForText('Interrupt');
+  await page.hide();
+  await page.watchPressable('Interrupt');
+  await page.holdReplies('conversation.read');
+
+  answer.resolve();
+
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await waitFor(async () => {
+    const read = await laptop.act('conversation.read', { newest: true, limit: 10 });
+
+    expect(JSON.stringify(read)).toInclude('The beans need water.');
+  });
+
+  await page.show();
+  await page.waitForText('Catching up…');
+  await page.send('And the ferns?');
+
+  // The model hears the message while the page still waits for its own reads.
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(2);
+  });
+
+  // Until the page hears that nixie took the message, it could show the message's copy beside it.
+  await page.waitForText('And the ferns? Sent');
+
+  const couldInterrupt = await page.readPressable();
+
+  await page.releaseReplies();
+
+  // The live preview can show the newer reply before the held reads end. Only a message that a read
+  // brought can be forgotten.
+  await page.waitForText('And the ferns?\nForget');
+
+  const answered = await page.waitForText('So do the ferns.');
+
+  expect({
+    couldInterrupt,
+    sent: answered.match(/And the ferns\?/gu)?.length,
+    hasReply: answered.includes('The beans need water.'),
+  }).toStrictEqual({
+    couldInterrupt: false,
+    sent: 1,
+    hasReply: true,
+  });
+});
+
+test('it sends what you write, and turns its buttons on, in a tab you come back to with only its live updates blocked', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'So do the ferns.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('How do the beans look?');
+  await page.waitForText('The beans need water.');
+  await page.blockLiveUpdates();
+  await page.hide();
+  await page.show();
+  await page.send('And the ferns?');
+
+  const sent = await page.waitForText('Sent');
+
+  await waitFor(() => {
+    expect(model.requests).toHaveLength(2);
+  });
+
+  await page.waitForText('Live updates unavailable.');
+  await page.waitForButton('Forget');
+  await page.waitForButton('Start fresh');
+
+  const shown = await page.waitForText('And the ferns?');
+
+  expect({
+    isSent: sent.includes('And the ferns?'),
+    saysOutOfReach: shown.includes('out of reach'),
+    saysCatchingUp: shown.includes('Catching up…'),
+  }).toStrictEqual({ isSent: true, saysOutOfReach: false, saysCatchingUp: false });
+});
+
+test('it sends what you write, and turns its buttons on, in a tab you come back to while the read of its status keeps failing', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The beans need water.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'So do the ferns.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('How do the beans look?');
+  await page.waitForText('The beans need water.');
+  await page.hide();
+  await page.failRequests('kernel.status');
+  await page.show();
+  await page.waitForButton('Start fresh');
+  await page.waitForButton('Forget');
+  await page.send('And the ferns?');
+
+  const answered = await page.waitForText('So do the ferns.');
+
+  expect(answered).toInclude('And the ferns?');
+});
+
+test('it lets no page of another site draw nixie in a frame', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+
+  const asked: string[] = [];
+
+  // Passes each request on to nixie, and notes the answer's status with its path. A page that is drawn asks for its script.
+  const passOn = async (request: Request): Promise<Response> => {
+    const pathname = new URL(request.url).pathname;
+
+    const answered = await toSettledResult(fetch(new URL(pathname, served.url)));
+
+    // The open page still asks while the test ends, after nixie has stopped.
+    const answer =
+      answered.status === 'fulfilled' ? answered.value : new Response(null, { status: 502 });
+
+    asked.push(`${String(answer.status)} ${pathname}`);
+
+    return answer;
+  };
+
+  const front = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: passOn });
+  const nixieURL = `http://localhost:${String(front.port)}/`;
+
+  const other = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response(
+        `<iframe src="${nixieURL}" onload="document.body.append('the frame ended its load')"></iframe>`,
+        { headers: { 'content-type': 'text/html' } },
+      ),
+  });
+
+  onTestFinished(async () => {
+    await front.stop(true);
+    await other.stop(true);
+  });
+
+  const page = await openBrowserPage(nixieURL, served.issueCode);
+
+  await page.view.navigate(`http://localhost:${String(other.port)}/`);
+  await page.waitForText('the frame ended its load');
+
+  // Checked before the page opens on its own, because a script that was drawn once comes from the cache.
+  expect(asked.splice(0)).toStrictEqual(['200 /']);
+
+  await page.view.navigate(nixieURL);
+
+  await waitFor(() => {
+    expect(asked).toContainEqual(expect.stringMatching(/^200 \/assets\/.*\.js$/u));
+  });
+});
+
+test('it shows the pages a second distribution lists, and none that the session cannot use', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model, undefined, 'test-utils/start-garden-web.tsx');
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const code = await served.issueCode();
+
+  await page.view.navigate(new URL('/garden', served.url).href);
+  await page.waitForSelector('input[autocomplete=one-time-code]');
+  await page.enrol(code);
+
+  const garden = await page.waitForText('What grows now');
+
+  await page.view.navigate(new URL('/shed', served.url).href);
+  await page.waitForText('Every tool you own');
+  await page.view.navigate(new URL('/weather', served.url).href);
+  await page.waitForText('Rain this week');
+  await page.view.navigate(new URL('/orchard', served.url).href);
+
+  const orchard = await page.waitForText('This browser has no page at this address.');
+
+  expect({
+    bar: ['Garden', 'Shed', 'Weather', 'Orchard', 'Notebook'].filter((label) =>
+      garden.includes(label),
+    ),
+    isOrchardShown: orchard.includes('Every tree'),
+  }).toStrictEqual({ bar: ['Garden', 'Shed', 'Weather'], isOrchardShown: false });
+});
+
+test('it follows Chrome’s microphone permission for voice typing with no recording key', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  const permission = { origin: served.url, permission: { name: 'microphone' } };
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/recordings`);
+  await page.waitForText('nixie can’t listen to recordings yet.');
+  await page.view.click('nav a[href="/"]');
+  await page.waitForText('Turn on voice typing');
+
+  const picker: unknown = await page.view.evaluate(
+    `document.querySelector('input[accept^="audio/"]') !== null`,
+  );
+
+  await page.view.evaluate(`(() => {
+    const stream = new AudioContext().createMediaStreamDestination().stream;
+    globalThis.voiceTrack = stream.getAudioTracks()[0];
+    navigator.mediaDevices.getUserMedia = async () => stream;
+  })()`);
+
+  await page.clickButton('Turn on voice typing');
+  await page.waitForText('Voice typing on');
+
+  const track: unknown = await page.view.evaluate('globalThis.voiceTrack.readyState');
+
+  await page.view.cdp('Browser.setPermission', { ...permission, setting: 'denied' });
+  await page.waitForText('Voice typing blocked');
+  await page.view.click('main summary');
+  await page.waitForText('Set Microphone to Allow.');
+  await page.view.cdp('Browser.setPermission', { ...permission, setting: 'granted' });
+  await page.waitForText('Voice typing on');
+  await page.view.navigate(served.url);
+
+  const after = await page.waitForText('Voice typing on');
+
+  expect({ picker, track, blocked: after.includes('Voice typing blocked') }).toStrictEqual({
+    picker: false,
+    track: 'ended',
+    blocked: false,
+  });
+});
+
+test('it sends a recording picked again after removal and keeps it after disconnect', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Saved for later.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const robin = await ctx.writeSilence('robin.wav');
+
+  const picker = 'input[accept^="audio/"]';
+
+  const settings = await openBrowserPage(served.url, served.issueCode);
+
+  await settings.signInWithPasskey();
+  await settings.view.navigate(`${served.url}/recordings`);
+  await settings.waitForText('nixie can’t listen to recordings yet.');
+  await page.view.navigate(served.url);
+  await page.waitForText('No messages yet.');
+  await settings.view.click('input[aria-label="Key"]');
+  await settings.view.type('pear-pear-pear-pear');
+  await settings.clickButton('Save');
+  await settings.waitForText('nixie has the key.');
+  await page.waitForSelector(picker);
+  await page.updateFileField(picker, robin);
+  await page.waitForSelector('[aria-label="Take off robin.wav"]');
+
+  await page.view.evaluate(
+    `document.querySelector('${picker}').addEventListener('cancel', event => {
+      event.target.setAttribute('data-cancelled', '');
+    }, { once: true })`,
+  );
+
+  await page.view.cdp('Page.setInterceptFileChooserDialog', { enabled: true, cancel: true });
+  await page.view.click(`label:has(${picker})`);
+  await page.waitForSelector(`${picker}[data-cancelled]`);
+  await page.view.click('[aria-label="Take off robin.wav"]');
+  await page.waitForSelector('body:not(:has([aria-label="Attached files"]))');
+  await page.updateFileField(picker, robin);
+  await page.waitForSelector('[aria-label="Take off robin.wav"]');
+  await page.send('Keep this sound.');
+  await page.waitForText('Saved for later.');
+  await settings.clickButton('Disconnect');
+  await settings.clickButton('Disconnect it');
+  await settings.waitForText('nixie no longer has the key.');
+  await page.waitForSelector(`body:not(:has(${picker}))`);
+  await page.view.reload();
+  await page.waitForSelector('button[aria-label="Download robin.wav · 844 B"]');
+
+  const laptop = await served.enrol('Laptop');
+
+  const client = served.client(laptop.token);
+
+  const messages = await client.act('conversation.read', {});
+
+  invariant(messages.kind === 'done', `the read ended ${messages.kind}`);
+
+  const sent = messages.value.find(
+    (message) => message.state === 'present' && message.files !== undefined,
+  );
+
+  invariant(sent?.state === 'present' && sent.files !== undefined, 'the message has a file');
+
+  const opened = await client.openFile(sent.files[0] ?? '');
+
+  const bytes = opened.kind === 'opened' ? await opened.file.bytes() : null;
+  const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
+
+  expect({ bytes, read }).toStrictEqual({
+    bytes: await Bun.file(robin).bytes(),
+    read: expect.stringMatching(/<dropped-audio [^>]*name="robin\.wav" duration="0:01"/u),
+  });
+});
+
+test('it leaves out a recording that the browser cannot decode, and attaches one that it can', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null, undefined, 'test-utils/start-garden-web.tsx');
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const broken = await ctx.writeNoise('broken.wav');
+  const robin = await ctx.writeSilence('robin.wav');
+
+  await page.signIn();
+  await page.updateFileField('input[accept^="audio/"]', broken);
+
+  const refused = await page.waitForText(
+    'This browser could not open a recording, so it was left out.',
+  );
+
+  await page.updateFileField('input[accept^="audio/"]', robin);
+
+  const attached = await page.waitForText('robin.wav');
+
+  expect({
+    isBrokenAttached: refused.includes('broken.wav'),
+    isNoticeGone: !attached.includes('could not open a recording'),
+  }).toStrictEqual({ isBrokenAttached: false, isNoticeGone: true });
+});
+
+test('it ends the wait for a quiet conversation when you stop the conversation', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    buildSearchTurn(['triggers_set']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_quiet',
+          name: 'triggers_set',
+          input: {
+            when: {
+              on: 'conversation.quiet',
+              match: { from: '01:00', to: '05:00', quietMinutes: 30 },
+            },
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I will look once you sleep.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  const readWaits = async () => {
+    const read = await laptop.act('threads.list-waits', {});
+
+    return read.kind === 'done' ? read.value.map((wait) => wait.on) : [];
+  };
+
+  await page.signIn();
+  await page.send('Look at the beds once I sleep.');
+  await page.waitForText('I will look once you sleep.');
+
+  const before = await readWaits();
+
+  await page.clickButton('Stop');
+  await page.waitForButton('Stop the conversation');
+  await page.clickButton('Stop the conversation');
+  await page.waitForText('Restart');
+
+  await waitFor(async () => {
+    const after = await readWaits();
+
+    expect(after).toStrictEqual([]);
+  });
+
+  expect(before).toStrictEqual(['conversation.quiet']);
+});
+
+test('it posts once a message whose answer was lost, after nixie restarted and the page reloaded', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The ferns thank you.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'You said that twice.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.loseReplies('conversation.post');
+  await page.send('I watered the ferns.');
+  await page.waitForButton('Discard');
+
+  const restarted = await ctx.restart(served);
+
+  await page.view.reload();
+  await page.waitForText('The ferns thank you.');
+
+  await waitFor(async () => {
+    const kept: unknown = await page.view.evaluate(
+      "Object.keys(localStorage).filter((key) => key.startsWith('nixie.unsent.message.')).length",
+    );
+
+    expect(kept).toBe(0);
+  });
+
+  const shown = await page.waitForText('I watered the ferns.');
+  const laptop = await restarted.enrol('Laptop');
+  const read = await restarted.client(laptop.token).act('conversation.read', {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect({
+    messages: read.value.length,
+    requests: model.requests.length,
+    timesShown: shown.split('I watered the ferns.').length - 1,
+    offersDiscard: shown.includes('Discard'),
+  }).toStrictEqual({ messages: 2, requests: 1, timesShown: 1, offersDiscard: false });
+});
+
+test('it posts once a message you wrote while nixie was stopped, with two tabs open, after both reload', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'The ferns thank you.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'You said that twice.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const other = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await other.signIn();
+  await served.stop();
+  await page.send('I watered the ferns.');
+  await page.waitForButton('Discard');
+
+  // the other tab hears of it through the browser's storage
+  const heard = await other.waitForText('I watered the ferns.');
+  const restarted = await ctx.restart(served);
+
+  await Promise.all([page.view.reload(), other.view.reload()]);
+  await page.waitForText('The ferns thank you.');
+  await other.waitForText('The ferns thank you.');
+
+  const laptop = await restarted.enrol('Laptop');
+  const read = await restarted.client(laptop.token).act('conversation.read', {});
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect({
+    offersDiscard: heard.includes('Discard'),
+    messages: read.value.length,
+    requests: model.requests.length,
+  }).toStrictEqual({ offersDiscard: true, messages: 2, requests: 1 });
+});
+
+test('it takes one passkey tap for the rules you widen in ten minutes, for the sign-in that tapped alone', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const device = await served.enrol('Potting shed');
+
+  const shed = served.client(device.token);
+
+  await shed.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ferns', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  const listed = await shed.act('rules.list', {});
+
+  invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+  const rule = listed.value.find((candidate) => candidate.body?.name === 'ferns')?.rule ?? '';
+
+  const laptop = await openBrowserPage(served.url, served.issueCode);
+  const code = await served.issueCode();
+
+  await laptop.view.navigate(`${served.url}/`);
+  await laptop.addAuthenticator();
+  await laptop.waitForSelector('input[autocomplete=one-time-code]');
+  await laptop.enrol(code);
+  await laptop.clickButton('Add a passkey');
+  await laptop.waitForSelector('body:not(:has([role=dialog]))');
+  await laptop.view.navigate(`${served.url}/rules/${rule}`);
+  await laptop.waitForSelector('main textarea');
+  await laptop.countSheets();
+  await laptop.updateOption('main select', 'allow');
+  await laptop.clickButton('Save');
+  await laptop.waitForText('Saved as version 2.');
+
+  // the first box of the form names the actions, one a line
+  await laptop.writeField('main textarea', 'notebook.write\nnotebook.retire');
+  await laptop.clickButton('Save');
+  await laptop.waitForText('Saved as version 3.');
+
+  const sheets = await laptop.readSheetCount();
+
+  // Signed in anew, it is another session, which no tap has been made in.
+  await laptop.view.cdp('Network.clearBrowserCookies');
+  await laptop.signIn();
+  await laptop.view.navigate(`${served.url}/rules/${rule}`);
+  await laptop.waitForSelector('main textarea');
+  await laptop.countSheets();
+  await laptop.writeField('main textarea', 'notebook.write\nnotebook.retire\nmemory.forget');
+  await laptop.clickButton('Save');
+  await laptop.waitForText('Saved as version 4.');
+
+  expect({ sheets, sheetsAfterNewSignIn: await laptop.readSheetCount() }).toStrictEqual({
+    sheets: 1,
+    sheetsAfterNewSignIn: 1,
+  });
+});
+
+test('it locks and opens every tab of the browser together, and shows nothing of a page while it is locked', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const first = await openBrowserPage(served.url, served.issueCode);
+  const second = await openBrowserPage(served.url, served.issueCode);
+
+  await first.signInWithPasskey();
+  await second.view.navigate(`${served.url}/approvals`);
+  await second.waitForText('Pause nixie');
+  await first.clickButton('Lock now');
+
+  const covers = [
+    await first.waitForText('Open with your passkey'),
+    await second.waitForText('Open with your passkey'),
+  ];
+
+  await second.view.reload();
+
+  const reloaded = await second.waitForText('Open with your passkey');
+
+  await first.clickButton('Open with your passkey');
+
+  const opened = [await first.waitForText('Pause nixie'), await second.waitForText('Pause nixie')];
+
+  expect({
+    covered: [...covers, reloaded].filter((text) => text.includes('Pause nixie')),
+    stillLocked: opened.filter((text) => text.includes('This browser is locked')),
+  }).toStrictEqual({ covered: [], stillLocked: [] });
+});
+
+test('it closes the live updates of an idle browser on time, and keeps it locked after a restart', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+  await page.view.navigate(`${served.url}/passkeys`);
+  await page.waitForSelector('input[type=number]');
+  await page.writeField('input[type=number]', '1');
+  await page.clickButton('Save');
+  await page.waitForText('It locks once nobody has touched it for 1 minute.');
+
+  // The page's own clock has a minute to go, so it can hear of the lock from nixie alone.
+  ctx.clock.advance(60_000);
+
+  const locked = await page.waitForText('Open with your passkey');
+
+  await ctx.restart(served);
+  await page.view.reload();
+
+  const restarted = await page.waitForText('Open with your passkey');
+
+  await page.clickButton('Open with your passkey');
+  await page.waitForText('It locks once nobody has touched it for 1 minute.');
+
+  expect([locked, restarted].filter((text) => text.includes('Lock by itself'))).toStrictEqual([]);
+});
+
+test('it wakes covered from a sleep past its deadline, before nixie can be reached', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+  await page.view.navigate(`${served.url}/passkeys`);
+  await page.waitForSelector('input[type=number]');
+  await page.writeField('input[type=number]', '5');
+  await page.clickButton('Save');
+  await page.waitForText('It locks once nobody has touched it for 5 minutes.');
+  await page.setOffline(true);
+  await page.advancePageClock(300_000);
+
+  const woken = await page.waitForText('This browser is locked');
+
+  expect(woken).not.toInclude('Lock by itself');
+});
+
+test('it covers a browser that is offline at once, and tells nixie of the lock when it is back', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signInWithPasskey();
+  await page.waitForText('Lock now');
+  await page.setOffline(true);
+  await page.clickButton('Lock now');
+
+  const offline = await page.waitForText('nixie has not heard of this lock yet.');
+
+  await page.setOffline(false);
+  await page.waitForText('Open with your passkey');
+
+  expect(offline).not.toInclude('Pause nixie');
+});
+
+test('it adds a passkey with a code from the host on the Passkeys page, and lists it', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/passkeys`);
+  await page.addAuthenticator();
+  await page.waitForText('You have no passkey yet.');
+
+  const code = await served.issueCode();
+
+  await page.writeField('form[aria-label="Add a passkey"] label:nth-of-type(1) input', 'Phone');
+  await page.writeField('form[aria-label="Add a passkey"] label:nth-of-type(2) input', code);
+  await page.clickButton('Add with the code');
+  await page.waitForSelector('li[aria-label="Phone"]');
+
+  const shown = await page.waitForText('The passkey was added.');
+
+  expect(shown).toInclude('with a code from the host');
+});
+
+test('it says that a code from the host is wrong, and adds no passkey', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/passkeys`);
+  await page.addAuthenticator();
+  await page.waitForText('You have no passkey yet.');
+
+  await page.writeField(
+    'form[aria-label="Add a passkey"] label:nth-of-type(2) input',
+    'WRONG-CODE1',
+  );
+
+  await page.clickButton('Add with the code');
+
+  const shown = await page.waitForText('That code is unknown or lapsed.');
+
+  expect(shown).toInclude('You have no passkey yet.');
+});
+
+test('it brings a browser to the enrolment form once another browser signs it out', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/devices`);
+  await page.waitForText('This browser');
+
+  const device = await served.enrol('Potting shed');
+
+  const shed = served.client(device.token);
+
+  const listed = await shed.act('devices.list', {});
+
+  invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+  const other = listed.value.find((session) => !session.isThisOne);
+
+  const ended = await shed.act('devices.revoke', { sessionID: other?.sessionID ?? '' });
+
+  await page.waitForSelector('input[autocomplete=one-time-code]');
+
+  expect(ended).toMatchObject({ kind: 'done', value: { ended: [other?.deviceName] } });
+});
+
+test('it brings a return from an outside sign-in to the page that finishes it, and keeps no code in the address', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  await page.view.navigate(
+    new URL(
+      '/sign-in/return?state=s1&code=code-foxglove&iss=https%3A%2F%2Faccounts.test',
+      served.url,
+    ).href,
+  );
+
+  // no sign-in waits, so nixie answers that it knows of none
+  await page.waitForText('No sign-in waits for this page.');
+
+  const address: unknown = await page.view.evaluate('location.href');
+
+  expect(address).toBe(new URL('/sign-in/finish', served.url).href);
+});
+
+test('it goes on to the page that finishes an outside sign-in once a signed-out browser enrols', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const code = await served.issueCode();
+
+  await page.view.navigate(
+    new URL('/sign-in/return?state=s2&error=access_denied', served.url).href,
+  );
+
+  await page.waitForSelector('input[autocomplete=one-time-code]');
+  await page.enrol(code);
+
+  const shown = await page.waitForText('No sign-in waits for this page.');
+
+  expect(shown).toInclude('Finish signing in');
+});
+
+test('it answers the message that waited once you connect the first model on the page and choose it', async () => {
+  const ctx = await setupTest();
+  const fresh = await ctx.startNew('Sow the peas in March.');
+  const page = await openBrowserPage(fresh.url, fresh.issueCode);
+
+  await page.signInWithPasskey();
+  await page.waitForSelector('textarea');
+  await page.send('When should I sow the peas?');
+  await page.waitForText('When should I sow the peas?');
+  await page.view.navigate(`${fresh.url}/models`);
+  await page.waitForText('The shed');
+  await page.view.scrollTo('li[aria-label="The shed"] button');
+  await page.view.click('li[aria-label="The shed"] button');
+  await page.waitForSelector('form[aria-label="Connect The shed"] input');
+  await page.view.scrollTo('form[aria-label="Connect The shed"] input');
+  await page.view.click('form[aria-label="Connect The shed"] input');
+  await page.view.type('a-shed-key');
+  await page.clickButton('Save the key');
+  await page.waitForSelector('optgroup[label="The shed"]');
+  await page.updateChoice('select[aria-label=Model]', 'The shed');
+  await page.clickButton('Use it');
+
+  const texts = await waitFor(async () => {
+    const read = await fresh.readTexts();
+
+    expect(read).toHaveLength(2);
+
+    return read;
+  });
+
+  await page.view.navigate(`${fresh.url}/`);
+  await page.waitForText('Sow the peas in March.');
+
+  expect({
+    texts,
+    keys: fresh.requests.map((request) => request.headers['x-api-key']),
+  }).toStrictEqual({
+    texts: ['When should I sow the peas?', 'Sow the peas in March.'],
+    keys: ['a-shed-key'],
+  });
+});
+
+test('it counts a tab as watching the conversation only while the conversation is open and on screen', async () => {
+  const ctx = await setupTest();
+  const fresh = await ctx.startNew('Sow the peas in March.');
+  const first = await openBrowserPage(fresh.url, fresh.issueCode);
+  const second = await openBrowserPage(fresh.url, fresh.issueCode);
+
+  const waitForWatchers = (count: number) =>
+    waitFor(() => {
+      expect(fresh.live?.watchers.read('conversation')).toBe(count);
+    });
+
+  await first.signIn();
+
+  await waitForWatchers(1);
+
+  const lastShownAtMs = fresh.live?.readLastShownAtMs();
+
+  await second.signIn();
+
+  await waitForWatchers(2);
+
+  second.view.close();
+
+  await waitForWatchers(1);
+
+  // a move inside the page keeps its feed, and shows no thread
+  await first.view.click('a[href="/approvals"]');
+
+  await waitForWatchers(0);
+
+  await first.view.click('a[href="/"]');
+
+  await waitForWatchers(1);
+
+  await first.hide();
+
+  await waitForWatchers(0);
+
+  await first.show();
+
+  await waitForWatchers(1);
+
+  await first.clickButton('Sign out');
+
+  await waitForWatchers(0);
+
+  expect({ lastShownAtMs, afterSignOut: fresh.live?.readLastShownAtMs() }).toStrictEqual({
+    lastShownAtMs: expect.any(Number),
+    afterSignOut: null,
+  });
+});

@@ -4,5 +4,3 @@ export interface WaitClock {
 }
 
 export type SignInPage = 'form' | 'signed-in';
-
-export type EnrolKind = 'browser' | 'device';

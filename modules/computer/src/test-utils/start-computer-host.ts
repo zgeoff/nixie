@@ -1,0 +1,226 @@
+import { files } from '@heynixie/files';
+import { createOutsideStorage } from '@heynixie/files/test-utils';
+import type { Actor, Clock, Policy } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { sandboxes } from '@heynixie/sandboxes';
+import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
+import { threads } from '@heynixie/threads';
+import { buildBench } from '@heynixie/threads/test-utils';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { createComputer } from '../create-computer.ts';
+import type { ComputerOptions } from '../types.ts';
+import { createFakeDesktop } from './create-fake-desktop.ts';
+import { openUserPage } from './open-user-page.ts';
+import type { FakeUserPage } from './open-user-page.ts';
+
+export const USER: Actor = { id: 'user', label: 'you' };
+const ASSISTANT: Actor = { id: 'assistant', label: 'the assistant' };
+
+const REACH = [
+  'computer.browser-open',
+  'computer.browser-navigate',
+  'computer.browser-reload',
+  'computer.browser-read',
+  'computer.browser-screenshot',
+  'computer.browser-scroll',
+  'computer.browser-click',
+  'computer.browser-fill',
+  'computer.browser-download',
+  'computer.browser-close',
+  'computer.screenshot',
+  'computer.screen-click',
+  'computer.screen-type',
+  'computer.screen-scroll',
+  'computer.run',
+  'computer.read-file',
+  'computer.write-file',
+  'computer.export-file',
+  'computer.hand-over',
+  'computer.cancel-hand-over',
+  'computer.take-back',
+] as const;
+
+const saidSchema = z.object({ type: z.string(), value: z.unknown() });
+const wakesSchema = z.object({ wakes: z.boolean() });
+
+export interface ComputerHostOptions {
+  readonly policy?: Policy;
+  readonly computer?: Partial<ComputerOptions>;
+}
+
+// The computer on the real kernel, with the real files, sandboxes and threads services, and a desktop
+// in memory.
+export async function startComputerHost(options: ComputerHostOptions = {}) {
+  const desktop = await createFakeDesktop();
+
+  const outside = createOutsideStorage();
+
+  // The running host's clock, which starts after the parts that read it.
+  const running: { clock: Clock | null } = { clock: null };
+
+  const readClock = (): Clock => {
+    invariant(running.clock !== null, 'the host runs');
+
+    return running.clock;
+  };
+
+  // Fresh instances for each host, since each use binds to one running service.
+  const createParts = (changed: Partial<ComputerOptions> = {}) => {
+    const service = files.create({
+      storage: outside.storage,
+      userID: USER.id,
+      threadType: 'threads.thread',
+      scrubBytes: (bytes) => bytes,
+      opensUploads: () => true,
+      uploads: [{ types: ['image/png'], maxBytes: 1_000_000 }],
+    });
+
+    const threading = threads.create({
+      actorID: ASSISTANT.id,
+      userID: USER.id,
+      operationsFor: () => [],
+      isKindNamed: () => true,
+      wakeLimit: { times: 4, tells: 'conversation' },
+      giveFiles: service.give,
+    });
+
+    const bench = buildBench({});
+
+    const computer = createComputer({
+      image: 'computer:1',
+      limits: { vcpus: 2, memoryMiB: 2048, diskMiB: 8192 },
+      clock: {
+        now: () => readClock().now(),
+        sleep: (durationMs, signal) => readClock().sleep(durationMs, signal),
+      },
+      threadID: 'conversation',
+      ownerName: 'marlow',
+      scanText: () => null,
+      pageChecks: {
+        findRequestRefusal: () => null,
+        findTabRefusal: () => null,
+        findPictureRefusal: () => null,
+      },
+      wasTyped: threading.wasTyped,
+      isSiteDenied: () => Promise.resolve(false),
+      solver: null,
+      passwordFieldText: 'This control takes a password, so ask a person for it.',
+      handBackAfterMs: 30 * 60_000,
+      handOverLapsesAfterMs: 60 * 60_000,
+      timeZone: () => 'Europe/Lisbon',
+      ...options.computer,
+      ...changed,
+    });
+
+    const sandboxesService = sandboxes.create({
+      runtime: desktop.runtime,
+      guestProxies: createFakeProxies().guestProxies,
+      scan: () => null,
+      onFailure: () => {},
+    });
+
+    return {
+      bench,
+      computer,
+      features: [computer.feature, bench.feature] as const,
+      services: [service, sandboxesService, threading] as const,
+    };
+  };
+
+  const parts = createParts();
+
+  const testHost = await startTestHost({
+    services: parts.services,
+    features: parts.features,
+    actors: [USER, ASSISTANT],
+    ...(options.policy === undefined ? {} : { policy: options.policy }),
+  });
+
+  running.clock = testHost.clock;
+
+  await testHost.host.writePorts((wired) =>
+    parts.bench.work.open(wired, { id: 'conversation', cause: [] }),
+  );
+
+  const buildRunning = (host: typeof testHost, started: typeof parts) => {
+    const user = host.host.capability(USER, [
+      'kernel.answer',
+      'kernel.pause',
+      'kernel.questions',
+      'computer.watch',
+      'computer.take-over',
+      'computer.hand-back',
+      'computer.read',
+    ]);
+
+    return {
+      ...host,
+      user,
+      computer: started.computer,
+
+      // The assistant in the conversation.
+      assistant: host.host.capability(ASSISTANT, REACH, {
+        cause: [{ type: 'threads.thread', id: 'conversation' }],
+      }),
+
+      // The assistant in other work.
+      elsewhere: host.host.capability(ASSISTANT, REACH, { cause: [] }),
+
+      // Approves the one open question.
+      approve: async () => {
+        const read = await user.act('kernel.questions', { state: 'open' });
+
+        invariant(read.kind === 'done', 'the open questions are read');
+
+        const [question] = read.value;
+
+        invariant(question?.description.kind === 'drawn', 'a question is open');
+
+        return user.act('kernel.answer', {
+          questionID: question.id,
+          choice: 'approve',
+          seenDescriptionVersion: question.description.version,
+        });
+      },
+
+      // What the conversation heard of the desktop, oldest first.
+      readHeard: async () => {
+        const log = await host.readOpenedLog();
+
+        return log
+          .filter((event) => event.envelope.kind === 'threads.delivered')
+          .map((event) => {
+            const said = saidSchema.parse(JSON.parse(event.texts[0] ?? ''));
+            const wakes = wakesSchema.parse(event.envelope.clear).wakes;
+
+            return { type: said.type, value: said.value, wakes };
+          });
+      },
+
+      // Opens the page of the user that shows the live view.
+      openPage: async (): Promise<FakeUserPage> => {
+        const watched = await user.act('computer.watch', {});
+
+        invariant(watched.kind === 'done', 'the live view opens');
+
+        return openUserPage(started.computer.watch, watched.value);
+      },
+    };
+  };
+
+  return {
+    ...buildRunning(testHost, parts),
+    desktop,
+
+    // Starts nixie again on the same store and the same desktop, with the options that changed. A new
+    // image makes the desktop move.
+    restartComputer: async (changed: Partial<ComputerOptions> = {}) => {
+      const next = createParts(changed);
+
+      const host = await testHost.restart(next.features, next.services);
+
+      return buildRunning(host, next);
+    },
+  };
+}

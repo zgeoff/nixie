@@ -2,18 +2,17 @@
   "name": "@heynixie/encoder-onnx",
   "version": "0.0.0",
   "private": true,
+  "description": "the text encoder on the ONNX runtime",
   "type": "module",
-  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@heynixie/memory": "workspace:*",
     "@huggingface/tokenizers": "catalog:",
+    "@zgeoff/std": "catalog:",
     "onnxruntime-node": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/log": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

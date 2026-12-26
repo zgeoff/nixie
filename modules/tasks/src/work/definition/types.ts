@@ -1,0 +1,52 @@
+import type { UseLimit } from '@heynixie/kernel';
+import type { TaskTool } from '../../types.ts';
+import type { ReportMode } from '../state/stored-definition.ts';
+import type { NamedModel, PickedSkills, SettingTools, TaskAccount } from '../types.ts';
+
+// What a call asks a task to be given. A field left out keeps what the task has, and null goes back to
+// what a task has that names nothing.
+export interface AskedSettings {
+  readonly actions?: readonly string[] | null | undefined;
+
+  // Each in the one form that rules compare.
+  readonly places?: readonly string[] | undefined;
+  readonly context?:
+    | { readonly persona?: boolean | undefined; readonly memory?: boolean | undefined }
+    | undefined;
+  readonly report?: ReportMode | undefined;
+  readonly model?: string | null | undefined;
+  readonly skills?: readonly string[] | undefined;
+  readonly accounts?: readonly string[] | undefined;
+  readonly ownNotes?: boolean | undefined;
+
+  // The trigger that starts it.
+  readonly startsOn?: string | null | undefined;
+}
+
+// What nixie has now that a task can be given.
+export interface SettingFacts {
+  readonly tools: readonly TaskTool[];
+  readonly triggers: readonly string[];
+  readonly settingTools: SettingTools;
+  readonly models: readonly NamedModel[];
+  readonly accounts: readonly TaskAccount[];
+
+  // What was found of the skills asked for.
+  readonly skills: PickedSkills;
+
+  // What whoever asks is held to.
+  readonly onlyUses: readonly UseLimit[];
+}
+
+export type ChangedField =
+  | 'brief'
+  | 'when'
+  | 'actions'
+  | 'places'
+  | 'persona'
+  | 'memory'
+  | 'report'
+  | 'model'
+  | 'skills'
+  | 'accounts'
+  | 'ownNotes';

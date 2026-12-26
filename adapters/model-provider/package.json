@@ -1,0 +1,27 @@
+{
+  "name": "@heynixie/model-provider",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the model APIs, the program that calls them from a sandbox, and the one place each credential may go",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts",
+    "./guest-main": "./src/guest/main.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "catalog:",
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/wire": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
+  }
+}

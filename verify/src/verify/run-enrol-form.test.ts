@@ -1,19 +1,30 @@
 import { expect, test } from 'bun:test';
 import type { ElementTarget, TypeRequest } from '@wringer/browser';
 import { WringerError } from '@wringer/core';
-import { runEnrolForm } from './run-enrol-form';
+import { runEnrolForm } from './run-enrol-form.ts';
 
 // The browser stands in for the run's browser driver, and `exec` for the `nixie` host CLI. Its
 // errors quote the page with the fields' values, as a careless error could, and `snapshot` is what
 // a later command of the check would keep as evidence. Each hover that misses costs 10 s.
 function setupTest() {
   const issuedCode = 'K7Q2M-X9P4R';
-  const page = { state: 'form', code: '', device: 'Browser', accepts: true, clickFails: false };
+
+  const page = {
+    state: 'form',
+    code: '',
+    device: 'Browser',
+    accepts: true,
+    offersPasskey: false,
+    clickFails: false,
+    isPastDeadline: false,
+    deadlinePassesOnClick: false,
+  };
+
   const clock = { nowMs: 0 };
 
   const render = () =>
     page.state === 'next'
-      ? '- textbox "Message"\n- button "Switch on screen"'
+      ? '- textbox "Message"\n- button "Send"'
       : `- heading "Enrol this browser"\n- textbox "Enrolment code": ${page.code}\n- textbox "Device name": ${page.device}`;
 
   const pageState = { url: 'http://127.0.0.1:4000/', title: 'nixie' };
@@ -21,6 +32,10 @@ function setupTest() {
   const browser = {
     type: (request: TypeRequest) => {
       const name = 'name' in request ? request.name : '';
+
+      if (page.isPastDeadline) {
+        return Promise.reject(new WringerError('timeout', { message: 'the command ran too long' }));
+      }
 
       if (page.state !== 'form') {
         return Promise.reject(
@@ -39,6 +54,12 @@ function setupTest() {
       return Promise.resolve(pageState);
     },
     click: (element: ElementTarget) => {
+      if (page.deadlinePassesOnClick) {
+        page.isPastDeadline = true;
+
+        return Promise.reject(new WringerError('timeout', { message: 'the command ran too long' }));
+      }
+
       if (page.clickFails) {
         return Promise.reject(
           new WringerError('check-failed', { message: `click failed on ${render()}` }),
@@ -48,6 +69,10 @@ function setupTest() {
       const name = 'name' in element ? element.name : '';
 
       if (name === 'Enrol' && page.accepts && page.code === issuedCode) {
+        page.state = page.offersPasskey ? 'offer' : 'next';
+      }
+
+      if (name === 'Not now' && page.state === 'offer') {
         page.state = 'next';
       }
 
@@ -55,8 +80,9 @@ function setupTest() {
     },
     hover: (element: ElementTarget) => {
       const name = 'name' in element ? element.name : '';
+      const isShown = page.state === 'offer' ? name === 'Not now' : name === 'Message';
 
-      if (page.state === 'next') {
+      if (page.state !== 'form' && isShown) {
         return Promise.resolve(pageState);
       }
 
@@ -68,10 +94,19 @@ function setupTest() {
     },
   };
 
+  const runBrowserReset = () => {
+    page.state = 'blank';
+    page.code = '';
+
+    return Promise.resolve();
+  };
+
   const exec = (argv: readonly string[]) =>
     Promise.resolve({
       exitCode: 0,
-      stdout: argv.includes('enrol-code') ? `${issuedCode}\nIt lapses in 10 minutes.\n` : '',
+      stdout: argv.includes('enrol-code')
+        ? `enrolment code ${issuedCode}, works once until 2026-03-04T10:15:00.000Z\n`
+        : '',
       stderr: '',
     });
 
@@ -86,24 +121,35 @@ function setupTest() {
 
   const ctx = {
     target: 'local',
-    endpoints: { cli: '/opt/nixie/cli.ts', config: '/opt/nixie/config.json' },
+    endpoints: { cli: '/opt/nixie/cli.ts', db: '/var/lib/nixie/nixie.db' },
     exec,
     drivers: { browser },
   };
 
   return {
     page,
-    enrol: () => runEnrolForm(ctx, { kind: 'device', device: 'hall display' }, waitClock),
+    enrol: () =>
+      runEnrolForm(ctx, { device: 'hall display' }, { clock: waitClock, runBrowserReset }),
     readLaterSnapshot: render,
   };
 }
 
-test('#runEnrolForm returns the kind and the device, and no code, once the next page shows', async () => {
+test('#runEnrolForm returns the device, and no code, once the next page shows', async () => {
   const ctx = setupTest();
 
   const enrolled = await ctx.enrol();
 
-  expect(enrolled).toStrictEqual({ kind: 'device', device: 'hall display' });
+  expect(enrolled).toStrictEqual({ device: 'hall display' });
+});
+
+test('#runEnrolForm leaves the passkey that nixie offers, to reach the next page', async () => {
+  const ctx = setupTest();
+
+  ctx.page.offersPasskey = true;
+
+  await ctx.enrol();
+
+  expect(ctx.readLaterSnapshot()).toContain('textbox "Message"');
 });
 
 test('#runEnrolForm leaves no code on the page for a later snapshot once it enrols', async () => {
@@ -152,4 +198,17 @@ test('#runEnrolForm clears the code field and keeps it out of its error when the
     errorShowsCode: Bun.inspect(settled).includes('K7Q2M-X9P4R'),
     pageShowsCode: ctx.readLaterSnapshot().includes('K7Q2M-X9P4R'),
   }).toStrictEqual({ status: 'rejected', errorShowsCode: false, pageShowsCode: false });
+});
+
+test('#runEnrolForm leaves no code on the page when the command passes its deadline after the fill', async () => {
+  const ctx = setupTest();
+
+  ctx.page.deadlinePassesOnClick = true;
+
+  const [settled] = await Promise.allSettled([ctx.enrol()]);
+
+  expect({
+    status: settled.status,
+    pageShowsCode: ctx.readLaterSnapshot().includes('K7Q2M-X9P4R'),
+  }).toStrictEqual({ status: 'rejected', pageShowsCode: false });
 });

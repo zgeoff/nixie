@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildStandInMessage } from './build-stand-in-message';
+import { buildStandInMessage } from './build-stand-in-message.ts';
 
 test('it builds a message that keeps the sender, the subject and the Message-ID', () => {
   const raw = buildStandInMessage({

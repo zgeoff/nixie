@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/local-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the listener on this machine: the web server's port, the web client's files, and the socket for host commands",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/contract": "workspace:*",
+    "@heynixie/http-surface": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@orpc/client": "catalog:",
+    "@orpc/server": "catalog:",
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

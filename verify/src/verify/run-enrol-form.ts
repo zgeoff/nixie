@@ -1,9 +1,10 @@
 import type { BrowserClient } from '@wringer/browser';
 import type { DriveContext } from '@wringer/core';
 import { WringerError } from '@wringer/core';
-import { monotonicClock } from './constants';
-import { runEnrolCode } from './run-enrol-code';
-import type { EnrolKind, WaitClock } from './types';
+import { monotonicClock } from './constants.ts';
+import { runBrowserReset } from './run-browser-reset.ts';
+import { runEnrolCode } from './run-enrol-code.ts';
+import type { WaitClock } from './types.ts';
 
 interface EnrolFormContext extends Pick<DriveContext, 'target' | 'endpoints' | 'exec'> {
   readonly drivers: {
@@ -12,23 +13,28 @@ interface EnrolFormContext extends Pick<DriveContext, 'target' | 'endpoints' | '
 }
 
 interface EnrolFormRequest {
-  readonly kind: EnrolKind;
   readonly device: string;
 }
 
+interface EnrolFormPorts {
+  readonly clock: WaitClock;
+  readonly runBrowserReset: (target: string) => Promise<void>;
+}
+
+const processPorts: EnrolFormPorts = { clock: monotonicClock, runBrowserReset };
 const codeField = { role: 'textbox', name: 'Enrolment code' } as const;
 
-// A repo command cannot add the code to the run's secrets, so nothing may scrub it: the wait hovers
-// the next page's element, which keeps no evidence, and a failure clears the field before a later
-// command can snapshot it.
+// Nothing scrubs the code, because a repo command can't add it to the run's secrets. So the wait
+// hovers, which keeps no evidence, and a failure clears the field, or the whole browser once the
+// command is past its deadline.
 export async function runEnrolForm(
   ctx: EnrolFormContext,
   request: EnrolFormRequest,
-  clock: WaitClock = monotonicClock,
+  ports: EnrolFormPorts = processPorts,
 ): Promise<EnrolFormRequest> {
   const browser = ctx.drivers.browser;
 
-  const enrol = await runEnrolCode(ctx, request.kind);
+  const enrol = await runEnrolCode(ctx);
 
   await browser.type({ role: 'textbox', name: 'Device name', value: request.device });
 
@@ -36,34 +42,46 @@ export async function runEnrolForm(
     await browser.type({ ...codeField, value: enrol.code });
     await browser.click({ role: 'button', name: 'Enrol' });
 
-    await waitForNextPage(browser, request.kind, clock);
+    await declinePasskey(browser);
+    await waitForNextPage(browser, ports.clock);
   } catch (error) {
-    await browser.type({ ...codeField, value: '' }).catch(() => null);
+    const [cleared] = await Promise.allSettled([browser.type({ ...codeField, value: '' })]);
+
+    if (cleared.status === 'rejected') {
+      await ports.runBrowserReset(ctx.target);
+    }
 
     throw toCodeFreeError(error, enrol.code);
   }
 
-  return { kind: request.kind, device: request.device };
+  return { device: request.device };
 }
 
-const nextPageElements = {
-  browser: { role: 'textbox', name: 'Message' },
-  device: { role: 'button', name: 'Switch on screen' },
-} as const;
+const declineButton = { role: 'button', name: 'Not now' } as const;
 
+// nixie offers a passkey after a sign-in with a host code, over the whole page. A nixie at an address
+// that takes none offers nothing.
+async function declinePasskey(browser: Pick<BrowserClient, 'click' | 'hover'>): Promise<void> {
+  const [offered] = await Promise.allSettled([browser.hover(declineButton)]);
+
+  if (offered.status === 'fulfilled') {
+    await browser.click(declineButton);
+  }
+}
+
+const nextPageElement = { role: 'textbox', name: 'Message' } as const;
 const nextPageWaitMs = 30_000;
 const nextPagePollMs = 250;
 
 async function waitForNextPage(
   browser: Pick<BrowserClient, 'hover'>,
-  kind: EnrolKind,
   clock: WaitClock,
 ): Promise<void> {
   const deadlineMs = clock.nowMs() + nextPageWaitMs;
 
   for (;;) {
     try {
-      await browser.hover(nextPageElements[kind]);
+      await browser.hover(nextPageElement);
 
       return;
     } catch (error) {

@@ -1,0 +1,85 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { createFakeClock } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
+import { systemIDs } from '../start/system-ids.ts';
+import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+
+async function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-last-writer-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const installed = await writeInstalledStore(folder);
+
+  const started = await startInlineNixie(
+    { ...installed, homeZone: 'UTC' },
+    {
+      clock: createFakeClock({ startMs: Date.UTC(2031, 2, 3) }),
+      ids: systemIDs,
+      log: throwHookFailure,
+      origin: 'https://nixie.example',
+    },
+  );
+
+  invariant(started.kind === 'started', 'the host did not start');
+  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+  const nixie = started.nixie;
+
+  // Signs a browser in, with its own screen page open.
+  const openBrowser = async (deviceName: string) => {
+    const device = await signInDevice(nixie, deviceName);
+
+    const browser = nixie.youOn(device.sessionID);
+
+    await browser.act('screens.view', {});
+
+    return browser;
+  };
+
+  return {
+    openBrowser,
+
+    // The name of each screen, with whether its browser sent the last message.
+    readWriters: async () => {
+      const listed = await nixie.you.act('screens.list', {});
+
+      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+      return Object.fromEntries(
+        listed.value.map((screen) => [screen.name, screen.sentLastMessage]),
+      );
+    },
+  };
+}
+
+test('it finds the browser that sent your newest message', async () => {
+  const ctx = await setupTest();
+  const phone = await ctx.openBrowser('phone');
+  const laptop = await ctx.openBrowser('laptop');
+
+  await phone.act('conversation.post', { text: 'Water the ferns.' });
+  await laptop.act('conversation.post', { text: 'And the moss.' });
+
+  const writers = await ctx.readWriters();
+
+  expect(writers).toStrictEqual({ phone: false, laptop: true });
+});
+
+test('it finds none before you wrote anything', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openBrowser('phone');
+
+  const writers = await ctx.readWriters();
+
+  expect(writers).toStrictEqual({ phone: false });
+});

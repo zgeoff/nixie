@@ -19,9 +19,19 @@ description = "Tailscale MagicDNS host name"
 regex = '''\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.ts\.net\b'''
 keywords = [".ts.net"]
 
-# the generated rule file of the secret scan lib holds the patterns of public secret rules, one of
-# which matches a pattern's own text, and its header holds the pinned commit hash; it holds no secret
+# the list of the public shapes of keys holds patterns, one of which matches a pattern's own text, and
+# its header holds the pinned commit hash; it holds no secret
 [[allowlists]]
-description = "the generated public rule patterns of the secret scan lib"
+description = "the public key patterns that the secrets service scans for"
 targetRules = ["aws-amazon-bedrock-api-key-short-lived", "sourcegraph-access-token"]
-paths = ['''libs/secret-scan/src/generated/public-rules\.generated\.ts''']
+paths = ['''modules/secrets/src/scan/public-rules\.generated\.ts''']
+
+# the browser's secret in the worked example that RFC 8291 prints, which the test of the web push
+# cipher checks nixie against; it opens nothing
+[[allowlists]]
+description = "the example secret of RFC 8291"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''modules/notifications/src/push/cipher/encrypt-(push|record)\.test\.ts''']
+regexTarget = "match"
+regexes = ['''BTBZMqHH6r4Tts7J_aSIgg''']

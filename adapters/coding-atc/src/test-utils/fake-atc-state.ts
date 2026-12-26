@@ -46,13 +46,23 @@ export interface FakeATCCall {
   readonly args: Readonly<Record<string, unknown>>;
 }
 
-// A failure that the fake answers in place of a procedure's next call. A `hang` call never answers. A `lost` call runs, and its
-// answer never arrives: the caller sees `outcome_unknown`.
+// A failure that the fake answers in place of a procedure's next call. A hang call never answers. A
+// held call runs, and never answers.
 export type FakeATCFailure =
   | { readonly kind: 'code'; readonly code: string }
-  | { readonly kind: 'lost' }
   | { readonly kind: 'http'; readonly status: number }
-  | { readonly kind: 'hang' };
+  | { readonly kind: 'hang' }
+  | { readonly kind: 'held' };
+
+// missing: the registry leaves it out.
+export type FakeDaemonState =
+  | 'up'
+  | 'down'
+  | 'mismatched'
+  | 'refused'
+  | 'unauthorized'
+  | 'changed'
+  | 'missing';
 
 export interface FakeATCState {
   readonly sessions: Map<string, FakeATCSession>;
@@ -62,14 +72,18 @@ export interface FakeATCState {
   // the session that each spawn key started, and the message that each message key sent
   readonly spawnKeys: Map<string, string>;
   readonly messageKeys: Map<string, string>;
-  readonly failures: Map<string, FakeATCFailure[]>;
+  readonly failures: Map<string, FakeATCFailure>;
   readonly messages: Map<string, { session: string; text: string }>;
 
-  // how the gateway reports the daemon `cloud`; `missing` leaves it out of the registry
-  daemonState: 'up' | 'down' | 'mismatched' | 'refused' | 'unauthorized' | 'changed' | 'missing';
+  // false: the gateway refuses every token
+  isTokenTaken: boolean;
 
-  // the major version of the contract the fake serves
-  readonly major: number;
+  // the daemons of the registry
+  readonly daemons: readonly string[];
+
+  // how the gateway reports a daemon that isn't up
+  readonly daemonStates: Map<string, FakeDaemonState>;
+
   nextID: number;
-  now: () => number;
+  readonly now: () => number;
 }
