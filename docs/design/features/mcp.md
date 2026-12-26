@@ -255,7 +255,7 @@ interface ListedServer {
   which names the change and shows the arguments again. Your yes lets the call go to the tool as you
   then saw it, when its arguments fit the tool's form. When the server's address changed, or the
   arguments no longer fit, the attempt throws a `SendRefusedError` with `changed: 'nothing'` in
-  place of asking. You can only reject an open card whose arguments no longer fit.
+  place of asking. You can't approve an open card whose arguments no longer fit.
 - With each listing, nixie records which listing each unchanged tool dates from, so your yes to a
   card that waited never counts for a tool that changed meanwhile. When the tool changes, nixie
   leaves the open card as it is, because a stale card would ask you once more without naming the
@@ -284,7 +284,8 @@ interface ListedServer {
   whether it happened. The app's `whenUnknown` already says so.
 - When an answer breaks the tool's own output form, nixie gives as the reason that the tool
   answered, and quotes nothing of the answer. For a change, the attempt asks you with a
-  `NeedsUserError` and `changed: 'unknown'`, and your yes ends the call as done.
+  `NeedsUserError` and `changed: 'unknown'`, and your yes ends the call as done. With a `check`,
+  nixie asks only when the check proves nothing, and that card leaves out the reason.
 
 What the call answers with:
 
