@@ -4,7 +4,7 @@ import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { buildBench, buildDesk, buildScript, buildYard } from '../test-utils/index.ts';
 import type { BenchScope, DeskModel, DeskScope } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
-import type { Step } from '../types.ts';
+import type { Step, StepEnd } from '../types.ts';
 
 async function setupTest() {
   const user: Actor = { id: 'user', label: 'User' };
@@ -14,12 +14,23 @@ async function setupTest() {
     model: DeskModel;
     asked: number;
 
-    // Runs inside each step of the bench, before it takes anything.
-    during: (step: Step<BenchScope>) => Promise<void>;
-  } = { model: buildScript({}), asked: 0, during: () => Promise.resolve() };
+    // Runs inside each step of the bench, before it takes anything, and says how the step ends.
+    during: (step: Step<BenchScope>) => Promise<StepEnd | void>;
+
+    // Whether the bench begins a run for a thread that wakes between runs.
+    beginsRuns: boolean;
+  } = {
+    model: buildScript({}),
+    asked: 0,
+    during: () => Promise.resolve(),
+    beginsRuns: false,
+  };
 
   // The threads of the bench, which steps through a pause of all of nixie, as each step began.
   const benchStepped: string[] = [];
+
+  // Whether each step of the bench began interrupted, and the run it was for.
+  const benchHeard: { isInterrupted: boolean; runID: string | null }[] = [];
 
   const desk = buildDesk({
     model: (transcript, signal) => {
@@ -34,11 +45,26 @@ async function setupTest() {
     runStep: async (step) => {
       benchStepped.push(step.thread.id);
 
-      await script.during(step);
+      benchHeard.push({
+        isInterrupted: step.interrupted.aborted,
+        runID: step.thread.run?.id ?? null,
+      });
 
-      const unread = await step.unread();
+      const end = await script.during(step);
 
-      await step.commit((tx) => tx.take(unread));
+      // As a turn does, a step that is interrupted leaves what waits to the next one.
+      if (!step.interrupted.aborted) {
+        const unread = await step.unread();
+
+        await step.commit((tx) => tx.take(unread));
+      }
+
+      return end;
+    },
+    onWoken: async (tx, threadID) => {
+      if (script.beginsRuns) {
+        await bench.work.begin(tx.wired, threadID, { run: { type: 'bench.job', id: 'run-1' } });
+      }
     },
   });
 
@@ -70,6 +96,9 @@ async function setupTest() {
   return {
     script,
     benchStepped,
+    benchHeard,
+    interruptBench: (id: string) =>
+      host.write(bench.feature, (tx) => bench.work.interrupt(tx.wired, id)),
     clock: host.clock,
     waitForQuiet,
     openDesk: (id: string) => inDesk((tx) => desk.work.open(tx.wired, { id, cause: [] })),
@@ -345,6 +374,99 @@ test('it steps a thread that a pause of all of nixie held once nixie resumes', a
   const after = await ctx.readTranscript('home');
 
   expect({ before, heard: after[0] }).toStrictEqual({ before: [], heard: 'heard: water the peas' });
+});
+
+test('it steps a paused thread once to end the turn that you interrupt, and leaves what waits until you resume it', async () => {
+  const ctx = await setupTest();
+
+  // The first step waits to try again.
+  ctx.script.during = () => {
+    ctx.script.during = () => Promise.resolve();
+
+    return Promise.resolve({ nextAtMs: ctx.clock.now() + 60_000, isTurnOpen: true });
+  };
+
+  await ctx.openBench('chat');
+  await ctx.tell('chat', 'hello');
+  await ctx.waitForQuiet();
+  await ctx.pause({ type: 'threads.thread', id: 'chat' });
+  await ctx.interruptBench('chat');
+  await ctx.tell('chat', 'and the peas');
+  await ctx.waitForQuiet();
+
+  ctx.clock.advance(120_000);
+
+  await ctx.waitForQuiet();
+
+  const whilePaused = [...ctx.benchHeard];
+
+  await ctx.resume({ type: 'threads.thread', id: 'chat' });
+  await ctx.waitForQuiet();
+
+  expect({ whilePaused, after: ctx.benchHeard.slice(whilePaused.length) }).toStrictEqual({
+    whilePaused: [
+      { isInterrupted: false, runID: null },
+      { isInterrupted: true, runID: null },
+    ],
+    after: [{ isInterrupted: false, runID: null }],
+  });
+});
+
+test('it keeps the wait of a paused thread that nobody interrupted, and goes on with its turn once resumed', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.during = () => {
+    ctx.script.during = () => Promise.resolve();
+
+    return Promise.resolve({ nextAtMs: ctx.clock.now() + 60_000, isTurnOpen: true });
+  };
+
+  await ctx.openBench('chat');
+  await ctx.tell('chat', 'hello');
+  await ctx.waitForQuiet();
+  await ctx.pause({ type: 'threads.thread', id: 'chat' });
+
+  ctx.clock.advance(120_000);
+
+  await ctx.waitForQuiet();
+
+  const whilePaused = ctx.benchHeard.length;
+
+  await ctx.resume({ type: 'threads.thread', id: 'chat' });
+  await ctx.waitForQuiet();
+
+  expect({ whilePaused, heard: ctx.benchHeard }).toStrictEqual({
+    whilePaused: 1,
+    heard: [
+      { isInterrupted: false, runID: null },
+      { isInterrupted: false, runID: null },
+    ],
+  });
+});
+
+test('it begins no run for a paused thread that you interrupt between runs', async () => {
+  const ctx = await setupTest();
+
+  ctx.script.during = () => {
+    ctx.script.during = () => Promise.resolve();
+
+    return Promise.resolve({ nextAtMs: ctx.clock.now() + 60_000 });
+  };
+
+  await ctx.openBench('chat');
+  await ctx.tell('chat', 'hello');
+  await ctx.waitForQuiet();
+
+  ctx.script.beginsRuns = true;
+
+  await ctx.pause({ type: 'threads.thread', id: 'chat' });
+  await ctx.interruptBench('chat');
+  await ctx.waitForQuiet();
+
+  expect(ctx.benchHeard).toStrictEqual([
+    { isInterrupted: false, runID: null },
+    { isInterrupted: true, runID: null },
+  ]);
 });
 
 test('it steps a thread once the hold on its run is released', async () => {

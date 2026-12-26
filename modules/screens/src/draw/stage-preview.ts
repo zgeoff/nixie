@@ -29,6 +29,9 @@ interface PreviewToStage extends SceneToDraw {
   // The regions whose page is open on the screen, which reports its own errors.
   readonly openRegions: ReadonlySet<string>;
 
+  // the time of each error that the drawing finds
+  readonly nowMs: number;
+
   // The images library when the picture goes there, or null for a file of its own.
   readonly library: PictureLibrary | null;
 }
@@ -53,6 +56,7 @@ export async function stagePreview(
     known: preview.errors,
     drawn: drawn.errors.map((error) => ({
       region: regions.find((region) => region.page?.shownID === error.shownID)?.region ?? null,
+      atMs: preview.nowMs,
       message: error.message,
     })),
     openRegions: preview.openRegions,

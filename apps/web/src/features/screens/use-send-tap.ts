@@ -20,7 +20,7 @@ export function useSendTap(feed: ScreenFeed): (tap: PageTap) => void {
     const problems = buildEventProblems(tap.page.events ?? undefined, tap.name, tap.data);
 
     if (problems.length > 0) {
-      feed.reportError(tap.page.shownID, problems.join(' '));
+      feed.reportError(tap.page, problems.join(' '));
 
       return;
     }

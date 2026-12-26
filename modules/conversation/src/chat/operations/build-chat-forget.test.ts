@@ -79,7 +79,7 @@ test('it reports an unknown message as not found when asked to forget it', async
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'not-found' },
-    sentence: 'There is no message with that ID to forget.',
+    sentence: 'There is nothing with that ID to forget.',
   });
 });
 
@@ -105,7 +105,7 @@ test('it reports the line of a fresh start as not found, and leaves it in place'
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'not-found' },
-      sentence: 'There is no message with that ID to forget.',
+      sentence: 'There is nothing with that ID to forget.',
     },
     messages: [
       {
@@ -206,7 +206,7 @@ test('it reports a message forgotten twice as already forgotten', async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'already-forgotten' },
-    sentence: 'The message is forgotten already.',
+    sentence: 'It is forgotten already.',
   });
 });
 
@@ -240,7 +240,7 @@ test('it asks nobody about a forget of a message that is gone', async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'not-found' },
-    sentence: 'There is no message with that ID to forget.',
+    sentence: 'There is nothing with that ID to forget.',
   });
 });
 

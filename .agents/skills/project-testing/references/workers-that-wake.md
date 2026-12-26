@@ -6,6 +6,21 @@
   When a hold on everything, such as a pause, kept a round from running, the next commit wakes it.
 - Expect every worker to do its work at the due time its last round returned, or after `everyMs`
   when that comes first.
+
+## A feature's worker
+
+Test it through `startTestDistribution`, which runs every worker. Never run a worker by name there,
+because the test would pass while nothing in the product ever wakes it.
+
+- To test that a commit wakes a worker, call the operation that commits, leave the clock still, and
+  assert what the worker did.
+- To test that a worker starts work when it comes due, `advanceTo` the due time, then assert what it
+  did.
+
+## A kernel or core service worker
+
+Test it beside its code, on `startTestHost`.
+
 - To test one round of a worker's work, leave `startTestHost` at its default, which starts no worker
   loop. Call `runWorker`, and check the due time it returns.
 - To test that a commit wakes a worker, pass `workers: 'running'` to `startTestHost`, leave the
@@ -16,8 +31,11 @@
   worker's table.
 - To test that a worker starts work when it comes due, pass `workers: 'running'`, `advance` the
   clock to the due time, then await `waitForQuiet`.
+
+## Workers on a whole nixie
+
 - On a host from `startAssistantTestHost`, move time with `advanceClock`, then `waitFor` the result.
-  Use `waitForQuiet` only on a `startTestHost` host, whose store answers with no real I/O.
+  Never use `waitForQuiet` there, because it can return while real I/O is still under way.
 - When you change what wakes a worker, run each e2e, docker or browser test file that starts nixie
   or a kernel host, by name. Neither the pre-push hook nor a pull request runs them. Find them in
   the output of this command, and count a file whose child starts the host:

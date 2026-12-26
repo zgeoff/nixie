@@ -354,6 +354,7 @@
         "@heynixie/memory": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/models": "workspace:*",
+        "@heynixie/moments": "workspace:*",
         "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
         "@heynixie/notifications": "workspace:*",
@@ -639,6 +640,7 @@
         "@heynixie/v1-mcp": "workspace:*",
         "@heynixie/v1-memory": "workspace:*",
         "@heynixie/v1-models": "workspace:*",
+        "@heynixie/v1-moments": "workspace:*",
         "@heynixie/v1-notebook": "workspace:*",
         "@heynixie/v1-places": "workspace:*",
         "@heynixie/v1-reminders": "workspace:*",
@@ -719,6 +721,7 @@
       "dependencies": {
         "@heynixie/conversation": "workspace:*",
         "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/threads": "workspace:*",
@@ -898,6 +901,22 @@
         "@heynixie/v1-import": "workspace:*",
         "@zgeoff/std": "catalog:",
         "ts-pattern": "catalog:",
+      },
+    },
+    "migration/v1-moments": {
+      "name": "@heynixie/v1-moments",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/moments": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@heynixie/versions": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
     },
     "migration/v1-notebook": {
@@ -1412,6 +1431,26 @@
         "zod": "catalog:",
       },
     },
+    "modules/moments": {
+      "name": "@heynixie/moments",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/search": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/versions": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/notebook": {
       "name": "@heynixie/notebook",
       "version": "0.0.0",
@@ -1480,6 +1519,7 @@
       "devDependencies": {
         "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@heynixie/test-distribution": "workspace:*",
       },
     },
     "modules/rules": {
@@ -1497,6 +1537,7 @@
       },
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
+        "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -1820,6 +1861,28 @@
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+    },
+    "testing/distribution": {
+      "name": "@heynixie/test-distribution",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/devices": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/search": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@heynixie/tool-surface": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+      "devDependencies": {
+        "kysely": "catalog:",
         "zod": "catalog:",
       },
     },
@@ -2178,6 +2241,8 @@
 
     "@heynixie/models": ["@heynixie/models@workspace:modules/models"],
 
+    "@heynixie/moments": ["@heynixie/moments@workspace:modules/moments"],
+
     "@heynixie/network": ["@heynixie/network@workspace:adapters/network"],
 
     "@heynixie/nixie": ["@heynixie/nixie@workspace:apps/nixie"],
@@ -2244,6 +2309,8 @@
 
     "@heynixie/tasks": ["@heynixie/tasks@workspace:modules/tasks"],
 
+    "@heynixie/test-distribution": ["@heynixie/test-distribution@workspace:testing/distribution"],
+
     "@heynixie/text-edit": ["@heynixie/text-edit@workspace:libs/text-edit"],
 
     "@heynixie/texts": ["@heynixie/texts@workspace:modules/texts"],
@@ -2289,6 +2356,8 @@
     "@heynixie/v1-memory": ["@heynixie/v1-memory@workspace:migration/v1-memory"],
 
     "@heynixie/v1-models": ["@heynixie/v1-models@workspace:migration/v1-models"],
+
+    "@heynixie/v1-moments": ["@heynixie/v1-moments@workspace:migration/v1-moments"],
 
     "@heynixie/v1-notebook": ["@heynixie/v1-notebook@workspace:migration/v1-notebook"],
 

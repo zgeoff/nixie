@@ -47,12 +47,11 @@ interface PageTrackedQuestion extends TrackedQuestion {
 
 const PARTS: readonly CardPart[] = ['tap', 'unknown', 'always', 'routine', 'later'];
 
-// The cards of one page, or of the pop-up, which shows only some. Each question keeps its card, with how
-// it ended, until you leave, or until the pop-up stops showing it. The pop-up is asked about a question
-// with whether you answered it here.
+// The cards of one page, or of the pop-up, which holds only some. Each question keeps its card, with how
+// it ended, until you leave, or until the pop-up no longer holds it.
 export function useQuestionCards(
   input: InputOf<'kernel.questions'>,
-  isShownHere?: (question: Question, isAnswered: boolean) => boolean,
+  isHeldHere?: (question: Question) => boolean,
 ): QuestionCards {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
@@ -72,18 +71,12 @@ export function useQuestionCards(
   const read = isRead ? (questions.data ?? []) : [];
 
   const waiting = read.filter(
-    (question) => question.state.kind === 'open' && isShownHere?.(question, false) !== false,
+    (question) => question.state.kind === 'open' && isHeldHere?.(question) !== false,
   );
 
   const nowMs = usePutOffClock(waiting);
   const open = sortQuestions(waiting, (question) => pickQuestionGroup(modules, question), nowMs);
-
-  const seenHere = seen.filter((question) => {
-    const isAnswered = tracked.some((entry) => entry.question.id === question.id);
-
-    return isShownHere?.(question, isAnswered) !== false;
-  });
-
+  const seenHere = seen.filter((question) => isHeldHere?.(question) !== false);
   const views = pickQuestionCards(open, seenHere, tracked, nowMs);
   const parts = pickCardParts(views, { open, held: heldParts, busyIDs, nowMs });
 

@@ -1,4 +1,4 @@
-import type { CardPart } from '../types.ts';
+import type { PartHiding } from '../types.ts';
 import { buildEscapedParts } from './build-escaped-parts.ts';
 import { buildFormPattern } from './build-form-pattern.ts';
 import { PLAIN_MARK } from './constants.ts';
@@ -7,20 +7,19 @@ import { toLatin1 } from './to-latin1.ts';
 import type { FormPart, Mark, ValueForm } from './types.ts';
 
 // The forms a value takes in a header, a body, a page or an error: as written, percent-encoded,
-// escaped for HTML and JSON, and as base64 at each of its 3 alignments. A card's number also takes
-// the gaps people write it with, and its short code never matches inside a longer number.
+// escaped for HTML and JSON, and as base64 at each of its 3 alignments. A long number also takes
+// the gaps people write it with, and lone digits never match inside a longer number.
 export function buildValueForms(
   value: string,
-  cardPart?: CardPart,
+  hide: PartHiding = 'as-text',
   mark: Mark = PLAIN_MARK,
 ): readonly ValueForm[] {
-  // a card's expiry is a date that fits too many others, so nothing looks for it
-  if (value === '' || cardPart === 'expiry') {
+  if (value === '' || hide === 'never') {
     return [];
   }
 
-  if (cardPart === 'security-code') {
-    return [{ pattern: buildCodePattern(value), parts: [], maxLength: 0, isEncoded: false, mark }];
+  if (hide === 'as-lone-digits') {
+    return [{ pattern: buildLonePattern(value), parts: [], maxLength: 0, isEncoded: false, mark }];
   }
 
   const digits = value.replaceAll(/[ -]/gu, '');
@@ -58,8 +57,8 @@ const HEX_CASES = [String.raw`\da-f`, String.raw`\dA-F`];
 const HYPHEN = '(?:-|%2[Dd])';
 const UNDERSCORE = '(?:_|%5[Ff])';
 
-// Each ID shape that no word can fill, so a code written beside a word or a mark is still found. A
-// short ID counts only with a letter after its prefix, because cvc_4821 can be a label and its code.
+// Each ID shape that no word can fill, so digits written beside a word or a mark are still found. A
+// short ID counts only with a letter after its prefix, because pin_4821 can be a label and its PIN.
 const ID_SHAPES = [
   ...HEX_CASES.flatMap((hex) => [
     {
@@ -88,15 +87,19 @@ const BESIDE = String.raw`\dA-Za-z\x80-\xff%`;
 const ID_START = `(?:(?<![${BESIDE}])|(?<=${MARK}))`;
 const ID_END = `(?:(?![${BESIDE}])|(?=${MARK}))`;
 
-// Looks back from the code for the start of an ID that reaches past it.
+// Looks back from the digits for the start of an ID that reaches past it.
 const NOT_IN_ID = ID_SHAPES.map(
   (shape) => `(?<!${ID_START}(?=${shape.whole}${ID_END})${shape.start})`,
 ).join('');
 
 // Each digit plain or percent-encoded, with no digit of either kind on either side, and never inside
-// a whole random ID, which a cut would leave naming nothing.
-function buildCodePattern(code: string): RegExp {
-  const digits = Array.from(code, (digit) => `(?:%3${digit}|${digit})`).join('');
+// a whole random ID, which a cut would leave naming nothing. A value that holds another character is
+// found as it is written.
+function buildLonePattern(value: string): RegExp {
+  const digits = Array.from(value, (char) =>
+    /\d/u.test(char) ? `(?:%3${char}|${char})` : RegExp.escape(toLatin1(char)),
+  ).join('');
+
   const plain = String.raw`(?<!%)(?<!%[\dA-Fa-f])\d`;
 
   return new RegExp(

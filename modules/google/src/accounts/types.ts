@@ -23,6 +23,21 @@ export interface AccountMemory {
 
   // When nixie next looks for mail in each account.
   readonly polls: Map<string, AccountRetry>;
+
+  // The accounts whose sign-in Google refused right after it renewed, until a worker writes it down,
+  // each with the seq of that sign-in.
+  readonly refused: Map<string, number>;
+
+  // The short ID of each account that a worker saw fail, for the health of nixie, which reads no store.
+  readonly shortIDs: Map<string, string>;
+}
+
+// What it takes to note that an account broke.
+export interface BreakParts {
+  // How long an account is broken before the news says so again.
+  readonly breakNoticeMs: number;
+  readonly desk: NewsDesk;
+  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs'>;
 }
 
 // When an account's turn comes again. One that Google's servers failed waits alone.

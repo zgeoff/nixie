@@ -1,7 +1,7 @@
 import { parseStored } from '@heynixie/kernel';
 import type { EventEnvelope } from '@heynixie/kernel';
 import { z } from 'zod';
-import { ACCOUNT_KINDS, RUN_TOLD_KIND } from '../constants.ts';
+import { ACCOUNT_KINDS, FAILING_REASONS, RUN_TOLD_KIND } from '../constants.ts';
 import { permissionsSchema } from './permissions-schema.ts';
 
 const signedInClear = z.object({
@@ -15,7 +15,7 @@ const signedInClear = z.object({
 
 const changedClear = z.object({
   now: z.enum(['working', 'failing', 'ended', 'off', 'on']),
-  why: z.enum(['denied', 'refused', 'busy', 'no-answer']).nullable(),
+  why: z.enum(FAILING_REASONS).nullable(),
   lastWorkedAtMs: z.int().nullable(),
 });
 

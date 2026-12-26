@@ -247,7 +247,7 @@ test.each<[string, ActionResult, string, boolean]>([
       actionID: toTagged<ActionID>('a1'),
       outcome: { kind: 'abandoned', by: 'ruling' },
     },
-    "A rule refused this call, so nixie didn't send it.",
+    'nixie held this call back before it went. A rule refused it, or your human stopped the conversation.',
     true,
   ],
   [

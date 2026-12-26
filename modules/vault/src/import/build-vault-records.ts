@@ -10,11 +10,11 @@ import {
 } from '../constants.ts';
 import type { ImportedEntry, ImportedForgotten, ImportedGroup, VaultImport } from './types.ts';
 
-// The events that a running vault writes for its groups and its entries. The refs name the secrets of
-// each entry, in the order of the entries.
+// The events that a running vault writes for its groups and its entries. The refs name the one secret
+// of each entry, in the order of the entries.
 export function buildVaultRecords(
   given: Omit<VaultImport, 'copies' | 'lock'>,
-  refs: readonly (readonly string[])[],
+  refs: readonly string[],
 ): readonly ImportRecord[] {
   return [
     ...given.groups.map((group) => buildGroupAdded(group, given.newID())),
@@ -29,7 +29,7 @@ export function buildVaultRecords(
         content: { kind: 'present', payload: { name: group.name } } as const,
       })),
     ...given.forgotten.map((entry) => buildForgotten(entry, given.newID())),
-    ...given.entries.flatMap((entry, index) => buildEntryRecords(entry, refs[index] ?? [], given)),
+    ...given.entries.flatMap((entry, index) => buildEntryRecords(entry, refs[index], given)),
   ];
 }
 
@@ -71,7 +71,7 @@ function buildForgotten(entry: ImportedForgotten, eventID: string): ImportRecord
 
 function buildEntryRecords(
   entry: ImportedEntry,
-  refs: readonly string[],
+  ref: string | undefined,
   given: Pick<VaultImport, 'actorID' | 'atMs' | 'newID'>,
 ): readonly ImportRecord[] {
   const subject = { type: ENTRY_SUBJECT_TYPE, id: entry.entryID };
@@ -87,7 +87,7 @@ function buildEntryRecords(
       shortID: entry.shortID,
       references: buildCause(entry.added.sourceEventID),
       clear: {
-        kind: entry.value.kind === 'card' ? 'card' : 'password',
+        kind: entry.value.kind === 'locked' ? entry.value.holds : entry.value.kind,
         groupID: entry.groupID,
         isAssistantOwned: entry.isAssistantOwned,
         isPending,
@@ -107,7 +107,7 @@ function buildEntryRecords(
         groupID: entry.groupID,
         isPending,
         version: entry.version,
-        refs: [...refs],
+        refs: ref === undefined ? [] : [ref],
         nextRef: null,
       },
       content: { kind: 'present', payload: {} },

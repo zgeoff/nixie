@@ -62,6 +62,7 @@ test('it reads again each list and record that a forget can take words from, onc
     'mail.read-mailbox',
     'mcp.list-servers',
     'models.read',
+    'models.read-copies',
     'models.read-sign-in',
     'notifications.read',
     'spending.list-charges',

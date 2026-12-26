@@ -12,6 +12,8 @@ import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
 import { MessageForgetControl } from './message-forget-control.tsx';
 import { MessageSource } from './message-source.tsx';
+import { ThreadMessageItem } from './thread-message-item.tsx';
+import { toMessageAnchor } from './to-message-anchor.ts';
 import type { Message } from './types.ts';
 
 export interface MessageItemProps {
@@ -20,25 +22,40 @@ export interface MessageItemProps {
   readonly onForgotten: (messageID: string) => void;
 }
 
+export function MessageItem(props: MessageItemProps): ReactNode {
+  const message = props.message;
+  const threadID = message.author.kind === 'sender' ? message.author.threadID : undefined;
+  const isAbout = message.author.kind === 'sender' && message.author.isAbout === true;
+
+  return threadID === undefined || isAbout ? (
+    <WholeMessageItem {...props} />
+  ) : (
+    <ThreadMessageItem atMs={message.atMs} messageID={message.messageID} threadID={threadID}>
+      <WholeMessageItem {...props} />
+    </ThreadMessageItem>
+  );
+}
+
 const speaker = css({ display: 'block', fontWeight: 'semibold' });
 const muted = css({ color: 'textMuted' });
-const ownerText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
+const plainText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
-export function MessageItem(props: MessageItemProps): ReactNode {
+function WholeMessageItem(props: MessageItemProps): ReactNode {
   const message = props.message;
   const modules = useWebModules();
   const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;
+  const isReminder = message.author.kind === 'sender' && message.author.sender === 'reminders';
   const fileView = modules.find((module) => module.FileView !== undefined)?.FileView;
 
   // set by a forget on this page, and kept past it, when the message has lost its words
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
   if (message.state === 'fresh-start') {
-    return <FreshStartLine atMs={message.atMs} />;
+    return <FreshStartLine atMs={message.atMs} messageID={message.messageID} />;
   }
 
   return (
-    <li>
+    <li id={toMessageAnchor(message.messageID)}>
       <strong className={speaker}>{formatSpeaker(message, props.actors)}</strong>{' '}
       {message.author.kind === 'sender' && message.author.threadID !== undefined ? (
         <MessageSource atMs={message.atMs} threadID={message.author.threadID} />
@@ -51,20 +68,23 @@ export function MessageItem(props: MessageItemProps): ReactNode {
         .with({ state: 'present' }, (present) => {
           const FileView = fileView;
 
-          const words = isYours ? (
-            <span className={ownerText}>{present.text}</span>
-          ) : (
-            <ReplyText text={formatOutsideText(present.text)} />
-          );
-
           // the words of a file that nixie sent are its caption, which goes under it
           const isCaption = !isYours && (present.files ?? []).length > 0;
+          const text = isYours || isReminder ? present.text : formatOutsideText(present.text);
+
+          const words =
+            isYours || isReminder || isCaption ? (
+              <span className={plainText}>{text}</span>
+            ) : (
+              <ReplyText text={text} />
+            );
 
           return (
             <>
               {isCaption ? null : words}
               <MessageForgetControl
                 messageID={present.messageID}
+                noun={present.author.kind === 'actor' || isReminder ? 'message' : 'reply'}
                 onForgotten={(mayLeaveQuotes) => {
                   setForgotten({ mayLeaveQuotes });
 

@@ -1,0 +1,28 @@
+{
+  "name": "@heynixie/test-distribution",
+  "version": "0.0.0",
+  "private": true,
+  "description": "starts features in a test beside every core service they can use, for real, with fakes for what is outside nixie",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/devices": "workspace:*",
+    "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/search": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/store-sqlite": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/timers": "workspace:*",
+    "@heynixie/tool-surface": "workspace:*",
+    "tiny-invariant": "catalog:"
+  },
+  "devDependencies": {
+    "kysely": "catalog:",
+    "zod": "catalog:"
+  }
+}

@@ -8,5 +8,6 @@ export const folderKinds: Readonly<Record<WorkspaceGroup, PackageKind>> = {
   apps: 'distribution',
   migration: 'migration',
   deploy: 'deployment',
+  testing: 'testing',
   verify: 'verify',
 };

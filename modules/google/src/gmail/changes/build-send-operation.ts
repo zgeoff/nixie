@@ -30,11 +30,12 @@ import {
 import { describeGmailRefusal, gmailRefusal } from '../gmail-refusal.ts';
 import type { GmailRefusal } from '../gmail-refusal.ts';
 import { draftFacts } from '../mail/draft-facts.ts';
+import { mailFacts } from '../mail/mail-facts.ts';
 import { writeSeenMail } from '../mail/write-seen-mail.ts';
 import { readHasGmail } from '../read-has-gmail.ts';
 import { parseReplyWake } from '../words/parse-reply-wake.ts';
 import { buildMailCard } from './build-mail-card.ts';
-import type { CardParts } from './build-mail-card.ts';
+import type { AnsweredMail, CardParts } from './build-mail-card.ts';
 import { collectPeople } from './collect-people.ts';
 import { outgoing } from './outgoing.ts';
 import type { Outgoing } from './outgoing.ts';
@@ -45,7 +46,10 @@ import { readRawMail } from './read-raw-mail.ts';
 import { readSentMail } from './read-sent-mail.ts';
 
 export interface SendDeps {
-  readonly options: Pick<GoogleOptions, 'ownerName' | 'replyExpiryMs' | 'wakeWindowMs'>;
+  readonly options: Pick<
+    GoogleOptions,
+    'ownerName' | 'readZone' | 'replyExpiryMs' | 'wakeWindowMs'
+  >;
   readonly callAccount: CallAccount;
   readonly files: Pick<Files, 'readBytes' | 'readInfo'>;
   readonly triggers: Pick<
@@ -178,6 +182,7 @@ export function buildSendOperation<Input>(
         ...shape.card,
         approveLabel: 'Send',
         draftFiles: saved === null ? [] : draftFacts.parse(saved.facts).files,
+        answered: await readAnswered(tx, mail, options.readZone),
         ...(shape.pickReplyWake === null
           ? {}
           : {
@@ -399,6 +404,23 @@ export async function readShownMail(
   return ask.kind === 'new' && found.refusal.kind === 'choose-account'
     ? buildNewMail(ask, { accountID: '', from: ONLY_ACCOUNT_WORDS })
     : null;
+}
+
+// The mail that an answer answers, as its card names it, or null.
+async function readAnswered(
+  tx: ReadTx<GoogleScope>,
+  mail: Pick<Outgoing, 'answered'>,
+  readZone: GoogleOptions['readZone'],
+): Promise<AnsweredMail | null> {
+  const item = mail.answered === null ? null : await readSeen(tx, mail.answered.itemID);
+
+  if (item === null) {
+    return null;
+  }
+
+  const zone = await readZone(tx.wired);
+
+  return { ...mailFacts.parse(item.facts), zone };
 }
 
 // The mail is out, so a draft that stays behind only needs tidying.
