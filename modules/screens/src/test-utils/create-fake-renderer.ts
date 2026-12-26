@@ -21,6 +21,7 @@ interface SentDrawing {
 
 export interface FakeRenderer {
   readonly runtime: FakeRuntime['runtime'];
+  readonly specs: Parameters<FakeRuntime['runtime']['create']>[1][];
 
   // every sandbox there is now
   readonly held: FakeRuntime['held'];
@@ -105,6 +106,7 @@ export function createFakeRenderer(): FakeRenderer {
   };
 
   const renderer: FakeRenderer = {
+    specs: [],
     held: fake.held,
     sent: [],
     commands: [],
@@ -115,6 +117,8 @@ export function createFakeRenderer(): FakeRenderer {
       ...fake.runtime,
       create: async (...args) => {
         const guest = await fake.runtime.create(...args);
+
+        renderer.specs.push(args[1]);
 
         return buildGuest(guest);
       },

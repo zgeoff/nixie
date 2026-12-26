@@ -63,7 +63,7 @@ export const RUN_SHORT_ID_PREFIX = 'exe';
 // One sending of a file to the user.
 export const SEND_SUBJECT_TYPE = 'code.send';
 export const SEND_SHORT_ID_PREFIX = 'snt';
-export const CODE_RUN_SANDBOX_LIMITS = { vcpus: 1, memoryMiB: 512, diskMiB: 1024 } as const;
+export const CODE_RUN_SANDBOX_LIMITS = { vcpus: 1, memoryMiB: 512, diskMiB: 4096 } as const;
 
 // A run and each file it wrote stay inside nixie, and the user can forget them.
 export const KEEPS_RUN: Impact = {

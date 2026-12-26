@@ -2,7 +2,7 @@ import { sandboxes } from '@heynixie/sandboxes';
 
 export type DrawSandboxes = ReturnType<typeof createDrawSandboxes>;
 
-const LIMITS = { vcpus: 1, memoryMiB: 1024, diskMiB: 1024 } as const;
+const LIMITS = { vcpus: 1, memoryMiB: 1024, diskMiB: 4096 } as const;
 
 // Where a picture is drawn and a package is unpacked: one sandbox at a time, with no network, that goes
 // after one use.

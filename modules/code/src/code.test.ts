@@ -811,7 +811,7 @@ test('it opens each sandbox from the code image with no network, no answer and t
       id: expect.any(String),
       spec: {
         image: 'code-test',
-        limits: { vcpus: 1, memoryMiB: 512, diskMiB: 1024 },
+        limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
         network: 'none',
       },
       hasAnswer: false,
