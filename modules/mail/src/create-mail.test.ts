@@ -686,6 +686,34 @@ test('it sends a mail that waited out a disconnect once you connect the same add
   expect({ during, after: ctx.service.sent.length }).toStrictEqual({ during: 0, after: 1 });
 });
 
+test('it ends a waiting mail unsent when another address was connected before the same one came back', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.act('kernel.pause', {});
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+  await ctx.advance(1000);
+  await ctx.act('mail.disconnect', {});
+  await ctx.connect('other@mail.example');
+  await ctx.act('mail.disconnect', {});
+  await ctx.connect();
+  await ctx.act('kernel.resume', {});
+  await ctx.advance(5000);
+
+  expect({ notices: ctx.listNotices(), sent: ctx.service.sent }).toMatchObject({
+    notices: [
+      {
+        kind: 'sent',
+        outcome: {
+          kind: 'failed',
+          reason: 'another mailbox was connected since it was written',
+        },
+      },
+    ],
+    sent: [],
+  });
+});
+
 test('it ends a waiting mail unsent once you connect another address', async () => {
   const ctx = await startMailHost();
 

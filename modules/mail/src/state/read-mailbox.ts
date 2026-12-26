@@ -72,6 +72,22 @@ export async function readMailboxToSendFrom(
       };
 }
 
+// Whether you connected another mailbox after the time.
+export async function readHasSwitchedSince(
+  tx: Pick<MailboxTx, 'db'>,
+  mailboxID: string,
+  sinceMs: number,
+): Promise<boolean> {
+  const row = await tx.db
+    .selectFrom('mail_mailboxes')
+    .select('mailbox_id')
+    .where('mailbox_id', '!=', mailboxID)
+    .where('connected_at_ms', '>', sinceMs)
+    .executeTakeFirst();
+
+  return row !== undefined;
+}
+
 export async function readHasMailbox(tx: Pick<MailboxTx, 'db'>): Promise<boolean> {
   const row = await tx.db
     .selectFrom('mail_mailboxes')
