@@ -695,7 +695,7 @@ await parts.work.begin(tx.wired, threadID, {
   soon as it arrives, read or not. A message between two tasks has a type of its own, `tasks.told`,
   with `hasWords`, because the read leaves out a type without it. The brief shows there too, as a
   message from nixie. The page formats only words that the model wrote, by the same rule as
-  [the conversation](./conversation.md), so a mail that woke the task shows as it came.
+  [the conversation](./conversation.md), so the brief and what you wrote show as they came.
 - What a one-off was sent between its starts is in no thread yet. The page lists it from `unread`,
   above the message box, under "Waiting for its next start".
 - Its buttons pause, resume, interrupt and stop. After a pause, the page says "Pause requested"

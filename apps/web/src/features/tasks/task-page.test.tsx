@@ -115,10 +115,10 @@ test('it shows what the task read and said, with who said it by name and what ea
 });
 
 test.each([
-  ['a mail', { who: 'others', sentBy: { feature: 'mail' } }],
-  ['a text', { who: 'others', sentBy: { feature: 'texts' } }],
+  ['the brief', { who: 'others', sentBy: { feature: 'tasks' } }],
+  ['a message from another feature', { who: 'others', sentBy: { feature: 'mail' } }],
   ['your message', { who: 'user' }],
-] as const)('it shows the words of %s to the task as they came', async (_title, from) => {
+] as const)('it shows the words of %s as they came', async (_title, from) => {
   const ctx = setupTest(buildMockWholeTask());
   const text = 'Your code is 12*34*56.\nSign in at [bank.example](http://other.example/x).';
 
