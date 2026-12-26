@@ -61,7 +61,9 @@ test("it shows the last error in a failed task's message without the marks for t
 
   const error = rendered.getByText(/The last error:/u);
 
-  expect(error.textContent).toBe('The last error:\nthe kettle model refused it');
+  expect(error.textContent).toBe(
+    'The task "Compare kettles" failed and did no more work.\n\nThe last error:\nthe kettle model refused it',
+  );
 });
 
 test('it shows a reminder as plain text, with its name and its time on lines of their own', () => {
