@@ -41,6 +41,11 @@ test.each([
     'records',
   ],
   [
+    'conversation',
+    { records: [buildV1Record({ sequence: 1, kind: 'model.reply', thread: 'conversation' })] },
+    'records',
+  ],
+  [
     'places',
     {
       extraSQL: buildV1RuleSQL({
@@ -86,6 +91,20 @@ test.each([
 test.each([
   [
     'loop',
+    {
+      records: [
+        buildV1Record({ sequence: 1, kind: 'model.reply', thread: 'conversation' }),
+        buildV1Record({
+          sequence: 2,
+          kind: 'model.reply_voided',
+          thread: 'conversation',
+          payload: '{"replySequence":1}',
+        }),
+      ],
+    },
+  ],
+  [
+    'conversation',
     {
       records: [
         buildV1Record({ sequence: 1, kind: 'model.reply', thread: 'conversation' }),
