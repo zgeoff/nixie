@@ -9,9 +9,9 @@ moves, pins, retires, restores, forgets and exports facts there.
 
 - notice: a turn that changed memory shows a line such as "Remembered 1 fact". "View" opens it, with
   "Undo". A move of many facts is one line with no undo.
-- in-view: a line such as "Had 2 memories in view" opens with "View memories" to the facts the model
-  had before it in that turn. Each shows its short ID, its score and its first line, and opens to
-  its whole text. The score is "–" when no search by words brought the fact.
+- in-view: a turn's line counts the facts the model had before it, such as "2 memories", and opens
+  to them. Each shows its short ID, its score and its first line, and opens to its whole text. The
+  score is "–" when no search by words brought the fact.
 - memory-page: `/memory` opens with the pinned facts, what is new this week and the topics. Links
   open the lists: nixie's self-notes, ending soon, unused, retired and forgotten.
 - item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
@@ -81,6 +81,9 @@ bun verify model received '--text=Changed in memory by'
   `"fromNoteID":{"from":"notebook_write","field":"noteID"}` and
   `"to":{"from":"memory_remember","field":"itemID"}`. Then count the requests that hold
   `"linkedNotes":{"notes":[{"note":`.
+- To see the moments that link to a fact, link the fact on a moment's page, as the
+  [moments map](feature-moments.md) shows. Then script `memory_recall`, and count the requests that
+  hold `"linkedMoments":{"moments":[{"moment":`.
 - To have the model move a whole topic, script `memory_move_topic` with
   `{"from":{"topic":"Garden","subject":"owner"},"to":{"topic":"Yard","subject":"owner"}}`.
 - To move facts of different kinds, tick them, press "Move" and type the new topic. Then choose

@@ -106,16 +106,16 @@ function pickWeekday(dateMs: number): string {
   return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(dateMs);
 }
 
-// The moments whose wall time in the zone is the one written. A zone's offset changes at most once
+// The instants whose wall time in the zone is the one written. A zone's offset changes at most once
 // in a day and a half, so the offsets around the wall time cover every candidate.
 function pickWallMoment(wallMs: number, zone: string): ParsedTime {
   const offsets = new Set([-36, 0, 36].map((hours) => getOffsetMs(wallMs + hours * HOUR_MS, zone)));
 
-  const moments = [...offsets]
+  const instants = [...offsets]
     .map((offsetMs) => wallMs - offsetMs)
     .filter((atMs) => getOffsetMs(atMs, zone) === wallMs - atMs);
 
-  const [only] = moments;
+  const [only] = instants;
 
   if (only === undefined) {
     return {
@@ -124,7 +124,7 @@ function pickWallMoment(wallMs: number, zone: string): ParsedTime {
     };
   }
 
-  if (moments.length > 1) {
+  if (instants.length > 1) {
     return {
       kind: 'invalid',
       message: `happens twice when clocks change in ${zone}; add the UTC offset you mean`,

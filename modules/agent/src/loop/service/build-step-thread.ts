@@ -253,7 +253,6 @@ export function buildStepThread<S extends Scope>(
         return { tool: toolName, result, shortID };
       },
       isInterrupted: () => step.interrupted.aborted,
-      isForUser: step.isForUser,
       forgotten: step.forgotten,
       readUnread: async () => {
         const unread = await step.unread();

@@ -6,7 +6,6 @@ import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretRef } from '../stored/types.ts';
 import type { ChangedSecret, NewSecret, PutResult, PutSecret, PutTx } from './attach-use.ts';
 import type { createValueWrites } from './create-value-writes.ts';
-import { findCardPart } from './find-card-part.ts';
 import { findSealRefusal } from './find-seal-refusal.ts';
 import { isNarrower } from './is-narrower.ts';
 import { mergeOwnSites } from './merge-own-sites.ts';
@@ -57,19 +56,14 @@ export function createPuts(plan: PutsPlan): Puts {
     return before !== null && isNarrower(given.sites, before);
   };
 
-  // A card's code is scrubbed at any length.
   const readIsTooShort = async (
-    holder: Holder,
     tx: PutTx,
     ref: SecretRef,
     value: string,
   ): Promise<boolean | null> => {
     const keyID = await plan.values.readKeyID(tx.wired, ref);
-    const kept = await plan.readSites(tx.wired, ref);
 
-    return keyID === null
-      ? isTooShortToScrub(value, findCardPart(pickSites(kept, holder.options.sites)))
-      : null;
+    return keyID === null ? isTooShortToScrub(value) : null;
   };
 
   const noteSignIn = async (
@@ -117,7 +111,7 @@ export function createPuts(plan: PutsPlan): Puts {
 
     await plan.readKeptIntoScrub(tx.wired, ref);
 
-    const isTooShort = await readIsTooShort(holder, tx, ref, value);
+    const isTooShort = await readIsTooShort(tx, ref, value);
 
     return { ref, isTooShortToScrub: isTooShort };
   };
@@ -168,7 +162,7 @@ export function createPuts(plan: PutsPlan): Puts {
 
     return {
       ref,
-      isTooShortToScrub: value === undefined ? false : await readIsTooShort(holder, tx, ref, value),
+      isTooShortToScrub: value === undefined ? false : await readIsTooShort(tx, ref, value),
     };
   };
 

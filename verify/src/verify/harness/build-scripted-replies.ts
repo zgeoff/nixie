@@ -8,6 +8,7 @@ import { buildGoogleReplies } from './build-google-replies.ts';
 import { buildImageReplies } from './build-image-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
+import { buildMomentReplies } from './build-moment-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPlaceReplies } from './build-place-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
@@ -59,13 +60,14 @@ export function buildScriptedReplies(
   const draw = reply.draw === undefined ? [] : buildImageReplies(reply.draw);
   const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
 
-  return addToolSearches(named, [
+  const replies = addToolSearches(named, [
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
     ...ruleWrite,
     ...places,
     ...notebook,
+    ...(reply.keepMoment === undefined ? [] : buildMomentReplies(reply.keepMoment)),
     ...calls,
     ...promptAppend,
     ...buildSkillReplies(reply),
@@ -78,6 +80,9 @@ export function buildScriptedReplies(
     ...buildWebReplies(reply),
     ...buildGoogleReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
+    ...(reply.forget === undefined
+      ? []
+      : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
     {
       text: reply.text,
       ...forConversation,
@@ -88,6 +93,13 @@ export function buildScriptedReplies(
       : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
+
+  const firstCall = replies.findIndex((queued) => 'toolUse' in queued);
+  const call = replies[firstCall];
+
+  return reply.sayFirst === undefined || call === undefined
+    ? replies
+    : replies.with(firstCall, { ...call, sayFirst: reply.sayFirst });
 }
 
 // A reply as a task answers that task alone. One that starts a task answers the conversation, and any

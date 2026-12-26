@@ -10,6 +10,8 @@ import { openHostCommands } from '../host/open-host-commands.ts';
 import { serveWeb } from '../serve/serve-web.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
+import type { NixieModelDeps } from '../start/types.ts';
+import { buildStandInNetwork } from './recover/build-stand-in-network.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 
 export interface NotifiedJourneyPlan {
@@ -18,6 +20,12 @@ export interface NotifiedJourneyPlan {
 
   // The web client's build.
   readonly webDir: string;
+
+  // The model that answers; left out, nixie runs none.
+  readonly model?: NixieModelDeps;
+
+  // The address of the stand-in for each origin that has one, such as a speech service.
+  readonly standIns?: Readonly<Record<string, string>>;
 }
 
 interface PostedPush {
@@ -71,8 +79,14 @@ export async function startNotifiedJourney(plan: NotifiedJourneyPlan) {
 
     const started = await startTestNixie({
       config: { ...plan.store, homeZone: 'UTC' },
-      network,
-      deps: { ...io, origin: url, live, readLastShownAtMs: live.readLastShownAtMs },
+      network: buildStandInNetwork(network, plan.standIns ?? {}),
+      deps: {
+        ...io,
+        origin: url,
+        live,
+        readLastShownAtMs: live.readLastShownAtMs,
+        ...(plan.model === undefined ? {} : { model: plan.model }),
+      },
     });
 
     invariant(started.kind === 'started', `the start ended ${JSON.stringify(started)}`);

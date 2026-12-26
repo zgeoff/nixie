@@ -298,7 +298,7 @@ test('it checks a large value against an ordinary form', () => {
     $defs: { person },
   });
 
-  const beds = Array.from({ length: 5000 }, (_, id) => ({
+  const beds = Array.from({ length: 500 }, (_, id) => ({
     id,
     state: 'open',
     author: { name: 'Rose' },

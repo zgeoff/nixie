@@ -12,6 +12,9 @@ import type { StatusContextOptions } from './make-status-context.ts';
 export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'> {
   readonly readSkills: ContextSource;
 
+  // How many moments the week has, for the conversation.
+  readonly readWeekLine: (wired: WiredRead) => Promise<string>;
+
   // The Google accounts that are broken, off or about to end.
   readonly googleStatus: ContextSource;
 
@@ -23,7 +26,8 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
 }
 
 // Reads the context sources of a thread: its status lines, with those of the Google accounts, then the
-// skills it has, then memory. A task reads memory only when it was given it.
+// skills it has, then memory, then the week's count of moments. A task reads memory only when it was
+// given it, and no count.
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
@@ -42,12 +46,15 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
 
   return async (wired, feature, threadID) => {
     if (feature !== TASKS_FEATURE) {
+      const weekLine = await needs.readWeekLine(wired);
+
       return [
         makeStatusContext({ ...status, version: NIXIE_VERSION }),
         warnOfKey,
         needs.googleStatus,
         needs.readSkills,
         remember,
+        makeWeekSource(weekLine),
       ];
     }
 
@@ -57,5 +64,15 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
     const given = [opening, needs.googleStatus, needs.readSkills];
 
     return context.memory ? [...given, remember] : given;
+  };
+}
+
+// The week's count, as one more status line of a transcript that opens.
+function makeWeekSource(weekLine: string): ContextSource {
+  return (query) => {
+    const block = { title: 'Status', text: weekLine, sources: [], isStatus: true } as const;
+    const blocks = query.opening === null ? [] : [block];
+
+    return Promise.resolve(blocks);
   };
 }

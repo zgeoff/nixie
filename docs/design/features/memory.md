@@ -372,8 +372,9 @@ interface Recall {
 - A pinned fact can't change its subject. Unpin it first.
 - A restore that drops a passed end time writes a version without it, then restores it, in one
   apply.
-- `memory.recall` adds to a fact its linked moments and up to 25 linked notes, with how many dispute
-  or replace it. The notes come only to a caller that may read them, which `readLinksTo` checks.
+- `memory.recall` adds to a fact up to 25 linked moments, each with its title, and up to 25 linked
+  notes, with how many dispute or replace it. Each kind comes with its total, and only to a caller
+  that may read it, which `readMomentsOf` and `readLinksTo` check.
 - With `includeHistory`, a fact has each past version, its earlier labels, and what replaced it.
 - A recall that would be too long leaves out the last facts, and names their short IDs in `leftOut`.
   It never cuts a fact's text without saying so.
@@ -594,7 +595,7 @@ worker, search by words and meaning, undo, the refusal of a task's write to a `s
 5. Add `memory.list`, `memory.list-citing`, `memory.read-versions`, the forget of many, and the
    page.
 6. Add the settings, and the commands on the host.
-7. Wire the notes and the moments once the notebook and moments give their ports.
+7. Wire the linked notes to the notebook's port and the linked moments to the port of moments.
 
 These v1 tests, all under `modules/memory/src/`, hold the behaviour to carry over:
 

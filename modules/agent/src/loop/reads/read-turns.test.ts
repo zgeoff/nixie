@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
 
@@ -9,6 +10,34 @@ async function setupTest(options: GardenOptions = {}) {
 
   return ctx;
 }
+
+test('it reads a turn that began and ended at the time where 2 stretches meet in the later one', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' });
+
+  await ctx.say('First.');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  const meetMs = ctx.clock.now();
+
+  await ctx.say('Second.');
+  await ctx.settle();
+
+  const all = await ctx.readTurns();
+  const earlier = await ctx.readTurns(0, meetMs);
+  const later = await ctx.readTurns(meetMs);
+
+  invariant(all.kind === 'done' && Array.isArray(all.value), 'the turns were read');
+
+  expect({ count: all.value.length, earlier, later }).toStrictEqual({
+    count: 2,
+    earlier: { ...all, actionID: expect.anything(), value: [all.value[0]] },
+    later: { ...all, actionID: expect.anything(), value: [all.value[1]] },
+  });
+});
 
 test('it tells what a turn did, with no words', async () => {
   const ctx = await setupTest();
@@ -68,6 +97,70 @@ test('it leaves out the turns that ended by the time, and keeps the one that is 
   expect(read).toMatchObject({
     kind: 'done',
     value: [{ outcome: null, endedAtMs: null, replyID: null }],
+  });
+});
+
+test('it reads the turns of an earlier stretch, and none that began at its end or later', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
+
+  await ctx.say('First.');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  const sinceMs = ctx.clock.now() - 500;
+
+  await ctx.say('Second.');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  const untilMs = ctx.clock.now();
+
+  await ctx.say('Third.');
+  await ctx.settle();
+
+  const all = await ctx.readTurns();
+  const read = await ctx.readTurns(sinceMs, untilMs);
+
+  invariant(all.kind === 'done' && Array.isArray(all.value), 'the turns were read');
+
+  expect({ count: all.value.length, read }).toStrictEqual({
+    count: 3,
+    read: { ...all, actionID: expect.anything(), value: [all.value[1]] },
+  });
+});
+
+test('it reads a turn that began before the later time and ended after it', async () => {
+  const ctx = await setupTest();
+
+  const reply = ctx.scriptHeld({ text: 'Done at last.' });
+
+  await ctx.say('Dig slowly.');
+
+  await reply.entered;
+
+  ctx.clock.advance(1000);
+
+  const untilMs = ctx.clock.now();
+
+  ctx.clock.advance(1000);
+  reply.release();
+
+  await ctx.settle();
+
+  ctx.script({ text: 'Later.' });
+
+  await ctx.say('And now?');
+  await ctx.settle();
+
+  const read = await ctx.readTurns(0, untilMs);
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: [{ outcome: 'finished', endedAtMs: untilMs + 1000 }],
   });
 });
 

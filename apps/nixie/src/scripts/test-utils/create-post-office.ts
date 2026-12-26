@@ -39,6 +39,7 @@ export function createPostOffice() {
         send: {
           intent: parcel,
           retry: { kind: 'never' },
+          lane: () => ({ name: 'post', atOnce: 1 }),
           attempt: (intent, context) => {
             const aborted = Promise.withResolvers<never>();
 

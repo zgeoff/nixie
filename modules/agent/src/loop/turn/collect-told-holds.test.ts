@@ -52,10 +52,8 @@ function setupTest() {
 test.each([
   { title: 'a pause', scope: 'all', runsWhileHeld: null, from: 'mail', isTold: true },
   { title: 'no pause', scope: 'all', runsWhileHeld: null, from: 'user', isTold: false },
-  { title: 'a pause', scope: 'all', runsWhileHeld: 'user', from: 'mail', isTold: true },
-  { title: 'no pause', scope: 'all', runsWhileHeld: 'user', from: 'user', isTold: false },
   { title: 'no pause', scope: 'all', runsWhileHeld: true, from: 'mail', isTold: false },
-  { title: 'no hold', scope: 'cause', runsWhileHeld: 'user', from: 'user', isTold: false },
+  { title: 'no hold', scope: 'cause', runsWhileHeld: true, from: 'user', isTold: false },
   { title: 'its own hold', scope: 'cause', runsWhileHeld: true, from: 'mail', isTold: true },
 ] as const)(
   'it tells of $title that a $from message waited behind, on a thread with runsWhileHeld $runsWhileHeld',
@@ -95,24 +93,6 @@ test.each([
 });
 
 test.each([
-  {
-    title: 'tells of a pause that the user talked through, once a mail was read in it',
-    runsWhileHeld: 'user',
-    read: { turnID: 'turn-0', atMs: 150, wokeAtMs: 120 },
-    isTold: true,
-  },
-  {
-    title: "leaves out a pause that the user talked through, with nobody else's message in it",
-    runsWhileHeld: 'user',
-    read: { turnID: 'turn-0', atMs: 150 },
-    isTold: false,
-  },
-  {
-    title: 'leaves out a pause that began after a mail was read',
-    runsWhileHeld: 'user',
-    read: { turnID: 'turn-0', atMs: 50, wokeAtMs: 40 },
-    isTold: false,
-  },
   {
     title: 'tells an open turn of a pause that cut it',
     runsWhileHeld: null,

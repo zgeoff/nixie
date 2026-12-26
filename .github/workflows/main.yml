@@ -172,7 +172,8 @@ jobs:
 
   # Each image that a release ships, built once and pushed by digest to the job's own registry, then
   # sized and checked. The nixie image is installed, restarted and refused a wrong key against
-  # throwaway data, and the Compose recipe runs on the images. Nothing leaves the runner.
+  # throwaway data, the release's scripts run on the images, and so does the Compose recipe. Nothing
+  # leaves the runner.
   images:
     needs: [pick-tests, checks]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['images'] }}
@@ -187,9 +188,12 @@ jobs:
       # CI never commits; skip hook install and execution.
       LEFTHOOK: 0
     steps:
+      # the rehearsal reads the last release's tag and files
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
 
       - name: Set up Bun
@@ -342,6 +346,16 @@ jobs:
         env:
           BACKUP: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
         run: bun run --silent ci:images:check-backup-image
+
+      # tags them in this job's registry under a rehearsal version, and keeps what a release uploads
+      - name: Rehearse the release of the images
+        env:
+          NIXIE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+          BACKUP: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
+          CODE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+          COMPUTER: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+          DRAW: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+        run: bun run --silent ci:images:rehearse-release
 
       # the Compose recipe, on the images that this job built
       - name: Write the recipe with the built images
