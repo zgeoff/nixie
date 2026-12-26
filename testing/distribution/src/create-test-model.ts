@@ -1,13 +1,21 @@
 import type { ChosenModel, Harness, ModelWait } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import invariant from 'tiny-invariant';
 
 // The model of a test distribution, which outlives each host. No model is chosen until the test
 // queues a reply, so a thread keeps its messages and waits.
 export function createTestModel() {
-  const scripted = buildScriptedProvider();
+  let scripted: ReturnType<typeof buildScriptedProvider> | null = buildScriptedProvider();
+
+  const readScript = () => {
+    invariant(scripted, 'the test model has closed');
+
+    return scripted;
+  };
+
   const state = { isChosen: false, queued: 0, isReported: false };
-  const harness: Harness<unknown> = () => scripted.provider;
+  const harness: Harness<unknown> = () => readScript().provider;
 
   const chosen: ChosenModel<unknown> = {
     kind: 'ready',
@@ -35,25 +43,40 @@ export function createTestModel() {
     return Promise.resolve(read);
   };
 
+  // Throws the first time it is called after a request found no reply left.
+  const checkReplies = () => {
+    // A restart can finish settling after cleanup made the final check.
+    if (scripted === null) {
+      return;
+    }
+
+    // Each request takes one reply, so more requests than replies taken means one found none.
+    const taken = state.queued - scripted.countLeft();
+
+    if (scripted.requests.length > taken && !state.isReported) {
+      state.isReported = true;
+      throw new Error('a model request found no reply left; queue one with model.reply');
+    }
+  };
+
   return {
     harness,
     readModel,
     readAskedModel,
     queueReplies: (replies: readonly ScriptedReply[]) => {
-      scripted.push(...replies);
+      readScript().push(...replies);
 
       state.queued += replies.length;
       state.isChosen = true;
     },
 
-    // Throws the first time it is called after a request found no reply left.
-    checkReplies: () => {
-      // Each request takes one reply, so more requests than replies taken means one found none.
-      const taken = state.queued - scripted.countLeft();
-
-      if (scripted.requests.length > taken && !state.isReported) {
-        state.isReported = true;
-        throw new Error('a model request found no reply left; queue one with model.reply');
+    checkReplies,
+    close: () => {
+      try {
+        checkReplies();
+      } finally {
+        // Bun keeps the cleanup callback. Release requests and any unused replies it could reach.
+        scripted = null;
       }
     },
   };

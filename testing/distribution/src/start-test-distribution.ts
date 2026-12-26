@@ -125,7 +125,7 @@ export async function startTestDistribution<const Features extends readonly Feat
 
   // Registered after the host, so the host has stopped when these run.
   onTestFinished(closeSearches);
-  onTestFinished(outside.model.checkReplies);
+  onTestFinished(outside.model.close);
 
   const settle = async (): Promise<void> => {
     await waitForQuiet();

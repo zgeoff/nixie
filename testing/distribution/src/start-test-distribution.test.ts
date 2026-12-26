@@ -544,3 +544,37 @@ test('it answers a worker on the default test network', async () => {
 
   expect(readings).toStrictEqual(['fine']);
 });
+
+test('it releases the model script after checking replies at the end of the test', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  await ctx.model.reply({ text: 'Plant leeks.' }, { text: 'Unused' });
+  await ctx.owner.act('garden.advise', { bed: 'peas' });
+
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  stack.defer(async () => {
+    await expect(ctx.model.reply({ text: 'Too late' })).rejects.toThrow(
+      'the test model has closed',
+    );
+  });
+});
+
+test.each(['restart', 'crash'] as const)(
+  'it lets %s finish settling after the final reply check',
+  async (method) => {
+    const ctx = await startTestDistribution(buildGarden);
+
+    const pending = ctx[method]();
+
+    const stack = new AsyncDisposableStack();
+
+    onTestFinished(() => stack.disposeAsync());
+
+    stack.defer(async () => {
+      await expect(pending).resolves.toBeUndefined();
+    });
+  },
+);
