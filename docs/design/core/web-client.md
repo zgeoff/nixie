@@ -113,8 +113,8 @@ interface WebModule<Feature extends string> {
 
   // The page of a thread that this module's feature runs, which a message from it links to, such as
   // { label: 'the task "Seed order"', to: '/tasks/6f1c' }. null for any other thread, and for one
-  // whose subject was forgotten. atMs is the moment that the link opens at, and hash is its place on
-  // the page.
+  // whose subject was forgotten. atMs is the moment that the link opens at, and hash is that moment's
+  // place on the page.
   describeThread?: (
     thread: { threadID: string; atMs: number | null },
     read: ReadAct,
@@ -273,7 +273,7 @@ type UnsentState =
 - One forget can erase a hundred records. After the last erase, the page does each read that a
   module watches for an erase once.
 - A module can draw notes in a thread's timeline, with `useTimelineNotes`. Memory does, in the
-  conversation alone.
+  conversation and on a task's page.
 
 - The system half imports no module, and a module imports no other module. A check reads the
   imports.
@@ -309,7 +309,7 @@ type UnsentState =
   an action, so for one the page takes the `forget` that any module describes, such as the code
   module's for a code run. When two modules describe one, the page forgets nothing and says why.
 - The confirmation lists what else the forget takes. After the forget, the page offers nothing more,
-  and shows the `AfterForget` of every module.
+  and most pages show the `AfterForget` of every module.
 - The files module owns every file and names no feature. For a file that a code run wrote, it gives
   the code run as `madeWith`. The code module then lists the code run's other files, and gives
   `code.forget` as the action.
@@ -442,7 +442,9 @@ The vault's module does all of this. The system half of the client knows nothing
 
 ## Not built yet
 
-- **A page for limits** in the system half.
+- **`AfterForget` after some forgets.** The pages for images, mail, coding sessions, the vault,
+  Google accounts and widgets show no line of it.
+- **A page for limits.** The system half has none.
 - No test answers a card on one device while another shows it on screen. One test covers a page that
   was hidden meanwhile.
 
