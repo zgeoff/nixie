@@ -55,7 +55,7 @@ test('it counts an emoji once when fitting a recall', async () => {
   const recalled = await ctx.owner.act('memory.recall', { itemIDs: [first.itemID, second.itemID] });
 
   const items = readRecalled(recalled).items;
-  const cut = cutRecalledItems(items, [...JSON.stringify(items)].length);
+  const cut = cutRecalledItems(items, JSON.stringify(items).length - 80);
 
   expect(cut.leftOut).toStrictEqual([]);
 });
