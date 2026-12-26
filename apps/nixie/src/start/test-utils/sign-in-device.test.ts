@@ -1,19 +1,21 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
 import { signInDevice } from './sign-in-device.ts';
 import { startInlineNixie } from './start-inline-nixie.ts';
 
 async function setupTest() {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-sign-in-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -29,7 +31,10 @@ async function setupTest() {
   );
 
   invariant(started.kind === 'started', 'the host did not start');
-  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+  stack.defer(async () => {
+    await started.nixie.stop({ graceMs: 0 });
+  });
 
   return { nixie: started.nixie };
 }

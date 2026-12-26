@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,13 +25,15 @@ import { systemIDs } from '../start/system-ids.ts';
 import { buildMockActors } from '../start/test-utils/build-mock-actors.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildNixieFiles } from './build-nixie-files.ts';
 
 async function setupTest() {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-files-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -49,7 +51,10 @@ async function setupTest() {
   );
 
   invariant(started.kind === 'started', 'the installed store did not start');
-  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+  stack.defer(async () => {
+    await started.nixie.stop({ graceMs: 0 });
+  });
 
   const nixie = started.nixie;
 

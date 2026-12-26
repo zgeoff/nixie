@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { ModelChoice, ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
@@ -319,7 +319,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       );
 
       invariant(started.kind === 'started', `the restart was refused: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+      testHost.replaceHost(started.nixie);
 
       nixie = started.nixie;
     },

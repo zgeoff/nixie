@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +14,7 @@ import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { copyImportedJourneyStore } from './copy-imported-journey-store.ts';
+import { createTestStack } from './create-test-stack.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { readModelToolResult } from './read-model-tool-result.ts';
@@ -30,17 +31,13 @@ import { writeV1JourneySource } from './write-v1-journey-source.ts';
 import type { V1JourneyVariant } from './write-v1-journey-source.ts';
 
 async function setupTest() {
+  const stack = createTestStack();
+
   const folder = await mkdtemp(join(tmpdir(), 'nixie-imported-journey-'));
 
-  const running: ServedJourney[] = [];
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
+
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
-
-  // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
-  onTestFinished(async () => {
-    await Promise.all(running.map((served) => served.stop()));
-
-    await rm(folder, { recursive: true, force: true });
-  });
 
   return {
     // the store and the report of one import, which runs once for every test of this file
@@ -76,7 +73,9 @@ async function setupTest() {
       );
 
       if (started.kind === 'started') {
-        onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+        stack.defer(async () => {
+          await started.nixie.stop({ graceMs: 0 });
+        });
       }
 
       return started;
@@ -95,7 +94,9 @@ async function setupTest() {
     start: async (store: InstalledStore, port: number, options: ServedJourneyOptions = {}) => {
       const served = await startServedJourney(store, port, { clock, ...options });
 
-      running.push(served);
+      stack.defer(async () => {
+        await served.stop();
+      });
 
       return served;
     },

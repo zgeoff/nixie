@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +12,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
@@ -22,14 +23,16 @@ import { startTestNixie } from './test-utils/start-test-nixie.ts';
 async function setupTest() {
   const line = z.object({ who: z.string(), text: z.string().nullable() });
   const page = z.object({ entries: z.array(line) });
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-calls-'));
-  const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
 
-  onTestFinished(async () => {
-    await speech.stop();
-
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
+
+  const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
+
+  stack.defer(() => speech.stop());
 
   const installed = await writeInstalledStore(folder);
 
@@ -71,7 +74,9 @@ async function setupTest() {
 
   const nixie = started.nixie;
 
-  onTestFinished(() => nixie.stop({ graceMs: 0 }));
+  stack.defer(async () => {
+    await nixie.stop({ graceMs: 0 });
+  });
 
   const signedIn = await signInDevice(nixie, 'Desk');
 
