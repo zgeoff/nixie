@@ -12,6 +12,7 @@ import { buildFillImpact } from './build-fill-impact.ts';
 import { buildFillSend } from './build-fill-send.ts';
 import { buildFillResult, fillResult, listResultSources, pickSignInStatus } from './fill-result.ts';
 import { readFillTarget } from './read-fill-target.ts';
+import { readStayedAdvice } from './read-stayed-advice.ts';
 import { requireTarget } from './require-target.ts';
 import type { FillAttempt } from './run-fill-attempt.ts';
 import { writeFailedPage } from './write-failed-page.ts';
@@ -101,13 +102,9 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
             await writeEntryReady(tx, plan, entry);
           }
 
-          return done({
-            status: pickSignInStatus(sent),
-            ...buildFillResult(
-              sent,
-              `The page stayed after the submit, so the site did not take the password. Ask ${plan.ownerName} to fix the password in the vault, and do not guess another one.`,
-            ),
-          });
+          const advice = sent.hasMoved ? '' : await readStayedAdvice(tx, plan, entry);
+
+          return done({ status: pickSignInStatus(sent), ...buildFillResult(sent, advice) });
         };
 
         const attempt = outcome.kind === 'done' ? outcome.sent : null;

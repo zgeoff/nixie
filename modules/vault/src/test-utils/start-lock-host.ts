@@ -39,7 +39,9 @@ interface LockHostOptions {
   readonly workers?: 'running';
 
   // How the distribution sets the vault up, where a test needs another way.
-  readonly vault?: Partial<Pick<VaultOptions, 'failedPagesKept' | 'isWider' | 'takesCards'>>;
+  readonly vault?: Partial<
+    Pick<VaultOptions, 'failedPagesKept' | 'isWider' | 'readGetsMail' | 'takesCards'>
+  >;
 }
 
 // A host with a safe, whose passwords can be locked, and with the browser's calls to nixie.

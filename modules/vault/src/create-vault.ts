@@ -102,6 +102,10 @@ export interface VaultOptions<View extends PageView = PageView> extends LockOpti
   // Whether a move of an entry from one group to another lets nixie do more without asking.
   readonly isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
 
+  // Whether the mail of an account with that username reaches the assistant, which can then reset the
+  // account's password by mail.
+  readonly readGetsMail: WiredReadPort<[username: string | null], boolean>;
+
   // False while the wallet is off. The cards that nixie has are then listed and take no change.
   readonly takesCards: boolean;
 
@@ -352,6 +356,7 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
     browser: options.browser,
     inputs: buildFillInputs(options.browser.viewType),
     isWider: options.isWider,
+    readGetsMail: options.readGetsMail,
     readCanLock: async (tx: VaultReadTx) => {
       const view = await readLockView(tx, entries, options);
 

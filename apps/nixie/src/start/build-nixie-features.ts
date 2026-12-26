@@ -128,6 +128,7 @@ export function buildNixieFeatures(
       clearSite: (wired, origins) => computer.clearSite(wired, origins),
     },
     isWider: (wired, from, to) => ruling.isWider(wired, from, to),
+    readGetsMail: (wired, username) => mail.readGetsMail(wired, username),
     takesCards: true,
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     pendingNoticeAfterMs: parts.vaultSettings?.pendingNoticeAfterMs ?? PENDING_NOTICE_AFTER_MS,
