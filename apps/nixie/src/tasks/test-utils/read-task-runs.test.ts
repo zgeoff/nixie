@@ -960,8 +960,6 @@ test('it lists each past run once across its pages', async () => {
       batch.map((name) => ctx.act('tasks.create', { name, brief: 'Dig it.', report: 'none' })),
     );
 
-    await ctx.settle();
-
     Bun.gc(true);
   }
 
