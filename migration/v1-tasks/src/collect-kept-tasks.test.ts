@@ -41,8 +41,15 @@ function setupTest(change: string) {
   });
 }
 
-test('it keeps a started task whose open run went idle after its last step', () => {
-  const plan = setupTest("INSERT INTO wake_rules VALUES ('errand', NULL, 9)");
+test.each([
+  ['an ended rule', "INSERT INTO wake_rules VALUES ('errand', 8, 9)"],
+  ['a later keep mark', "UPDATE records SET sequence = 7 WHERE kind = 'task.mark_set'"],
+  [
+    'an answered question',
+    "INSERT INTO task_messages (from_task,to_task,wait_state,sent_sequence) VALUES ('errand','other','answered',5)",
+  ],
+])('it keeps an idle open run with %s', (_, change) => {
+  const plan = setupTest(change);
 
   expect({ tasks: plan.tasks, refusals: plan.refusals }).toStrictEqual({
     tasks: [expect.objectContaining({ v1TaskID: 'errand', isOngoing: true, trigger: null })],
@@ -77,6 +84,19 @@ test.each([
   ],
   ['a timer', "INSERT INTO timers (task_id) VALUES ('errand')"],
   ['a live mail wait', "INSERT INTO wake_rules VALUES ('errand', NULL, 11)"],
+  ['an expired but unended rule', "INSERT INTO wake_rules VALUES ('errand', NULL, 9)"],
+  [
+    'an unanswered question',
+    "INSERT INTO task_messages (from_task,to_task,wait_state,sent_sequence) VALUES ('errand','other','open',5)",
+  ],
+  [
+    'another open run',
+    "INSERT INTO task_runs (run_id,task_id,opened_sequence,report_id) VALUES ('second','errand',5,'report')",
+  ],
+  [
+    'a later disposable mark',
+    `INSERT INTO records (recorded_at,kind,thread,snapshot_hash,payload) VALUES (7,'task.mark_set','errand','snapshot','{"disposable":true}')`,
+  ],
   ['a held arrival', "INSERT INTO wake_held VALUES ('errand')"],
 ])('it still refuses an open run with %s', (_, change) => {
   expect(setupTest(change).refusals).toStrictEqual([

@@ -6,7 +6,7 @@ import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createFolderStorage } from '@heynixie/files';
 import { field } from '@heynixie/kernel';
 import type { Presence } from '@heynixie/kernel';
-import { manualClock } from '@heynixie/kernel/test-utils';
+import { manualClock, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { buildListedNixie, systemIDs } from '@heynixie/nixie';
 import { buildScriptedModels, startInlineNixie } from '@heynixie/nixie/test-utils';
 import { openNodeFolder } from '@heynixie/store-sqlite';
@@ -613,7 +613,14 @@ test("it carries a v1 quiet-time task schedule over as a task that keeps the new
 
 test('it leaves a kept idle run asleep until a message reaches its old task with its past', async () => {
   const ctx = await setupTest({ idleTask: true });
+
+  await waitForQuiet();
+
   const before = await ctx.readTaskRuns('pondwatch1');
+
+  invariant(before.kind === 'done', 'the owner reads the imported task');
+
+  expect(before.value.runs).toHaveLength(0);
 
   const requests: string[] = [];
 
@@ -638,10 +645,6 @@ test('it leaves a kept idle run asleep until a message reaches its old task with
     expect(after.value.runs).toHaveLength(1);
     expect(requests).toContainEqual(expect.stringContaining('How many today?'));
   });
-
-  invariant(before.kind === 'done', 'the imported task has runs');
-
-  expect(before.value.runs).toHaveLength(0);
 
   const request = requests.find((text) => text.includes('How many today?'));
 

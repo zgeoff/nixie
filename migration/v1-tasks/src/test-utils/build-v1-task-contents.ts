@@ -13,7 +13,7 @@ const v1Tables = [
   `CREATE TABLE IF NOT EXISTS task_runs (run_id TEXT PRIMARY KEY, task_id TEXT,
     opened_sequence INTEGER, report_id TEXT, ended_sequence INTEGER)`,
   `CREATE TABLE IF NOT EXISTS task_messages (message_id TEXT PRIMARY KEY, from_task TEXT, to_task TEXT,
-    sent_sequence INTEGER)`,
+    wait_state TEXT, sent_sequence INTEGER)`,
   'CREATE TABLE IF NOT EXISTS task_waits (wait_id INTEGER PRIMARY KEY, task_id TEXT, wait_state TEXT)',
   `CREATE TABLE IF NOT EXISTS timers (timer_id INTEGER PRIMARY KEY, task_id TEXT, fired_sequence INTEGER,
     withdrawn_sequence INTEGER)`,

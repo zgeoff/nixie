@@ -45,11 +45,14 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
           is_disposable: isRecord(mark) && mark['disposable'] === true,
         };
       }),
-    runs: source.all('SELECT task_id, ended_sequence FROM task_runs').map((row) => ({
-      task_id: readText(row, 'task_id'),
-      ended_sequence: readOptionalInteger(row, 'ended_sequence'),
-      isIdle: idle.has(readText(row, 'task_id')),
-    })),
+    runs: source.all('SELECT task_id, ended_sequence FROM task_runs').map((row) => {
+      const taskID = readText(row, 'task_id');
+      const ended = readOptionalInteger(row, 'ended_sequence');
+
+      return ended === null && idle.has(taskID)
+        ? { task_id: taskID, ended_sequence: ended, isIdle: true }
+        : { task_id: taskID, ended_sequence: ended };
+    }),
     messages: source.all('SELECT to_task, sent_sequence FROM task_messages').map((row) => ({
       to_task: readText(row, 'to_task'),
       sent_sequence: readInteger(row, 'sent_sequence'),
@@ -111,15 +114,18 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
 }
 
 // A started task in v1 can commit a wait and leave its run open for the next message.
-// Only consider that last commit, never a wait from before the run or a later step.
+// Only a change to the disposable mark can follow the commit. The latest mark still decides
+// whether to keep the task. A question opens a wait on the sender, on the recipient's thread.
 function readIdleRuns(source: V1Source): ReadonlySet<string> {
   const rows = source.all(`
     SELECT t.task_id FROM task_runs r JOIN tasks t ON t.task_id = r.task_id
     JOIN records opened ON opened.sequence = r.opened_sequence
     JOIN records last ON last.sequence = (
-      SELECT max(sequence) FROM records WHERE thread = t.task_id
+      SELECT max(sequence) FROM records WHERE thread = t.task_id AND kind <> 'task.mark_set'
     )
     WHERE r.ended_sequence IS NULL AND r.report_id IS NULL
+      AND (SELECT count(*) FROM task_runs other
+        WHERE other.task_id = t.task_id AND other.ended_sequence IS NULL) = 1
       AND t.is_conversation = 0 AND t.started_by IS NOT NULL AND t.definition_id IS NULL
       AND t.state = 'waiting' AND t.started_step_key IS NULL AND t.last_inbox_sequence <= t.read_cursor
       AND json_extract(opened.payload, '$.taskID') = t.task_id
@@ -130,6 +136,8 @@ function readIdleRuns(source: V1Source): ReadonlySet<string> {
       AND json_extract(last.payload, '$.nextState') = 'waiting'
       AND json_extract(last.payload, '$.readCursor') = t.read_cursor
       AND json_extract(last.payload, '$.timers') = '[]'
+      AND NOT EXISTS (SELECT 1 FROM task_messages sent
+        WHERE sent.from_task = t.task_id AND sent.wait_state = 'open')
       AND NOT EXISTS (SELECT 1 FROM task_messages m
         WHERE m.to_task = t.task_id AND m.sent_sequence > t.read_cursor)`);
 
@@ -141,10 +149,8 @@ function readIdleRuns(source: V1Source): ReadonlySet<string> {
 
   // Mail and text waits can wake a task directly, without a task_waits row.
   if (readHasTable(source, 'wake_rules')) {
-    const rules = source.all(
-      'SELECT target_task_id FROM wake_rules WHERE ended_at IS NULL AND (expires_at IS NULL OR expires_at > ?)',
-      source.head.recordedAtMs,
-    );
+    // Even an expired rule can still match mail received before it expired.
+    const rules = source.all('SELECT target_task_id FROM wake_rules WHERE ended_at IS NULL');
 
     for (const rule of rules) {
       idle.delete(readText(rule, 'target_task_id'));
