@@ -44,6 +44,7 @@ export interface Landing {
   readonly hasPasswordField: boolean;
   readonly hasCardField: boolean;
   readonly bankCheck: 'none' | 'passed' | 'timeout';
+  readonly text?: string;
 }
 
 // What a client shows as waiting for the user, in the shape that notifications read.

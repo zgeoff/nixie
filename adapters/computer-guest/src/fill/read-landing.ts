@@ -1,5 +1,6 @@
 import type { GuestAsk } from '@heynixie/computer-wire';
 import type { Clock } from '@zgeoff/std';
+import { toSettledResult } from '@zgeoff/std';
 import type { BankCheckWait } from '../browser/await-bank-check.ts';
 import { awaitBankCheck } from '../browser/await-bank-check.ts';
 import { awaitSettledPage } from '../browser/await-settled-page.ts';
@@ -8,6 +9,7 @@ import { buildStop } from '../browser/build-stop.ts';
 import type { Tab } from '../browser/types.ts';
 import { readFrameFields } from '../page/read-frame-fields.ts';
 import { toOrigin } from '../page/to-origin.ts';
+import { readOwnWords } from './read-own-words.ts';
 
 export interface LandingOptions {
   readonly signal: AbortSignal;
@@ -50,6 +52,8 @@ export async function readLanding(
 
   const frames = await readFrameFields(tab.page.frames());
 
+  const receipt = bankCheck === 'passed' ? await toSettledResult(readOwnWords(tab, origin)) : null;
+
   const shown = frames.flatMap((frame) =>
     frame.fields
       .filter((field) => field.isVisible)
@@ -66,5 +70,6 @@ export async function readLanding(
     ),
     hasCardField: shown.some((one) => CARD_PART.test(one.field.autocomplete ?? '')),
     bankCheck,
+    ...(receipt?.status === 'fulfilled' && receipt.value !== null ? { text: receipt.value } : {}),
   };
 }

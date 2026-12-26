@@ -13,10 +13,10 @@ import type { RunAct } from '../browser/settle-by-abort.ts';
 import { settleByAbort } from '../browser/settle-by-abort.ts';
 import type { Tab } from '../browser/types.ts';
 import type { AskContext, FillNews, TypedValue } from '../daemon/types.ts';
-import { readPage } from '../page/read-page.ts';
 import { toOrigin } from '../page/to-origin.ts';
 import type { GuardedControl } from './read-guarded-control.ts';
 import { readGuardedControl } from './read-guarded-control.ts';
+import { readOwnWords } from './read-own-words.ts';
 import { runGuardedClick } from './run-guarded-click.ts';
 import { watchCard } from './watch-card.ts';
 import { watchLeaving } from './watch-leaving.ts';
@@ -395,22 +395,4 @@ async function removeCard(tab: Tab, progress: FillProgress): Promise<void> {
     await clearCardFields(tab);
     await probeCardHeld(tab);
   }
-}
-
-// The words of the page that the site of the fill wrote itself, or null once the tab is on another
-// site. A rule may deny any other site, and nixie judges none for the reply of a fill.
-async function readOwnWords(tab: Tab, origin: string): Promise<string | null> {
-  const first = await readPage(tab, { withPicture: false });
-
-  const withheld = first?.frames.filter((frame) => frame !== origin) ?? [];
-
-  const page =
-    withheld.length === 0 ? first : await readPage(tab, { withPicture: false, withheld });
-
-  const isOwn =
-    page !== null &&
-    toOrigin(page.address) === origin &&
-    page.frames.every((frame) => frame === origin || withheld.includes(frame));
-
-  return isOwn ? page.text : null;
 }

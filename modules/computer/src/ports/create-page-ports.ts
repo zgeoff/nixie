@@ -58,6 +58,7 @@ export function createPagePorts(plan: DesktopPlan): PagePorts {
           hasPasswordField: reply.hasPasswordField,
           hasCardField: reply.hasCardField,
           bankCheck: reply.bankCheck,
+          ...(reply.origin === view.origin && reply.text !== undefined ? { text: reply.text } : {}),
         };
       }),
     readPageCopy: (view, signal) =>

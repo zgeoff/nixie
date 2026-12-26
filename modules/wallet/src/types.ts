@@ -159,6 +159,7 @@ export interface Landing {
   readonly hasMoved: boolean;
   readonly hasCardField: boolean;
   readonly bankCheck: 'none' | 'passed' | 'timeout';
+  readonly text?: string;
 }
 
 interface LandingAsked {
@@ -173,7 +174,11 @@ export interface Checkout<View extends CheckoutView> {
   readonly readView: WiredReadPort<[viewID: string], View | null>;
 
   // Secrets checks the page before it opens a value, and the browser types it.
-  readonly fill: (request: FillRequest, view: View) => Promise<FillReport>;
+  readonly fill: (
+    request: FillRequest,
+    view: View,
+    finish: (report: FillReport) => Promise<FillReport>,
+  ) => Promise<FillReport>;
   readonly readLanding: (view: View, asked: LandingAsked) => Promise<Landing>;
   readonly readPageCopy: (view: View, signal: AbortSignal) => Promise<Uint8Array>;
 }

@@ -301,8 +301,12 @@ export function buildNixieFeatures(
     checkout: {
       viewType: 'computer.view',
       readView: computer.readView,
-      fill: (request, view) =>
-        secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
+      fill: (request, view, finish) =>
+        secretsService.unsealing.fillPage(request, async (fill) => {
+          const report = await computer.fillPage(fill, view);
+
+          return finish(report);
+        }),
       readLanding: computer.readLanding,
       readPageCopy: computer.readPageCopy,
     },

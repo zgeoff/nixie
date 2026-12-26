@@ -260,6 +260,7 @@ export const guestReply = z.discriminatedUnion('kind', [
     hasPasswordField: z.boolean(),
     hasCardField: z.boolean(),
     bankCheck: z.enum(['none', 'passed', 'timeout']),
+    text: z.string().exactOptional(),
   }),
   z.strictObject({
     kind: z.literal('stopped'),
