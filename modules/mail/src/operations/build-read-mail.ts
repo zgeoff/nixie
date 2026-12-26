@@ -125,7 +125,9 @@ export function buildReadMail(
       }
 
       const whole = prepared.isCut ? `${text}\n\n${CUT_WORDS}` : text;
-      const parts = collectTextParts(whole, PART_BYTES);
+
+      // Scrubbed again, because a secret can have been saved since prepare read the mail.
+      const parts = collectTextParts(options.scrubText(whole), PART_BYTES);
       const number = input.part ?? 1;
       const part = parts[number - 1];
 
@@ -159,7 +161,9 @@ interface ReadParts {
 
 async function readWords(words: ReceivedPayload, parts: ReadParts): Promise<ReadWords> {
   const scrubText = parts.options.scrubText;
-  const read = words.html === '' ? null : await tryReadHTML(words.html, parts);
+
+  // Scrubbed on both sides of the reader, which can cut a long text and joins what markup splits.
+  const read = words.html === '' ? null : await tryReadHTML(scrubText(words.html), parts);
 
   // HTML with no words, such as one picture, reads as empty when no plain text stands in for it.
   if (read !== null && (read.text.trim() !== '' || words.text === '')) {

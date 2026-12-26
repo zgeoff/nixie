@@ -2,7 +2,6 @@ import { search } from '@heynixie/search';
 import type { ThreadsOptions } from '../service/types.ts';
 import { RECORD_SEARCH } from './record-search.ts';
 
-// What threads.read needs, or null for a plan that doesn't offer it.
 export function buildRecordReads(
   options: Pick<ThreadsOptions, 'isRecordSearchable' | 'scrubText'>,
 ) {

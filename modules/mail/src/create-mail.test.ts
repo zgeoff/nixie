@@ -1452,6 +1452,74 @@ test('it scrubs a long subject before it cuts it, in a list, a read and a wait',
   });
 });
 
+test('it scrubs the HTML of a mail before the reader can cut its text', async () => {
+  const ctx = await startMailHost({
+    reader: {
+      image: 'reader:1',
+      limits: { vcpus: 1, memoryMiB: 64, diskMiB: 64 },
+      readText: (_guest, page) =>
+        Promise.resolve({
+          text: new TextDecoder().decode(page.bytes).slice(0, 20),
+          links: [],
+          isCut: false,
+        }),
+    },
+  });
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ html: 'Use marrow-bean-51-trellis at the shed' });
+
+  await ctx.connect('nixie@mail.example', 'marrow-bean-51-trellis');
+
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  expect(read).toMatchObject({ kind: 'done', value: { text: 'Use [secret removed]' } });
+});
+
+test('it scrubs a secret that is saved while the mail is being read', async () => {
+  const known = new Set<string>();
+
+  const ctx = await startMailHost({
+    scrubText: (text) =>
+      [...known].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
+    tagLinks: (_wired, _action, read) => {
+      known.add('marrow-bean-51-trellis');
+
+      return Promise.resolve(read.text);
+    },
+  });
+
+  const start = 'a'.repeat(19_989);
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ text: `${start}marrow-bean-51-trellis` });
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  expect(read).toMatchObject({ kind: 'done', value: { text: `${start}[secret `, parts: 2 } });
+});
+
+test.each([
+  ['bean-51', []],
+  ['shed', [{ text: expect.toEndWith('\nShed [secret removed]') }]],
+])(
+  'it lists the recent mails of a wait by their scrubbed subject, for %s',
+  async (subject, recent) => {
+    const ctx = await startMailHost();
+
+    await ctx.connect();
+    await ctx.takeIn({ subject: 'Shed marrow-bean-51-trellis' });
+    await ctx.connect('nixie@mail.example', 'marrow-bean-51-trellis');
+
+    const set = await ctx.actInHome('threads.wait', {
+      when: { on: 'mail.arrived', match: { subject } },
+    });
+
+    expect(set).toMatchObject({ kind: 'done', value: { recent } });
+  },
+);
+
 test('it hands on the text and the links of an HTML mail once they are scrubbed', async () => {
   const handed: LinkedText[] = [];
 

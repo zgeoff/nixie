@@ -62,13 +62,16 @@ test.each([1, 11, 21])(
   },
 );
 
-test.each([1, 11, 21])(
+test.each([
+  [1, '[', 'secret removed]'],
+  [11, '[secret ', 'removed]'],
+  [21, '[secret ', 'removed]'],
+])(
   'it scrubs a long note before it splits it into parts, %i characters into a secret',
-  async (shown) => {
+  async (shown, before, after) => {
     const ctx = await startNotebookTestHost();
 
-    // A part holds 20,000 bytes as JSON, with its two quotes.
-    const start = 'a'.repeat(19_998 - shown);
+    const start = 'a'.repeat(20_000 - shown);
 
     const written = await ctx.asAssistant('notebook.write', {
       title: 'Beds',
@@ -82,12 +85,10 @@ test.each([1, 11, 21])(
     const first = await ctx.asAssistant('notebook.read', { noteID, part: 1 });
     const second = await ctx.asAssistant('notebook.read', { noteID, part: 2 });
 
-    const bodies = [first, second].map((read) => (read.kind === 'note' ? read.body : null));
-
-    expect({ whole: bodies.join(''), hasTwo: !bodies.includes('') }).toStrictEqual({
-      whole: `${start}[secret removed]${'b'.repeat(100)}`,
-      hasTwo: true,
-    });
+    expect([first, second]).toMatchObject([
+      { body: `${start}${before}`, parts: 2 },
+      { body: `${after}${'b'.repeat(100)}`, parts: 2 },
+    ]);
   },
 );
 
