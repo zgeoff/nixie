@@ -21,8 +21,11 @@ export async function writeChangedSignIn(
     return;
   }
 
-  // Only a new sign-in helps one that ended, so a renewal that fails tells nothing new.
-  if (account.state === 'ended' && changed.now === 'failing') {
+  const isPastEnd = account.endsAtMs !== null && account.endsAtMs <= tx.nowMs;
+
+  // Only a new sign-in helps one that ended, so a renewal that fails tells nothing new. One that works
+  // past the end changes nothing either.
+  if (account.state === 'ended' && (changed.now === 'failing' || isPastEnd)) {
     return;
   }
 

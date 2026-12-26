@@ -6,6 +6,6 @@ test('it puts the control in the top page of that origin', () => {
     origin: 'https://shop.test',
     controls: [{ control: 'E4', origin: 'https://shop.test', depth: 0 }],
     left: expect.any(Promise),
-    cardGone: expect.any(Promise),
+    secretGone: expect.any(Promise),
   });
 });

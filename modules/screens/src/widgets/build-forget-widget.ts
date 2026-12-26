@@ -15,6 +15,14 @@ const input = z.strictObject({
   instanceIDs: z.array(instanceIDField).max(1000).describe('Each instance of it that you saw.'),
 });
 
+const outputSchema = z.null();
+
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.missing,
+  refusals.listChanged,
+  refusals.inUse,
+]);
+
 export function buildForgetWidget(kit: ScreensKit, parts: ScreensParts) {
   const readStep = async (tx: ScreensRead, given: z.infer<typeof input>) => {
     const newest = await readRevision(tx, parts.versions, given.widgetID);
@@ -57,8 +65,8 @@ export function buildForgetWidget(kit: ScreensKit, parts: ScreensParts) {
       "Forgets a retired widget for good, with every revision, its files, its instances and what their pages sent. It can't be undone, so to put a widget out of the way, use screens_retire.",
     input,
     content: ['name'],
-    output: z.null(),
-    refusal: z.discriminatedUnion('kind', [refusals.missing, refusals.listChanged, refusals.inUse]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       const step = await readStep(tx, given);

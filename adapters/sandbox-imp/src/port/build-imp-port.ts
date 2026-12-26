@@ -1,6 +1,12 @@
 import { HostSilentError } from '@heynixie/sandbox';
 import type { ImpClient } from '@impz/client';
-import { ORPCError, createImpClient, openReverseForward } from '@impz/client';
+import {
+  ORPCError,
+  OperationError,
+  createImpClient,
+  openReverseForward,
+  waitForOperation,
+} from '@impz/client';
 import { isRecord, toExactOptional } from '@zgeoff/std';
 import type { ImpExec, ImpPort } from '../types.ts';
 import { isConnectionFailure } from './is-connection-failure.ts';
@@ -45,14 +51,17 @@ function buildClientPort(connection: ImpConnection): ImpPort {
   return {
     readFeatures: (signal) => readFeatures(client, signal),
     createImp: async (input) => {
-      await withHostError('create', () =>
-        client.imps.create({
+      await withHostError('create', async () => {
+        const operation = await client.imps.create({
           ...input,
           labels: { ...input.labels },
           policy: { mode: 'none', allow: [] },
           backup: false,
-        }),
-      );
+        });
+
+        // impd accepts the request before the guest boots.
+        await waitForOperation(client, operation.id);
+      });
     },
     readImpState: async (name) => {
       try {
@@ -73,7 +82,7 @@ function buildClientPort(connection: ImpConnection): ImpPort {
       }
     },
     wakeImp: async (name) => {
-      await withHostError('wake', () => client.requireAwake(name));
+      await withHostError('wake', () => client.requireAwake(name, { restartError: true }));
     },
     listImps: async () => {
       const imps = await client.imps.list();
@@ -87,7 +96,7 @@ function buildClientPort(connection: ImpConnection): ImpPort {
     },
     removeImp: async (name) => {
       try {
-        await client.imps.destroy({ name });
+        await client.imps.remove({ name });
       } catch (error) {
         requireNotFound(error);
       }
@@ -154,16 +163,24 @@ async function withHostError(call: string, run: () => Promise<unknown>): Promise
   try {
     await run();
   } catch (error) {
-    if (error instanceof ORPCError) {
-      const issues = collectIssueMessages(error.data);
-
-      throw new Error(`impd refused the ${call}: ${String(error.code)} ${error.message}${issues}`, {
-        cause: error,
-      });
+    if (error instanceof ORPCError || error instanceof OperationError) {
+      throw toHostError(call, error);
     }
 
     throw error;
   }
+}
+
+function toHostError(call: string, error: ORPCError<string, unknown> | OperationError): Error {
+  const issues = error instanceof ORPCError ? collectIssueMessages(error.data) : '';
+
+  return new Error(`impd refused the ${call}: ${error.code} ${error.message}${issues}`, {
+    // An operation can repeat the token in its payload. Keep only the code and message.
+    cause:
+      error instanceof OperationError
+        ? Object.assign(new Error(error.message), { code: error.code })
+        : error,
+  });
 }
 
 // impd names each field its input check refused, which the log needs to say what to fix.
@@ -213,6 +230,12 @@ function removeToken(error: unknown, token: string): void {
 
   for (let held = error; held instanceof Error && !seen.has(held); held = held.cause) {
     seen.add(held);
+
+    if ('code' in held && typeof held.code === 'string' && held.code.includes(token)) {
+      Object.defineProperty(held, 'code', {
+        value: held.code.replaceAll(token, '[secret removed]'),
+      });
+    }
 
     if (held.message.includes(token)) {
       // defined, because a DOMException's message can't be assigned

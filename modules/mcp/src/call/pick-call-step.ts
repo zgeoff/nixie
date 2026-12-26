@@ -1,11 +1,15 @@
 import type { ToolVersion } from '../types.ts';
+import type { CallIntent } from './types.ts';
 
 export interface CallFacts {
   // The full name of the tool, such as garden.dig.
   readonly tool: string;
 
-  // The tool that the call was made for, and the one that the user said yes to since, or null.
+  // The tool as it stood when the call was let go, and what had changed by then since the call was made.
   readonly made: ToolVersion;
+  readonly changed: CallIntent['changed'];
+
+  // The changed tool that the user was told of and said yes to since, or null.
   readonly approved: ToolVersion | null;
 
   // The tool as it stands, or null once nixie offers it no more.
@@ -29,11 +33,11 @@ export function pickCallStep(facts: CallFacts): CallStep {
     return { kind: 'refuse', reason: `${tool} is gone, so nixie sent nothing` };
   }
 
-  if (current === facts.made || current === facts.approved) {
+  if (current === facts.approved || (current === facts.made && facts.changed === null)) {
     return { kind: 'send' };
   }
 
-  if (toPlace(current) !== toPlace(facts.made)) {
+  if (facts.changed === 'address' || toPlace(current) !== toPlace(facts.made)) {
     return {
       kind: 'refuse',
       reason: `the server of ${tool} is at another address since this call was made, so nixie sent nothing`,

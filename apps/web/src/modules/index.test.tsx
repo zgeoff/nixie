@@ -35,6 +35,7 @@ import {
   filesModule,
   instructionsModule,
   placesModule,
+  recordingsModule,
   remindersModule,
   rulesModule,
   tasksModule,
@@ -257,6 +258,67 @@ test('it keeps the program off the card that asks to run code until you open it,
   }).toStrictEqual({ readsBefore: [], reads: { actionID: 'action-9' } });
 });
 
+test('it offers to attach a recording in the open conversation once you save a key, and takes the offer back with the key', async () => {
+  const streams = buildLiveStreams();
+
+  const read = {
+    isConnected: false,
+    listener: 'Orchard Ear',
+    origin: 'https://ear.orchard.test',
+    model: 'ear-2',
+    dollarsPerSecond: 0.000032,
+    dollarsPerQuestion: 0.009,
+  };
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+    'recordings.read': read,
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [conversationModule, recordingsModule],
+    },
+  );
+
+  await rendered.findByLabelText('Photos');
+
+  const offerBefore = rendered.queryByLabelText('Recording');
+
+  stub.updateValue('recordings.read', { ...read, isConnected: true });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'recordings.connected' }),
+  });
+
+  const offer = await rendered.findByLabelText('Recording');
+
+  stub.updateValue('recordings.read', read);
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'recordings.disconnected' }),
+  });
+
+  await waitFor(() => {
+    expect(offer).not.toBeInTheDocument();
+  });
+
+  expect(offerBefore).toBeNull();
+});
+
 test('it marks a listed file as sent once nixie sends it, with no reload', async () => {
   const streams = buildLiveStreams();
 
@@ -320,7 +382,7 @@ test.each<{
 }>([
   {
     title: 'tasks',
-    page: <TasksPage />,
+    page: <TasksPage onState={() => {}} state={undefined} />,
     updateWords: (stub, words) => {
       stub.updateValue('tasks.list', {
         otherWork: [],

@@ -73,7 +73,7 @@ export function createConversation(options: CreateConversationOptions) {
 - **Start fresh replaces the reset.** This was asked for. The assistant starts again with no memory
   of the talk, and you can still scroll back and read it. v1's reset erased it.
 - **Only the conversation can ask to forget a message or a tool call.** In v1 a task can ask it of
-  its own thread too. You still forget anything from a task's page or the task as a whole.
+  its own thread too. You still forget a task as a whole from its page.
 - **[A forget is narrow](../../decisions/0072-forget-is-narrow.md).** A memory that quotes a
   forgotten message keeps its own text and history, and the page says so before you press. In v1 the
   memory lost its history.
@@ -330,7 +330,9 @@ loaded, and "Keep it running" leaves everything as it was.
 
 **Pause and Resume** hold the conversation without canceling anything, through `kernel.pause` and
 `kernel.resume` with `only`. A pause waits for the step that runs. A pause of all of nixie holds the
-conversation too, and Resume here lets it through that pause, as a task's button does.
+conversation too, and Resume here lets it through that pause, as a task's button does. After a
+restore, only the banner's resume of all of nixie lets the conversation go on, so the conversation
+offers no Resume of its own.
 
 ### The composer
 
@@ -408,6 +410,10 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
   describeThread({ threadID, atMs }, read) // → { label: 'the task "Seed prices"', to: '/tasks/…' }
   ```
 
+- The page formats only words that the model wrote: a reply, and what a task says of its work. Any
+  other message shows as it came, so a code such as `12*34*56` keeps its stars, and a link shows its
+  address. A task's message that quotes something from outside, such as a provider's error, shows as
+  it came too.
 - A line from any other feature, such as a saved memory, stands at the end of the turn it happened
   in.
 - The switch "Show what the model was sent" draws the records of `agent.transcript` in their places.

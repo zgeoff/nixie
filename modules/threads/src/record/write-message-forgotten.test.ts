@@ -61,6 +61,7 @@ async function setupTest() {
       isKindNamed: () => true,
       wakeLimit: { times: 4, tells: 'home' },
       isRecordSearchable: true,
+      scrubText: (text) => text,
     });
 
     return { desk, jobs: buildJobs(desk), service, session, services: [searching, service] };

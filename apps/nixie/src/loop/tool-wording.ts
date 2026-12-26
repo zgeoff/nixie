@@ -59,6 +59,12 @@ export const TOOL_WORDING = {
       'reminders.set': 'For a note to {{ owner.name }} at a time, use reminders_set.',
     },
   },
+  'coding.start': {
+    alongside: {
+      'tasks.create':
+        'For a task that starts sessions itself, name the host of each repository in the places of tasks_create, such as "repository-host code.example".',
+    },
+  },
   'tasks.list': {
     alongside: {
       'time.skip':
@@ -115,7 +121,51 @@ export const TOOL_WORDING = {
       'notebook.find': 'For your own longer thinking, use notebook_find.',
       'notebook.read':
         'An item shows up to 25 notes that link to it in linkedNotes; open one with notebook_read.',
+      'moments.read':
+        'An item shows up to 25 moments that link to it in linkedMoments. When the reason behind a fact matters, open one with moments_read.',
     },
+  },
+  'mail.read': {
+    alongside: {
+      'web.fetch':
+        'Each link in the text shows as an ID, such as [L12 · example.org/…]. To open it, pass that ID as linkID to web_fetch.',
+    },
+  },
+
+  // The Gmail tools show only while an account may use them, and google_list_accounts always shows.
+  'mail.list': {
+    alongside: {
+      'google.list-accounts':
+        'For the mail of {{ owner.name }}, use the Gmail tools when you have them. google_list_accounts shows which accounts are connected.',
+    },
+  },
+  'mail.send': {
+    alongside: {
+      'google.list-accounts':
+        'To write from an address of {{ owner.name }}, use the Gmail tools when you have them. google_list_accounts shows which accounts are connected.',
+    },
+  },
+  'moments.keep': {
+    alongside: {
+      'threads.read':
+        'To find the ID of a message that shows you none, such as your own, use log_read.',
+      'kernel.activity': 'To find the ID of a tool use, use actions_list.',
+    },
+  },
+  'moments.edit': {
+    alongside: {
+      'threads.read': 'To find the ID of a message, use log_read.',
+      'kernel.activity': 'To find the ID of a tool use, use actions_list.',
+    },
+  },
+  'moments.read': {
+    alongside: {
+      'kernel.activity':
+        "To see what {{ owner.name }}'s rules decided about a tool use, pass its actionID to actions_list.",
+    },
+  },
+  'moments.link': {
+    alongside: { 'memory.recall': 'memory_recall shows the ID of an item.' },
   },
   'files.look': {
     alongside: {

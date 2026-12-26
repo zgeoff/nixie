@@ -333,7 +333,7 @@ async function releaseWhenGone(opened: OpenedPage): Promise<void> {
 
 async function freeTabWhenGone(opened: OpenedPage): Promise<void> {
   try {
-    await opened.page.cardGone;
+    await opened.page.secretGone;
   } catch {
     return;
   }

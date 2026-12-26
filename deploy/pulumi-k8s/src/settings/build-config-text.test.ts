@@ -23,3 +23,54 @@ test('it writes each setting, and the path of each secret file, as nixie reads t
     impd_token_path: '/run/secrets/impd-token',
   });
 });
+
+test('it writes the path of a secret file into the entry that its key names', () => {
+  const text = buildConfigText(
+    {
+      home_models: [
+        { id: 'attic', model: 'moss-7b' },
+        { id: 'cellar', model: 'fern-3b' },
+        { id: 'shed', model: 'reed-1b' },
+      ],
+    },
+    ['home_models.attic.key_path', 'impd_token_path', 'home_models.cellar.key_path'],
+  );
+
+  expect(YAML.parse(text)).toStrictEqual({
+    home_models: [
+      { id: 'attic', model: 'moss-7b', key_path: '/run/secrets/home-models.attic.key' },
+      { id: 'cellar', model: 'fern-3b', key_path: '/run/secrets/home-models.cellar.key' },
+      { id: 'shed', model: 'reed-1b' },
+    ],
+    impd_token_path: '/run/secrets/impd-token',
+  });
+});
+
+test.each([
+  { name: 'no such list', settings: {}, issue: 'settings has no list home_models' },
+  {
+    name: 'one value in place of the list',
+    settings: { home_models: 'misplaced' },
+    issue: 'settings has no list home_models',
+  },
+  {
+    name: 'a mistyped ID',
+    settings: { home_models: [{ id: 'atic', model: 'moss-7b' }] },
+    issue: 'home_models in settings has no entry with the ID attic',
+  },
+  {
+    name: 'a list of texts',
+    settings: { home_models: ['attic'] },
+    issue: 'home_models in settings has no entry with the ID attic',
+  },
+  {
+    name: 'an entry that has the field',
+    settings: { home_models: [{ id: 'attic', key_path: 'misplaced' }] },
+    issue: 'that entry in settings already has a key_path, so leave one of them out',
+  },
+])('it refuses the file of an entry for settings with $name, and repeats no setting', (row) => {
+  expect(() => buildConfigText(row.settings, ['home_models.attic.key_path'])).toThrowWithMessage(
+    Error,
+    `secretFiles can't take home_models.attic.key_path: ${row.issue}`,
+  );
+});

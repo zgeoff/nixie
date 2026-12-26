@@ -21,6 +21,7 @@ that isn't here works as soon as the assistant does.
 | A mailbox for the assistant       | "Mailbox"     | a Fastmail account that only nixie uses            | on the page itself                                   |
 | Texts                             | "Texts"       | a phone number at Twilio                           | [Texts](texts.md)                                    |
 | Calls                             | "Calls"       | an API key from xAI                                | [Voice calls](voice-calls.md)                        |
+| Questions about a recording       | "Recordings"  | an API key from Google Gemini                      | [Recordings](recordings.md)                          |
 | Web search                        | "Web search"  | an API key from Kagi                               | [Web search](#web-search)                            |
 | Drawing                           | "Images"      | an API key from OpenAI or Google Gemini            | [Drawing](#drawing)                                  |
 | Notices on your phone or computer | "Notices"     | permission in each browser                         | [Notices](notices.md)                                |

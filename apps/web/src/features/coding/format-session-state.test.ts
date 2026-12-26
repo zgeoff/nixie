@@ -7,5 +7,5 @@ test.each([
   { how: 'started', state: 'failed', text: 'It did not start' },
   { how: 'joined', state: 'waiting', text: null },
 ] as const)('it says $text for a session that is $how and $state', (row) => {
-  expect(formatSessionState(row)).toBe(row.text);
+  expect(formatSessionState({ ...row, isFollowed: true })).toBe(row.text);
 });

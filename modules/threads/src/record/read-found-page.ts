@@ -33,6 +33,7 @@ export async function readFoundPage(
   tx: ReadTx<ThreadsScope>,
   filter: RecordFilter,
   found: FoundRequest,
+  scrubText: (text: string) => string,
 ): Promise<RecordPage> {
   const ranks = new Map(found.hits.map((hit) => [hit.subject.id, toRank(hit, found.order)]));
 
@@ -60,7 +61,7 @@ export async function readFoundPage(
     shown.map((one) => one.id),
   );
 
-  const entries = await readRecordEntries(tx, rows, found.readerID);
+  const entries = await readRecordEntries(tx, rows, found.readerID, scrubText);
 
   const last = shown[entries.length - 1];
 

@@ -8,8 +8,9 @@ export interface StandingHold {
   readonly sinceMs: number;
 }
 
-// The hold that keeps the conversation waiting, its own before a pause of all of nixie. The hold of a
-// restored store lets nothing through, so only the banner above the page ends it.
+// The hold that the conversation's own buttons can end, its own before a pause of all of nixie. The
+// hold of a restored store lets nothing through, whatever pause stands beside it, so only the banner
+// above the page ends that one.
 export function pickStandingHold(holds: readonly Hold[]): StandingHold | null {
   const own = holds.find(
     (hold) => hold.subject.type === 'threads.thread' && hold.subject.id === CONVERSATION_THREAD_ID,
@@ -19,9 +20,9 @@ export function pickStandingHold(holds: readonly Hold[]): StandingHold | null {
     return { on: 'conversation', sinceMs: own.sinceMs };
   }
 
-  const pause = holds.find(
-    (hold) => hold.subject.type === 'kernel.everything' && hold.reason === 'kernel.paused',
-  );
+  const onEverything = holds.filter((hold) => hold.subject.type === 'kernel.everything');
+  const isRestored = onEverything.some((hold) => hold.reason === 'kernel.restored');
+  const pause = onEverything.find((hold) => hold.reason === 'kernel.paused');
 
-  return pause === undefined ? null : { on: 'nixie', sinceMs: pause.sinceMs };
+  return pause === undefined || isRestored ? null : { on: 'nixie', sinceMs: pause.sinceMs };
 }

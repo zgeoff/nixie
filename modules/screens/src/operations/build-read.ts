@@ -8,13 +8,17 @@ import { refusals, regionField, screenIDField } from './constants.ts';
 import { describeScreensRefusal } from './describe-screens-refusal.ts';
 import { readScreen } from './read-screen.ts';
 
+const inputSchema = z.strictObject({ screenID: screenIDField, region: regionField });
+const outputSchema = z.object({ instanceID: field.id(INSTANCE_TYPE).nullable() });
+const refusalSchema = z.discriminatedUnion('kind', [refusals.noScreen, refusals.noRegion]);
+
 export function buildRead(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Reads which instance of a widget one region of a screen shows, offline too. It is null for a blank region. For the inputs and the errors of the instance, use screens_read_widget.',
-    input: z.strictObject({ screenID: screenIDField, region: regionField }),
-    output: z.object({ instanceID: field.id(INSTANCE_TYPE).nullable() }),
-    refusal: z.discriminatedUnion('kind', [refusals.noScreen, refusals.noRegion]),
+    input: inputSchema,
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     impact: (given) => ({ ...READ_IMPACT, uses: [{ type: SCREEN_TYPE, id: given.screenID }] }),
     describe: (given) => ({
