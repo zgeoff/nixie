@@ -147,6 +147,28 @@ test('it drops the records as a forget lands while the read of an earlier page i
   expect(shownBefore).toBe('200');
 });
 
+test('it reads the records again once a summary comes, so the page has its words', async () => {
+  const ctx = setupTest();
+
+  ctx.render([9100]);
+
+  await waitFor(() => {
+    expect([ctx.streams.countOpen(), ctx.collectLimits()]).toStrictEqual([1, [200]]);
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'agent.compacted',
+      subject: { type: 'agent.thread', id: 'conversation' },
+    }),
+  });
+
+  await waitFor(() => {
+    expect(ctx.collectLimits()).toStrictEqual([200, 200]);
+  });
+});
+
 test('it reads the records again after a forget, which may take the words of a summary', async () => {
   const ctx = setupTest();
 

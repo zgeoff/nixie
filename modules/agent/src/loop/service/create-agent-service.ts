@@ -260,6 +260,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           start: processStart,
           knownTurns,
           knownRecords,
+          sleep: (durationMs, signal) => context.clock.sleep(durationMs, signal),
         });
 
         const ctx: WorkContext = {
