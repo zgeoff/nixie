@@ -5,6 +5,7 @@ import type { ThreadsScope } from '../types.ts';
 import { parseTextValue } from './parse-text-value.ts';
 import { pickPageEntries } from './pick-page-entries.ts';
 import { pickTextPage } from './pick-text-page.ts';
+import { scrubTextValue } from './scrub-text-value.ts';
 import { toRecordEntry } from './to-record-entry.ts';
 import type { RecordEntry } from './types.ts';
 
@@ -24,11 +25,12 @@ export async function readRecordEntries(
 
   // The thread that reads, or null when none does.
   readerID: string | null,
+  scrubText: (text: string) => string,
 ): Promise<readonly RecordEntry[]> {
   const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
   const entries = rows.map((row) => {
-    const value = parseTextValue(row, payloads.get(row.event_id));
+    const value = scrubTextValue(parseTextValue(row, payloads.get(row.event_id)), scrubText);
 
     const measureBytes = (end: number) =>
       end > RECORD_CUT_AT

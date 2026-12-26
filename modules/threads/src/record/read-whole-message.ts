@@ -3,6 +3,7 @@ import { RECORD_PAGE_BYTES } from '../constants.ts';
 import type { ThreadsScope } from '../types.ts';
 import { parseTextValue } from './parse-text-value.ts';
 import { pickTextPage } from './pick-text-page.ts';
+import { scrubTextValue } from './scrub-text-value.ts';
 import { toRecordEntry } from './to-record-entry.ts';
 import type { RecordPage } from './types.ts';
 
@@ -34,6 +35,7 @@ export interface WholeRead {
 export async function readWholeMessage(
   tx: ReadTx<ThreadsScope>,
   read: WholeRead,
+  scrubText: (text: string) => string,
 ): Promise<WholeMessagePage> {
   const row = await tx.db
     .selectFrom('threads_messages')
@@ -49,7 +51,7 @@ export async function readWholeMessage(
 
   const payloads = await tx.readPayloads([row.event_id]);
 
-  const value = parseTextValue(row, payloads.get(row.event_id));
+  const value = scrubTextValue(parseTextValue(row, payloads.get(row.event_id)), scrubText);
   const text = value?.text ?? '';
   const start = read.start;
   const readerID = read.readerID;

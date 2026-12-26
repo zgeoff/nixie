@@ -66,7 +66,7 @@ export interface FoundPage {
   readonly left: Promise<void>;
 
   // ends when the browser finds that no field of the page, in any frame, still holds such a value
-  readonly cardGone: Promise<void>;
+  readonly secretGone: Promise<void>;
 }
 
 interface PlainValue {

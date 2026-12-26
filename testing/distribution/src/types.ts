@@ -2,7 +2,15 @@ import type { AgentService } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
-import type { Actor, Description, Feature, OperationsOf, WiredReadPort } from '@heynixie/kernel';
+import type {
+  Actor,
+  Description,
+  Feature,
+  Log,
+  OperationsOf,
+  PassNetwork,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { InputOf, OutputOf, ResultOf, TestHost } from '@heynixie/kernel/test-utils';
 import type { SecretsService } from '@heynixie/secrets';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
@@ -29,6 +37,10 @@ export interface Given {
 }
 
 export interface TestDistributionOptions {
+  // The transport beneath the secrets service. Leave out to use the test network.
+  readonly network?: PassNetwork;
+  readonly log?: Log;
+
   // The time the clock starts at, in milliseconds or as ISO 8601.
   readonly startsAt?: number | string;
 
@@ -82,6 +94,7 @@ interface CardAnswer {
   // Such as approve or reject.
   readonly choice: string;
   readonly note?: string;
+  readonly edits?: NonNullable<InputOf<OperationsOf<[]>['kernel.answer']>['edits']>;
 }
 
 export interface TestDistribution<Features extends readonly Feature[]> {
@@ -98,6 +111,7 @@ export interface TestDistribution<Features extends readonly Feature[]> {
 
   // Has the rules ask the user before each call of the operation from now on.
   readonly hold: (operation: FeatureOperationName<Features>) => void;
+  readonly release: (operation: FeatureOperationName<Features>) => void;
   readonly readOpenCards: () => Promise<readonly OpenCard[]>;
 
   // Answers a card that readOpenCards returned, as the user.

@@ -21,6 +21,7 @@ export async function readRecordPage(
   tx: ReadTx<ThreadsScope>,
   filter: RecordFilter,
   page: PageRequest,
+  scrubText: (text: string) => string,
 ): Promise<RecordPage> {
   const isNewest = page.order === 'newest';
   const direction = isNewest ? 'desc' : 'asc';
@@ -36,7 +37,7 @@ export async function readRecordPage(
   }
 
   const rows = await select.execute();
-  const entries = await readRecordEntries(tx, rows.slice(0, page.limit), page.readerID);
+  const entries = await readRecordEntries(tx, rows.slice(0, page.limit), page.readerID, scrubText);
 
   const last = rows[entries.length - 1];
 

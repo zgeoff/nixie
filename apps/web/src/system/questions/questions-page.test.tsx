@@ -50,6 +50,31 @@ function setupTest() {
   };
 }
 
+test('it says when what waits did not load, and loads it on a press', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('kernel.questions', { kind: 'stopped', hasBegun: false });
+
+  const rendered = renderWithRouter(<QuestionsPage />, { nixie: ctx.nixie });
+
+  const again = await rendered.findByRole('button', { name: 'Load it again' });
+
+  const alert = rendered.getByRole('alert').textContent;
+  const empty = rendered.queryByText('Nothing waits for your approval.');
+
+  ctx.stub.updateValue('kernel.questions', []);
+
+  await ctx.user.click(again);
+  await rendered.findByText('Nothing waits for your approval.');
+
+  expect({ alert, empty, left: rendered.queryByRole('alert') }).toStrictEqual({
+    alert:
+      'What waits for you did not load. nixie is stopping or has not started. Try again in a moment. Load it again',
+    empty: null,
+    left: null,
+  });
+});
+
 test('it puts a card you answered after the one that waits', async () => {
   const ctx = setupTest();
 
@@ -416,6 +441,10 @@ test('it shows no buttons, takes no more words and names no ending when a questi
 
   ctx.stub.updateValue('kernel.questions', [
     buildMockQuestion({
+      choices: [
+        { choice: 'approve', label: 'Water', takesEdits: true },
+        { choice: 'reject', label: 'Reject' },
+      ],
       description: {
         kind: 'drawn',
         value: {
@@ -905,6 +934,10 @@ test('it leaves a routine card out of the press while you edit it', async () => 
     buildMockQuestion({
       id: 'question-1',
       reason,
+      choices: [
+        { choice: 'approve', label: 'Water', takesEdits: true },
+        { choice: 'reject', label: 'Reject' },
+      ],
       description: {
         kind: 'drawn',
         value: {

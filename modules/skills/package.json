@@ -17,5 +17,8 @@
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/test-distribution": "workspace:*"
   }
 }

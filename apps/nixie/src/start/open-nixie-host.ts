@@ -324,6 +324,9 @@ async function startNixie(
   let sessions: Awaited<ReturnType<typeof endRestoredSessions>>;
 
   try {
+    // A message that comes before the key is kept would hear that its provider isn't connected.
+    await nixie.built.modelChoice.waitForFirstKeys();
+
     // A feature can send to the conversation from here on, before you first write in it.
     await nixie.built.assistant.openConversation(host);
 

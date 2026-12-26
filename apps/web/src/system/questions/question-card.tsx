@@ -29,6 +29,7 @@ import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
 import { GrantUndoPart } from './grant-undo-part.tsx';
+import { hasClearingEdit } from './has-clearing-edit.ts';
 import { isApprovedOutcome } from './is-approved-outcome.ts';
 import { isEditableField } from './is-editable-field.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
@@ -287,6 +288,14 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const isApproved = isApprovedOutcome(outcome);
 
+  // The card shows what you wrote until an answer of yours approves nothing, so the HTML never stands
+  // beside words that would take it out.
+  const areEditsShown = outcome?.kind !== 'answered' || isApproved;
+  const isHTMLCleared = areEditsShown && hasClearingEdit(fields, edits);
+
+  // Whether an answer to this card can change the action. Sending again after a lost answer can't.
+  const takesEdits = question.choices.some((choice) => choice.takesEdits === true);
+
   // The words the card drew are words that a forget erased.
   const erased =
     drawn !== null &&
@@ -339,6 +348,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           />
           <CardFieldList
             fields={description?.fields ?? []}
+            isHidden={(field) => isHTMLCleared && 'html' in field}
             renderField={(field) => (
               <QuestionField
                 actionID={question.actionID}
@@ -467,7 +477,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             }}
             question={question}
           />
-          {fields.some((field) => 'value' in field && isEditableField(field)) ? (
+          {takesEdits && fields.some((field) => 'value' in field && isEditableField(field)) ? (
             <button
               disabled={isCatchingUp || answer.isPending}
               name="edit"

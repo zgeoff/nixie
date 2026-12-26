@@ -83,13 +83,25 @@ export const CODING_CLEARS = {
 
   // threadID is null for you, here and below.
   [CODING_KINDS.steered]: z.object({ threadID: z.string().nullable() }),
-  [CODING_KINDS.answerDue]: z.object({ actionID: z.string(), threadID: z.string().nullable() }),
+  [CODING_KINDS.answerDue]: z.object({
+    actionID: z.string(),
+    threadID: z.string().nullable(),
+
+    // The event that keeps the text. An older event names none, so the history can't show its text.
+    wordsID: z.string().exactOptional(),
+  }),
   [CODING_KINDS.messageSent]: z.object({
     actionID: z.string(),
     threadID: z.string().nullable(),
     messageRef: z.string(),
   }),
-  [CODING_KINDS.messageFailed]: z.object({ actionID: z.string() }),
+
+  // No answer can come. state says whether the message itself reached the session: sent when you said
+  // so, and unsure when nobody knows.
+  [CODING_KINDS.messageFailed]: z.object({
+    actionID: z.string(),
+    state: z.enum(['sent', 'failed', 'unsure']).exactOptional(),
+  }),
   [CODING_KINDS.stopWanted]: nothing,
   [CODING_KINDS.ended]: z.object({ reason: z.enum(['ended', 'stopped']) }),
   [CODING_KINDS.letGo]: z.object({ reason: z.enum(['stopped', 'disconnected']) }),

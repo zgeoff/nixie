@@ -13,6 +13,7 @@ import { readSessionWords } from '../state/read-session-words.ts';
 import { readSession } from '../state/read-session.ts';
 import { toCodingID } from '../to-coding-id.ts';
 import type { CodingScope, SessionRow } from '../types.ts';
+import { readHistory } from './read-history.ts';
 
 const openInput = z.strictObject({
   codingID: codingIDField,
@@ -35,6 +36,12 @@ const happened = z.object({
     'answered',
     'unanswered',
     'lost',
+
+    // A message that you wrote to the session, by how far it got.
+    'message-waiting',
+    'message-sent',
+    'message-failed',
+    'message-unsure',
   ]),
   atMs: field.time(),
   text: field.outsideText().nullable(),
@@ -113,40 +120,10 @@ export function buildOpen(): Operation<
         isStopWanted: session.is_stop_wanted === 1,
         sinceMs: session.since_ms,
         lastEventAtMs: session.last_event_at_ms,
-        history: history.rows,
+        history: history.entries,
         next: history.next,
       });
     },
-  };
-}
-
-const PAGE_EVENTS = 50;
-
-async function readHistory(tx: ReadTx<CodingScope>, sessionID: string, before: number | undefined) {
-  const rows = await tx.db
-    .selectFrom('coding_history')
-    .select(['event_id', 'seq', 'kind', 'at_ms'])
-    .where('session_id', '=', sessionID)
-    .where('seq', '<', before ?? Number.MAX_SAFE_INTEGER)
-    .orderBy('seq', 'desc')
-    .limit(PAGE_EVENTS + 1)
-    .execute();
-
-  const page = rows.slice(0, PAGE_EVENTS);
-
-  const texts = await readHappenedText(
-    tx,
-    page.filter((row) => row.kind !== 'lost').map((row) => row.event_id),
-  );
-
-  return {
-    rows: page.map((row) => ({
-      eventID: row.event_id,
-      what: row.kind,
-      atMs: row.at_ms,
-      text: texts.get(row.event_id) ?? null,
-    })),
-    next: rows.length > PAGE_EVENTS ? (page.at(-1)?.seq ?? null) : null,
   };
 }
 

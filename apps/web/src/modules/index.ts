@@ -18,6 +18,7 @@ export { buildMomentsModule } from '../features/moments/build-moments-module.tsx
 export { buildNotebookModule } from '../features/notebook/build-notebook-module.tsx';
 export { notificationsModule } from '../features/notifications/notifications-module.tsx';
 export { placesModule } from '../features/places/places-module.ts';
+export { recordingsModule } from '../features/recordings/recordings-module.ts';
 export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';
 export { screensModule } from '../features/screens/screens-module.tsx';
@@ -27,4 +28,5 @@ export { tasksModule } from '../features/tasks/tasks-module.tsx';
 export { textsModule } from '../features/texts/texts-module.ts';
 export { timeModule } from '../features/time/time-module.ts';
 export { vaultModule } from '../features/vault/vault-module.ts';
+export { buildWalletModule } from '../features/wallet/build-wallet-module.tsx';
 export { webPagesModule } from '../features/web-pages/web-pages-module.ts';

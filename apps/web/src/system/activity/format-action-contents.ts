@@ -3,7 +3,7 @@ import { P, isMatching, match } from 'ts-pattern';
 import { describeUnfinished } from '../errors/describe-request-error.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 
-type ReadAction = OutputOf<'kernel.result'>;
+export type ReadAction = OutputOf<'kernel.result'>;
 
 interface ContentsPart {
   // the field the text came from, or null for the rest of the value or for a whole one

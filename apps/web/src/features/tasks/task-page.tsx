@@ -200,7 +200,9 @@ function TaskWork(props: TaskPartProps): ReactNode {
   const runs = useQuery(buildOperationQuery(nixie, 'tasks.runs', { taskID: task.taskID }));
   const pastThreadID = pickPastThread(task, props.askedThreadID);
   const threadID = pastThreadID ?? task.threadID;
-  const isWorking = task.state === 'running' || task.isAsking;
+
+  // A pause of all of nixie holds a task whose turn stays open, once the request that is out ends.
+  const isWorking = task.isAsking || (task.state === 'running' && !task.isPausedByNixie);
 
   return (
     <>

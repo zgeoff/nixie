@@ -5,12 +5,19 @@ type ParsedOverrides =
   | { readonly kind: 'parsed'; readonly overrides: z.output<typeof toolOverridesSchema> }
   | { readonly kind: 'invalid'; readonly message: string };
 
-const FORM = 'must map each tool, such as garden.water, to what you correct of it, as JSON';
+const FORM = 'must map each tool, such as garden.water, to what you correct of it';
 
 // Your corrections of tools, from the mapping that the setting holds as JSON. The message names the place
-// that is wrong and never repeats a value.
+// that is wrong and never repeats a value. It asks for JSON only when the text is none, because the
+// mapping may come from the settings file, which you write as YAML.
 export function parseToolOverrides(text: string): ParsedOverrides {
-  const parsed = toolOverridesSchema.safeParse(parseJSON(text));
+  const value = parseJSON(text);
+
+  if (value === undefined) {
+    return { kind: 'invalid', message: `${FORM}, as JSON` };
+  }
+
+  const parsed = toolOverridesSchema.safeParse(value);
 
   if (parsed.success) {
     return { kind: 'parsed', overrides: parsed.data };
@@ -25,11 +32,11 @@ export function parseToolOverrides(text: string): ParsedOverrides {
   };
 }
 
-// Text that is no JSON reads as nothing, which is no mapping either.
+// undefined for text that is no JSON.
 function parseJSON(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    return null;
+    return undefined;
   }
 }

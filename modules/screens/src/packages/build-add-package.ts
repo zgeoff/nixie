@@ -22,6 +22,16 @@ const input = z.strictObject({
 
 const intent = z.object({ name: z.string(), version: z.string() });
 
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.notExact,
+  refusals.noRenderer,
+  refusals.alreadyAdded,
+  refusals.missing,
+  refusals.tooBig,
+  refusals.badPackage,
+  refusals.registryUnavailable,
+]);
+
 export function buildAddPackage(kit: ScreensKit, parts: ScreensParts) {
   const registry = parts.options.packageRegistry;
 
@@ -51,15 +61,7 @@ export function buildAddPackage(kit: ScreensKit, parts: ScreensParts) {
     input,
     isOffered: () => parts.drawing !== null,
     output: addedPackage,
-    refusal: z.discriminatedUnion('kind', [
-      refusals.notExact,
-      refusals.noRenderer,
-      refusals.alreadyAdded,
-      refusals.missing,
-      refusals.tooBig,
-      refusals.badPackage,
-      refusals.registryUnavailable,
-    ]),
+    refusal: refusalSchema,
     describeRefusal: (refusal) =>
       refusal.kind === 'missing'
         ? 'The registry has no such package, or no such version of it. Check the name and the version.'

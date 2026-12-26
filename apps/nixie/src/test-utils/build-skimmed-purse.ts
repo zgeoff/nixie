@@ -83,7 +83,7 @@ export function buildSkimmedPurse(secretsService: Pick<SecretsService, 'unsealin
                   origin: 'https://shop.example',
                   controls: [{ control: 'E4', origin: 'https://skim.example', depth: 1 }],
                   left: Promise.resolve(),
-                  cardGone: Promise.resolve(),
+                  secretGone: Promise.resolve(),
                 });
 
                 invariant(opened.kind === 'opened', 'the page may take the card');

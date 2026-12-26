@@ -307,6 +307,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'computer.hand-over': { reason: 'The seed shop wants a code.' },
     'computer.cancel-hand-over': {},
     'computer.take-back': {},
+    'wallet.cancel': { purchaseID: 'pur_2k7m' },
     'images.draw': { prompt: 'A heron in a pond' },
     'images.forget': { imageID: 'image-1' },
     'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
@@ -325,8 +326,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
 
   expect({
     // The kernel answers for its own two. An invitation is an effect of the calendar's changes, and
-    // opening a page has the first of the computer's three. A click, with the others, and each of the
-    // vault's need an open page.
+    // opening a page has the first of the computer's three. A click, with the others, a payment and each
+    // of the vault's need an open page.
     unread: [...named].filter((name) => !(name in inputs)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
@@ -341,6 +342,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
       'vault.change-password',
       'vault.sign-in',
       'vault.sign-up',
+      'wallet.pay',
     ],
     refused: [],
     excepted: ['devices.issue-operator-code', 'places.mark', 'kernel.answer'],

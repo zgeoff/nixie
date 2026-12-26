@@ -8,6 +8,9 @@ import type { BreakParts } from './types.ts';
 interface AccountBreak {
   readonly now: Exclude<AccountState, 'working'>;
   readonly why: FailingReason | null;
+
+  // When it broke, for a break that is found later. Now when left out.
+  readonly sinceMs?: number;
 }
 
 // Notes that an account doesn't work, and tells of it. A break that goes from failing to ended stays one
@@ -27,7 +30,7 @@ export async function writeBrokenAccount(
     clear: { now: found.now, why: found.why, lastWorkedAtMs },
   });
 
-  const brokenSinceMs = account.brokenSinceMs ?? tx.nowMs;
+  const brokenSinceMs = account.brokenSinceMs ?? found.sinceMs ?? tx.nowMs;
 
   if (account.brokenSinceMs === null) {
     await parts.desk.setTimer(tx, {
