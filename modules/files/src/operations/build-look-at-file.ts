@@ -42,7 +42,7 @@ type LookOperation = Operation<
 export function buildLookAtFile(openRules: OpenRules): LookOperation {
   return {
     description:
-      'Shows you a picture, or one part of it enlarged. Use it to read a small detail, or to see again a picture you no longer have in view.',
+      'Opens a picture. The regular tool can enlarge a region to show small details. In a script, use await nixie.scripts.show({ file: result.picture.file }) to see the whole picture.',
     input: lookInput,
     output: lookOutput,
     refusal: fileRefusal,

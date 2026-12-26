@@ -49,7 +49,7 @@ export function buildRead(
 > {
   return {
     description:
-      'Shows you a picture of the library again, whole or one part of it enlarged, with its name and the prompt it was drawn from. Use it to look at a picture from earlier before you change it or talk about it. To find one, use images_list.',
+      'Opens a saved picture with its name and prompt. The regular tool shows the whole picture or enlarges a region. In a script, use await nixie.scripts.show({ file: result.picture.fileID }) to see the whole picture. To find one, use images_list.',
     input: readInput,
     output: readOutput,
     refusal: readRefusal,

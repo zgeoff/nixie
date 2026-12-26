@@ -27,6 +27,7 @@ export const CODE_LIMIT_CHARACTERS = 50_000;
 export const CALLS_LIMIT = 1000;
 export const CALLS_AT_ONCE = 16;
 export const PICTURES_LIMIT = 4;
+export const SHOW_HELP = `Returning a file ID alone won’t show you a picture. To attach it to the result, use await nixie.scripts.show({ file: fileID }) (up to ${String(PICTURES_LIMIT)} pictures).`;
 
 // The one sandbox that every script replays in.
 export const ENGINE_KEY = 'scripts';

@@ -1,3 +1,5 @@
+import { SHOW_HELP } from '../constants.ts';
+
 export interface ExecuteWords {
   // What the thread can do with nixie, each as a phrase that follows "You can".
   readonly abilities: readonly string[];
@@ -17,6 +19,7 @@ export function buildExecuteDescription(words: ExecuteWords): string {
     'Write the body of an async function, and call each function in full: await nixie.<area>.<name>(input).',
     ...(words.example === null ? [] : [`Example: ${words.example}`]),
     'Use Promise.all for calls that need nothing of each other. A call that is refused throws an Error with a kind and a message.',
+    SHOW_HELP,
     'It has no fetch, file or timer.',
   ].join(' ');
 }
