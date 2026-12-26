@@ -1,9 +1,10 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
 import { startScreensHost } from '@heynixie/screens/test-utils';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { $ } from 'bun';
 import invariant from 'tiny-invariant';
 import { readDrawingPage } from './read-drawing-page.ts';
@@ -13,11 +14,10 @@ async function setupTest() {
 
   invariant(image !== undefined, 'the test has the image that draws');
 
+  const docker = await setupTestRuntime({ writablePaths: ['/work'] });
   const webDir = await mkdtemp(join(tmpdir(), 'drawing-page-'));
 
-  onTestFinished(() => rm(webDir, { recursive: true, force: true }));
-
-  const docker = await setupTestRuntime({ writablePaths: ['/work'] });
+  registerTestCleanup(() => rm(webDir, { recursive: true, force: true }));
 
   const host = await startScreensHost({
     realRenderer: {

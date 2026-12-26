@@ -8,7 +8,6 @@ import type { CommandIO } from '../run-nixie-command.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildSplitRuntime } from './build-split-runtime.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
-import { createTestStack } from './create-test-stack.ts';
 import { readGuestProgram } from './read-guest-program.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
 
@@ -50,6 +49,7 @@ const MODEL_KEY = 'journey-model-key';
 export async function writeJourneyModel(
   folder: string,
   turns: readonly JourneyTurn[],
+  stack: AsyncDisposableStack,
   options: JourneyModelOptions = {},
 ): Promise<JourneyModel> {
   const keyPath = join(folder, 'model.key');
@@ -58,7 +58,7 @@ export async function writeJourneyModel(
 
   const responder = createJourneyResponder(turns);
   const code = options.code;
-  const processes = setupProcessSandboxes();
+  const processes = setupProcessSandboxes(stack);
 
   const answerBrokerRequest = (request: Request): Promise<Response> => {
     invariant(
@@ -76,7 +76,7 @@ export async function writeJourneyModel(
     fetch: answerBrokerRequest,
   });
 
-  createTestStack().defer(() => server.stop(true));
+  stack.defer(() => server.stop(true));
 
   const origin = `http://127.0.0.1:${String(server.port)}`;
 

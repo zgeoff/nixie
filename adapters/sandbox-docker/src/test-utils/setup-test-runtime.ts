@@ -1,8 +1,9 @@
-import { onTestFinished } from 'bun:test';
 import type { SandboxRuntime } from '@heynixie/sandbox';
+import { registerTestCleanup } from '@zgeoff/testing';
 import type { RootProfile } from '../docker/build-create-argv.ts';
 import { startDockerRuntime } from '../docker/start-docker-runtime.ts';
 import type { ServeAnswer } from '../docker/start-docker-runtime.ts';
+import { destroyTestSandboxes } from './destroy-test-sandboxes.ts';
 import { readRelayScript } from './read-relay-script.ts';
 
 export interface TestRuntime {
@@ -27,9 +28,7 @@ export async function setupTestRuntime(
 
   const made = new Set<string>();
 
-  onTestFinished(async () => {
-    await Promise.all([...made].map((id) => docker.destroy(id)));
-  });
+  registerTestCleanup(() => destroyTestSandboxes(made, docker.destroy));
 
   return {
     made,

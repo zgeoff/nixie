@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ import { TEST_IMAGE, setupTestRuntime } from '@heynixie/sandbox-docker/test-util
 import { sandboxes } from '@heynixie/sandboxes';
 import { threads } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildCodeFeature } from './build-code-feature.ts';
@@ -19,13 +19,13 @@ import { buildCodeFeature } from './build-code-feature.ts';
 // execs as root, as the code image's VM does. The run's own clock is fake, so a test can pass the
 // wall time at once.
 async function setupTest(image = TEST_IMAGE) {
+  const docker = await setupTestRuntime({ writablePaths: ['/work', '/opt/nixie', '/skills'] });
+
   const folder = mkdtempSync(join(tmpdir(), 'code-docker-'));
 
-  onTestFinished(() => {
+  registerTestCleanup(() => {
     rmSync(folder, { recursive: true, force: true });
   });
-
-  const docker = await setupTestRuntime({ writablePaths: ['/work', '/opt/nixie', '/skills'] });
 
   const clock = createFakeClock();
   const desk = createDesk();
