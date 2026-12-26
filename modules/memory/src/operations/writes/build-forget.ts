@@ -15,6 +15,9 @@ const forgottenOutput = z.object({
   kind: z.literal('forgotten'),
   itemIDs: z.array(field.id('memory.item')),
 
+  // what a forget of everything has still to do, and what its next call takes
+  left: z.object({ items: z.int(), startedAtMs: field.time() }).exactOptional(),
+
   // a damaged record hid what it links to, so something that quotes an item may stay
   mayLeaveQuotes: z.literal(true).exactOptional(),
 });
@@ -27,7 +30,8 @@ const FORGETS_MEMORY = {
 } as const;
 
 // Erases every event of each item, and every event that copies it, all in one transaction or none.
-// It opens no words, so an item that can't be read can still be forgotten.
+// It opens no words, so an item that can't be read can still be forgotten. nixie answers nothing
+// while the transaction runs, so a forget of everything takes one item and has its caller ask again.
 export function buildForget(): Operation<
   MemoryScope,
   ForgetInput,
@@ -36,7 +40,7 @@ export function buildForget(): Operation<
 > {
   return {
     description:
-      'Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of them changed since the page showed it, nothing is forgotten.',
+      'Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of the items named changed since the page showed it, nothing is forgotten. Everything in memory goes one item a call, and each answer counts those left.',
     input: forgetInput,
     output: forgottenOutput,
     refusal: memoryRefusal,
@@ -46,10 +50,18 @@ export function buildForget(): Operation<
     sources: () => [],
     apply: async (tx, input) => {
       if ('all' in input) {
-        const every = await readHeldItems(tx, null);
-        const forgottenAll = await writeForgets(tx, [...every.keys()]);
+        const startedAtMs = input.startedAtMs ?? tx.nowMs;
 
-        return done(forgottenAll);
+        const every = await readItemsUntil(tx, startedAtMs);
+
+        const oldest = every.slice(0, 1);
+
+        const forgottenOldest = await writeForgets(tx, oldest);
+
+        return done({
+          ...forgottenOldest,
+          left: { items: every.length - oldest.length, startedAtMs },
+        });
       }
 
       const itemIDs = [...new Set(input.items.map((item) => item.itemID))];
@@ -75,7 +87,7 @@ export function buildForget(): Operation<
 
 function formatSentence(input: ForgetInput): string {
   if ('all' in input) {
-    return 'Forget everything in memory, for good';
+    return 'Forget the oldest item in memory, for good';
   }
 
   return input.items.length === 1
@@ -83,27 +95,21 @@ function formatSentence(input: ForgetInput): string {
     : `Forget ${input.items.length} memory items, for good`;
 }
 
-async function readHeldItems(
+// The IDs of the items remembered by this time, the oldest first.
+async function readItemsUntil(
   tx: ReadTx<MemoryScope>,
-  itemIDs: readonly string[] | null,
-): Promise<ReadonlyMap<string, HeldItem>> {
-  let select = tx.db
+  untilMs: number,
+): Promise<readonly string[]> {
+  const rows = await tx.db
     .selectFrom('memory_item_items')
-    .select(['item_id', 'version', 'is_retired'])
-    .where('is_forgotten', '=', 0);
+    .select('item_id')
+    .where('is_forgotten', '=', 0)
+    .where('created_at_ms', '<=', untilMs)
+    .orderBy('created_at_ms')
+    .orderBy('item_id')
+    .execute();
 
-  if (itemIDs !== null) {
-    select = select.where('item_id', 'in', itemIDs);
-  }
-
-  const rows = await select.execute();
-
-  return new Map(
-    rows.map((row) => [
-      row.item_id,
-      { version: row.version, state: row.is_retired === 1 ? 'retired' : 'active' },
-    ]),
-  );
+  return rows.map((row) => row.item_id);
 }
 
 async function writeForgets(
@@ -123,4 +129,23 @@ async function writeForgets(
     itemIDs: itemIDs.map((itemID) => toItemID(itemID)),
     ...(mayLeaveQuotes ? { mayLeaveQuotes: true } : {}),
   };
+}
+
+async function readHeldItems(
+  tx: ReadTx<MemoryScope>,
+  itemIDs: readonly string[],
+): Promise<ReadonlyMap<string, HeldItem>> {
+  const rows = await tx.db
+    .selectFrom('memory_item_items')
+    .select(['item_id', 'version', 'is_retired'])
+    .where('is_forgotten', '=', 0)
+    .where('item_id', 'in', itemIDs)
+    .execute();
+
+  return new Map(
+    rows.map((row) => [
+      row.item_id,
+      { version: row.version, state: row.is_retired === 1 ? 'retired' : 'active' },
+    ]),
+  );
 }

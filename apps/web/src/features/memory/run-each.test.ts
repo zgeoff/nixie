@@ -1,6 +1,37 @@
 import { expect, test } from 'bun:test';
 import { runEach } from './run-each.ts';
 
+test('it stops at a failure that would meet every row, and returns the rows it never tried', async () => {
+  const ran: string[] = [];
+  const counts: number[] = [];
+
+  const lost = new Error('nixie stopped');
+
+  const failed = await runEach(
+    ['fern', 'moss', 'ivy'],
+    (row) => {
+      ran.push(row);
+
+      return row === 'moss' ? Promise.reject(lost) : Promise.resolve();
+    },
+    {
+      isStop: (error) => error === lost,
+      onDone: (count) => {
+        counts.push(count);
+      },
+    },
+  );
+
+  expect({ ran, counts, failed }).toStrictEqual({
+    ran: ['fern', 'moss'],
+    counts: [1],
+    failed: [
+      { row: 'moss', error: lost },
+      { row: 'ivy', error: null },
+    ],
+  });
+});
+
 test('it runs every row when one fails, and returns the one that failed', async () => {
   const ran: string[] = [];
 

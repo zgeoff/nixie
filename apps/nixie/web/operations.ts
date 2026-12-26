@@ -4074,7 +4074,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of them changed since the page showed it, nothing is forgotten.
+    // Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of the items named changed since the page showed it, nothing is forgotten. Everything in memory goes one item a call, and each answer counts those left.
     // effects: memory.forget
     readonly 'memory.forget': {
       readonly input:
@@ -4088,10 +4088,17 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly all: true;
+            readonly startedAtMs?: number;
           };
       readonly output: {
         readonly kind: 'forgotten';
         readonly itemIDs: readonly string[];
+        readonly left?: {
+          readonly items: number;
+
+          // field: time
+          readonly startedAtMs: number;
+        };
         readonly mayLeaveQuotes?: true;
       };
       readonly refusal: {

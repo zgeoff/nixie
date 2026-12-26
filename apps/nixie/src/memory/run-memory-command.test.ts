@@ -324,7 +324,12 @@ test('it says after a reset that a damaged record may have left a quote', async 
       kind: 'answered',
       answer: {
         kind: 'done',
-        value: { kind: 'forgotten', itemIDs: ['item-1'], mayLeaveQuotes: true },
+        value: {
+          kind: 'forgotten',
+          itemIDs: ['item-1'],
+          left: { items: 0, startedAtMs: 5 },
+          mayLeaveQuotes: true,
+        },
       },
     }),
   );
@@ -333,6 +338,58 @@ test('it says after a reset that a damaged record may have left a quote', async 
     code: 0,
     lines: [
       "nixie forgot 1 fact. Backups you've already made keep them until you delete them. One of its records was damaged, so a message that quotes it may stay.",
+    ],
+  });
+});
+
+test('it says how many facts went and how many are left when a reset stops halfway', async () => {
+  const ctx = setupTest();
+  const inputs: unknown[] = [];
+
+  const answers: Awaited<ReturnType<HostActionCommand['requestAction']>>[] = [
+    {
+      kind: 'answered',
+      answer: {
+        kind: 'done',
+        value: { kind: 'forgotten', itemIDs: ['item-1'], left: { items: 4, startedAtMs: 5 } },
+      },
+    },
+    { kind: 'cut-off', detail: 'no answer in 30 s' },
+  ];
+
+  const ran = await ctx.runLine('reset', ['--only', 'memories', '--yes'], (action) => {
+    const answer = answers[inputs.length];
+
+    invariant(answer, 'the reset stops at the second answer');
+
+    inputs.push(action.input);
+
+    return Promise.resolve(answer);
+  });
+
+  expect({ ran, inputs }).toStrictEqual({
+    ran: {
+      code: 1,
+      lines: [
+        'refused cut-off: nixie stopped answering, and may have acted already: no answer in 30 s. nixie forgot 1 fact before this, and at most 4 are left. Run nixie reset --only memories --yes again to forget the rest.',
+      ],
+    },
+    inputs: [{ all: true }, { all: true, startedAtMs: 5 }],
+  });
+});
+
+test('it says that one card covers one fact when a rule asks before a reset', async () => {
+  const ctx = await setupTest().startNixie();
+
+  await ctx.remember('Likes jazz');
+  await ctx.writeRule({ name: 'ask to forget', ruling: 'ask', effects: ['memory.forget'] });
+
+  const refused = await ctx.run('reset', '--only', 'memories', '--yes');
+
+  expect(refused).toStrictEqual({
+    code: 1,
+    lines: [
+      'refused asked: your rules ask before nixie forgets a fact, and a reset forgets them one at a time. The card in the browser covers one fact. To forget them all, change that rule first',
     ],
   });
 });

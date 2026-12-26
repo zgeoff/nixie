@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import invariant from 'tiny-invariant';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
@@ -11,6 +12,12 @@ import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { MEMORY_FORGET_KEY } from './constants.ts';
+import { ForgettingLine } from './forgetting-line.tsx';
+import { formatForgetCounts } from './format-forget-counts.ts';
+import { runForgetAll } from './run-forget-all.ts';
+import type { ForgetProgress } from './run-forget-all.ts';
+import { useMemoryReadGate } from './use-memory-read-gate.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
 // Forgets all of memory, on a second press that says how many items go.
@@ -58,8 +65,18 @@ interface ForgetEverythingConfirmationProps {
 
 function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps): ReactNode {
   const nixie = useNixieClient();
-  const active = useQuery(buildOperationQuery(nixie, 'memory.list', { state: 'active' }));
-  const retired = useQuery(buildOperationQuery(nixie, 'memory.list', { state: 'retired' }));
+  const enabled = useMemoryReadGate();
+
+  const active = useQuery({
+    ...buildOperationQuery(nixie, 'memory.list', { state: 'active' }),
+    enabled,
+  });
+
+  const retired = useQuery({
+    ...buildOperationQuery(nixie, 'memory.list', { state: 'retired' }),
+    enabled,
+  });
+
   const isCatchingUp = useCatchingUp('memory.list');
   const refresh = useRefreshMemory();
   const press = usePress('memory.forget', active.data);
@@ -69,11 +86,22 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
       ? null
       : active.data.total + retired.data.total;
 
-  const forget = useMutation({
-    mutationFn: () => runOperation(press, { all: true }),
-    onSuccess: (done) => {
-      const gone = done.kind === 'ran' ? done.value.itemIDs.length : (count ?? 0);
+  const [progress, setProgress] = useState<ForgetProgress | null>(null);
 
+  const forget = useMutation({
+    mutationKey: MEMORY_FORGET_KEY,
+    mutationFn: () => {
+      setProgress(null);
+
+      return runForgetAll(async (input) => {
+        const done = await runOperation(press, input);
+
+        invariant(done.kind === 'ran', 'a forget sends nothing');
+
+        return done.value;
+      }, setProgress);
+    },
+    onSuccess: (gone) => {
       props.onForgotten(gone);
       props.onClosed();
     },
@@ -84,13 +112,10 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
 
   return (
     <div aria-label="Forget everything" className={pageStyles.confirmation} role="group">
-      {count === null ? (
-        <span role="status">Counting what nixie remembers…</span>
+      {forget.isPending ? (
+        <ForgettingLine forgotten={progress?.forgotten ?? 0} left={progress?.left ?? count ?? 0} />
       ) : (
-        <span>
-          Forget everything in memory? {formatCount(count)} will go, with every version. Only a
-          backup can bring them back.
-        </span>
+        <ForgetQuestion count={count} />
       )}
       {readError === null ? null : (
         <p role="alert">The count did not load. {describeRequestError(readError)}</p>
@@ -109,9 +134,29 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
       </button>
       <PressWait press={press} />
       {forget.isError ? (
-        <p role="alert">{describePressError('Nothing was forgotten.', forget.error)}</p>
+        <p role="alert">
+          {progress === null
+            ? describePressError('Nothing was forgotten.', forget.error)
+            : `The forget did not finish. ${formatForgetCounts(progress)} ${describeRequestError(forget.error)}`}
+        </p>
       ) : null}
     </div>
+  );
+}
+
+interface ForgetQuestionProps {
+  // null until the lists are read
+  readonly count: number | null;
+}
+
+function ForgetQuestion(props: ForgetQuestionProps): ReactNode {
+  return props.count === null ? (
+    <span role="status">Counting what nixie remembers…</span>
+  ) : (
+    <span>
+      Forget everything in memory? {formatCount(props.count)} will go, with every version. Only a
+      backup can bring them back.
+    </span>
   );
 }
 

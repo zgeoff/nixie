@@ -8,6 +8,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { UNUSED_DAYS } from './constants.ts';
 import { toItemRow, toMemoryRow } from './to-memory-row.ts';
 import type { MemoryListState, MemoryRow, MemorySubject } from './types.ts';
+import { useMemoryReadGate } from './use-memory-read-gate.ts';
 
 // What a list of the page holds, by the read that answers it.
 export type MemoryListSource =
@@ -28,8 +29,10 @@ const OPERATIONS = {
 // A list, a page at a time. Its key starts with the operation, so a live event reads it again.
 export function useMemoryPages(source: MemoryListSource) {
   const nixie = useNixieClient();
+  const enabled = useMemoryReadGate();
 
   const pages = useInfiniteQuery({
+    enabled,
     queryKey: [...buildOperationKey(OPERATIONS[source.kind]), 'pages', source],
     queryFn: (context) => readRowPage(nixie, source, context.pageParam),
     initialPageParam: firstPage,

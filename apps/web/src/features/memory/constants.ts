@@ -9,9 +9,11 @@ export const MEMORY_READS = [
   'memory.read-versions',
 ] as const satisfies readonly OperationName[];
 
-// The most items one move and one forget take.
+// Marks a forget of many items while it goes on, so the page can tell.
+export const MEMORY_FORGET_KEY = ['memory', 'forget-many'] as const;
+
+// The most items one move takes.
 export const MAX_MOVED = 200;
-export const MAX_FORGOTTEN = 100;
 
 // A list of the unused holds what did not come up in this many days.
 export const UNUSED_DAYS = 60;

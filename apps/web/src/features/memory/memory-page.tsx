@@ -17,6 +17,7 @@ import { MemoryRows } from './memory-rows.tsx';
 import { MemoryTopics } from './memory-topics.tsx';
 import { toItemRow } from './to-memory-row.ts';
 import type { MemorySearch, MemoryView } from './types.ts';
+import { useMemoryReadGate } from './use-memory-read-gate.ts';
 
 export interface MemoryPageProps {
   readonly search: MemorySearch;
@@ -168,10 +169,12 @@ interface MemoryResultsProps {
 
 function MemoryResults(props: MemoryResultsProps): ReactNode {
   const nixie = useNixieClient();
+  const enabled = useMemoryReadGate();
 
-  const found = useQuery(
-    buildOperationQuery(nixie, 'memory.recall', { query: props.query, limit: 50 }),
-  );
+  const found = useQuery({
+    ...buildOperationQuery(nixie, 'memory.recall', { query: props.query, limit: 50 }),
+    enabled,
+  });
 
   if (found.isPending) {
     return <p className={pageStyles.muted}>Searching…</p>;

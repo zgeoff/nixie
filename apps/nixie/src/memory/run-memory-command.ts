@@ -44,7 +44,7 @@ export async function runMemoryCommand(command: MemoryCommand): Promise<number> 
     )
     .with({ kind: 'forget' }, (forget) => resolveForget(command, forget.itemID, forget.version))
     .with({ kind: 'pin' }, (pin) => resolvePin(command, pin.itemID, pin.isPinned))
-    .with({ kind: 'forget-all' }, () => actThroughHost(command, 'memory.forget', { all: true }))
+    .with({ kind: 'forget-all' }, () => resolveForgetAll(command))
     .exhaustive();
 
   // a fact, a quote or a rule's name may hold text from outside
@@ -159,6 +159,66 @@ const forgottenSchema = z.object({
   mayLeaveQuotes: z.boolean().optional(),
 });
 
+const forgottenOldestSchema = forgottenSchema.extend({
+  left: z.object({ items: z.int(), startedAtMs: z.int() }),
+});
+
+type ForgottenOldest = z.output<typeof forgottenOldestSchema>;
+
+// Forgets fact by fact, each in an action of its own, so nixie answers other requests in between. A
+// stop leaves the rest, which the next reset forgets.
+async function resolveForgetAll(command: MemoryCommand): Promise<HostOutcome> {
+  const itemIDs: string[] = [];
+  let mayLeaveQuotes = false;
+  let left: ForgottenOldest['left'] | null = null;
+
+  do {
+    const outcome = await actThroughHost(command, 'memory.forget', {
+      all: true,
+      ...(left === null ? {} : { startedAtMs: left.startedAtMs }),
+    });
+
+    if (outcome.kind === 'refused') {
+      return describeStoppedReset(outcome, itemIDs.length, left?.items ?? 0);
+    }
+
+    const forgotten: ForgottenOldest = forgottenOldestSchema.parse(outcome.value);
+
+    itemIDs.push(...forgotten.itemIDs);
+
+    mayLeaveQuotes ||= forgotten.mayLeaveQuotes === true;
+    left = forgotten.left;
+  } while (left.items > 0);
+
+  return { kind: 'done', value: { itemIDs, mayLeaveQuotes } };
+}
+
+function describeStoppedReset(
+  refused: Extract<HostOutcome, { kind: 'refused' }>,
+  forgotten: number,
+  left: number,
+): HostOutcome {
+  const stopped =
+    refused.reason === 'asked'
+      ? refuseCommand(
+          'asked',
+          'your rules ask before nixie forgets a fact, and a reset forgets them one at a time. The card in the browser covers one fact. To forget them all, change that rule first',
+        )
+      : refused;
+
+  // the fact that nixie was on when it stopped answering may be gone too
+  return forgotten === 0
+    ? stopped
+    : {
+        ...stopped,
+        line: `${stopped.line.replace(/\.$/u, '')}. nixie forgot ${formatFacts(forgotten)} before this, and at most ${left} are left. Run nixie reset --only memories --yes again to forget the rest.`,
+      };
+}
+
+function formatFacts(count: number): string {
+  return `${count} ${count === 1 ? 'fact' : 'facts'}`;
+}
+
 function formatOutcome(args: MemoryCommand['args'], outcome: HostOutcome): string {
   if (outcome.kind === 'refused') {
     return outcome.line;
@@ -170,12 +230,10 @@ function formatOutcome(args: MemoryCommand['args'], outcome: HostOutcome): strin
 }
 
 function formatForgotten(forgotten: z.output<typeof forgottenSchema>): string {
-  const count = forgotten.itemIDs.length;
-
   const quotes =
     forgotten.mayLeaveQuotes === true
       ? ' One of its records was damaged, so a message that quotes it may stay.'
       : '';
 
-  return `nixie forgot ${count} ${count === 1 ? 'fact' : 'facts'}. Backups you've already made keep them until you delete them.${quotes}`;
+  return `nixie forgot ${formatFacts(forgotten.itemIDs.length)}. Backups you've already made keep them until you delete them.${quotes}`;
 }

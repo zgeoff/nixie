@@ -30,8 +30,9 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
   return (
     <>
       {props.rows.length === 0 ? <p className={pageStyles.muted}>{props.empty}</p> : null}
-      {/* A tick or an untick closes an open confirmation, which speaks of the items ticked before it. */}
-      {ticked.length === 0 ? null : (
+      {/* A tick or an untick closes an open confirmation, which speaks of the items ticked before it.
+          A ticked item that leaves the list closes nothing, so what a change left stays in view. */}
+      {tickedIDs.size === 0 ? null : (
         <MemoryBulkActions
           key={[...tickedIDs].join(' ')}
           onDone={(change) => {
@@ -41,7 +42,7 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
           rows={ticked}
         />
       )}
-      {didForget && ticked.length === 0 ? <AfterForgetLines /> : null}
+      {didForget && tickedIDs.size === 0 ? <AfterForgetLines /> : null}
       <ul aria-label={props.label} className={pageStyles.list}>
         {props.rows.map((row) => (
           <li aria-label={row.shortID} className={pageStyles.row} key={row.itemID}>

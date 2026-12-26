@@ -65,8 +65,10 @@ export function memory(options: MemoryOptions) {
 - **Related facts come as context after the step, not inside another tool's result.** Reminders,
   tasks, coding jobs and skills then never know that memory exists, and a forget leaves no copy in
   their results.
-- **One forget takes one fact or up to 100,** in one transaction, so there is no "Finish the forget"
-  button.
+- **Each fact is forgotten in a transaction of its own.** nixie answers nothing while a transaction
+  runs, so the page and the reset command send one forget for each fact. If they stop part way, the
+  rest stay whole until you forget again. No fact is ever half forgotten, so there is no "Finish the
+  forget" button.
 - **The assistant can restore a retired fact.** In v1 only you can. This was asked for.
 - **The page also changes facts.** You can show, edit, pin, retire, restore and forget a fact there,
   and forget everything in memory. The [host's memory commands](#the-commands-on-the-host) stay.
@@ -303,9 +305,14 @@ interface Recall {
 //    words can't be read, { kind: 'damaged' }, which the page still offers to forget
 
 // memory.forget
-// NEW as a list of 1 to 100, each as the page showed it, or { all: true } for everything
+// NEW as a list of 1 to 100, each as the page showed it, in one transaction. The page sends one
 { items: [{ itemID, version, state: 'retired' }] }
 // => { kind: 'forgotten', itemIDs, mayLeaveQuotes? }
+
+// NEW: forgets the oldest fact. The caller asks again until left.items is 0, with the startedAtMs of
+// the first answer, so facts saved since then are kept
+{ all: true, startedAtMs }
+// => { kind: 'forgotten', itemIDs, left: { items, startedAtMs }, mayLeaveQuotes? }
 
 // memory.list-citing, NEW
 { subject: { type: 'threads.message', id } } // => { items: [{ itemID, shortID, gist }], count }
@@ -548,11 +555,14 @@ this week, and the topics with their counts. The topics come from `memory.recall
 - An open fact shows its text to type over, and each version with its date, the words that changed,
   its sources opened to their words, a cited photo, and who wrote it: you, the assistant or a named
   task, and with which model. You can also set its end, pin it, retire it or forget it.
-- When you tick several facts, you can move, retire, restore or forget them. Retiring and restoring
-  send one action for each fact, so one that fails leaves the rest done. Moving and forgetting are
-  all or nothing.
+- When you tick several facts, you can move, retire, restore or forget them. Moving is all or
+  nothing. The others send one action for each fact, so one that fails leaves the rest done. A
+  forget goes on past a fact that changed since, and stops at any other failure.
 - "Forget everything" asks once more, says how many facts go, and says that only a backup can bring
-  them back.
+  them back. Facts that nixie saves after the forget starts are kept.
+- While a forget of several facts goes on, the page counts those that went and those left, and says
+  to keep it open, because closing it stops the forget. After a stop, the page says how many are
+  left, and names each one you had ticked.
 - **Export** reads every state page by page, with its history, and saves one JSON file from the
   browser. Locking the browser stops it, and a half-read export saves nothing.
 - Under a turn, a notice such as "Remembered 2 things" opens to each fact's text and end time, with
@@ -575,6 +585,7 @@ this week, and the topics with their counts. The topics come from `memory.recall
 | You forget a source           | The fact stays, and shows that source as forgotten                                                                                   |
 | All of nixie is paused        | Facts still end on time, because the lapse worker has `runsWhileHeld`                                                                |
 | nixie stops half way          | Each write is one transaction, and nothing leaves nixie, so there is nothing to resume                                               |
+| A forget of many stops        | The facts that went stay gone, and the rest stay whole until you forget again. The page or the command says how many are left        |
 | Search by meaning isn't ready | Search uses words alone, and the result says so                                                                                      |
 | The same request comes twice  | It writes once, under the action's key                                                                                               |
 | A pinned fact can't be read   | The assistant hears its short ID and that its words can't be read. You can still forget it                                           |
