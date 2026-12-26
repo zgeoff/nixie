@@ -13,17 +13,12 @@ type ClientBuild = ReadonlyMap<string, Uint8Array>;
 type WebEntry = 'main.ts' | 'test-utils/start-garden-web.tsx' | 'test-utils/start-shelf-web.tsx';
 
 // A build runs React Compiler and takes several seconds. Every client is built while the test file
-// loads, so the cost never lands on whichever test runs first.
-const [client, gardenClient, shelfClient] = await Promise.all([
-  createClientBuild('main.ts'),
-  createClientBuild('test-utils/start-garden-web.tsx'),
-  createClientBuild('test-utils/start-shelf-web.tsx'),
-]);
-
+// loads, so the cost never lands on whichever test runs first. Three builds at once take over 2 GB,
+// so they run one after another.
 const builds: Readonly<Record<WebEntry, ClientBuild>> = {
-  'main.ts': client,
-  'test-utils/start-garden-web.tsx': gardenClient,
-  'test-utils/start-shelf-web.tsx': shelfClient,
+  'main.ts': await createClientBuild('main.ts'),
+  'test-utils/start-garden-web.tsx': await createClientBuild('test-utils/start-garden-web.tsx'),
+  'test-utils/start-shelf-web.tsx': await createClientBuild('test-utils/start-shelf-web.tsx'),
 };
 
 // Writes the web client's build into a folder of its own in folder, and returns that folder. The

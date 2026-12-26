@@ -35,7 +35,10 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
     const scroller = scrollerRef.current;
 
     if (scroller !== null && !isFollowing.current) {
+      // Chrome moves the view by the same distance itself, and would move it twice.
+      scroller.style.overflowAnchor = 'none';
       scroller.scrollTop += scroller.scrollHeight - lastHeight.current;
+      scroller.style.overflowAnchor = '';
     }
   }, [props.startKey]);
 

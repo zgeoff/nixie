@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CatchUpContext } from '../live/catch-up-context.ts';
 import type { ForgetDescription, WebModule } from '../modules/types.ts';
@@ -20,6 +21,7 @@ function setupTest(modules: readonly WebModule<string>[]) {
   });
 
   return {
+    stub,
     subject,
     calls: stub.calls,
     open: (
@@ -72,6 +74,34 @@ test('it says what goes and what stays before you can forget, then runs one acti
       },
     ],
   });
+});
+
+test('it says why a forget did not finish, and lets you press again', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest([]);
+
+  ctx.stub.updateResult('kernel.forget', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  const rendered = ctx.open();
+  const button = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(button).toBeEnabled();
+  });
+
+  await user.click(button);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'The forget did not finish. It failed when it ran: the store is full.',
+  );
+
+  expect(button).toBeEnabled();
 });
 
 test('it says which feature it could not check, and still offers the forget', async () => {
