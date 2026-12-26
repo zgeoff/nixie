@@ -16,7 +16,13 @@ import type { OfferedRules, WholeTask } from './types.ts';
 import { useTaskRefresh } from './use-task-refresh.ts';
 
 export interface TaskChangeFormProps {
-  readonly task: WholeTask;
+  readonly isReadFailed: boolean;
+
+  // the task as it was when you opened the form
+  readonly base: WholeTask;
+
+  // the task as it is now, or null once nixie doesn't know it
+  readonly task: WholeTask | null;
   readonly onClosed: () => void;
 
   // told what the change asks you to allow, or null for nothing
@@ -70,15 +76,19 @@ const REPORTS = [
   { mode: 'none', label: 'Stay with the task' },
 ] as const;
 
-// Everything you may change about a task. Only what you edited is sent.
+// Everything you may change about a task. Only what you edited is sent. When the task is forgotten
+// meanwhile, the form stays only if you edited something.
 export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
   const task = props.task;
   const press = usePress('tasks.change', task);
   const isCatchingUp = useCatchingUp('tasks.read');
   const refresh = useTaskRefresh();
-  const [draft, setDraft] = useState(() => buildTaskDraft(task));
-  const [base] = useState(task);
-  const built = buildChangeInput(base, draft);
+  const [draft, setDraft] = useState(() => buildTaskDraft(props.base));
+  const built = buildChangeInput(props.base, draft);
+  const isForgotten = task === null || task.name === null;
+  const startsWhen = isForgotten ? null : task.startsWhen;
+  const startedBy = isForgotten ? null : task.startedBy;
+  const before = buildTaskDraft(props.base);
 
   const change = useMutation({
     mutationFn: () => {
@@ -93,6 +103,11 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
     onSettled: refresh,
   });
 
+  // A form that you changed nothing in still holds the words of the task.
+  if (isForgotten && built.kind === 'nothing') {
+    return null;
+  }
+
   return (
     <form
       aria-label="Change this task"
@@ -102,20 +117,28 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
         change.mutate();
       }}
     >
-      {task.startsWhen === null ? null : <p>It starts: {task.startsWhen}</p>}
-      {TEXT_FIELDS.map((one) => (
-        <label className={field} key={one.name}>
-          {one.label}
-          <textarea
-            className={box}
-            onChange={(event) => {
-              setDraft({ ...draft, [one.name]: event.target.value });
-            }}
-            rows={one.rows}
-            value={draft[one.name]}
-          />
-        </label>
-      ))}
+      {isForgotten && !props.isReadFailed ? (
+        <p role="alert">
+          This task was forgotten while you wrote, so your change can not be saved to it. What you
+          wrote stays here.
+        </p>
+      ) : null}
+      {startsWhen === null ? null : <p>It starts: {startsWhen}</p>}
+      {TEXT_FIELDS.filter((one) => !isForgotten || draft[one.name] !== before[one.name]).map(
+        (one) => (
+          <label className={field} key={one.name}>
+            {one.label}
+            <textarea
+              className={box}
+              onChange={(event) => {
+                setDraft({ ...draft, [one.name]: event.target.value });
+              }}
+              rows={one.rows}
+              value={draft[one.name]}
+            />
+          </label>
+        ),
+      )}
       <label className={field}>
         What its report does
         <select
@@ -129,8 +152,8 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
         >
           {REPORTS.map((one) => (
             <option key={one.mode} value={one.mode}>
-              {one.mode === 'wake' && task.startedBy !== null
-                ? `Start a turn of ${task.startedBy.name} while it is open`
+              {one.mode === 'wake' && startedBy !== null
+                ? `Start a turn of ${startedBy.name} while it is open`
                 : one.label}
             </option>
           ))}
@@ -152,7 +175,7 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
       <div className={pageStyles.actions}>
         <button
           className={pageStyles.button}
-          disabled={built.kind !== 'change' || isCatchingUp || change.isPending}
+          disabled={isForgotten || built.kind !== 'change' || isCatchingUp || change.isPending}
           type="submit"
         >
           Save the change

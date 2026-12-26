@@ -166,6 +166,7 @@ export function QuestionPopup(props: QuestionPopupProps): ReactNode {
           >
             <QuestionCard
               areNamesSettled={card.areNamesSettled}
+              isReadFailed={page.error !== null}
               isRedrawDue={card.isRedrawAwaited}
               onBusy={page.onBusy}
               onSettled={page.onSettled}

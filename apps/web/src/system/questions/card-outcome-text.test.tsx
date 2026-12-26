@@ -62,6 +62,7 @@ test('it says that the send is under way through each new try, then that it went
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',
@@ -118,6 +119,7 @@ test('it says that a pause holds the send, and that nixie is sending it once the
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',
@@ -170,6 +172,7 @@ test('it shows an end that came while the live connection was cut', async () => 
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',
@@ -228,6 +231,7 @@ test('it says that a send went through, though its result is gone', async () => 
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',
@@ -263,6 +267,7 @@ test('it takes the reason of a failed send off the card once you forget the acti
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',
@@ -304,7 +309,54 @@ test('it takes the reason of a failed send off the card once you forget the acti
   });
 });
 
-test('it says how a send ended that you approved in another browser', async () => {
+test('it leaves the reason of a followed send off a card whose words were forgotten', async () => {
+  const ctx = setupTest();
+
+  ctx.updateAction(
+    {
+      kind: 'sent',
+      actionID: 'action-1',
+      outcome: { kind: 'failed', reason: 'the seed shop has no beans' },
+    },
+    'sent',
+    [{ sendID: 'send-1', outcome: 'failed', sources: [] }],
+  );
+
+  const rendered = renderWithRouter(
+    <CardOutcomeText
+      actionID="action-1"
+      isForgotten={true}
+      outcome={{
+        kind: 'answered',
+        choice: 'approve',
+        answer: {
+          kind: 'answered',
+          result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+        },
+      }}
+      questionID="question-1"
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await waitFor(() => {
+    expect(rendered.getByRole('status')).toHaveTextContent(
+      'Approved, but sending it failed: no reason given.',
+    );
+  });
+});
+
+test.each([
+  { outcome: { kind: 'gone' }, isForgotten: false, reason: 'the seed shop has no beans' },
+  { outcome: { kind: 'gone' }, isForgotten: true, reason: 'no reason given' },
+  { outcome: { kind: 'unknown' }, isForgotten: true, reason: 'no reason given' },
+  {
+    outcome: { kind: 'released', choice: 'approve' },
+    isForgotten: true,
+    reason: 'no reason given',
+  },
+] as const)('it shows how a send ended without quoting forgotten words %j', async (row) => {
+  const reads = row.outcome.kind === 'released' ? 2 : 3;
   const ctx = setupTest();
 
   ctx.stub.updateValue('kernel.questions', [
@@ -332,16 +384,23 @@ test('it says how a send ended that you approved in another browser', async () =
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <CardOutcomeText actionID="action-1" outcome={{ kind: 'gone' }} questionID="question-1" />
+      <CardOutcomeText
+        actionID="action-1"
+        isForgotten={row.isForgotten}
+        outcome={row.outcome}
+        questionID="question-1"
+      />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
 
-  await expect(
-    rendered.findByText(
-      'It was already answered. Approved, but sending it failed: the seed shop has no beans.',
-    ),
-  ).resolves.toBeInTheDocument();
+  await waitFor(() => {
+    expect(ctx.countReads()).toBe(reads);
+  });
+
+  expect(rendered.getByRole('status')).toHaveTextContent(
+    `${row.outcome.kind === 'gone' ? 'It was already answered. ' : ''}Approved, but sending it failed: ${row.reason}.`,
+  );
 });
 
 test('it says how a send ended whose approval waited for a pause', async () => {
@@ -357,6 +416,7 @@ test('it says how a send ended whose approval waited for a pause', async () => {
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{ kind: 'released', choice: 'approve' }}
         questionID="question-1"
       />
@@ -389,7 +449,12 @@ test('it keeps the words of an action that ran at once in another browser', asyn
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <CardOutcomeText actionID="action-1" outcome={{ kind: 'gone' }} questionID="question-1" />
+      <CardOutcomeText
+        actionID="action-1"
+        isForgotten={false}
+        outcome={{ kind: 'gone' }}
+        questionID="question-1"
+      />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -410,6 +475,7 @@ test('it reads nothing for an action that ran at once', async () => {
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',
@@ -439,6 +505,7 @@ test('it says that a pause holds a send whose next try nixie plans during the pa
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',
@@ -503,7 +570,12 @@ test('it says how a send ended when the reply to your approval was lost', async 
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
-      <CardOutcomeText actionID="action-1" outcome={{ kind: 'unknown' }} questionID="question-1" />
+      <CardOutcomeText
+        actionID="action-1"
+        isForgotten={false}
+        outcome={{ kind: 'unknown' }}
+        questionID="question-1"
+      />
     </LiveProvider>,
     { nixie: ctx.nixie },
   );
@@ -529,6 +601,7 @@ test('it takes the reason off a card that you approved after another browser did
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',
@@ -581,6 +654,7 @@ test('it says that the send went from the record, when the result does not load 
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',
@@ -626,6 +700,7 @@ test('it says from the record that an unknown send went, when the result does no
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',
@@ -675,6 +750,7 @@ test('it reads nothing on other events once the send ended', async () => {
     <LiveProvider onRefused={() => {}}>
       <CardOutcomeText
         actionID="action-1"
+        isForgotten={false}
         outcome={{
           kind: 'answered',
           choice: 'approve',

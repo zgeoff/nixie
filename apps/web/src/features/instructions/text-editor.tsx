@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { pickStaleVersion } from './pick-stale-version.ts';
 import type { TextDraft } from './types.ts';
@@ -32,6 +33,12 @@ const draftBox = css({
 export function TextEditor(props: TextEditorProps): ReactNode {
   const change = useInstructionsEdit(props.draft.base, props.onSaved);
   const edit = change.edit;
+  const isReading = useCatchingUp('instructions.read');
+  const isReadingHistory = useCatchingUp('instructions.versions');
+
+  const isSavingBlocked =
+    edit.isPending || isReading || (props.draft.source !== undefined && isReadingHistory);
+
   const stale = edit.isError ? pickStaleVersion(edit.error) : null;
 
   const writeDraft = (base: number | null): void => {
@@ -49,7 +56,7 @@ export function TextEditor(props: TextEditorProps): ReactNode {
         aria-label={`New text of ${props.label}`}
         className={draftBox}
         onChange={(event) => {
-          props.onChange({ text: event.target.value, base: props.draft.base });
+          props.onChange({ ...props.draft, text: event.target.value });
         }}
         rows={12}
         value={props.draft.text}
@@ -62,7 +69,7 @@ export function TextEditor(props: TextEditorProps): ReactNode {
       <div className={pageStyles.actions}>
         <button
           className={pageStyles.button}
-          disabled={edit.isPending}
+          disabled={isSavingBlocked}
           onClick={() => {
             writeDraft(props.draft.base);
           }}
@@ -90,8 +97,9 @@ export function TextEditor(props: TextEditorProps): ReactNode {
             what changed in the history, then save your draft over it.
           </span>
           <button
+            disabled={isSavingBlocked}
             onClick={() => {
-              props.onChange({ text: props.draft.text, base: stale.current });
+              props.onChange({ ...props.draft, start: null, base: stale.current });
 
               writeDraft(stale.current);
             }}

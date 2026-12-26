@@ -1,4 +1,8 @@
+import { use } from 'react';
 import { useActors } from '../actors/use-actors.ts';
+import { CatchUpContext } from '../live/catch-up-context.ts';
+import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-types.ts';
+import { useWebModules } from '../modules/use-web-modules.ts';
 import { formatSubject } from '../subjects/format-subject.ts';
 import { useSubjectNameReads } from '../subjects/use-subject-name-reads.ts';
 import { collectCardSubjects } from './collect-card-subjects.ts';
@@ -10,6 +14,8 @@ import { useCardOffers } from './use-card-offers.ts';
 // and of each card below it.
 export function useSettledCardCount(questions: readonly Question[]): number {
   const actors = useActors();
+  const modules = useWebModules();
+  const late = use(CatchUpContext).late;
   const cards = questions.map((question) => collectCardSubjects(question));
 
   const subjects = new Map(cards.flat().map((subject) => [formatSubject(subject), subject]));
@@ -21,14 +27,18 @@ export function useSettledCardCount(questions: readonly Question[]): number {
     [...subjects.keys()].filter((_, index) => names[index]?.isSettled !== true),
   );
 
-  if (!actors.isSettled) {
+  if (!actors.isSettled || late === 'all' || late.includes('kernel.actors')) {
     return 0;
   }
+
+  const refreshing = new Set(
+    late.flatMap((operation) => collectWatchedSubjectTypes(modules, operation)),
+  );
 
   const firstPending = cards.findIndex(
     (card, index) =>
       offers[index]?.isSettled === false ||
-      card.some((subject) => pending.has(formatSubject(subject))),
+      card.some((subject) => refreshing.has(subject.type) || pending.has(formatSubject(subject))),
   );
 
   return firstPending === -1 ? cards.length : firstPending;

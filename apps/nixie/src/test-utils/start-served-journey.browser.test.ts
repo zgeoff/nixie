@@ -1892,6 +1892,126 @@ test('it shows the pages a second distribution lists, and none that the session 
   }).toStrictEqual({ bar: ['Garden', 'Shed', 'Weather'], isOrchardShown: false });
 });
 
+test('it follows Chrome’s microphone permission for voice typing with no recording key', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  const permission = { origin: served.url, permission: { name: 'microphone' } };
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/recordings`);
+  await page.waitForText('nixie can’t listen to recordings yet.');
+  await page.view.click('nav a[href="/"]');
+  await page.waitForText('Turn on voice typing');
+
+  const picker: unknown = await page.view.evaluate(
+    `document.querySelector('input[accept^="audio/"]') !== null`,
+  );
+
+  await page.view.evaluate(`(() => {
+    const stream = new AudioContext().createMediaStreamDestination().stream;
+    globalThis.voiceTrack = stream.getAudioTracks()[0];
+    navigator.mediaDevices.getUserMedia = async () => stream;
+  })()`);
+
+  await page.clickButton('Turn on voice typing');
+  await page.waitForText('Voice typing on');
+
+  const track: unknown = await page.view.evaluate('globalThis.voiceTrack.readyState');
+
+  await page.view.cdp('Browser.setPermission', { ...permission, setting: 'denied' });
+  await page.waitForText('Voice typing blocked');
+  await page.view.click('main summary');
+  await page.waitForText('Set Microphone to Allow.');
+  await page.view.cdp('Browser.setPermission', { ...permission, setting: 'granted' });
+  await page.waitForText('Voice typing on');
+  await page.view.navigate(served.url);
+
+  const after = await page.waitForText('Voice typing on');
+
+  expect({ picker, track, blocked: after.includes('Voice typing blocked') }).toStrictEqual({
+    picker: false,
+    track: 'ended',
+    blocked: false,
+  });
+});
+
+test('it sends a recording picked again after removal and keeps it after disconnect', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({ blocks: [{ type: 'text', text: 'Saved for later.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const robin = await ctx.writeSilence('robin.wav');
+
+  const picker = 'input[accept^="audio/"]';
+
+  const settings = await openBrowserPage(served.url, served.issueCode);
+
+  await settings.signInWithPasskey();
+  await settings.view.navigate(`${served.url}/recordings`);
+  await settings.waitForText('nixie can’t listen to recordings yet.');
+  await page.view.navigate(served.url);
+  await page.waitForText('No messages yet.');
+  await settings.view.click('input[aria-label="Key"]');
+  await settings.view.type('pear-pear-pear-pear');
+  await settings.clickButton('Save');
+  await settings.waitForText('nixie has the key.');
+  await page.waitForSelector(picker);
+  await page.updateFileField(picker, robin);
+  await page.waitForSelector('[aria-label="Take off robin.wav"]');
+
+  await page.view.evaluate(
+    `document.querySelector('${picker}').addEventListener('cancel', event => {
+      event.target.setAttribute('data-cancelled', '');
+    }, { once: true })`,
+  );
+
+  await page.view.cdp('Page.setInterceptFileChooserDialog', { enabled: true, cancel: true });
+  await page.view.click(`label:has(${picker})`);
+  await page.waitForSelector(`${picker}[data-cancelled]`);
+  await page.view.click('[aria-label="Take off robin.wav"]');
+  await page.waitForSelector('body:not(:has([aria-label="Attached files"]))');
+  await page.updateFileField(picker, robin);
+  await page.waitForSelector('[aria-label="Take off robin.wav"]');
+  await page.send('Keep this sound.');
+  await page.waitForText('Saved for later.');
+  await settings.clickButton('Disconnect');
+  await settings.clickButton('Disconnect it');
+  await settings.waitForText('nixie no longer has the key.');
+  await page.waitForSelector(`body:not(:has(${picker}))`);
+  await page.view.reload();
+  await page.waitForSelector('[aria-label="Download robin.wav"]');
+
+  const laptop = await served.enrol('Laptop');
+
+  const client = served.client(laptop.token);
+
+  const messages = await client.act('conversation.read', {});
+
+  invariant(messages.kind === 'done', `the read ended ${messages.kind}`);
+
+  const sent = messages.value.find(
+    (message) => message.state === 'present' && message.files !== undefined,
+  );
+
+  invariant(sent?.state === 'present' && sent.files !== undefined, 'the message has a file');
+
+  const opened = await client.openFile(sent.files[0] ?? '');
+
+  const bytes = opened.kind === 'opened' ? await opened.file.bytes() : null;
+  const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
+
+  expect({ bytes, read }).toStrictEqual({
+    bytes: await Bun.file(robin).bytes(),
+    read: expect.stringMatching(/<dropped-audio [^>]*name="robin\.wav" duration="0:01"/u),
+  });
+});
+
 test('it leaves out a recording that the browser cannot decode, and attaches one that it can', async () => {
   const ctx = await setupTest();
   const served = await ctx.start(null, undefined, 'test-utils/start-garden-web.tsx');

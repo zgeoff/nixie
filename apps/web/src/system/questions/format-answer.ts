@@ -48,11 +48,15 @@ function formatChoiceResult(result: AnsweredResult, choice: string): string {
       match(result)
         .with(
           { kind: 'sent', outcome: { kind: 'failed' } },
-          (sent) => `Dropped. Sending it failed: ${sent.outcome.reason.replace(/\.$/u, '')}.`,
+          (sent) => `Dropped. Sending it failed: ${formatReason(sent.outcome.reason)}.`,
         )
         .otherwise(() => 'Dropped. nixie will not try to send it again.'),
     )
     .otherwise(() => formatResult(result));
+}
+
+function formatReason(reason: string): string {
+  return reason === '' ? 'no reason given' : reason.replace(/\.$/u, '');
 }
 
 function formatResult(result: AnsweredResult): string {
@@ -79,7 +83,7 @@ function formatResult(result: AnsweredResult): string {
         )
         .with(
           { kind: 'failed' },
-          (failed) => `Approved, but sending it failed: ${failed.reason.replace(/\.$/u, '')}.`,
+          (failed) => `Approved, but sending it failed: ${formatReason(failed.reason)}.`,
         )
         .with(
           { kind: 'unknown' },
@@ -90,12 +94,12 @@ function formatResult(result: AnsweredResult): string {
     )
     .with(
       { kind: 'failed' },
-      (failed) => `Approved, but it failed when it ran: ${failed.reason.replace(/\.$/u, '')}.`,
+      (failed) => `Approved, but it failed when it ran: ${formatReason(failed.reason)}.`,
     )
     .with(
       { kind: 'invalid' },
       (invalid) =>
-        `Approved, but its input was refused when it ran: ${invalid.issues.map((issue) => issue.message).join('; ')}.`,
+        `Approved, but its input was refused when it ran: ${formatReason(invalid.issues.map((issue) => issue.message).join('; '))}.`,
     )
     .with(
       { kind: 'refused' },

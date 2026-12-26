@@ -10,6 +10,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { VersionChange } from './collect-version-changes.ts';
+import type { TextDraft } from './types.ts';
 import { VersionWords } from './version-words.tsx';
 
 export interface PromptHistoryProps {
@@ -19,7 +20,7 @@ export interface PromptHistoryProps {
   readonly isEditing: (part: string | null) => boolean;
 
   // Puts the words of an earlier version into the editor.
-  readonly onUse: (change: VersionChange) => void;
+  readonly onUse: (change: VersionChange, source: NonNullable<TextDraft['source']>) => void;
 }
 
 // Every version of the persona or of one prompt, newest first, with who made it and why.
@@ -60,7 +61,9 @@ export function PromptHistory(props: PromptHistoryProps): ReactNode {
                   readable.findLast((earlier) => earlier.version < version.version)?.version ?? null
                 }
                 isEditing={props.isEditing}
-                onUse={props.onUse}
+                onUse={(change) => {
+                  props.onUse(change, { version: version.version, atMs: version.atMs });
+                }}
                 prompt={props.prompt}
                 version={version.version}
               />

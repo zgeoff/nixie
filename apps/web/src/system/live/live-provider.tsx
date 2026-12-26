@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
+import { createReadDropper } from '../act/create-read-dropper.ts';
 import { readAgain } from '../act/read-again.ts';
 import { useBrowserLock } from '../lock/use-browser-lock.ts';
 import { buildFileMarksKey } from '../modules/build-file-marks-key.ts';
@@ -46,7 +47,7 @@ const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.send-', operations: ['kernel.result'] },
-  { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result'] },
+  { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result', 'kernel.questions'] },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];
 
@@ -75,6 +76,8 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
     }),
   );
 
+  const [dropper] = useState(() => createReadDropper(queryClient));
+
   const [feed] = useState(() => {
     const watches = [...systemWatches, ...modules.flatMap((module) => module.watches ?? [])];
 
@@ -87,6 +90,23 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
       }
 
       return readAgain(queryClient, buildOperationKey(operation));
+    };
+
+    // Drops the old reads of the operation, and of the names that come from it.
+    const dropOld = (operation: OperationName): void => {
+      dropper.dropOldReads(buildOperationKey(operation));
+
+      for (const type of collectWatchedSubjectTypes(modules, operation)) {
+        dropper.dropOldReads(buildSubjectNameKey(type));
+      }
+
+      for (const name of collectWatchedFileMarkers(modules, operation)) {
+        dropper.dropOldReads(buildFileMarksKey(name));
+      }
+
+      for (const name of collectWatchedCardOffers(modules, operation)) {
+        dropper.dropOldReads(buildOfferStandingKey(name));
+      }
     };
 
     return createLiveFeed({
@@ -103,17 +123,25 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         shouldRead: (event) =>
           collectWatchedOperations(watches, event.eventKind).includes(operation),
         dropErased: () => {
+          dropOld(operation);
+
           if (erasableOperations.has(operation)) {
             dropWords(queryClient, buildOperationKey(operation));
           }
         },
         read: async (event) => {
+          // The page may have missed an erase.
+          if (event === null) {
+            dropOld(operation);
+          }
+
           const isCurrent = await readOperation(operation, event);
 
-          // A subject's name reads its module's shared reads, so it reads again only after them.
-          for (const type of collectWatchedSubjectTypes(modules, operation)) {
-            void queryClient.invalidateQueries({ queryKey: buildSubjectNameKey(type) });
-          }
+          // A subject's name reads its module's shared reads, so it reads again only after them. A
+          // first read of it in flight may hold the name from before the change, so it starts over.
+          const names = collectWatchedSubjectTypes(modules, operation).map((type) =>
+            readAgain(queryClient, buildSubjectNameKey(type)),
+          );
 
           // So does a module's mark on a file.
           for (const name of collectWatchedFileMarkers(modules, operation)) {
@@ -126,6 +154,8 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
             void readAgain(queryClient, buildOfferStandingKey(name));
           }
 
+          await Promise.all(names);
+
           return isCurrent;
         },
       })),
@@ -134,6 +164,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
 
   const catchUp = useCatchUp(feed);
 
+  useEffect(() => dropper.start(), [dropper]);
   useEffect(() => feed.retain(), [feed]);
   useEffect(() => batcher.stop, [batcher]);
 
