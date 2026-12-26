@@ -12,9 +12,9 @@ purchases.
 1. Open "Vault". Give the card a label that distinguishes it from your other cards.
 2. Enter the number, expiry and security code in the card form. Keep them out of the conversation.
 3. Press "Add card". The card appears under its label.
-4. To approve every payment, press "Lock" beside the card. The first time you lock anything, add a
-   passkey if prompted. Tap your passkey and save the recovery code somewhere safe. When the card is
-   locked, its button changes to "Unlock".
+4. To approve every payment, press "Lock" beside the card. If nixie needs to set up locks, add a
+   passkey if prompted, then tap it and save the recovery code somewhere safe. If you already set up
+   locks, the card locks without a tap. The button changes to "Unlock".
 
 ## Ask for a purchase
 

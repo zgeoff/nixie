@@ -298,7 +298,7 @@ test('it keeps an unconfirmed purchase marked as never charged after Wallet relo
 
   const origin = new URL(shop.address).origin;
 
-  let submissions = 0;
+  const submissions: string[] = [];
 
   ctx.desktop.reply = async (ask) => {
     if (ask.kind !== 'type-secrets') {
@@ -314,7 +314,7 @@ test('it keeps an unconfirmed purchase marked as never charged after Wallet relo
 
     invariant(opened.kind === 'open-fill' && opened.values !== null, 'the checkout got the card');
 
-    submissions += 1;
+    submissions.push(ask.submit);
 
     return { kind: 'typed-secrets', hasFilled: true, stoppedAt: null, text: 'Card declined' };
   };
@@ -351,6 +351,6 @@ test('it keeps an unconfirmed purchase marked as never charged after Wallet relo
   invariant(stored.kind === 'done', 'Wallet listed the purchase');
 
   expect(stored.value.purchases[0]?.status).toBe('not-charged');
-  expect(submissions).toBe(1);
+  expect(submissions).toStrictEqual(['E7']);
   expect(shop.charges).toHaveLength(0);
 });
