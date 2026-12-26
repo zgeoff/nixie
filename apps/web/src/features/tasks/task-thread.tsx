@@ -9,6 +9,7 @@ import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
+import { isModelText } from '../../system/text/is-model-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -232,7 +233,7 @@ function EntryItem(props: EntryItemProps): ReactNode {
       {text === null ? (
         <span className={pageStyles.muted}>— forgotten</span>
       ) : (
-        <ReplyText text={formatOutsideText(text)} />
+        <EntryText entry={entry} text={text} />
       )}
       {isCut ? <p className={pageStyles.muted}>The rest is too long to show here.</p> : null}
       {(entry.fileIDs ?? []).map((file) =>
@@ -265,4 +266,26 @@ function EntrySpeaker(props: EntrySpeakerProps): ReactNode {
   ) : (
     'The conversation'
   );
+}
+
+interface EntryTextProps {
+  readonly entry: ThreadEntry;
+  readonly text: string;
+}
+
+const words = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
+
+// Words that the model didn't write show as they came, so a code keeps its stars and a link shows its
+// address.
+function EntryText(props: EntryTextProps): ReactNode {
+  const entry = props.entry;
+  const isFromThread = 'sentBy' in entry ? 'thread' in entry.sentBy : entry.who === 'assistant';
+
+  if (isModelText({ text: props.text, isFromThread })) {
+    return <ReplyText text={props.text} />;
+  }
+
+  const text = entry.who === 'user' ? props.text : formatOutsideText(props.text);
+
+  return <span className={words}>{text}</span>;
 }
