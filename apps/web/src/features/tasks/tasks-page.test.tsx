@@ -56,6 +56,28 @@ test('it says how a task stands, what starts it next and whom it waits for', asy
   );
 });
 
+test.each([
+  ['the date of its next start on a task that waits', 'waiting', / · next at \w+ \d+, 2027, /u],
+  ['no next start on a task you paused, which skips it', 'paused', /quiet for a while\.$/u],
+] as const)('it shows %s', async (_name, state, words) => {
+  const ctx = setupTest([
+    buildMockTask({
+      state,
+      startsOn: 'conversation.quiet',
+      startsWhen: 'The conversation has been quiet for a while.',
+      nextAtMs: 1_800_000_060_000,
+    }),
+  ]);
+
+  const rendered = renderWithRouter(<TasksPage onState={() => {}} state={undefined} />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const starts = await rendered.findByText(/^Starts:/u);
+
+  expect(starts.textContent).toMatch(words);
+});
+
 test('it shows only the tasks in the state that is picked, and marks its button', async () => {
   const ctx = setupTest([
     buildMockTask({ taskID: 'task-1', name: 'Water the ferns', state: 'waiting' }),

@@ -54,7 +54,7 @@ export function TaskFacts(props: TaskFactsProps): ReactNode {
       {task.startsWhen === null ? null : (
         <p className={pageStyles.muted}>
           Starts: {task.startsWhen}
-          {task.nextAtMs === null ? null : (
+          {task.nextAtMs === null || isPaused ? null : (
             <>
               {' '}
               · next at <ShownTime atMs={task.nextAtMs} />

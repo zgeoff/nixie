@@ -676,8 +676,8 @@ await parts.work.begin(tx.wired, threadID, {
   for "Coding sessions". The app's web entry adds a module that holds only the watch on those rows'
   events, so they change on the open page. You can filter by state, and clear the filter.
 - Each task shows its state, its last activity, two lines of its brief, the trigger in words, its
-  next time, how late this start came, whom it waits for, who waits for it, which task started it,
-  and how many of its actions are open. Its buttons are there too.
+  next time unless you paused it, how late this start came, whom it waits for, who waits for it,
+  which task started it, and how many of its actions are open. Its buttons are there too.
 - **`/tasks/ended`** lists past task runs: the task, how it ended, its turns and dollars, when, and
   the time that started it. Above them are the times that came late or were skipped, for every task,
   with why.
