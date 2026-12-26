@@ -1739,7 +1739,14 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
   const permission = { origin: served.url, permission: { name: 'microphone' } };
 
   await page.signIn();
+  await page.view.navigate(`${served.url}/recordings`);
+  await page.waitForText('nixie can’t listen to recordings yet.');
+  await page.view.click('nav a[href="/"]');
   await page.waitForText('Turn on voice typing');
+
+  const picker: unknown = await page.view.evaluate(
+    `document.querySelector('input[accept^="audio/"]') !== null`,
+  );
 
   await page.view.evaluate(`(() => {
     const stream = new AudioContext().createMediaStreamDestination().stream;
@@ -1762,7 +1769,8 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
 
   const after = await page.waitForText('Voice typing on');
 
-  expect({ track, blocked: after.includes('Voice typing blocked') }).toStrictEqual({
+  expect({ picker, track, blocked: after.includes('Voice typing blocked') }).toStrictEqual({
+    picker: false,
     track: 'ended',
     blocked: false,
   });
@@ -1786,13 +1794,8 @@ test('it sends a recording picked again after removal and keeps it after disconn
   await settings.signInWithPasskey();
   await settings.view.navigate(`${served.url}/recordings`);
   await settings.waitForText('nixie can’t listen to recordings yet.');
-  await page.view.navigate(`${served.url}/recordings`);
-  await page.waitForText('nixie can’t listen to recordings yet.');
-  await page.view.click('a[href="/"]');
+  await page.view.navigate(served.url);
   await page.waitForText('No messages yet.');
-
-  const before: unknown = await page.view.evaluate(`document.querySelector('${picker}') === null`);
-
   await settings.view.click('input[aria-label="Key"]');
   await settings.view.type('pear-pear-pear-pear');
   await settings.clickButton('Save');
@@ -1842,8 +1845,7 @@ test('it sends a recording picked again after removal and keeps it after disconn
   const bytes = opened.kind === 'opened' ? await opened.file.bytes() : null;
   const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
 
-  expect({ before, bytes, read }).toStrictEqual({
-    before: true,
+  expect({ bytes, read }).toStrictEqual({
     bytes: await Bun.file(robin).bytes(),
     read: expect.stringMatching(/<dropped-audio [^>]*name="robin\.wav" duration="0:01"/u),
   });
