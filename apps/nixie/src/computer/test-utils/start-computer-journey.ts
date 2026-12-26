@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeDesktop } from '@heynixie/computer/test-utils';
@@ -5,6 +6,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
 import type { Log } from '@heynixie/logger';
+import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -57,15 +59,12 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
 
     const listening = served.listening;
 
-    stack.defer(async () => {
-      listening.endRequests();
-
-      await listening.stop();
-    });
+    stack.defer(listening.stop);
 
     const url = `http://localhost:${String(listening.port)}`;
 
     const started = await startTestNixie({
+      guestProxies: createFakeProxies().guestProxies,
       config: { ...plan.store, homeZone: 'UTC' },
       deps: {
         ...io,
@@ -80,8 +79,18 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
     const nixie = started.nixie;
 
     stack.defer(async () => {
+      // The last action can still have a stay-awake connection opening in the microtask queue.
+      await setImmediate();
+
+      // Ending the streams queues the sandbox release. Its inline store reads finish in microtasks.
+      desktop.end();
+
+      await setImmediate();
+
       await nixie.stop({ graceMs: 0 });
     });
+
+    stack.defer(listening.endRequests);
 
     const commands = openHostCommands(nixie, () =>
       Promise.reject(new Error('the journey takes no backup')),

@@ -55,6 +55,9 @@ export interface TestNixiePlan {
   // The way out in place of the real network.
   readonly network?: Network;
 
+  // A fake guest needs no ports held until the test process exits.
+  readonly guestProxies?: NixieParts['guestProxies'];
+
   // Hears the nixie that starts, for a test that reads its installed features.
   readonly onBuilt?: (nixie: Nixie) => void;
 }
@@ -68,7 +71,10 @@ export function startTestNixie(plan: TestNixiePlan): Promise<OpenedHost> {
   return startInlineNixie(plan.config, plan.deps, {
     openNetwork: network === undefined ? openPublicNetwork : () => network,
     buildNixie: (actors, parts) => {
-      const nixie = buildTestNixie(actors, parts, plan.add, plan.surfaces);
+      const wired =
+        plan.guestProxies === undefined ? parts : { ...parts, guestProxies: plan.guestProxies };
+
+      const nixie = buildTestNixie(actors, wired, plan.add, plan.surfaces);
 
       plan.onBuilt?.(nixie);
 
