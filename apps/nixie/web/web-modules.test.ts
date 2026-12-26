@@ -36,6 +36,12 @@ test.each(['time.', 'timers.fired', 'conversation.quiet-', 'screens.removed'])(
   },
 );
 
+test('it reads the wallet again when a card of the vault changes', () => {
+  const watches = webModules.flatMap((module) => module.watches ?? []);
+
+  expect(watches).toContainEqual({ eventKindPrefix: 'vault.', operations: ['wallet.read'] });
+});
+
 test('it reads the tasks again as a coding session changes, because its row stands beside them', () => {
   const watches = webModules.flatMap((module) => module.watches ?? []);
 
@@ -62,8 +68,10 @@ test('it reads again each list and record that a forget can take words from, onc
     'mail.read-mailbox',
     'mcp.list-servers',
     'models.read',
+    'models.read-copies',
     'models.read-sign-in',
     'notifications.read',
+    'recordings.read',
     'spending.list-charges',
     'spending.read',
     'tasks.read-wake-limit',

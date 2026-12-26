@@ -81,17 +81,6 @@ async function readEntry(source: V1Source, row: V1EntryRow): Promise<EntryRead> 
     };
   }
 
-  // v1 seals a whole card as one value, and nixie keeps its number, its expiry and its code apart.
-  if (row.isLocked && row.kind === 'card') {
-    return {
-      kind: 'refused',
-      refusal: {
-        code: 'vault-card-locked',
-        detail: `The card “${label}” is locked, and a locked card can't come over. Unlock it in v1 first, import again, then lock it in nixie.`,
-      },
-    };
-  }
-
   const value = await (row.isLocked ? readLocked(source, row) : readOpen(source, row));
 
   return value === null
@@ -113,17 +102,17 @@ async function readKept(source: V1Source, keyID: string, column: string): Promis
 }
 
 async function readLocked(source: V1Source, row: V1EntryRow): Promise<V1Value | null> {
+  const locked = { kind: 'locked', holds: row.kind, boundTo: row.entryID } as const;
+
   // Only a passkey of v1's opens an entry that v1 locked for each passkey apart.
   if (row.entryKeyID === null) {
-    return { kind: 'locked', key: null, value: '', boundTo: row.entryID };
+    return { ...locked, key: null, value: '' };
   }
 
   const value = await readKept(source, row.secretKeyID, 'locked_secret');
   const key = await readKept(source, row.entryKeyID, 'entry_key');
 
-  return value === null || key === null
-    ? null
-    : { kind: 'locked', key, value, boundTo: row.entryID };
+  return value === null || key === null ? null : { ...locked, key, value };
 }
 
 const cardSchema = z

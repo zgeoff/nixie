@@ -2,6 +2,7 @@
 // An effect a v1 prepare step could add is listed too: an allow keeps the tool only when it lists
 // every one, and a hold takes it on any one, so the import never lets more through than v1 did.
 export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['audio.listen', ['fetch']],
   ['call.hang_up', ['write']],
   ['call.ring', ['write']],
   ['code.run', ['code_run']],
@@ -47,6 +48,12 @@ export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['memory.retire', ['memory_write']],
   ['memory.retopic', ['memory_write']],
   ['memory.unpin', ['memory_write']],
+  ['moment.edit', ['memory_write']],
+  ['moment.find', ['read']],
+  ['moment.keep', ['memory_write']],
+  ['moment.link', ['memory_write']],
+  ['moment.read', ['read']],
+  ['moment.retire', ['memory_write']],
   ['notebook.check', ['read']],
   ['notebook.edit', ['write']],
   ['notebook.edit_checklist', ['write']],

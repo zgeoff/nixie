@@ -27,6 +27,14 @@ const input = z.strictObject({
 type Input = z.infer<typeof input>;
 
 const count = z.int().nonnegative();
+const outputSchema = z.object({ mounted: count, listening: count });
+
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.noInstance,
+  refusals.retired,
+  refusals.nameTaken,
+  refusals.inputsDoNotFit,
+]);
 
 export function buildSetInputs(kit: ScreensKit, parts: ScreensParts) {
   const readStep = async (tx: ScreensRead, given: Input) => {
@@ -63,13 +71,8 @@ export function buildSetInputs(kit: ScreensKit, parts: ScreensParts) {
       "Changes the inputs or the name of one instance, on every screen that shows it, at once. It returns how many open pages have it as mounted, and how many of them handle a change of inputs as listening. A page that doesn't handle one goes on showing the old inputs until it loads again. To change what the page itself does, use screens_edit_widget. To send it something that is not kept, use screens_send_to_page. Neither count confirms that a page took the change in.",
     input,
     content: ['name', 'merge', 'replace'],
-    output: z.object({ mounted: count, listening: count }),
-    refusal: z.discriminatedUnion('kind', [
-      refusals.noInstance,
-      refusals.retired,
-      refusals.nameTaken,
-      refusals.inputsDoNotFit,
-    ]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       const issue = findInputIssue(given);

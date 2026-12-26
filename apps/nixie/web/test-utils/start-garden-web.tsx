@@ -1,11 +1,16 @@
 import { startWeb } from '@heynixie/web';
 import type { WebModule } from '@heynixie/web';
+import { conversationModule } from '@heynixie/web/modules';
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
 
 // The web entry of a made-up second distribution. No nixie installs an orchard, so its page never
 // shows.
 const gardenModules: readonly WebModule<string>[] = [
+  conversationModule,
+
+  // stands in for a feature that listens to a recording
+  { name: 'birdsong', useCanListen: () => true },
   {
     name: 'garden',
     nav: [{ label: 'Garden', to: '/garden' }],

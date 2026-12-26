@@ -47,41 +47,42 @@ export async function readHistory(
     .limit(PAGE_EVENTS + 1)
     .execute();
 
-  const saidTexts = await readHappenedText(
-    tx,
-    happened.filter((row) => row.kind !== 'lost').map((row) => row.event_id),
-  );
-
-  const writtenTexts = await readMessageText(
-    tx,
-    messages.map((row) => row.words_event_id),
-  );
-
   const found = [
     ...happened.map((row) => ({
       seq: row.seq,
-      entry: {
-        eventID: row.event_id,
-        what: row.kind,
-        atMs: row.at_ms,
-        text: saidTexts.get(row.event_id) ?? null,
-      },
+      eventID: row.event_id,
+      what: row.kind,
+      atMs: row.at_ms,
+      isMessage: false,
     })),
     ...messages.map((row) => ({
       seq: row.seq,
-      entry: {
-        eventID: row.words_event_id,
-        what: `message-${row.state}` as const,
-        atMs: row.at_ms,
-        text: writtenTexts.get(row.words_event_id) ?? null,
-      },
+      eventID: row.words_event_id,
+      what: `message-${row.state}` as const,
+      atMs: row.at_ms,
+      isMessage: true,
     })),
   ].toSorted((left, right) => right.seq - left.seq);
 
   const page = found.slice(0, PAGE_EVENTS);
 
+  const saidTexts = await readHappenedText(
+    tx,
+    page.filter((row) => !row.isMessage && row.what !== 'lost').map((row) => row.eventID),
+  );
+
+  const writtenTexts = await readMessageText(
+    tx,
+    page.filter((row) => row.isMessage).map((row) => row.eventID),
+  );
+
   return {
-    entries: page.map((row) => row.entry),
+    entries: page.map((row) => ({
+      eventID: row.eventID,
+      what: row.what,
+      atMs: row.atMs,
+      text: (row.isMessage ? writtenTexts : saidTexts).get(row.eventID) ?? null,
+    })),
     next: found.length > PAGE_EVENTS ? (page.at(-1)?.seq ?? null) : null,
   };
 }

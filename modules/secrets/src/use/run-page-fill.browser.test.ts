@@ -4,10 +4,11 @@ import { manualClock } from '@heynixie/kernel/test-utils';
 import { toTagged } from '@zgeoff/std';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
 import { buildTypedField } from '../test-utils/build-typed-field.ts';
+import type { StandInField } from '../test-utils/build-typed-field.ts';
 import { openChromeTab } from '../test-utils/open-chrome-tab.ts';
 import { createSecretDoor } from './create-secret-door.ts';
 
-// A checkout in a real Chrome tab, which a card may fill where the approved action says.
+// A checkout in a real Chrome tab, which a value may fill where the approved action says.
 async function setupTest() {
   const door = createSecretDoor({
     clock: manualClock(0),
@@ -22,13 +23,13 @@ async function setupTest() {
     'https://shop.test/deep': `<iframe src="https://hold.test/"></iframe>${pay}`,
     'https://shop.test/plain': `<iframe src="http://localhost/"></iframe>${pay}`,
     'https://hold.test/': '<iframe src="https://pay.test/"></iframe>',
-    'https://pay.test/': '<input data-control="E4">',
+    'https://pay.test/': '<input data-control="E4"><input data-control="E5">',
     'http://localhost/': '<input data-control="E4">',
   });
 
   return {
     tab,
-    payWithCard: (frames: readonly string[]) =>
+    fillFrame: (frames: readonly string[], fields: readonly StandInField[]) =>
       door.fillPage(
         {
           attempt: {
@@ -41,7 +42,7 @@ async function setupTest() {
           },
           tab: 't1',
           values: [],
-          fields: [buildTypedField({ control: 'E4', value: '4000001234567899', origins: null })],
+          fields: fields.map((field) => buildTypedField(field)),
           expect: [],
           submit: 'E9',
         },
@@ -50,18 +51,36 @@ async function setupTest() {
   };
 }
 
-test('it types a card into a payment frame that the action names', async () => {
+test('it types each part of a value into its own field of a payment frame that the action names', async () => {
   const ctx = await setupTest();
 
   await ctx.tab.goTo('https://shop.test/');
 
-  const report = await ctx.payWithCard(['https://pay.test']);
+  const pass = {
+    ref: 'pass',
+    value: '{"serial":"4000001234567899","pin":"4821"}',
+    origins: null,
+    parts: { serial: { hide: 'as-text' }, pin: { hide: 'as-lone-digits' } },
+  } as const;
+
+  const report = await ctx.fillFrame(
+    ['https://pay.test'],
+    [
+      { ...pass, control: 'E4', part: 'serial' },
+      { ...pass, control: 'E5', part: 'pin' },
+    ],
+  );
+
   const values = await ctx.tab.readValues();
 
-  expect({ kind: report.kind, page: report.page, card: values['E4'] }).toStrictEqual({
+  expect({
+    kind: report.kind,
+    page: report.page,
+    typed: [values['E4'], values['E5']],
+  }).toStrictEqual({
     kind: 'filled',
     page: { text: expect.stringContaining('Sent') },
-    card: '4000001234567899',
+    typed: ['4000001234567899', '4821'],
   });
 });
 
@@ -69,21 +88,24 @@ test.each([
   ['that the action does not name', 'https://shop.test/', ['https://bank.test']],
   ['that sits deeper than the top page', 'https://shop.test/deep', ['https://pay.test']],
   ['over http', 'https://shop.test/plain', ['http://localhost']],
-])('it types no card into a frame %s', async (_name, url, frames) => {
+])('it types nothing into a frame %s', async (_name, url, frames) => {
   const ctx = await setupTest();
 
   await ctx.tab.goTo(url);
 
-  const report = await ctx.payWithCard(frames);
+  const report = await ctx.fillFrame(frames, [
+    { control: 'E4', value: '4000001234567899', origins: null },
+  ]);
+
   const values = await ctx.tab.readValues();
 
-  expect({ report, card: values['E4'] }).toStrictEqual({
+  expect({ report, typed: values['E4'] }).toStrictEqual({
     report: {
       kind: 'stopped',
       hasFilled: false,
       at: { kind: 'site', control: 'E4' },
       page: null,
     },
-    card: '',
+    typed: '',
   });
 });

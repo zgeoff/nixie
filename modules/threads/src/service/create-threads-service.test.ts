@@ -6,7 +6,7 @@ import { buildLetters } from '../test-utils/build-letters.ts';
 import type { LettersOffers } from '../test-utils/build-letters.ts';
 import { threads } from '../threads.ts';
 import type { TriggersOf } from '../types.ts';
-import type { ThreadsService } from './types.ts';
+import type { ThreadsOptions, ThreadsService } from './types.ts';
 
 function setupTest() {
   const letters = buildLetters({ readLetters: () => [] });
@@ -50,6 +50,7 @@ function setupTest() {
     isKindNamed: () => true,
     wakeLimit: { times: 4, tells: 'home' },
     isRecordSearchable: true,
+    scrubText: (text) => text,
   });
 
   return {
@@ -66,6 +67,19 @@ test('it starts with a row for each trigger that a feature offers, in a table ty
   const started = ctx.start([ctx.letters]);
 
   await expect(started).resolves.toMatchObject({ host: expect.any(Object) });
+});
+
+test('it refuses a searchable record with no way to scrub what a read shows', () => {
+  const options: ThreadsOptions = {
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => true,
+    wakeLimit: { times: 4, tells: 'home' },
+    isRecordSearchable: true,
+  };
+
+  expect(() => threads.create(options)).toThrowWithMessage(Error, /scrubText/u);
 });
 
 test('it offers no threads.read and uses no search unless the record is searchable', () => {

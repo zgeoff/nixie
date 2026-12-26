@@ -52,7 +52,9 @@ function OtherWorkRow(props: OtherWorkRowProps): ReactNode {
       <span className={pageStyles.muted}>
         {state === null ? null : `${state} · `}
         {formatWorkStanding(row)}
-        {row.lastEventAtMs === null ? null : (
+        {row.lastEventAtMs === null ? (
+          ' · no event yet'
+        ) : (
           <>
             {' '}
             · last event <ShownTime atMs={row.lastEventAtMs} />

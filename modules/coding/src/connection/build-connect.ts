@@ -12,7 +12,7 @@ import { toContacts } from './to-contacts.ts';
 const MIN_KEY_CHARS = 8;
 
 // A daemon and its target. The target may hold a slash of its own, and no blank stands beside the first.
-const TARGET_FORM = /^[^/]*[^/\s]\/\S/u;
+const TARGET_FORM = /^[a-z][a-z0-9-]{0,30}\/\S/u;
 
 const connectFields = z.strictObject({
   url: z.string().describe('The address of the coding service, such as https://coding.example.'),

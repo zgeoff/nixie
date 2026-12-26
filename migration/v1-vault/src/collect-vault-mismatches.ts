@@ -76,7 +76,7 @@ function toKeptVault(given: VaultImport): KeptVault {
         ...given.forgotten.map((entry) => ({ entry, kind: entry.kind, live: null })),
         ...given.entries.map((entry) => ({
           entry,
-          kind: entry.value.kind === 'card' ? 'card' : 'password',
+          kind: entry.value.kind === 'locked' ? entry.value.holds : entry.value.kind,
           live: {
             label: entry.label,
             username: entry.username,
@@ -117,9 +117,12 @@ function toKeptValues(entry: ImportedEntry): readonly KeptValue[] {
     .with({ kind: 'locked' }, (value) => [
       { value: toPlainBase64url(value.value) ?? '', key: toPlainBase64url(value.key ?? '') },
     ])
-    .with({ kind: 'card' }, (value) =>
-      [value.number, value.expiry, value.code].map((part) => ({ value: part, key: null })),
-    )
+    .with({ kind: 'card' }, (card) => [
+      {
+        value: JSON.stringify({ number: card.number, expiry: card.expiry, code: card.code }),
+        key: null,
+      },
+    ])
     .exhaustive();
 }
 

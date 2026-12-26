@@ -9,12 +9,15 @@ export function mergeMessages(
   forgottenIDs: readonly string[],
 ): readonly Message[] {
   const byID = new Map<string, Message>();
+  const forgotten = new Set(forgottenIDs);
 
   for (const message of [...pages, ...live]) {
     byID.set(message.messageID, message);
-  }
 
-  const forgotten = new Set(forgottenIDs);
+    if (message.state === 'forgotten') {
+      forgotten.add(message.messageID);
+    }
+  }
 
   return [...byID.values()].map((message) =>
     forgotten.has(message.messageID) && message.state !== 'forgotten'

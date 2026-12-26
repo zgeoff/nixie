@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { formatWorkStanding } from './format-work-standing.ts';
 
 test.each([
-  { how: 'started', standing: 'open', text: 'runs outside nixie, which started it' },
+  { how: 'started', standing: 'open', text: 'outside nixie · requested by nixie' },
   {
     how: 'started',
     standing: 'let-go',

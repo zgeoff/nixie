@@ -40,14 +40,17 @@ type PreparedBlock =
   | { readonly markdown: string }
   | { readonly picture: StagedPicture; readonly fit: 'whole' | 'fill' };
 
+const outputSchema = z.null();
+const refusalSchema = z.discriminatedUnion('kind', [refusals.noScreen, refusals.noPicture]);
+
 export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Sets what a screen shows while no show covers it and no region of its layout has a widget or a background. Use it for something that should stay up, such as a picture. To show something for a while, use screens_show. It works on a screen that is offline or off too.',
     input,
     content: ['blocks'],
-    output: z.null(),
-    refusal: z.discriminatedUnion('kind', [refusals.noScreen, refusals.noPicture]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       const chars = given.blocks

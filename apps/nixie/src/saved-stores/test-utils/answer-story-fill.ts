@@ -1,18 +1,18 @@
 import type { FakeDesktop } from '@heynixie/computer/test-utils';
-import { STORY_MARK, STORY_SIGN_UP } from './constants.ts';
+import { STORY_CHECKOUT, STORY_MARK } from './constants.ts';
 
 type Ask = Parameters<FakeDesktop['reply']>[0];
 
 type Reply = Awaited<ReturnType<FakeDesktop['reply']>>;
 
-// A sign-up page that takes the password and then stays where it is, and that gives a copy of
-// itself. The desktop answers everything else.
+// A page that takes what is typed and then stays where it is, and that gives a copy of itself. Only the
+// checkout moves on to a page that thanks the buyer. The desktop answers everything else.
 export async function answerStoryFill(
-  desktop: Pick<FakeDesktop, 'question'>,
+  desktop: Pick<FakeDesktop, 'question' | 'readPage'>,
   ask: Ask,
 ): Promise<Reply> {
   if (ask.kind === 'type-secrets') {
-    const origin = new URL(STORY_SIGN_UP).origin;
+    const origin = new URL(desktop.readPage(ask.tab).address).origin;
 
     await desktop.question({
       kind: 'open-fill',
@@ -25,13 +25,16 @@ export async function answerStoryFill(
   }
 
   if (ask.kind === 'read-landing') {
+    const address = desktop.readPage(ask.tab).address;
+    const isPaid = address === STORY_CHECKOUT;
+
     return {
       kind: 'landing',
-      origin: new URL(STORY_SIGN_UP).origin,
-      address: STORY_SIGN_UP,
-      hasMoved: false,
-      hasPasswordField: true,
-      hasCardField: false,
+      origin: new URL(address).origin,
+      address,
+      hasMoved: isPaid,
+      hasPasswordField: !isPaid,
+      hasCardField: !isPaid,
       bankCheck: 'none',
     };
   }

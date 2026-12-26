@@ -59,7 +59,7 @@ export function CardIntro(props: CardIntroProps): ReactNode {
             <strong className={mark}>Always asks</strong>{' '}
           </>
         ) : null}
-        {formatSentenceStart(formatQuestionReason(question.reason))}. {names.asker} at{' '}
+        {formatSentenceStart(formatQuestionReason(question.reason))} {names.asker} at{' '}
         <time dateTime={new Date(question.raisedAtMs).toISOString()}>
           {formatTime(question.raisedAtMs)}
         </time>

@@ -15,7 +15,7 @@ export interface SessionWork {
   // started.
   readonly standing: 'open' | 'let-go' | 'ended' | 'unsure';
 
-  // Null for a joined session, whose state nixie tells only to whoever reads it.
+  // Null for a joined session or one that nixie let go.
   readonly state: string | null;
   readonly waitsForYou: boolean;
   readonly lastEventAtMs: number | null;
@@ -46,13 +46,14 @@ export async function readWork(tx: ReadTx<CodingScope>): Promise<readonly Sessio
 
   return rows.map((row) => {
     const isJoined = row.how === 'joined';
+    const standing = pickStanding(row);
 
     return {
       subject: { type: SESSION_SUBJECT_TYPE, id: row.session_id },
       name: words.get(row.session_id)?.name ?? '',
       how: isJoined ? 'joined' : 'started',
-      standing: pickStanding(row),
-      state: isJoined ? null : formatState(row.state),
+      standing,
+      state: isJoined || standing === 'let-go' ? null : formatState(row.state),
       waitsForYou: !isJoined && row.state === 'waiting' && row.is_followed === 1,
       lastEventAtMs: row.last_event_at_ms,
       href: `/coding/${row.session_id}`,

@@ -107,7 +107,7 @@ function SessionView(props: SessionViewProps): ReactNode {
       {session.brief === null || session.brief === '' ? null : (
         <p className={words}>{session.brief}</p>
       )}
-      {session.question === null ? null : (
+      {!session.isFollowed || session.question === null ? null : (
         <section aria-label="What it waits for">
           <h2 className={pageStyles.subheading}>What it waits for</h2>
           <p className={words}>{formatOutsideText(session.question)}</p>
@@ -152,7 +152,7 @@ function SessionFacts(props: SessionFactsProps): ReactNode {
           {session.repo.url} at {session.repo.ref}
         </p>
       )}
-      {session.isPaused ? <p>Paused. The session keeps running.</p> : null}
+      {session.isPaused && session.isFollowed ? <p>Paused. The session keeps running.</p> : null}
       {session.isStopWanted && session.state !== 'ended' ? (
         <p>Stopping. nixie tries until the coding service answers.</p>
       ) : null}

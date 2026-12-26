@@ -64,6 +64,36 @@ test.each<[string, object, readonly string[]]>([
   expect(entries).toStrictEqual([...expected]);
 });
 
+test.each([
+  ['the start', 'marrow'],
+  ['the middle', 'BEAN-51'],
+  ['the end', 'trellis'],
+  ['the whole', 'marrow-bean-51-trellis'],
+])('it finds no place by %s of a secret', async (_part, query) => {
+  const ctx = await startPlacesHost();
+
+  await ctx.mark('shop.example', 'Shed marrow-bean-51-trellis');
+  await ctx.mark('marrow-bean-51-trellis.example');
+
+  ctx.writeSecret('marrow-bean-51-trellis');
+
+  const bySecret = await ctx.readEntries({ query });
+  const byName = await ctx.readEntries({ query: 'shed' });
+
+  expect([bySecret, byName]).toStrictEqual([[], ['known shop.example']]);
+});
+
+test('it finds none of your own places by a part of a secret', async () => {
+  const ctx = await startPlacesHost();
+
+  ctx.writeSecret('robin@home');
+
+  const bySecret = await ctx.readList({ query: 'robin' });
+  const byRest = await ctx.readList({ query: 'example' });
+
+  expect([bySecret.total, byRest.total]).toStrictEqual([0, 1]);
+});
+
 test('it finds the one of your own places that covers a place', async () => {
   const ctx = await startPlacesHost();
   const listed = await ctx.readList({ covers: 'ROBIN@home.example' });

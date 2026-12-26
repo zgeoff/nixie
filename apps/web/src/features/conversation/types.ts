@@ -19,18 +19,13 @@ export interface TurnPreview {
   readonly calls: readonly TurnCall[];
 }
 
-// unseen: the page saw the use start but never got its end, since a preview sent while the
-// stream was away, such as across a restart, is never replayed.
-export interface EndedCall {
-  readonly name: string;
-  readonly outcome: ToolUseEnded['outcome'] | 'unseen';
-}
-
 // A turn that ended while this page watched, placed after the newest message at its end.
 export interface EndedTurn {
   readonly turnID: string;
   readonly outcome: TurnEnded['outcome'];
-  readonly calls: readonly EndedCall[];
+
+  // the words the model had written of a reply that never came whole, or blank
+  readonly text: string;
   readonly afterMessageID: string | null;
 }
 

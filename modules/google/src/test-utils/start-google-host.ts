@@ -82,7 +82,7 @@ const storedNews = z.object({ value: z.unknown() });
 export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   const google = startStandInGoogle();
 
-  onTestFinished(() => google.stop());
+  onTestFinished(google.stop);
 
   const gmail: GmailState = { readsHTML: true, isInConversation: true };
   const runtime = createFakeRuntime();

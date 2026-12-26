@@ -2,9 +2,10 @@ import { expect, test } from 'bun:test';
 import { formatQuestionReason } from './format-question-reason.ts';
 
 test.each([
-  ['watering waits for the owner', 'watering waits for the owner'],
-  ['It opens with a passkey.', 'It opens with a passkey'],
-  ['', 'A rule asks you first'],
+  ['watering waits for the owner', 'watering waits for the owner.'],
+  ['It opens with a passkey.', 'It opens with a passkey.'],
+  ['Run it as it is now?', 'Run it as it is now?'],
+  ['', 'A rule asks you first.'],
 ])('it gives the reason of a rule that said %p', (text, expected) => {
   expect(
     formatQuestionReason({ kind: 'ruling', reason: { text, credits: [] }, sendID: null }),
@@ -24,7 +25,7 @@ test.each([
       probes: [],
     }),
   ).toBe(
-    `Whether this went through is unknown ${expected}: nixie checked, and could not tell. Check before you send it again`,
+    `Whether this went through is unknown ${expected}: nixie checked, and could not tell. Check before you send it again.`,
   );
 });
 

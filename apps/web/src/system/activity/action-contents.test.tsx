@@ -60,6 +60,34 @@ test.each(['input', 'input-and-result'] as const)(
   },
 );
 
+test('it shows what an action was given once you load a failed read again', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('kernel.result', { kind: 'stopped', hasBegun: false });
+
+  const rendered = render(<ActionContents actionID="action-1" shows="input-and-result" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  const alert = await rendered.findByRole('alert');
+
+  const text = alert.textContent;
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'action-1', value: { stdout: 'nine' } },
+    input: { kind: 'present', value: { program: 'a = 9' } },
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Load it again' }));
+
+  const input = await rendered.findByRole('region', { name: 'Input' });
+
+  expect({ text, input: input.textContent }).toStrictEqual({
+    text: expect.stringMatching(/^This did not load\. nixie is stopping/u),
+    input: expect.stringContaining('a = 9'),
+  });
+});
+
 test('it forgets an action, and drops its words with no live updates', async () => {
   const ctx = setupTest();
 
@@ -176,6 +204,22 @@ test('it leaves what stays to the module that gives its own forget', async () =>
   expect(rendered.getByRole('group', { name: 'Forget this action' })).toHaveTextContent(
     'never will. Other text that repeats it stays',
   );
+});
+
+test('it offers no forget of a tool call when a feature could not say what goes', async () => {
+  const ctx = setupTest();
+
+  const rendered = await ctx.openForget([
+    { name: 'shed', describeForget: () => Promise.reject(new Error('the shed is locked')) },
+  ]);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'The forget could not read what it removes. Reload the page to try again.',
+  );
+
+  expect(rendered.queryByRole('button', { name: 'Forget for good' })).toBeNull();
 });
 
 test('it says that the files of a program may stay when nixie cannot check them or read the action again', async () => {

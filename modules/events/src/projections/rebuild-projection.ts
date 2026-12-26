@@ -1,7 +1,9 @@
 import type { WriteTransaction } from '@heynixie/storage';
 import { isStoreFailure } from '@heynixie/storage';
+import { match } from 'ts-pattern';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { stopTransactionMemory } from '../log/find-transaction-memory.ts';
+import type { SealedRecord } from '../log/read-envelope.ts';
 import { readEnvelope, readSealedRecords } from '../log/read-envelope.ts';
 import type { BoundProjection, EventEnvelope, KeyRing } from '../types.ts';
 import { forgetInProjection } from './forget-in-projections.ts';
@@ -9,6 +11,7 @@ import { openReplayPayload } from './open-replay-payload.ts';
 import { readReplayPage } from './read-replay-page.ts';
 import { readRowPage } from './read-row-page.ts';
 import { ReplayError } from './replay-error.ts';
+import type { ReplayLog } from './types.ts';
 
 export interface Rebuilt {
   readonly throughSeq: number;
@@ -24,14 +27,17 @@ export async function rebuildProjection(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
-  mode: 'whole' | 'skipping',
+  mode: ReplayLog | 'skipping',
 ): Promise<Rebuilt> {
   stopTransactionMemory(tx);
 
-  const rebuilt =
-    mode === 'whole'
-      ? { throughSeq: await replayWhole(tx, keyRing, projection), skipped: null }
-      : await replaySkipping(tx, keyRing, projection);
+  const rebuilt = await match(mode)
+    .with({ kind: 'whole' }, async (log) => ({
+      throughSeq: await replayWhole(tx, keyRing, projection, log),
+      skipped: null,
+    }))
+    .with('skipping', () => replaySkipping(tx, keyRing, projection))
+    .exhaustive();
 
   await EVENTS_OWNER.toTables(tx)
     .insertInto('events_projections')
@@ -58,16 +64,42 @@ async function replayWhole(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
+  log: ReplayLog,
 ): Promise<number> {
   await projection.reset(tx);
+
+  if (projection.kinds.length === 0) {
+    return 0;
+  }
+
+  // Probe after reset inside the projection's savepoint, so a read failure still names the projection.
+  log.isEmpty ??=
+    (await EVENTS_OWNER.toTables(tx)
+      .selectFrom('events_log')
+      .select('seq')
+      .limit(1)
+      .executeTakeFirst()) === undefined;
+
+  if (log.isEmpty) {
+    return 0;
+  }
 
   let throughSeq = 0;
 
   let page = await readReplayPage(tx, projection.kinds, throughSeq);
 
   while (page.length > 0) {
+    const records = await readSealedRecords(
+      tx,
+      page.map((envelope) => envelope.eventID),
+    );
+
     for (const envelope of page) {
-      await replayEvent(tx, keyRing, projection, { envelope, forget: forgetInProjection });
+      await replayEvent(tx, keyRing, projection, {
+        envelope,
+        record: records.get(envelope.eventID),
+        forget: forgetInProjection,
+      });
 
       throughSeq = envelope.seq;
     }
@@ -80,6 +112,7 @@ async function replayWhole(
 
 interface ReplayedEvent {
   readonly envelope: EventEnvelope;
+  readonly record: SealedRecord | undefined;
   readonly forget: typeof forgetInProjection;
 }
 
@@ -90,11 +123,7 @@ async function replayEvent(
   replayed: ReplayedEvent,
 ): Promise<void> {
   const envelope = replayed.envelope;
-  const eventID = envelope.eventID;
-
-  const records = await readSealedRecords(tx, [eventID]);
-
-  const payload = openReplayPayload(keyRing, eventID, records.get(eventID));
+  const payload = openReplayPayload(keyRing, envelope.eventID, replayed.record);
 
   try {
     await (payload.kind === 'present'
@@ -142,9 +171,12 @@ async function replaySkipping(
         const envelope = await readEnvelope(inner, row.event_id);
 
         if (envelope !== null) {
+          const records = await readSealedRecords(inner, [row.event_id]);
+
           // Each fault counts here, also one over lost clear fields, so the mark says what is missing.
           await replayEvent(inner, keyRing, projection, {
             envelope,
+            record: records.get(row.event_id),
             forget: (forgetTx) => projection.forget(forgetTx, envelope),
           });
         }

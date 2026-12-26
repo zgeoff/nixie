@@ -14,10 +14,12 @@ import { calendarID } from './calendar-id.ts';
 import { changedOutput } from './changed-output.ts';
 import {
   CREATE_EFFECT,
+  END_WORDS,
   GUESTS_CHANGED,
   INVITE_EFFECT,
   MOST_MARKS_CHARS,
   PRIMARY,
+  START_WORDS,
 } from './constants.ts';
 import { EVENT_FIELD_INPUTS } from './event-field-inputs.ts';
 import { findTimeFault } from './find-time-fault.ts';
@@ -42,8 +44,8 @@ const createInput = z.strictObject({
       "The calendar to put it in, as the calendarID that calendar_list_calendars returns. Leave it out for the account's own calendar.",
     ),
   title: EVENT_FIELD_INPUTS.title.describe('What the event is called, such as Dentist.'),
-  start: EVENT_FIELD_INPUTS.start,
-  end: EVENT_FIELD_INPUTS.end,
+  start: EVENT_FIELD_INPUTS.start.describe(START_WORDS),
+  end: EVENT_FIELD_INPUTS.end.describe(END_WORDS),
   location: EVENT_FIELD_INPUTS.location
     .exactOptional()
     .describe('Where it is, such as 12 High Street. Leave it out for no place.'),

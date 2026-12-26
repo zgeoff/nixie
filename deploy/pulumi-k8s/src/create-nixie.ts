@@ -8,6 +8,7 @@ import { buildInstallSpec } from './pods/build-install-spec.ts';
 import { buildNixieSpec } from './pods/build-nixie-spec.ts';
 import { pickBackupImage } from './release/pick-backup-image.ts';
 import { RELEASE_BACKUP_IMAGE } from './release/release-backup-image.ts';
+import { assertSecretFileKeys } from './settings/assert-secret-file-keys.ts';
 import { buildConfigText } from './settings/build-config-text.ts';
 import { buildSecretFileName } from './settings/build-secret-file-name.ts';
 import type { NixieArgs, NixieBackupArgs } from './types.ts';
@@ -28,6 +29,8 @@ export function createNixie(
   args: NixieArgs,
   opts: ComponentResourceOptions = {},
 ): Nixie {
+  assertSecretFileKeys(Object.keys(args.secretFiles ?? {}));
+
   const component = new ComponentResource(
     'heynixie:k8s:Nixie',
     name,

@@ -22,9 +22,14 @@ import type { PickedSurfaces } from '../../start/test-utils/start-test-nixie.ts'
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
+import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
 import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { createPostOffice } from './create-post-office.ts';
+
+// Every journey copies this installation. Building it inside the first scenario makes one test
+// pay for both installation and the first model request, in whichever order the files run.
+await readInstalledStore();
 
 // The standard distribution on a model that answers from the script, with the program that replays
 // scripts in a process sandbox, a service that answers when the test says, and a market that brings
@@ -68,7 +73,7 @@ export async function startScriptJourney(
       add: () => ({
         features: [office.buildFeature(), { ...buildMarket(), usableBy: ['conversation'] }],
         rows: {
-          'post.send': ['conversation'],
+          'post.send': ['conversation', 'tasks'],
           'market.open': ['you'],
           'market.close': ['you'],
         },
@@ -150,6 +155,13 @@ export async function startScriptJourney(
     },
     office,
     listQuestions,
+    listTasks: async () => {
+      const read = await current.nixie.you.act('tasks.list', {});
+
+      invariant(read.kind === 'done', `the tasks read ended ${read.kind}`);
+
+      return read.value.tasks;
+    },
 
     // Waits until the conversation shows this reply, so its turn is over.
     waitForReply: (text: string) =>
@@ -176,6 +188,24 @@ export async function startScriptJourney(
         .find((source) => source.type === 'scripts.script');
 
       return act('scripts.result', { scriptID: script?.id });
+    },
+
+    // The sends that wait in the queue for the conversation, or for the task when one is given, named
+    // as the conversation's page names them.
+    readQueuedSends: async (taskID?: string) => {
+      const read = await current.nixie.you.act('kernel.activity', {
+        about:
+          taskID === undefined
+            ? { type: 'threads.thread', id: 'conversation' }
+            : { type: 'tasks.task', id: taskID },
+        state: 'open',
+      });
+
+      invariant(read.kind === 'done', `the activity read ended ${read.kind}`);
+
+      return read.value.records.flatMap((record) =>
+        record.sends.filter((send) => send.state === 'queued').map((send) => send.sendID),
+      );
     },
 
     // The assistant's last action of this operation.

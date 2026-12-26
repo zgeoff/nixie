@@ -1,14 +1,8 @@
 import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
+import { pastedSpansSchema } from './schema/pasted-spans-schema.ts';
 
-const pastedSpan = z.object({
-  start: z.int().nonnegative(),
-  end: z.int().nonnegative(),
-  source: z.enum(['pasted', 'dropped']),
-});
-
-const pastedSpans = z.array(pastedSpan);
 const fileIDs = z.array(field.file());
 
 // What the user wrote, with the device they wrote it on and when.
@@ -17,7 +11,7 @@ const posted = threads.messages.type({
   pickShownAs: () => 'owner',
   value: z.object({
     text: field.ownerText(),
-    pasted: pastedSpans.exactOptional(),
+    pasted: pastedSpansSchema.exactOptional(),
     fileIDs: fileIDs.exactOptional(),
     session: z.string().exactOptional(),
     zone: z.string().exactOptional(),

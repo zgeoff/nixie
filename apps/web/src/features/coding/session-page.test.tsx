@@ -572,3 +572,33 @@ test('it shows no state for a session that nixie joined', async () => {
 
   expect(rendered.queryByText(/Waiting for you/u)).toBeNull();
 });
+
+test('it shows a pending start without saying the session runs', async () => {
+  const ctx = setupTest(buildMockSession({ state: 'starting', isFollowed: false }));
+  const rendered = ctx.render();
+
+  await expect(
+    rendered.findByText(/^Starting · outside nixie, awaiting confirmation from the service/u),
+  ).resolves.toBeInTheDocument();
+});
+
+test('it leaves a released session’s last question in history only', async () => {
+  const ctx = setupTest(
+    buildMockSession({
+      state: 'waiting',
+      isFollowed: false,
+      question: 'Oak or pine?',
+      history: [{ eventID: 'e-1', what: 'waiting', atMs: 1_800_000_000_000, text: 'Oak or pine?' }],
+    }),
+  );
+
+  const rendered = ctx.render();
+
+  await rendered.findByText(/let go, and may still run/u);
+
+  expect({
+    current: rendered.queryByText(/^Waiting for you ·/u),
+    question: rendered.queryByRole('region', { name: 'What it waits for' }),
+    copies: rendered.getAllByText(/Oak or pine/u).length,
+  }).toStrictEqual({ current: null, question: null, copies: 1 });
+});

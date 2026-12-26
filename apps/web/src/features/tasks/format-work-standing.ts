@@ -8,7 +8,7 @@ type WorkRow = OtherWork['rows'][number];
 // this that it ended.
 export function formatWorkStanding(row: Pick<WorkRow, 'how' | 'standing'>): string {
   return match(row)
-    .with({ how: 'started', standing: 'open' }, () => 'runs outside nixie, which started it')
+    .with({ how: 'started', standing: 'open' }, () => 'outside nixie · requested by nixie')
     .with(
       { how: 'started', standing: 'let-go' },
       () => 'let go, and may still run outside nixie, which started it',

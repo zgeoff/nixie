@@ -1,21 +1,36 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
+import { AfterForgetLines } from '../forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../forget/constants.ts';
+import { CardFieldList } from '../questions/card-field-list.tsx';
+import { ClippedText } from '../text/clipped-text.tsx';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionForgetControl } from './action-forget-control.tsx';
-import type { Contents } from './format-action-contents.ts';
+import { collectUnshownFields } from './collect-unshown-fields.ts';
+import type { SummaryField } from './collect-unshown-fields.ts';
+import type { Contents, ReadAction } from './format-action-contents.ts';
 import { formatActionContents } from './format-action-contents.ts';
+
+interface ActionSummary {
+  readonly sentence: string;
+  readonly fields: readonly SummaryField[];
+}
 
 export interface ActionContentsProps {
   readonly actionID: string;
 
   // An approval card shows the input alone, since the card says how the action ended.
   readonly shows: 'input' | 'input-and-result';
+
+  // What the action's record says it does, on a page that shows the sentence itself. Its lines show
+  // here, apart from those that say nothing new.
+  readonly summary?: ActionSummary | null;
 
   // The conversation alone lets you forget what a tool was given and what came back.
   readonly offersForget?: boolean;
@@ -31,7 +46,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   const input = { actionID: props.actionID };
 
   // It stays here because the read starts over on a forget, which takes the control away.
-  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
+  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
   // Taking the signal before the read starts lets a part that closes cancel it. Without that, the
   // cache keeps the words it held until the read ends, and the next opening would show them.
@@ -86,16 +101,48 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   const standing = isAsked && !isWaiting ? { ...read.data, result: null } : read.data;
   const shown = formatActionContents(standing);
 
+  // The page may hold the record a moment longer than a forgotten action keeps its words.
+  const summary = read.data.input.kind === 'forgotten' ? null : (props.summary ?? null);
+
+  const fields =
+    summary === null
+      ? []
+      : collectUnshownFields(summary.fields, {
+          sentence: summary.sentence,
+          values: collectReadValues(standing),
+        });
+
   return (
     <div className={contents}>
+      <CardFieldList fields={fields} renderField={(field) => field.value} />
       <ContentsSection contents={shown.input} title="Input" />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
       {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (
-        <ActionForgetControl actionID={props.actionID} onForgotten={setMayLeaveQuotes} />
+        <ActionForgetControl
+          actionID={props.actionID}
+          onForgotten={(mayLeaveQuotes) => {
+            setForgotten({ mayLeaveQuotes });
+          }}
+        />
       ) : null}
-      {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
+      {forgotten?.mayLeaveQuotes === true ? (
+        <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p>
+      ) : null}
+      {forgotten === null ? null : <AfterForgetLines />}
     </div>
   );
+}
+
+// What an action was given and what it returned, where the log still holds them.
+function collectReadValues(read: ReadAction): readonly unknown[] {
+  const given = read.input.kind === 'present' ? [read.input.value] : [];
+
+  const returned = match(read.result)
+    .with({ kind: 'done' }, (done) => [done.value])
+    .with({ kind: 'sent', outcome: { kind: 'done' } }, (sent) => [sent.outcome.sent])
+    .otherwise(() => []);
+
+  return [...given, ...returned];
 }
 
 interface ContentsSectionProps {
@@ -104,18 +151,6 @@ interface ContentsSectionProps {
 }
 
 const title = css({ fontWeight: 'semibold' });
-
-const value = css({
-  backgroundColor: 'surface',
-  borderRadius: 'md',
-  fontFamily: 'mono',
-  fontSize: 'xs',
-  maxHeight: '96',
-  overflow: 'auto',
-  overflowWrap: 'anywhere',
-  padding: '2',
-  whiteSpace: 'pre-wrap',
-});
 
 function ContentsSection(props: ContentsSectionProps): ReactNode {
   return (
@@ -127,11 +162,7 @@ function ContentsSection(props: ContentsSectionProps): ReactNode {
         props.contents.parts.map((part) => (
           <div key={part.label ?? ''}>
             {part.label === null ? null : <p className={muted}>{part.label}</p>}
-            {part.text === '' ? (
-              <p className={muted}>empty</p>
-            ) : (
-              <pre className={value}>{part.text}</pre>
-            )}
+            {part.text === '' ? <p className={muted}>empty</p> : <ClippedText text={part.text} />}
           </div>
         ))
       )}

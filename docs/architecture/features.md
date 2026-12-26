@@ -189,19 +189,19 @@ export function water() {
 }
 ```
 
-A projection receives each event with its opened payload as `data`. Test the feature beside it on
-the real kernel. `startTestHost` from `@heynixie/kernel/test-utils` starts the feature over a test's
-own SQLite store, with a policy that allows every action unless the test passes one:
+A projection receives each event with its opened payload as `data`. Test the feature beside it with
+`startTestDistribution` from `@heynixie/test-distribution`, which starts the feature on the real
+kernel beside every core service, over a test's own SQLite store. It allows every action until the
+test holds an operation:
 
 ```ts
 test('it adds each logged glass to the total', async () => {
-  const testHost = await startTestHost({ features: [water().feature] });
-  const you = testHost.capability();
+  const ctx = await startTestDistribution(() => ({ features: [water().feature] }));
 
-  await you.act('water.log', { glasses: 2 });
-  const result = await you.act('water.log', { glasses: 1 });
+  await ctx.owner.act('water.log', { glasses: 2 });
+  const result = await ctx.owner.act('water.log', { glasses: 1 });
 
-  expect(result).toMatchObject({ kind: 'done', value: { total: 3 } });
+  expect(result).toStrictEqual({ total: 3 });
 });
 ```
 

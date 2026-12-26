@@ -419,14 +419,15 @@ started session with a stop wanted and an ID, it calls
 
 ### The page
 
-The tasks page has a region called "Coding sessions", with the ones that wait for you first.
-[Tasks](tasks.md#the-pages) draws it from the rows that `coding.readWork` gives. Each row says
-whether nixie started or joined the session, and the time of its last event. It also says that the
-session runs outside nixie, that it ended, that nixie let it go and it may still run, or that nixie
-never learned whether it started. For a session that nixie started, it gives the state too:
-Starting, Running, Waiting for you, Idle, Ended or Out of reach. The state updates while the page is
-open. A session that ended or was let go stays there until you close it. Closing takes it off the
-page and keeps its history.
+On the [tasks page](tasks.md#the-pages), “Coding sessions” lists the sessions that wait for you
+first. From `coding.readWork`, you can tell when the last event happened, whether nixie requested
+the start or joined the session, and whether it runs outside nixie, ended or may still run.
+
+While nixie waits for the service to confirm a start, the tasks page and the session page show
+Starting. If nixie never learns whether the session started, both pages say so. For a session nixie
+started, the state updates while the page is open. Once nixie lets go, neither page shows the last
+state as current. A session that ended or that nixie let go stays on the tasks page until you close
+it. Closing keeps its history.
 
 A session has a page like a task's, with its brief, its history and what it waits for. What you
 write there goes to the session as a message. You can also pause, stop or close it, and forget one

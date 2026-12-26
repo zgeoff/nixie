@@ -63,7 +63,7 @@ function renderLine(account: StatusAccount, zone: string, ownerName: string): st
     return `${name} is turned off. ${owner} can turn it on from the Google page, at /google.`;
   }
 
-  if (account.isPastEnd && account.state !== 'ended') {
+  if (account.isPastEnd && account.brokenSinceMs === account.endsAtMs) {
     return `${name} needs a new sign-in, because its last one ended at ${String(formatTime(account.endsAtMs))}. ${owner} can sign in to it again ${page}.`;
   }
 

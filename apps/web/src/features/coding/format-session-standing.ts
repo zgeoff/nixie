@@ -13,12 +13,8 @@ export function formatSessionStanding(session: SessionStanding): string {
     .with({ state: 'failed' }, () => 'was to run outside nixie')
     .with({ state: 'ended', how: 'started' }, () => `ran outside nixie, ${starter}`)
     .with({ state: 'ended' }, () => `ended · ran outside nixie, ${starter}`)
-    .with(
-      { how: 'started', state: 'starting' },
-      { how: 'found' },
-      { isFollowed: true },
-      () => `runs outside nixie, ${starter}`,
-    )
+    .with({ state: 'starting' }, () => 'outside nixie, awaiting confirmation from the service')
+    .with({ how: 'found' }, { isFollowed: true }, () => `runs outside nixie, ${starter}`)
     .with({ isFollowed: false }, () => `let go, and may still run outside nixie, ${starter}`)
     .exhaustive();
 }

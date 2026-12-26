@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
@@ -36,7 +36,7 @@ import { writeWebClientBuild } from './write-web-client-build.ts';
 
 interface StartedOn {
   readonly served: InstalledStore;
-  readonly model: JourneyModel;
+  readonly model: JourneyModel | null;
   readonly webDir: string;
 }
 
@@ -69,6 +69,59 @@ async function setupTest() {
     clock,
     runtime,
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
+
+    // Writes a picture of 2 by 2 red dots as a BMP, and returns its path.
+    writeBitmap: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+      const bytes = Buffer.alloc(70);
+
+      bytes.write('BM');
+      bytes.writeUInt32LE(70, 2);
+      bytes.writeUInt32LE(54, 10);
+      bytes.writeUInt32LE(40, 14);
+      bytes.writeInt32LE(2, 18);
+      bytes.writeInt32LE(2, 22);
+      bytes.writeUInt16LE(1, 26);
+      bytes.writeUInt16LE(24, 28);
+      bytes.fill(Buffer.from([0, 0, 255]), 54, 60);
+      bytes.fill(Buffer.from([0, 0, 255]), 62, 68);
+
+      await writeFile(path, bytes);
+
+      return path;
+    },
+
+    // Writes a tenth of a second of silence as a WAV, and returns its path.
+    writeSilence: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+      const bytes = Buffer.alloc(844, 128);
+
+      bytes.write('RIFF');
+      bytes.writeUInt32LE(836, 4);
+      bytes.write('WAVEfmt ', 8);
+      bytes.writeUInt32LE(16, 16);
+      bytes.writeUInt16LE(1, 20);
+      bytes.writeUInt16LE(1, 22);
+      bytes.writeUInt32LE(8000, 24);
+      bytes.writeUInt32LE(8000, 28);
+      bytes.writeUInt16LE(1, 32);
+      bytes.writeUInt16LE(8, 34);
+      bytes.write('data', 36);
+      bytes.writeUInt32LE(800, 40);
+
+      await writeFile(path, bytes);
+
+      return path;
+    },
+
+    // Writes bytes that no player can decode, and returns their path.
+    writeNoise: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+
+      await writeFile(path, 'this holds no sound');
+
+      return path;
+    },
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
     readTexts: readModelRequestTexts,
 
@@ -151,8 +204,9 @@ async function setupTest() {
 
     // Serves the web client's build beside the API, on the installed store unless the test names
     // another.
+    // A null model starts a nixie with none.
     start: async (
-      model: JourneyModel,
+      model: JourneyModel | null,
       served: InstalledStore = store,
       webEntry?: Parameters<typeof writeWebClientBuild>[1],
     ) => {
@@ -160,7 +214,7 @@ async function setupTest() {
 
       const started = await startServedJourney(served, 0, {
         clock,
-        model,
+        ...(model === null ? {} : { model }),
         webDir,
       });
 
@@ -180,7 +234,7 @@ async function setupTest() {
 
       const started = await startServedJourney(startedOn.served, stopped.port, {
         clock,
-        model: startedOn.model,
+        ...(startedOn.model === null ? {} : { model: startedOn.model }),
         webDir: startedOn.webDir,
       });
 
@@ -270,6 +324,34 @@ test('it says a restore paused nixie, that approvals will be asked again, and re
   }).toStrictEqual({ paused: true, isBannerGone: true });
 });
 
+test('it offers only the resume of all of nixie in a restored store that was paused before its copy', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const first = await ctx.start(model);
+  const enrolled = await first.enrol('Laptop');
+
+  await first.client(enrolled.token).act('kernel.pause', {});
+  await first.stop();
+
+  const restored = await ctx.restore();
+  const served = await ctx.start(model, restored);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.waitForText('nixie is paused by a restore');
+
+  const shown = await page.waitForText('\nStop');
+
+  await page.clickButton('Resume nixie');
+
+  const resumed = await page.waitForText('Pause nixie');
+
+  expect({
+    resumes: shown.split('\n').filter((line) => line.startsWith('Resume')),
+    isBannerGone: !resumed.includes('nixie is paused'),
+  }).toStrictEqual({ resumes: ['Resume nixie'], isBannerGone: true });
+});
+
 test.each([
   {
     name: 'pause',
@@ -353,6 +435,103 @@ test('it shows you, in Chrome on the served web client, the reply the model give
   });
 });
 
+test('it marks for the model the line you paste into a message, and sends a picture of a type that nixie does not take as one it does', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [{ type: 'text', text: 'Saturday it is.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+
+  const picture = await ctx.writeBitmap('seed-swap.bmp');
+
+  // the browser itself cuts and pastes, so the page hears what a person's paste makes it hear
+  await page.view.click('textarea');
+  await page.view.type('Swap moved to Sat 9am');
+  await page.pressEditKeys('selectAll');
+  await page.pressEditKeys('cut');
+  await page.view.type('  Check this: ');
+  await page.pressEditKeys('paste');
+  await page.updateFileField('input[type=file][multiple]', picture);
+  await page.waitForSelector('img[alt="seed-swap.jpg"]');
+  await page.view.press('Enter');
+  await page.waitForText('Saturday it is.');
+
+  const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
+
+  // this journey's model sees no pictures, so the line that names one stands for it
+  expect(read).toMatch(
+    /\nCheck this: <pasted [^>]*>Swap moved to Sat 9am<\/pasted [^>]*>\n<dropped-image /u,
+  );
+});
+
+test.each([
+  [1280, 860, false],
+  [390, 844, true],
+] as const)(
+  'it opens a long conversation at the message that a link names, with nothing past the edge, at %ix%i',
+  async (width, height, isMobile) => {
+    const ctx = await setupTest();
+    const served = await ctx.start(null);
+    const laptop = await served.enrol('Laptop');
+
+    const you = served.client(laptop.token);
+
+    const first = await you.act('conversation.post', { text: `The first bed ${'x'.repeat(300)}` });
+
+    await Promise.all(
+      Array.from({ length: 100 }, (_, index) =>
+        you.act('conversation.post', { text: `Bed ${index}` }),
+      ),
+    );
+
+    await you.act('conversation.post', { text: 'The last bed' });
+
+    invariant(first.kind === 'done', 'the first message was posted');
+
+    const page = await openBrowserPage(served.url, served.issueCode);
+
+    await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      mobile: isMobile,
+      deviceScaleFactor: 1,
+    });
+
+    await page.signIn();
+    await page.waitForText('The last bed');
+    await page.view.navigate(`${served.url}/?message=${first.value.messageID}`);
+    await page.waitForText('The first bed');
+
+    const layout: unknown = await page.view.evaluate(`(() => {
+      const message = document.querySelector('#message-${first.value.messageID}');
+      const scroller = document.querySelector('ol[aria-label="Conversation"]').parentElement;
+      const box = message.getBoundingClientRect();
+      const view = scroller.getBoundingClientRect();
+      return {
+        isInView: box.top >= view.top && box.top < view.bottom,
+        isScrollable: scroller.scrollHeight > scroller.clientHeight,
+        isScrolledSideways: scroller.scrollWidth > scroller.clientWidth,
+        doesPageOverflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    })()`);
+
+    expect(layout).toStrictEqual({
+      isInView: true,
+      isScrollable: true,
+      isScrolledSideways: false,
+      doesPageOverflow: false,
+    });
+  },
+);
+
 test('it says that older backups keep the text when you ask to forget a message, before you confirm', async () => {
   const ctx = await setupTest();
 
@@ -371,7 +550,7 @@ test('it says that older backups keep the text when you ask to forget a message,
   const asked = await page.waitForText('Forget for good');
 
   expect(asked).toInclude(
-    "Forget this message for good? nixie erases its text. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
+    "Forget this message for good? nixie erases its text. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.",
   );
 });
 
@@ -487,6 +666,202 @@ test('it brings why an approval was refused into view, on a card taller than a p
   })()`);
 
   expect(shown).toStrictEqual({ isCardTallerThanScreen: true, isNoticeInView: true });
+});
+
+test('it opens the menu over a phone, and gives the focus back on Escape, a tap beside it or a link', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  // The menu slides in, and a click on what is still off the screen never lands.
+  await page.view.cdp('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
+
+  await page.signIn();
+
+  const readMenu = (): Promise<unknown> =>
+    page.view.evaluate(`(() => {
+      const menu = document.querySelector('dialog[aria-label="Menu"]');
+      return {
+        isOpen: menu.open,
+        holdsFocus: menu.contains(document.activeElement),
+        isButtonFocused: document.activeElement.matches('button[aria-label="Menu"]'),
+      };
+    })()`);
+
+  await page.view.click('button[aria-label="Menu"]');
+
+  const opened = await readMenu();
+
+  await page.view.press('Escape');
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+
+  const escaped = await readMenu();
+
+  await page.view.click('button[aria-label="Menu"]');
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="true"]');
+  await page.view.click(370, 400);
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+
+  const tapped = await readMenu();
+
+  await page.view.click('button[aria-label="Menu"]');
+  await page.view.click('dialog[aria-label="Menu"] a[href="/activity"]');
+  await page.waitForSelector('button[aria-label="Menu"][aria-expanded="false"]');
+
+  const followed = await readMenu();
+  const path: unknown = await page.view.evaluate('location.pathname');
+
+  const closed = { isOpen: false, holdsFocus: false, isButtonFocused: true };
+
+  expect({ opened, escaped, tapped, followed, path }).toStrictEqual({
+    opened: { isOpen: true, holdsFocus: true, isButtonFocused: false },
+    escaped: closed,
+    tapped: closed,
+    followed: closed,
+    path: '/activity',
+  });
+});
+
+test('it leaves the menu free beside a card that pops up on a phone', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk.' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 700,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+  await page.waitForSelector('aside[aria-label="Approval"] details summary');
+  await page.waitForPaint();
+
+  const top: unknown = await page.view.evaluate(`(() => {
+    const menu = document.querySelector('button[aria-label="Menu"]').getBoundingClientRect();
+    const hit = document.elementFromPoint(menu.x + menu.width / 2, menu.y + menu.height / 2);
+    return hit.closest('button, aside')?.getAttribute('aria-label');
+  })()`);
+
+  expect(top).toBe('Menu');
+});
+
+test('it keeps the place of a card that pops up, with room to grow, as you open what it remembers', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_1',
+          name: 'notebook_write',
+          input: { title: 'Tomatoes', body: 'Water at dusk.' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'One note waits.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 1400,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+  await laptop.act('conversation.post', { text: 'Note when to water the tomatoes.' });
+
+  const summary = 'aside[aria-label="Approval"] details summary';
+
+  await page.waitForSelector(summary);
+  await page.waitForPaint();
+
+  const readTop = (): Promise<unknown> =>
+    page.view.evaluate(
+      `Math.round(document.querySelector(${JSON.stringify(summary)}).getBoundingClientRect().top)`,
+    );
+
+  const before = await readTop();
+
+  await page.view.click(summary);
+  await page.waitForSelector('aside[aria-label="Approval"] details[open]');
+  await page.waitForPaint();
+
+  const after = await readTop();
+
+  expect({ before, after }).toStrictEqual({ before: expect.any(Number), after: before });
+});
+
+test('it draws the page in the theme of the system before the app has loaded', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+  });
+
+  // the app never arrives, as on a slow network
+  await page.view.cdp('Network.setBlockedURLs', { urls: ['*.js'] });
+  await page.view.navigate(`${served.url}/`);
+
+  const shown: unknown = await page.view.evaluate(`({
+    theme: document.documentElement.dataset.theme,
+    isEmpty: document.querySelector('#root').childElementCount === 0,
+  })`);
+
+  expect(shown).toStrictEqual({ theme: 'dark', isEmpty: true });
 });
 
 test('it runs a read that a rule asks about once you approve its card', async () => {
@@ -624,7 +999,7 @@ test.each([
     change: 'Forget',
     confirm: 'Forget for good',
     question:
-      "Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them. It applies to version 1.",
+      "Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them. It applies to version 1.",
   },
   {
     change: 'Retire',
@@ -718,7 +1093,7 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   const conversation = await page.waitForText('I sent you the plan.');
 
   expect(asked).toInclude(
-    "Forget this file for good? nixie erases its name and its bytes. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
+    "Forget this file for good? nixie erases its name and its bytes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.",
   );
 
   expect(asked).toInclude(
@@ -774,8 +1149,8 @@ test('it forgets a whole code run from the conversation, with its file and its l
   const files = z.tuple([kept]);
   const ran = z.object({ stdout: kept, files }).parse(result.value.result.value);
 
-  await page.clickButton('Used 2 tools');
-  await page.clickButton('code_run: done');
+  await page.view.click('[aria-label="Conversation"] summary');
+  await page.clickButton('Run a bash program in a sandbox with no network → done');
   await page.waitForText('exitCode');
 
   await page.view.evaluate(
@@ -1139,7 +1514,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   });
 });
 
-test('it never lets you press Stop for a turn that ended while the tab was hidden, and sends what you write while it catches up', async () => {
+test('it never lets you press Interrupt for a turn that ended while the tab was hidden, and sends what you write while it catches up', async () => {
   const ctx = await setupTest();
 
   const answer = Promise.withResolvers<void>();
@@ -1158,9 +1533,9 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
 
   await page.signIn();
   await page.send('How do the beans look?');
-  await page.waitForText('Stop');
+  await page.waitForText('Interrupt');
   await page.hide();
-  await page.watchPressable('Stop');
+  await page.watchPressable('Interrupt');
   await page.holdReplies('conversation.read');
 
   answer.resolve();
@@ -1187,7 +1562,7 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
   // Until the page hears that nixie took the message, it could show the message's copy beside it.
   await page.waitForText('And the ferns? Sent');
 
-  const couldStop = await page.readPressable();
+  const couldInterrupt = await page.readPressable();
 
   await page.releaseReplies();
 
@@ -1198,11 +1573,11 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
   const answered = await page.waitForText('So do the ferns.');
 
   expect({
-    couldStop,
+    couldInterrupt,
     sent: answered.match(/And the ferns\?/gu)?.length,
     hasReply: answered.includes('The beans need water.'),
   }).toStrictEqual({
-    couldStop: false,
+    couldInterrupt: false,
     sent: 1,
     hasReply: true,
   });
@@ -1354,6 +1729,89 @@ test('it shows the pages a second distribution lists, and none that the session 
     ),
     isOrchardShown: orchard.includes('Every tree'),
   }).toStrictEqual({ bar: ['Garden', 'Shed', 'Weather'], isOrchardShown: false });
+});
+
+test('it leaves out a recording that the browser cannot decode, and attaches one that it can', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null, undefined, 'test-utils/start-garden-web.tsx');
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const broken = await ctx.writeNoise('broken.wav');
+  const robin = await ctx.writeSilence('robin.wav');
+
+  await page.signIn();
+  await page.updateFileField('input[accept^="audio/"]', broken);
+
+  const refused = await page.waitForText(
+    'This browser could not open a recording, so it was left out.',
+  );
+
+  await page.updateFileField('input[accept^="audio/"]', robin);
+
+  const attached = await page.waitForText('robin.wav');
+
+  expect({
+    isBrokenAttached: refused.includes('broken.wav'),
+    isNoticeGone: !attached.includes('could not open a recording'),
+  }).toStrictEqual({ isBrokenAttached: false, isNoticeGone: true });
+});
+
+test('it ends the wait for a quiet conversation when you stop the conversation', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    buildSearchTurn(['triggers_set']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_quiet',
+          name: 'triggers_set',
+          input: {
+            when: {
+              on: 'conversation.quiet',
+              match: { from: '01:00', to: '05:00', quietMinutes: 30 },
+            },
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I will look once you sleep.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  const readWaits = async () => {
+    const read = await laptop.act('threads.list-waits', {});
+
+    return read.kind === 'done' ? read.value.map((wait) => wait.on) : [];
+  };
+
+  await page.signIn();
+  await page.send('Look at the beds once I sleep.');
+  await page.waitForText('I will look once you sleep.');
+
+  const before = await readWaits();
+
+  await page.clickButton('Stop');
+  await page.waitForButton('Stop the conversation');
+  await page.clickButton('Stop the conversation');
+  await page.waitForText('Restart');
+
+  await waitFor(async () => {
+    const after = await readWaits();
+
+    expect(after).toStrictEqual([]);
+  });
+
+  expect(before).toStrictEqual(['conversation.quiet']);
 });
 
 test('it posts once a message whose answer was lost, after nixie restarted and the page reloaded', async () => {

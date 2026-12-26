@@ -133,6 +133,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       },
       readDeviceName: (_wired, cause) =>
         Promise.resolve(cause.find((one) => one.type === 'devices.session')?.id ?? null),
+      readToolUses: (wired, query) => {
+        invariant(held.agent !== null, 'nixie has not started');
+
+        return held.agent.readToolUses(wired, query);
+      },
     });
 
     const time = createTime({
@@ -201,6 +206,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       isKindNamed: () => true,
       wakeLimit: { times: (wired) => tasks.readWakeLimit(wired), tells: 'conversation' },
       isRecordSearchable: true,
+      scrubText: (text) => text,
       giveFiles: filing.give,
     });
 

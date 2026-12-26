@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { PricedRequest } from '@heynixie/agent';
 import { defineFeature, done } from '@heynixie/kernel';
-import { startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestDistribution } from '@heynixie/test-distribution';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createSpending } from './create-spending.ts';
 import { seedSkippedEvent } from './test-utils/seed-skipped-event.ts';
@@ -45,55 +46,46 @@ async function setupTest() {
 
     return {
       spending,
+      search,
+      drawing: spending.paidFor('orchard.draw'),
       orchard: kit.feature({ operations: { 'orchard.search': orchardSearch } }),
     };
   };
 
-  const built = createFeatures();
+  const current: { value: ReturnType<typeof createFeatures> | null } = { value: null };
 
-  const testHost = await startTestHost({
-    features: [built.spending.feature, built.orchard],
-    startMs: Date.parse('2026-11-04T10:00:00Z'),
-  });
+  const ctx = await startTestDistribution(
+    () => {
+      const built = createFeatures();
 
-  const you = testHost.capability();
+      current.value = built;
 
-  const readSpending = async (reader: typeof you) => {
-    const read = await reader.act('spending.read', {});
+      return { features: [built.spending.feature, built.orchard] as const };
+    },
+    { startsAt: '2026-11-04T10:00:00Z' },
+  );
 
-    if (read.kind !== 'done') {
-      throw new Error(`spending.read answered ${read.kind}`);
-    }
+  const readParts = () => {
+    invariant(current.value, 'spending started');
 
-    return read.value;
+    return current.value;
   };
 
-  // Each start reads the log's first event, which in a real log is no charge.
-  await you.act('spending.read', {});
+  const read = () => ctx.owner.act('spending.read', {});
 
-  const search = built.spending.paidFor('orchard.search');
-  const drawing = built.spending.paidFor('orchard.draw');
+  await read();
 
-  return {
-    testHost,
-    you,
+  return Object.assign(ctx, {
     user,
-    charge: (charge: Charge) => testHost.host.writePorts((wired) => search.charge(wired, charge)),
-    draw: (charge: Charge) => testHost.host.writePorts((wired) => drawing.charge(wired, charge)),
-
-    // Stops nixie as named, and starts it again on the same store. Reads what then runs.
-    startAgain: async (stop: 'restart' | 'crash') => {
-      const next = createFeatures();
-
-      const started = await testHost[stop]([next.spending.feature, next.orchard]);
-
-      return { read: () => readSpending(started.capability()) };
-    },
+    charge: (charge: Charge) =>
+      ctx.kernel.host.writePorts((wired) => readParts().search.charge(wired, charge)),
+    draw: (charge: Charge) =>
+      ctx.kernel.host.writePorts((wired) => readParts().drawing.charge(wired, charge)),
     settle: (key: string, mayBeBilled: boolean) =>
-      testHost.host.writePorts((wired) => search.settle(wired, key, mayBeBilled)),
+      ctx.kernel.host.writePorts((wired) => readParts().search.settle(wired, key, mayBeBilled)),
     record: (end: Partial<PricedRequest>) =>
-      testHost.host.writePorts((wired) =>
-        built.spending.recordRequest(wired, {
+      ctx.kernel.host.writePorts((wired) =>
+        readParts().spending.recordRequest(wired, {
           feature: 'conversation',
           purpose: 'turn',
           threadID: 'thread-1',
@@ -110,8 +102,8 @@ async function setupTest() {
           ...end,
         }),
       ),
-    read: () => readSpending(you),
-  };
+    read,
+  });
 }
 
 test('it charges the day, the week and the month at once', async () => {
@@ -155,7 +147,7 @@ test('it lets a paid read through, whatever the tool has cost so far', async () 
 
   await ctx.charge({ key: 'call-1', dollars: 90_000 });
 
-  const result = await ctx.you.act('orchard.search', { dollars: 90_000 });
+  const result = await ctx.owner.attempt('orchard.search', { dollars: 90_000 });
 
   expect(result).toStrictEqual({
     kind: 'done',
@@ -168,7 +160,7 @@ test('it lets a paid read through, whatever the tool has cost so far', async () 
 test('it charges a paid read', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('orchard.search', { dollars: 4 });
+  await ctx.owner.attempt('orchard.search', { dollars: 4 });
 
   const read = await ctx.read();
 
@@ -181,8 +173,7 @@ test('it counts a charge of an unknown price apart, in each period it was made i
   await ctx.charge({ key: 'call-1', dollars: null });
 
   // Thursday, in the same week and month.
-  ctx.testHost.clock.advance(24 * 60 * 60_000);
-
+  await ctx.advanceTo(ctx.kernel.clock.now() + 24 * 60 * 60_000);
   await ctx.charge({ key: 'call-2', dollars: 2 });
   await ctx.charge({ key: 'call-3', dollars: null });
 
@@ -221,12 +212,9 @@ test('it starts each day, week and month of the user from nothing', async () => 
   ctx.user.zone = 'Pacific/Auckland';
 
   // 23:00 on Sunday 8 November there, which is still 10:00 in UTC.
-  ctx.testHost.clock.advance(4 * 24 * 60 * 60_000);
-
+  await ctx.advanceTo(ctx.kernel.clock.now() + 4 * 24 * 60 * 60_000);
   await ctx.charge({ key: 'call-1', dollars: 5 });
-
-  ctx.testHost.clock.advance(60 * 60_000);
-
+  await ctx.advanceTo(ctx.kernel.clock.now() + 60 * 60_000);
   await ctx.charge({ key: 'call-2', dollars: 4 });
 
   const read = await ctx.read();
@@ -274,9 +262,7 @@ test('it takes a charge back once, from the day it was made on', async () => {
   const ctx = await setupTest();
 
   await ctx.charge({ key: 'call-1', dollars: 3 });
-
-  ctx.testHost.clock.advance(24 * 60 * 60_000);
-
+  await ctx.advanceTo(ctx.kernel.clock.now() + 24 * 60 * 60_000);
   await ctx.charge({ key: 'call-2', dollars: 2 });
   await ctx.settle('call-1', false);
   await ctx.settle('call-1', false);
@@ -338,9 +324,9 @@ test('it keeps the totals across a crash', async () => {
 
   await ctx.charge({ key: 'call-1', dollars: 1 });
   await ctx.charge({ key: 'call-2', dollars: null });
+  await ctx.crash();
 
-  const next = await ctx.startAgain('crash');
-  const read = await next.read();
+  const read = await ctx.read();
 
   expect(read.tools[0]).toMatchObject({ used: { day: 1 }, unpriced: { day: 1 } });
 });
@@ -350,14 +336,16 @@ test('it goes on while it misses a charge, says so, and reads it again at a rest
 
   await ctx.charge({ key: 'call-1', dollars: 3 });
 
-  await seedSkippedEvent(ctx.testHost.store, 'charges');
+  await seedSkippedEvent(ctx.kernel.store, 'charges');
 
   await ctx.charge({ key: 'call-2', dollars: 1 });
   await ctx.charge({ key: 'call-3', dollars: null });
 
   const read = await ctx.read();
-  const next = await ctx.startAgain('restart');
-  const after = await next.read();
+
+  await ctx.restart();
+
+  const after = await ctx.read();
 
   expect({
     issues: read.issues,
@@ -372,7 +360,11 @@ test('it goes on while it misses a charge, says so, and reads it again at a rest
 
 test('it refuses a tool that the app has no list entry for, with the names that are', async () => {
   const ctx = await setupTest();
-  const listed = await ctx.you.act('spending.list-charges', { tool: 'pond.fish', period: 'day' });
+
+  const listed = await ctx.owner.attempt('spending.list-charges', {
+    tool: 'pond.fish',
+    period: 'day',
+  });
 
   expect(listed).toMatchObject({
     kind: 'refused',
@@ -387,18 +379,16 @@ test('it refuses a tool that the app has no list entry for, with the names that 
 test('it lists the charges of the period that runs now, oldest first', async () => {
   const ctx = await setupTest();
 
-  const startMs = ctx.testHost.clock.now();
+  const startMs = ctx.kernel.clock.now();
 
   await ctx.charge({ key: 'yesterday', dollars: 1 });
-
-  ctx.testHost.clock.advance(24 * 60 * 60_000);
-
+  await ctx.advanceTo(ctx.kernel.clock.now() + 24 * 60 * 60_000);
   await ctx.charge({ key: 'call-1', dollars: 1 });
   await ctx.charge({ key: 'call-2', dollars: 0.5 });
   await ctx.charge({ key: 'call-3', dollars: null });
   await ctx.settle('call-1', false);
 
-  const listed = await ctx.you.act('spending.list-charges', {
+  const listed = await ctx.owner.attempt('spending.list-charges', {
     tool: 'orchard.search',
     period: 'day',
   });
@@ -422,9 +412,7 @@ test('it counts what each model cost today and this month', async () => {
   const ctx = await setupTest();
 
   await ctx.record({});
-
-  ctx.testHost.clock.advance(24 * 60 * 60_000);
-
+  await ctx.advanceTo(ctx.kernel.clock.now() + 24 * 60 * 60_000);
   await ctx.record({ purpose: 'compaction' });
   await ctx.record({ purpose: 'ask', provider: 'home' });
 
@@ -471,7 +459,7 @@ test.each([
 test('it says that the models may have cost more while it misses a request', async () => {
   const ctx = await setupTest();
 
-  await seedSkippedEvent(ctx.testHost.store, 'requests');
+  await seedSkippedEvent(ctx.kernel.store, 'requests');
 
   const read = await ctx.read();
 

@@ -58,6 +58,25 @@ test('it asks the file route under the base path, with the query string and the 
   ]);
 });
 
+test("it asks for one of a feature's own downloads by its name and its ID", async () => {
+  const urls: string[] = [];
+
+  await openFile(
+    {
+      baseURL: 'https://nixie.test/home/',
+      fetch: (url) => {
+        urls.push(url);
+
+        return Promise.resolve(new Response('x'));
+      },
+    },
+    'plan 1',
+    { download: 'bed-plans' },
+  );
+
+  expect(urls).toStrictEqual(['https://nixie.test/home/rpc/files/bed-plans/plan%201']);
+});
+
 test('it asks for the thumbnail of a picture', async () => {
   const urls: string[] = [];
 

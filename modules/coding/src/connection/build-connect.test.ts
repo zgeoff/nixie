@@ -2,6 +2,11 @@ import { expect, test } from 'bun:test';
 import { startCodingHost } from '../test-utils/start-coding-host.ts';
 
 test.each([
+  { targets: ['bad name/default'] },
+  { targets: ['Studio/default'] },
+  { targets: ['1studio/default'] },
+  { targets: ['bad_name/default'] },
+  { targets: [`${'a'.repeat(32)}/default`] },
   { targets: ['studio'] },
   { targets: ['studio/'] },
   { targets: ['/default'] },
@@ -24,9 +29,11 @@ test.each([
 test('it takes a machine whose target holds a slash of its own', async () => {
   const ctx = await startCodingHost();
 
-  await ctx.connect({ targets: ['studio/bench/left'] });
+  const targets = ['studio/bench/left', `s-1${'a'.repeat(28)}/default`];
+
+  await ctx.connect({ targets });
 
   const read = await ctx.readAs(null, 'coding.read-service', {});
 
-  expect(read).toMatchObject({ service: { targets: ['studio/bench/left'] } });
+  expect(read).toMatchObject({ service: { targets } });
 });

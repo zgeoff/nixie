@@ -12,6 +12,7 @@ import type { ActionRecord } from './types.ts';
 export interface ActionRowProps {
   readonly record: ActionRecord;
   readonly actors: Actors;
+  readonly isOpenAtFirst?: boolean;
 }
 
 const row = css({
@@ -41,7 +42,7 @@ export function ActionRow(props: ActionRowProps): ReactNode {
   const line = formatActionRecord(props.record, props.actors.youID, props.actors.labels);
   const causes = useSubjectNames(props.record.cause);
   const causeNames = [...new Set(causes)];
-  const [isOpen, setOpen] = useState(false);
+  const [isOpen, setOpen] = useState(props.isOpenAtFirst ?? false);
 
   return (
     <li className={row}>
@@ -73,7 +74,11 @@ export function ActionRow(props: ActionRowProps): ReactNode {
       </span>
       {isOpen ? (
         <div className={opened}>
-          <ActionContents actionID={props.record.id} shows="input-and-result" />
+          <ActionContents
+            actionID={props.record.id}
+            shows="input-and-result"
+            summary={props.record.summary}
+          />
         </div>
       ) : null}
     </li>

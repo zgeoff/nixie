@@ -11,6 +11,8 @@ import { readScreenName } from './read-screen-name.ts';
 import { writeRemoved } from './write-removed.ts';
 
 const input = z.strictObject({ screenID: screenIDField });
+const outputSchema = z.null();
+const refusalSchema = z.discriminatedUnion('kind', [refusals.noScreen, refusals.signedIn]);
 
 export function buildRemove(kit: ScreensKit, parts: ScreensParts) {
   const readStep = async (tx: ScreensRead, given: z.infer<typeof input>) => {
@@ -29,8 +31,8 @@ export function buildRemove(kit: ScreensKit, parts: ScreensParts) {
     description:
       'Takes a screen whose sign-in has ended off the list, with its saved layouts. The widgets stay. Sign out a screen that is still signed in instead.',
     input,
-    output: z.null(),
-    refusal: z.discriminatedUnion('kind', [refusals.noScreen, refusals.signedIn]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       const step = await readStep(tx, given);

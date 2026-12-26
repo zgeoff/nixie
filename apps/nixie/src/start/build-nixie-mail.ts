@@ -11,7 +11,7 @@ const HOST_POLL_INTERVAL_MS = 30_000;
 export function buildNixieMail(
   actors: Pick<Actors, 'owner'>,
   parts: Pick<NixieParts, 'clock' | 'pages' | 'mail' | 'wakes'>,
-  needs: Pick<MailOptions, 'isYours' | 'tagLinks'>,
+  needs: Pick<MailOptions, 'isYours' | 'tagLinks' | 'scrubText'>,
 ) {
   const wakes = { ...WAKE_SETTINGS, ...parts.wakes };
 
@@ -23,6 +23,7 @@ export function buildNixieMail(
     isOwner: (actor) => actor.id === actors.owner.id,
     reader: parts.pages?.reader ?? null,
     tagLinks: needs.tagLinks,
+    scrubText: needs.scrubText,
     isYours: needs.isYours,
     settings: {
       hostPollIntervalMs: parts.mail?.hostPollIntervalMs ?? HOST_POLL_INTERVAL_MS,

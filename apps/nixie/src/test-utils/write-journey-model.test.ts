@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import invariant from 'tiny-invariant';
 import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 
@@ -54,4 +55,17 @@ test('it answers a turn that rejects as a model out of service', async () => {
   const answered = await ctx.post(model, key, 'peas');
 
   expect(answered.status).toBe(503);
+});
+
+test('it stops the model listener when the test ends', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+
+  const origin = model.env['NIXIE_MODEL_BASE_URL'];
+
+  invariant(origin !== undefined && origin.length > 0, 'the server started');
+
+  onTestFinished(async () => {
+    await expect(fetch(origin)).rejects.toThrow();
+  });
 });

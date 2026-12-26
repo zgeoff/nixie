@@ -133,3 +133,26 @@ test('it can be joined again after nixie let go of it', async () => {
 
   expect(joinedAgain).toBe(codingID);
 });
+
+test('it stops showing a session as waiting after disconnecting and reconnecting', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+  await ctx.start('home');
+
+  ctx.outside.changeSession('session-1', { state: 'waiting', question: 'Oak or pine?' });
+
+  await ctx.runWorker('coding.follow');
+
+  const before = await ctx.readWork();
+
+  await ctx.readAs(null, 'coding.disconnect', {});
+  await ctx.connect();
+
+  const after = await ctx.readWork();
+
+  expect({ before, after }).toMatchObject({
+    before: [{ state: 'Waiting for you', waitsForYou: true }],
+    after: [{ standing: 'let-go', state: null, waitsForYou: false }],
+  });
+});

@@ -1,4 +1,4 @@
-import type { IdleWake, SummaryTarget } from '@heynixie/agent';
+import type { AgentReads, IdleWake, SummaryTarget } from '@heynixie/agent';
 import type { FeatureKit, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { Message } from '@heynixie/threads';
 import type { ReadZone } from '@heynixie/timers';
@@ -39,6 +39,9 @@ export interface CreateConversationOptions {
     cause: readonly SubjectRef[],
   ) => Promise<string | null>;
 
+  // What the assistant did on a thread, past its summaries and fresh starts.
+  readonly readToolUses: AgentReads['readToolUses'];
+
   // Wakes a conversation that sat idle, whose turn may then end with nothing said.
   readonly idleWake?: IdleWake;
 }
@@ -47,12 +50,15 @@ export interface ChatTables {
   // The timer of each wait for a quiet conversation, which comes when its window may be quiet, and at
   // least each hour. Nothing up to after_ms counts, such as a window that had its firing.
   conversation_quiet: { wait_id: string; timer_key: string; after_ms: number };
+
+  // Each send that the user stopped before it went.
+  conversation_stopped: { send_id: string };
 }
 
 export interface ChatScope extends Scope {
   readonly name: 'conversation';
   readonly tables: ChatTables;
-  readonly subjects: 'conversation.window';
+  readonly subjects: 'conversation.window' | 'conversation.stop';
 }
 
 export type ChatKit = FeatureKit<ChatScope>;

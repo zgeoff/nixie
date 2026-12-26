@@ -35,6 +35,35 @@ test.each([
   });
 });
 
+test.each([1, 11, 21])(
+  'it scrubs a note before it cuts the text around the match, %i characters into a secret',
+  async (shown) => {
+    const ctx = await startNotebookTestHost();
+
+    const gap = 'a'.repeat(48 - shown);
+
+    await ctx.asAssistant('notebook.write', {
+      title: 'After',
+      body: `parsnips ${gap} marrow-bean-51-trellis by the old shed`,
+    });
+
+    await ctx.asAssistant('notebook.write', {
+      title: 'Before',
+      body: `by the old shed in the yard marrow-bean-51-trellis ${gap} radishes`,
+    });
+
+    ctx.writeSecret('marrow-bean-51-trellis');
+
+    const after = await ctx.asAssistant('notebook.find', { query: 'parsnips', by: 'words' });
+    const before = await ctx.asAssistant('notebook.find', { query: 'radishes', by: 'words' });
+
+    expect([after, before].map((found) => found.notes.map((note) => note.match))).toStrictEqual([
+      [`parsnips ${gap} ${'[secret removed] by the old shed'.slice(0, shown)}…`],
+      [`…${'by the old shed in the yard [secret removed]'.slice(-shown)} ${gap} radishes`],
+    ]);
+  },
+);
+
 test('it shows the text around the match and a score', async () => {
   const ctx = await setupTest();
   const found = await ctx.asAssistant('notebook.find', { query: 'glass' });

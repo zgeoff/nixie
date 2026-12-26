@@ -5,7 +5,7 @@ function setupTest() {
   return startEntryHost();
 }
 
-test('it locks all three parts of a card under one lock, which one tap opens', async () => {
+test('it locks a card under one lock, which one tap opens', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addCard();
   const client = await ctx.lockEntry(entryID);

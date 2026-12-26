@@ -2,8 +2,7 @@ import { expect, test } from 'bun:test';
 import type { PricedRequest } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { WiredTx } from '@heynixie/kernel';
-import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
-import { secrets } from '@heynixie/secrets';
+import { startTestDistribution } from '@heynixie/test-distribution';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 
@@ -41,19 +40,12 @@ async function setupTest() {
   // The agent runs its hook in a port like this one.
   const runInPort = kit.port((tx, work: (wired: WiredTx) => Promise<void>) => work(tx.wired));
 
-  const testHost = await startTestHost({
-    features: [models.feature, ledger],
-    services: [secrets.create({ alsoKnown: new Set() })],
-    startMs: 1_000_000,
+  const ctx = await startTestDistribution(() => ({ features: [models.feature, ledger] as const }), {
+    startsAt: 1_000_000,
   });
 
-  await waitForQuiet();
-
-  const act = (operation: string, input: object) =>
-    testHost.capability().actByName(operation, input);
-
-  await act('models.connect', { provider: 'orchard', key: 'key-1' });
-  await act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
+  await ctx.owner.act('models.connect', { provider: 'orchard', key: 'key-1' });
+  await ctx.owner.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
 
   const refused: PricedRequest = {
     feature: 'conversation',
@@ -85,7 +77,7 @@ async function setupTest() {
         onRequestPriced,
       });
 
-      return testHost.host.writePorts((wired) =>
+      return ctx.kernel.host.writePorts((wired) =>
         runInPort(wired, async (inner) => {
           await agentModel.onRequestPriced?.(inner, refused);
         }),
@@ -93,7 +85,7 @@ async function setupTest() {
     },
     recordThen,
     readKinds: async () => {
-      const log = await testHost.readOpenedLog();
+      const log = await ctx.kernel.readOpenedLog();
 
       return log
         .map((event) => event.envelope.kind)

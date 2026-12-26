@@ -91,10 +91,16 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['memory_proposal_merges', { kind: 'feature', feature: 'memory' }],
   ['memory_proposals', { kind: 'feature', feature: 'memory' }],
   ['memory_versions', { kind: 'feature', feature: 'memory' }],
-  ['moment_links', { kind: 'no-feature-yet', feature: 'moments' }],
-  ['moment_reflections', { kind: 'no-feature-yet', feature: 'moments' }],
-  ['moment_texts', { kind: 'no-feature-yet', feature: 'moments' }],
-  ['moments', { kind: 'no-feature-yet', feature: 'moments' }],
+  ['moment_links', { kind: 'feature', feature: 'moments' }],
+  ['moment_reflections', { kind: 'feature', feature: 'moments' }],
+  [
+    'moment_texts',
+    {
+      kind: 'derived',
+      reason: "v1's list of the records with a moment's words; the import reads the records",
+    },
+  ],
+  ['moments', { kind: 'feature', feature: 'moments' }],
   ['nixie_pause', { kind: 'feature', feature: 'history' }],
   ['notebook_links', { kind: 'feature', feature: 'notebook' }],
   ['notebook_notes', { kind: 'feature', feature: 'notebook' }],
@@ -236,7 +242,7 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['wake_held', { kind: 'feature', feature: 'mail' }],
   ['wake_rule_windows', { kind: 'feature', feature: 'mail' }],
   ['wake_rules', { kind: 'feature', feature: 'mail' }],
-  ['wallet_purchases', { kind: 'no-feature-yet', feature: 'wallet' }],
+  ['wallet_purchases', { kind: 'feature', feature: 'wallet' }],
   [
     'web_fetch_links',
     {

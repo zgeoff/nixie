@@ -13,8 +13,13 @@ async function setupTest() {
   const kit = defineFeature()({ name: 'garden', subjects: {}, migrations: [] });
   const dug: string[] = [];
 
+  // The tools that fail to say whether they are offered.
+  const lost = new Set<string>();
+
   const buildDig = (tool: string) =>
     kit.operation({
+      isOffered: () =>
+        lost.has(tool) ? Promise.reject(new Error(`the ${tool} is lost`)) : Promise.resolve(true),
       description: `Digs with a ${tool}.`,
       input: z.strictObject({}),
       output: z.string(),
@@ -31,7 +36,16 @@ async function setupTest() {
     operations: { 'garden.spade': buildDig('spade'), 'garden.fork': buildDig('fork') },
   });
 
-  const testHost = await startTestHost({ features: [garden] });
+  const offerFailures: unknown[] = [];
+
+  const testHost = await startTestHost({
+    features: [garden],
+    log: (event, fields) => {
+      if (event === 'kernel.offer_failed') {
+        offerFailures.push(fields?.['operation']);
+      }
+    },
+  });
 
   const capability = testHost.capability(['garden.spade', 'garden.fork']);
 
@@ -44,6 +58,8 @@ async function setupTest() {
 
   return {
     dug,
+    lost,
+    offerFailures,
     readTools: (tools: ToolSurface) =>
       testHost.host.readPorts((wired) => tools.readTools({ wired, canLoad: true, carried: [] })),
     buildUse: (name: string): ToolUse => ({
@@ -101,6 +117,16 @@ test('it gives a name that two surfaces use to the first of them', async () => {
   await tools.use(ctx.buildUse('menu_pick'));
 
   expect({ count: listed.loaded.length, dug: ctx.dug }).toStrictEqual({ count: 1, dug: ['spade'] });
+});
+
+test('it logs an operation that fails to say whether it is offered once for the listing of each surface', async () => {
+  const ctx = await setupTest();
+
+  ctx.lost.add('fork');
+
+  await ctx.readTools(ctx.open([ctx.spade, ctx.fork]));
+
+  expect(ctx.offerFailures).toStrictEqual(['garden.fork', 'garden.fork']);
 });
 
 test('it puts what a tool can call in its description for a runner whose tools stay fixed', async () => {

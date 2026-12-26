@@ -7,6 +7,9 @@ import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 
 export interface MessageForgetControlProps {
   readonly messageID: string;
+
+  // what the question calls it
+  readonly noun: 'message' | 'reply';
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
@@ -39,12 +42,13 @@ export function MessageForgetControl(props: MessageForgetControlProps): ReactNod
 
   return (
     <ForgetConfirmation
-      label="Forget this message"
+      label={`Forget this ${props.noun}`}
+      needsEveryAnswer
       onClosed={() => {
         setOpen(false);
       }}
       onForgotten={props.onForgotten}
-      question="Forget this message for good? nixie erases its text."
+      question={`Forget this ${props.noun} for good? nixie erases its text.`}
       shownBy="conversation.read"
       subject={{ type: MESSAGE_SUBJECT_TYPE, id: props.messageID }}
     />

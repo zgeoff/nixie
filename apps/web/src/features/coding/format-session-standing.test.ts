@@ -6,7 +6,7 @@ test.each([
     how: 'started',
     state: 'starting',
     isFollowed: false,
-    text: 'runs outside nixie, which started it',
+    text: 'outside nixie, awaiting confirmation from the service',
   },
   {
     how: 'started',

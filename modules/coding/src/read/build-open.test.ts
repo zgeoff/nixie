@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
-import { startCodingHost } from '../test-utils/start-coding-host.ts';
+import { startCodingHostWithRows } from '../test-utils/start-coding-host.ts';
+import { readHistory } from './read-history.ts';
 
 interface PageInput {
   readonly codingID: string;
@@ -8,7 +9,7 @@ interface PageInput {
 }
 
 async function setupTest() {
-  const ctx = await startCodingHost();
+  const ctx = await startCodingHostWithRows();
 
   const entry = z.object({ what: z.string(), text: z.string().nullable() });
   const historyPage = z.object({ history: z.array(entry), next: z.number().nullable() });
@@ -149,12 +150,33 @@ test('it pages through your messages and what the session did as one history', a
 
   await ctx.runWorker('coding.follow');
 
-  const newest = await ctx.openHistory({ codingID });
+  const openedIDs: string[] = [];
+
+  const newest = await ctx.readCoding((tx) =>
+    readHistory(
+      {
+        ...tx,
+        readPayloads: (ids) => {
+          openedIDs.push(...ids);
+
+          return tx.readPayloads(ids);
+        },
+      },
+      codingID,
+    ),
+  );
+
   const earlier = await ctx.openHistory({ codingID, before: newest.next });
 
-  expect({ count: newest.history.length, oldest: newest.history.at(-1), earlier }).toStrictEqual({
+  expect({
+    count: newest.entries.length,
+    opened: openedIDs.toSorted(),
+    oldest: newest.entries.at(-1),
+    earlier,
+  }).toStrictEqual({
+    opened: newest.entries.map((entry) => entry.eventID).toSorted(),
     count: 50,
-    oldest: { what: 'progress', text: 'Slat 1.' },
+    oldest: expect.objectContaining({ what: 'progress', text: 'Slat 1.' }),
     earlier: { history: [{ what: 'message-sent', text: 'How far are you?' }], next: null },
   });
 });
@@ -167,13 +189,33 @@ test('it leaves nothing of your messages once you forget the session', async () 
   const codingID = await ctx.start('home');
 
   await ctx.readAs(null, 'coding.message', { codingID, text: 'Is the plum latch on?' });
+
+  const readRows = () =>
+    ctx.readCoding((tx) => tx.db.selectFrom('coding_messages').selectAll().execute());
+
+  const before = await readRows();
+
   await ctx.readAs(null, 'coding.stop', { codingID });
   await ctx.readAs(null, 'coding.forget', { codingID });
 
+  const live = await readRows();
   const logged = await ctx.readLoggedText();
   const opened = await ctx.callAs(null, 'coding.open', { codingID });
 
-  expect({ holds: logged.includes('Is the plum latch on?'), opened }).toMatchObject({
+  await ctx.rebuild();
+
+  const rebuilt = await readRows();
+
+  expect({
+    before,
+    live,
+    rebuilt,
+    holds: logged.includes('Is the plum latch on?'),
+    opened,
+  }).toMatchObject({
+    before: [{ session_id: codingID }],
+    live: [],
+    rebuilt: [],
     holds: false,
     opened: { kind: 'refused', refusal: { kind: 'unknown-session' } },
   });
