@@ -69,6 +69,7 @@ export const verifyFeatures = [
     summary: 'Put widgets on a screen, tap one, and forget one',
     area: 'Conversation',
   },
+  { name: 'moments', summary: 'Keep a stretch, read it back, and forget it', area: 'Conversation' },
   {
     name: 'texts',
     summary: 'Connect a phone number, send a text, and wake on one',
