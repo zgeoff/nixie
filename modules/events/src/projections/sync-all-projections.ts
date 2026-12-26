@@ -40,16 +40,11 @@ export async function syncAllProjections(
 
   const whole: ReplayLog = {
     kind: 'whole',
-    isEmpty:
-      rows.length === 0 &&
-      projections.filter((projection) => projection.kinds.length > 0).length > 1
-        ? null
-        : false,
+    isEmpty: rows.length === 0 && hasSeveralReaders(projections) ? null : false,
   };
 
   for (const projection of projections) {
-    // SQLite binds text as UTF-8, replacing an unpaired surrogate.
-    const key = JSON.stringify([projection.owner.toWellFormed(), projection.name.toWellFormed()]);
+    const key = toLedgerKey(projection);
     const recorded = ledger.get(key);
 
     const isSameVersion =
@@ -112,4 +107,29 @@ function findDuplicateProjection(
 
     return repeated;
   });
+}
+
+function hasSeveralReaders(projections: readonly BoundProjection[]): boolean {
+  let first: string | undefined;
+
+  for (const projection of projections) {
+    if (projection.kinds.length === 0) {
+      continue;
+    }
+
+    const key = toLedgerKey(projection);
+
+    first ??= key;
+
+    if (first !== key) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// SQLite binds text as UTF-8, replacing an unpaired surrogate.
+function toLedgerKey(projection: BoundProjection): string {
+  return JSON.stringify([projection.owner.toWellFormed(), projection.name.toWellFormed()]);
 }

@@ -2744,3 +2744,37 @@ test('it recognizes the name SQLite stored for an unpaired surrogate on the next
 
   expect(sync).toStrictEqual({ kind: 'synced', rebuilt: [] });
 });
+
+test('it skips the empty log probe for two names that bind to the same SQLite text', async () => {
+  const ctx = await setupTest();
+
+  const log = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [
+      { ...ctx.notes, name: 'labels\uD800' },
+      { ...ctx.notes, name: 'labels\uFFFD' },
+    ]),
+  ]);
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'event-1',
+      atMs: 1,
+      actorID: 'writer',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'first' },
+      clear: { label: 'first' },
+      payload: { text: 'Weather' },
+    }),
+  );
+
+  const statements = ctx.store.recordStatements();
+
+  const sync = await ctx.write((tx) => log.syncProjections(tx));
+
+  const reads = statements.filter((query) => query.sql.includes('select "seq" from "events_log"'));
+
+  expect({ reads: reads.length, sync }).toStrictEqual({
+    reads: 0,
+    sync: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'labels\uD800', throughSeq: 1 }] },
+  });
+});
