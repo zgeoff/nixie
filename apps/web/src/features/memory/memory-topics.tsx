@@ -7,6 +7,7 @@ import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { useMemoryReadGate } from './use-memory-read-gate.ts';
 
 const firstPage: string | null = null;
 const topicList = css({ display: 'flex', flexWrap: 'wrap', gap: '3', listStyleType: 'none' });
@@ -14,8 +15,10 @@ const topicList = css({ display: 'flex', flexWrap: 'wrap', gap: '3', listStyleTy
 // Every topic of what nixie knows about you, and about you both, with how many items it holds.
 export function MemoryTopics(): ReactNode {
   const nixie = useNixieClient();
+  const enabled = useMemoryReadGate();
 
   const pages = useInfiniteQuery({
+    enabled,
     queryKey: [...buildOperationKey('memory.recall'), 'topics'],
     queryFn: async (context) => {
       const page = await runRead(nixie, 'memory.recall', {

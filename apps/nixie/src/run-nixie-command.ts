@@ -323,6 +323,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
 
     return runMemoryCommand({
       args: parsed,
+      stopRequested: io.stopRequested,
       socketPath,
       print: io.print,
       requestAction: (action) =>

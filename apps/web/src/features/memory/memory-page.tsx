@@ -9,6 +9,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { UNUSED_DAYS } from './constants.ts';
 import { ForgetEverything } from './forget-everything.tsx';
+import { ForgottenItemsContext } from './forgotten-items-context.ts';
 import { formatSearchMode } from './format-search-mode.ts';
 import { MemoryExport } from './memory-export.tsx';
 import { MemoryItemView } from './memory-item-view.tsx';
@@ -17,6 +18,7 @@ import { MemoryRows } from './memory-rows.tsx';
 import { MemoryTopics } from './memory-topics.tsx';
 import { toItemRow } from './to-memory-row.ts';
 import type { MemorySearch, MemoryView } from './types.ts';
+import { useMemoryReadGate } from './use-memory-read-gate.ts';
 
 export interface MemoryPageProps {
   readonly search: MemorySearch;
@@ -27,35 +29,42 @@ export interface MemoryPageProps {
 // below it hold the rest.
 export function MemoryPage(props: MemoryPageProps): ReactNode {
   const search = props.search;
+  const [itemIDs, setItemIDs] = useState<ReadonlySet<string>>(new Set());
+
+  const onForgotten = (forgotten: readonly string[]): void => {
+    setItemIDs((previous) => new Set([...previous, ...forgotten]));
+  };
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Memory</h1>
-      {search.item === undefined ? null : (
-        <MemoryItemView
-          itemID={search.item}
-          key={search.item}
-          onClosed={() => {
-            const { item: _item, ...remaining } = search;
+    <ForgottenItemsContext value={{ itemIDs, onForgotten }}>
+      <main className={pageStyles.page}>
+        <h1 className={pageStyles.heading}>Memory</h1>
+        {search.item === undefined ? null : (
+          <MemoryItemView
+            itemID={search.item}
+            key={search.item}
+            onClosed={() => {
+              const { item: _item, ...remaining } = search;
 
-            props.onSearch(remaining);
+              props.onSearch(remaining);
+            }}
+          />
+        )}
+        <MemorySearchForm
+          key={search.query ?? ''}
+          onSearch={(query) => {
+            const next = query === '' ? {} : { query };
+
+            props.onSearch(next);
           }}
+          query={search.query ?? ''}
         />
-      )}
-      <MemorySearchForm
-        key={search.query ?? ''}
-        onSearch={(query) => {
-          const next = query === '' ? {} : { query };
-
-          props.onSearch(next);
-        }}
-        query={search.query ?? ''}
-      />
-      <MemoryViews />
-      <MemoryShown search={search} />
-      <MemoryExport />
-      <ForgetEverything />
-    </main>
+        <MemoryViews />
+        <MemoryShown search={search} />
+        <MemoryExport />
+        <ForgetEverything />
+      </main>
+    </ForgottenItemsContext>
   );
 }
 
@@ -171,10 +180,12 @@ interface MemoryResultsProps {
 
 function MemoryResults(props: MemoryResultsProps): ReactNode {
   const nixie = useNixieClient();
+  const enabled = useMemoryReadGate();
 
-  const found = useQuery(
-    buildOperationQuery(nixie, 'memory.recall', { query: props.query, limit: 50 }),
-  );
+  const found = useQuery({
+    ...buildOperationQuery(nixie, 'memory.recall', { query: props.query, limit: 50 }),
+    enabled,
+  });
 
   if (found.isPending) {
     return <p className={pageStyles.muted}>Searching…</p>;

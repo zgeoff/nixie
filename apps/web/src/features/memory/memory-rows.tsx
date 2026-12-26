@@ -1,9 +1,12 @@
+import { useIsMutating } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { MEMORY_FORGET_KEY } from './constants.ts';
+import { ForgottenItemsContext } from './forgotten-items-context.ts';
 import { MemoryBulkActions } from './memory-bulk-actions.tsx';
 import type { MemoryRow, MemorySearch } from './types.ts';
 
@@ -25,13 +28,23 @@ const words = css({ display: 'grid', gap: '1', minWidth: '0' });
 export function MemoryRows(props: MemoryRowsProps): ReactNode {
   const [tickedIDs, setTickedIDs] = useState<ReadonlySet<string>>(new Set());
   const [didForget, setForgot] = useState(false);
-  const ticked = props.rows.filter((row) => row.held !== null && tickedIDs.has(row.itemID));
+
+  // a change of the ticks would take the forget they started off the page
+  const isForgetting = useIsMutating({ mutationKey: MEMORY_FORGET_KEY }) > 0;
+  const forgotten = useContext(ForgottenItemsContext);
+
+  const visible = props.rows.filter(
+    (row) => row.held === null || !forgotten.itemIDs.has(row.itemID),
+  );
+
+  const ticked = visible.filter((row) => row.held !== null && tickedIDs.has(row.itemID));
 
   return (
     <>
-      {props.rows.length === 0 ? <p className={pageStyles.muted}>{props.empty}</p> : null}
-      {/* A tick or an untick closes an open confirmation, which speaks of the items ticked before it. */}
-      {ticked.length === 0 ? null : (
+      {visible.length === 0 ? <p className={pageStyles.muted}>{props.empty}</p> : null}
+      {/* A tick or an untick closes an open confirmation, which speaks of the items ticked before it.
+          A ticked item that leaves the list closes nothing, so what a change left stays in view. */}
+      {tickedIDs.size === 0 ? null : (
         <MemoryBulkActions
           key={[...tickedIDs].join(' ')}
           onDone={(change) => {
@@ -41,15 +54,16 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
           rows={ticked}
         />
       )}
-      {didForget && ticked.length === 0 ? <AfterForgetLines /> : null}
+      {didForget && tickedIDs.size === 0 ? <AfterForgetLines /> : null}
       <ul aria-label={props.label} className={pageStyles.list}>
-        {props.rows.map((row) => (
+        {visible.map((row) => (
           <li aria-label={row.shortID} className={pageStyles.row} key={row.itemID}>
             <div className={line}>
               {row.held === null ? null : (
                 <input
                   aria-label={`Pick ${row.shortID}`}
                   checked={tickedIDs.has(row.itemID)}
+                  disabled={isForgetting}
                   onChange={(event) => {
                     const next = new Set(tickedIDs);
 

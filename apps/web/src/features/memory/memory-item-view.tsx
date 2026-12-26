@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
@@ -10,6 +10,7 @@ import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { ForgottenItemsContext } from './forgotten-items-context.ts';
 import { formatMemoryMeta } from './format-memory-meta.ts';
 import { MemoryChangeConfirmation } from './memory-change-confirmation.tsx';
 import { MemoryEditForm } from './memory-edit-form.tsx';
@@ -30,7 +31,8 @@ const opened = css({ borderRadius: 'lg', borderWidth: '1px', padding: '4' });
 export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   const nixie = useNixieClient();
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
-  const isForgotten = forgotten !== null;
+  const removed = useContext(ForgottenItemsContext);
+  const isForgotten = forgotten !== null || removed.itemIDs.has(props.itemID);
 
   const read = useQuery({
     ...buildOperationQuery(nixie, 'memory.recall', {
@@ -48,12 +50,12 @@ export function MemoryItemView(props: MemoryItemViewProps): ReactNode {
   return (
     <section aria-label="Opened item" className={`${opened} ${pageStyles.stack}`}>
       <h2 className={pageStyles.subheading}>Opened item</h2>
-      {forgotten === null ? null : (
+      {isForgotten ? (
         <p role="status">
           The item is forgotten.
-          {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
+          {forgotten?.mayLeaveQuotes === true ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
         </p>
-      )}
+      ) : null}
       {isForgotten ? <AfterForgetLines /> : null}
       {!isForgotten && read.isPending ? (
         <p className={pageStyles.muted}>Loading the item…</p>

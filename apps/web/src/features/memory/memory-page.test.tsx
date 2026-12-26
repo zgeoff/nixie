@@ -1,15 +1,62 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
-import { focusManager } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
+import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
+import { memoryModule } from './memory-module.tsx';
 import { MemoryPage } from './memory-page.tsx';
 import { buildMockMemoryItem } from './test-utils/build-mock-memory-item.ts';
 import type { MemorySearch } from './types.ts';
+
+test('it keeps Close when a bulk forget removes the open item', async () => {
+  const user = userEvent.setup();
+  const onSearch = mock<(search: MemorySearch) => void>();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.list': {
+      items: [],
+      total: 1,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+    'memory.recall': {
+      kind: 'recalled',
+      items: [buildMockMemoryItem()],
+      missing: [],
+      after: null,
+    },
+    'memory.forget': {
+      kind: 'forgotten',
+      itemIDs: ['item-1'],
+      left: { items: 0, startedAtMs: 5 },
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={onSearch} search={{ view: 'retired', item: 'item-1' }} />,
+    { nixie: stub.nixie },
+  );
+
+  await rendered.findByText('Waters the ferns on Mondays', { selector: 'p' });
+  await user.click(rendered.getByRole('button', { name: 'Forget everything' }));
+  await rendered.findByText(/^Forget everything in memory\?/u);
+  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
+  await rendered.findByText('nixie forgot 1 item.');
+  await user.click(rendered.getByRole('button', { name: 'Close' }));
+
+  expect({
+    words: rendered.queryByText('Waters the ferns on Mondays', { selector: 'p' }),
+    searches: onSearch.mock.calls,
+  }).toStrictEqual({ words: null, searches: [[{ view: 'retired' }]] });
+});
 
 test('it opens with the pinned items, how full their space is, and the topics', async () => {
   const stub = buildStubNixie({
@@ -132,7 +179,11 @@ test('it forgets everything only on a second press, which says how many items go
       core: { items: 1, tokens: 12, budgetTokens: 2000 },
     },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
-    'memory.forget': { kind: 'forgotten', itemIDs: ['item-1', 'item-2'] },
+    'memory.forget': {
+      kind: 'forgotten',
+      itemIDs: ['item-1'],
+      left: { items: 0, startedAtMs: 5 },
+    },
   });
 
   const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
@@ -151,7 +202,7 @@ test('it forgets everything only on a second press, which says how many items go
 
   await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
 
-  const status = await rendered.findByText('nixie forgot 2 items.');
+  const status = await rendered.findByText('nixie forgot 1 item.');
 
   expect({
     before,
@@ -159,7 +210,475 @@ test('it forgets everything only on a second press, which says how many items go
     after: stub.calls
       .filter((call) => call.operation === 'memory.forget')
       .map((call) => call.input),
-  }).toStrictEqual({ before: 0, status: 'nixie forgot 2 items.', after: [{ all: true }] });
+  }).toStrictEqual({
+    before: 0,
+    status: 'nixie forgot 1 item.',
+    after: [{ all: true, startedAtMs: null }],
+  });
+});
+
+test('it says how many items went and how many are left when a forget of everything stops halfway', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [],
+      total: 2,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+  });
+
+  stub.updateValueByInput('memory.forget', () => {
+    stub.updateResult('memory.forget', {
+      kind: 'denied',
+      actionID: 'action-2',
+      reason: { text: 'no forgetting on a Sunday', credits: [] },
+    });
+
+    return { kind: 'forgotten', itemIDs: ['item-1'], left: { items: 3, startedAtMs: 5 } };
+  });
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const ask = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(ask);
+  await rendered.findByText(/^Forget everything in memory\?/u);
+  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert.textContent).toBe(
+    'The forget did not finish. 1 item forgotten, 3 left. A rule refuses this: no forgetting on a Sunday.',
+  );
+});
+
+test('it says how far a forget of everything got while it goes on', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [],
+      total: 2,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+  });
+
+  stub.updateValueByInput('memory.forget', () => {
+    stub.hold('memory.forget');
+
+    return { kind: 'forgotten', itemIDs: ['item-1'], left: { items: 3, startedAtMs: 5 } };
+  });
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const ask = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(ask);
+  await rendered.findByText(/^Forget everything in memory\?/u);
+  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
+
+  const line = await rendered.findByText(/^1 item forgotten/u);
+
+  expect(line.textContent).toBe(
+    '1 item forgotten, at most 3 left. Keep this page open. The forget stops when you leave it.',
+  );
+});
+
+test('it stops a forget of everything when you leave the page', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [],
+      total: 2,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+  });
+
+  const lefts = [1, 0];
+
+  stub.updateValueByInput('memory.forget', () => ({
+    kind: 'forgotten',
+    itemIDs: ['item-1'],
+    left: { items: lefts.shift() ?? 0, startedAtMs: 5 },
+  }));
+
+  const gate = stub.hold('memory.forget');
+
+  const queryClient = new QueryClient({ defaultOptions: { mutations: { networkMode: 'always' } } });
+
+  const rendered = renderWithRouter(
+    <QueryClientProvider client={queryClient}>
+      <MemoryPage onSearch={() => {}} search={{}} />
+    </QueryClientProvider>,
+    { nixie: stub.nixie },
+  );
+
+  const ask = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(ask);
+  await rendered.findByText(/^Forget everything in memory\?/u);
+  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
+
+  await waitFor(() => {
+    expect(queryClient.isMutating()).toBe(1);
+  });
+
+  rendered.unmount();
+  stub.release('memory.forget');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(queryClient.isMutating()).toBe(0);
+  });
+
+  expect(
+    stub.calls.filter((call) => call.operation === 'memory.forget').map((call) => call.input),
+  ).toStrictEqual([{ all: true, startedAtMs: null }]);
+});
+
+test('it holds the ticks still while it forgets the items you ticked', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.recall': {
+      kind: 'topic',
+      lines: ['item-1', 'item-2'].map((itemID, index) => ({
+        itemID,
+        shortID: `m-${String(index + 1)}`,
+        gist: `bean row ${String(index + 1)}`,
+        topic: 'Garden',
+        subject: 'owner',
+        isPinned: false,
+        version: 1,
+      })),
+      total: 2,
+      after: null,
+    },
+  });
+
+  stub.hold('memory.forget');
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ topic: 'Garden' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const tick = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
+
+  await user.click(tick);
+
+  await user.click(
+    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
+      name: 'Forget',
+    }),
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  expect(tick).toBeDisabled();
+});
+
+test('it reads its lists again once, after the last item of a forget', async () => {
+  const user = userEvent.setup();
+  const streams = buildLiveStreams();
+  const lefts = [1, 0];
+
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [
+        { kind: 'item', item: buildMockMemoryItem() },
+        {
+          kind: 'item',
+          item: buildMockMemoryItem({ itemID: 'item-2', shortID: 'm-8', gist: 'orchids' }),
+        },
+      ],
+      total: 2,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+  });
+
+  const second = Promise.withResolvers<PromiseWithResolvers<void>>();
+
+  stub.updateValueByInput('memory.forget', () => {
+    second.resolve(stub.hold('memory.forget'));
+
+    return {
+      kind: 'forgotten',
+      itemIDs: [lefts.length === 2 ? 'item-1' : 'item-2'],
+      left: { items: lefts.shift() ?? 0, startedAtMs: 5 },
+    };
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <MemoryPage onSearch={() => {}} search={{}} />
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+      },
+      modules: [memoryModule],
+    },
+  );
+
+  const countReads = () => stub.calls.filter((call) => call.operation === 'memory.recall').length;
+
+  const ask = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(ask);
+  await rendered.findByText(/^Forget everything in memory\?/u);
+
+  const before = countReads();
+  const visibleBefore = rendered.getAllByText('fern watering').length;
+
+  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
+  await rendered.findByText(/^1 item forgotten/u);
+
+  await act(async () => {
+    streams.opened[0]?.push({
+      kind: 'event',
+      event: buildMockWireEvent({ eventKind: 'memory.item-forgotten' }),
+    });
+
+    await Promise.resolve();
+  });
+
+  const gate = await second.promise;
+
+  await user.hover(ask);
+
+  const during = countReads() - before;
+  const visibleDuring = rendered.queryAllByText('fern watering').length;
+  const others = rendered.queryAllByText('orchids').length;
+
+  gate.resolve();
+
+  await rendered.findByText('nixie forgot 2 items.');
+
+  await waitFor(() => {
+    expect({
+      visibleBefore,
+      visibleDuring,
+      others,
+      during,
+      after: countReads() - before,
+    }).toStrictEqual({
+      visibleBefore: 2,
+      visibleDuring: 0,
+      others: 2,
+      during: 0,
+      after: 1,
+    });
+  });
+});
+
+test('it forgets the items you ticked one by one, and names those a stop left', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.recall': {
+      kind: 'topic',
+      lines: ['item-1', 'item-2', 'item-3'].map((itemID, index) => ({
+        itemID,
+        shortID: `m-${String(index + 1)}`,
+        gist: `bean row ${String(index + 1)}`,
+        topic: 'Garden',
+        subject: 'owner',
+        isPinned: false,
+        version: 1,
+      })),
+      total: 3,
+      after: null,
+    },
+  });
+
+  stub.updateValueByInput('memory.forget', () => {
+    stub.updateResult('memory.forget', {
+      kind: 'denied',
+      actionID: 'action-2',
+      reason: { text: 'no forgetting on a Sunday', credits: [] },
+    });
+
+    return { kind: 'forgotten', itemIDs: ['item-1'] };
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ topic: 'Garden' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const first = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
+
+  await user.click(first);
+  await user.click(rendered.getByRole('checkbox', { name: 'Pick m-2' }));
+  await user.click(rendered.getByRole('checkbox', { name: 'Pick m-3' }));
+
+  await user.click(
+    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
+      name: 'Forget',
+    }),
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    visible: rendered.queryAllByText(/^bean row/u).map((row) => row.textContent),
+    alert: alert.textContent,
+    forgets: stub.calls
+      .filter((call) => call.operation === 'memory.forget')
+      .map((call) => call.input),
+  }).toStrictEqual({
+    visible: ['bean row 2', 'bean row 3'],
+    alert:
+      'The forget did not finish. 1 item forgotten, 2 left.m-2: A rule refuses this: no forgetting on a Sunday.m-3',
+    forgets: [
+      { items: [{ itemID: 'item-1', version: 1, state: 'active' }] },
+      { items: [{ itemID: 'item-2', version: 1, state: 'active' }] },
+    ],
+  });
+});
+
+test('it goes on to the next item you ticked when one changed since', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie(
+    {
+      'memory.recall': {
+        kind: 'topic',
+        lines: ['item-1', 'item-2'].map((itemID, index) => ({
+          itemID,
+          shortID: `m-${String(index + 1)}`,
+          gist: `bean row ${String(index + 1)}`,
+          topic: 'Garden',
+          subject: 'owner',
+          isPinned: false,
+          version: 1,
+        })),
+        total: 2,
+        after: null,
+      },
+    },
+    {
+      'memory.forget': {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'stale-items' },
+        sentence: 'It changed.',
+      },
+    },
+  );
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ topic: 'Garden' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const first = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
+
+  await user.click(first);
+  await user.click(rendered.getByRole('checkbox', { name: 'Pick m-2' }));
+
+  await user.click(
+    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
+      name: 'Forget',
+    }),
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    alert: alert.textContent,
+    forgets: stub.calls
+      .filter((call) => call.operation === 'memory.forget')
+      .map((call) => call.input),
+  }).toStrictEqual({
+    alert:
+      'The forget did not finish. At least 0 items forgotten, at most 2 left.m-1: It changed.m-2: It changed.',
+    forgets: [
+      { items: [{ itemID: 'item-1', version: 1, state: 'active' }] },
+      { items: [{ itemID: 'item-2', version: 1, state: 'active' }] },
+    ],
+  });
+});
+
+test('it still names the item a forget left once that item is off the list', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie(
+    {
+      'memory.recall': {
+        kind: 'topic',
+        lines: [
+          {
+            itemID: 'item-1',
+            shortID: 'm-1',
+            gist: 'the bean row',
+            topic: 'Garden',
+            subject: 'owner',
+            isPinned: false,
+            version: 1,
+          },
+        ],
+        total: 1,
+        after: null,
+      },
+    },
+    {
+      'memory.forget': {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'stale-items' },
+        sentence: 'It changed.',
+      },
+    },
+  );
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ topic: 'Garden' }} />,
+    { nixie: stub.nixie },
+  );
+
+  const tick = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
+
+  await user.click(tick);
+
+  await user.click(
+    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
+      name: 'Forget',
+    }),
+  );
+
+  stub.updateValue('memory.recall', { kind: 'topic', lines: [], total: 0, after: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+  await rendered.findByText('No active item has this topic.');
+
+  expect({
+    alert: rendered.queryByRole('alert')?.textContent,
+    move: rendered.queryByRole('button', { name: 'Move' }),
+  }).toStrictEqual({
+    alert: 'The forget did not finish. At least 0 items forgotten, at most 1 left.m-1: It changed.',
+    move: null,
+  });
 });
 
 test("it shows each module's line after you forget everything", async () => {
@@ -173,7 +692,11 @@ test("it shows each module's line after you forget everything", async () => {
       core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
-    'memory.forget': { kind: 'forgotten', itemIDs: ['item-1'] },
+    'memory.forget': {
+      kind: 'forgotten',
+      itemIDs: ['item-1'],
+      left: { items: 0, startedAtMs: 5 },
+    },
   });
 
   const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {

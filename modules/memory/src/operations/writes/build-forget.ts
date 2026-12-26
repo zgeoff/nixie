@@ -15,6 +15,9 @@ const forgottenOutput = z.object({
   kind: z.literal('forgotten'),
   itemIDs: z.array(field.id('memory.item')),
 
+  // what a forget of everything has still to do, and what its next call takes
+  left: z.object({ items: z.int(), startedAtMs: field.time() }).exactOptional(),
+
   // a damaged record hid what it links to, so something that quotes an item may stay
   mayLeaveQuotes: z.literal(true).exactOptional(),
 });
@@ -27,7 +30,8 @@ const FORGETS_MEMORY = {
 } as const;
 
 // Erases every event of each item, and every event that copies it, all in one transaction or none.
-// It opens no words, so an item that can't be read can still be forgotten.
+// It opens no words, so an item that can't be read can still be forgotten. nixie answers nothing
+// while the transaction runs, so the page and the reset command ask for one item at a time.
 export function buildForget(): Operation<
   MemoryScope,
   ForgetInput,
@@ -36,7 +40,7 @@ export function buildForget(): Operation<
 > {
   return {
     description:
-      'Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of them changed since the page showed it, nothing is forgotten.',
+      'Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of the items named changed since the page showed it, nothing is forgotten. Supply startedAtMs to forget one item at a time and count those left.',
     input: forgetInput,
     output: forgottenOutput,
     refusal: memoryRefusal,
@@ -46,10 +50,25 @@ export function buildForget(): Operation<
     sources: () => [],
     apply: async (tx, input) => {
       if ('all' in input) {
-        const every = await readHeldItems(tx, null);
-        const forgottenAll = await writeForgets(tx, [...every.keys()]);
+        if (input.startedAtMs === undefined) {
+          const every = await readHeldItems(tx, null);
+          const forgottenAll = await writeForgets(tx, [...every.keys()]);
 
-        return done(forgottenAll);
+          return done(forgottenAll);
+        }
+
+        const startedAtMs = input.startedAtMs ?? tx.nowMs;
+
+        const oldest = await readOldestItem(tx, startedAtMs);
+
+        const oldestIDs = oldest === null ? [] : [oldest.itemID];
+
+        const forgottenOldest = await writeForgets(tx, oldestIDs);
+
+        return done({
+          ...forgottenOldest,
+          left: { items: oldest?.itemsAfter ?? 0, startedAtMs },
+        });
       }
 
       const itemIDs = [...new Set(input.items.map((item) => item.itemID))];
@@ -75,7 +94,9 @@ export function buildForget(): Operation<
 
 function formatSentence(input: ForgetInput): string {
   if ('all' in input) {
-    return 'Forget everything in memory, for good';
+    return input.startedAtMs === undefined
+      ? 'Forget everything in memory, for good'
+      : 'Forget the oldest item in memory, for good';
   }
 
   return input.items.length === 1
@@ -123,4 +144,27 @@ async function writeForgets(
     itemIDs: itemIDs.map((itemID) => toItemID(itemID)),
     ...(mayLeaveQuotes ? { mayLeaveQuotes: true } : {}),
   };
+}
+
+interface OldestItem {
+  readonly itemID: string;
+  readonly itemsAfter: number;
+}
+
+// The oldest item remembered by this time, with how many come after it, or null when there is none.
+async function readOldestItem(
+  tx: ReadTx<MemoryScope>,
+  untilMs: number,
+): Promise<OldestItem | null> {
+  const row = await tx.db
+    .selectFrom('memory_item_items')
+    .select((eb) => ['item_id', eb.fn.countAll<number>().over().as('items')])
+    .where('is_forgotten', '=', 0)
+    .where('created_at_ms', '<=', untilMs)
+    .orderBy('created_at_ms')
+    .orderBy('item_id')
+    .limit(1)
+    .executeTakeFirst();
+
+  return row === undefined ? null : { itemID: row.item_id, itemsAfter: row.items - 1 };
 }
