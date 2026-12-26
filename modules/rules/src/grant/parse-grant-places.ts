@@ -80,7 +80,7 @@ function parsePlace(line: string, known: KnownPlaces): ParsedPlace {
 
   const id = match(kind)
     .with('address', () => normalizeAddress(written))
-    .with('host', () => normalizeHost(written))
+    .with('host', 'repository-host', () => normalizeHost(written))
     .with(
       'origin',
       'payment-frame',
@@ -106,8 +106,11 @@ function parsePlace(line: string, known: KnownPlaces): ParsedPlace {
     };
   }
 
+  // The host of a repository is written as any other, so what no host can be is no repository's either.
+  const checked = kind === 'repository-host' ? 'host' : kind;
+
   const [issue] = collectRuleIssues(
-    { name: 'places', ruling: 'allow', impact: { destinations: [{ kind, in: [id] }] } },
+    { name: 'places', ruling: 'allow', impact: { destinations: [{ kind: checked, in: [id] }] } },
     { effects: new Set(), placeLists: known.placeLists, causeTypes: new Set() },
   );
 

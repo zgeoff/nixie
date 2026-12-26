@@ -5,7 +5,7 @@ test('it says what goes with a session and what the coding service keeps', async
   const described = await describeSessionForget({ type: 'coding.session', id: 'session-1' });
 
   expect(described?.lines.map((line) => line.sentence)).toStrictEqual([
-    'Its name, its brief, its notes and its answers go, also from the conversation.',
+    'Its name, its brief, its notes, its answers and your messages to it go, also from the conversation.',
     'The coding service keeps its own copy.',
   ]);
 });

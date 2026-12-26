@@ -706,7 +706,11 @@ declare module '@heynixie/contract' {
             | 'decision'
             | 'answered'
             | 'unanswered'
-            | 'lost';
+            | 'lost'
+            | 'message-waiting'
+            | 'message-sent'
+            | 'message-failed'
+            | 'message-unsure';
 
           // field: time
           readonly atMs: number;
@@ -9432,6 +9436,7 @@ declare module '@heynixie/contract' {
             };
             readonly name: string;
             readonly how: 'started' | 'joined';
+            readonly standing: 'open' | 'let-go' | 'ended' | 'unsure';
             readonly state: string | null;
             readonly waitsForYou: boolean;
             readonly lastEventAtMs: number | null;

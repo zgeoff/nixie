@@ -293,7 +293,10 @@ interface WorkRow {
   subject: SubjectRef; // coding's session, as a codingID
   name: string;
   how: 'started' | 'joined'; // by nixie, or by somebody else and then followed
-  state: string | null; // in words, such as 'Waiting for you'. null for a joined one
+  // let-go: nixie stopped following it, and it may still run
+  // unsure: nixie never learned whether it started
+  standing: 'open' | 'let-go' | 'ended' | 'unsure';
+  state: string | null; // in words, such as 'Waiting for you'. null for one nixie joined or let go
   waitsForYou: boolean; // these come first
   lastEventAtMs: number | null;
   href: string; // its own page
