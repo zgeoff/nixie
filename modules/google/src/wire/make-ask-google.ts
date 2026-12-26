@@ -47,7 +47,7 @@ export function makeAskGoogle(
       .with({ kind: 'rate-limited' }, (limited) => {
         throw toLimitError(limited.retryAfterMs, attempt.changed);
       })
-      .with({ kind: 'unauthorised' }, () => {
+      .with({ kind: 'ended' }, { kind: 'unauthorised' }, () => {
         throw new SignInEndedError({ changed: attempt.changed });
       })
       .with({ kind: 'server-error' }, (failed) => {

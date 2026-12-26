@@ -21,10 +21,10 @@ interface MailWords {
   readonly html: string | null;
 }
 
-// unsupported: HTML alone, and nixie has nothing to read it with. unreadable: its reader failed.
+// unsupported: HTML alone, and nixie has nothing to read it with, or its reader failed.
 export type FoundWords =
   | { readonly kind: 'read'; readonly read: LinkedText }
-  | { readonly kind: 'unreadable' | 'unsupported' };
+  | { readonly kind: 'unsupported' };
 
 export type ReadWords = (words: MailWords, signal: AbortSignal) => Promise<FoundWords>;
 
@@ -64,7 +64,7 @@ export function makeReadWords(html: HTMLReader | null): ReadWords {
         throw error;
       }
 
-      return { kind: 'unreadable' };
+      return { kind: 'unsupported' };
     }
   };
 }

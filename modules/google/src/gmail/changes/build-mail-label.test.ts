@@ -58,7 +58,11 @@ test('it asks you about a change of labels while Google stays silent', async () 
   ctx.google.hooks.isSilent = (_request, when) => when === 'before';
 
   await ctx.actOverTime('google.mail-label', { threadIDs: [ctx.threadID], add: ['Garden'] });
-  await ctx.advance(900_000);
+
+  // The third try starts, hears nothing and gives up.
+  await ctx.advance(120_000);
+  await ctx.advance(60_000);
+  await ctx.advance(30_000);
 
   const cards = await ctx.readCards();
 

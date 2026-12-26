@@ -16,7 +16,7 @@ import {
 import type { AccountID, GoogleScope, Permission } from '../types.ts';
 import { makeAskGoogle } from '../wire/make-ask-google.ts';
 import { SignInEndedError } from '../wire/sign-in-ended-error.ts';
-import { REQUEST_LIMIT_MS, TRIES, WAIT_MS } from './constants.ts';
+import { READ_TRIES, REQUEST_LIMIT_MS, WAIT_MS } from './constants.ts';
 import { readSettled } from './read-settled.ts';
 import type { SettledAsk } from './read-settled.ts';
 import { settledItem } from './settled-item.ts';
@@ -165,7 +165,7 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
       retry: { kind: 'repeatable' },
       whenUnknown: 'fail',
       timeLimitMs: REQUEST_LIMIT_MS,
-      tries: () => TRIES,
+      tries: () => READ_TRIES,
       waitMs: WAIT_MS,
       attempt: async (intent, context) => {
         const ask = makeAskGoogle(deps.callAccount, context, intent.accountID);
