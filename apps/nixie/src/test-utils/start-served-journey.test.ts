@@ -11,11 +11,15 @@ import { openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sql
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
 import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
+import type { NixieHost } from '../start/open-nixie-host.ts';
+import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { createTestStack } from './create-test-stack.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
@@ -28,14 +32,9 @@ import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-served-journey-'));
 
-  const running: ServedJourney[] = [];
+  const stack = createTestStack();
 
-  // Bun runs these hooks first in, first out: every nixie stops before its folder goes.
-  onTestFinished(async () => {
-    await Promise.all(running.map((served) => served.stop()));
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
 
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
@@ -243,8 +242,23 @@ async function setupTest() {
       });
     },
 
+    startOnDisk: async (model: JourneyModel) => {
+      const started = await startNixieHost(
+        { ...store, homeZone: 'UTC' },
+        { clock, ids: systemIDs, log: () => {}, model: model.direct },
+      );
+
+      invariant(started.kind === 'started', 'nixie started');
+
+      const stop = makeStopHost({ nixie: started.nixie });
+
+      stack.defer(stop);
+
+      return { you: started.nixie.you, stop };
+    },
+
     // Waits until the conversation holds as many messages.
-    waitForMessages: (you: ReturnType<ServedJourney['client']>, count: number) =>
+    waitForMessages: (you: NixieHost['you'], count: number) =>
       waitFor(async () => {
         const read = await you.act('conversation.read', {});
 
@@ -299,7 +313,9 @@ async function setupTest() {
     start: async (port: number, options: ServedJourneyOptions = {}) => {
       const served = await startServedJourney(store, port, { clock, ...options });
 
-      running.push(served);
+      stack.defer(async () => {
+        await served.stop();
+      });
 
       return served;
     },
@@ -1150,15 +1166,12 @@ test('it answers you in the conversation once you resume a restored store, and a
     () => ({ blocks: [{ type: 'text', text: 'Sow them in April.' }], stopReason: 'end_turn' }),
   ]);
 
-  const first = await ctx.start(0, { model });
-
-  await first.stop();
   await ctx.restoreStore();
 
-  const second = await ctx.start(0, { model });
-  const laptop = await second.enrol('Laptop');
+  const restored = await ctx.start(0, { model });
+  const laptop = await restored.enrol('Laptop');
 
-  const you = second.client(laptop.token);
+  const you = restored.client(laptop.token);
 
   await you.act('conversation.post', { text: 'When do I sow the peas?' });
 
@@ -1202,20 +1215,18 @@ test('it tells the assistant once that nixie was restored, at your next message,
       expect(model.requests).toHaveLength(count);
     });
 
-  const first = await ctx.start(0, { model });
-  const laptop = await first.enrol('Laptop');
+  const first = await ctx.startOnDisk(model);
 
-  const before = first.client(laptop.token);
+  const before = first.you;
 
   await before.act('conversation.post', { text: 'When do I sow the peas?' });
   await ctx.waitForMessages(before, 2);
   await first.stop();
   await ctx.restoreStore();
 
-  const second = await ctx.start(0, { model });
-  const tablet = await second.enrol('Tablet');
+  const second = await ctx.startOnDisk(model);
 
-  const you = second.client(tablet.token);
+  const you = second.you;
 
   await you.act('kernel.resume', {});
 

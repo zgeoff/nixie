@@ -1,4 +1,3 @@
-import { onTestFinished } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createDeploymentProvider, streamModelAnswer } from '@heynixie/model-provider';
@@ -10,6 +9,7 @@ import invariant from 'tiny-invariant';
 import type { CommandIO } from '../run-nixie-command.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildSplitRuntime } from './build-split-runtime.ts';
+import { createTestStack } from './create-test-stack.ts';
 import { readGuestProgram } from './read-guest-program.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
 
@@ -100,7 +100,7 @@ export async function writeJourneyModel(
     fetch: answerBrokerRequest,
   });
 
-  onTestFinished(() => server.stop(true));
+  createTestStack().defer(() => server.stop(true));
 
   const origin = `http://127.0.0.1:${String(server.port)}`;
 
