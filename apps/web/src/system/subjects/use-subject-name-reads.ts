@@ -38,9 +38,10 @@ export function useSubjectNameReads(subjects: readonly SubjectRef[]): readonly S
 
   return subjects.map((subject, index) => {
     const name = reads[index];
+    const text = name === undefined || name.isError ? null : name.data;
 
     return {
-      text: name?.isError ? formatSubject(subject) : (name?.data ?? formatSubject(subject)),
+      text: text ?? formatSubject(subject),
       isSettled: namers[index] === null || (name !== undefined && hasFirstTryEnded(name)),
     };
   });
