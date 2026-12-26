@@ -7,14 +7,14 @@ import type { Actors } from '../start/types.ts';
 // host of a coding session's repository counts as a host, so a block and your yes cover it.
 export function buildNixiePlaces(
   actors: Pick<Actors, 'owner'>,
-  own: PlacesOptions['own'],
-  readIsActing: NonNullable<PlacesOptions['readIsActing']>,
+  needs: Pick<PlacesOptions, 'own' | 'scrubText'> & Required<Pick<PlacesOptions, 'readIsActing'>>,
 ) {
   const places = createPlaces({
     isYou: (actor) => actor.id === actors.owner.id,
-    own,
+    own: needs.own,
+    scrubText: needs.scrubText,
     hostKinds: ['host', 'repository-host'],
-    readIsActing,
+    readIsActing: needs.readIsActing,
   });
 
   return {

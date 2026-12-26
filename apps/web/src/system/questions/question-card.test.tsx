@@ -23,9 +23,54 @@ function setupTest() {
     'rules.change': { rule: 'rule-1', version: 1 },
   });
 
+  const mailQuestion = buildMockQuestion({
+    operation: 'gmail.send',
+    choices: [
+      { choice: 'approve', label: 'Send', takesEdits: true },
+      { choice: 'reject', label: 'Reject' },
+    ],
+    description: {
+      kind: 'drawn',
+      value: {
+        sentence: 'Send a mail to sam@example.org',
+        fields: [
+          { label: 'As HTML', html: '<p>Does 10 suit you?</p>' },
+          {
+            label: 'Text',
+            value: 'Does 10 suit you?',
+            edit: { path: ['text'], kind: 'text', clears: [['html']] },
+          },
+          { label: 'Note', value: 'Bring gloves', edit: { path: ['note'], kind: 'text' } },
+        ],
+      },
+      version: 'version-1',
+    },
+  });
+
+  const MailCard = (): ReactNode => {
+    const [outcome, setOutcome] = useState<CardOutcome | null>(null);
+
+    return (
+      <QuestionCard
+        areNamesSettled
+        onSettled={(_question, answer) => {
+          if (answer.kind === 'answered') {
+            setOutcome(answer);
+          }
+        }}
+        outcome={outcome}
+        question={mailQuestion}
+      />
+    );
+  };
+
   return {
     calls: stub.calls,
     nixie: stub.nixie,
+
+    // a card of a mail with HTML, whose text and note you can edit
+    mailQuestion,
+    renderMailCard: () => render(<MailCard />, { nixie: stub.nixie }),
     updateValue: stub.updateValue,
     updateResult: stub.updateResult,
     user: userEvent.setup(),
@@ -383,7 +428,7 @@ test('it turns every button of the card off while the page catches up', () => {
         outcome={null}
         question={buildMockQuestion({
           choices: [
-            { choice: 'approve', label: 'Water' },
+            { choice: 'approve', label: 'Water', takesEdits: true },
             { choice: 'reject', label: 'Reject' },
             { choice: 'later', label: 'Later' },
           ],
@@ -426,6 +471,148 @@ test('it turns every button of the card off while the page catches up', () => {
   ]);
 });
 
+test('it hides the HTML of a mail while your text differs, and shows it again when you put the text back', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderMailCard();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Note' }), '!');
+
+  const isShownAfterNote = rendered.queryByTitle('As HTML') !== null;
+
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!!');
+
+  const typed = rendered.getByRole('textbox', { name: 'Text' }).textContent;
+  const isShownAfterText = rendered.queryByTitle('As HTML') !== null;
+
+  await ctx.user.keyboard('{Backspace}{Backspace}');
+
+  expect({ typed, isShownAfterNote, isShownAfterText }).toStrictEqual({
+    typed: 'Does 10 suit you?!!',
+    isShownAfterNote: true,
+    isShownAfterText: false,
+  });
+
+  expect(rendered.getByTitle('As HTML')).toBeInTheDocument();
+});
+
+test('it shows the HTML of a mail again when you cancel the edit', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderMailCard();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Cancel edit' }));
+
+  expect(rendered.getByTitle('As HTML')).toBeInTheDocument();
+});
+
+test('it keeps the HTML of a mail off the card once you approved your own text', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderMailCard();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Send' }));
+  await rendered.findByText('Approved. nixie ran it.');
+
+  expect(rendered.getAllByRole('definition').map((line) => line.textContent)).toStrictEqual([
+    'Does 10 suit you?!',
+    'Bring gloves',
+  ]);
+});
+
+test('it keeps the HTML of a mail off while the card shows your text after another browser answered', async () => {
+  const ctx = setupTest();
+
+  const Card = (): ReactNode => {
+    const [outcome, setOutcome] = useState<CardOutcome | null>(null);
+
+    return (
+      <>
+        <QuestionCard
+          areNamesSettled
+          onSettled={() => {}}
+          outcome={outcome}
+          question={ctx.mailQuestion}
+        />
+        <button
+          onClick={() => {
+            setOutcome({ kind: 'gone' });
+          }}
+          type="button"
+        >
+          Answer elsewhere
+        </button>
+      </>
+    );
+  };
+
+  const rendered = renderWithRouter(<Card />, { nixie: ctx.nixie });
+
+  const editButton = await rendered.findByRole('button', { name: 'Edit' });
+
+  await ctx.user.click(editButton);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Answer elsewhere' }));
+
+  expect(rendered.getByRole('textbox', { name: 'Text' })).toHaveTextContent('Does 10 suit you?!');
+  expect(rendered.queryByTitle('As HTML')).toBeNull();
+});
+
+test('it shows the HTML of a mail that you rejected after an edit', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.answer', {
+    kind: 'answered',
+    result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-owner' },
+  });
+
+  const rendered = ctx.renderMailCard();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text' }), '!');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Reject' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Reject' }));
+  await rendered.findByText('Rejected. nixie did not run it.');
+
+  expect(rendered.getByTitle('As HTML')).toBeInTheDocument();
+});
+
+test('it offers no edit on a card that asks whether a send happened, because sending again sends the same words', () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={{
+        ...ctx.mailQuestion,
+        reason: {
+          kind: 'unknown-send',
+          sendID: 'send-1',
+          attempts: 1,
+          why: 'refused',
+          probes: [],
+        },
+        choices: [
+          { choice: 'happened', label: 'It went' },
+          { choice: 'retry', label: 'Send it again' },
+          { choice: 'drop', label: 'Drop it' },
+        ],
+      }}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  expect(rendered.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+    'It went',
+    'Send it again',
+    'Drop it',
+  ]);
+});
+
 test('it says why nixie lost track of a send, and what each check found when', () => {
   const ctx = setupTest();
 
@@ -459,6 +646,256 @@ test('it says why nixie lost track of a send, and what each check found when', (
   expect(checks).toHaveTextContent(
     /^nixie checked at .+: it had not gone through\.nixie checked at .+: nixie could not tell\.$/u,
   );
+});
+
+test('it says that no rule was saved when nixie refuses the rule after your approval', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('rules.change', {
+    kind: 'failed',
+    actionID: 'action-2',
+    reason: 'the disk is full',
+  });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: {
+              always: { name: 'always garden.water', ruling: 'allow' },
+              alwaysWords: '**Allow** `garden.water`.',
+            },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByText('Remember a permission'));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Always allow' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert.textContent).toBe(
+    'Approved, but nixie did not save the rule. It failed when it ran: the disk is full.',
+  );
+});
+
+test.each([
+  ['Send it again', 'retry'],
+  ['It happened', 'happened'],
+  ['Drop it', 'drop'],
+] as const)('it answers a send that nixie lost track of with %s', async (label, choice) => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        reason: {
+          kind: 'unknown-send',
+          sendID: 'send-1',
+          attempts: 1,
+          why: 'probe-unknown',
+          probes: [],
+        },
+        choices: [
+          { choice: 'retry', label: 'Send it again' },
+          { choice: 'happened', label: 'It happened' },
+          { choice: 'drop', label: 'Drop it' },
+        ],
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: label }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toStrictEqual([
+      { questionID: 'question-1', choice, seenDescriptionVersion: 'version-1' },
+    ]);
+  });
+});
+
+test('it puts the words back when you cancel an edit, and approves them unchanged', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        choices: [{ choice: 'approve', label: 'Water', takesEdits: true }],
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Water the tomato bed',
+            fields: [{ label: 'Note', value: 'Two cans', edit: { path: ['note'], kind: 'text' } }],
+          },
+          version: 'version-1',
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Note' }), ' and a half');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Cancel edit' }));
+
+  const words = rendered.queryByText('Two cans');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toStrictEqual([
+      { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' },
+    ]);
+  });
+
+  expect(words).toBeInTheDocument();
+});
+
+test('it says why nixie refused your change, and keeps the card open with your words', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.answer', {
+    kind: 'invalid-edit',
+    issues: [{ path: ['note'], message: 'a note holds one line' }],
+  });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        choices: [{ choice: 'approve', label: 'Water', takesEdits: true }],
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Water the tomato bed',
+            fields: [{ label: 'Note', value: 'Two cans', edit: { path: ['note'], kind: 'text' } }],
+          },
+          version: 'version-1',
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Note' }), ' and a half');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+
+  const status = await rendered.findByText(/^nixie refused your change/u);
+
+  expect({
+    role: status.getAttribute('role'),
+    text: status.textContent,
+    note: rendered.getByRole('textbox', { name: 'Note' }),
+    approve: rendered.getByRole('button', { name: 'Water' }),
+  }).toStrictEqual({
+    role: 'status',
+    text: 'nixie refused your change: a note holds one line.',
+    note: expect.objectContaining({ value: 'Two cans and a half' }),
+    approve: expect.objectContaining({ disabled: false }),
+  });
+});
+
+test('it says why an answer did not reach nixie, and lets you press again', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('kernel.answer', { kind: 'stopped', hasBegun: false });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion()}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    text: alert.textContent,
+    approve: rendered.getByRole('button', { name: 'Water' }),
+  }).toStrictEqual({
+    text: 'nixie is stopping or has not started. Try again in a moment.',
+    approve: expect.objectContaining({ disabled: false }),
+  });
+});
+
+test('it sends the note you wrote beside the time you put the card off to', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({ choices: [{ choice: 'later', label: 'Later' }] })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
+  await ctx.user.type(rendered.getByRole('textbox', { name: /note/iu }), 'after the rain');
+  await ctx.user.click(rendered.getByRole('button', { name: 'In 1 hour' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toStrictEqual([
+      {
+        questionID: 'question-1',
+        choice: 'later',
+        seenDescriptionVersion: 'version-1',
+        note: 'after the rain',
+        laterUntilMs: 1_800_003_600_000,
+      },
+    ]);
+  });
+});
+
+test.each([
+  ["no time past the action's own deadline", 'operation', 0],
+  ['a time past the day the card lapses', 'policy', 1],
+] as const)('it offers %s when you put a card off', async (_name, source, count) => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        choices: [{ choice: 'later', label: 'Later' }],
+        expiry: { atMs: 1_800_001_800_000, source },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Later' }));
+
+  expect(rendered.queryAllByRole('button', { name: 'In 1 hour' })).toHaveLength(count);
 });
 
 test.each(['instructions.edit', 'skills.edit'])(

@@ -4,7 +4,6 @@
 - Updated: 2026-12-23
 - Decided by: the user
 - Status: decided
-- Not built yet: card payments, in [Wallet](../design/features/wallet.md)
 
 ## Decision
 

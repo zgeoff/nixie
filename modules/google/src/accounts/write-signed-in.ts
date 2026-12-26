@@ -43,7 +43,7 @@ export async function writeSignedIn(
 
   const row = await tx.db
     .selectFrom('google_accounts')
-    .select(['account_id', 'sign_in_ref'])
+    .select(['account_id', 'broken_since_ms'])
     .where('event_id', 'is not', null)
     .where('identity_digest', '=', identityDigest)
     .executeTakeFirst();
@@ -74,7 +74,8 @@ export async function writeSignedIn(
     copies: [],
   });
 
-  if (known !== null) {
+  // Nothing told of an end that no worker noted yet, so nothing tells of the return either.
+  if (known !== null && typeof row?.broken_since_ms === 'number') {
     await writeWorksAgain(tx, parts.desk, known);
   }
 

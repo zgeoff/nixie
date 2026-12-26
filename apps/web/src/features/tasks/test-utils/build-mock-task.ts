@@ -11,6 +11,7 @@ export function buildMockTask(overrides: Partial<Task> = {}): Task {
     isOngoing: true,
     state: 'waiting',
     isAsking: false,
+    isPausedByNixie: false,
     tools: [],
     startsOn: null,
     startsWhen: null,

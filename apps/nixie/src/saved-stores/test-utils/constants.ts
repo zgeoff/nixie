@@ -21,6 +21,10 @@ export const STORY_START_MS = Date.parse('2026-03-02T09:00:00Z');
 // The pages of the made-up web that the assistant's computer opens.
 export const STORY_SITE = 'https://orchard.example/orders';
 export const STORY_SIGN_UP = 'https://orchard.example/join';
+
+// A checkout that thanks the buyer, and one that goes on asking for the card.
+export const STORY_CHECKOUT = 'https://orchard.example/checkout';
+export const STORY_STUCK_CHECKOUT = 'https://orchard.example/till';
 export const HOUR_MS = 60 * 60 * 1000;
 
 // How long the conversation sits idle before nixie wakes the assistant. It is longer than any part

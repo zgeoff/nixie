@@ -655,6 +655,29 @@ test.each([
   expect(isConversationTurn({ system: row.system })).toBe(row.isTurn);
 });
 
+test('it searches for the listening tool, then asks about the last file that the request names', () => {
+  const replies = buildScriptedReplies(
+    { text: 'A tap drips.', askRecording: { question: 'What drips?', from: '0:05', to: '0:12' } },
+    { nowMs: () => 0 },
+  );
+
+  const body = {
+    messages: [
+      { role: 'user', content: 'the picture fle_a1b2' },
+      { role: 'user', content: [{ type: 'text', text: 'the recording fle_c3d4, 0:12 long' }] },
+    ],
+  };
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'recordings_ask' } },
+    {
+      name: 'recordings_ask',
+      input: { fileID: 'fle_c3d4', question: 'What drips?', from: '0:05', to: '0:12' },
+    },
+    'A tap drips.',
+  ]);
+});
+
 test('it keeps the newest messages as a moment, from the oldest it read to the newest', () => {
   const replies = buildScriptedReplies(
     { text: 'Kept.', keepMoment: { title: 'The first frost', messages: 3 } },

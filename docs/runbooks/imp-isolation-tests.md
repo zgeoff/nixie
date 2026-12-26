@@ -30,13 +30,14 @@ You need an impd that enforces egress policies, and a token that may create, sle
 imps.
 
 1. Pick an image that holds `sh` and `curl`, and whose filesystem fits in 4 GiB.
-2. Add the same image a second time under another name, so a test can change a sandbox's image:
+2. Add the image under two names so a test can change a sandbox's image.
 
    ```bash
-   impz image add <image_ref> --name <next_image_name>
+   impz images add <image_ref> --name <image_name>
+   impz images add <image_ref> --name <next_image_name>
    ```
 
-   Expect: `impz image ls` lists both names.
+   Run `impz images list` and check for both names.
 
 ## Set the variables
 
@@ -86,8 +87,8 @@ When a run is killed before its tests finish, imps can stay behind. List them, a
 whose name starts with `nixie-sbx-` or `nixie-test-`:
 
 ```bash
-impz ls
-impz rm <imp_name>
+impz list
+impz remove <imp_name>
 ```
 
 Leave every other imp alone, because another nixie may own it.

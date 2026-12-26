@@ -184,6 +184,12 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'vault.change-password': ['you', ...computing],
     'vault.add-site': ['you', ...computing],
 
+    // Your cards, at a checkout on the computer. You pay in your own browser, so nixie pays only for
+    // its threads.
+    'wallet.pay': computing,
+    'wallet.read': ['you', ...computing],
+    'wallet.cancel': computing,
+
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
     'scripts.run': scripters,
@@ -345,6 +351,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'vault.set-up-lock': ['you'],
     'vault.add-lock-copy': ['you'],
     'vault.replace-recovery-copy': ['you'],
+    'wallet.mark-not-charged': ['you'],
+    'wallet.forget': ['you'],
     'models.read': ['you'],
     'models.read-sign-in': ['you'],
     'models.connect': ['you'],
@@ -354,6 +362,11 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.keep-copies': ['you'],
     'models.read-copies': ['you'],
     'models.read-copy': ['you'],
+    'recordings.ask': threads,
+    'recordings.read': ['you'],
+    'recordings.connect': ['you'],
+    'recordings.change': ['you'],
+    'recordings.disconnect': ['you'],
     'mcp.connect': ['you'],
     'mcp.find-sign-in': ['you'],
     'mcp.sign-in': ['you'],

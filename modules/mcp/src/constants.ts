@@ -17,6 +17,7 @@ export const MCP_KINDS = {
   signedIn: 'mcp.signed-in',
   signInEnded: 'mcp.sign-in-ended',
   listed: 'mcp.listed',
+  callAsked: 'mcp.call-asked',
   healthChanged: 'mcp.health-changed',
   disconnected: 'mcp.disconnected',
 } as const;

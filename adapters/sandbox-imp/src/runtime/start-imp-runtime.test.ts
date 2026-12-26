@@ -191,6 +191,34 @@ test('it refuses an answer from the host for a sandbox with public network, befo
   expect(ctx.readInputs('imps/create')).toStrictEqual([]);
 });
 
+test('it restarts the same guest when impd reports a failed boot on open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.imp.impd.seedImage('nixie-desk');
+
+  const runtime = await ctx.startRuntime();
+
+  await runtime.create('desk-1', ctx.specOf('none'), null);
+  await runtime.sleep('desk-1');
+
+  const name = await ctx.readImpName('desk-1');
+
+  ctx.imp.impd.fail(
+    'imps/get',
+    { status: 200, body: { json: { name, state: 'error' } } },
+    { times: 1 },
+  );
+
+  const guest = await runtime.open('desk-1', ctx.specOf('none'), null);
+
+  expect(guest).not.toBeNull();
+  expect(ctx.readInputs('imps/wake')).toStrictEqual([{ name, restartError: true }]);
+
+  const state = await ctx.readState('desk-1');
+
+  expect(state).toBe('running');
+});
+
 test('it puts the imp to sleep, and wakes it on open', async () => {
   const ctx = await setupTest();
 
@@ -532,8 +560,8 @@ test('it adds the image of a sandbox again before the create when impd dropped i
 
   await runtime.takeImage('nixie-model-guest-aaaaaaaaaaaa', new AbortController().signal);
   await runtime.takeImage('nixie-code-cccccccccccc', new AbortController().signal);
-  await ctx.imp.impd.client.images.delete({ name: 'nixie-model-guest-aaaaaaaaaaaa' });
-  await ctx.imp.impd.client.images.delete({ name: 'nixie-code-cccccccccccc' });
+  await ctx.imp.impd.client.images.remove({ name: 'nixie-model-guest-aaaaaaaaaaaa' });
+  await ctx.imp.impd.client.images.remove({ name: 'nixie-code-cccccccccccc' });
 
   // names as long as nixie's own, which impd checks at a create
   await runtime.create(
@@ -576,7 +604,7 @@ test('it names the image and its reference when impd refuses to add it again at 
   const runtime = await ctx.startRuntime({ name: 'nixie-code', ref });
 
   await runtime.takeImage('nixie-code', new AbortController().signal);
-  await ctx.imp.impd.client.images.delete({ name: 'nixie-code' });
+  await ctx.imp.impd.client.images.remove({ name: 'nixie-code' });
 
   ctx.imp.impd.fail('images/add', {
     code: 'FORBIDDEN',

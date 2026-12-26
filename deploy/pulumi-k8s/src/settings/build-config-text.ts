@@ -1,18 +1,64 @@
 import { SECRETS_PATH } from '../constants.ts';
 import type { NixieSetting } from '../types.ts';
 import { buildSecretFileName } from './build-secret-file-name.ts';
+import { parseSecretFileKey } from './parse-secret-file-key.ts';
+import type { EntryField } from './parse-secret-file-key.ts';
+
+type Settings = Readonly<Record<string, NixieSetting>>;
 
 // The text of nixie's config.yaml, with one key on each line. Each value is JSON, which YAML reads as
 // the same value, so a text that looks like a number stays a text.
-export function buildConfigText(
-  settings: Readonly<Record<string, NixieSetting>>,
-  secretFileKeys: readonly string[],
-): string {
-  const paths = secretFileKeys.map(
-    (key) => [key, `${SECRETS_PATH}/${buildSecretFileName(key)}`] as const,
-  );
+export function buildConfigText(settings: Settings, secretFileKeys: readonly string[]): string {
+  const paths: (readonly [string, string])[] = [];
+  const filled: Record<string, NixieSetting> = { ...settings };
 
-  return [...Object.entries(settings), ...paths]
+  for (const key of secretFileKeys) {
+    const path = `${SECRETS_PATH}/${buildSecretFileName(key)}`;
+    const target = parseSecretFileKey(key);
+
+    if (target === null) {
+      paths.push([key, path]);
+    } else {
+      filled[target.list] = buildFilledList(filled[target.list], { ...target, key, path });
+    }
+  }
+
+  return [...Object.entries(filled), ...paths]
     .map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}\n`)
     .join('');
+}
+
+interface EntryFile extends EntryField {
+  readonly key: string;
+  readonly path: string;
+}
+
+type SettingEntry = Exclude<Extract<NixieSetting, readonly unknown[]>[number], string>;
+
+// The list with the path in the entry's field. A refusal names the key and never repeats a setting,
+// since a misplaced secret could sit in one.
+function buildFilledList(list: NixieSetting | undefined, file: EntryFile): readonly SettingEntry[] {
+  const entries =
+    typeof list === 'object' ? list.filter((entry) => typeof entry !== 'string') : null;
+
+  if (entries === null) {
+    throw new Error(`secretFiles can't take ${file.key}: settings has no list ${file.list}`);
+  }
+
+  const index = entries.findIndex((one) => one['id'] === file.id);
+  const entry = entries[index];
+
+  if (entry === undefined) {
+    throw new Error(
+      `secretFiles can't take ${file.key}: ${file.list} in settings has no entry with the ID ${file.id}`,
+    );
+  }
+
+  if (Object.hasOwn(entry, file.field)) {
+    throw new Error(
+      `secretFiles can't take ${file.key}: that entry in settings already has a ${file.field}, so leave one of them out`,
+    );
+  }
+
+  return entries.with(index, { ...entry, [file.field]: file.path });
 }

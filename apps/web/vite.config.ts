@@ -3,6 +3,8 @@ import babel from '@rolldown/plugin-babel';
 import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
+import { themeStorageKey } from './src/system/theme/theme-storage-key.ts';
+import { updateDocumentTheme } from './src/system/theme/update-document-theme.ts';
 
 // Puts the distribution's web entry in the page. WEB_ENTRY names it, relative to this folder, because
 // the client belongs to no distribution.
@@ -23,6 +25,12 @@ const webEntry: Plugin = {
       const path = context.server === undefined ? entry : `/@fs${entry}`;
 
       return [
+        // The page is never blank in the wrong theme while the app loads.
+        {
+          tag: 'script',
+          children: `(${updateDocumentTheme.toString()})(${JSON.stringify(themeStorageKey)});`,
+          injectTo: 'head-prepend',
+        },
         {
           tag: 'script',
           attrs: { type: 'module' },

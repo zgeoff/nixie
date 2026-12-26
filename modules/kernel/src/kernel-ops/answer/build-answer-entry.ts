@@ -78,7 +78,7 @@ async function runAnswer(
   const result = await kit
     .parts()
     .questions.answer(
-      { actor: action.actor, presence: action.presence, cause: action.cause },
+      { actor: action.actor, presence: action.presence, cause: action.cause, reads: sources },
       answer,
       action.checkAgain,
     );

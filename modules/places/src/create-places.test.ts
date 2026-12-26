@@ -367,7 +367,11 @@ test.each([
   ],
   ['places.remove' as const, 'Use it when {{ owner.name }} no longer wants the place known.'],
 ])('it tells the assistant of %s: %s', (operation, fact) => {
-  const places = createPlaces({ isYou: () => false, own: [] });
+  const places = createPlaces({
+    isYou: () => false,
+    own: [],
+    scrubText: (text) => text,
+  });
 
   expect(places.feature.operations[operation].description).toInclude(fact);
 });

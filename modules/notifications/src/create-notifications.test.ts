@@ -1,14 +1,325 @@
 import { expect, test } from 'bun:test';
-import { HOUR_MS } from './test-utils/constants.ts';
-import {
-  NIXIE_ORIGIN,
-  OTHER_PUSH_ORIGIN,
-  PUSH_ORIGIN,
-  startNotificationsHost,
-} from './test-utils/start-notifications-host.ts';
+import { defineFeature } from '@heynixie/kernel';
+import type { PassNetwork, SubjectRef } from '@heynixie/kernel';
+import { createTestPassNetwork, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { startTestDistribution } from '@heynixie/test-distribution';
+import invariant from 'tiny-invariant';
+import { createNotifications } from './create-notifications.ts';
+import { HOUR_MS, NIXIE_ORIGIN, OTHER_PUSH_ORIGIN, PUSH_ORIGIN } from './test-utils/constants.ts';
+import { createTestBrowser } from './test-utils/create-test-browser.ts';
+import { readDeliveryState } from './test-utils/read-delivery-state.ts';
+import type { CallPorts, Ring, WaitingItem } from './types.ts';
+
+interface NotificationsOptions {
+  readonly startMs?: number;
+  readonly batchSeconds?: number;
+  readonly presenceSeconds?: number;
+}
+
+// What the test decides, and what the calls heard.
+interface World {
+  // What waits. The first of the two sources lists the beds, and the second the paths.
+  beds: WaitingItem[];
+  paths: WaitingItem[];
+  nextAtMs: number | null;
+  isSourceBroken: boolean;
+  shownAtMs: number | null;
+  readonly endedSessions: Set<string>;
+  readonly lockedSessions: Set<string>;
+  isCallLive: boolean;
+  isRinging: boolean;
+  readonly rung: { readonly cause: SubjectRef; readonly reached: number }[];
+
+  // Runs each time the feature asks when a page was last on screen.
+  onShownRead: () => void;
+
+  // What the push service waits for before its answer arrives.
+  beforeAnswer: () => Promise<void>;
+}
+
+interface NewBed {
+  readonly id: string;
+  readonly level?: WaitingItem['level'];
+  readonly sinceMs?: number;
+}
+
+type TestBrowser = ReturnType<typeof createTestBrowser>;
+
+// The feature on the real kernel with its worker running, a garden whose beds and paths wait, and a push
+// service that records what reaches it.
+async function setupTest(options: NotificationsOptions = {}) {
+  const passNetwork = createTestPassNetwork();
+  const posted: { url: string; body: Uint8Array; headers: Headers }[] = [];
+  const lines: string[] = [];
+
+  const world: World = {
+    beds: [],
+    paths: [],
+    nextAtMs: null,
+    isSourceBroken: false,
+    shownAtMs: null,
+    endedSessions: new Set(),
+    lockedSessions: new Set(),
+    isCallLive: false,
+    isRinging: true,
+    rung: [],
+    onShownRead: () => {},
+    beforeAnswer: () => Promise.resolve(),
+  };
+
+  const calls: CallPorts = {
+    isLive: () => Promise.resolve(world.isCallLive),
+    isRinging: () => Promise.resolve(world.isRinging),
+    onRung: (_wired, rung) => {
+      world.rung.push(rung);
+
+      return Promise.resolve();
+    },
+  };
+
+  const buildSource = (name: 'beds' | 'paths') => ({
+    wakesOn: ['garden.bed'],
+    read: () =>
+      world.isSourceBroken
+        ? Promise.reject(new Error('the garden gate is stuck'))
+        : Promise.resolve({ items: world[name], nextAtMs: world.nextAtMs }),
+  });
+
+  const createParts = () => {
+    const kit = defineFeature<object>()({
+      name: 'garden',
+      subjects: {
+        bed: { shortIDPrefix: 'bed', forget: 'plain' },
+        session: { shortIDPrefix: 'gse', forget: 'plain' },
+        call: { shortIDPrefix: 'gca', forget: 'plain' },
+      },
+      migrations: [],
+    });
+
+    const garden = kit.feature({
+      operations: {},
+      projections: [
+        kit.projection({
+          name: 'beds',
+          version: 1,
+          kinds: ['garden.bed-changed'],
+          reset: () => Promise.resolve(),
+          apply: () => Promise.resolve(),
+          forget: () => Promise.resolve(),
+        }),
+      ],
+    });
+
+    return {
+      garden,
+      notifications: createNotifications({
+        sources: [buildSource('beds'), buildSource('paths')],
+        origin: NIXIE_ORIGIN,
+        readZone: () => Promise.resolve('UTC'),
+        batchSeconds: options.batchSeconds ?? 30,
+        presenceSeconds: options.presenceSeconds ?? 120,
+        pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
+        isSessionLive: (_wired, sessionID) => Promise.resolve(!world.endedSessions.has(sessionID)),
+        hasLock: (_wired, sessionID) => Promise.resolve(world.lockedSessions.has(sessionID)),
+        readLastShownAtMs: () => {
+          world.onShownRead();
+
+          return world.shownAtMs;
+        },
+        calls,
+      }),
+    };
+  };
+
+  const current: { value: ReturnType<typeof createParts> | null } = { value: null };
+
+  const answerRequest: PassNetwork['fetch'] = async (pass, url, init) => {
+    const reply = await passNetwork.network.fetch(pass, url, init);
+
+    posted.push({
+      url,
+      body: init?.body instanceof Uint8Array ? init.body : new Uint8Array(),
+      headers: new Headers(init?.headers),
+    });
+
+    await world.beforeAnswer();
+
+    return reply;
+  };
+
+  const ctx = await startTestDistribution(
+    () => {
+      const parts = createParts();
+
+      current.value = parts;
+
+      return { features: [parts.notifications.feature, parts.garden] as const };
+    },
+    {
+      startsAt: options.startMs ?? '2031-03-05T12:00:00Z',
+      network: {
+        fetch: answerRequest,
+        connect: passNetwork.network.connect,
+      },
+      log: (event, fields) => {
+        lines.push(JSON.stringify([event, fields]));
+      },
+    },
+  );
+
+  const readParts = () => {
+    invariant(current.value, 'notifications started');
+
+    return current.value;
+  };
+
+  const touchBeds = async () => {
+    await ctx.kernel.write(readParts().garden, (tx) =>
+      tx.append({ kind: 'garden.bed-changed', subject: tx.newSubject('garden.bed') }),
+    );
+
+    await waitForQuiet();
+  };
+
+  const actAs = async (sessionID: string | null, operation: string, input: object) => {
+    const cause = sessionID === null ? [] : [{ type: 'garden.session', id: sessionID }];
+
+    const result = await ctx.kernel.capability(undefined, { cause }).actByName(operation, input);
+
+    await waitForQuiet();
+
+    return result;
+  };
+
+  const readDelivery = () =>
+    ctx.kernel.read(readParts().notifications.feature, (tx) => readDeliveryState(tx.db));
+
+  return {
+    world,
+    lines,
+    posted,
+
+    // How the push service answers each request, 201 by default.
+    answers: passNetwork.answers,
+    crash: ctx.crash,
+    restart: ctx.restart,
+    hold: ctx.hold,
+    readOpenCards: ctx.readOpenCards,
+
+    // Passes the second in which a round decides on a notice, and stops nixie before its pushes go. A
+    // round asks once to look, and once more in the write that decides.
+    stopWhenDecided: async () => {
+      const stopping: Promise<unknown>[] = [];
+      const asked = { count: 0 };
+
+      world.onShownRead = () => {
+        asked.count += 1;
+
+        if (asked.count === 2) {
+          stopping.push(ctx.kernel.host.stop({ graceMs: 0 }));
+        }
+      };
+
+      await ctx.advanceTo(ctx.kernel.clock.now() + 1000);
+      await Promise.all(stopping);
+
+      world.onShownRead = () => {};
+    },
+    actAs,
+    createBrowser: (pushOrigin = PUSH_ORIGIN) => createTestBrowser(pushOrigin),
+    turnOn: (sessionID: string, browser: TestBrowser) =>
+      actAs(sessionID, 'notifications.turn-on', browser.registration),
+    read: async (sessionID: string | null) => {
+      const result = await actAs(sessionID, 'notifications.read', {});
+
+      return result.kind === 'done' ? result.value : result;
+    },
+
+    // Has one more thing wait, since now unless the test says when.
+    addBed: async (bed: NewBed) => {
+      world.beds.push({
+        subject: { type: 'garden.bed', id: bed.id },
+        sinceMs: bed.sinceMs ?? ctx.kernel.clock.now(),
+        level: bed.level ?? 'alert',
+      });
+
+      await touchBeds();
+    },
+    removeBed: async (id: string) => {
+      world.beds = world.beds.filter((bed) => bed.subject.id !== id);
+
+      await touchBeds();
+    },
+    touchBeds,
+
+    // Moves the clock a second at a time, so each worker wakes at its own time.
+    pass: async (seconds: number) => {
+      for (let second = 0; second < seconds; second += 1) {
+        await ctx.advanceTo(ctx.kernel.clock.now() + 1000);
+      }
+    },
+
+    // Moves the clock in one step, for a long stretch in which nothing is due.
+    skip: async (durationMs: number) => {
+      await ctx.advanceTo(ctx.kernel.clock.now() + durationMs);
+    },
+    now: () => ctx.kernel.clock.now(),
+    listReceived: (browser: TestBrowser) =>
+      posted
+        .filter((one) => one.url === browser.registration.endpoint)
+        .map((one) => browser.readPush(one.body)),
+    endSession: async (sessionID: string) => {
+      world.endedSessions.add(sessionID);
+
+      await ctx.kernel.write(readParts().garden, (tx) =>
+        readParts().notifications.handleSessionEnd(tx.wired, sessionID),
+      );
+
+      await waitForQuiet();
+    },
+
+    // Rings, and ends a session in the same commit when the test names one, before any push goes.
+    ring: async (ring: Pick<Ring, 'endsAtMs' | 'link'>, endedSessionID?: string) => {
+      await ctx.kernel.write(readParts().garden, async (tx) => {
+        await readParts().notifications.ring(tx.wired, {
+          ...ring,
+          cause: { type: 'garden.call', id: 'call-1' },
+        });
+
+        if (endedSessionID !== undefined) {
+          world.endedSessions.add(endedSessionID);
+
+          await readParts().notifications.handleSessionEnd(tx.wired, endedSessionID);
+        }
+      });
+
+      await waitForQuiet();
+    },
+    countRingable: () =>
+      ctx.kernel.read(readParts().garden, (tx) =>
+        readParts().notifications.countRingable(tx.wired),
+      ),
+    readQuietEndMs: () =>
+      ctx.kernel.read(readParts().garden, (tx) =>
+        readParts().notifications.readQuietEndMs(tx.wired),
+      ),
+    readOpenedLog: () => ctx.kernel.readOpenedLog(),
+    readActionPayloads: (actionID: string) => ctx.kernel.readActionPayloads(actionID),
+    readPushes: async () => {
+      const delivery = await readDelivery();
+
+      return delivery.pushes;
+    },
+    readIsAlertHeld: async () => {
+      const delivery = await readDelivery();
+
+      return delivery.isAlertHeld;
+    },
+  };
+}
 
 test('it sends one alert for what came within the wait for more', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
   const desk = ctx.createBrowser();
@@ -37,7 +348,7 @@ test('it sends one alert for what came within the wait for more', async () => {
 });
 
 test('it counts what waits in every source', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -58,7 +369,7 @@ test('it counts what waits in every source', async () => {
 });
 
 test('it takes both waits from its options', async () => {
-  const ctx = await startNotificationsHost({ batchSeconds: 1, presenceSeconds: 5 });
+  const ctx = await setupTest({ batchSeconds: 1, presenceSeconds: 5 });
 
   const phone = ctx.createBrowser();
 
@@ -82,7 +393,7 @@ test('it takes both waits from its options', async () => {
 });
 
 test('it holds an alert while a page is on screen, and sends it 2 minutes after the page goes', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -105,7 +416,7 @@ test('it holds an alert while a page is on screen, and sends it 2 minutes after 
 });
 
 test('it hides the count from a browser that locks, also when its lock came after the change', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
   const desk = ctx.createBrowser();
@@ -126,7 +437,7 @@ test('it hides the count from a browser that locks, also when its lock came afte
 });
 
 test('it silently replaces the count when an item goes, and says so when none is left', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -147,7 +458,7 @@ test('it silently replaces the count when an item goes, and says so when none is
 });
 
 test('it tells every browser that nothing waits once any got a count, and none before', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
   const desk = ctx.createBrowser();
@@ -179,7 +490,7 @@ test('it tells every browser that nothing waits once any got a count, and none b
 });
 
 test('it never buzzes for what waited before the first browser was on', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -199,7 +510,7 @@ test('it never buzzes for what waited before the first browser was on', async ()
 });
 
 test('it alerts for an item found late, though it is older than the last notice', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -216,7 +527,7 @@ test('it alerts for an item found late, though it is older than the last notice'
 });
 
 test('it looks again at the time a source names, with no event', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -242,7 +553,7 @@ test('it looks again at the time a source names, with no event', async () => {
 });
 
 test('it holds an alert through quiet hours, and still sends it after a restart in between', async () => {
-  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
 
   const phone = ctx.createBrowser();
 
@@ -269,7 +580,7 @@ test('it holds an alert through quiet hours, and still sends it after a restart 
 });
 
 test('it alerts when quiet hours end for a card that came back in them with no event', async () => {
-  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
 
   const phone = ctx.createBrowser();
 
@@ -308,7 +619,7 @@ test('it alerts when quiet hours end for a card that came back in them with no e
 });
 
 test('it sends nothing at the end of quiet hours for a card that was answered in them', async () => {
-  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
 
   const phone = ctx.createBrowser();
 
@@ -328,7 +639,7 @@ test('it sends nothing at the end of quiet hours for a card that was answered in
 });
 
 test('it alerts when quiet hours end if anything still waits, though the card was answered and nixie restarted', async () => {
-  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
 
   const phone = ctx.createBrowser();
 
@@ -357,7 +668,7 @@ test('it alerts when quiet hours end if anything still waits, though the card wa
 });
 
 test('it drops a held alert once nothing waits, so a silent item afterwards makes no sound', async () => {
-  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
 
   const phone = ctx.createBrowser();
 
@@ -380,7 +691,7 @@ test('it drops a held alert once nothing waits, so a silent item afterwards make
 });
 
 test('it says at once that nothing waits when a held alert drops and a count was told', async () => {
-  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T21:58:00Z') });
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T21:58:00Z') });
 
   const phone = ctx.createBrowser();
 
@@ -406,7 +717,7 @@ test('it says at once that nothing waits when a held alert drops and a count was
 });
 
 test('it holds an alert that went late for quiet hours once its urgent item was answered', async () => {
-  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T23:00:00Z') });
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T23:00:00Z') });
 
   const phone = ctx.createBrowser();
 
@@ -439,7 +750,7 @@ test('it holds an alert that went late for quiet hours once its urgent item was 
 });
 
 test('it sends an urgent item through quiet hours, and once only', async () => {
-  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
 
   const phone = ctx.createBrowser();
 
@@ -463,8 +774,35 @@ test('it sends an urgent item through quiet hours, and once only', async () => {
   ]);
 });
 
+test('it sends an urgent item that comes while another alert is held, and nothing more at the end', async () => {
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '22:00', until: '07:00' },
+  });
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(60);
+  await ctx.addBed({ id: 'the shed is on fire', level: 'urgent' });
+  await ctx.pass(1);
+
+  const during = ctx.listReceived(phone);
+
+  await ctx.skip(9 * HOUR_MS);
+  await ctx.pass(60);
+
+  expect([during, ctx.listReceived(phone).length]).toStrictEqual([
+    [{ text: 'nixie has 2 things for you.', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true }],
+    1,
+  ]);
+});
+
 test('it sends nothing while a call is live, and sends the count once the call ends', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -485,7 +823,7 @@ test('it sends nothing while a call is live, and sends the count once the call e
 });
 
 test('it holds a first silent count while a page is on screen, and replaces a told one at once', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -515,7 +853,7 @@ test('it holds a first silent count while a page is on screen, and replaces a to
 });
 
 test('it forgets a browser that the push service says is gone', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -539,7 +877,7 @@ test('it forgets a browser that the push service says is gone', async () => {
 });
 
 test('it keeps a browser that registered again while the push service answered that it is gone', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -577,7 +915,7 @@ test('it keeps a browser that registered again while the push service answered t
 });
 
 test('it tries again after the wait that a busy push service names, and counts again', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -604,7 +942,7 @@ test('it tries again after the wait that a busy push service names, and counts a
 });
 
 test('it never repeats a push that may have arrived when a page holds the push of another browser', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
   const desk = ctx.createBrowser(OTHER_PUSH_ORIGIN);
@@ -628,7 +966,7 @@ test('it never repeats a push that may have arrived when a page holds the push o
 });
 
 test('it says nothing of an empty count that no browser was told, when its first push went late', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   await ctx.turnOn('phone', ctx.createBrowser());
 
@@ -646,7 +984,7 @@ test('it says nothing of an empty count that no browser was told, when its first
 });
 
 test('it still alerts for a card once a source that failed during a late push answers again', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -677,7 +1015,7 @@ test('it still alerts for a card once a source that failed during a late push an
 });
 
 test('it still alerts for a card whose alert waits for a busy push service when another card goes', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -706,7 +1044,7 @@ test('it still alerts for a card whose alert waits for a busy push service when 
 });
 
 test('it sends a push at the next start when nixie stops between the notice and the push', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -725,25 +1063,8 @@ test('it sends a push at the next start when nixie stops between the notice and 
   expect([posted, ctx.posted.length, pushes]).toStrictEqual([0, 1, [{ state: 'sent' }]]);
 });
 
-test.each([
-  {
-    title: 'a page is on screen',
-    hold: (ctx: Awaited<ReturnType<typeof startNotificationsHost>>) => {
-      ctx.world.shownAtMs = ctx.now();
-    },
-    lift: () => {},
-  },
-  {
-    title: 'a call is live',
-    hold: (ctx: Awaited<ReturnType<typeof startNotificationsHost>>) => {
-      ctx.world.isCallLive = true;
-    },
-    lift: (ctx: Awaited<ReturnType<typeof startNotificationsHost>>) => {
-      ctx.world.isCallLive = false;
-    },
-  },
-])('it sends no second try while $title, and tells the browser afterwards', async (row) => {
-  const ctx = await startNotificationsHost();
+test('it sends no second try while a page is on screen, and tells the browser afterwards', async () => {
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -755,13 +1076,39 @@ test.each([
   await ctx.pass(30);
 
   ctx.answers.delete(PUSH_ORIGIN);
-  row.hold(ctx);
+
+  ctx.world.shownAtMs = ctx.now();
 
   await ctx.pass(90);
 
   const during = ctx.posted.length;
 
-  row.lift(ctx);
+  await ctx.pass(90);
+
+  expect([during, ctx.posted.length]).toStrictEqual([1, 2]);
+});
+
+test('it sends no second try while a call is live, and tells the browser afterwards', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: 429 }));
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  ctx.world.isCallLive = true;
+
+  await ctx.pass(90);
+
+  const during = ctx.posted.length;
+
+  ctx.world.isCallLive = false;
 
   await ctx.pass(90);
 
@@ -769,7 +1116,7 @@ test.each([
 });
 
 test('it never repeats a push that the push service refuses for good', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -787,7 +1134,7 @@ test('it never repeats a push that the push service refuses for good', async () 
 });
 
 test('it sends nothing of a push whose session ended before it went', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -809,7 +1156,7 @@ test('it sends nothing of a push whose session ended before it went', async () =
 });
 
 test('it forgets the browser of a session that ends, and keeps the others', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
   const desk = ctx.createBrowser();
@@ -824,7 +1171,7 @@ test('it forgets the browser of a session that ends, and keeps the others', asyn
 });
 
 test('it erases the endpoint and the keys of a browser whose session ends', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -849,7 +1196,7 @@ test('it erases the endpoint and the keys of a browser whose session ends', asyn
 });
 
 test('it keeps one browser for a session, and one for an endpoint', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
   const next = ctx.createBrowser();
@@ -869,7 +1216,7 @@ test('it keeps one browser for a session, and one for an endpoint', async () => 
 });
 
 test('it replaces the count of a browser that registered again', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -887,7 +1234,7 @@ test('it replaces the count of a browser that registered again', async () => {
 });
 
 test('it refuses a session that ended and a caller with no session', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   ctx.world.endedSessions.add('phone');
 
@@ -901,7 +1248,7 @@ test('it refuses a session that ended and a caller with no session', async () =>
 });
 
 test('it goes on with a push that a crash left before it went', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -923,7 +1270,7 @@ test('it goes on with a push that a crash left before it went', async () => {
 });
 
 test('it never sends again a push that was out when nixie crashed, and tells the next change', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -951,7 +1298,7 @@ test('it never sends again a push that was out when nixie crashed, and tells the
 });
 
 test('it sends while nixie is paused', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
@@ -964,33 +1311,32 @@ test('it sends while nixie is paused', async () => {
 });
 
 test('it asks once when no rule lets a push go, and names the push service alone', async () => {
-  const ctx = await startNotificationsHost({ asksForPush: true });
+  const ctx = await setupTest();
+
+  ctx.hold('notifications.push');
 
   await ctx.turnOn('phone', ctx.createBrowser());
   await ctx.addBed({ id: 'roses' });
   await ctx.pass(120);
 
-  const questions = await ctx.actAs(null, 'kernel.questions', { state: 'open' });
+  const cards = await ctx.readOpenCards();
 
-  expect([ctx.posted, questions]).toMatchObject([
-    [],
-    {
-      value: [
-        {
-          description: {
-            value: {
-              sentence: 'Send one of your browsers a notification',
-              fields: [{ label: 'Contacts', value: PUSH_ORIGIN }],
-            },
-          },
+  expect({ posted: ctx.posted, cards }).toMatchObject({
+    posted: [],
+    cards: [
+      {
+        operation: 'notifications.push',
+        description: {
+          sentence: 'Send one of your browsers a notification',
+          fields: [{ label: 'Contacts', value: PUSH_ORIGIN }],
         },
-      ],
-    },
-  ]);
+      },
+    ],
+  });
 });
 
 test('it rings every browser at once, through quiet hours and a page on screen, and tells how many it reached', async () => {
-  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T23:00:00Z') });
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T23:00:00Z') });
 
   const phone = ctx.createBrowser();
   const desk = ctx.createBrowser();
@@ -1039,7 +1385,7 @@ test.each([
     isShown: true,
   },
 ])('it rings $title, and sends the count that it holds there afterwards', async (row) => {
-  const ctx = await startNotificationsHost({ startMs: row.startMs });
+  const ctx = await setupTest({ startMs: row.startMs });
 
   const phone = ctx.createBrowser();
 
@@ -1070,7 +1416,7 @@ test.each([
 });
 
 test('it completes a ring whose browser the push service refuses, with one try', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   await ctx.turnOn('phone', ctx.createBrowser());
 
@@ -1083,7 +1429,7 @@ test('it completes a ring whose browser the push service refuses, with one try',
 });
 
 test('it sends nothing for a ring that ended, and completes it', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   await ctx.turnOn('phone', ctx.createBrowser());
 
@@ -1095,7 +1441,7 @@ test('it sends nothing for a ring that ended, and completes it', async () => {
 });
 
 test('it completes a ring whose browser signs out before its push goes', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
   const desk = ctx.createBrowser();
@@ -1112,7 +1458,7 @@ test('it completes a ring whose browser signs out before its push goes', async (
 });
 
 test('it reaches nobody with a ring when no browser is on', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   await ctx.ring({ link: '/call?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 });
 
@@ -1120,7 +1466,7 @@ test('it reaches nobody with a ring when no browser is on', async () => {
 });
 
 test('it reads what the page shows', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   await ctx.turnOn('phone', ctx.createBrowser());
 
@@ -1141,14 +1487,14 @@ test.each([
   { title: 'a time that is none', change: { quietHours: { from: '24:00', until: '07:00' } } },
   { title: 'a wait', change: { quietHours: null, batchSeconds: 45 } },
 ])('it refuses $title', async (row) => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
   const changed = await ctx.actAs('phone', 'notifications.change-settings', row.change);
 
   expect(changed).toMatchObject({ kind: 'invalid' });
 });
 
 test('it clears quiet hours, and tells the calls when they end', async () => {
-  const ctx = await startNotificationsHost({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
 
   await ctx.actAs('phone', 'notifications.change-settings', {
     quietHours: { from: '22:00', until: '07:00' },
@@ -1165,7 +1511,7 @@ test('it clears quiet hours, and tells the calls when they end', async () => {
 });
 
 test('it keeps the endpoint and the text of a push out of the log lines and the pushed record', async () => {
-  const ctx = await startNotificationsHost();
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 

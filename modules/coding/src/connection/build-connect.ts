@@ -11,6 +11,9 @@ import { toContacts } from './to-contacts.ts';
 // The secrets service cuts a key out of what the service answers only from this length.
 const MIN_KEY_CHARS = 8;
 
+// A daemon and its target. The target may hold a slash of its own, and no blank stands beside the first.
+const TARGET_FORM = /^[a-z][a-z0-9-]{0,30}\/\S/u;
+
 const connectFields = z.strictObject({
   url: z.string().describe('The address of the coding service, such as https://coding.example.'),
   key: z
@@ -25,9 +28,16 @@ const connectFields = z.strictObject({
     .min(1)
     .describe('The name that nixie signs in with, for logs and errors, such as nixie.'),
   targets: z
-    .array(z.string().trim().min(1))
+    .array(
+      z
+        .string()
+        .trim()
+        .regex(TARGET_FORM, 'write each machine as daemon/target, such as studio/default'),
+    )
     .min(1)
-    .describe('The machines nixie may use, the usual one first, such as ["studio/default"].'),
+    .describe(
+      'The machines nixie may use, each as daemon/target, the usual one first, such as ["studio/default"].',
+    ),
   agent: z
     .string()
     .trim()

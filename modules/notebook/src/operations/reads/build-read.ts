@@ -131,7 +131,11 @@ export function buildRead(
       }
 
       const content = read.item.body;
-      const shown = pickShownText(input, content, reader.isOwner && row.isPrivate);
+
+      const shown = pickShownText(input, content, {
+        isFolded: reader.isOwner && row.isPrivate,
+        scrubText: parts.scrubText,
+      });
 
       if (shown.kind === 'refused') {
         return shown;
@@ -181,9 +185,13 @@ export function buildRead(
   };
 }
 
+interface ShownTextOptions extends Pick<NotebookParts, 'scrubText'> {
+  readonly isFolded: boolean;
+}
+
 // The user's own read of a private note says nothing of its text, so words to find in it do nothing.
-function pickShownText(input: ReadInput, content: NoteContent, isFolded: boolean) {
-  if (isFolded) {
+function pickShownText(input: ReadInput, content: NoteContent, options: ShownTextOptions) {
+  if (options.isFolded) {
     return { kind: 'shown', body: null, part: 1, parts: 1, matches: null } as const;
   }
 
@@ -192,7 +200,11 @@ function pickShownText(input: ReadInput, content: NoteContent, isFolded: boolean
       ? getNoteText(content)
       : formatChecklist(content.checklist, { includesChecked: input.includeChecked === true });
 
-  return pickReadPart(text, { part: input.part, find: input.find, partBytes: PART_BYTES });
+  return pickReadPart(options.scrubText(text), {
+    part: input.part,
+    find: input.find,
+    partBytes: PART_BYTES,
+  });
 }
 
 async function readRetiredAt(

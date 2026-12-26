@@ -40,6 +40,8 @@
 - [Give the assistant a phone number](guides/texts.md): texts through Twilio.
 - [Talk with the assistant on a call](guides/voice-calls.md): the speech key, a first call, and
   rings.
+- [Ask about a recording, and talk instead of typing](guides/recordings.md): a Gemini key for
+  recordings, and the microphone for voice typing.
 - [Get notices on your phone and computer](guides/notices.md): each browser, the iPhone's extra
   steps, and quiet hours.
 - [Put nixie on a wall screen](guides/wall-screen.md): a tablet that shows what the assistant puts

@@ -13,7 +13,7 @@ const signInSchema = z.object({
   clientID: z.string(),
   scopes: z.array(z.string()),
 
-  // The user was signed in once, and the site ended it.
+  // The user was signed in once, and the site or a change of the server ended it.
   isEnded: z.boolean(),
 });
 
