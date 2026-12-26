@@ -4,6 +4,7 @@ import { buildMockGoogleAccount } from './build-mock-google-account.ts';
 test('it builds an account that works, with the fields a test names in place of its own', () => {
   expect(buildMockGoogleAccount({ isOn: false })).toStrictEqual({
     accountID: 'account-1',
+    shortID: 'gac_4k2p',
     address: 'sam@garden.example',
     isOn: false,
     state: 'working',

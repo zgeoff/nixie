@@ -21,6 +21,7 @@ import {
 } from './constants.ts';
 import { EVENT_FIELD_INPUTS } from './event-field-inputs.ts';
 import { findTimeFault } from './find-time-fault.ts';
+import { formatCalendar } from './format-calendar.ts';
 import { formatEventTime } from './format-event-time.ts';
 import { isSamePeople } from './is-same-people.ts';
 import { parseChangedEvent } from './parse-changed-event.ts';
@@ -110,7 +111,7 @@ export function buildCalendarCreateEvent(deps: ServiceDeps) {
         undoable: !isInviting,
       };
     },
-    describe: (_asked, planned) => describeNewEvent(planned.plan),
+    describe: (asked, planned, zone) => describeNewEvent(planned.plan, asked.account.address, zone),
     attempt: async (plan, line): Promise<ChangedEvent> => {
       const place = toNewPlace(plan, line.mark);
 
@@ -156,16 +157,19 @@ export function buildCalendarCreateEvent(deps: ServiceDeps) {
 
 type CreatePlan = z.infer<typeof createPlan>;
 
-function describeNewEvent(plan: CreatePlan): Description {
+function describeNewEvent(plan: CreatePlan, address: string, zone: string): Description {
+  const start = formatEventTime(plan.start, 'start', zone);
+  const calendar = formatCalendar(plan.calendarID, address);
+  const isInviting = plan.guests.length > 0;
+
   return {
-    sentence:
-      plan.guests.length === 0
-        ? `Create the event ${plan.title}`
-        : `Invite ${plan.guests.join(', ')} to ${plan.title}`,
+    sentence: isInviting
+      ? `Invite ${plan.guests.join(', ')} to "${plan.title}" on ${start}`
+      : `Add "${plan.title}" on ${start} to ${calendar}`,
     fields: [
       { label: 'Title', value: plan.title, edit: { kind: 'text', path: ['title'] } },
-      { label: 'Starts', value: formatEventTime(plan.start, 'start') },
-      { label: 'Ends', value: formatEventTime(plan.end, 'end') },
+      { label: 'Starts', value: start },
+      { label: 'Ends', value: formatEventTime(plan.end, 'end', zone) },
       ...(plan.location === ''
         ? []
         : [
@@ -184,10 +188,10 @@ function describeNewEvent(plan: CreatePlan): Description {
               edit: { kind: 'text' as const, path: ['description'] },
             },
           ]),
-      ...(plan.guests.length === 0 ? [] : [{ label: 'Guests', value: plan.guests.join(', ') }]),
-      { label: 'Calendar', value: plan.calendarID },
+      ...(isInviting ? [{ label: 'Guests', value: plan.guests.join(', ') }] : []),
+      { label: 'Calendar', value: calendar },
     ],
-    ...(plan.guests.length === 0 ? {} : { approveLabel: 'Invite' }),
+    approveLabel: isInviting ? 'Send invitations' : 'Add event',
   };
 }
 

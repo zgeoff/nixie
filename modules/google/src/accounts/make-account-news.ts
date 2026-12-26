@@ -3,7 +3,7 @@ import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { ACCOUNT_SUBJECT_TYPE, PERMISSIONS } from '../constants.ts';
+import { ACCOUNT_SUBJECT_TYPE, FAILING_REASONS, PERMISSIONS } from '../constants.ts';
 import type { GoogleOptions } from '../types.ts';
 import { formatLength } from '../words/format-length.ts';
 import { renderBreak } from './render-break.ts';
@@ -23,7 +23,7 @@ const newsValue = z.object({
   // null, as the address is, once you forgot the account
   accountID: field.id(ACCOUNT_SUBJECT_TYPE).nullable(),
   state: z.enum(['working', 'failing', 'ended']),
-  why: z.enum(['denied', 'refused', 'busy', 'no-answer']).nullable(),
+  why: z.enum(FAILING_REASONS).nullable(),
   brokenSinceMs: field.time().nullable(),
   lastWorkedAtMs: field.time().nullable(),
   endsAtMs: field.time().nullable(),
@@ -50,15 +50,18 @@ export function makeAccountNews(options: Pick<GoogleOptions, 'breakNoticeMs' | '
       const held = renderHeldTools(shown.permissions);
       const times = { since: shown.brokenSinceMs, lastWorked: shown.lastWorkedAtMs };
 
+      // A failing account still serves its calls, so its tools go on.
+      const stopped = shown.state === 'ended' ? `${held} ${signIn}` : signIn;
+
       const words = match(shown.event)
         .with(
           'broke',
-          () => `A Google account stopped working. ${renderBreak(shown, times)} ${held} ${signIn}`,
+          () => `A Google account stopped working. ${renderBreak(shown, times)} ${stopped}`,
         )
         .with(
           'still-broken',
           () =>
-            `A Google account still doesn't work after ${formatLength(options.breakNoticeMs)}. ${renderBreak(shown, times)} ${held} ${signIn} Tell ${ownerName} about it once.`,
+            `A Google account still doesn't work after ${formatLength(options.breakNoticeMs)}. ${renderBreak(shown, times)} ${stopped} Tell ${ownerName} about it once.`,
         )
         .with(
           'works-again',

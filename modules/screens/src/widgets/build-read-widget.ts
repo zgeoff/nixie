@@ -1,14 +1,13 @@
 import { done, field, invalid, refuse } from '@heynixie/kernel';
 import { z } from 'zod';
-import { INSTANCE_TYPE, READ_IMPACT, WIDGET_TYPE } from '../constants.ts';
+import { INSTANCE_TYPE, READ_IMPACT, SCREEN_TYPE, WIDGET_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import { buildInputKey } from '../instances/build-input-key.ts';
-import { readOpenViews } from '../instances/read-open-views.ts';
 import { readPlacements } from '../instances/read-placements.ts';
 import { instanceIDField, refusals, widgetIDField } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
 import { readProjectFile } from '../project/read-project-file.ts';
-import { readInstanceRows } from '../state/read-instance-rows.ts';
+import { readInstances } from '../state/read-instances.ts';
 import type { ScreensParts } from '../types.ts';
 import { widgetManifest } from './constants.ts';
 import { readRevision } from './read-revision.ts';
@@ -48,8 +47,24 @@ const fileRead = z.object({
 
 const historyEntry = z.object({ revision: z.int(), atMs: field.time(), isPublished: z.boolean() });
 const historyRead = z.object({ kind: z.literal('history'), revisions: z.array(historyEntry) });
-const openPage = z.object({ isCurrent: z.boolean(), handlers: z.array(z.string()) });
-const pageError = z.object({ atMs: field.time(), message: field.outsideText() });
+
+// The inputs are those that the page last received. nixie may not know them or the revision yet.
+const openPage = z.object({
+  screenID: field.id(SCREEN_TYPE),
+  region: z.string(),
+  reportedAtMs: field.time(),
+  isCurrent: z.boolean(),
+  revision: z.int().nullable(),
+  inputs: z.json(),
+  handlers: z.array(z.string()),
+});
+
+const pageError = z.object({
+  screenID: field.id(SCREEN_TYPE),
+  region: z.string(),
+  atMs: field.time(),
+  message: field.outsideText(),
+});
 
 const instanceRead = z.object({
   kind: z.literal('instance'),
@@ -62,7 +77,7 @@ const instanceRead = z.object({
 export function buildReadWidget(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors that they reported. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.',
+      'Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors of its published revision. Each open page has its screen, its region, its revision, the inputs that it last received, its handlers and the time when it last reported. Each error has its screen, its region and its time. A revision of null, or null in place of the inputs, means that nixie does not know them yet. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.',
     input,
     output: z.discriminatedUnion('kind', [filesRead, fileRead, historyRead, instanceRead]),
     refusal: refusals.missing,
@@ -114,27 +129,41 @@ export function buildReadWidget(kit: ScreensKit, parts: ScreensParts) {
     },
     apply: async (tx, given, file) => {
       if (given.instanceID !== undefined) {
-        const [instance] = await readInstanceRows(tx, { instanceIDs: [given.instanceID] });
+        const [instance] = await readInstances(tx, { instanceIDs: [given.instanceID] });
 
         if (instance === undefined) {
           return refuse({ kind: 'missing' });
         }
 
-        const views = await readOpenViews(tx, parts, instance.instanceID);
-        const placements = await readPlacements(tx, instance.instanceID);
-
-        const errors = placements.flatMap((placed) => parts.live.listErrors(placed.shownID));
         const inputKey = buildInputKey(instance.inputs);
+
+        const placements = await readPlacements(tx, instance.instanceID);
 
         return done({
           kind: 'instance',
           name: instance.name,
           inputs: instance.inputs,
-          pages: views.map((view) => ({
-            isCurrent: view.inputKey === inputKey,
-            handlers: view.handlers,
-          })),
-          errors,
+          pages: placements.flatMap((placed) =>
+            parts.live.listViews(placed.shownID, tx.nowMs).map((view) => ({
+              screenID: field.id(SCREEN_TYPE).parse(placed.screenID),
+              region: placed.region,
+              reportedAtMs: view.atMs,
+              isCurrent: view.inputKey === inputKey,
+              revision: view.revision,
+              inputs: view.inputs,
+              handlers: view.handlers,
+            })),
+          ),
+          errors: placements.flatMap((placed) =>
+            parts.live
+              .listErrors({ shownID: placed.shownID, revision: instance.revision })
+              .map((error) => ({
+                screenID: field.id(SCREEN_TYPE).parse(placed.screenID),
+                region: placed.region,
+                atMs: error.atMs,
+                message: error.message,
+              })),
+          ),
         } as const);
       }
 

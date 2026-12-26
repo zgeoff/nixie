@@ -36,7 +36,7 @@ test('it says that no answer came when Google stays silent, and whoever asked he
   });
 });
 
-test('it tries again after an error of Google, while whoever asked waits', async () => {
+test('it reads again within seconds after an error of Google', async () => {
   const ctx = await setupTest();
 
   const tries = { count: 0 };
@@ -52,6 +52,7 @@ test('it tries again after an error of Google, while whoever asked waits', async
   const ended = await ctx.actOverTime('google.mail-search', { query: 'ladder' });
 
   expect(ended.result).toMatchObject({ kind: 'done', value: { messages: [] } });
+  expect(ended.tookMs).toBeWithin(1000, 3000);
 });
 
 test('it waits out a short wait that Google asks for, and ends at a long one with its length', async () => {

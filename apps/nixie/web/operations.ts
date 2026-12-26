@@ -1421,10 +1421,11 @@ declare module '@heynixie/contract' {
           readonly address: string;
           readonly isOn: boolean;
           readonly state: 'working' | 'failing' | 'ended';
-          readonly why: 'denied' | 'refused' | 'busy' | 'no-answer' | null;
+          readonly why: 'denied' | 'refused' | 'busy' | 'no-answer' | 'unauthorised' | null;
           readonly brokenSinceMs: number | null;
           readonly lastWorkedAtMs: number | null;
           readonly endsAtMs: number | null;
+          readonly shortID: string;
           readonly permissions: Readonly<Record<string, 'granted' | 'left-out' | 'api-off'>>;
         }[];
         readonly forgotten: readonly {
@@ -7508,7 +7509,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last errors that its pages reported. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture.
+    // Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last 20 errors of the page in each region, and the time of each. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture. It refuses a screen that is off.
     // effects: screens.preview
     readonly 'screens.preview': {
       readonly input: {
@@ -7524,6 +7525,9 @@ declare module '@heynixie/contract' {
         readonly pixelRatio: number | null;
         readonly errors: readonly {
           readonly region: string | null;
+
+          // field: time
+          readonly atMs: number;
 
           // field: outside-text
           readonly message: string;
@@ -7565,6 +7569,9 @@ declare module '@heynixie/contract' {
         readonly pixelRatio: number | null;
         readonly errors: readonly {
           readonly region: string | null;
+
+          // field: time
+          readonly atMs: number;
 
           // field: outside-text
           readonly message: string;
@@ -7644,7 +7651,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors that they reported. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
+    // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors of its published revision. Each open page has its screen, its region, its revision, the inputs that it last received, its handlers and the time when it last reported. Each error has its screen, its region and its time. A revision of null, or null in place of the inputs, means that nixie does not know them yet. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
     // effects: screens.read-widget
     readonly 'screens.read-widget': {
       readonly input: {
@@ -7706,10 +7713,22 @@ declare module '@heynixie/contract' {
             readonly name: string;
             readonly inputs: Readonly<Record<string, unknown>>;
             readonly pages: readonly {
+              // field: id of screens.screen
+              readonly screenID: string;
+              readonly region: string;
+
+              // field: time
+              readonly reportedAtMs: number;
               readonly isCurrent: boolean;
+              readonly revision: number | null;
+              readonly inputs: unknown;
               readonly handlers: readonly string[];
             }[];
             readonly errors: readonly {
+              // field: id of screens.screen
+              readonly screenID: string;
+              readonly region: string;
+
               // field: time
               readonly atMs: number;
 

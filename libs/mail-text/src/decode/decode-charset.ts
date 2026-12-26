@@ -1,15 +1,21 @@
-// Reads bytes in the named charset. A charset that nixie does not read as such reads as UTF-8, which
-// holds ASCII too.
+import { TextDecoder } from 'node:util';
+
+// Reads bytes in the named charset. One that nixie doesn't know reads as UTF-8. So does ASCII, which
+// some programs name for a text in UTF-8.
 export function decodeCharset(bytes: Uint8Array, charset: string): string {
   const name = charset.trim().toLowerCase();
 
-  if (name === 'iso-8859-1' || name === 'latin1') {
-    return new TextDecoder('iso-8859-1').decode(bytes);
+  if (name === 'us-ascii' || name === 'ascii') {
+    return new TextDecoder().decode(bytes);
   }
 
-  if (name === 'windows-1252') {
-    return new TextDecoder('windows-1252').decode(bytes);
-  }
+  return makeDecoder(name).decode(bytes);
+}
 
-  return new TextDecoder('utf-8').decode(bytes);
+function makeDecoder(name: string): TextDecoder {
+  try {
+    return new TextDecoder(name);
+  } catch {
+    return new TextDecoder();
+  }
 }

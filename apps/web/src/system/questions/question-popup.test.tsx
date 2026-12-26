@@ -9,8 +9,10 @@ import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { StubThreadPage } from '../test-utils/stub-thread-page.tsx';
+import { pickField } from '../utils/pick-field.ts';
 import { PopupThreadsProvider } from './popup-threads-provider.tsx';
 import { QuestionPopup } from './question-popup.tsx';
+import type { Question } from './types.ts';
 
 function setupTest() {
   onTestFinished(() => {
@@ -58,8 +60,29 @@ function setupTest() {
       });
     },
     pushEvent: (eventKind: string) => {
-      streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ eventKind }) });
+      streams.opened.at(-1)?.push({ kind: 'event', event: buildMockWireEvent({ eventKind }) });
     },
+
+    // Closes a question for every read from now on, as an answer given in another browser does.
+    closeQuestion: (question: Question, choice: string) => {
+      const state = {
+        kind: 'answered',
+        choice,
+        byActorID: 'actor-you',
+        atMs: 1_800_000_000_000,
+        presence: null,
+        answeredFrom: null,
+      } as const;
+
+      stub.updateValueByInput('kernel.questions', (input) =>
+        pickField(input, 'questionID') === question.id ? [{ ...question, state }] : [],
+      );
+    },
+    countListReads: () =>
+      stub.calls.filter(
+        (call) =>
+          call.operation === 'kernel.questions' && pickField(call.input, 'state') === 'open',
+      ).length,
     readAnswers: () =>
       stub.calls.filter((call) => call.operation === 'kernel.answer').map((call) => call.input),
   };
@@ -281,6 +304,300 @@ test('it shows what became of a card again when you come back from the page of a
   const ended = await rendered.findByRole('status');
 
   expect(ended).toHaveTextContent('Approved. nixie ran it.');
+});
+
+test.each([
+  { title: 'the page of approvals', path: '/approvals' },
+  { title: 'its own page', path: '/approvals/question-1' },
+])(
+  'it shows again what became of a card answered in another browser when you come back from $title',
+  async (row) => {
+    const ctx = setupTest();
+
+    const question = buildMockQuestion({
+      cause: [{ type: 'threads.thread', id: 'garden/walk-1' }],
+    });
+
+    ctx.stub.updateValue('kernel.questions', [question]);
+
+    const rendered = ctx.renderThread();
+
+    // Every path but the first keeps the pop-up mounted, as every path of the app does.
+    await act(() => rendered.router.navigate({ to: '/garden' }));
+
+    await rendered.findByRole('button', { name: 'Water' });
+
+    ctx.closeQuestion(question, 'reject');
+    ctx.pushEvent('kernel.question-answered');
+
+    await rendered.findByText(/It was already answered: rejected\./u);
+
+    await act(() => rendered.router.navigate({ to: row.path }));
+
+    const isShownThere = rendered.queryByRole('complementary') !== null;
+
+    await act(() => rendered.router.navigate({ to: '/files' }));
+
+    const popup = await rendered.findByRole('complementary');
+
+    expect({ isShownThere, text: popup.textContent }).toStrictEqual({
+      isShownThere: false,
+      text: expect.stringContaining('It was already answered: rejected.'),
+    });
+  },
+);
+
+test('it shows what became of a card you answered on the page of approvals itself', async () => {
+  const ctx = setupTest();
+
+  const question = buildMockQuestion({
+    cause: [{ type: 'threads.thread', id: 'garden/walk-1' }],
+  });
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  const rendered = ctx.renderThread();
+
+  // Every path but the first keeps the pop-up mounted, as every path of the app does.
+  await act(() => rendered.router.navigate({ to: '/garden' }));
+
+  await rendered.findByRole('button', { name: 'Water' });
+
+  await act(() => rendered.router.navigate({ to: '/approvals' }));
+
+  const readsBefore = ctx.countListReads();
+
+  ctx.closeQuestion(question, 'reject');
+  ctx.pushEvent('kernel.question-answered');
+
+  await waitFor(() => {
+    expect(ctx.countListReads()).toBeGreaterThan(readsBefore);
+  });
+
+  await act(() => rendered.router.navigate({ to: '/files' }));
+
+  const ended = await rendered.findByText(/It was already answered: rejected\./u);
+
+  expect(ended).toHaveRole('status');
+});
+
+test('it shows what became of your answer when the reply comes on the page of approvals', async () => {
+  const ctx = setupTest();
+
+  const question = buildMockQuestion({
+    cause: [{ type: 'threads.thread', id: 'garden/walk-1' }],
+  });
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  const rendered = ctx.renderThread();
+
+  // Every path but the first keeps the pop-up mounted, as every path of the app does.
+  await act(() => rendered.router.navigate({ to: '/garden' }));
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  ctx.passWait();
+
+  const reply = ctx.stub.hold('kernel.answer');
+
+  await ctx.user.click(approve);
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(1);
+  });
+
+  await act(() => rendered.router.navigate({ to: '/approvals' }));
+
+  const readsBefore = ctx.countListReads();
+
+  ctx.stub.updateValue('kernel.questions', []);
+  reply.resolve();
+
+  // The page reads the list again once the reply is in.
+  await waitFor(() => {
+    expect(ctx.countListReads()).toBeGreaterThan(readsBefore);
+  });
+
+  await act(() => rendered.router.navigate({ to: '/files' }));
+
+  const ended = await rendered.findByRole('status');
+
+  expect(ended).toHaveTextContent('Approved. nixie ran it.');
+});
+
+test('it shows what became of your answer when the reply comes after you left the page of approvals', async () => {
+  const ctx = setupTest();
+
+  const question = buildMockQuestion({
+    cause: [{ type: 'threads.thread', id: 'garden/walk-1' }],
+  });
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  const rendered = ctx.renderThread();
+
+  // Every path but the first keeps the pop-up mounted, as every path of the app does.
+  await act(() => rendered.router.navigate({ to: '/garden' }));
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  ctx.passWait();
+
+  const reply = ctx.stub.hold('kernel.answer');
+
+  await ctx.user.click(approve);
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(1);
+  });
+
+  await act(() => rendered.router.navigate({ to: '/approvals' }));
+  await act(() => rendered.router.navigate({ to: '/files' }));
+
+  await rendered.findByRole('complementary');
+
+  ctx.stub.updateValue('kernel.questions', []);
+  reply.resolve();
+
+  const ended = await rendered.findByText(/Approved\. nixie ran it\./u);
+
+  expect(ended).toHaveRole('status');
+});
+
+test('it shows a card that still waits again when you come back from the page of approvals', async () => {
+  const ctx = setupTest();
+
+  const question = buildMockQuestion({
+    cause: [{ type: 'threads.thread', id: 'garden/walk-1' }],
+  });
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  const rendered = ctx.renderThread();
+
+  // Every path but the first keeps the pop-up mounted, as every path of the app does.
+  await act(() => rendered.router.navigate({ to: '/garden' }));
+
+  await rendered.findByRole('button', { name: 'Water' });
+
+  await act(() => rendered.router.navigate({ to: '/approvals' }));
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('complementary')).toBeNull();
+  });
+
+  await act(() => rendered.router.navigate({ to: '/files' }));
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  ctx.passWait();
+
+  expect(approve).toBeEnabled();
+});
+
+test('it never shows a card you put off before this page opened, once it is answered on the page of approvals', async () => {
+  const ctx = setupTest();
+
+  const question = buildMockQuestion({
+    cause: [{ type: 'threads.thread', id: 'garden/walk-1' }],
+    laterUntilMs: 1_800_000_600_000,
+  });
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  const rendered = ctx.renderThread();
+
+  // Every path but the first keeps the pop-up mounted, as every path of the app does.
+  await act(() => rendered.router.navigate({ to: '/garden' }));
+
+  await waitFor(() => {
+    expect(ctx.countListReads()).toBeGreaterThan(0);
+  });
+
+  await act(() => rendered.router.navigate({ to: '/approvals' }));
+
+  const readsBefore = ctx.countListReads();
+
+  ctx.closeQuestion(question, 'approve');
+  ctx.pushEvent('kernel.question-answered');
+
+  await waitFor(() => {
+    expect(ctx.countListReads()).toBeGreaterThan(readsBefore);
+  });
+
+  await act(() => rendered.router.navigate({ to: '/files' }));
+
+  expect(rendered.queryByRole('complementary')).toBeNull();
+});
+
+test('it keeps a card you dismissed away when it is answered on the page of approvals', async () => {
+  const ctx = setupTest();
+
+  const question = buildMockQuestion({
+    cause: [{ type: 'threads.thread', id: 'garden/walk-1' }],
+  });
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  const rendered = ctx.renderThread();
+
+  // Every path but the first keeps the pop-up mounted, as every path of the app does.
+  await act(() => rendered.router.navigate({ to: '/garden' }));
+
+  await rendered.findByRole('button', { name: 'Water' });
+
+  ctx.passWait();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Dismiss' }));
+
+  await act(() => rendered.router.navigate({ to: '/approvals' }));
+
+  const readsBefore = ctx.countListReads();
+
+  ctx.closeQuestion(question, 'approve');
+  ctx.pushEvent('kernel.question-answered');
+
+  await waitFor(() => {
+    expect(ctx.countListReads()).toBeGreaterThan(readsBefore);
+  });
+
+  await act(() => rendered.router.navigate({ to: '/files' }));
+
+  expect(rendered.queryByRole('complementary')).toBeNull();
+});
+
+test('it forgets what became of a card of a thread once you leave that thread', async () => {
+  const ctx = setupTest();
+
+  const question = buildMockQuestion({
+    cause: [{ type: 'threads.thread', id: 'thread-1' }],
+  });
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  const rendered = ctx.renderThread();
+
+  // Every path but the first keeps the pop-up mounted, as every path of the app does.
+  await act(() => rendered.router.navigate({ to: '/garden' }));
+
+  await rendered.findByRole('button', { name: 'Water' });
+
+  ctx.closeQuestion(question, 'reject');
+  ctx.pushEvent('kernel.question-answered');
+
+  await rendered.findByText(/It was already answered: rejected\./u);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Change pages' }));
+
+  const isShownElsewhere = rendered.queryByRole('complementary') !== null;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Change pages' }));
+  await rendered.findByText('the thread');
+
+  expect({
+    isShownElsewhere,
+    isShownBack: rendered.queryByRole('complementary') !== null,
+  }).toStrictEqual({ isShownElsewhere: false, isShownBack: false });
 });
 
 test('it shows no card over the page of approvals, which holds it already', async () => {

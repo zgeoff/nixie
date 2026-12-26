@@ -30,10 +30,12 @@ export function AccountRow(props: AccountRowProps): ReactNode {
   return (
     <li aria-label={account.address} className={pageStyles.row}>
       <span>{account.address}</span>
+      <span className={pageStyles.muted}>{account.shortID}</span>
       <span>{formatAccountState(account, nixie.now())}</span>
       {account.endsAtMs === null ? null : (
         <span className={pageStyles.muted}>
-          Its sign-in ends <ShownTime atMs={account.endsAtMs} />.
+          Its sign-in {account.endsAtMs <= nixie.now() ? 'ended' : 'ends'}{' '}
+          <ShownTime atMs={account.endsAtMs} />.
         </span>
       )}
       {account.brokenSinceMs === null ? null : (
