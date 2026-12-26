@@ -1,7 +1,7 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { startWebJourney } from './start-web-journey.ts';
@@ -226,7 +226,7 @@ test('it shows the picture that you sent from another device, and opens it in fu
 test('it takes your call once you save the key, writes the note that you ask for, and keeps the words', async () => {
   const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
 
-  onTestFinished(() => speech.stop());
+  registerTestCleanup(() => speech.stop());
 
   speech.script(
     { use: [{ name: 'notebook_write', input: { title: 'Beds', body: 'Two beds.' } }] },

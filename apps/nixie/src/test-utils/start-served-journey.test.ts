@@ -1,7 +1,9 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readSocketPath } from '@heynixie/local-server';
 import { parseLogLines } from '@heynixie/logger';
 import { readRecalled } from '@heynixie/memory/test-utils';
 import { HostSilentError } from '@heynixie/sandbox';
@@ -46,6 +48,7 @@ async function setupTest() {
 
   return {
     writeModel,
+    socketPath: readSocketPath(store.dataPath),
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
 
     // the last message as you read it, or null for none or one that is gone
@@ -325,6 +328,37 @@ async function setupTest() {
     },
   };
 }
+
+test('it closes the host socket when the wait for a serving address expires during startup', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+
+  const now = performance.now.bind(performance);
+  const clock = spyOn(performance, 'now').mockImplementation(now);
+
+  try {
+    await expect(
+      ctx.start(0, {
+        model: {
+          ...model,
+          ports: {
+            ...model.ports,
+            openRuntime: (...args) => {
+              // The listener is open, but the host has yet to announce its address.
+              clock.mockImplementation(() => now() + 60_000);
+
+              return model.ports.openRuntime(...args);
+            },
+          },
+        },
+      }),
+    ).rejects.toThrow(/timed out .*nixie does not serve yet/u);
+  } finally {
+    clock.mockRestore();
+  }
+
+  expect(existsSync(ctx.socketPath)).toBe(false);
+});
 
 test("it keeps the model's held notebook_retire open across a restart, runs it once you approve on the restarted nixie, and tells the model once", async () => {
   const ctx = await setupTest();

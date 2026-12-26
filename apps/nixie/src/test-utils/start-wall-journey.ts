@@ -1,9 +1,8 @@
-import { onTestFinished } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ActAnswerOf, InputOf, OperationName, OutputOf } from '@heynixie/contract';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { openBrowserPage } from './open-browser-page.ts';
@@ -29,20 +28,13 @@ type Post = z.output<typeof post>;
 export async function startWallJourney(plan: WallJourneyPlan) {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-wall-'));
 
-  // the store closes before its folder goes
-  const opened: { stop: (() => Promise<unknown>) | null } = { stop: null };
-
-  onTestFinished(async () => {
-    await opened.stop?.();
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   const store = await writeJourneyStore(folder);
   const webDir = await plan.writeWebDir(folder);
   const served = await startServedJourney(store, 0, { webDir });
 
-  opened.stop = served.stop;
+  registerTestCleanup(served.stop);
 
   const desk = await served.enrol('desk');
 

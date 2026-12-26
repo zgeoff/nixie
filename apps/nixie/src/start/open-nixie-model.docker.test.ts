@@ -1,8 +1,8 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import { setupTestRuntime } from '@heynixie/sandbox-docker/test-utils';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { ModelHostPlan } from './test-utils/start-model-host.ts';
@@ -12,11 +12,11 @@ async function setupTest(
   answers: readonly ScriptedAnswer[],
   plan: Pick<ModelHostPlan, 'readGuestScript'> = {},
 ) {
-  const docker = await setupTestRuntime();
-
   const api = serveScriptedModelAPI(answers);
 
-  onTestFinished(() => api.stop());
+  registerTestCleanup(api.stop);
+
+  const docker = await setupTestRuntime();
 
   const host = await startModelHost({
     ...plan,

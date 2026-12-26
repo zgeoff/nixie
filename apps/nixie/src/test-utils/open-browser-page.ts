@@ -1,12 +1,12 @@
-import { expect, onTestFinished } from 'bun:test';
-import { waitFor } from '@zgeoff/testing';
+import { expect } from 'bun:test';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 
 // Opens one Chrome tab for a test, closed when the test finishes, with the steps an owner takes in
 // it on the web client at url. readCode gets a fresh code, as nixie enrol-code prints one.
 export async function openBrowserPage(url: string, readCode: () => Promise<string>) {
   const view = new Bun.WebView({ backend: 'chrome', width: 1280, height: 860 });
 
-  onTestFinished(() => {
+  registerTestCleanup(() => {
     view.close();
   });
 

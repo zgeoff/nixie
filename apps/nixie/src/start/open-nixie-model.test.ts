@@ -1,11 +1,11 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { setupProcessSandboxes } from '../test-utils/setup-process-sandboxes.ts';
 import type { InstalledStore } from '../test-utils/write-installed-store.ts';
@@ -32,7 +32,7 @@ async function setupTest(
     }),
   );
 
-  onTestFinished(() => api.stop());
+  registerTestCleanup(api.stop);
 
   const made: string[] = [];
   const woken: string[] = [];
@@ -59,9 +59,10 @@ async function setupTest(
   };
 
   const shed = serveScriptedModelAPI(shedAnswers);
-  const copies = createOutsideStorage();
 
-  onTestFinished(() => shed.stop());
+  registerTestCleanup(shed.stop);
+
+  const copies = createOutsideStorage();
 
   // The origin of each request that reached the network which the start was given.
   const networkOrigins: string[] = [];

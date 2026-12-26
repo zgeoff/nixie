@@ -1,10 +1,10 @@
-import { expect, onTestFinished } from 'bun:test';
+import { expect } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import type { NixieClient } from '@heynixie/contract';
-import { waitFor } from '@zgeoff/testing';
+import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { openBrowserPage } from './open-browser-page.ts';
@@ -34,14 +34,7 @@ const MARKED = '[data-marked-by-test]';
 export async function startWebJourney(plan: WebJourneyPlan) {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-web-'));
 
-  // the store closes before its folder goes
-  const opened: { stop: (() => Promise<void>) | null } = { stop: null };
-
-  onTestFinished(async () => {
-    await opened.stop?.();
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   const clock = buildJourneyClock(STARTED_AT_MS);
 
@@ -55,7 +48,7 @@ export async function startWebJourney(plan: WebJourneyPlan) {
     standIns: plan.standIns ?? {},
   });
 
-  opened.stop = served.stop;
+  registerTestCleanup(served.stop);
 
   const page = await openBrowserPage(served.url, served.issueCode);
 
