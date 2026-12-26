@@ -31,8 +31,6 @@ const listInput = z.strictObject({
     ),
   text: z
     .string()
-    .min(1)
-    .max(200)
     .exactOptional()
     .describe('Words that the subject or the text holds, in any case, such as invoice.'),
   isUnread: z

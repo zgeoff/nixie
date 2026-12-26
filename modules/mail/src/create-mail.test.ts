@@ -412,7 +412,8 @@ test.each([
   ['no address', { to: [] }],
   ['21 addresses', { to: Array.from({ length: 21 }, (_, index) => `a${String(index)}@b.example`) }],
   ['a subject with a line break', { subject: 'Hi\r\nBcc: eve@example.org' }],
-  ['a text with no word in it', { text: ' \n' }],
+  ['an empty subject', { subject: '' }],
+  ['an empty text', { text: '' }],
   ['a wake of 0 minutes', { replyWake: '0m' }],
 ])('it refuses %s before any card, and sends nothing', async (_name, wrong) => {
   const ctx = await startMailHost();
@@ -435,6 +436,19 @@ test.each([
     cards: [],
     sent: [],
   });
+});
+
+test('it sends a mail whose subject and text are only spaces', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: '  ', text: ' \n' });
+  await ctx.advance(1000);
+
+  // Reading the mail back trims both.
+  expect(ctx.service.sent).toMatchObject([
+    { mail: { to: ['sam@example.org'], subject: '', text: '' } },
+  ]);
 });
 
 test('it refuses to send, before any card, while no mailbox is connected', async () => {
@@ -1092,6 +1106,26 @@ test('it wakes a wait for a mail that came in the same second, after the wait wa
   expect(heard).toHaveLength(1);
 });
 
+test('it wakes a wait that names 21 senders and 201 characters of the subject', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const subject = 'x'.repeat(201);
+  const others = Array.from({ length: 20 }, (_, index) => `shop${String(index)}@seeds.example`);
+
+  await ctx.waitForMail({ from: [...others, 'sam@example.org'], subject });
+
+  ctx.deliver({ from: 'sam@example.org', subject: 'x'.repeat(200) });
+  ctx.deliver({ from: 'sam@example.org', subject: `Re: ${subject}` });
+
+  await ctx.advance(20_000);
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toStrictEqual([expect.stringContaining(subject)]);
+});
+
 test('it wakes a wait on your own addresses for a mail that you sent, and for no other', async () => {
   const ctx = await startMailHost();
 
@@ -1508,6 +1542,27 @@ test('it lists the mail of one sender or domain and of some words, a page at a t
     { subjects: ['First'], hasMore: false },
     { subjects: ['Second'], hasMore: false },
   ]);
+});
+
+test('it finds mail by 201 characters of its text, and all mail by no words', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const words = 'x'.repeat(201);
+
+  ctx.deliver({ subject: 'Long', text: `${words}.` });
+  ctx.deliver({ subject: 'Short', text: 'Hi' });
+
+  await ctx.advance(20_000);
+
+  const found = await ctx.listMail({ text: words });
+  const all = await ctx.listMail({ text: '' });
+
+  expect({
+    found: found.mails.map((mail) => mail.subject),
+    all: all.mails.map((mail) => mail.subject),
+  }).toStrictEqual({ found: ['Long'], all: ['Short', 'Long'] });
 });
 
 test('it lists the mail that went out for you alone', async () => {
