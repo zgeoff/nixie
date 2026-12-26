@@ -1985,7 +1985,7 @@ test('it sends a recording picked again after removal and keeps it after disconn
   await settings.waitForText('nixie no longer has the key.');
   await page.waitForSelector(`body:not(:has(${picker}))`);
   await page.view.reload();
-  await page.waitForSelector('[aria-label="Download robin.wav"]');
+  await page.waitForSelector('button[aria-label="Download robin.wav · 844 B"]');
 
   const laptop = await served.enrol('Laptop');
 
