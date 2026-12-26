@@ -9,6 +9,7 @@ import { checkReached } from './check-reached.ts';
 import { CANCEL_EFFECT, INVITE_EFFECT } from './constants.ts';
 import { eventIDInput } from './event-id-input.ts';
 import { formatEventTime } from './format-event-time.ts';
+import { listEventFields } from './list-event-fields.ts';
 import { parseEventFacts } from './parse-event-facts.ts';
 import { readEvent } from './read-event.ts';
 import { readIsOurs } from './read-is-ours.ts';
@@ -56,20 +57,19 @@ export function buildCalendarCancelEvent(deps: ServiceDeps) {
         undoable: !isEmailing,
       };
     },
-    describe: (asked) => {
+    describe: (asked, planned, zone) => {
       const facts = parseEventFacts(asked.item);
+      const what = `Cancel "${facts.title}" on ${formatEventTime(facts.start, 'start', zone)}`;
+      const fields = listEventFields(facts, { address: asked.account.address, zone });
+      const everyone = planned.destinations.join(', ');
 
-      return {
-        sentence: `Cancel the event ${facts.title}`,
-        fields: [
-          { label: 'Starts', value: formatEventTime(facts.start, 'start') },
-          { label: 'Ends', value: formatEventTime(facts.end, 'end') },
-          ...(facts.guests.length === 0
-            ? []
-            : [{ label: 'Guests', value: facts.guests.join(', ') }]),
-        ],
-        approveLabel: 'Cancel the event',
-      };
+      return everyone === ''
+        ? { sentence: what, fields, approveLabel: 'Cancel event' }
+        : {
+            sentence: `${what} and email ${everyone}`,
+            fields: [...fields, { label: 'Guests', value: everyone }],
+            approveLabel: 'Cancel and email',
+          };
     },
     attempt: (plan, line): Promise<'cancelled'> =>
       runOnLatestEvent(line, plan, async (event) => {

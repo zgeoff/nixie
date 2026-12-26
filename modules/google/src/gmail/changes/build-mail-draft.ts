@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { writeFailedCall } from '../../accounts/write-failed-call.ts';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { accountIDInput } from '../../sends/account-id-input.ts';
+import { makeSilences } from '../../sends/make-silences.ts';
 import { toChangeError } from '../../sends/to-change-error.ts';
 import { accountIDSchema } from '../../state/account-id-schema.ts';
 import type { GoogleScope } from '../../types.ts';
@@ -75,6 +76,7 @@ export function buildMailDraft(
   WrittenDraft
 > {
   const options = deps.options;
+  const silences = makeSilences();
 
   const read = async (
     tx: ReadTx<GoogleScope> & { readonly action: ActionOrigin },
@@ -168,7 +170,10 @@ export function buildMailDraft(
         try {
           draftGoogleID = await gmail.createDraft({ raw, threadID: intent.threadGoogleID });
         } catch (error) {
-          throw toChangeError(error, intent.accountID, options.ownerName);
+          const failure = toChangeError(error, intent.accountID, options.ownerName);
+
+          silences.addFailure(context.key, failure);
+          throw failure;
         }
 
         try {
@@ -187,7 +192,7 @@ export function buildMailDraft(
         const [draftGoogleID] = await gmail.readDraftIDs(`rfc822msgid:${headerID}`);
 
         if (draftGoogleID === undefined) {
-          return { kind: 'missing' };
+          return { kind: silences.pickAnswer(context.key, context.attempt) };
         }
 
         const draft = await gmail.readDraft(draftGoogleID);

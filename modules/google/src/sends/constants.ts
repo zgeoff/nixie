@@ -1,9 +1,11 @@
 // A request that hears nothing for this long is given up on. An upload can take Google longer to answer.
 export const REQUEST_LIMIT_MS = 15_000;
 
-// One more try after the first. When Google stays silent on both, the user is asked about a change, and
-// a read ends.
-export const TRIES = 2;
+// One more try after the first, for a read whose caller still waits.
+export const READ_TRIES = 2;
+
+// The most tries of a change, with nixie's usual waits between them. A limit of Google's can use them all.
+export const CHANGE_TRIES = 5;
 
 // How long Google has to show a change that it made before nixie looks for it.
 export const SETTLES_WITHIN_MS = 60_000;
