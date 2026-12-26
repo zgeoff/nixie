@@ -5,7 +5,7 @@ import type { ChallengeSolver } from './challenge/types.ts';
 
 export type PageChecks = SecretsService['unsealing']['pageChecks'];
 
-export interface ShownSite {
+interface ShownSite {
   readonly host: string;
 
   // the thread that would read of it
