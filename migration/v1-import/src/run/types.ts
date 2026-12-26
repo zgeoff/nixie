@@ -1,10 +1,12 @@
 import type { EventLog, JsonObject, KeyRing } from '@heynixie/events';
+import type { ImportRecord } from '@heynixie/events/import';
 import type { FileStorage } from '@heynixie/files';
 import type { ReadTransaction, Store, WriteTransaction } from '@heynixie/storage';
 import type {
   ConversionReport,
   ConversionSession,
   FeatureImporter,
+  ImportReport,
   Refusal,
   StagedStore,
   Unseen,
@@ -127,6 +129,16 @@ export interface StagedParts {
   readonly actors: readonly ImportedActor[];
   readonly files: StagedStore['files'];
   readonly fingerprint: StagedStore['fingerprint'];
+}
+
+// What the first step wrote, which the second step checks.
+export interface WrittenHistory {
+  readonly kind: 'written';
+  readonly records: readonly ImportRecord[];
+  readonly eventIDs: ReadonlyMap<number, string>;
+
+  // each importer's report, in the order of the importers
+  readonly reports: readonly ImportReport[];
 }
 
 export interface ImportSummary {

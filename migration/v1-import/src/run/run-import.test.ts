@@ -243,8 +243,18 @@ test('it refuses a files folder that holds a file, and leaves the file', async (
 });
 
 test.each([
-  ['a link that leads nowhere', (path: string) => symlinkSync(join(path, 'gone'), path)],
-  ['a file', (path: string) => writeFileSync(path, 'SYNTH-other')],
+  [
+    'a link that leads nowhere',
+    (path: string) => {
+      symlinkSync(join(path, 'gone'), path);
+    },
+  ],
+  [
+    'a file',
+    (path: string) => {
+      writeFileSync(path, 'SYNTH-other');
+    },
+  ],
 ])('it refuses a files folder that is %s', async (_, seed) => {
   const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
 
@@ -311,6 +321,29 @@ test('it imports a well-formed record kind no v1 release registers as unrecognis
       counts: { 'history.unrecognised': 1 },
       history: { unrecognisedKinds: [{ sequence: 6, kind: 'synthetic.later_kind' }] },
     },
+  });
+});
+
+test("it imports a record that v1's newest schema emptied as a known kind of history, in its place", async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
+    extraRecords: [
+      buildV1Record({ sequence: 6, kind: 'record.purged', payload: '{}' }),
+      buildV1Record({ sequence: 7, kind: 'model.reply', parent: 6 }),
+    ],
+  });
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  invariant(outcome.kind === 'imported', () => JSON.stringify(outcome));
+
+  expect({ counts: outcome.manifest.counts, history: outcome.manifest.history }).toStrictEqual({
+    counts: {
+      'history.events': 7,
+      'history.erased': 1,
+      'history.key-missing': 0,
+      'history.unrecognised': 0,
+    },
+    history: { missingKeys: [], unrecognisedKinds: [] },
   });
 });
 

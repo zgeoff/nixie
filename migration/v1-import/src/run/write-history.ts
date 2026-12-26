@@ -1,22 +1,12 @@
 import type { Reference } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import type { ImportRecord } from '@heynixie/events/import';
 import type { FeatureImporter, ImportReport } from '../extension/types.ts';
 import { buildHistoryImports, pickEventIDs } from '../history/build-history-imports.ts';
 import { buildStagedStore } from './build-staged-store.ts';
 import { refuse } from './refuse.ts';
-import type { CheckedSource, Refused, StagedParts, StagedTarget } from './types.ts';
+import type { CheckedSource, Refused, StagedParts, StagedTarget, WrittenHistory } from './types.ts';
 
 const batchSize = 500;
-
-export interface WrittenHistory {
-  readonly kind: 'written';
-  readonly records: readonly ImportRecord[];
-  readonly eventIDs: ReadonlyMap<number, string>;
-
-  // each importer's report, in the order of the importers
-  readonly reports: readonly ImportReport[];
-}
 
 // Writes v1's history, and then the old events of each feature importer. It comes before every new
 // event, because the log takes no old event once it holds a new one.

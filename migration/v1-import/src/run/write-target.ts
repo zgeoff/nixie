@@ -18,10 +18,10 @@ import type {
   ImportTarget,
   ImportedActor,
   Refused,
+  WrittenHistory,
 } from './types.ts';
 import { writeDefinitions } from './write-definitions.ts';
 import { writeHistory } from './write-history.ts';
-import type { WrittenHistory } from './write-history.ts';
 
 // The files SQLite and the v2 store create beside a database.
 const companionSuffixes = ['-wal', '-shm', '-journal', '-lock'];

@@ -19,8 +19,8 @@ import type {
   Refused,
   StagedParts,
   StagedTarget,
+  WrittenHistory,
 } from './types.ts';
-import type { WrittenHistory } from './write-history.ts';
 
 export interface WrittenImport {
   readonly kind: 'written';
