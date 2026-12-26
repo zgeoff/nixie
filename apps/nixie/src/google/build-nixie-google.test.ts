@@ -526,7 +526,10 @@ test('it keeps a mail trigger while the account is off and tells the conversatio
     expect(ctx.requests).toHaveLength(2);
   });
 
-  expect(JSON.stringify(ctx.requests[1]?.messages)).toInclude('How is the soil?');
+  const later = JSON.stringify(ctx.requests[1]?.messages);
+
+  expect(later).toInclude('How is the soil?');
+  expect(later.match(/This trigger can no longer start the task/gu)).toHaveLength(1);
 });
 
 test.each(['task', 'account'])(
