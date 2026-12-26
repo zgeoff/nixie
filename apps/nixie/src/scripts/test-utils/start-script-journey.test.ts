@@ -755,6 +755,73 @@ test('it lists what waits for you on the conversation and on its tasks, for a sc
   ]);
 });
 
+test.each([
+  ['the full read', "return nixie.skills.read({ name: 'garden' })", 1, true],
+  ['a wrapped read', "return { results: [await nixie.skills.read({ name: 'garden' })] }", 1, true],
+  [
+    'a read inside a wrapper named skill',
+    "return { kind: 'skill', results: [await nixie.skills.read({ name: 'garden' })] }",
+    1,
+    true,
+  ],
+  ['the instructions', "return (await nixie.skills.read({ name: 'garden' })).text", 1, true],
+  ['a discarded read', "await nixie.skills.read({ name: 'garden' }); return null", 0, false],
+  [
+    'a shortened read',
+    "const read = await nixie.skills.read({ name: 'garden' }); return { ...read, text: read.text.slice(0, 4) }",
+    0,
+    false,
+  ],
+  ['a forged marker', "return { shownItems: ['skills:garden@1'] }", 0, false],
+  ['the exact words without a read', String.raw`return 'Name each bed.\n'`, 0, true],
+  ['a miss', "return nixie.skills.read({ name: 'missing' })", 0, false],
+  ['a file', "return nixie.skills.read({ name: 'garden', path: 'beds.md' })", 0, true],
+  [
+    'a different version',
+    "const read = await nixie.skills.read({ name: 'garden' }); return { ...read, version: 'stale' }",
+    0,
+    true,
+  ],
+])('it checks the next script after returning %s', async (_case, code, count, instructions) => {
+  const write = "return nixie.notebook.write({ title: 'Peas', body: 'In May.' })";
+
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { toolUses: [{ name: 'execute', input: { code: write } }] },
+    { text: 'Finished.' },
+  ]);
+
+  await ctx.act('skills.write', {
+    name: 'garden',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Keeps notes.\ncovered-tools: [notebook_write]\n---\nName each bed.\n',
+      },
+      { path: 'beds.md', text: 'Name each bed.\n' },
+    ],
+  });
+
+  await ctx.act('conversation.post', { text: 'Note the peas.' });
+  await ctx.waitForReply('Finished.');
+
+  const notes = await ctx.readNotes('Peas');
+  const first = await ctx.waitForResult(2);
+  const second = await ctx.waitForResult(3);
+
+  expect({
+    instructions: first.includes('Name each bed.'),
+    returned: first.includes('"state":"returned"'),
+    gated: second.startsWith('Nothing of this script ran.'),
+    notes: notes.length,
+  }).toStrictEqual({
+    instructions,
+    returned: true,
+    gated: count === 0,
+    notes: count,
+  });
+});
+
 test('it runs no script until the model has read the skill that covers a tool the script calls', async () => {
   const code = "return nixie.notebook.write({ title: 'Peas', body: 'In May.' })";
 

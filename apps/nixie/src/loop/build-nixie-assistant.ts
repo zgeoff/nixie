@@ -365,6 +365,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const execute = createExecuteSurface({
+    listShownItems: skilling.listShownItems,
     process: parts.scripts?.process ?? null,
     words,
     ownerName,
@@ -481,8 +482,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       googleStatus: needs.googleStatus,
 
       // The read that listed the sources has ended by the time the agent asks one.
-      readSkills: (query, signal) =>
-        hostReads.read((wired) => skilling.catalog(wired, query, signal)),
+      readSkills: (ask, signal) => hostReads.read((wired) => skilling.catalog(wired, ask, signal)),
       readTaskContext: tasked.readTaskContext,
       readWeekLine: momentKeeping.readWeekLine,
     }),

@@ -6,6 +6,7 @@ import type { ScriptExample, ScriptOutcome } from '../types.ts';
 import type { ScriptWatch } from '../watch/create-script-watch.ts';
 
 export interface ReadScriptOutcome {
+  readonly shownItems?: readonly string[];
   readonly outcome: ScriptOutcome;
   readonly sources: readonly SubjectRef[];
 

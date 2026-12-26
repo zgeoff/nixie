@@ -137,8 +137,20 @@ export function createExecuteSurface(options: CreateExecuteSurfaceOptions) {
 
     const row = script.row;
 
+    const outcome = await readOutcome(tx, script, watch.getPhase(scriptID));
+
+    const shownItems =
+      outcome.state === 'returned' && outcome.result !== undefined
+        ? script.heard.flatMap((call) =>
+            call.kind === 'done' && call.answer.ok
+              ? (options.listShownItems?.(call.operation, call.answer.value, outcome.result) ?? [])
+              : [],
+          )
+        : [];
+
     return {
-      outcome: await readOutcome(tx, script, watch.getPhase(scriptID)),
+      outcome,
+      ...(shownItems.length === 0 ? {} : { shownItems: [...new Set(shownItems)] }),
       sources: row.outcome_id === null ? [] : [{ type: OUTCOME_SUBJECT_TYPE, id: row.outcome_id }],
       isMessage: row.state !== 'open' && row.is_told === 0,
     };

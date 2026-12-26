@@ -1,4 +1,5 @@
 import type { WiredRead } from '@heynixie/kernel';
+import { isRecord } from '@zgeoff/std';
 import { skillsContext } from './context/skills-context.ts';
 import { defineSkillsKit } from './define-skills-kit.ts';
 import { skillsGate } from './gate/skills-gate.ts';
@@ -15,6 +16,7 @@ import { buildRetirement } from './operations/build-retirement.ts';
 import { buildSwitchSkill } from './operations/build-switch-skill.ts';
 import { buildWriteSkill } from './operations/build-write-skill.ts';
 import { readOutputSchema } from './schema/constants.ts';
+import type { ReadOutput } from './schema/constants.ts';
 import { buildShownSkill } from './state/build-shown-skill.ts';
 import { createHeldSkills } from './state/create-held-skills.ts';
 import { createSkillVersions } from './state/create-skill-versions.ts';
@@ -80,14 +82,26 @@ export function skills(options: SkillsOptions) {
 
   // The shown items a tool result gives the model: one for the instructions of a skill, so the gate knows
   // the model holds them, and none for a file or a miss.
-  const listShownItems = (operation: string, value: unknown): readonly string[] => {
+  const listShownItems = (
+    operation: string,
+    value: unknown,
+    returned = value,
+  ): readonly string[] => {
+    if (operation !== 'skills.read') {
+      return [];
+    }
+
     const parsed = readOutputSchema.safeParse(value);
 
-    if (operation !== 'skills.read' || parsed.data?.kind !== 'skill') {
+    if (parsed.data?.kind !== 'skill') {
       return [];
     }
 
     const read = parsed.data;
+
+    if (returned !== value && returned !== read.text && !hasRead(returned, read)) {
+      return [];
+    }
 
     return listInForce()
       .filter((skill) => skill.name === read.skill && skill.version === read.version)
@@ -145,4 +159,25 @@ export function skills(options: SkillsOptions) {
       },
     ),
   };
+}
+
+function hasRead(value: unknown, read: Extract<ReadOutput, { kind: 'skill' }>): boolean {
+  if (Array.isArray(value)) {
+    return value.some((item: unknown) => hasRead(item, read));
+  }
+
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  if (
+    value['kind'] === 'skill' &&
+    value['skill'] === read.skill &&
+    value['version'] === read.version &&
+    value['text'] === read.text
+  ) {
+    return true;
+  }
+
+  return Object.values(value).some((item) => hasRead(item, read));
 }

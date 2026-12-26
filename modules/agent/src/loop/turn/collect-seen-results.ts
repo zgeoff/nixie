@@ -26,7 +26,9 @@ export function collectSeenResults(records: readonly LoopRecord[]): SeenResults 
       ? collectMovedTurn(collectOpenTurn(kept.slice(0, index)))
       : [];
 
-  const window = [...moved, ...kept.slice(index + 1)].filter((record) => !record.erased);
+  const carried = [...moved, ...kept.slice(index + 1)];
+  const reply = carried.findLast((record) => record.kind === 'message');
+  const window = carried.filter((record) => !record.erased);
 
   const held = window
     .filter(
@@ -40,8 +42,10 @@ export function collectSeenResults(records: readonly LoopRecord[]): SeenResults 
     record.kind === 'input' && !record.wake ? (record.shownItems ?? []) : [],
   );
 
+  const shown = held.filter((record) => reply === undefined || record.seq < reply.seq);
+
   return {
     seen: held.flatMap((record) => record.sources),
-    seenItems: [...messageItems, ...held.flatMap((record) => record.shownItems)],
+    seenItems: [...messageItems, ...shown.flatMap((record) => record.shownItems)],
   };
 }

@@ -1133,6 +1133,43 @@ test("it shows a tool use's words in the owner's transcript until the owner forg
   ).toStrictEqual([['input', 'tool-use-input', 'tool-use-ended'], []]);
 });
 
+test('it keeps sources but withholds shown items between calls in one reply', async () => {
+  const ctx = await setupTest({
+    tools: [
+      {
+        name: 'skills_read',
+        description: 'Reads a skill.',
+        inputSchema: { type: 'object' },
+        answer: () => ({
+          kind: 'done',
+          text: 'Water the ferns weekly.',
+          isError: false,
+          sources: [{ type: 'skills.skill', id: 'ferns' }],
+          shownItems: ['skills:ferns@3'],
+        }),
+      },
+    ],
+  });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'skills_read', input: {} },
+        { name: 'skills_read', input: {} },
+      ],
+    },
+    { text: 'Weekly.' },
+  );
+
+  await ctx.say('How do I keep ferns?');
+  await ctx.settle();
+
+  expect(ctx.uses.map((use) => ({ seen: use.seen, seenItems: use.seenItems }))).toStrictEqual([
+    { seen: [], seenItems: [] },
+    { seen: [{ type: 'skills.skill', id: 'ferns' }], seenItems: [] },
+  ]);
+});
+
 test('it hands each tool use the sources and shown items of the results the model holds, after a restart too', async () => {
   const ctx = await setupTest({
     tools: [
