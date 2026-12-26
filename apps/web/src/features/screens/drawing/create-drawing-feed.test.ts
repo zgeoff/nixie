@@ -40,7 +40,7 @@ test('it has nothing for another page, whatever address it asks for', async () =
 test('it keeps what the pages report', () => {
   const ctx = setupTest();
 
-  ctx.feed.reportError('shown-1', 'tide is not defined');
+  ctx.feed.reportError({ shownID: 'shown-1', revision: 1 }, 'tide is not defined');
 
   expect(ctx.errors).toStrictEqual([{ shownID: 'shown-1', message: 'tide is not defined' }]);
 });
