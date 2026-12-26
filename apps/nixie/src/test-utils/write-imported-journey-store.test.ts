@@ -587,7 +587,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
     held: held.description.value.fields.map((field) => ('value' in field ? field.value : null))[0],
     tasksBeforeApproval:
       tasksBeforeApproval.kind === 'done'
-        ? tasksBeforeApproval.value.tasks.map((task) => task.name).toSorted()
+        ? tasksBeforeApproval.value.tasks.map((task) => task.name ?? '').toSorted()
         : tasksBeforeApproval.kind,
     modelNotes: modelNotes.map((note) => [note.title, note.isPrivate]),
     modelTasks: modelTasks.map((task) => task.name).toSorted(),
@@ -712,7 +712,9 @@ test("it asks you once for v1's held schedule and delivers each v1 reminder once
             .map((asked) => [asked.id, asked.state.kind])
         : questions.kind,
     taskNames:
-      tasks.kind === 'done' ? tasks.value.tasks.map((task) => task.name).toSorted() : tasks.kind,
+      tasks.kind === 'done'
+        ? tasks.value.tasks.map((task) => task.name ?? '').toSorted()
+        : tasks.kind,
     reminders:
       reminders.kind === 'done'
         ? reminders.value.reminders.map((reminder) => [reminder.name, reminder.state])
