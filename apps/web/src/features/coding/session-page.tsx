@@ -141,7 +141,9 @@ function SessionFacts(props: SessionFactsProps): ReactNode {
           ? 'runs outside nixie, which started it'
           : 'runs outside nixie, which did not start it'}
         {session.target === null ? null : ` · on ${session.target}`}
-        {session.lastEventAtMs === null ? null : (
+        {session.lastEventAtMs === null ? (
+          ' · no event yet'
+        ) : (
           <>
             {' '}
             · last event <ShownTime atMs={session.lastEventAtMs} />

@@ -585,6 +585,15 @@ test('it says to look in the service for a session whose start nixie lost', asyn
   ).resolves.toBeInTheDocument();
 });
 
+test('it says that a session had no event yet', async () => {
+  const ctx = setupTest(buildMockSession({ lastEventAtMs: null }));
+  const rendered = ctx.render();
+
+  const facts = await rendered.findByText(/runs outside nixie, which started it/u);
+
+  expect(facts).toHaveTextContent(/ · on studio\/default · no event yet$/u);
+});
+
 test('it shows no state for a session that nixie joined', async () => {
   const ctx = setupTest(buildMockSession({ how: 'joined', state: 'waiting' }));
   const rendered = ctx.render();
