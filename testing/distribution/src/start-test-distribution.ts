@@ -232,9 +232,12 @@ export async function startTestDistribution<const Features extends readonly Feat
         }),
       ),
     restart: async () => {
-      current.parts = createParts();
+      const next = createParts();
 
-      running.host = await running.host.restart(current.parts.features, current.parts.services.all);
+      // The old host's work in flight calls the old services until that host has stopped.
+      running.host = await running.host.restart(next.features, next.services.all, () => {
+        current.parts = next;
+      });
 
       await settle();
     },

@@ -20,9 +20,14 @@ interface GardenScope {
 const BED = z.object({ bed: z.string().min(1) });
 const NOTE = z.object({ words: z.string() });
 
+interface GardenOptions {
+  // Holds a watering inside its write until the test lets it go.
+  readonly waitToWater?: () => Promise<void>;
+}
+
 // An invented feature: it waters beds, keeps which ones, searches what was sown, sends a note to the
 // thread that the distribution gives it, and asks a model about a bed.
-export function buildGarden(given: Given) {
+export function buildGarden(given: Given, options: GardenOptions = {}) {
   const note = threads.messages.type({ value: NOTE });
   const questions = agent.asks.use<GardenScope>();
 
@@ -55,6 +60,8 @@ export function buildGarden(given: Given) {
     impact: pickImpact,
     describe: (input) => ({ sentence: `Water the ${input.bed} bed`, fields: [] }),
     apply: async (tx, input) => {
+      await options.waitToWater?.();
+
       await tx.append({
         kind: 'garden.watered',
         subject: tx.newSubject('garden.bed'),

@@ -1,5 +1,6 @@
 import { expect, expectTypeOf, onTestFinished, spyOn, test } from 'bun:test';
 import { search } from '@heynixie/search';
+import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { startTestDistribution } from './start-test-distribution.ts';
 import { buildGarden } from './test-utils/build-garden.ts';
@@ -169,6 +170,60 @@ test('it closes the search index that a crashed host leaves open, when the test 
       open: [],
     });
   });
+});
+
+test('it keeps a write in flight on the services of its own host through a restart', async () => {
+  const create = secrets.create;
+  const counts = { built: 0 };
+  const scrubbedBy: number[] = [];
+
+  const spy = spyOn(secrets, 'create').mockImplementation((options) => {
+    const service = create(options);
+
+    counts.built += 1;
+
+    const host = counts.built;
+
+    return {
+      ...service,
+      scrubPayload: (event) => {
+        scrubbedBy.push(host);
+
+        return service.scrubPayload(event);
+      },
+    };
+  });
+
+  onTestFinished(() => {
+    spy.mockRestore();
+  });
+
+  const entered = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await startTestDistribution((given) =>
+    buildGarden(given, {
+      waitToWater: () => {
+        entered.resolve();
+
+        return gate.promise;
+      },
+    }),
+  );
+
+  const write = ctx.kernel.capability().actByName('garden.water', { bed: 'peas' });
+
+  await entered.promise;
+
+  scrubbedBy.length = 0;
+
+  const restarted = ctx.restart();
+
+  gate.resolve();
+
+  await Promise.all([write, restarted]);
+
+  expect(scrubbedBy[0]).toBe(1);
 });
 
 test('it holds an operation on a card, which the user answers', async () => {
