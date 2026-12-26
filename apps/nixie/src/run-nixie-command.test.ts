@@ -846,7 +846,13 @@ test('it forgets every fact of a running nixie, and says that it can read none w
   await ctx.startRunning();
 
   const codes = [
-    await ctx.run(['reset', '--only', 'memories', '--yes']),
+    await ctx.run(
+      ['reset', '--only', 'memories', '--yes'],
+      {},
+      {
+        stopRequested: new Promise<void>(() => {}),
+      },
+    ),
     await ctx.run(['memory-show', 'mem_none']),
   ];
 
