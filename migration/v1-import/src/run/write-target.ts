@@ -74,6 +74,7 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
 
       if (
         lock === null ||
+        !lock.probeCurrent() ||
         realpathSync(filesDir) !== filesDir ||
         readdirSync(filesDir).length > 0
       ) {
@@ -179,17 +180,23 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
       await closeTargetQuietly(run.target);
     }
   } finally {
-    if (!isActivated) {
-      for (const path of ownedPaths) {
-        removeQuietly(path);
+    try {
+      if (!isActivated) {
+        for (const path of ownedPaths) {
+          removeQuietly(path);
+        }
       }
 
-      if (lock !== null) {
-        await files.removeWritten();
+      if (lock?.probeCurrent() === true) {
+        if (isActivated) {
+          files.removeUnusedFolder();
+        } else {
+          await files.removeWritten();
+        }
       }
+    } finally {
+      lock?.release();
     }
-
-    lock?.release();
   }
 }
 

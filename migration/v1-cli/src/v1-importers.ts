@@ -37,8 +37,14 @@ export const V1_IMPORTERS: readonly V1Importer[] = [
   {
     features: ['agent'],
     held: {
-      records:
-        "thread = 'conversation' AND kind IN ('owner_message', 'model.reply', 'task_message', 'model.session_summarized')",
+      records: `thread = 'conversation' AND (
+        kind IN ('owner_message', 'task_message', 'model.session_summarized')
+        OR (kind = 'model.reply' AND sequence NOT IN (
+          SELECT json_extract(payload, '$.replySequence') FROM records
+          WHERE thread = 'conversation' AND kind = 'model.reply_voided'
+            AND json_type(payload, '$.replySequence') IN ('integer', 'real')
+        ))
+      )`,
     },
     build: () => v1Loop(),
   },

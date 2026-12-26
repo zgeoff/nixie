@@ -247,7 +247,13 @@ test('it refuses a second import into the same files folder before the first wri
     },
   });
 
-  expect([outcome.kind, ...outcomes]).toStrictEqual(['imported', 'files-folder']);
+  expect({
+    results: [outcome.kind, ...outcomes],
+    hasFolder: existsSync(first.options.filesDir),
+  }).toStrictEqual({
+    results: ['imported', 'files-folder'],
+    hasFolder: false,
+  });
 });
 
 test('it refuses a files folder that holds a file, and leaves the file', async () => {

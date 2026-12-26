@@ -5,6 +5,9 @@ export interface TrackedFiles {
   // The storage it was given, which now remembers each file it writes.
   readonly storage: FileStorage;
 
+  // Drop the folder created for the lock when the import needed no files.
+  readonly removeUnusedFolder: () => void;
+
   // Removes each file written through it, and the folder when the import made it. A failure must not
   // hide the refusal being returned, so it goes to stderr.
   readonly removeWritten: () => Promise<void>;
@@ -31,6 +34,11 @@ export function createTrackedFiles(storage: FileStorage, folder: FilesFolder): T
 
         await storage.write(id, sealed);
       },
+    },
+    removeUnusedFolder: () => {
+      if (folder.isNew && writtenIDs.size === 0) {
+        removeFolderQuietly(folder.path);
+      }
     },
     removeWritten: async () => {
       for (const id of writtenIDs) {
