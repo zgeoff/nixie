@@ -1,8 +1,9 @@
 import type { FileStorage } from '@heynixie/files';
 import { createInstallation } from '@heynixie/kernel';
-import type { Actor, Clock, Feature, HostPlan, IDSource } from '@heynixie/kernel';
+import type { Actor, Clock, Feature, HostPlan, IDSource, Import } from '@heynixie/kernel';
 import type { ImportInto } from '@heynixie/kernel/import';
 import { pickConversionResult } from './pick-conversion-result.ts';
+import { describeError } from './refuse.ts';
 import type {
   GeneratedActor,
   ImportSummary,
@@ -22,16 +23,31 @@ export interface KernelTargetParts<Role extends string> {
 
   readonly openFiles: ImportTarget['openFiles'];
 
-  // The distribution's plan for the installation's actors, over the storage of its files.
+  // The distribution for the installation's actors, over the storage of its files.
   readonly build: (
     actors: Readonly<Record<Role, Actor>>,
     files: FileStorage,
-  ) => HostPlan<readonly Feature[]>;
+  ) => {
+    readonly plan: HostPlan<readonly Feature[]>;
+
+    // What fills a new installation of it, such as its starter rules.
+    readonly imports: readonly Import<Role | ImportedActor['role']>[];
+  };
   readonly close: ImportTarget['close'];
 }
 
-// The import target on the kernel's installation: creates it with v1's actors, runs the import as
-// its one import, and switches it on in one commit with the summary the import returns.
+interface HeldCreation {
+  // the actors that v1 did not bring
+  generated: readonly GeneratedActor[];
+  summary: ImportSummary | null;
+
+  // why the distribution could not fill the installation
+  failure: string | null;
+}
+
+// The import target on the kernel's installation: creates it with v1's actors, writes v1's history,
+// what the distribution fills a new installation with, and v1's definitions, in that order, and
+// switches it on in one commit with the summary.
 export function createKernelTarget<const Role extends string>(
   parts: KernelTargetParts<Role>,
 ): ImportTarget {
@@ -43,36 +59,61 @@ export function createKernelTarget<const Role extends string>(
     create: async (creation) => {
       const imported = new Set<string>(creation.actors.map((actor) => actor.role));
 
-      const held: { summary: ImportSummary | null } = { summary: null };
+      const held: HeldCreation = { generated: [], summary: null, failure: null };
 
-      const makeImport =
-        (generated: readonly GeneratedActor[]) =>
-        async (into: ImportInto<ImportedActor['role']>) => {
-          held.summary = await creation.run(toStagedTarget(into, generated));
+      const runHistory: Import<Role | ImportedActor['role']> = (into) =>
+        creation.writeHistory(toStagedTarget(into, held.generated));
+
+      const runDefinitions: Import<Role | ImportedActor['role']> = async (into) => {
+        held.summary = await creation.writeDefinitions(toStagedTarget(into, held.generated));
+      };
+
+      const makeNoted =
+        (run: Import<Role | ImportedActor['role']>): Import<Role | ImportedActor['role']> =>
+        async (into) => {
+          try {
+            await run(into);
+          } catch (error) {
+            held.failure = describeError(error);
+            throw error;
+          }
         };
 
-      const created = await createInstallation(creation.store, {
-        keyRing: creation.keyRing,
-        clock: parts.clock,
-        ids: parts.ids,
-        roles: parts.roles,
-        importedActors: creation.actors,
-        build: (all) => {
-          const generated = Object.entries(all)
-            .filter(([role]) => !imported.has(role))
-            .map(([role, actor]) => ({ role, id: actor.id, label: actor.label }));
+      try {
+        const created = await createInstallation(creation.store, {
+          keyRing: creation.keyRing,
+          clock: parts.clock,
+          ids: parts.ids,
+          roles: parts.roles,
+          importedActors: creation.actors,
+          build: (all) => {
+            held.generated = Object.entries(all)
+              .filter(([role]) => !imported.has(role))
+              .map(([role, actor]) => ({ role, id: actor.id, label: actor.label }));
 
-          return {
-            plan: parts.build(all, creation.files),
-            imports: [makeImport(generated)],
-          };
-        },
-        summary: () => held.summary,
-      });
+            const built = parts.build(all, creation.files);
 
-      return created.kind === 'created'
-        ? { kind: 'created', installationID: created.id }
-        : { kind: 'refused', detail: `${created.reason}: ${created.detail}` };
+            return {
+              plan: built.plan,
+              imports: [runHistory, ...built.imports.map((run) => makeNoted(run)), runDefinitions],
+            };
+          },
+          summary: () => held.summary,
+        });
+
+        return created.kind === 'created'
+          ? { kind: 'created', installationID: created.id }
+          : { kind: 'refused', detail: `${created.reason}: ${created.detail}` };
+      } catch (error) {
+        if (held.failure === null) {
+          throw error;
+        }
+
+        return {
+          kind: 'refused',
+          detail: `your distribution could not fill the new installation: ${held.failure}`,
+        };
+      }
     },
   };
 }

@@ -104,10 +104,6 @@ export interface ImportReport {
     readonly reason: string;
   }[];
 
-  // The v1 sequences of readable records the importer erased, because v2's forget would have erased
-  // them. The history check expects each of these to read as erased.
-  readonly erasedHistory?: readonly number[];
-
   // Anything here refuses the whole import before row accounts, conversion and verify, and no
   // target is left. Use it for what only the staged history shows, such as a lost key on kept data.
   readonly refusals?: readonly Refusal[];

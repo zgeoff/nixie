@@ -13,10 +13,10 @@ export function createStoppingTarget(target: ImportTarget): ImportTarget {
       return target.openStore(path);
     },
     create: async (creation) => {
-      const runToStop: Creation['run'] = async (staged) => {
+      const writeHistoryToStop: Creation['writeHistory'] = (staged) => {
         let writes = 0;
 
-        const summary = await creation.run({
+        return creation.writeHistory({
           ...staged,
           write: async (work) => {
             const result = await staged.write(work);
@@ -29,6 +29,12 @@ export function createStoppingTarget(target: ImportTarget): ImportTarget {
 
             return result;
           },
+        });
+      };
+
+      const writeDefinitionsToStop: Creation['writeDefinitions'] = async (staged) => {
+        const summary = await creation.writeDefinitions({
+          ...staged,
           convert: (work) =>
             staged.convert((session) => {
               stopAt('converting');
@@ -42,7 +48,11 @@ export function createStoppingTarget(target: ImportTarget): ImportTarget {
         return summary;
       };
 
-      const created = await target.create({ ...creation, run: runToStop });
+      const created = await target.create({
+        ...creation,
+        writeHistory: writeHistoryToStop,
+        writeDefinitions: writeDefinitionsToStop,
+      });
 
       stopAt('activated');
 

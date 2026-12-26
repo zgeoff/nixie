@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
     "@heynixie/nixie": "workspace:*",
-    "@heynixie/storage": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
     "@heynixie/v1-calls": "workspace:*",
     "@heynixie/v1-code": "workspace:*",
@@ -38,14 +38,14 @@
     "@heynixie/v1-tasks": "workspace:*",
     "@heynixie/v1-texts": "workspace:*",
     "@heynixie/v1-vault": "workspace:*",
-    "@zgeoff/std": "catalog:"
+    "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/devices": "workspace:*",
-    "@heynixie/kernel": "workspace:*",
     "@heynixie/vault": "workspace:*",
-    "@zgeoff/testing": "catalog:",
-    "tiny-invariant": "catalog:"
+    "@zgeoff/testing": "catalog:"
   }
 }

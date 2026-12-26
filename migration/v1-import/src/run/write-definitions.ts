@@ -1,16 +1,11 @@
-import type { EventLog, Reference } from '@heynixie/events';
-import { importEvents } from '@heynixie/events/import';
+import type { EventLog } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
 import type { ReadTransaction } from '@heynixie/storage';
-import type { FeatureImporter, ImportReport, Mismatch, StagedStore } from '../extension/types.ts';
-import {
-  buildHistoryImports,
-  historySystemActorID,
-  pickEventIDs,
-} from '../history/build-history-imports.ts';
+import type { FeatureImporter, Mismatch } from '../extension/types.ts';
 import { collectHistoryGaps } from '../history/collect-history-gaps.ts';
 import { collectHistoryMismatches } from '../history/collect-history-mismatches.ts';
 import type { ReadBack } from '../history/collect-history-mismatches.ts';
+import { buildStagedStore } from './build-staged-store.ts';
 import { collectFollowUps } from './collect-follow-ups.ts';
 import { collectUnaccountedRows } from './collect-unaccounted-rows.ts';
 import type { GivenAccount } from './collect-unaccounted-rows.ts';
@@ -22,111 +17,31 @@ import type {
   ImportManifest,
   ImportedActor,
   Refused,
+  StagedParts,
   StagedTarget,
 } from './types.ts';
+import type { WrittenHistory } from './write-history.ts';
 
-const batchSize = 500;
-
-export interface Written {
+export interface WrittenImport {
   readonly kind: 'written';
   readonly manifest: Omit<ImportManifest, 'sourceFingerprint'>;
 }
 
-interface StagedParts {
-  readonly actors: readonly ImportedActor[];
-  readonly files: StagedStore['files'];
-  readonly fingerprint: StagedStore['fingerprint'];
+export interface HistoryParts extends StagedParts {
+  // what the step before the starter rules wrote
+  readonly history: WrittenHistory;
 }
 
-// Writes v1 history, then each feature importer's state, into the staged store, converts v1
-// definitions in the conversion window, and verifies all of it before anything is activated. The
-// actors are already staged.
-export async function writeImport(
+// Converts v1's definitions through v2's operations, under the rules that the distribution wrote,
+// and then checks the whole import against v1 before anything is activated.
+export async function writeDefinitions(
   staged: StagedTarget,
   importers: readonly FeatureImporter[],
   checked: CheckedSource,
-  parts: StagedParts,
-): Promise<Written | Refused> {
-  const actors = parts.actors;
-
-  const roles = {
-    ownerID: readActorID(actors, 'owner'),
-    assistantID: readActorID(actors, 'assistant'),
-  };
-
-  const eventIDs = pickEventIDs(checked.snapshot.records, () => crypto.randomUUID());
-
-  const extraReferences = new Map<number, Reference[]>();
-
-  for (const importer of importers) {
-    const asked = importer.historyReferences?.(checked.source);
-    const found = asked === undefined ? new Map<number, readonly Reference[]>() : await asked;
-
-    for (const [sequence, references] of found) {
-      if (!eventIDs.has(sequence)) {
-        return refuse([
-          {
-            code: 'staging-failed',
-            detail: `${importer.name}: no v1 record has sequence ${String(sequence)}, so no history event can carry its reference`,
-          },
-        ]);
-      }
-
-      extraReferences.set(sequence, [...(extraReferences.get(sequence) ?? []), ...references]);
-    }
-  }
-
-  const records = buildHistoryImports({
-    records: checked.snapshot.records,
-    eventIDs,
-    extraReferences,
-    keyStates: checked.keyStates,
-    opened: checked.opened,
-    actors: roles,
-  });
-
-  for (let start = 0; start < records.length; start += batchSize) {
-    const batch = records.slice(start, start + batchSize);
-
-    const result = await staged.write((tx, log) => importEvents(tx, log, batch));
-
-    if (result.kind === 'refused') {
-      return refuse([
-        { code: 'staging-failed', detail: `history: ${result.reason}: ${result.detail}` },
-      ]);
-    }
-  }
-
-  const target: StagedStore = {
-    write: (work) => staged.write(work),
-    read: (work) => staged.read(work),
-    eventIDOf: (sequence) => {
-      const eventID = eventIDs.get(sequence);
-
-      if (eventID === undefined) {
-        throw new Error(`no v1 record has sequence ${String(sequence)}`);
-      }
-
-      return eventID;
-    },
-    actors: { ...roles, systemID: historySystemActorID },
-    files: parts.files,
-    fingerprint: parts.fingerprint,
-  };
-
-  const reports: ImportReport[] = [];
-
-  for (const importer of importers) {
-    const report = await importer.run(checked.source, target);
-
-    reports.push(report);
-  }
-
-  const runRefusals = reports.flatMap((report) => report.refusals ?? []);
-
-  if (runRefusals.length > 0) {
-    return refuse(runRefusals);
-  }
+  parts: HistoryParts,
+): Promise<WrittenImport | Refused> {
+  const records = parts.history.records;
+  const reports = parts.history.reports;
 
   const converted = await convertDefinitions(staged, importers, checked.source);
 
@@ -173,9 +88,8 @@ export async function writeImport(
     return read;
   });
 
-  const erasedByImporters = new Set(reports.flatMap((report) => report.erasedHistory ?? []));
-
-  const mismatches: Mismatch[] = collectHistoryMismatches(checks, erasedByImporters);
+  const mismatches: Mismatch[] = collectHistoryMismatches(checks);
+  const target = buildStagedStore(staged, parts.history.eventIDs, parts);
 
   for (const importer of importers) {
     const found = await importer.verify(checked.source, target);
@@ -206,9 +120,8 @@ export async function writeImport(
   return {
     kind: 'written',
     manifest: buildManifest(checked, {
-      records,
-      reports,
-      actors,
+      history: parts.history,
+      actors: parts.actors,
       generatedActors: staged.generatedActors,
       conversions: converted.reports,
       accounts,
@@ -216,16 +129,6 @@ export async function writeImport(
       byHand,
     }),
   };
-}
-
-function readActorID(actors: readonly ImportedActor[], role: ImportedActor['role']): string {
-  const actor = actors.find((candidate) => candidate.role === role);
-
-  if (actor === undefined) {
-    throw new Error(`the import stages no ${role} actor`);
-  }
-
-  return actor.id;
 }
 
 async function readBack(
@@ -250,8 +153,7 @@ async function readBack(
 }
 
 interface ManifestParts {
-  readonly records: readonly ImportRecord[];
-  readonly reports: readonly ImportReport[];
+  readonly history: WrittenHistory;
   readonly actors: readonly ImportedActor[];
   readonly generatedActors: readonly GeneratedActor[];
   readonly conversions: ImportManifest['conversions'];
@@ -260,22 +162,21 @@ interface ManifestParts {
   readonly byHand: ImportManifest['followUps'];
 }
 
-function buildManifest(
-  checked: CheckedSource,
-  parts: ManifestParts,
-): Omit<ImportManifest, 'sourceFingerprint'> {
+function buildManifest(checked: CheckedSource, parts: ManifestParts): WrittenImport['manifest'] {
   const history = collectHistoryGaps(checked.snapshot.records, checked.keyStates);
+  const records = parts.history.records;
+  const reports = parts.history.reports;
 
   const counts: Record<string, number> = {
-    'history.events': parts.records.length,
+    'history.events': records.length,
     'history.erased':
-      parts.records.filter((record) => record.content.kind === 'erased').length -
+      records.filter((record) => record.content.kind === 'erased').length -
       history.missingKeys.length,
     'history.key-missing': history.missingKeys.length,
     'history.unrecognised': history.unrecognisedKinds.length,
   };
 
-  for (const report of parts.reports) {
+  for (const report of reports) {
     Object.assign(counts, report.counts);
   }
 
@@ -285,7 +186,7 @@ function buildManifest(
     generatedActors: parts.generatedActors,
     counts,
     tables: checked.tables,
-    excluded: parts.reports.flatMap((report) => report.excluded).filter((entry) => entry.rows > 0),
+    excluded: reports.flatMap((report) => report.excluded).filter((entry) => entry.rows > 0),
     history,
     conversions: parts.conversions,
     accounts: parts.accounts,

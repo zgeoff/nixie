@@ -16,9 +16,11 @@ import { V1_TOOL_NAMES } from '@heynixie/v1-tasks';
 import { createTestLockClient } from '@heynixie/vault/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { buildNixieForImport } from './build-nixie-for-import.ts';
 import { collectToolRenames } from './collect-tool-renames.ts';
 import { copyCombinedV1Import } from './test-utils/copy-combined-v1-import.ts';
 import type { OwnV1Contents } from './test-utils/copy-combined-v1-import.ts';
+import { makeRuleImport } from './test-utils/make-rule-import.ts';
 
 type NixieModel = NonNullable<Parameters<typeof startInlineNixie>[1]['model']>;
 
@@ -349,7 +351,84 @@ async function setupTest(own: OwnV1Contents | null = null) {
   };
 }
 
-test('it writes the starter rules first, then converts the models and the definitions, and the tasks that name them', async () => {
+test("it writes the distribution's starter rules after v1's history, and signs a device in", async () => {
+  const writeOwnRule = makeRuleImport({
+    name: 'ask-before-reminders',
+    ruling: 'ask',
+    effects: ['reminders.set'],
+    note: 'Each new reminder asks.',
+  });
+
+  const ctx = await setupTest({
+    build: (actors, parts) => {
+      const standard = buildNixieForImport(actors, parts);
+
+      return { ...standard, imports: [...standard.imports, writeOwnRule] };
+    },
+  });
+
+  const issued = await ctx.issueOperatorCode();
+
+  invariant(issued.kind === 'done', () => `no code: ${JSON.stringify(ctx.outcome)}`);
+
+  const enrolled = await ctx.enrol(issued.value.code);
+  const conversation = await ctx.readConversation();
+  const rules = await ctx.listRuleNames();
+
+  expect({ enrolled, conversation, rules }).toMatchObject({
+    enrolled: { kind: 'done' },
+    conversation: {
+      kind: 'done',
+      value: expect.arrayContaining([expect.objectContaining({ state: 'present' })]),
+    },
+    rules: expect.arrayContaining(['allow-sign-in', 'ask-before-reminders']),
+  });
+});
+
+test('it refuses when v1 holds rows of a feature that the distribution leaves out', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'v1-cli-import-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const copy = await copyCombinedV1Import(folder, {
+    build: (actors, parts) => {
+      const standard = buildNixieForImport(actors, parts);
+      const features = standard.plan.features.filter((feature) => feature.name !== 'mcp');
+
+      return { ...standard, plan: { ...standard.plan, features } };
+    },
+  });
+
+  expect(copy.outcome).toStrictEqual({
+    kind: 'refused',
+    code: 'feature-left-out',
+    detail: expect.stringContaining('your distribution has no mcp, and v1 holds rows of it'),
+    refusals: [{ code: 'feature-left-out', detail: expect.stringContaining('in mcp_servers') }],
+  });
+});
+
+test("it refuses when the distribution gives a task another ID than v1's", async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'v1-cli-import-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const copy = await copyCombinedV1Import(folder, {
+    build: (actors, parts) =>
+      buildNixieForImport(actors, { ...parts, readCarriedTask: () => null }),
+  });
+
+  expect(copy.outcome).toMatchObject({
+    kind: 'refused',
+    code: 'verify-failed',
+    detail: "v1 task schedule meter: its task doesn't keep the ID of the v1 task it ran as",
+  });
+});
+
+test('it converts the models and the definitions, and then the tasks that name them', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
@@ -360,7 +439,6 @@ test('it writes the starter rules first, then converts the models and the defini
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
 
   expect(Object.keys(ctx.outcome.manifest.conversions)).toStrictEqual([
-    'starter rules',
     'reminders',
     'models',
     'definitions',

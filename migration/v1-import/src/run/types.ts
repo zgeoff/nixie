@@ -6,6 +6,7 @@ import type {
   ConversionSession,
   FeatureImporter,
   Refusal,
+  StagedStore,
   Unseen,
   V1Source,
 } from '../extension/types.ts';
@@ -31,9 +32,9 @@ export interface ImportTarget {
   // beside this data file and this root key. It writes nothing.
   readonly openFiles: (options: ImportOptions) => OpenedFiles;
 
-  // Creates the installation on an empty store with these actors, runs the import while nothing
-  // fires or sends, then activates it with the summary the import returns, and closes the store. A
-  // throw from the import comes out unchanged and leaves the store staged, so no start runs it.
+  // Creates the installation on an empty store, runs both steps of the import around what the
+  // distribution fills it with, while nothing fires or sends, then activates it and closes the
+  // store. A throw from a step comes out unchanged and leaves the store staged, so no start runs it.
   readonly create: (creation: Creation) => Promise<CreateOutcome>;
 
   // Once the import ends, imported or refused, closes what staging opened beside the store, such as
@@ -41,7 +42,7 @@ export interface ImportTarget {
   readonly close: () => Promise<readonly string[]>;
 }
 
-export type OpenedFiles =
+type OpenedFiles =
   | { readonly kind: 'opened'; readonly storage: FileStorage }
   | { readonly kind: 'refused'; readonly detail: string };
 
@@ -52,14 +53,18 @@ export interface Creation {
 
   // The storage that the distribution's features write their files through while the import runs.
   readonly files: FileStorage;
-  readonly run: (staged: StagedTarget) => Promise<ImportSummary>;
+
+  // Writes v1's old events, before the distribution's starter rules make the first new one.
+  readonly writeHistory: (staged: StagedTarget) => Promise<void>;
+
+  // Converts v1's definitions under those rules, and checks the whole import.
+  readonly writeDefinitions: (staged: StagedTarget) => Promise<ImportSummary>;
 }
 
-// What the distribution supplies to the import CLI: its staging target and the feature importers
-// it wires, built for the settings the operator passed.
+// What the import runs with: the distribution's staging target, and the importer of each area.
 export interface ImportPlan {
   readonly target: ImportTarget;
-  readonly buildImporters: (settings: ImportSettings) => readonly FeatureImporter[];
+  readonly importers: readonly FeatureImporter[];
 }
 
 export interface ImportSettings {
@@ -115,6 +120,13 @@ export interface StagedTarget {
     | { readonly kind: 'converted'; readonly value: T }
     | { readonly kind: 'refused'; readonly detail: string }
   >;
+}
+
+// What both steps of the import write with.
+export interface StagedParts {
+  readonly actors: readonly ImportedActor[];
+  readonly files: StagedStore['files'];
+  readonly fingerprint: StagedStore['fingerprint'];
 }
 
 export interface ImportSummary {

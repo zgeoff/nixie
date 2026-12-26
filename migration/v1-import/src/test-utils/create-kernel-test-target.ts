@@ -3,7 +3,15 @@ import { openLocalKeyRing } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/events';
 import type { FileStorage } from '@heynixie/files';
 import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
-import type { Actor, Feature, HostPlan, PassNetwork, Policy, Service } from '@heynixie/kernel';
+import type {
+  Actor,
+  Feature,
+  HostPlan,
+  Import,
+  PassNetwork,
+  Policy,
+  Service,
+} from '@heynixie/kernel';
 import { buildTestCapabilities, createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import type { InstallationRefused } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
@@ -51,6 +59,9 @@ export interface KernelTestTargetOptions<Features extends readonly Feature[]> {
     readonly services: readonly Service[];
   };
   readonly policy?: Policy;
+
+  // What fills a new installation, as a distribution's starter rules do.
+  readonly imports?: readonly Import<keyof typeof ROLES>[];
 
   // The clock of the import and of each host that startImported starts, for a test that moves it.
   readonly clock?: ReturnType<typeof manualClock>;
@@ -107,7 +118,7 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
     clock,
     ids,
     roles: ROLES,
-    build: plan,
+    build: (actors, files) => ({ plan: plan(actors, files), imports: options.imports ?? [] }),
     close: () => Promise.resolve([]),
   });
 

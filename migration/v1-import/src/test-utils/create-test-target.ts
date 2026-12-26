@@ -88,7 +88,11 @@ export function createTestTarget(options: TestTargetOptions = {}): TestTarget {
 
     staged.push(entry);
 
-    const summary = await creation.run(buildStagedTarget(store, log, options, acts));
+    const target = buildStagedTarget(store, log, options, acts);
+
+    await creation.writeHistory(target);
+
+    const summary = await creation.writeDefinitions(target);
 
     if (options.refuseActivation !== undefined) {
       return { kind: 'refused', detail: options.refuseActivation };

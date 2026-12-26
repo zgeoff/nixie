@@ -133,7 +133,9 @@ async function setupTest(
       keyRing,
       actors: [],
       files: createNoFiles(),
-      run: () => Promise.reject(new Error('an import ran on a store that was not empty')),
+      writeHistory: () => Promise.reject(new Error('an import ran on a store that was not empty')),
+      writeDefinitions: () =>
+        Promise.reject(new Error('an import ran on a store that was not empty')),
     });
 
     const installation = await readInstallation(store);
@@ -417,33 +419,7 @@ test('it refuses a feature importer check and writes nothing', async () => {
   expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
 });
 
-test('it imports when a feature importer erases a readable record and reports it', async () => {
-  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
-
-  const erasing = {
-    name: 'synthetic',
-    tables: [],
-    check: () => Promise.resolve([]),
-    run: async (_source: unknown, target: StagedStore) => {
-      await target.write((tx, log) =>
-        log.erase(
-          tx,
-          { eventID: target.eventIDOf(2) },
-          { actorID: target.actors.systemID, atMs: 1_900_000_000_000 },
-        ),
-      );
-
-      return { counts: {}, excluded: [], accounted: {}, erasedHistory: [2] };
-    },
-    verify: () => Promise.resolve([]),
-  };
-
-  const outcome = await runImport(ctx.options, [erasing], createTestTarget());
-
-  expect(outcome).toMatchObject({ kind: 'imported', manifest: { head: 5 } });
-});
-
-test('it refuses through verify when a feature importer erases a readable record it does not report', async () => {
+test('it refuses through verify when a feature importer erases a readable record', async () => {
   const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
 
   const erasing = {

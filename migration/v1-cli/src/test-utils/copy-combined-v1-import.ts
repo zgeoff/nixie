@@ -23,7 +23,7 @@ import { buildV1ImageSQL } from '@heynixie/v1-images/test-utils';
 import type { V1ImageRow } from '@heynixie/v1-images/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
-import { buildV1Record, createV1Kept, createV1Source } from '@heynixie/v1-import/test-utils';
+import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
 import { buildV1ServerSQL } from '@heynixie/v1-mcp/test-utils';
 import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
 import {
@@ -44,10 +44,12 @@ import {
   buildMockV1VersionRow,
   buildV1TaskContents,
 } from '@heynixie/v1-tasks/test-utils';
-import { buildV1VaultContents } from '@heynixie/v1-vault/test-utils';
-import { buildEarlierLock, createTestLockClient } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
-import { buildImportPlan } from '../build-import-plan.ts';
+import { buildNixieForImport } from '../build-nixie-for-import.ts';
+import { createImportPlan } from '../create-import-plan.ts';
+import type { BuildForImport } from '../types.ts';
+import { V1_IMPORTERS } from '../v1-importers.ts';
+import { createLockedVault } from './create-locked-vault.ts';
 
 // The v1 data the combined source holds, which a test names when its assertion depends on it.
 interface CombinedV1Fixture {
@@ -95,6 +97,9 @@ export interface OwnV1Contents {
 
   // repeating reminders beside the combined source's own
   readonly repeats?: readonly MockRepeat[];
+
+  // the distribution that the import writes for, in place of the standard one
+  readonly build?: BuildForImport;
 }
 
 export interface CombinedImportCopy {
@@ -357,16 +362,25 @@ async function writeCombinedImport(folder: string, own: OwnV1Contents): Promise<
   writeFileSync(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)), { mode: 0o600 });
 
   const dataPath = join(folder, 'v2', 'nixie.db');
-  const plan = buildImportPlan({ clock: manualClock(nowMs), ids: systemIDs });
 
-  const outcome = await runImport(
-    { ...files, targetPath: dataPath, targetKeyFile: rootKeyPath },
-    plan.buildImporters({
+  const plan = await createImportPlan(
+    {
       sourceDir: files.sourceDir,
       ownerZone: fixture.ownerZone,
       definitionsDir: null,
       v1ConfigFile,
-    }),
+    },
+    {
+      build: own.build ?? buildNixieForImport,
+      importers: V1_IMPORTERS,
+      clock: manualClock(nowMs),
+      ids: systemIDs,
+    },
+  );
+
+  const outcome = await runImport(
+    { ...files, targetPath: dataPath, targetKeyFile: rootKeyPath },
+    plan.importers,
     plan.target,
   );
 
@@ -379,7 +393,9 @@ async function writeCombinedImport(folder: string, own: OwnV1Contents): Promise<
     fixture: freezeDeep(fixture),
     outcome: freezeDeep(outcome),
     authenticator,
-    data: readFileSync(dataPath),
+
+    // a refused import leaves no store
+    data: outcome.kind === 'imported' ? readFileSync(dataPath) : new Uint8Array(),
     rootKey: readFileSync(rootKeyPath),
     files: new Map(written.map((name) => [name, readFileSync(join(files.filesDir, name))])),
   };
@@ -493,49 +509,6 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       size: '8x8',
     },
   };
-}
-
-// A vault with one locked entry, whose lock the source's passkey opens. The passkey's ID stands for
-// what a tap of it derives.
-async function createLockedVault(deploymentKeyText: string, credentialID: string, nowMs: number) {
-  const earlier = buildEarlierLock();
-  const client = createTestLockClient();
-  const recoveryCopy = earlier.lock.recoveryCopy;
-
-  invariant(recoveryCopy !== null, 'the earlier lock has a recovery copy');
-
-  const recovery = { kind: 'recovery', code: earlier.code } as const;
-  const privateKey = client.openCopy(recoveryCopy, recovery, earlier.lock.salt);
-
-  invariant(privateKey, 'the code opens the recovery copy');
-
-  const passkey = { kind: 'passkey', passkeyID: credentialID } as const;
-
-  const contents = buildV1VaultContents({
-    entries: [
-      {
-        entryID: earlier.sealed.boundTo,
-        account: 'a7q2m9x4kd',
-        label: 'Seed merchant',
-        username: 'marlow',
-        secret: earlier.sealed.value,
-        lockedWith: earlier.sealed.key,
-      },
-    ],
-    lock: earlier.lock,
-    copies: [{ credentialID, copy: client.sealCopy(privateKey, passkey, earlier.lock.salt) }],
-    fromSequence: 300,
-    atMs: nowMs - 86_400_000,
-  });
-
-  const keys = await Promise.all(
-    [...contents.kept].map(async ([keyID, kept]) => ({
-      keyID,
-      wrapped: await createV1Kept({ deploymentKeyText, keyID, ...kept }),
-    })),
-  );
-
-  return { ...contents, keys };
 }
 
 function freezeDeep<T>(value: T): T {

@@ -19,7 +19,9 @@ import type {
   ImportedActor,
   Refused,
 } from './types.ts';
-import { writeImport } from './write-import.ts';
+import { writeDefinitions } from './write-definitions.ts';
+import { writeHistory } from './write-history.ts';
+import type { WrittenHistory } from './write-history.ts';
 
 // The files SQLite and the v2 store create beside a database.
 const companionSuffixes = ['-wal', '-shm', '-journal', '-lock'];
@@ -72,18 +74,38 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
 
     try {
       const actors = mintActors();
-      const held: { manifest: ImportManifest | null } = { manifest: null };
+
+      const parts = {
+        actors,
+        files: files.storage,
+        fingerprint: buildFeatureFingerprint(keyRing.keyRing),
+      };
+
+      const held: { history: WrittenHistory | null; manifest: ImportManifest | null } = {
+        history: null,
+        manifest: null,
+      };
 
       const installed = await run.target.create({
         store: { ...opened.store, close: () => closeQuietly(opened.store) },
         keyRing: keyRing.keyRing,
         actors,
         files: files.storage,
-        run: async (staged) => {
-          const written = await writeImport(staged, run.importers, checked, {
-            actors,
-            files: files.storage,
-            fingerprint: buildFeatureFingerprint(keyRing.keyRing),
+        writeHistory: async (staged) => {
+          const history = await writeHistory(staged, run.importers, checked, parts);
+
+          if (history.kind === 'refused') {
+            throw new ImportRefusedError(history);
+          }
+
+          held.history = history;
+        },
+        writeDefinitions: async (staged) => {
+          invariant(held.history !== null, 'the history is written first');
+
+          const written = await writeDefinitions(staged, run.importers, checked, {
+            ...parts,
+            history: held.history,
           });
 
           if (written.kind === 'refused') {

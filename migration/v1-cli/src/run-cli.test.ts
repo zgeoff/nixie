@@ -50,13 +50,10 @@ async function setupTest() {
       runCLI(
         args,
         env,
-        {
-          target: createTestTarget(),
-          buildImporters: (given) => {
-            settings.push(given);
+        (given) => {
+          settings.push(given);
 
-            return [];
-          },
+          return Promise.resolve({ target: createTestTarget(), importers: [] });
         },
         {
           stdout: (text) => {
