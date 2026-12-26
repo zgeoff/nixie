@@ -5,9 +5,14 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { startWebJourney } from './start-web-journey.ts';
+import type { WebJourneyPlan } from './start-web-journey.ts';
+
+function setupTest(plan: WebJourneyPlan) {
+  return startWebJourney(plan);
+}
 
 test('it asks you as the rule that you saved says, writes the note once you approve, and shows both in the activity', async () => {
-  const ctx = await startWebJourney({
+  const ctx = await setupTest({
     conversation: [
       () => ({
         blocks: [
@@ -35,6 +40,9 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   // the page of the rule that the save made
   await ctx.waitForSelector('section[aria-label="Edit the rule"]');
   await ctx.openPage('Conversation');
+
+  // the rule's form has text areas too, and stays on screen until the conversation replaces it
+  await ctx.waitForSelector('textarea[aria-label=Message]');
   await ctx.send('Note that the sweet peas grow by the fence.');
   await ctx.waitForText('It waits for you.');
   await ctx.openPage('Approvals');
@@ -52,7 +60,7 @@ test('it asks you as the rule that you saved says, writes the note once you appr
 });
 
 test('it sets the reminder that you ask for, and brings it to the conversation when it comes due', async () => {
-  const ctx = await startWebJourney({
+  const ctx = await setupTest({
     conversation: [
       () => ({
         blocks: [
@@ -94,7 +102,7 @@ test('it sets the reminder that you ask for, and brings it to the conversation w
 });
 
 test('it starts the task that you ask for, and shows you its report on the page of its past runs', async () => {
-  const ctx = await startWebJourney({
+  const ctx = await setupTest({
     conversation: [
       buildSearchTurn(['tasks_create']),
       () => ({
@@ -135,7 +143,7 @@ test('it starts the task that you ask for, and shows you its report on the page 
 });
 
 test('it remembers what you tell it, and shows on the Memory page which words of yours it came from', async () => {
-  const ctx = await startWebJourney({
+  const ctx = await setupTest({
     conversation: [
       (body) => {
         // the ID that the request gives your message, inside the JSON
@@ -177,7 +185,7 @@ test('it remembers what you tell it, and shows on the Memory page which words of
 });
 
 test('it shows the picture that you sent from another device, and opens it in full size', async () => {
-  const ctx = await startWebJourney({
+  const ctx = await setupTest({
     conversation: [
       () => ({ blocks: [{ type: 'text', text: 'A fine marrow.' }], stopReason: 'end_turn' }),
     ],
@@ -225,7 +233,7 @@ test('it takes your call once you save the key, writes the note that you ask for
     { say: 'The beds are noted.' },
   );
 
-  const ctx = await startWebJourney({
+  const ctx = await setupTest({
     conversation: [],
     standIns: { 'https://api.grok.com': speech.url },
   });

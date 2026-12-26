@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
-import { createGitRepo, readGitEnv, runGit } from '@zgeoff/testing/git';
+import { createGitCommit, createGitRepo, readGitEnv, runGit } from '@zgeoff/testing/git';
 import { run } from '@zgeoff/testing/process';
 
-// A repository that holds one commit, and a docker over a registry of files, one per tag, that holds
-// the digest the tag names.
+// A repository one migration past its release v1.2.2, with v9.0.0 on another branch, and a docker over
+// a registry of files, one per tag, that holds the digest the tag names.
 async function setupTest() {
   const folder = createTempDir('nixie-rehearsal').path;
   const binPath = join(folder, 'bin');
@@ -28,6 +28,16 @@ async function setupTest() {
     },
   ]);
 
+  await runGit(repo.path, env, ['tag', 'v1.2.2']);
+  await runGit(repo.path, env, ['checkout', '--quiet', '-b', 'another-line']);
+  await createGitCommit(repo.path, env, { 'notes.md': 'Beds.\n' });
+  await runGit(repo.path, env, ['tag', 'v9.0.0']);
+  await runGit(repo.path, env, ['checkout', '--quiet', '-']);
+
+  await createGitCommit(repo.path, env, {
+    'apps/nixie/src/schema/revisions.txt': 'garden 0 create-beds aa11\ngarden 1 add-notes cc33\n',
+  });
+
   writeFileSync(
     join(binPath, 'docker'),
     [
@@ -48,7 +58,12 @@ async function setupTest() {
   chmodSync(join(binPath, 'docker'), 0o755);
 
   return {
-    addTag: (tag: string) => runGit(repo.path, env, ['tag', tag]),
+    readGitTags: async () => {
+      const tags = await runGit(repo.path, env, ['tag', '--list']);
+
+      return tags.trim();
+    },
+    readSummary: () => readFileSync(join(folder, 'summary'), 'utf8'),
     readTags: () => readdirSync(tagsPath).toSorted(),
     rehearse: (extra: Readonly<Record<string, string>> = {}) =>
       run([process.execPath, join(import.meta.dir, 'rehearse-release.ts')], {
@@ -75,9 +90,6 @@ async function setupTest() {
 
 test('it takes every image through the release under a rehearsal version', async () => {
   const ctx = await setupTest();
-
-  await ctx.addTag('v1.2.3');
-
   const result = await ctx.rehearse();
 
   expect({ exitCode: result.exitCode, tags: ctx.readTags() }).toStrictEqual({
@@ -97,9 +109,6 @@ test.each([
   ['an image does not pull', { PRIVATE: 'r/nixie-draw' }, "doesn't pull with no sign-in"],
 ])('it fails when %s', async (_name, extra, detail) => {
   const ctx = await setupTest();
-
-  await ctx.addTag('v1.2.3');
-
   const result = await ctx.rehearse(extra);
 
   expect({ exitCode: result.exitCode, said: result.stdout + result.stderr }).toStrictEqual({
@@ -108,12 +117,15 @@ test.each([
   });
 });
 
-test('it fails in a checkout that holds no release tag', async () => {
+test('it counts the changes since the last release under the commit, and leaves no tag of its own', async () => {
   const ctx = await setupTest();
-  const result = await ctx.rehearse();
 
-  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
-    exitCode: 1,
-    stderr: expect.stringContaining('check out with fetch-depth: 0'),
+  await ctx.rehearse();
+
+  const tags = await ctx.readGitTags();
+
+  expect({ tags, summary: ctx.readSummary() }).toStrictEqual({
+    tags: 'v1.2.2\nv9.0.0',
+    summary: expect.stringMatching(/"since": "v1\.2\.2"[^]*"name": "add-notes"/u),
   });
 });

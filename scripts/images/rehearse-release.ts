@@ -5,6 +5,7 @@ import { $ } from 'bun';
 import { getStepEnv } from '../lib/get-step-env.ts';
 
 const VERSION = '0.0.0-rehearsal';
+const TAG = `v${VERSION}`;
 const releasePath = join(import.meta.dir, '../release');
 
 // Takes the images through the release's own scripts, on the registry that holds them, and publishes
@@ -32,15 +33,24 @@ async function runCLI(): Promise<void> {
     ASSETS: assetsPath,
     VERSION,
     SHA: getStepEnv(process.env, 'GITHUB_SHA'),
-    TAG: await readNewestTag(),
+    TAG,
   };
 
   // the second time is a release that runs again, which finds every tag in place
   await $`bun ${join(releasePath, 'tag-images.ts')}`.env(env);
   await $`bun ${join(releasePath, 'tag-images.ts')}`.env(env);
   await $`bun ${join(releasePath, 'check-public-pulls.ts')}`.env(env);
-  await $`bun ${join(releasePath, 'write-release-notes.ts')}`.env(env);
-  await $`bun ${join(releasePath, 'publish-release-json.ts')}`.env(env);
+
+  // a release counts its changes from the one before its own tag, so this checkout, and no other,
+  // holds the tag while they are counted
+  await $`git tag ${TAG}`;
+
+  try {
+    await $`bun ${join(releasePath, 'write-release-notes.ts')}`.env(env);
+    await $`bun ${join(releasePath, 'publish-release-json.ts')}`.env(env);
+  } finally {
+    await $`git tag --delete ${TAG}`;
+  }
 
   const release: unknown = await Bun.file(join(assetsPath, 'release.json')).json();
 
@@ -54,20 +64,6 @@ async function runCLI(): Promise<void> {
       throw new Error(`release.json names ${image}, but ${tag} names ${named.trim()}`);
     }
   }
-}
-
-// The changes of a release count from the one before its tag, and the rehearsal makes no tag, so it
-// borrows the newest.
-async function readNewestTag(): Promise<string> {
-  const tags = await $`git tag --list ${'v*'} --sort=-v:refname`.text();
-
-  const [newest = ''] = tags.split('\n');
-
-  if (newest === '') {
-    throw new Error('this checkout holds no release tag; check out with fetch-depth: 0');
-  }
-
-  return newest;
 }
 
 function collectImages(release: unknown): readonly string[] {
