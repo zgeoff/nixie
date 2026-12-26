@@ -1,5 +1,5 @@
 import type { InputOf } from '@heynixie/contract';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
@@ -10,6 +10,7 @@ import { describeRequestError } from '../../system/errors/describe-request-error
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { readNoteRefusal } from './read-note-refusal.ts';
 import type { NoteSearch } from './types.ts';
 
 export interface NoteHistoryProps {
@@ -22,6 +23,7 @@ const newest: number | null = null;
 
 export function NoteHistory(props: NoteHistoryProps): ReactNode {
   const nixie = useNixieClient();
+  const queryClient = useQueryClient();
   const actors = useActors();
   const isPrivateShown = props.search.private === true;
 
@@ -41,6 +43,15 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
     getNextPageParam: (last) => (last.kind === 'versions' ? last.next : null),
     ...(isPrivateShown ? { gcTime: 0 } : {}),
   });
+
+  const loadOlder = async (): Promise<void> => {
+    const loaded = await versions.fetchNextPage();
+
+    // the note was forgotten elsewhere, so its words leave the page before it reads the note again
+    if (readNoteRefusal(loaded.error) === 'not-found') {
+      await queryClient.resetQueries({ queryKey: buildOperationKey('notebook.read') });
+    }
+  };
 
   const listed = (versions.data?.pages ?? []).flatMap((page) =>
     page.kind === 'versions' ? page.versions : [],
@@ -86,7 +97,7 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
           className={pageStyles.button}
           disabled={versions.isFetchingNextPage}
           onClick={() => {
-            void versions.fetchNextPage();
+            void loadOlder();
           }}
           type="button"
         >

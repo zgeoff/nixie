@@ -273,6 +273,51 @@ test('it shows the older versions below the newer ones on "Load older versions"'
   }).toStrictEqual({ versions: ['Version 2', 'Version 1'], older: null });
 });
 
+test('it takes a note off the page at once when "Load older versions" finds it forgotten', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  stub.updateValue('notebook.versions', {
+    kind: 'versions',
+    noteID: 'note-1',
+    isPrivate: false,
+    versions: [
+      {
+        version: 2,
+        atMs: 1_800_000_000_000,
+        actorID: 'actor-nixie',
+        writer: null,
+        model: null,
+        characters: 25,
+      },
+    ],
+    next: 2,
+  });
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: stub.nixie },
+  );
+
+  const older = await rendered.findByRole('button', { name: 'Load older versions' });
+
+  stub.updateResult('notebook.versions', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+    sentence: 'There is no note with that ID.',
+  });
+
+  // the page reads the note again, and that answer never comes
+  stub.hold('notebook.read');
+
+  await user.click(older);
+
+  await expect(rendered.findByText('Loading the note…')).resolves.toBeVisible();
+
+  expect(rendered.queryByText(/blue pot|Spare key/u)).toBeNull();
+});
+
 test('it says that a note is retired, its tags, and when nixie last read it', async () => {
   const stub = setupTest();
 
