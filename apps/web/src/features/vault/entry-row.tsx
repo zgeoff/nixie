@@ -32,7 +32,7 @@ export function EntryRow(props: EntryRowProps): ReactNode {
   if (entry.isForgotten) {
     return (
       <li
-        aria-label={entry.shortID ? `Forgotten entry ${entry.shortID}` : 'Forgotten entry'}
+        aria-label={entry.shortID === null ? 'Forgotten entry' : `Forgotten entry ${entry.shortID}`}
         className={pageStyles.row}
       >
         <strong>Forgotten entry</strong>

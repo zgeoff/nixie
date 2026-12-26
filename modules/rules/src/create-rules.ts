@@ -114,10 +114,7 @@ export interface RulesOptions {
 
   // The things that a rule's words call by name in place of the ID, such as each group of accounts.
   // Left out, each thing reads as its ID.
-  readonly readNamedUses?: WiredReadPort<
-    [subjects: readonly SubjectRef[] | null],
-    readonly NamedUse[]
-  >;
+  readonly readNamedUses?: WiredReadPort<[readonly SubjectRef[] | null], readonly NamedUse[]>;
 
   // when several alike approvals suggest a rule; left out, nixie suggests none
   readonly suggest?: SuggestOptions;
