@@ -43,7 +43,9 @@ export interface ServerList {
 export function createServerList(localOrigins: ReadonlySet<string>): ServerList {
   const held = new Map<string, ConnectedServer>();
   const times = new Map<string, ServerTimes>();
-  const asks = new Map<string, CallAsk>();
+
+  // By the action, with the server that the call goes to.
+  const asks = new Map<string, { readonly serverID: string; readonly ask: CallAsk }>();
 
   const listeners: (() => void)[] = [];
 
@@ -73,6 +75,13 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
     held.delete(id);
     times.delete(id);
 
+    // A call can end without a word once its server is gone.
+    for (const [actionID, asked] of asks) {
+      if (asked.serverID === id) {
+        asks.delete(actionID);
+      }
+    }
+
     wakeWaiting();
   };
 
@@ -93,7 +102,7 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
     findByID,
     findNamed: (name) => list().find((server) => server.name === name) ?? null,
     localOrigins,
-    findAsk: (actionID) => asks.get(actionID) ?? null,
+    findAsk: (actionID) => asks.get(actionID)?.ask ?? null,
     times,
     noteTimes: (id, noted) => {
       times.set(id, noted);
@@ -211,7 +220,7 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
             if (asked.ask === null) {
               asks.delete(asked.actionID);
             } else {
-              asks.set(asked.actionID, asked.ask);
+              asks.set(asked.actionID, { serverID: id, ask: asked.ask });
             }
           })
           .with(MCP_KINDS.healthChanged, () => {
