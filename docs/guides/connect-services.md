@@ -1,0 +1,75 @@
+# Connect outside services
+
+Some features of nixie need something from outside before they work, such as a key, a phone number
+or a machine. Find the feature in the table, open its page in nixie, and follow its guide. A feature
+that isn't here works as soon as the assistant does.
+
+## Before you connect anything
+
+- Give nixie an HTTPS address, unless you only open it on its own host at `localhost`. Passkeys, the
+  microphone and notices work on no other address. To set one up, follow your install guide, for
+  [Compose](compose.md#put-a-proxy-in-front) or [Kubernetes](kubernetes.md#install).
+- Add a passkey on the "Passkeys" page. Most pages below ask for it when you save a key. To add your
+  first one, run `nixie enrol-code` on the host and type the code.
+
+## What each feature needs
+
+| Feature                           | Page in nixie | What you bring                                     | Steps                                                |
+| --------------------------------- | ------------- | -------------------------------------------------- | ---------------------------------------------------- |
+| The assistant itself              | "Models"      | a sandbox host, then a plan, an API key or a model | [Sandbox host](sandbox-host.md), [models](models.md) |
+| Gmail, Google Calendar and Drive  | "Google"      | a Google client of your own                        | on the page itself                                   |
+| A mailbox for the assistant       | "Mailbox"     | a Fastmail account that only nixie uses            | on the page itself                                   |
+| Texts                             | "Texts"       | a phone number at Twilio                           | [Texts](texts.md)                                    |
+| Calls                             | "Calls"       | an API key from xAI                                | [Voice calls](voice-calls.md)                        |
+| Web search                        | "Web search"  | an API key from Kagi                               | [Web search](#web-search)                            |
+| Drawing                           | "Images"      | an API key from OpenAI or Google Gemini            | [Drawing](#drawing)                                  |
+| Notices on your phone or computer | "Notices"     | permission in each browser                         | [Notices](notices.md)                                |
+| A wall screen                     | "Screens"     | a tablet or a monitor with a browser               | [Wall screen](wall-screen.md)                        |
+| Coding sessions                   | "Coding"      | an atc gateway                                     | [Coding service](coding-service.md)                  |
+| Tools of another server           | "Servers"     | an MCP server that can sign nixie in               | [Tool servers](tool-servers.md)                      |
+| Challenges on web pages           | none          | an API key from CapSolver                          | [Challenges](#challenges-on-web-pages)               |
+
+## Web search
+
+When the assistant has a page's address, it can open the page without a key. To search the web, it
+needs a key from Kagi, and Kagi charges for each search.
+
+1. In your Kagi account, open the [API page](https://kagi.com/api).
+2. Add credit.
+3. Make an API key. Kagi shows it once, so copy it now.
+4. On nixie's "Web search" page, paste it in "Key" and press "Save the key".
+
+Expect: "nixie searches the web through Kagi, with the key", then a short mark that stands for the
+key. The assistant has its search tool from the next turn.
+
+## Drawing
+
+1. Make an API key at OpenAI, or at Google for Gemini.
+2. On nixie's "Images" page, open "Drawing settings".
+3. Under the provider, paste the key in "API key" and press "Save".
+4. Check the prices of the profile you draw with. nixie counts each picture's cost at these prices,
+   and leaves the cost unknown where a price is empty.
+
+Expect: "connected" beside the provider's name.
+
+## Challenges on web pages
+
+Some sites ask a visitor to prove that they are a person. nixie then asks you to take over the
+computer. To have a service solve these challenges, connect CapSolver, which charges for each one.
+
+1. Register at the [CapSolver dashboard](https://dashboard.capsolver.com).
+2. Add credit.
+3. Copy the API key from the dashboard's home page.
+4. Save the key in a secret file, such as `secrets/captcha-key` for Compose.
+5. Set both keys in `config.yaml`, because nixie refuses to start with only one of them:
+
+   ```yaml
+   captcha_solver: capsolver
+   captcha_solver_key_path: /run/secrets/captcha-key
+   ```
+
+   On Kubernetes, put `captcha_solver` in `settings`, and the key's text in `secretFiles` as
+   `captcha_solver_key_path`, as the [Kubernetes guide](kubernetes.md#install) says.
+
+6. Start nixie again, as [Change a setting or a secret](compose.md#change-a-setting-or-a-secret)
+   says. On Kubernetes, run `pulumi up`.
