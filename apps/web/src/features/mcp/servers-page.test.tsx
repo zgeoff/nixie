@@ -50,6 +50,27 @@ test('it says that no server is connected, and shows the form', async () => {
   ]).toStrictEqual([expect.anything(), expect.anything(), null]);
 });
 
+test('it says that the servers did not load, and loads them on a press', async () => {
+  const ctx = setupTest({ servers: [buildMockServer()] });
+
+  ctx.stub.loseAnswer('mcp.list-servers');
+
+  const again = await ctx.page.findByRole('button', { name: 'Load them again' });
+
+  const alert = ctx.page.getByRole('alert').textContent;
+
+  // the form would offer to connect a server while some may be connected
+  const form = ctx.page.queryByRole('form');
+
+  await ctx.user.click(again);
+  await ctx.page.findByRole('listitem', { name: 'orchard' });
+
+  expect({ alert, form }).toStrictEqual({
+    alert: expect.toStartWith('The servers did not load.'),
+    form: null,
+  });
+});
+
 test('it connects a server by its client, then empties the form', async () => {
   const ctx = setupTest({});
 

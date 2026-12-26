@@ -1,26 +1,23 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { runOperation } from '../../system/act/run-operation.ts';
-import { usePress } from '../../system/act/use-press.ts';
+import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
 // Takes the address of a mailbox and a token of it. The page drops the token once nixie has it.
 export function ConnectForm(): ReactNode {
   const queryClient = useQueryClient();
-  const press = usePress('mail.connect', null);
   const [address, setAddress] = useState('');
   const [token, setToken] = useState('');
 
-  const connect = useMutation({
-    mutationFn: () => runOperation(press, { address: address.trim(), token: token.trim() }),
-    onSuccess: () => {
+  const connect = useSecretSave('mail.connect', null, {
+    onSaved: () => {
       setToken('');
     },
-    onSettled: () =>
+    refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('mail.read-mailbox') }),
   });
 
@@ -30,7 +27,7 @@ export function ConnectForm(): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate();
+        connect.mutate({ address: address.trim(), token: token.trim() });
       }}
     >
       <p>
@@ -70,10 +67,10 @@ export function ConnectForm(): ReactNode {
           {connect.isPending ? 'Connecting…' : 'Connect'}
         </button>
       </div>
-      <PressWait press={press} />
-      {connect.isError ? (
+      <PressWait press={connect.press} />
+      {connect.error === null ? null : (
         <p role="alert">{describePressError('The mailbox did not connect.', connect.error)}</p>
-      ) : null}
+      )}
     </form>
   );
 }

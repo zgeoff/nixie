@@ -1,9 +1,11 @@
 import type { OutputOf } from '@heynixie/contract';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MailRow } from './mail-row.tsx';
@@ -25,6 +27,7 @@ const BOX_WORDS = {
 export function MailList(props: MailListProps): ReactNode {
   const nixie = useNixieClient();
   const words = BOX_WORDS[props.box];
+  const [didForget, setDidForget] = useState(false);
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('mail.list'), 'pages', props.box],
@@ -42,6 +45,7 @@ export function MailList(props: MailListProps): ReactNode {
 
   return (
     <>
+      {didForget ? <AfterForgetLines /> : null}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the mail…</p> : null}
       {listed.isError ? (
         <p role="alert">
@@ -62,7 +66,13 @@ export function MailList(props: MailListProps): ReactNode {
       ) : null}
       <ul aria-label={words.label} className={pageStyles.list}>
         {mails.map((mail) => (
-          <MailRow key={mail.mailID} mail={mail} />
+          <MailRow
+            key={mail.mailID}
+            mail={mail}
+            onForgotten={() => {
+              setDidForget(true);
+            }}
+          />
         ))}
       </ul>
       {listed.hasNextPage ? (

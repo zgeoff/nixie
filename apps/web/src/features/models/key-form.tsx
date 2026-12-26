@@ -1,10 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { runOperation } from '../../system/act/run-operation.ts';
-import { usePress } from '../../system/act/use-press.ts';
+import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { ShownProvider } from './types.ts';
@@ -16,25 +15,20 @@ export interface KeyFormProps {
 // Takes a pasted key. The page drops it once nixie has it, and shows only its fingerprint.
 export function KeyForm(props: KeyFormProps): ReactNode {
   const provider = props.provider;
-  const press = usePress('models.connect', provider);
   const queryClient = useQueryClient();
   const [isOpen, setOpen] = useState(false);
   const [key, setKey] = useState('');
   const [lastDay, setLastDay] = useState('');
 
-  const connect = useMutation({
-    mutationFn: () =>
-      runOperation(press, {
-        provider: provider.id,
-        key,
-        ...(lastDay === '' ? {} : { lastDay }),
-      }),
-    onSuccess: () => {
-      setOpen(false);
-      setKey('');
-      setLastDay('');
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') }),
+  const close = () => {
+    setOpen(false);
+    setKey('');
+    setLastDay('');
+  };
+
+  const connect = useSecretSave('models.connect', provider, {
+    onSaved: close,
+    refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') }),
   });
 
   if (!isOpen) {
@@ -57,7 +51,12 @@ export function KeyForm(props: KeyFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate();
+
+        connect.mutate({
+          provider: provider.id,
+          key,
+          ...(lastDay === '' ? {} : { lastDay }),
+        });
       }}
     >
       {provider.asks === null ? null : <p>{provider.asks}</p>}
@@ -95,21 +94,19 @@ export function KeyForm(props: KeyFormProps): ReactNode {
           className={pageStyles.button}
           disabled={connect.isPending}
           onClick={() => {
-            setOpen(false);
-            setKey('');
-            setLastDay('');
+            close();
 
-            connect.reset();
+            connect.drop();
           }}
           type="button"
         >
           Cancel
         </button>
       </div>
-      <PressWait press={press} />
-      {connect.isError ? (
+      <PressWait press={connect.press} />
+      {connect.error === null ? null : (
         <p role="alert">{describePressError('The key was not saved.', connect.error)}</p>
-      ) : null}
+      )}
     </form>
   );
 }
