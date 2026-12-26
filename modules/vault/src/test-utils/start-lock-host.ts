@@ -75,7 +75,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
   // The vault reads the clock of the host, which comes up after it.
   const time: { now: () => number } = { now: () => 0 };
 
-  const create = () => {
+  const create = (vaultOptions = options.vault) => {
     const parts = buildVaultParts({
       browser: pages.buildBrowser((request) => fill(request)),
       scrubBytes: (bytes) => {
@@ -89,7 +89,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
 
     const vault = createVault({
       ...parts.options,
-      ...options.vault,
+      ...vaultOptions,
       clock: { now: () => time.now() },
       isPasskeyLive: (_wired, passkeyID) => Promise.resolve(live.has(passkeyID)),
       hasPasskeyEnded: (_wired, passkeyID) =>
@@ -493,9 +493,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
       await testHost.host.writePorts((wired) => vault.passkeyHooks.onEnd(wired, passkeyID));
     },
 
-    // Starts nixie again on the same store. What was only in memory is gone.
-    restart: async () => {
-      const next = create();
+    // Starts nixie again on the same store, set up another way where the test says so. What was only
+    // in memory is gone.
+    restart: async (vaultOptions?: LockHostOptions['vault']) => {
+      const next = create(vaultOptions);
 
       running.testHost = await running.testHost.restart(
         [next.safe, next.vault.feature],

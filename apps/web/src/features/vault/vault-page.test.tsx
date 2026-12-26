@@ -527,6 +527,35 @@ test('it offers no card form while nixie takes no cards', async () => {
   expect(rendered.queryByRole('form', { name: 'Add a card' })).toBeNull();
 });
 
+test('it lists a card with no buttons while nixie takes no cards, and leaves a password as it is', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('vault.read-entries', {
+    ...ctx.vault,
+    takesCards: false,
+    entries: [
+      ctx.buildEntry(),
+      ctx.buildEntry({ entryID: 'entry-2', kind: 'card', label: 'Garden card', sites: [] }),
+    ],
+  });
+
+  const rendered = ctx.show();
+
+  const card = await rendered.findByRole('listitem', { name: 'Garden card' });
+
+  const password = rendered.getByRole('listitem', { name: 'Tide shop' });
+
+  expect({
+    card: card.textContent,
+    cardButtons: within(card).queryAllByRole('button').length,
+    passwordForget: within(password).queryByRole('button', { name: 'Forget' }) !== null,
+  }).toStrictEqual({
+    card: 'Garden cardGroup default · Card · marlow',
+    cardButtons: 0,
+    passwordForget: true,
+  });
+});
+
 test('it counts the entries of each group, and removes no default group', async () => {
   const ctx = setupTest();
 

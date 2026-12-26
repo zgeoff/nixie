@@ -15,6 +15,9 @@ export interface EntryRowProps {
   readonly entry: VaultEntry;
   readonly groups: readonly VaultGroup[];
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+
+  // False while the wallet is off. A card is then listed and has no buttons.
+  readonly takesCards: boolean;
 }
 
 export function EntryRow(props: EntryRowProps): ReactNode {
@@ -39,6 +42,15 @@ export function EntryRow(props: EntryRowProps): ReactNode {
   }
 
   const name = entry.label ?? 'An entry whose record is damaged';
+
+  if (entry.kind === 'card' && !props.takesCards) {
+    return (
+      <li aria-label={name} className={pageStyles.row}>
+        <strong>{name}</strong>
+        <span className={pageStyles.muted}>{formatFacts(entry, props.groups)}</span>
+      </li>
+    );
+  }
 
   const hide = (): void => {
     setShown(null);

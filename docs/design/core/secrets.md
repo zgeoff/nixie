@@ -94,6 +94,7 @@ type Sites =
 
 interface TypedPlacement {
   kind: 'typed';
+  noun?: string; // what a mark calls the value, such as 'password'
   parts?: Record<string, { hide: 'as-text' | 'as-lone-digits' | 'never' }>;
   whileTyped?: 'hold-tab'; // the tab takes no click, scroll, picture or download while the page holds the value
 }
@@ -303,8 +304,9 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - nixie scrubs a request's own secret from the reply at any length, also inside a picture. It looks
   for no other value in a picture, because a cut would break the picture. A picture is PNG, JPEG,
   WebP or GIF by its type and by its first bytes.
-- The mark names the kind of secret and its short ID, when its feature gave one. Any other reads
-  `[secret removed]`.
+- The mark names what was hidden and its short ID, when its feature gave one. Any other reads
+  `[secret removed]`. The words are the `noun` that a typed value's sites give, or else the type of
+  its use. The mark of a part adds the part's name, as in `[card number removed: acc_7k2d]`.
 - What a sandbox sends out is also scanned for the public shapes of keys. Page traffic is scanned
   for kept values only.
 - A host name leaves in lower case, with wide letters made plain and letters outside ASCII encoded.
@@ -326,7 +328,8 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 ### Showing a value
 
 - `secrets.reveal` is yours alone, takes a fresh tap for that ref, and works only for a use with
-  `isRevealable`. It refuses a key pair, and a secret that is gone.
+  `isRevealable`. It refuses a key pair, and a secret that is gone. A use can also give
+  `readRevealRefusal`, which says why you can't see a secret now. The answer comes before the tap.
 - The answer is never kept. When it was lost, press again, with a new tap.
 
 ### What arrives in the middle

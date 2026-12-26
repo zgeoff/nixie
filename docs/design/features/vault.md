@@ -240,7 +240,8 @@ computer makes the fill wait.
 - The button that approves a card says what it does: "Sign in", "Sign up", "Change the password" or
   "Add the site".
 - The rule that "Always allow" offers on a sign-in or a password change holds for that entry, its
-  group and that site alone. nixie offers none for a password change that gives `passwordRules`.
+  group and the host of that site alone. nixie offers none for a password change that gives
+  `passwordRules`.
 
 ### One fill, from the approval to the entry
 
@@ -371,7 +372,8 @@ its secret refs and its version. No table and no event holds a value.
 - **Entries** show the label, group, sites and username, with a mark for a card, a locked entry and
   a pending one. Each row has Reveal, Lock or Unlock, Forget, a group picker and New password.
   Forget asks you to confirm. A forgotten entry stays in the list as "Forgotten entry", with no
-  words. A screen reader also hears its short ID.
+  words. A screen reader also hears its short ID. While the wallet is off, a card shows its label
+  and facts with no buttons, and nixie refuses to reveal it, forget it or change it.
 - **Reveal** takes one tap and shows the value until you hide it or leave the page. The page keeps
   no copy. A card shows as its number, expiry and code on one line. When what the entry keeps can't
   be read as a card, the page says so and shows none of it.

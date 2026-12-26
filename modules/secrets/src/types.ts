@@ -22,6 +22,9 @@ export type SecretParts = Readonly<Record<string, { readonly hide: PartHiding }>
 export interface TypedPlacement {
   readonly kind: 'typed';
 
+  // What a mark calls the value, such as password. A mark for a part adds the name of the part.
+  readonly noun?: string;
+
   // For a value with parts. A fill types one of them into a field, and never the whole value. It goes
   // only where the approved action says.
   readonly parts?: SecretParts;
@@ -29,6 +32,9 @@ export interface TypedPlacement {
   // For a value whose tab takes no click, scroll, picture or download while the page holds it.
   readonly whileTyped?: 'hold-tab';
 }
+
+// What the scrub knows of a value besides its text.
+export type ValueShape = Pick<TypedPlacement, 'noun' | 'parts'>;
 
 // Where the secret goes in the request. A bearer scheme writes "Bearer <secret>". A stand-in
 // placement is for a guest: the guest puts the public stand-in in the header, and a request without

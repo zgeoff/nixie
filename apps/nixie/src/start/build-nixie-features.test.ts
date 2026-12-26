@@ -284,8 +284,11 @@ test('it names the group of accounts in the words of a rule, on the card, in the
     },
   });
 
-  expect({ offered, listed: written.words, tested }).toMatchObject({
+  const offersLongID = offered.includes(entryID);
+
+  expect({ offered, offersLongID, listed: written.words, tested }).toMatchObject({
     offered: expect.stringContaining('every `vault.group` it uses is `shops`'),
+    offersLongID: false,
     listed: { words: expect.stringContaining('every `vault.group` it uses is `shops`') },
     tested: {
       kind: 'done',

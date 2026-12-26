@@ -8234,9 +8234,14 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly value: string;
       };
-      readonly refusal: {
-        readonly kind: 'not-found' | 'locked';
-      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found' | 'locked';
+          }
+        | {
+            readonly kind: 'withheld';
+            readonly message: string;
+          };
     };
 
     // Edits one file of a skill, and returns the new version. Use it to correct or extend a file you read with skills_read. Give changes to replace passages, append to add at the end, or body to replace all the text. To create a skill or replace all its files, use skills_write. Each file can hold up to 1 MiB and the skill up to 10 MiB.

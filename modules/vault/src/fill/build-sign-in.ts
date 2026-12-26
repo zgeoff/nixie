@@ -34,7 +34,9 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
     effects: ['vault.sign-in', 'vault.open-locked'],
-    pins: { viewID: 'any', submit: 'any' },
+
+    // The entry is among what the action uses, which the offered rule holds by its short ID.
+    pins: { viewID: 'any', submit: 'any', entryID: 'any' },
     content: [],
     sources: listResultSources,
     check: async (input, tx) => {

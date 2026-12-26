@@ -20,6 +20,7 @@ import type {
 import { timers } from '@heynixie/timers';
 import { listCards } from './card/list-cards.ts';
 import { readCard } from './card/read-card.ts';
+import { readRevealRefusal } from './card/read-reveal-refusal.ts';
 import { sealCard } from './card/seal-card.ts';
 import type { SealedCard } from './card/seal-card.ts';
 import { ENTRY_SUBJECT_TYPE, PAGE_KINDS } from './constants.ts';
@@ -49,6 +50,7 @@ import { LOCK_KINDS } from './lock/constants.ts';
 import { createTapKeys } from './lock/create-tap-keys.ts';
 import { LOCKS_PROJECTION } from './lock/locks-projection.ts';
 import { readEntryKey } from './lock/read-entry-key.ts';
+import { readHasCopy } from './lock/read-has-copy.ts';
 import { readHasPair } from './lock/read-has-pair.ts';
 import { readIsHeldBack } from './lock/read-is-held-back.ts';
 import { readLockNeeds } from './lock/read-lock-needs.ts';
@@ -154,28 +156,28 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
     },
     migrations: VAULT_MIGRATIONS,
     uses: {
-      entries: secrets.sealable.use({ type: 'entry', isRevealable: true }),
+      entries: secrets.sealable.use({
+        type: 'entry',
+        isRevealable: true,
+        readRevealRefusal: (wired, ref) => readEntryRevealRefusal(wired, ref),
+      }),
       files: files.use(),
       timers: timers.use<VaultScope>({ onDue: (tx, due) => writeEntryOverdue(tx, due.key) }),
     },
   });
+
+  const readEntryRevealRefusal: WiredReadPort<[ref: string], string | null> = kit.readPort(
+    (tx, ref: string) => readRevealRefusal(tx, options, ref),
+  );
 
   const entries: Entries = kit.uses.entries;
   const keys = createTapKeys(() => options.clock.now());
 
   // Whether the key opens what the lock holds, for a passkey that has a copy.
   const readDoesOpen = kit.readPort(async (tx, passkeyID: string, key: ValueKey) => {
-    const copy = await tx.db
-      .selectFrom('vault_lock_copies')
-      .select('passkey_id')
-      .where('passkey_id', '=', passkeyID)
-      .executeTakeFirst();
+    const hasCopy = await readHasCopy(tx, passkeyID);
 
-    if (copy === undefined) {
-      return false;
-    }
-
-    return entries.readDoesOpen(tx, key);
+    return hasCopy ? entries.readDoesOpen(tx, key) : false;
   });
 
   // Whether nothing of the action may use its key any more.
@@ -545,15 +547,10 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
           return;
         }
 
-        const holder = await tx.db
-          .selectFrom('vault_lock_copies')
-          .select('passkey_id')
-          .where('passkey_id', '=', added.allowedBy)
-          .executeTakeFirst();
-
+        const hasCopy = await readHasCopy(tx, added.allowedBy);
         const hasPair = await readHasPair(tx, keyCopy.publicKeyDigest);
 
-        if (holder !== undefined && hasPair) {
+        if (hasCopy && hasPair) {
           await writeLockCopy(tx, { passkeyID: added.passkeyID, copy: keyCopy.copy });
         }
       }),

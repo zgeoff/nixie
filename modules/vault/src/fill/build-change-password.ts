@@ -44,7 +44,9 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
     effects: ['vault.change-password', 'vault.change-yours', 'vault.open-locked'],
-    pins: { viewID: 'any', submit: 'any' },
+
+    // The entry is among what the action uses, which the offered rule holds by its short ID.
+    pins: { viewID: 'any', submit: 'any', entryID: 'any' },
     content: [],
     sources: listResultSources,
     check: async (input, tx) => {
