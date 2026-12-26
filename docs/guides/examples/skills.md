@@ -9,7 +9,7 @@ before work that matches. Paste each example on the "Skills" page, as
 This skill has two files, so you can change what you always take without touching the steps.
 
 1. In "Name", write `trip-packing`.
-2. In "Text of SKILL.md", paste this:
+2. In the box under "Path of file 1", paste this:
 
    ```text
    ---
@@ -23,7 +23,7 @@ This skill has two files, so you can change what you always take without touchin
    4. Leave out what I can buy there for less than 10 dollars.
    ```
 
-3. Press "Add a file", write `kit.md` as its path, and paste this:
+3. Press "Add a file". In "Path of file 2", write `kit.md`. In the box under it, paste this:
 
    ```text
    # Always take
@@ -46,7 +46,7 @@ before it uses a certain tool, name the tool under `covered-tools`. When the ass
 the tool, nixie shows it this skill before anything happens.
 
 1. In "Name", write `invitations`.
-2. In "Text of SKILL.md", paste this, and press "Add the skill":
+2. In the box under "Path of file 1", paste this:
 
    ```text
    ---
@@ -60,6 +60,8 @@ the tool, nixie shows it this skill before anything happens.
    - Name the event after what we meet about, never after me.
    - Put the address in the place field, and the way to the door in the description.
    ```
+
+3. Press "Add the skill".
 
 ## Have the assistant write one
 

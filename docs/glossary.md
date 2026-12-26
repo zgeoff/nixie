@@ -26,7 +26,7 @@ The words of a message go away only when you forget it.
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Cleared   | Every message stays. nixie drops the transcript that the assistant reads, and opens a new one. After a fresh start, the new transcript holds none of the old messages. After any other clear, it opens with your recent messages and the assistant's replies, and none from before the last fresh start. |
 | Erased    | The words are gone from the store, because nixie destroyed the key that opens them. The [event log](architecture/event-log.md) keeps that the message existed, and when.                                                                                                                                 |
-| Forgotten | You forgot the message, so nixie erased its words. The page keeps the message's place, author and time, and text that the assistant wrote about it can stay ([decision 0072](decisions/0072-forget-is-narrow.md)).                                                                                       |
+| Forgotten | You forgot the message, so nixie erased its words. The page keeps the message's place, author and time ([decision 0072](decisions/0072-forget-is-narrow.md)).                                                                                                                                            |
 | Fresh     | Every message stays on the page, and the assistant can still look it up. After you press "Start fresh", the assistant's next turn has its memories and none of the old messages.                                                                                                                         |
 
 ## What the assistant may do
@@ -65,21 +65,21 @@ The words of a message go away only when you forget it.
 
 ## Devices and services
 
-| Term           | Meaning                                                                                                                                                                                          |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Computer       | The desktop with a browser that the assistant uses. You watch it on the "Computer" page, where "Take over" gives you its mouse and keyboard.                                                     |
-| Enrolment code | A code that signs in a new browser once. `nixie enrol-code` prints one on the host, and the "Screens" page makes one for a screen.                                                               |
-| Hand back      | To let the assistant use the computer again after you took it over.                                                                                                                              |
-| Notice         | A message from your browser that something waits for you in nixie, or that nixie is calling. See [Notices](guides/notices.md).                                                                   |
-| Passkey        | What your phone or computer keeps to prove that you are there, with your face, finger or code. Its use is called a tap in the architecture docs, and one tap counts for a few minutes.           |
-| Provider       | A company or a server of your own that runs a model, which nixie calls. See [Models](guides/models.md).                                                                                          |
-| Ring           | A call that the assistant starts. See [Voice calls](guides/voice-calls.md#let-the-assistant-ring-you).                                                                                           |
-| Sandbox        | A small machine, apart from nixie, for work that nixie doesn't trust: calling a model, running code that a model wrote, or the assistant's computer. See [Sandboxes](architecture/sandboxes.md). |
-| Sandbox host   | The server that runs the sandboxes. See [Set up the sandbox host](guides/sandbox-host.md).                                                                                                       |
-| Screen         | A browser that shows what the assistant puts on it. See [Wall screen](guides/wall-screen.md).                                                                                                    |
-| Tool           | One thing that the assistant can use, such as a web search. Its own tools are part of nixie, and a [tool server](guides/tool-servers.md) adds more.                                              |
-| Tool server    | A program outside nixie that offers tools over MCP, the Model Context Protocol. See [Tool servers](guides/tool-servers.md).                                                                      |
-| Widget         | A small page that the assistant writes for a screen. See the [example](guides/examples/requests.md#a-screen-on-the-wall).                                                                        |
+| Term           | Meaning                                                                                                                                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Computer       | The desktop with a browser that the assistant uses. You watch it on the "Computer" page, where "Take over" gives you its mouse and keyboard.                                                                               |
+| Enrolment code | A code that signs in a new browser once. `nixie enrol-code` prints one on the host, and the "Screens" page makes one for a screen.                                                                                         |
+| Hand back      | To let the assistant use the computer again after you took it over.                                                                                                                                                        |
+| Notice         | A message from your browser that something waits for you in nixie, or that nixie is calling. See [Notices](guides/notices.md).                                                                                             |
+| Passkey        | What your phone or computer keeps to prove that you are there, with your face, finger or code. Its use is called a tap in the architecture docs, and one tap counts for 10 minutes. Some actions take a new tap each time. |
+| Provider       | A company or a server of your own that runs a model, which nixie calls. See [Models](guides/models.md).                                                                                                                    |
+| Ring           | A call that the assistant starts. See [Voice calls](guides/voice-calls.md#let-the-assistant-ring-you).                                                                                                                     |
+| Sandbox        | A small machine, apart from nixie, for work that nixie doesn't trust: calling a model, running code that a model wrote, or the assistant's computer. See [Sandboxes](architecture/sandboxes.md).                           |
+| Sandbox host   | The server that runs the sandboxes. See [Set up the sandbox host](guides/sandbox-host.md).                                                                                                                                 |
+| Screen         | A browser that shows what the assistant puts on it. See [Wall screen](guides/wall-screen.md).                                                                                                                              |
+| Tool           | One thing that the assistant can use, such as a web search. Its own tools are part of nixie, and a [tool server](guides/tool-servers.md) adds more.                                                                        |
+| Tool server    | A program outside nixie that offers tools over MCP, the Model Context Protocol. See [Tool servers](guides/tool-servers.md).                                                                                                |
+| Widget         | A small page that the assistant writes for a screen. See the [example](guides/examples/requests.md#a-screen-on-the-wall).                                                                                                  |
 
 ## Running nixie
 

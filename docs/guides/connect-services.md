@@ -34,9 +34,10 @@ that isn't here works as soon as the assistant does.
 When the assistant has a page's address, it can open the page without a key. To search the web, it
 needs a key from Kagi, and Kagi charges for each search.
 
-1. In your Kagi account, open the [API page](https://kagi.com/api) and add credit.
-2. Make an API key and copy it. Kagi shows it once.
-3. On nixie's "Web search" page, paste it in "Key" and press "Save the key".
+1. In your Kagi account, open the [API page](https://kagi.com/api).
+2. Add credit.
+3. Make an API key. Kagi shows it once, so copy it now.
+4. On nixie's "Web search" page, paste it in "Key" and press "Save the key".
 
 Expect: "nixie searches the web through Kagi, with the key", then a short mark that stands for the
 key. The assistant has its search tool from the next turn.
@@ -56,15 +57,19 @@ Expect: "connected" beside the provider's name.
 Some sites ask a visitor to prove that they are a person. nixie then asks you to take over the
 computer. To have a service solve these challenges, connect CapSolver, which charges for each one.
 
-1. Register at the [CapSolver dashboard](https://dashboard.capsolver.com), add credit, and copy the
-   API key from its home page.
-2. Save the key in a secret file, such as `secrets/captcha-key` for Compose.
-3. Set both keys in `config.yaml`, because nixie refuses to start with only one of them:
+1. Register at the [CapSolver dashboard](https://dashboard.capsolver.com).
+2. Add credit.
+3. Copy the API key from the dashboard's home page.
+4. Save the key in a secret file, such as `secrets/captcha-key` for Compose.
+5. Set both keys in `config.yaml`, because nixie refuses to start with only one of them:
 
    ```yaml
    captcha_solver: capsolver
    captcha_solver_key_path: /run/secrets/captcha-key
    ```
 
-4. Start nixie again, as [Change a setting or a secret](compose.md#change-a-setting-or-a-secret)
+   On Kubernetes, put `captcha_solver` in `settings`, and the key's text in `secretFiles` as
+   `captcha_solver_key_path`, as the [Kubernetes guide](kubernetes.md#install) says.
+
+6. Start nixie again, as [Change a setting or a secret](compose.md#change-a-setting-or-a-secret)
    says.

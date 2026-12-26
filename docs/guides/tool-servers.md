@@ -18,7 +18,8 @@ A server that only takes an API key, or that runs as a local command, doesn't fi
 
 ## Connect it
 
-1. On the "Servers" page, press "Connect a server", and copy the return address that it shows.
+1. Open the "Servers" page. When a server is connected already, press "Connect a server". Copy the
+   return address that the form shows.
 2. At the server, or at the service that signs you in to it, register a client with that return
    address. Copy the client ID and the names of the scopes that nixie needs.
 3. In nixie's form, fill in:

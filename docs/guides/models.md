@@ -29,15 +29,16 @@ which you aren't charged.
 
 ## Choose what runs on it
 
-Under "What runs on them", choose a model for each kind of work. A new choice counts from the next
-turn.
+Under "What runs on them", choose a model for each kind of work, and press "Use it". A new choice
+counts from the next turn.
 
 - For "Conversation", choose the model that answers you.
 - For "Tasks", choose the model for work in the background. Until you choose one, tasks use the
   conversation's.
 - For "Small requests", choose a small, cheap model to write the line saying what the assistant is
   doing during a long turn. Until you choose one, no line shows.
-- For "Models that a task can ask for", choose the models that the assistant may pick for a task.
+- For "Models that a task can ask for", press "Add a model for tasks", and choose a model that the
+  assistant may pick for a task.
 
 When a model stops working, such as after its key ends, the work waits. It goes on once you connect
 the provider again or choose another model.
@@ -61,6 +62,9 @@ nixie can call a server that speaks Anthropic's Messages API or OpenAI's Respons
 
    `context_window` is how many tokens the model holds. Leave out `key_path` when the server needs
    no key. Add `sees_pictures: true` when the model reads pictures.
+
+   On Kubernetes, put `home_models` in the `settings` of the [component](kubernetes.md#install). It
+   can't mount a key for one of these servers, so use a server that needs no key there.
 
 2. When the server's address is private, add `within` with the one network it is in, such as
    `within: 192.0.2.20/32`. When the server is on nixie's own host, list its origin in

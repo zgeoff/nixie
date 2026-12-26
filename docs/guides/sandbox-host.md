@@ -30,8 +30,8 @@ names each of its machines `nixie-sbx-` and an ID.
 
 ## Connect nixie
 
-1. Save the token in a secret file: `secrets/impd-token` for Compose, or the secret
-   `impd_token_path` for Kubernetes.
+1. Save the token. For Compose, put it in `secrets/impd-token`. For Kubernetes, put it in the Pulumi
+   secret `sandboxToken`.
 2. Set the host's address, and the path that nixie reads the token from:
 
    ```yaml

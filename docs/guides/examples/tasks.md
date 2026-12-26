@@ -1,8 +1,8 @@
 # Example tasks
 
 nixie comes with no tasks. Copy one of these, change it to fit you, and send it as a message in the
-conversation. The assistant makes the task, and a card in "Approvals" lists the tools it wants to
-use without asking. The names and places are invented.
+conversation. The assistant makes the task. When the task may do something that your rules don't
+allow yet, one card in "Approvals" asks you to let it. The names and places are invented.
 
 To change a task later, open it on the "Tasks" page and press "Change". Its instructions are in
 "Brief". In the same form, you can change when it starts, what it may use and whether it reports to

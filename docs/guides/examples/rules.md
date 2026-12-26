@@ -41,7 +41,7 @@ With this rule, nixie also asks before a task, such as
 | Actions         | `memory.remember`                                     |
 | Checks          | press "Add a check": argument `topic`, value `Health` |
 
-The assistant picks the topic of a fact, so this rule stops only the facts that it files under
+The assistant picks the topic of a fact, so this rule stops only a new fact whose topic is exactly
 Health.
 
 ## Ask before one site
@@ -56,8 +56,8 @@ To keep nixie away from a site for good, add it as "Blocked" on the "Places" pag
 
 ## Let the assistant forget notes
 
-Nobody can undo a forget, so nixie asks before each one. With this rule, the assistant can forget a
-note in the notebook without asking.
+Nobody can undo a forget, so nixie asks before the assistant forgets a note. With this rule, the
+assistant can forget a note in the notebook without asking.
 
 | Field           | Value             |
 | --------------- | ----------------- |
@@ -87,8 +87,8 @@ A mandate is a set of rules that ends by itself. On the "Rules" page, press "Sta
 | Actions | `mail.send`                                                                       |
 | Places  | `address bookings@hedges.example` and `address office@slates.example`, one a line |
 
-It ends at the next midnight, or when you press "End now". To choose another end within a day, fill
-in "Ends (UTC)".
+Then press "Start the mandate", and use your passkey. It ends at the next midnight, or when you
+press "End now". To choose another end within a day, fill in "Ends", which is in your time zone.
 
 The assistant can propose a mandate for you to approve:
 

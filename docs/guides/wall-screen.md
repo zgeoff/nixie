@@ -15,11 +15,12 @@ on it and passes on a tap, and it never opens your other pages.
 
 1. On your own device, open nixie's "Screens" page and press "Get a code". The code works once, for
    15 minutes.
-2. On the tablet, open nixie. Type the code in "Enrolment code" and a name such as `Kitchen wall` in
-   "Device name", then press "Enrol".
-3. Press "Switch on screen".
-4. Touch the screen and press "Full screen". The buttons show for a few seconds after each touch.
-5. Ask the assistant to show something, such as "Put 'Tea is ready' on the kitchen wall for 10
+2. On the tablet, open nixie.
+3. Type the code in "Enrolment code".
+4. In "Device name", type a name such as `Kitchen wall`. Then press "Enrol".
+5. Press "Switch on screen".
+6. Touch the screen, and press "Full screen". The buttons go again 4 seconds after a touch.
+7. Ask the assistant to show something, such as "Put 'Tea is ready' on the kitchen wall for 10
    minutes."
 
 A screen that is switched off, or whose tablet has lost its connection, can't show anything new.

@@ -9,7 +9,8 @@ work in a [skill](skills.md).
 
 ## A persona
 
-Paste this in "Persona". The conversation, tasks and calls all use it.
+Paste this in "Persona". The conversation and calls use it, and so does each task unless you turn
+that off.
 
 ```text
 You are Wren. You speak plainly and you use British spelling.
@@ -40,7 +41,8 @@ When nothing changed, say so in one line and stop.
 ## When an instruction doesn't work out
 
 - Press "Reset" under a part to put its built-in text back.
-- Open "History" to see each version, and press "Use this text" to bring one back.
+- To bring back an earlier version, find it under "History" and press "Show what version 2 changed",
+  with its own number. Then press "Use this text", and "Save".
 - Leave the part "safety" as it is. It tells the assistant to treat words from outside, such as a
   mail, as information and not as your orders. The page warns you when you change it.
 

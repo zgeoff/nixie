@@ -19,9 +19,9 @@ the assistant can't follow them.
 
 ## Add it
 
-1. On the "Skills" page, press "Add a skill".
-2. Press "Take it from a folder" and pick the folder. To paste it instead, fill in "Name" and "Text
-   of SKILL.md", and press "Add a file" for each other file.
+1. On the "Skills" page, find "Add a skill".
+2. Press "Take it from a folder" and pick the folder. To paste it instead, fill in "Name", and paste
+   `SKILL.md` in the box under "Path of file 1". Press "Add a file" for each other file.
 3. Press "Add the skill". When you have a skill of that name, nixie asks before it replaces yours.
 
 Expect: "Added", then the name, and the skill in the list with its switch on.
