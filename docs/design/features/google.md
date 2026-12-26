@@ -242,8 +242,14 @@ that. Every send here gives `price: 0`.
 | `mail-reply` (`gmail_reply`)                     | `messageID`, `replyAll`, `text`, `html`, `files`, `replyWake`                                    | Goes to Reply-To, or else From. An answer to your own mail goes to its To. Your own address is left out, and nobody left is refused                   |
 | `mail-send-draft` (`gmail_send_draft`)           | `draftID`                                                                                        | Its card shows the whole draft as nixie last read it. nixie removes the draft when Gmail says that it went. When that answer is lost, the draft stays |
 
-The last three share one body and one effect, `google.mail-send`, so one rule covers them. Only the
-first two take `replyWake`:
+These hold for `gmail_draft`, `gmail_send` and `gmail_reply`, where the tool has the field:
+
+- The subject is one line. The subject and the text can hold spaces alone, and neither can be empty.
+- `html` holds up to 500,000 characters. When it is empty or null, the mail goes as plain text.
+- `replyWake` can count in days, hours, minutes, seconds or milliseconds, such as `90s`.
+
+`gmail_send`, `gmail_reply` and `gmail_send_draft` share one body and one effect,
+`google.mail-send`, so one rule covers them. Only the first two take `replyWake`:
 
 ```ts
 const mailSend = {

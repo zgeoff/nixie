@@ -147,10 +147,10 @@ Everything else stays as in v1. A builder could overlook these:
 
 'mail.send': {
   to: string[]; // 1 to 20
-  subject: string; // up to 998 characters
-  text: string; // up to 100,000 characters
+  subject: string; // 1 to 998 characters on one line. Spaces alone are fine
+  text: string; // 1 to 100,000 characters. Spaces alone are fine
   files?: FileID[]; // up to 10, and 25 MiB together
-  replyWake?: string; // '1m' to '3650d', or 'off'. 7 days when left out
+  replyWake?: string; // '1m' to '3650d', in minutes, hours or days, or 'off'. 7 days when left out
 } → { mailID; threadID; replyTriggerID: string | null; replyWakesUntilMs: number | null }
 
 'mail.reply': { mailID; text; files?; replyWake? } → as mail.send

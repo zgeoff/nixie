@@ -451,6 +451,51 @@ test('it sends a mail whose subject and text are only spaces', async () => {
   ]);
 });
 
+test('it sends a mail whose subject and text you changed to spaces on its card', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.state.asksFirst = true;
+
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Saturday', text: 'Hi' });
+
+  await ctx.approveCard([
+    { path: ['subject'], value: '  ' },
+    { path: ['text'], value: ' \n' },
+  ]);
+
+  await ctx.advance(1000);
+
+  // Reading the mail back trims both.
+  expect(ctx.service.sent).toMatchObject([
+    { mail: { to: ['sam@example.org'], subject: '', text: '' } },
+  ]);
+});
+
+test.each(['subject', 'text'])(
+  'it sends nothing, and keeps the card, when you empty the %s on it',
+  async (name) => {
+    const ctx = await startMailHost();
+
+    await ctx.connect();
+
+    ctx.state.asksFirst = true;
+
+    await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Saturday', text: 'Hi' });
+
+    const answered = await ctx.approveCard([{ path: [name], value: '' }]);
+
+    await ctx.advance(1000);
+
+    const cards = await ctx.readCards();
+
+    expect(answered).toMatchObject({ kind: 'invalid-edit' });
+    expect(cards).toHaveLength(1);
+    expect(ctx.service.sent).toStrictEqual([]);
+  },
+);
+
 test('it refuses to send, before any card, while no mailbox is connected', async () => {
   const ctx = await startMailHost();
 
