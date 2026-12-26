@@ -295,9 +295,13 @@ hold, what waits for your yes, and what to do by hand. You see things by ID, wit
 content. Each port adds its own lines to what you do by hand:
 
 - set your name, your zone and the addresses nixie must not reach, each under its v2 setting;
-- connect each model provider, sign in on each device, and turn notifications on there;
-- set how long the conversation rests before the clock wakes it, your quiet hours and the sizes of
-  memory, unless a port reads them from `--v1-config`;
+- connect each model provider on the Models page, and name a model server of your own in
+  `NIXIE_HOME_MODELS`;
+- sign in on each device, and turn notifications on there. The report leaves this step out when v1
+  had no sign-ins and no push subscriptions;
+- set how long the conversation rests before the clock wakes it, in `NIXIE_WAKE_AFTER`;
+- set the sizes of memory in the `NIXIE_MEMORY_*` settings, and your quiet hours on the Notices
+  page;
 - set what v1 read from its secrets file: the keys for search and images, the mailbox's token, and
   the Google client;
 - add `https://<your nixie>/sign-in/return` to the Google client in Google's console, then sign in
@@ -305,9 +309,11 @@ content. Each port adds its own lines to what you do by hand:
 - add nixie's new return address, `https://<your nixie>/sign-in/return`, to the client that you
   registered on each MCP server, then press "Sign in". Without `--v1-config`, type each server's
   description again too, because v1 keeps it only there;
-- delete the sandboxes that v1 left on the sandbox host, because nixie removes only those that it
-  labelled. The report takes their names from v1's `sandboxes` table and sets the computer's apart.
-  Keep that one until you are happy with the move, because going back to v1 needs it;
+- delete each sandbox of v1's that is still there on the sandbox host, because nixie removes only
+  those that it labelled. The report takes their names from v1's `sandboxes` table and sets the
+  computer's apart: `computer-desktop`, and `computer-browser` and `computer-shell`, in which an
+  older v1 kept the computer's files. Keep those until you are happy with the move, because going
+  back to v1 needs its computer. Then delete each one that is still there;
 - keep v1 stopped. Two running copies would both answer your mail and use up each other's sign-ins;
 - delete the v1 folder and its backups once you no longer need them. A forget in v2 doesn't reach
   them.
@@ -361,14 +367,10 @@ The tests of converted v1 rules go with that code. Add these:
 - `it reads an imported file from the files folder after a start`
 - `it removes the files it wrote when the import refuses`
 - `it lists each v1 rule in force and writes none`
-- `it signs in with a v1 passkey, and opens a locked entry with it`
 - `it shows a v1 picture in the message that brought it`
-- `it brings a task over with its model, skills, accounts and report`
 - `it brings over a skill that v1 kept from the conversation, turned off, and a task that names it`
 - `it brings over a repeating reminder with a skipped next time, and it comes at the one after`
 - `it shows the quote of an older fact`
-- `it brings over a task that was turned off as paused`
-- `it brings over a task that was kept open, and starts nothing until a message comes`
 - `it refuses when the distribution gives a task another ID than v1's`
 
 No journey in `bun verify` starts from an imported store. After the last trial, drive the main ones
