@@ -1519,6 +1519,7 @@
       },
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
+        "@heynixie/test-distribution": "workspace:*",
       },
     },
     "modules/places": {

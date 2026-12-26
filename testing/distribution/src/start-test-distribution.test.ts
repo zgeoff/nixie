@@ -1,5 +1,7 @@
 import { expect, expectTypeOf, onTestFinished, spyOn, test } from 'bun:test';
+import type { PassNetwork } from '@heynixie/kernel';
 import { defineFeature } from '@heynixie/kernel';
+import { createTestPassNetwork } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { search } from '@heynixie/search';
 import { secrets } from '@heynixie/secrets';
@@ -430,4 +432,115 @@ test('it reports a refused change on an approved card without watering the bed',
     },
     watered: [],
   });
+});
+
+test('it keeps the supplied network and log across restart and crash', async () => {
+  const net = createTestPassNetwork();
+  const readings: string[] = [];
+  const authenticated: boolean[] = [];
+  const origin = 'https://rain.example.test';
+
+  const answerRequest: PassNetwork['fetch'] = (pass, url, init) => {
+    authenticated.push(
+      new Headers(init?.headers).has('authorization') && init?.secret === undefined,
+    );
+
+    return net.network.fetch(pass, url, init);
+  };
+
+  net.answers.set(origin, () => new Response('drizzle'));
+
+  const ctx = await startTestDistribution(
+    () => {
+      const kit = defineFeature<object>()({
+        name: 'weather',
+        subjects: {},
+        migrations: [],
+        uses: {
+          station: secrets.use({
+            type: 'station',
+            sites: {
+              origins: [origin],
+              methods: ['GET'],
+              placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+            },
+          }),
+        },
+      });
+
+      const worker = kit.worker({
+        name: 'rain',
+        everyMs: 60_000,
+        reaches: () => [{ origin }],
+        work: async (context) => {
+          const station = kit.uses.station;
+
+          const saved = await context.write((tx) =>
+            station.put(tx, { label: 'Rain gauge', make: { maxLength: 24 } }),
+          );
+
+          const reply = await context.network.fetch(`${origin}/today`, {
+            signal: context.signal,
+            secret: station.seal(saved.ref),
+          });
+
+          const reading = await reply.text();
+          const socket = await context.network.connect('wss://rain.example.test/live');
+
+          socket.close();
+          context.log('weather.report', { reading }, 'info');
+        },
+      });
+
+      return { features: [kit.feature({ operations: {}, workers: [worker] })] as const };
+    },
+    {
+      network: {
+        ...net.network,
+        fetch: answerRequest,
+      },
+      log: (event, fields) => {
+        if (event === 'weather.report') {
+          readings.push(String(fields?.['reading']));
+        }
+      },
+    },
+  );
+
+  await ctx.restart();
+  await ctx.crash();
+
+  const sockets = net.sockets.map((socket) => socket.url);
+
+  expect({ requests: net.requests, readings, authenticated, sockets }).toStrictEqual({
+    sockets: Array.from({ length: 3 }, () => 'wss://rain.example.test/live'),
+    authenticated: [true, true, true],
+    requests: [`${origin}/today`, `${origin}/today`, `${origin}/today`],
+    readings: ['drizzle', 'drizzle', 'drizzle'],
+  });
+});
+
+test('it answers a worker on the default test network', async () => {
+  const readings: string[] = [];
+  const origin = 'https://rain.example.test';
+
+  await startTestDistribution(() => {
+    const kit = defineFeature<object>()({ name: 'weather', subjects: {}, migrations: [] });
+
+    const worker = kit.worker({
+      name: 'rain',
+      everyMs: 60_000,
+      reaches: () => [{ origin }],
+      work: async (context) => {
+        const reply = await context.network.fetch(origin);
+        const reading = await reply.text();
+
+        readings.push(reading);
+      },
+    });
+
+    return { features: [kit.feature({ operations: {}, workers: [worker] })] as const };
+  });
+
+  expect(readings).toStrictEqual(['fine']);
 });

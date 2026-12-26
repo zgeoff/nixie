@@ -81,9 +81,14 @@ export async function startTestDistribution<const Features extends readonly Feat
 
   // The host keeps these across a restart, so each reaches the services of the host that runs now.
   const current = { parts: createParts() };
+  const transport = options.network ?? createTestPassNetwork().network;
 
   const network: PassNetwork = withSecrets(
-    { ...createTestPassNetwork().network, localOrigins: new Set() },
+    {
+      fetch: transport.fetch.bind(transport),
+      connect: transport.connect.bind(transport),
+      localOrigins: new Set(),
+    },
     {
       fetch: (...args) => current.parts.services.secrets.unsealing.fetch(...args),
       connect: (...args) => current.parts.services.secrets.unsealing.connect(...args),
@@ -101,6 +106,7 @@ export async function startTestDistribution<const Features extends readonly Feat
         actors: [OWNER, ASSISTANT],
         policy,
         workers: 'running',
+        ...(options.log === undefined ? {} : { log: options.log }),
         startMs: toMs(options.startsAt ?? 0),
         network,
         outbox: (wired, notice) => current.parts.services.threads.outbox(wired, notice),
