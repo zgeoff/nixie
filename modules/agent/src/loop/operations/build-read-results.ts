@@ -36,7 +36,7 @@ const REFUSALS = {
 const DESCRIPTION = [
   'Lists what your own tools returned earlier on this thread, newest first, each with its actionID, the tool, the time and the first 2,000 characters.',
   'Use it when you need a result that a summary left out, such as a total you read last week.',
-  'A forgotten result has a null text, and no search finds it.',
+  "A result that was forgotten, has expired or can't be opened has a null text, and no search finds it.",
 ].join(' ');
 
 // The assistant reads back the results of its own thread, past every summary. The thread comes from

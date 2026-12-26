@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { buildLoopFeature } from '../build-loop-feature.ts';
 import type { ResultPage } from '../reads/read-result-page.ts';
 import { parseResultPage } from '../test-utils/parse-result-page.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
@@ -109,6 +110,19 @@ test('it reads a 40,000-character result whole in pages under the byte limit', a
     holdsAll: true,
     isUnderLimit: true,
   });
+});
+
+test('it tells the assistant every reason that a result has no words', () => {
+  const loop = buildLoopFeature(
+    new Map(),
+    () => Promise.resolve(false),
+    null,
+    (text) => text,
+  );
+
+  expect(loop.feature.operations['agent.read-results'].description).toInclude(
+    "A result that was forgotten, has expired or can't be opened has a null text",
+  );
 });
 
 test('it shows a forgotten result with no words, and finds it in no search', async () => {
