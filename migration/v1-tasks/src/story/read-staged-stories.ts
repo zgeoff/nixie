@@ -43,7 +43,7 @@ export function readStagedStories(
         const text = await readField(row.sequence, 'body');
         const envelope = await log.readEnvelope(tx, target.eventIDOf(row.sequence));
 
-        if (text !== null && envelope !== undefined) {
+        if (text !== null && envelope !== null) {
           entries.push({ atMs: envelope.atMs, from: toSpeaker(row, report), text });
         }
       }
