@@ -44,7 +44,7 @@ async function setupTest() {
 
   const store = await writeJourneyStore(folder);
 
-  const writeModel = (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns);
+  const writeModel = (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, stack);
 
   return {
     writeModel,

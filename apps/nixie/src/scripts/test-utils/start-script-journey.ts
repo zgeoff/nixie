@@ -42,7 +42,7 @@ export async function startScriptJourney(
 
   const store = await writeInstalledStore(folder);
 
-  const runtime = setupProcessSandboxes();
+  const runtime = setupProcessSandboxes(stack);
 
   const guestScript = await readScriptGuest();
 

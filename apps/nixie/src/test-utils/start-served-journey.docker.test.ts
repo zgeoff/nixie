@@ -8,6 +8,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { createTestStack } from './create-test-stack.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney } from './start-served-journey.ts';
@@ -48,7 +49,7 @@ async function setupTest() {
 
   return {
     writeModel: (turns: readonly JourneyTurn[]) =>
-      writeJourneyModel(folder, turns, { code: code.runtime }),
+      writeJourneyModel(folder, turns, createTestStack(), { code: code.runtime }),
     readTexts: readModelRequestTexts,
 
     codeSandboxIDs: code.made,

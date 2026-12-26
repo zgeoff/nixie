@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import type { RuntimeSpec } from '@heynixie/sandbox';
 import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
 import invariant from 'tiny-invariant';
+import { createTestStack } from './create-test-stack.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
 
 function setupTest() {
@@ -12,7 +13,9 @@ function setupTest() {
     network: 'none',
   };
 
-  return { id: crypto.randomUUID(), spec, sandboxes: setupProcessSandboxes() };
+  const stack = createTestStack();
+
+  return { id: crypto.randomUUID(), spec, stack, sandboxes: setupProcessSandboxes(stack) };
 }
 
 test('it runs a script copied in before a sleep, whose requests reach the answer and nothing else', async () => {
@@ -81,4 +84,25 @@ test('it ends the processes of a sandbox with SIGTERM and holds it no more once 
   const opened = await ctx.sandboxes.open(ctx.id, ctx.spec, null);
 
   expect({ signal: exit.signal, opened }).toStrictEqual({ signal: 'SIGTERM', opened: null });
+});
+
+test('it keeps a later guest until the host stops and removes it even if the stop fails', async () => {
+  const ctx = setupTest();
+
+  const failure = new Error('the host failed to stop');
+
+  let sawGuest = false;
+
+  ctx.stack.defer(async () => {
+    sawGuest = (await ctx.sandboxes.open(ctx.id, ctx.spec, null)) !== null;
+    throw failure;
+  });
+
+  await ctx.sandboxes.create(ctx.id, ctx.spec, null);
+
+  await expect(ctx.stack.disposeAsync()).rejects.toBe(failure);
+
+  const remaining = await ctx.sandboxes.open(ctx.id, ctx.spec, null);
+
+  expect({ sawGuest, remaining }).toStrictEqual({ sawGuest: true, remaining: null });
 });

@@ -62,7 +62,7 @@ async function setupTest() {
   return {
     clock,
     runtime,
-    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns),
+    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, running),
 
     // Writes a picture of 2 by 2 red dots as a BMP, and returns its path.
     writeBitmap: async (name: string): Promise<string> => {
@@ -137,7 +137,7 @@ async function setupTest() {
           ? Promise.reject(new Error('the runtime is busy'))
           : Promise.resolve();
 
-      return writeJourneyModel(folder, turns, { code: fake.runtime });
+      return writeJourneyModel(folder, turns, running, { code: fake.runtime });
     },
 
     // Copies the installed store and restores the copy beside it, with the same root key.
