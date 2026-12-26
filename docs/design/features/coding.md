@@ -113,7 +113,7 @@ const kit = defineFeature<CodingTables>()({
 });
 
 return kit.feature({
-  projections: [service, sessions, history, questions, rounds],
+  projections: [service, sessions, history, messages, questions, rounds],
   workers: [follow, letGo],
   operations: {
     'coding.connect': connect,
@@ -211,7 +211,7 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
 
 | Operation              | Input                                                                                                                                                          | Output                                                                                                                                                                                                                                                                                                           | Refused when                                                                                                                                            |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `coding.connect`       | `url`, `key`, `targets` (1 or more), `within?` (a private range), `agent?` (the usual one), `principal` (the name nixie signs in with, for logs and errors)    | `{ serviceID }`                                                                                                                                                                                                                                                                                                  | another service is connected, or the key is inside the address                                                                                          |
+| `coding.connect`       | `url`, `key`, `targets` (1 or more), `within?` (a private range), `agent?` (the usual one), `principal` (the name nixie signs in with, for logs and errors)    | `{ serviceID }`                                                                                                                                                                                                                                                                                                  | another service is connected, the key is inside the address, or a target isn't `daemon/target`                                                          |
 | `coding.disconnect`    | nothing                                                                                                                                                        | `{ letGo }`, how many sessions                                                                                                                                                                                                                                                                                   | no service is connected                                                                                                                                 |
 | `coding.start`         | `name` (80 characters), `brief` (8,000), `watch?`, and either `repo: { url, ref }` with `target?`, `agent?` and `model?`, or `session`, the `codingID` to join | `{ codingID, state }`                                                                                                                                                                                                                                                                                            | the target isn't listed, or the address isn't https, ssh or `user@host:path`. For a join: the session has ended, is out of reach or is followed already |
 | `coding.steer`         | `codingID`, `text` (32,000)                                                                                                                                    | `{ codingID }`                                                                                                                                                                                                                                                                                                   | it isn't followed, is still starting, has ended, or waits for an answer                                                                                 |
@@ -236,7 +236,8 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
 - `coding.read` with `notes` names no contact and sends nothing.
 - `coding.read-service` gives the Coding page what is connected and why its key was last refused. It
   never gives the key. `coding.open` gives a session's page the brief, the state and the saved
-  history, 50 events at a time, and asks the service nothing.
+  history, 50 entries at a time, and asks the service nothing. Your own messages stand in that
+  history where you wrote them, each as waiting, sent, failed or unsure.
 
 - `tasks.list` shows each session through `coding.readWork`, with its `codingID`, name, state, last
   event, and started or joined. The assistant then uses the `coding` operations on it.
@@ -379,10 +380,10 @@ follow: {
 | `coding.told`, `coding.watch-set`                                                     | the event, or the list                                                                                  |                                                              |
 | `coding.words-kept`                                                                   |                                                                                                         | the text of a steer, or of a message, or the words of a join |
 | `coding.steered`                                                                      | the thread that wrote to the session                                                                    |                                                              |
-| `coding.message-failed`                                                               | the action of the message                                                                               |                                                              |
+| `coding.message-failed`                                                               | the action of the message, and whether the message itself arrived                                       |                                                              |
 | `coding.key-refused`                                                                  | the service's reason, or null once it takes the key again                                               |                                                              |
 | `coding.trail-read`, `coding.caught-up`                                               | the place in the trail, or that nixie read a new session's own events                                   |                                                              |
-| `coding.message-sent`, `coding.answer-due`                                            | the service's ID for the message, the thread that asked                                                 |                                                              |
+| `coding.message-sent`, `coding.answer-due`                                            | the service's ID for the message, the thread that asked, the event that seals its text                  |                                                              |
 | `coding.stop-wanted`, `coding.ended`, `coding.let-go`, `coding.lost`, `coding.closed` | the reason                                                                                              |                                                              |
 
 | Table              | Holds                                                                                                                                                      |
@@ -390,6 +391,7 @@ follow: {
 | `coding_service`   | the one service, its key's reference, its place in the trail, and why its key was last refused                                                             |
 | `coding_sessions`  | the service's ID (unique while followed), started or joined, state, cursor, watched events, thread, stop wanted                                            |
 | `coding_history`   | each saved event by session and time, with whether it was told. The words stay in the log                                                                  |
+| `coding_messages`  | each message of yours, by session and time, with whether it arrived. The words stay in the log                                                             |
 | `coding_questions` | each message that waits for an answer, with its thread                                                                                                     |
 | `coding_rounds`    | for a session and the thread that hears it, the count of rounds, the ID of the message it starts from, and whether the assistant wrote since the last wake |
 
@@ -417,12 +419,12 @@ started session with a stop wanted and an ID, it calls
 ### The page
 
 The tasks page has a region called "Coding sessions", the ones that wait for you first.
-[Tasks](tasks.md#the-pages) draws it from the rows that `coding.readWork` gives. Each row says that
-the session runs outside nixie, whether nixie started or joined it, and the time of its last event.
-For a session that nixie started, it also gives the state: Starting, Running, Waiting for you, Idle,
-Ended or Out of reach. The state changes on the open page. A session that ended or was let go keeps
-its last state there until you close it, as in v1. Closing takes it off the page and keeps its
-history.
+[Tasks](tasks.md#the-pages) draws it from the rows that `coding.readWork` gives. Each row says
+whether nixie started or joined the session, and the time of its last event. It also says that the
+session runs outside nixie, that it ended, or that nixie let it go and it may still run. For a
+session that nixie started, it gives the state too: Starting, Running, Waiting for you, Idle, Ended
+or Out of reach. The state changes on the open page. A session that ended or was let go stays there
+until you close it, as in v1. Closing takes it off the page and keeps its history.
 
 A session has a page like a task's, with its brief, its history and what it waits for. What you
 write there goes to the session as a message. You can also pause, stop or close it, and forget one
