@@ -135,8 +135,8 @@ No rule or grant names the working line, because nobody calls it.
 - An open row shows the lines that the action's card would have, such as the site that a send
   contacts, above what the action was given. It leaves out a line whose value is in the row's
   sentence, or is a value that the action was given or returned. A number counts only when the
-  line's label names its field, because two unrelated numbers are often equal. It shows no such line
-  once the action is forgotten.
+  line's label ends with the name of its field, because two unrelated numbers are often equal. It
+  shows no such line once the action is forgotten.
 - The conversation opens a tool with the same part of the page that shows a row's contents here. In
   the conversation alone, a forget sits below the result. An approval card shows the input alone,
   and offers no forget.

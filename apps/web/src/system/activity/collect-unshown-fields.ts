@@ -68,9 +68,11 @@ function collectTexts(value: unknown, name: string | null): readonly ShownText[]
     : [];
 }
 
-// Whether the label holds the name of the field, such as Times for times and Input dryRun for dryRun.
+// Whether the label ends with the name of the field, such as Times for times and Input dryRun for dryRun.
+// One that goes on is about something else, such as Versions that go beside a version. A number under
+// other words shows twice, because a line that goes missing tells nobody.
 function isNamed(label: string, name: string | null): boolean {
-  return name === null || toPlainName(label).includes(toPlainName(name));
+  return name === null || toPlainName(label).endsWith(toPlainName(name));
 }
 
 function toPlainName(text: string): string {

@@ -81,13 +81,16 @@ test.each([
   expect(collectUnshownFields([{ label: 'Rows', value: row.value }], row.shown)).toStrictEqual([]);
 });
 
-test('it keeps a number that another field of the input happens to equal', () => {
-  const field = { label: 'Links that go', value: '3' };
+test.each(['Links that go', 'Versions that go'])(
+  'it keeps the number of %p when a field with another meaning equals it',
+  (label) => {
+    const field = { label, value: '3' };
 
-  expect(
-    collectUnshownFields([field], { sentence: 'Forget a bed', values: [{ version: 3 }] }),
-  ).toStrictEqual([field]);
-});
+    expect(
+      collectUnshownFields([field], { sentence: 'Forget a bed', values: [{ version: 3 }] }),
+    ).toStrictEqual([field]);
+  },
+);
 
 test('it keeps each of several lines with one label', () => {
   const fields = [
