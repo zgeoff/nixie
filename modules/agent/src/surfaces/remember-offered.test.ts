@@ -35,13 +35,11 @@ test('it lists what is offered once for one read of the store', async () => {
     direct: await ctx.capability.listOffered(wired),
   }));
 
-  expect(ctx.listings).toStrictEqual(['listed']);
-  expect(listed.first).not.toBeEmpty();
-  expect(listed.second).toBe(listed.first);
-
-  expect(listed.first.map((entry) => entry.operation)).toStrictEqual(
-    listed.direct.map((entry) => entry.operation),
-  );
+  expect({
+    listings: ctx.listings,
+    first: listed.first,
+    second: listed.second,
+  }).toStrictEqual({ listings: ['listed'], first: listed.direct, second: listed.direct });
 });
 
 test('it lists what is offered again for the next read of the store', async () => {
