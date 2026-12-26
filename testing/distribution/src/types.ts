@@ -49,7 +49,7 @@ type SentInput<Input> = Input extends string
       : Input;
 
 // An operation of the features, and none of the kernel's own.
-export type FeatureOperationName<Features extends readonly Feature[]> = Exclude<
+type FeatureOperationName<Features extends readonly Feature[]> = Exclude<
   keyof OperationsOf<Features> & string,
   keyof OperationsOf<[]>
 >;

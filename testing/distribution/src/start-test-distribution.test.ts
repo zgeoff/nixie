@@ -39,7 +39,9 @@ test('it reads every message of a thread that holds more than 100', async () => 
 
   const messages = await ctx.readMessages();
 
-  expect(messages).toHaveLength(101);
+  const notes = messages.map((message) => message.value);
+
+  expect(notes).toStrictEqual(words.map((note) => ({ words: note })));
 });
 
 test('it answers a question that a feature asks a model once a reply is queued', async () => {
@@ -79,7 +81,22 @@ test('it gives the value of an act, and any outcome of an attempt', async () => 
   const value = await ctx.assistant.act('garden.water', { bed: 'peas' });
   const outcome = await ctx.owner.attempt('garden.water', { bed: '' });
 
-  expect({ value, kind: outcome.kind }).toStrictEqual({ value: 'peas', kind: 'invalid' });
+  expect({ value, outcome }).toStrictEqual({
+    value: 'peas',
+    outcome: {
+      kind: 'invalid',
+      issues: [
+        {
+          code: 'too_small',
+          inclusive: true,
+          message: expect.any(String),
+          minimum: 1,
+          origin: 'string',
+          path: ['bed'],
+        },
+      ],
+    },
+  });
 });
 
 test('it types each caller by the operations of the features alone', async () => {
@@ -129,6 +146,8 @@ test.each(['restart', 'crash'] as const)(
 
     const before = ctx.kernel;
 
+    const kept = await ctx.readMessages();
+
     await ctx[how]();
 
     const watered = await ctx.owner.act('garden.watered', {});
@@ -138,12 +157,12 @@ test.each(['restart', 'crash'] as const)(
       isNewHost: ctx.kernel !== before,
       now: ctx.kernel.clock.now(),
       watered,
-      messages: messages.length,
+      messages: messages.map((message) => Object.fromEntries(Object.entries(message))),
     }).toStrictEqual({
       isNewHost: true,
       now: Date.parse('2031-03-03T09:00:00Z'),
       watered: ['beans'],
-      messages: 1,
+      messages: kept.map((message) => Object.fromEntries(Object.entries(message))),
     });
   },
 );
