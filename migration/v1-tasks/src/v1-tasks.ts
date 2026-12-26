@@ -366,7 +366,7 @@ async function runConversion(
     const untold =
       lostStory === null
         ? ''
-        : `. What it heard in v1 stays in the history alone, because nixie took no message of it: ${lostStory}`;
+        : `. Its transcript lacks some or all of what it heard in v1, which stays in the history, because nixie refused a message of it: ${lostStory}`;
 
     lists[outcome.list].push({ what, detail: `${detail}${numbered}${dropped}${untold}` });
 
