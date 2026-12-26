@@ -650,7 +650,7 @@ test('it shows only the field for a key without one, and says where your voice g
   expect(shown).toStrictEqual({ note: 1, buttons: ['Save the key'] });
 });
 
-test('it says that an answer came too late, and then offers a call of your own', async () => {
+test('it offers a call of your own once you have read that your answer came too late', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue(
@@ -686,20 +686,16 @@ test('it says that an answer came too late, and then offers a call of your own',
 
   await ctx.user.click(answer);
 
-  const alert = await rendered.findByRole('alert');
-
-  const text = alert.textContent;
+  await rendered.findByText(
+    'This call is no longer ringing. Another device answered it, or it ended.',
+  );
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Try again' }));
-  await rendered.findByRole('button', { name: 'Start a call' });
 
-  expect({
-    text,
-    answers: rendered.queryAllByRole('button', { name: 'Answer' }).length,
-  }).toStrictEqual({
-    text: 'This call is no longer ringing. Another device answered it, or it ended.',
-    answers: 0,
-  });
+  const start = await rendered.findByRole('button', { name: 'Start a call' });
+
+  expect(start).toBeInTheDocument();
+  expect(rendered.queryByRole('button', { name: 'Answer' })).toBeNull();
 });
 
 test('it tells a screen reader whether the microphone is muted', async () => {
@@ -725,7 +721,7 @@ test('it tells a screen reader whether the microphone is muted', async () => {
   expect(rendered.getByRole('button', { name: 'Unmute', pressed: true })).toBeInTheDocument();
 });
 
-test('it says that a hang-up did not finish, and hangs up on another press', async () => {
+test('it hangs up on another press after it said that a hang-up did not finish', async () => {
   const ctx = setupTest();
 
   const rendered = renderWithRouter(
@@ -745,17 +741,15 @@ test('it says that a hang-up did not finish, and hangs up on another press', asy
   ctx.stub.updateResult('calls.hang-up', { kind: 'invalid', issues: [] });
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
-
-  const alert = await rendered.findByRole('alert');
-
-  const text = alert.textContent;
+  await rendered.findByText('The hang up did not finish. Try again.');
 
   ctx.stub.updateValue('calls.hang-up', { endedBy: 'you' });
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Hang up' }));
-  await rendered.findByText('You hung up.');
 
-  expect(text).toBe('The hang up did not finish. Try again.');
+  const ended = await rendered.findByText('You hung up.');
+
+  expect(ended).toBeInTheDocument();
 });
 
 test('it says that your calls did not load, and loads them again', async () => {

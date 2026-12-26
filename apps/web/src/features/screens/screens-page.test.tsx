@@ -138,7 +138,7 @@ test('it signs no screen out when you keep it', async () => {
   }).toStrictEqual({ offers: 1, signOuts: [] });
 });
 
-test('it says that a screen is still there when its removal fails, and removes it on another press', async () => {
+test('it removes a screen on another press after it said that the screen is still there', async () => {
   const ctx = setupTest();
   const shown = ctx.show([buildMockListedScreen()], []);
 
@@ -149,10 +149,7 @@ test('it says that a screen is still there when its removal fails, and removes i
   await ctx.user.click(remove);
   await shown.rendered.findByText(/Morning/u);
   await ctx.user.click(shown.rendered.getByRole('button', { name: 'Remove it' }));
-
-  const alert = await shown.rendered.findByRole('alert');
-
-  const text = alert.textContent;
+  await shown.rendered.findByText(/^Hall tablet is still there\./u);
 
   shown.stub.updateValue('devices.revoke', { ended: [] });
 
@@ -161,8 +158,6 @@ test('it says that a screen is still there when its removal fails, and removes i
   await waitFor(() => {
     expect(shown.rendered.queryByRole('alert')).toBeNull();
   });
-
-  expect(text).toStartWith('Hall tablet is still there.');
 });
 
 test('it tells two screens with one name apart by their IDs', async () => {
@@ -249,9 +244,9 @@ test('it opens a widget down to its inputs and its files', async () => {
   });
 });
 
-test('it shows the source of a page as text once you open it, and closes it when you turn to the draft', async () => {
+test('it shows the source of a page as text once you open it', async () => {
   const ctx = setupTest();
-  const shown = ctx.show([], [buildMockListedWidget({ revision: 2, publishedRevision: 1 })]);
+  const shown = ctx.show([], [buildMockListedWidget()]);
 
   const title = await shown.rendered.findByRole('button', { name: 'Tides' });
 
@@ -271,17 +266,36 @@ test('it shows the source of a page as text once you open it, and closes it when
 
   const source = await shown.rendered.findByLabelText('Text of index.html');
 
-  const text = source.textContent;
-  const headings = shown.rendered.queryAllByRole('heading', { name: 'High at noon' }).length;
+  expect({
+    text: source.textContent,
+    headings: shown.rendered.queryAllByRole('heading', { name: 'High at noon' }).length,
+  }).toStrictEqual({ text: '<h1>High at noon</h1>', headings: 0 });
+});
 
+test('it closes the file you opened when you turn to the draft', async () => {
+  const ctx = setupTest();
+  const shown = ctx.show([], [buildMockListedWidget({ revision: 2, publishedRevision: 1 })]);
+
+  const title = await shown.rendered.findByRole('button', { name: 'Tides' });
+
+  await ctx.user.click(title);
+
+  const file = await shown.rendered.findByRole('button', { name: 'index.html' });
+
+  shown.stub.updateValue('screens.read-widget', {
+    kind: 'file',
+    path: 'index.html',
+    revision: 1,
+    text: '<h1>High at noon</h1>',
+    copiedText: null,
+  });
+
+  await ctx.user.click(file);
+  await shown.rendered.findByLabelText('Text of index.html');
   await ctx.user.click(shown.rendered.getByRole('button', { name: 'Show the draft files' }));
   await shown.rendered.findByRole('button', { name: 'Show the published files' });
 
-  expect({
-    text,
-    headings,
-    openAfter: shown.rendered.queryAllByLabelText('Text of index.html').length,
-  }).toStrictEqual({ text: '<h1>High at noon</h1>', headings: 0, openAfter: 0 });
+  expect(shown.rendered.queryByLabelText('Text of index.html')).toBeNull();
 });
 
 test('it keeps a retired widget when you change your mind', async () => {

@@ -124,10 +124,11 @@ test('it saves no key, and keeps what you pasted, when you close the passkey she
 
   const alert = await ctx.page.findByRole('alert');
 
-  expect([alert.textContent, ctx.page.getByLabelText('Key')]).toStrictEqual([
+  expect(alert.textContent).toBe(
     'The key was not saved. You closed the passkey sheet, so nothing changed.',
-    expect.toSatisfy((field: HTMLInputElement) => field.value === 'a-key-to-paste'),
-  ]);
+  );
+
+  expect(ctx.page.getByLabelText('Key')).toHaveValue('a-key-to-paste');
 });
 
 test('it warns before it saves a key for a place on plain http', async () => {

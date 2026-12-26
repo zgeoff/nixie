@@ -64,5 +64,10 @@ test('it says that the screen of this browser is off, and switches it on', async
   expect({
     text: rendered.queryAllByText(/^The screen of this browser is off/u).length,
     calls: ctx.stub.calls,
-  }).toMatchObject({ text: 1, calls: [{ operation: 'screens.switch', input: { isOn: true } }] });
+  }).toStrictEqual({
+    text: 1,
+    calls: [
+      { operation: 'screens.switch', input: { isOn: true }, clientActionID: expect.any(String) },
+    ],
+  });
 });
