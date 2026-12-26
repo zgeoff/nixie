@@ -19,6 +19,7 @@ import { v1Mail } from '@heynixie/v1-mail';
 import { v1MCP } from '@heynixie/v1-mcp';
 import { v1Memory } from '@heynixie/v1-memory';
 import { v1Models } from '@heynixie/v1-models';
+import { v1Moments } from '@heynixie/v1-moments';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Places } from '@heynixie/v1-places';
 import { v1Reminders } from '@heynixie/v1-reminders';
@@ -130,6 +131,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Devices(),
         v1Vault(),
         v1Memory(),
+        v1Moments(),
         v1Notebook(),
         v1Reminders({
           ownerZone: settings.ownerZone,

@@ -20,6 +20,7 @@ import { MAIL_STORY } from './mail-story.ts';
 import { MCP_STORY } from './mcp-story.ts';
 import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
+import { MOMENTS_STORY } from './moments-story.ts';
 import { NOTEBOOK_STORY } from './notebook-story.ts';
 import { NOTIFICATIONS_STORY } from './notifications-story.ts';
 import { PLACES_STORY } from './places-story.ts';
@@ -65,6 +66,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   SKILLS_STORY,
   INSTRUCTIONS_STORY,
   MEMORY_STORY,
+  MOMENTS_STORY,
   RULES_STORY,
   DEVICES_STORY,
   SECRETS_STORY,

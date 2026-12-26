@@ -44,6 +44,9 @@ import { buildV1VaultContents } from '@heynixie/v1-vault/test-utils';
 import { buildEarlierLock, createTestLockClient } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
 import { buildImportPlan } from '../build-import-plan.ts';
+import { buildCombinedMomentContents } from './build-combined-moment-contents.ts';
+import { buildCombinedMoment } from './build-combined-moment.ts';
+import type { CombinedV1Moment } from './build-combined-moment.ts';
 
 // The v1 data the combined source holds, which a test names when its assertion depends on it.
 interface CombinedV1Fixture {
@@ -75,6 +78,7 @@ interface CombinedV1Fixture {
     readonly sentTo: string | null;
   }[];
   readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device' | 'added'>;
+  readonly moment: CombinedV1Moment;
 
   // a photo that the newest revision of the widget draws
   readonly image: V1ImageRow;
@@ -271,6 +275,8 @@ async function writeCombinedImport(
 
   const vault = await createLockedVault(deploymentKeyText, authenticator.credentialID, nowMs);
 
+  const moment = buildCombinedMomentContents(fixture.moment);
+
   const files = await createV1Source(folder, {
     deploymentKeyText,
     withErasure: false,
@@ -293,6 +299,7 @@ async function writeCombinedImport(
         keyID: 'c0de0000-0000-4000-8000-000000000002',
         content: '{"text":"Here is the meter log."}',
       },
+      ...moment.records,
       {
         record: buildV1Record({
           sequence: fixture.image.sequence,
@@ -316,6 +323,7 @@ async function writeCombinedImport(
       ...buildV1DoNotDisturbSQL(1),
       ...buildV1SearchCallsSQL(['2026-11-02']),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
+      ...moment.extraSQL,
       ...buildV1ServerSQL(fixture.servers.map((server) => ({ serverID: server.name }))),
       ...google.extraSQL,
       ...sends,
@@ -481,6 +489,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       device: { deviceID: 'halldevice', name: 'Hallway tablet', savedAs: 'Evening' },
       added: { spec: 'leaflet@1.9.4', files: { 'dist/map.js': 'L={}', 'dist/map.css': 'p{}' } },
     },
+    moment: buildCombinedMoment(),
     image: {
       imageID: 'img_heron1',
       uuid: 'd0de0000-0000-4000-8000-000000000001',

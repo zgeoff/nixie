@@ -23,6 +23,14 @@ export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
     },
   ],
   [
+    'moments.edit',
+    { operations: ['moments.reflect'], reason: "v1's moment.edit wrote a reflection too" },
+  ],
+  [
+    'moments.retire',
+    { operations: ['moments.restore'], reason: "v1's moment.retire restored a retired moment too" },
+  ],
+  [
     'notebook.find',
     { operations: ['notebook.list'], reason: "v1's notebook.find listed notes without a query" },
   ],
@@ -55,6 +63,8 @@ export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
 // v2 counts each change to a skill as a write too, and an allow has to name every effect of a call, so
 // these allow a plain write as well, which v1's didn't. v1's skill.retire restored a skill too.
 export const V1_TOOL_ALLOWS_TOO: ReadonlyMap<string, readonly string[]> = new Map([
+  ['moments.edit', ['moments.reflect']],
+  ['moments.retire', ['moments.restore']],
   ['skills.edit', ['skills.write']],
   ['skills.retire', ['skills.restore', 'skills.write']],
   ['screens.retire', ['screens.restore']],
@@ -65,8 +75,9 @@ export const V1_EFFECT_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
   [
     'memory_write',
     {
-      operations: ['memory.restore'],
-      reason: 'v2 can restore a retired memory, which writes memory, though no v1 tool could',
+      operations: ['memory.restore', 'moments.unlink'],
+      reason:
+        'v2 can restore a retired memory and unlink a memory from a moment, though no v1 tool could',
     },
   ],
   [

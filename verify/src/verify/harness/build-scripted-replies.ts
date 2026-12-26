@@ -8,6 +8,7 @@ import { buildGoogleReplies } from './build-google-replies.ts';
 import { buildImageReplies } from './build-image-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
+import { buildMomentReplies } from './build-moment-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPlaceReplies } from './build-place-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
@@ -67,6 +68,7 @@ export function buildScriptedReplies(
     ...ruleWrite,
     ...places,
     ...notebook,
+    ...(reply.keepMoment === undefined ? [] : buildMomentReplies(reply.keepMoment)),
     ...calls,
     ...promptAppend,
     ...buildSkillReplies(reply),

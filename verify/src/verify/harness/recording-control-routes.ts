@@ -1,11 +1,19 @@
 import { z } from 'zod';
 
-export const recordingQuestionSchema = z.strictObject({
-  question: z.string().min(1),
-  fileID: z.string().min(1).optional(),
-  from: z.string().min(1).optional(),
-  to: z.string().min(1).optional(),
-});
+// The field of a scripted reply, and of a task's first turn, that asks about a recording before the
+// reply.
+export const askRecordingFields = {
+  askRecording: z
+    .strictObject({
+      question: z.string().min(1),
+
+      // absent, the ID is that of the last file the model was shown
+      fileID: z.string().min(1).optional(),
+      from: z.string().min(1).optional(),
+      to: z.string().min(1).optional(),
+    })
+    .optional(),
+};
 
 const heardQuestionSchema = z.strictObject({
   model: z.string(),
