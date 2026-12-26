@@ -36,7 +36,10 @@ async function runCLI(): Promise<void> {
     packed.push({ folder, name: await readName(folder), version, file, sha256 });
   }
 
-  appendFileSync(getStepEnv(process.env, 'GITHUB_OUTPUT'), `packed=${JSON.stringify(packed)}\n`);
+  appendFileSync(
+    getStepEnv(process.env, 'GITHUB_OUTPUT'),
+    `version=${version}\npacked=${JSON.stringify(packed)}\n`,
+  );
 }
 
 // The shape that the shared npm-publish workflow takes, whose file is relative to TARBALLS.

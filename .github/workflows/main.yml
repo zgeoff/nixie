@@ -1,7 +1,5 @@
 # Runs the shared checks and the slow tests that `.github/ci.yml` lists on each push to main or
-# v2/standard, each day and on dispatch. It releases, publishes and deploys nothing: the images job
-# pushes only to a registry that lives and dies with the job. An agent runs it on its own branch
-# with `gh workflow run main.yml --ref <branch>`.
+# v2/standard, each day and on dispatch. Only a passed push to main can release.
 name: Main # repo sync and audit-fix find the workflow by this name
 
 on:
@@ -25,6 +23,8 @@ concurrency:
     ${{ github.event_name == 'push' && format('main-run-push-{0}', github.ref) ||
     format('main-run-{0}', github.run_id) }}
   cancel-in-progress: false
+  # A later push must never displace the build of a release commit.
+  queue: max
 
 permissions:
   contents: read
@@ -172,11 +172,19 @@ jobs:
 
   # Each image that a release ships, built once and pushed by digest to the job's own registry, then
   # sized and checked. The nixie image is installed, restarted and refused a wrong key against
-  # throwaway data, the release's scripts run on the images, and so does the Compose recipe. Nothing
-  # leaves the runner.
+  # throwaway data, the release's scripts run on the images, and so does the Compose recipe. Only a push
+  # to main saves the registry for the release job.
   images:
+    outputs:
+      code: ${{ steps.code.outputs.digest }}
+      computer: ${{ steps.computer.outputs.digest }}
+      draw: ${{ steps.draw.outputs.digest }}
+      backup: ${{ steps.backup.outputs.digest }}
+      nixie: ${{ steps.nixie.outputs.digest }}
     needs: [pick-tests, checks]
-    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['images'] }}
+    if:
+      ${{ fromJSON(needs.pick-tests.outputs.runs)['images'] ||
+      fromJSON(needs.pick-tests.outputs.runs)['pack'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -185,6 +193,9 @@ jobs:
         ports:
           - 5000:5000
     env:
+      DEFAULT_REGISTRY:
+        ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('ghcr.io/{0}',
+        github.repository_owner) || 'localhost:5000' }}
       # CI never commits; skip hook install and execution.
       LEFTHOOK: 0
     steps:
@@ -243,14 +254,14 @@ jobs:
         id: draw
         uses: ./.github/actions/build-image
         with:
-          repository: localhost:5000/nixie-draw
+          repository: localhost:5000/nixie-render
           dockerfile: guests/draw/Dockerfile
           cache-scope: draw
 
       # within its budget in scripts/images/image-size-budgets.ts
       - name: Check the size of the image that draws previews
         env:
-          IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+          IMAGE: localhost:5000/nixie-render@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:check-image-size draw
 
       # after the three sandbox images, whose digests it carries as the defaults of NIXIE_CODE_IMAGE,
@@ -263,9 +274,9 @@ jobs:
           dockerfile: apps/nixie/Dockerfile
           cache-scope: nixie
           build-args: |
-            CODE_IMAGE=localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
-            COMPUTER_IMAGE=localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
-            RENDER_IMAGE=localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+            CODE_IMAGE=${{ env.DEFAULT_REGISTRY }}/nixie-code@${{ steps.code.outputs.digest }}
+            COMPUTER_IMAGE=${{ env.DEFAULT_REGISTRY }}/nixie-computer@${{ steps.computer.outputs.digest }}
+            RENDER_IMAGE=${{ env.DEFAULT_REGISTRY }}/nixie-render@${{ steps.draw.outputs.digest }}
 
       # within its budget in scripts/images/image-size-budgets.ts
       - name: Check the nixie image size
@@ -276,9 +287,10 @@ jobs:
       - name: Check that the nixie image installs, restarts and delivers on throwaway data
         env:
           NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
-          CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
-          COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
-          RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+          CODE_IMAGE: ${{ env.DEFAULT_REGISTRY }}/nixie-code@${{ steps.code.outputs.digest }}
+          COMPUTER_IMAGE:
+            ${{ env.DEFAULT_REGISTRY }}/nixie-computer@${{ steps.computer.outputs.digest }}
+          RENDER_IMAGE: ${{ env.DEFAULT_REGISTRY }}/nixie-render@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:check-nixie-image
 
       # the next step's tests skip themselves with no model, so this one fails when it copies none
@@ -320,12 +332,12 @@ jobs:
 
       - name: Pull the image that draws previews
         env:
-          NIXIE_RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+          NIXIE_RENDER_IMAGE: localhost:5000/nixie-render@${{ steps.draw.outputs.digest }}
         run: docker pull "$NIXIE_RENDER_IMAGE"
 
       - name: Draw a preview in the image that ships
         env:
-          NIXIE_RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+          NIXIE_RENDER_IMAGE: localhost:5000/nixie-render@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:check-draw-image
 
       - name: Build the backup image
@@ -354,7 +366,7 @@ jobs:
           BACKUP: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
           CODE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
           COMPUTER: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
-          DRAW: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+          DRAW: localhost:5000/nixie-render@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:rehearse-release
 
       # the Compose recipe, on the images that this job built
@@ -379,6 +391,27 @@ jobs:
         if: failure()
         working-directory: ${{ runner.temp }}
         run: docker compose --project-directory recipe logs --no-color
+
+      - name: Bundle the release scripts so the release job installs nothing
+        run: >-
+          bun build --target=bun --outdir="$RUNNER_TEMP/ship" scripts/release/check-public-pulls.ts
+          scripts/release/write-release-notes.ts scripts/release/tag-images.ts
+          scripts/release/publish-release-json.ts
+
+      - name: Save the tested registry
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        env:
+          REGISTRY: ${{ job.services.registry.id }}
+        run: docker cp "$REGISTRY:/var/lib/registry" - > "$RUNNER_TEMP/ship/registry.tar"
+
+      - name: Keep the images for the release
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: registry
+          path: ${{ runner.temp }}/ship
+          compression-level: 0
+          if-no-files-found: error
 
   # Starts the preview recipe as a preview's host starts it, waits until each service is healthy,
   # then checks nixie through the preview's one origin: its health, its client's page, a sign-in and
@@ -419,3 +452,235 @@ jobs:
       - name: Stop the preview
         if: always()
         run: docker compose --file preview/compose.yaml down --volumes
+
+  pack:
+    needs: [pick-tests, checks, images]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['pack'] }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+      packed: ${{ steps.pack.outputs.packed }}
+    env:
+      TARBALLS: dist/npm-packages
+    steps:
+      - name: Checkout the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+          no-cache: true
+
+      - name: Install
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Pack the packages
+        id: pack
+        env:
+          BACKUP:
+            ghcr.io/${{ github.repository_owner }}/nixie-backup@${{ needs.images.outputs.backup }}
+        run: bun run --silent ci:release:pack-npm-packages
+
+      - name: Upload the tarballs
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-tarballs
+          path: dist/npm-packages
+          if-no-files-found: error
+
+  # chex-allow release-shape: publish needs release, so release cannot need publish
+  release:
+    needs:
+      [pick-tests, checks, test-docker, test-e2e, test-browser, test-imp, images, preview, pack]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.checks.result == 'success' && needs.pack.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    concurrency:
+      group: release
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: zgeoff/tools/.github/workflows/release-please.yml@dfc677fca8f6fc5c4ed33d3e6a7e21e7adc8b654 # main
+    with:
+      app-id: ${{ vars.RELEASE_APP_ID }}
+      # below 1.0 a breaking change bumps the minor version, so no release waits to batch several
+      merge: true
+    secrets:
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  # The shared job can tag an ancestor, or return no tag on a retry.
+  # Only ship a release when the manifest's tag names this exact build.
+  match-release:
+    needs: [release, pack]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.release.result == 'success' && needs.pack.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.tag.outputs.matched }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - id: tag
+        env:
+          TAG: v${{ needs.pack.outputs.version }}
+        run: git tag --points-at HEAD --list "$TAG" --format='matched=true' >> "$GITHUB_OUTPUT"
+
+      - name: Refuse a new release for a different commit
+        if: ${{ needs.release.outputs.tag != '' }}
+        env:
+          MATCHED: ${{ steps.tag.outputs.matched }}
+        run: test "$MATCHED" = true
+
+  release-images:
+    needs: [release, match-release, images, pack]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.match-release.outputs.matched == 'true' && needs.images.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    environment: release
+    concurrency:
+      group: release
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    services:
+      registry:
+        image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+        ports:
+          - 5000:5000
+    env:
+      TAG: v${{ needs.pack.outputs.version }}
+      VERSION: ${{ needs.pack.outputs.version }}
+      SHA: ${{ github.sha }}
+      CODE: ghcr.io/${{ github.repository_owner }}/nixie-code@${{ needs.images.outputs.code }}
+      COMPUTER:
+        ghcr.io/${{ github.repository_owner }}/nixie-computer@${{ needs.images.outputs.computer }}
+      DRAW: ghcr.io/${{ github.repository_owner }}/nixie-render@${{ needs.images.outputs.draw }}
+      BACKUP: ghcr.io/${{ github.repository_owner }}/nixie-backup@${{ needs.images.outputs.backup }}
+      NIXIE: ghcr.io/${{ github.repository_owner }}/nixie@${{ needs.images.outputs.nixie }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+          no-cache: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: registry
+          path: ${{ runner.temp }}/ship
+          digest-mismatch: error
+      - name: Restore the tested registry
+        env:
+          REGISTRY: ${{ job.services.registry.id }}
+        run: docker cp - "$REGISTRY:/var/lib" < "$RUNNER_TEMP/ship/registry.tar"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Copy nixie-code by digest
+        env:
+          SOURCE: localhost:5000/nixie-code@${{ needs.images.outputs.code }}
+          DESTINATION: ghcr.io/${{ github.repository_owner }}/nixie-code:sha-${{ github.sha }}
+        run: docker buildx imagetools create --prefer-index=false --tag "$DESTINATION" "$SOURCE"
+      - uses: ./.github/actions/attest-image
+        with:
+          repository: ghcr.io/${{ github.repository_owner }}/nixie-code
+          digest: ${{ needs.images.outputs.code }}
+
+      - name: Copy nixie-computer by digest
+        env:
+          SOURCE: localhost:5000/nixie-computer@${{ needs.images.outputs.computer }}
+          DESTINATION: ghcr.io/${{ github.repository_owner }}/nixie-computer:sha-${{ github.sha }}
+        run: docker buildx imagetools create --prefer-index=false --tag "$DESTINATION" "$SOURCE"
+      - uses: ./.github/actions/attest-image
+        with:
+          repository: ghcr.io/${{ github.repository_owner }}/nixie-computer
+          digest: ${{ needs.images.outputs.computer }}
+
+      - name: Copy nixie-render by digest
+        env:
+          SOURCE: localhost:5000/nixie-render@${{ needs.images.outputs.draw }}
+          DESTINATION: ghcr.io/${{ github.repository_owner }}/nixie-render:sha-${{ github.sha }}
+        run: docker buildx imagetools create --prefer-index=false --tag "$DESTINATION" "$SOURCE"
+      - uses: ./.github/actions/attest-image
+        with:
+          repository: ghcr.io/${{ github.repository_owner }}/nixie-render
+          digest: ${{ needs.images.outputs.draw }}
+
+      - name: Copy nixie-backup by digest
+        env:
+          SOURCE: localhost:5000/nixie-backup@${{ needs.images.outputs.backup }}
+          DESTINATION: ghcr.io/${{ github.repository_owner }}/nixie-backup:sha-${{ github.sha }}
+        run: docker buildx imagetools create --prefer-index=false --tag "$DESTINATION" "$SOURCE"
+      - uses: ./.github/actions/attest-image
+        with:
+          repository: ghcr.io/${{ github.repository_owner }}/nixie-backup
+          digest: ${{ needs.images.outputs.backup }}
+
+      - name: Copy nixie by digest
+        env:
+          SOURCE: localhost:5000/nixie@${{ needs.images.outputs.nixie }}
+          DESTINATION: ghcr.io/${{ github.repository_owner }}/nixie:sha-${{ github.sha }}
+        run: docker buildx imagetools create --prefer-index=false --tag "$DESTINATION" "$SOURCE"
+      - uses: ./.github/actions/attest-image
+        with:
+          repository: ghcr.io/${{ github.repository_owner }}/nixie
+          digest: ${{ needs.images.outputs.nixie }}
+
+      - run: bun "$RUNNER_TEMP/ship/check-public-pulls.js"
+      - run: bun "$RUNNER_TEMP/ship/write-release-notes.js"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: bun "$RUNNER_TEMP/ship/tag-images.js"
+      - run: gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: bun "$RUNNER_TEMP/ship/publish-release-json.js"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  publish:
+    needs: [release, pack, release-images]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.release-images.result == 'success' && needs.pack.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    concurrency:
+      group: release
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+      # npm's trusted publishing takes the job's OIDC token
+      id-token: write
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@dfc677fca8f6fc5c4ed33d3e6a7e21e7adc8b654 # main
+    with:
+      artifact: npm-tarballs
+      packed: ${{ needs.pack.outputs.packed }}
