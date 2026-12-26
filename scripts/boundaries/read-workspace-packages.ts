@@ -53,9 +53,12 @@ async function readPackage(
     name,
     description,
     exportKeys: isRecord(exportsMap) ? Object.keys(exportsMap) : null,
-    dependencyNames: ['dependencies', 'devDependencies', 'peerDependencies'].flatMap((key) =>
-      readKeys(manifest, key),
-    ),
+    dependencyNames: [
+      'dependencies',
+      'devDependencies',
+      'peerDependencies',
+      'optionalDependencies',
+    ].flatMap((key) => readKeys(manifest, key)),
   };
 }
 

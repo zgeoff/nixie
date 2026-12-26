@@ -58,13 +58,14 @@ test('it reads the name of every package that a package.json depends on', async 
       dependencies: { '@heynixie/beta': 'workspace:*' },
       devDependencies: { zod: 'catalog:' },
       peerDependencies: { '@heynixie/gamma': 'workspace:*' },
+      optionalDependencies: { '@heynixie/delta': 'workspace:*' },
     }),
   );
 
   const packages = await ctx.readWorkspacePackages();
 
   expect(packages.map((found) => found.dependencyNames)).toStrictEqual([
-    ['@heynixie/beta', 'zod', '@heynixie/gamma'],
+    ['@heynixie/beta', 'zod', '@heynixie/gamma', '@heynixie/delta'],
   ]);
 });
 
