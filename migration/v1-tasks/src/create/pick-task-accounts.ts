@@ -1,4 +1,5 @@
-import type { AccountPin, TaskAccounts } from '../types';
+import type { AccountPin } from '../types';
+import type { TaskAccounts } from './types';
 
 // v1 held each tool to its own accounts, and v2 holds the whole task. So a task fits only when all its
 // tools had the same accounts, and each of those is on in nixie.

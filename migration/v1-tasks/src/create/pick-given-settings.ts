@@ -1,5 +1,6 @@
-import type { PlannedTask, TaskAccounts } from '../types';
+import type { PlannedTask } from '../types';
 import { pickTaskAccounts } from './pick-task-accounts';
+import type { TaskAccounts } from './types';
 
 // What nixie holds that a task can be given, by name.
 export interface Givable {
