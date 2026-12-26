@@ -1,14 +1,14 @@
 import type { ConversionSession } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import type { PlannedTask } from '../types';
-import type { Givable } from './pick-given-settings';
+import type { Givable } from './types';
 
 // The task models and the skills that nixie holds as the conversion goes on, as whoever defined the task
 // sees them. It reads only what the task names, and an area that can't answer holds nothing.
 export async function readGivable(
   session: ConversionSession,
   task: Pick<PlannedTask, 'model' | 'skills' | 'definedBy'>,
-): Promise<Givable> {
+): Promise<Omit<Givable, 'accountIDs'>> {
   const models = task.model === null ? [] : await readModelNames(session);
   const skills = task.skills.length === 0 ? [] : await readSkillNames(session, task.definedBy);
 

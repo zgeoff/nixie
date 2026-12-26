@@ -252,6 +252,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         {
           about: message.about,
           text: message.text,
+          pasted: message.pasted,
           files: message.files.map((file) => file.uploadedAs).filter((id) => id !== null),
           zone: message.zone,
           writtenAtMs: message.writtenAtMs,
@@ -480,6 +481,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       about: draft.about,
       sessionID: options.sessionID,
       text: draft.text,
+      pasted: draft.pasted ?? [],
       zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
       writtenAtMs: nixie.now(),
       filesID: clientActionID,

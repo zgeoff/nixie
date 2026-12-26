@@ -30,7 +30,16 @@ import { pickWaitInput } from './schedule/pick-wait-input';
 import type { TaskWait } from './schedule/pick-wait-input';
 import { readEpochOffsetMinutes } from './schedule/read-epoch-offset-minutes';
 import { writeTaskSettings } from './settings/write-task-settings';
-import type { ConversionOutcome, Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
+import { readStagedStories } from './story/read-staged-stories';
+import { writeStory } from './story/write-story';
+import type {
+  ConversionOutcome,
+  Excluded,
+  PlannedTask,
+  TaskPlan,
+  TaskStory,
+  V1TaskSource,
+} from './types';
 import { writeTaskHeld } from './write-task-held';
 
 export interface CarriedTask {
@@ -45,6 +54,10 @@ export interface V1TasksOptions extends PlanOptions {
   // with null just after. The conversion build reads it, so the task counts its times from the time v1
   // last handled the schedule and keeps the ID of the newest v1 task it ran as.
   readonly carryTask: (task: CarriedTask | null) => void;
+
+  // The accounts that came over and are on, read in the conversion window, since a task can be given no
+  // other.
+  readonly readAccountIDs: () => ReadonlySet<string>;
 
   // Now, to count the times that came due since v1 last handled each schedule.
   readonly readNowMs: () => number;
@@ -70,12 +83,31 @@ const TASK_TABLES = [
 export function v1Tasks(options: V1TasksOptions): FeatureImporter {
   const converted = new Map<string, ConvertedTask>();
 
+  // Only the run sees the staged history, which the conversion opens each transcript from.
+  const stories = new Map<string, TaskStory>();
+
   return {
     name: 'tasks',
     tables: [...TASK_TABLES],
     check: (source) => Promise.resolve(readPlan(source, options).refusals),
-    run: (source) => Promise.resolve(readImportReport(source, options)),
-    convert: (source, session) => runConversion(source, session, options, converted),
+    run: async (source, target) => {
+      const plan = readPlan(source, options);
+      const report = buildImportReport(plan);
+      const resting = plan.tasks.filter((task) => task.trigger === null);
+
+      const restingIDs = new Set(resting.map((task) => task.v1TaskID));
+
+      const tasks = plan.data?.tasks.filter((task) => restingIDs.has(task.task_id)) ?? [];
+
+      if (tasks.length > 0) {
+        for (const [taskID, story] of await readStagedStories(source, target, tasks)) {
+          stories.set(taskID, story);
+        }
+      }
+
+      return report;
+    },
+    convert: (source, session) => runConversion(source, session, options, { converted, stories }),
     verify: (_source, target) => readMismatches(target, converted),
   };
 }
@@ -115,9 +147,7 @@ function readPlan(
 }
 
 // The tasks importer writes no state of its own: its tasks come in through the conversion window.
-function readImportReport(source: V1Source, options: V1TasksOptions): ImportReport {
-  const plan = readPlan(source, options);
-
+function buildImportReport(plan: TaskPlan): ImportReport {
   if (plan.refusals.length > 0) {
     throw new Error(
       `run called on a source that check refused: ${plan.refusals.map((refusal) => refusal.code).join(', ')}`,
@@ -187,13 +217,21 @@ const DECLINED: ConversionOutcome = {
 
 const NO_WAIT = { kind: 'input', input: null } as const;
 
+interface ConversionState {
+  readonly converted: Map<string, ConvertedTask>;
+  readonly stories: ReadonlyMap<string, TaskStory>;
+}
+
 async function runConversion(
   source: V1Source,
   session: ConversionSession,
   options: V1TasksOptions,
-  converted: Map<string, ConvertedTask>,
+  state: ConversionState,
 ): Promise<ConversionReport> {
-  const plan = readPlan(source, options);
+  const converted = state.converted;
+  const stories = state.stories;
+  const read = readPlan(source, options);
+  const plan = { ...read, tasks: read.tasks.map((task) => fillStartedTask(task, stories)) };
 
   const lists: Record<ConversionOutcome['list'], ConversionItem[]> = {
     applied: [],
@@ -210,6 +248,7 @@ async function runConversion(
   const refusals: Refusal[] = [];
   const soleTaskIDs = collectSoleTaskIDs(plan.tasks);
   const userZone = options.ownerZone ?? 'UTC';
+  const accountIDs = options.readAccountIDs();
 
   for (const setting of await writeTaskSettings(session, options.v1ConfigFile)) {
     lists[setting.list].push(setting.item);
@@ -250,7 +289,7 @@ async function runConversion(
 
     const givable = await readGivable(session, task);
 
-    const given = pickGivenSettings(task, givable);
+    const given = pickGivenSettings(task, { ...givable, accountIDs });
 
     const v1TaskID =
       task.v1TaskID !== null && soleTaskIDs.has(task.v1TaskID) ? task.v1TaskID : null;
@@ -260,13 +299,20 @@ async function runConversion(
       input: buildCreateInput(task, { name, actions, wait, given }),
     });
 
-    const isHeld = task.isOff || task.lostHolds.length > 0;
+    const story = task.v1TaskID === null ? undefined : stories.get(task.v1TaskID);
+    const madeID = pickConversionOutcome(result).taskID;
+
+    // Before the pause, so a paused task has its past too.
+    const lostStory =
+      story === undefined || madeID === null ? null : await writeStory(session, madeID, story);
+
+    const isHeld = task.isOff || given.lostHolds.length > 0;
     const held = isHeld ? await writeTaskHeld(session, result) : HELD;
 
     if (held.kind === 'loose') {
       refusals.push({
         code: 'task-not-paused',
-        detail: `${what} ${formatLoose(task, held.detail)}, stop v1, and import again.`,
+        detail: `${what} ${formatLoose(given.lostHolds, held.detail)}, stop v1, and import again.`,
       });
     }
 
@@ -288,6 +334,7 @@ async function runConversion(
         context: task.context,
         model: given.model,
         skills: given.skills,
+        accounts: given.accounts,
         report: task.report,
         hasOwnNotes: task.hasOwnNotes,
         wait,
@@ -297,7 +344,7 @@ async function runConversion(
     }
 
     const detail = isHeld
-      ? formatHeldDetail(outcome, task, options.readNowMs())
+      ? formatHeldDetail(outcome, { ...task, lostHolds: given.lostHolds }, options.readNowMs())
       : formatOutcomeDetail(outcome, {
           wait,
           afterMs: task.afterMs,
@@ -313,7 +360,12 @@ async function runConversion(
 
     const dropped = formatDropped(outcome, [...given.dropped, ...task.dropped]);
 
-    lists[outcome.list].push({ what, detail: `${detail}${numbered}${dropped}` });
+    const untold =
+      lostStory === null
+        ? ''
+        : `. Its transcript lacks some or all of what it heard in v1, which stays in the history, because nixie refused a message of it: ${lostStory}`;
+
+    lists[outcome.list].push({ what, detail: `${detail}${numbered}${dropped}${untold}` });
 
     if (isArmed) {
       counts[outcome.list] += 1;
@@ -335,6 +387,18 @@ async function runConversion(
       },
     },
   };
+}
+
+// A started task with its name and its brief, which v1 sealed in its records. One that v1 forgot stays
+// empty, and the report says so.
+function fillStartedTask(task: PlannedTask, stories: ReadonlyMap<string, TaskStory>): PlannedTask {
+  return task.definitionID === task.v1TaskID
+    ? {
+        ...task,
+        name: stories.get(task.v1TaskID)?.name ?? '',
+        brief: stories.get(task.v1TaskID)?.brief ?? '',
+      }
+    : task;
 }
 
 // The v1 tasks that exactly one schedule ran as last, so one task can keep each one's ID.
@@ -372,13 +436,6 @@ async function writeCarriedAct(
   }
 }
 
-// Why a task that has to arrive paused can't come over, and what to do in v1 first.
-function formatLoose(task: PlannedTask, detail: string): string {
-  return task.lostHolds.length > 0
-    ? `could do more in v2 than v1 let it, and the import couldn't pause it: ${detail}. Take ${task.lostHolds.join(' and ')} out of its definition in v1, or withdraw it`
-    : `was turned off in v1, and the import couldn't pause it: ${detail}. Remove its definition in v1`;
-}
-
 function pickConversionOutcome(result: ConversionResult): ConversionOutcome {
   if (result.kind === 'done') {
     const value = result.value;
@@ -396,6 +453,13 @@ function pickConversionOutcome(result: ConversionResult): ConversionOutcome {
   }
 
   return { list: 'unrepresentable', detail: `${result.kind}: ${result.detail}`, taskID: null };
+}
+
+// Why a task that has to arrive paused can't come over, and what to do in v1 first.
+function formatLoose(lostHolds: readonly string[], detail: string): string {
+  return lostHolds.length > 0
+    ? `has accounts in v1 that v2 can't hold it to, and the import couldn't pause it: ${detail}. Take the accounts out of its definition in v1, or withdraw it`
+    : `was turned off in v1, and the import couldn't pause it: ${detail}. Remove its definition in v1`;
 }
 
 const ISO_MINUTES = 16;

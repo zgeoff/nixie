@@ -188,11 +188,12 @@ test.each([
     },
   ],
   [
-    'a send that a rule stopped',
+    'a send that a rule or a stop held back',
     { ...buildLateResult('sent'), outcome: { kind: 'abandoned', by: 'ruling' } },
     {
       status: 'failed',
-      failure: 'a rule refused it',
+      failure:
+        'nixie held this call back before it went. A rule refused it, or Robin stopped the conversation',
       showsResult: false,
     },
   ],

@@ -131,9 +131,12 @@ function setupTest() {
     }
   };
 
+  const handedAccountIDs: (readonly string[])[] = [];
+
   return {
     google,
     clock: kernel.clock,
+    handedAccountIDs,
 
     // Imports a stopped synthetic v1 through the general importer.
     importV1: async (
@@ -151,7 +154,13 @@ function setupTest() {
         extraSQL: [...contents.extraSQL, ...extraSQL],
       });
 
-      return runImport({ ...source, targetPath, targetKeyFile }, [v1Google()], kernel.target);
+      const importer = v1Google({
+        onAccounts: (accountIDs) => {
+          handedAccountIDs.push([...accountIDs]);
+        },
+      });
+
+      return runImport({ ...source, targetPath, targetKeyFile }, [importer], kernel.target);
     },
 
     // Starts the imported store as nixie start does, and acts as you, from your browser.
@@ -376,6 +385,23 @@ test('it leaves an account off that you turned off in v1, also once you sign in 
   });
 
   await expect(nixie.listAccounts()).resolves.toMatchObject([{ accountID: 'c-1', isOn: false }]);
+});
+
+test('it hands on only the accounts that came over and are on', async () => {
+  const ctx = setupTest();
+
+  await ctx.importV1({
+    connections: [
+      { connectionID: 'c-1', shortID: 'plum7orchd' },
+      { connectionID: 'c-2', shortID: 'signagain1', status: 'needs_consent' },
+      { connectionID: 'c-3', shortID: 'turnedoff1', offAtMs: 3000 },
+      { connectionID: 'c-4', shortID: 'unfinished', isUnfinished: true },
+      { connectionID: 'c-5', shortID: 'unreadable', isKeyLost: true },
+      { connectionID: 'c-6', shortID: 'tidetables', connectorID: 'mcp' },
+    ],
+  });
+
+  expect(ctx.handedAccountIDs).toStrictEqual([['c-1', 'c-2']]);
 });
 
 test('it reports each account that stays behind, and what you do by hand, with no address or sign-in', async () => {

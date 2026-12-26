@@ -14,6 +14,7 @@ import { buildChatPost } from './operations/build-chat-post.ts';
 import { buildChatRead } from './operations/build-chat-read.ts';
 import { buildChatRetry } from './operations/build-chat-retry.ts';
 import { buildChatStartFresh } from './operations/build-chat-start-fresh.ts';
+import { buildChatStop } from './operations/build-chat-stop.ts';
 import { CHAT_MIGRATIONS } from './quiet/chat-migrations.ts';
 import { parseDuePayload } from './quiet/parse-due-payload.ts';
 import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
@@ -21,6 +22,8 @@ import { quietMatch } from './quiet/quiet-match.ts';
 import type { QuietMatch } from './quiet/quiet-match.ts';
 import { QUIET_PROJECTION } from './quiet/quiet-projection.ts';
 import { readQuietRow } from './quiet/read-quiet-row.ts';
+import { makePolicyGuard } from './stop/make-policy-guard.ts';
+import { STOPPED_PROJECTION } from './stop/stopped-projection.ts';
 import type { ChatScope, ChatTables, CreateConversationOptions } from './types.ts';
 
 const OFFERS = {
@@ -53,10 +56,6 @@ export function createConversation(options: CreateConversationOptions) {
 
   const chat = agent.modelThreads.use<ChatScope>({
     slots: 1,
-
-    // The user goes on talking through a pause. Every other message, and what the assistant sends,
-    // waits for its end.
-    runsWhileHeld: 'user',
     renderSystem: (tx) => options.renderSystem(tx.wired),
     ...(readPersona === undefined ? {} : { readPersona: (tx) => readPersona(tx.wired) }),
     ...(renderCompaction === undefined
@@ -71,7 +70,10 @@ export function createConversation(options: CreateConversationOptions) {
 
   const kit = defineFeature<ChatTables>()({
     name: 'conversation',
-    subjects: { window: { shortIDPrefix: 'win', forget: 'plain' } },
+    subjects: {
+      window: { shortIDPrefix: 'win', forget: 'plain' },
+      stop: { shortIDPrefix: 'cvs', forget: 'never' },
+    },
     migrations: CHAT_MIGRATIONS,
     uses: {
       chat,
@@ -273,23 +275,31 @@ export function createConversation(options: CreateConversationOptions) {
     readMessages,
     deliver: kit.uses.messages.deliver,
     startFresh: (wired: WiredTx) => chat.startFresh(wired, CONVERSATION_THREAD_ID),
+    interrupt: async (wired: WiredTx) => {
+      await chat.interrupt(wired, CONVERSATION_THREAD_ID);
+    },
     forgetMessage: (wired: WiredTx, messageID: string) =>
       chat.forgetMessage(wired, CONVERSATION_THREAD_ID, messageID),
   };
 
   const feature = kit.feature({
+    about: 'forget for good a message of this conversation, or a tool call of yours.',
     operations: {
       'conversation.post': buildChatPost(kit, parts, options),
       'conversation.read': buildChatRead(kit, parts, options),
       'conversation.forget': buildChatForget(kit, parts, options),
       'conversation.retry': buildChatRetry(kit, parts, options),
       'conversation.start-fresh': buildChatStartFresh(kit, parts),
+      'conversation.stop': buildChatStop(kit, parts),
     },
-    projections: [kit.projection(QUIET_PROJECTION)],
+    projections: [kit.projection(QUIET_PROJECTION), kit.projection(STOPPED_PROJECTION)],
   });
 
   return {
     feature,
+
+    // Goes around the distribution's policy, and refuses each send that the user stopped.
+    guardPolicy: makePolicyGuard(kit),
 
     // Opens the conversation's thread when nothing has yet. An installation does it first, so a
     // feature can send to the conversation before the user writes.

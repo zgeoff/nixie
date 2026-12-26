@@ -63,7 +63,7 @@ export const V1_IMPORTERS: readonly V1Importer[] = [
   },
   { features: ['mail'], build: () => v1Mail() },
   { features: ['texts'], build: () => v1Texts() },
-  { features: ['google'], build: () => v1Google() },
+  { features: ['google'], build: (context) => v1Google({ onAccounts: context.onAccounts }) },
   {
     features: ['models'],
     build: (context) => v1Models({ v1ConfigFile: context.settings.v1ConfigFile }),
@@ -100,6 +100,7 @@ export const V1_IMPORTERS: readonly V1Importer[] = [
           context.taskTools,
         ),
         carryTask: context.carryTask,
+        readAccountIDs: context.readAccountIDs,
         readNowMs: context.clock.now,
         v1ConfigFile: context.settings.v1ConfigFile,
       }),

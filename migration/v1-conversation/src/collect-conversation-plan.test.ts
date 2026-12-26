@@ -47,7 +47,7 @@ test('it plans each v1 message on the conversation thread in order, with its tex
         atMs: 100,
         actorID: 'owner-1',
         from: 'user',
-        content: { kind: 'present', text: 'Is the shed locked?' },
+        content: { kind: 'present', text: 'Is the shed locked?', pasted: [], files: [] },
         copiedFrom: ['e-1'],
       },
       {
@@ -55,7 +55,7 @@ test('it plans each v1 message on the conversation thread in order, with its tex
         atMs: 200,
         actorID: 'assistant-1',
         from: 'assistant',
-        content: { kind: 'present', text: 'Yes, since noon.' },
+        content: { kind: 'present', text: 'Yes, since noon.', pasted: [], files: [] },
         copiedFrom: ['e-2'],
       },
       {
@@ -129,7 +129,7 @@ test('it links a delivered report to the request and the run end that hold the s
       atMs: 120,
       actorID: 'system/history',
       from: 'task',
-      content: { kind: 'present', text: 'High tide is at 06:10.' },
+      content: { kind: 'present', text: 'High tide is at 06:10.', pasted: [], files: [] },
       copiedFrom: ['e-report', 'e-request', 'e-ended'],
     },
   ]);
@@ -339,7 +339,7 @@ test('it names no damage for a reply with no text that a void took back, since i
   }).toStrictEqual({ damaged: [], messageIDs: ['e-question'], sessionEventIDs: ['e-reply'] });
 });
 
-test('it lists each message whose attachments stay in history as unseen, blank or with words, and counts every attachment', () => {
+test('it plans a file for each attachment v1 recorded a type for, and lists and counts the others as unseen', () => {
   const plan = collectConversationPlan([
     {
       eventID: 'e-photo',
@@ -348,15 +348,18 @@ test('it lists each message whose attachments stay in history as unseen, blank o
       actorID: 'owner-1',
       v1Kind: 'owner_message',
       thread: 'conversation',
-      attachments: 1,
-      content: { kind: 'present', payload: { fields: { text: '' }, payload: {} } },
+      attachments: 2,
+      content: {
+        kind: 'present',
+        payload: { fields: { text: '' }, payload: { images: [{ mediaType: 'image/webp' }] } },
+      },
     },
     {
-      eventID: 'e-caption',
+      eventID: 'e-reply',
       v1Sequence: 13,
       atMs: 200,
-      actorID: 'owner-1',
-      v1Kind: 'owner_message',
+      actorID: 'assistant-1',
+      v1Kind: 'model.reply',
       thread: 'conversation',
       attachments: 2,
       content: { kind: 'present', payload: { fields: { text: 'The new shelf.' }, payload: {} } },
@@ -369,19 +372,24 @@ test('it lists each message whose attachments stay in history as unseen, blank o
     unseenAttachments: plan.unseenAttachments,
   }).toStrictEqual({
     messages: [
-      { kind: 'present', text: '' },
-      { kind: 'present', text: 'The new shelf.' },
+      {
+        kind: 'present',
+        text: '',
+        pasted: [],
+        files: [{ position: 0, name: 'image.webp', mediaType: 'image/webp', durationMs: null }],
+      },
+      { kind: 'present', text: 'The new shelf.', pasted: [], files: [] },
     ],
     unseen: [
       {
         what: 'v1 message 12',
         detail:
-          'it has no words, so the conversation shows it blank, and its 1 attachment, such as an image or a recording, stay only in imported history, where no read shows them',
+          'v1 recorded no known type for 1 attachment and never showed it, so it stays only in imported history, where no read shows it',
       },
       {
         what: 'v1 message 13',
         detail:
-          'the conversation shows only its words, and its 2 attachments, such as an image or a recording, stay only in imported history, where no read shows them',
+          'v1 recorded no known type for 2 attachments and never showed them, so they stay only in imported history, where no read shows them',
       },
     ],
     unseenAttachments: 3,

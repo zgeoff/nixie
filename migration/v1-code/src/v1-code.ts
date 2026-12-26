@@ -10,6 +10,7 @@ import type {
   ImportReport,
   Mismatch,
   StagedStore,
+  Unseen,
   V1Source,
 } from '@heynixie/v1-import/extension';
 import invariant from 'tiny-invariant';
@@ -114,6 +115,7 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
     },
     accounted: planned.accounted,
     excluded: planned.excluded,
+    unseen: collectUnseen(planned.counts.runsWithoutInputs),
   };
 }
 
@@ -144,6 +146,19 @@ async function writePlan(target: StagedStore, plan: CodePlan['plan']) {
   }
 
   return target.write((tx, log) => importEvents(tx, log, events.records));
+}
+
+// What a forget of a file doesn't reach, because nothing links the code run to what it read.
+function collectUnseen(runs: number): readonly Unseen[] {
+  return runs === 0
+    ? []
+    : [
+        {
+          what: `${String(runs)} ${runs === 1 ? 'code run' : 'code runs'} from v1 with no record of what ${runs === 1 ? 'it' : 'they'} read`,
+          detail:
+            'When you forget a file that one of them read, what the code run printed stays until you forget that code run too.',
+        },
+      ];
 }
 
 // Holds the store to what the import plans for each v1 file: a copy left out is absent, and a copy

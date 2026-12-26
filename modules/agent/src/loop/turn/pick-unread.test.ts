@@ -22,7 +22,6 @@ function setupTest() {
     facts: {
       nowMs: 100,
       hasPendingWake: false,
-      isForUser: false,
       leftBeforeSeq: 0,
     },
   };

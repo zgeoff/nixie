@@ -40,6 +40,10 @@ export interface V1ImporterContext {
   // Whether a feature or an operation of the distribution, or nixie itself, has the name.
   readonly isUsedName: (name: string) => boolean;
 
+  // Tasks can use only accounts that came over and are on.
+  readonly onAccounts: (accountIDs: ReadonlySet<string>) => void;
+  readonly readAccountIDs: () => ReadonlySet<string>;
+
   // Called with what the task or the reminder that the conversion sets next carries over, and with
   // null after it.
   readonly carryTask: (task: CarriedTask) => void;

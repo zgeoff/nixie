@@ -67,6 +67,7 @@ import {
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
+import type { NixieTasksOptions } from '../tasks/build-nixie-tasks.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
@@ -114,6 +115,9 @@ export interface NixieAssistantNeeds {
 
   // The status lines of the Google accounts.
   readonly googleStatus: ContextSource;
+
+  // The accounts of yours that a task is held to.
+  readonly taskAccounts: NonNullable<NixieTasksOptions['accounts']>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
@@ -248,6 +252,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
     readDeviceName: (wired, cause) => readCauseDevice(needs.readDeviceName, wired, cause),
+    readToolUses: (wired, query) => running.readToolUses(wired, query),
     ...(wakeAfterMs === null
       ? {}
       : {
@@ -381,6 +386,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     listTriggers,
     settingTools: TASK_SETTING_TOOLS,
     pickSkills: skilling.pickNamed,
+    accounts: needs.taskAccounts,
     toToolName: (operation) => pickToolName(operation, collectOperations(reach.listFeatures())),
     readPassed: telling.readPassed,
     renderSystem: (_wired, task) =>
@@ -496,6 +502,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
       await host.writePorts((wired) => chatting.open(wired));
     },
+
+    // What keeps a send that the user stopped from going.
+    guardPolicy: chatting.guardPolicy,
 
     // The tools a task may hold, each with the operation it runs, which an import checks each
     // carried task against.

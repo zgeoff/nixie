@@ -171,8 +171,13 @@ test('it brings in each text with its IDs, its words and the time it came, and l
   const started = await ctx.startImported();
   const listed = await started.you.act('texts.list', {});
 
-  expect({ counts: outcome.manifest.counts, listed }).toMatchObject({
+  expect({
+    counts: outcome.manifest.counts,
+    byHand: outcome.manifest.followUps.filter((step) => step.kind === 'by-hand'),
+    listed,
+  }).toMatchObject({
     counts: { 'texts.arrived': 2 },
+    byHand: [{ importer: 'texts', detail: expect.stringContaining('Connect your number') }],
     listed: {
       kind: 'done',
       value: {
@@ -190,6 +195,33 @@ test('it brings in each text with its IDs, its words and the time it came, and l
       },
     },
   });
+});
+
+test.each([
+  [
+    'you forgot every text it got',
+    {
+      texts: [
+        { textID: 't-gone', shortID: 'aa1', providerID: 'SM1', receivedAtMs: 3000, sequence: 3 },
+      ],
+      sealed: [],
+    },
+  ],
+  ['it only sent texts', { texts: [], claims: ['act-1'], sealed: [] }],
+])('it says to connect your number when %s', async (_case, contents) => {
+  const ctx = setupTest();
+
+  const outcome = await ctx.importV1(contents);
+
+  invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
+
+  expect(outcome.manifest.followUps.filter((step) => step.kind === 'by-hand')).toStrictEqual([
+    {
+      kind: 'by-hand',
+      importer: 'texts',
+      detail: expect.stringContaining('Connect your number'),
+    },
+  ]);
 });
 
 test("it erases v1's records of a text, of its arrival and of the wake that showed it, once you forget the text", async () => {

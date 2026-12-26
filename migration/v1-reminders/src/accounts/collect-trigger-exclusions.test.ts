@@ -63,6 +63,7 @@ function setupTest() {
             ownerZone: 'UTC',
             toolRenames: {},
             carryTask: () => {},
+            readAccountIDs: () => new Set(),
             readNowMs: () => 0,
             v1ConfigFile: null,
           }),

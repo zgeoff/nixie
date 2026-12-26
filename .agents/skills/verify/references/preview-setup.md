@@ -41,8 +41,8 @@ The commands of the maps work on a preview as they do on `local`, with these dif
   model fails, and nixie says the model provider refused the request for the account. To go on, run
   `action reset-data --model scripted`, or push a commit and open the link.
 - On the real model, wait for a turn to end with
-  `browser snapshot --wait-ms 60000 --until-no-text 'button "Stop"'`. When no reply stands under
-  your message yet, run the command again. Judge the reply by reading it.
+  `browser snapshot --wait-ms 60000 --until-no-text 'button "Interrupt"'`. When no reply stands
+  under your message yet, run the command again. Judge the reply by reading it.
 - Use `local` to check an edit you have not pushed, the enrol form, how nixie recovers from a kill,
   and a program that the model runs.
 - Expect `bun verify publish` to post your verdicts and the list of commands, and to count files in

@@ -244,7 +244,12 @@ export function createGoogle(options: GoogleOptions) {
 
       return accounts
         .filter((account) => account.isOn)
-        .map((account) => ({ type: ACCOUNT_SUBJECT_TYPE, id: account.accountID }));
+        .map((account) => ({
+          type: ACCOUNT_SUBJECT_TYPE,
+          id: account.accountID,
+          name: account.address,
+          connectedAtMs: account.connectedAtMs,
+        }));
     }),
     statusContext: makeStatusContext(options),
     check,

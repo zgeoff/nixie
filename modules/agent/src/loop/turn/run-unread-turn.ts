@@ -41,7 +41,6 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
     const plan = pickUnread(messages, {
       nowMs: run.ctx.atMs,
       hasPendingWake: collectPendingWakes(run.allRecords).length > 0,
-      isForUser: step.isForUser,
       leftBeforeSeq: pickTurnRoom(run.allRecords).leftBeforeSeq,
       fittingIDs: files.fittingIDs,
     });

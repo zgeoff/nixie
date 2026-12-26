@@ -7,10 +7,11 @@ import type { V1TaskSource } from './types';
 // tables the reminders importer claims.
 export function readV1TaskSource(source: V1Source): V1TaskSource {
   return {
+    connections: readConnections(source),
     tasks: source
       .all(
         `SELECT task_id, is_conversation, state, definition_id, definition_hash, created_sequence,
-          read_cursor FROM tasks ORDER BY created_sequence`,
+          read_cursor, started_by FROM tasks ORDER BY created_sequence`,
       )
       .map((row) => ({
         task_id: readText(row, 'task_id'),
@@ -20,7 +21,28 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
         definition_hash: readOptionalText(row, 'definition_hash'),
         created_sequence: readInteger(row, 'created_sequence'),
         read_cursor: readInteger(row, 'read_cursor'),
+        started_by: readOptionalText(row, 'started_by'),
       })),
+    startedTasks: source
+      .all(
+        `SELECT tasks.task_id, created.payload, (SELECT marked.payload FROM records AS marked
+            WHERE marked.thread = tasks.task_id AND marked.kind = 'task.mark_set'
+            ORDER BY marked.sequence DESC LIMIT 1) AS mark
+          FROM tasks JOIN records AS created ON created.sequence = tasks.created_sequence
+          WHERE tasks.started_by IS NOT NULL AND created.kind = 'task.created'
+          ORDER BY tasks.created_sequence`,
+      )
+      .map((row) => {
+        const created = parseJson(readText(row, 'payload'));
+        const mark = parseJson(readOptionalText(row, 'mark') ?? 'null') ?? created;
+        const options: unknown = isRecord(created) ? created['options'] : null;
+
+        return {
+          task_id: readText(row, 'task_id'),
+          options: JSON.stringify(options ?? {}),
+          is_disposable: isRecord(mark) && mark['disposable'] === true,
+        };
+      }),
     runs: source.all('SELECT task_id, ended_sequence FROM task_runs').map((row) => ({
       task_id: readText(row, 'task_id'),
       ended_sequence: readOptionalInteger(row, 'ended_sequence'),
@@ -85,6 +107,22 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
   };
 }
 
+// A v1 from before it connected to accounts has no table of them.
+function readConnections(source: V1Source): V1TaskSource['connections'] {
+  return readHasTable(source, 'connections')
+    ? source.all('SELECT short_id, connection_id FROM connections').map((row) => ({
+        short_id: readText(row, 'short_id'),
+        connection_id: readText(row, 'connection_id'),
+      }))
+    : [];
+}
+
+function readHasTable(source: V1Source, name: 'connections' | 'coding_sessions'): boolean {
+  const tables = source.all("SELECT name FROM sqlite_master WHERE type = 'table'");
+
+  return tables.some((row) => isRecord(row) && row['name'] === name);
+}
+
 function readText(row: unknown, column: string): string {
   const value = readValue(row, column);
 
@@ -126,16 +164,12 @@ function readOptionalInteger(row: unknown, column: string): number | null {
 
 // A v1 from before coding sessions has no table of them.
 function readCodingTasks(source: V1Source): V1TaskSource['codingTasks'] {
-  const [table] = source.all(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'coding_sessions'",
-  );
-
-  return table === undefined
-    ? []
-    : source.all('SELECT task_id, unbound_at FROM coding_sessions').map((row) => ({
+  return readHasTable(source, 'coding_sessions')
+    ? source.all('SELECT task_id, unbound_at FROM coding_sessions').map((row) => ({
         task_id: readText(row, 'task_id'),
         is_open: readOptionalInteger(row, 'unbound_at') === null,
-      }));
+      }))
+    : [];
 }
 
 // What v1 recorded as it last read its definitions folder. A record from before it listed the tasks says

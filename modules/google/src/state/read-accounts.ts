@@ -47,6 +47,7 @@ function toAccount(row: AccountRow, address: string): Account {
     signedInBy: row.action_id === null ? null : toTagged<ActionID>(row.action_id),
     signedInSeq: row.signed_in_seq,
     sinceSeq: row.since_seq,
+    connectedAtMs: row.connected_at_ms,
     isOn: row.is_off === 0,
     state: row.state,
     why: row.why,

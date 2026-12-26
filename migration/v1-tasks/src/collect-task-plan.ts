@@ -1,6 +1,7 @@
 import type { Refusal } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
-import { collectLostHolds } from './definition/collect-lost-holds';
+import { collectKeptTasks } from './collect-kept-tasks';
+import { collectAccountPins } from './definition/collect-account-pins';
 import { collectRestingVersions } from './definition/collect-resting-versions';
 import { collectTurnedOffVersions } from './definition/collect-turned-off-versions';
 import { parseForm } from './definition/parse-form';
@@ -14,6 +15,7 @@ import type {
   TaskPlan,
   ToolOptions,
   V1DefinitionChangeRow,
+  V1StartedTaskRow,
   V1TaskRow,
   V1TaskSource,
   V1VersionRow,
@@ -32,7 +34,11 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
 
   const excluded = new Map<string, Excluded>();
 
-  const active = collectActiveTaskIDs(source);
+  const kept = collectKeptTasks(source);
+
+  const keptIDs = new Set(kept.map((task) => task.task_id));
+
+  const active = collectActiveTaskIDs(source).filter((id) => !keptIDs.has(id));
 
   if (active.length > 0) {
     const named = active.slice(0, 3).join(', ');
@@ -45,16 +51,17 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
   }
 
   const armed = source.triggers.filter((trigger) => trigger.definition_hash !== null);
+  const resting = collectRestingVersions(source);
+  const turnedOff = collectTurnedOffVersions(source);
+  const ongoingCount = armed.length + resting.length + turnedOff.length + kept.length;
 
-  if (armed.length > 0 && options.taskTools === null) {
+  if (ongoingCount > 0 && options.taskTools === null) {
     refusals.push({
       code: 'tasks-not-installed',
-      detail: `v1 holds ${String(armed.length)} armed task schedules, and this nixie build has no tasks feature to run them. Import with a build that has tasks, or withdraw the schedules in v1, stop v1, and import again.`,
+      detail: `v1 holds ${String(ongoingCount)} tasks that go on in v2, and this nixie build has no tasks feature to hold them. Import with a build that has tasks.`,
     });
   }
 
-  const resting = options.taskTools === null ? [] : collectRestingVersions(source);
-  const turnedOff = options.taskTools === null ? [] : collectTurnedOffVersions(source);
   const tasks: PlannedTask[] = [];
 
   const carriedTaskIDs = new Set<string>();
@@ -65,14 +72,19 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
       hash: trigger.definition_hash ?? '',
       planned: pickTask(source, trigger, options),
     })),
-    ...resting.map((version) => ({
-      hash: version.definition_hash,
-      planned: pickRestingTask(source, version, options),
-    })),
-    ...turnedOff.map((version) => ({
-      hash: version.definition_hash,
-      planned: pickTurnedOffTask(source, version, options),
-    })),
+    ...(options.taskTools === null
+      ? []
+      : [
+          ...resting.map((version) => ({
+            hash: version.definition_hash,
+            planned: pickRestingTask(source, version, options),
+          })),
+          ...turnedOff.map((version) => ({
+            hash: version.definition_hash,
+            planned: pickTurnedOffTask(source, version, options),
+          })),
+          ...kept.map((task) => ({ hash: '', planned: pickKeptTask(source, task, options) })),
+        ]),
   ];
 
   for (const pick of picks) {
@@ -193,6 +205,7 @@ function collectActiveTaskIDs(source: V1TaskSource): string[] {
     .filter(
       (task) =>
         task.is_conversation === 0 &&
+        !isOwnWork(task) &&
         (busy.has(task.task_id) ||
           ACTIVE_STATES.has(task.state) ||
           (!(task.state === 'waiting' && following.has(task.task_id)) &&
@@ -200,6 +213,12 @@ function collectActiveTaskIDs(source: V1TaskSource): string[] {
               (task.definition_id === null && !ENDED_STATES.has(task.state))))),
     )
     .map((task) => task.task_id);
+}
+
+// v1 looks after itself with tasks that no one started, such as queue-check. It opens one at every start and
+// never ends it, so an open one holds nothing back.
+function isOwnWork(task: V1TaskRow): boolean {
+  return task.is_conversation === 0 && task.definition_id === null && task.started_by === null;
 }
 
 type TaskPick =
@@ -327,7 +346,12 @@ function buildPick(source: V1TaskSource, found: Found, options: PlanOptions): Ta
   const operations = [...new Set([...tools.operations, ...memoryTools.operations])];
   const task = findNewestTask(source.tasks, id);
   const change = source.changes.find((row) => row.definition_id === id && row.state === 'in_force');
-  const unread = found.isOff && task !== undefined ? countUnread(source, [task.task_id]) : 0;
+
+  // One that a message starts opens with what it heard, read or not.
+  const unread =
+    found.isOff && found.trigger !== null && task !== undefined
+      ? countUnread(source, [task.task_id])
+      : 0;
 
   return {
     kind: 'planned',
@@ -356,7 +380,7 @@ function buildPick(source: V1TaskSource, found: Found, options: PlanOptions): Ta
               `${String(unread)} ${unread === 1 ? 'message' : 'messages'} it had not read, which only imported history keeps`,
             ]),
       ],
-      lostHolds: collectLostHolds(form.stored),
+      accountPins: collectAccountPins(form, source.connections),
       trigger: found.trigger,
       afterMs: found.afterMs,
       definedBy: pickDefinedBy(change?.caller),
@@ -446,11 +470,47 @@ function pickTurnedOffTask(
   );
 }
 
+// A started task goes on as its own v1 task, with what its creation gave it. It comes over as yours, since
+// you kept it open, so no card stands in for it and what it heard has a task to go to.
+function pickKeptTask(
+  source: V1TaskSource,
+  task: V1StartedTaskRow,
+  options: PlanOptions,
+): TaskPick {
+  const id = task.task_id;
+  const stored = parseJson(task.options);
+  const given = isRecord(stored) ? stored : {};
+
+  const form = parseForm(
+    {
+      definition_hash: '',
+      definition_id: id,
+      form: JSON.stringify({ ...given, connections: given['connectionPins'], name: '', brief: '' }),
+      files: '{}',
+    },
+    'message',
+  );
+
+  if (form === null) {
+    return refuse(
+      'task-definition-missing',
+      `v1 can't read what the open task ${id} was started with. Stop the task in v1, stop v1, and import again.`,
+    );
+  }
+
+  const found = { id, form, trigger: null, afterMs: 0, isOff: false };
+  const pick = buildPick(source, found, options);
+
+  return pick.kind === 'refused'
+    ? pick
+    : { kind: 'planned', task: { ...pick.task, v1TaskID: id, definedBy: 'owner' } };
+}
+
 // A message a scheduled task never read would be lost, since v2 starts the task's inbox empty.
 function collectUnreadRefusals(source: V1TaskSource, tasks: readonly PlannedTask[]): Refusal[] {
   const unread = countUnread(
     source,
-    tasks.filter((task) => !task.isOff).map((task) => task.v1TaskID),
+    tasks.filter((task) => !task.isOff && task.trigger !== null).map((task) => task.v1TaskID),
   );
 
   if (unread === 0) {
@@ -475,11 +535,15 @@ function pickTaskReason(
   }
 
   if (carriedTaskIDs.has(task.task_id)) {
-    return "a scheduled task's row; the task made from it takes its ID, and its runs stay in imported history";
+    return 'the row of a task that goes on in v2; the task made from it takes its ID, and its runs stay in imported history';
   }
 
   if (codingTaskIDs.has(task.task_id)) {
     return "a coding session's task, which comes in with the coding sessions or stays out with them; its records stay in imported history";
+  }
+
+  if (isOwnWork(task)) {
+    return "a task of v1's own, such as its check of the queue; v2 does its own work without one";
   }
 
   return task.definition_id === null

@@ -1,18 +1,20 @@
 import { isRecord } from '@zgeoff/std';
 import type { ConversionOutcome, PlannedTask } from './types';
 
-// What the report says of a task that arrives paused, because v1 had it turned off or because the import
-// can't hold it to all that v1 held it to.
+interface HeldFacts extends Pick<PlannedTask, 'trigger' | 'isOngoing' | 'isOff'> {
+  readonly lostHolds: readonly string[];
+}
+
+// What the report says of a task that arrives paused, because v1 had it turned off or because v2 can't
+// hold it to all that v1 held it to.
 export function formatHeldDetail(
   outcome: ConversionOutcome,
-  task: Pick<PlannedTask, 'lostHolds' | 'trigger' | 'isOngoing' | 'isOff'>,
+  task: HeldFacts,
   nowMs: number,
 ): string {
   const reason = [
     ...(task.isOff ? ['it was turned off in v1'] : []),
-    ...(task.lostHolds.length > 0
-      ? [`v2 can't hold it yet to ${task.lostHolds.join(' or ')}`]
-      : []),
+    ...(task.lostHolds.length > 0 ? [`v2 can't hold it to ${task.lostHolds.join(' or to ')}`] : []),
   ].join(', and ');
 
   if (outcome.taskID === null) {

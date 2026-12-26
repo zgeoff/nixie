@@ -3,14 +3,14 @@ import type { WiredRead } from '@heynixie/kernel';
 import type { RecordQuery, RecordedMessage } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import { ASSISTANT_SENDER } from '../../constants.ts';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
 import { messageSchema } from '../schema/message-schema.ts';
-import type { ConversationMessage, MessageAuthor } from '../schema/message-schema.ts';
+import type { ConversationMessage } from '../schema/message-schema.ts';
 import { findReadIssue, readInput } from '../schema/read-input.ts';
 import type { ReadInput } from '../schema/read-input.ts';
 import type { ChatKit, CreateConversationOptions } from '../types.ts';
 import { parsePostedFiles } from './parse-posted-files.ts';
+import { pickMessageAuthor } from './pick-message-author.ts';
 import { pickMessageText } from './pick-message-text.ts';
 import { readMessageWords } from './read-message-words.ts';
 import type { ChatThread } from './types.ts';
@@ -55,7 +55,7 @@ async function readShown(
   message: RecordedMessage,
   options: Pick<CreateConversationOptions, 'wordForUser'>,
 ): Promise<ConversationMessage> {
-  const author = pickAuthor(message);
+  const author = pickMessageAuthor(message);
   const head = { messageID: message.id, atMs: message.atMs };
 
   if (CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
@@ -94,24 +94,4 @@ async function readShown(
       ...files,
     }))
     .exhaustive();
-}
-
-function pickAuthor(message: RecordedMessage): MessageAuthor {
-  const from = message.from;
-
-  if (from.kind === 'user' || from.kind === 'actor') {
-    return { kind: 'actor', actorID: from.actorID };
-  }
-
-  if (from.kind === 'thread' && from.threadID === message.threadID) {
-    return { kind: 'sender', sender: ASSISTANT_SENDER };
-  }
-
-  const threadID = from.kind === 'thread' ? from.threadID : message.about;
-
-  return {
-    kind: 'sender',
-    sender: message.sender,
-    ...(threadID === undefined ? {} : { threadID }),
-  };
 }

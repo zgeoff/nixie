@@ -85,6 +85,14 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
       return Promise.resolve(picked);
     },
+    accounts: {
+      types: ['google.account'],
+      list: () =>
+        Promise.resolve([
+          { type: 'google.account', id: 'conn-work', name: 'wren@work.example', connectedAtMs: 0 },
+          { type: 'google.account', id: 'conn-home', name: 'wren@home.example', connectedAtMs: 0 },
+        ]),
+    },
     listTools: () => [
       { name: 'notes_list', operation: 'notes.list', broughtBy: null, canRun: true },
     ],
@@ -173,6 +181,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
       carried.task = task;
     },
+    readAccountIDs: () => new Set(['conn-work', 'conn-home']),
     readNowMs: () => nowMs,
     v1ConfigFile,
   });
@@ -323,6 +332,7 @@ test('it brings a task over with its model, skills, accounts and report', async 
 
   const ctx = await setupTest(
     buildMockV1TaskSource({
+      connections: [{ short_id: 'k7', connection_id: 'conn-work' }],
       versions: [buildMockV1VersionRow({ form })],
       triggers: [buildMockV1TaskTriggerRow({ after })],
     }),
@@ -339,21 +349,24 @@ test('it brings a task over with its model, skills, accounts and report', async 
       state: task.state,
       model: task.model,
       skills: task.skills,
+      accounts: task.accounts,
       reports: task.reports,
     })),
   }).toStrictEqual({
     applied: [
       {
         what: 'v1 task schedule digest',
-        detail:
-          "created as a task and paused, because v2 can't hold it yet to the connections of each tool (notes.list: k7). Check on its page what it may do, then resume it there. Its v1 definition set what v2 leaves out: the skill knots, which v2 doesn't have; its caps on the calls of notes.list in a run, since v2 sets no cap on the calls of one task",
+        detail: expect.toEndWith(
+          "Its v1 definition set what v2 leaves out: the skill knots, which v2 doesn't have; its caps on the calls of notes.list in a run, since v2 sets no cap on the calls of one task",
+        ),
       },
     ],
     tasks: [
       {
-        state: 'paused',
+        state: 'waiting',
         model: 'heron',
         skills: ['screens:widgets', 'tides'],
+        accounts: ['wren@work.example'],
         reports: 'none',
       },
     ],
@@ -781,6 +794,7 @@ test('it refuses a source whose task rows lack the columns it reads, before any 
     ownerZone: null,
     toolRenames: {},
     carryTask: () => {},
+    readAccountIDs: () => new Set(),
     readNowMs: () => 0,
     v1ConfigFile: null,
   });
@@ -1383,11 +1397,11 @@ test('it leaves out the persona and memory a v1 task ran without, and lists the 
   });
 });
 
-test('it brings a task that v1 held to accounts for a tool over paused, so it starts nothing at its next time', async () => {
+test('it brings a task over paused when one of its accounts is off, so it starts nothing at its next time', async () => {
   const form = JSON.stringify({
     name: 'Digest',
     brief: 'Sum up the mail.',
-    connections: { 'notes.list': ['k7'] },
+    connections: { 'notes.list': ['k7', 'q4'] },
   });
 
   const trigger = buildMockV1TaskTriggerRow({
@@ -1396,6 +1410,10 @@ test('it brings a task that v1 held to accounts for a tool over paused, so it st
   });
 
   const source = buildMockV1TaskSource({
+    connections: [
+      { short_id: 'k7', connection_id: 'conn-work' },
+      { short_id: 'q4', connection_id: 'conn-off' },
+    ],
     versions: [buildMockV1VersionRow({ form })],
     triggers: [trigger],
   });
@@ -1422,7 +1440,7 @@ test('it brings a task that v1 held to accounts for a tool over paused, so it st
       {
         what: 'v1 task schedule digest',
         detail:
-          "created as a task and paused, because v2 can't hold it yet to the connections of each tool (notes.list: k7). Check on its page what it may do, then resume it there",
+          "created as a task and paused, because v2 can't hold it to the account q4, which didn't come over or is turned off. Check on its page what it may do, then resume it there",
       },
     ],
     state: 'paused',

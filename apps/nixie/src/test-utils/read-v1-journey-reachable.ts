@@ -32,6 +32,7 @@ const remindersSchema = z.strictObject({
 });
 
 const jobSchema = z.strictObject({ name: z.string(), schedule: z.string() });
+const tasksSchema = z.strictObject({ open: z.string(), held: z.string(), account: z.string() });
 
 const reachableSchema = z.strictObject({
   variant: z.literal('with-schedule-declined'),
@@ -41,6 +42,7 @@ const reachableSchema = z.strictObject({
   notes: notesSchema,
   reminders: remindersSchema,
   job: jobSchema,
+  tasks: tasksSchema,
   sentinels: texts.min(1),
 });
 

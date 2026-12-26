@@ -3,6 +3,7 @@ import { createATCCoding } from '@heynixie/coding-atc';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
 import { toKeylessPayload } from '@heynixie/files';
+import { ACCOUNT_SUBJECT_TYPE } from '@heynixie/google';
 import { createHealth, createWorkCheck } from '@heynixie/health';
 import { buildSignInReturnURL } from '@heynixie/http-surface';
 import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
@@ -257,6 +258,7 @@ export function buildNixieFeatures(
       }
     },
     googleStatus: google.statusContext,
+    taskAccounts: { types: [ACCOUNT_SUBJECT_TYPE], list: google.readAccounts },
     pages: {
       subjectType: 'web.page',
       read: (wired, action, pageID) => web.readPageText(wired, action, pageID),

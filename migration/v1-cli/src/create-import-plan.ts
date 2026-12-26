@@ -27,6 +27,7 @@ interface PlanState {
 
   // What the conversion sets next carries over, which the distribution's build reads.
   carriedTask: CarriedTask;
+  accountIDs: ReadonlySet<string>;
 }
 
 // The files folder of the build that is only read, which nothing writes to.
@@ -43,7 +44,7 @@ export async function createImportPlan(
   settings: ImportSettings,
   parts: ImportPlanParts,
 ): Promise<ImportPlan> {
-  const state: PlanState = { built: null, carriedTask: null };
+  const state: PlanState = { built: null, carriedTask: null, accountIDs: new Set() };
 
   const nixieParts: NixieParts = {
     homeZone: settings.ownerZone ?? 'UTC',
@@ -101,6 +102,10 @@ export async function createImportPlan(
     clock: parts.clock,
     taskTools: listed.taskTools,
     isUsedName: (name) => RESERVED_NAMES.has(name) || usedNames.has(name),
+    onAccounts: (accountIDs) => {
+      state.accountIDs = accountIDs;
+    },
+    readAccountIDs: () => state.accountIDs,
     carryTask: (task) => {
       state.carriedTask = task;
     },

@@ -1,6 +1,9 @@
 import { isRecord } from '@zgeoff/std';
 import { toTexts } from './to-texts';
 
+// The number that v1 stores for no limit.
+const V1_NO_LIMIT = 1_000_000_000;
+
 // The settings of a v1 task definition that change what its task does and that the import leaves out,
 // each as a phrase for its report. A setting at v1's own default is left out.
 export function collectDroppedSettings(form: Readonly<Record<string, unknown>>): string[] {
@@ -9,7 +12,9 @@ export function collectDroppedSettings(form: Readonly<Record<string, unknown>>):
   const capped = isRecord(form['maxCalls']) ? Object.keys(form['maxCalls']) : [];
 
   const limits = isRecord(form['limits'])
-    ? Object.entries(form['limits']).map(([meter, limit]) => `${meter}: ${String(limit)}`)
+    ? Object.entries(form['limits'])
+        .filter(([, limit]) => limit !== V1_NO_LIMIT)
+        .map(([meter, limit]) => `${meter}: ${String(limit)}`)
     : [];
 
   return [
