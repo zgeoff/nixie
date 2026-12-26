@@ -4,6 +4,9 @@ import { z } from 'zod';
 const drawnError = z.object({
   // the region that reported it, or null for the widget as a whole
   region: z.string().nullable(),
+
+  // when the page reported it, or when the preview found it
+  atMs: field.time(),
   message: field.outsideText(),
 });
 

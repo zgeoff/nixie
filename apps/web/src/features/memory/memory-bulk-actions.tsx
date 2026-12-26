@@ -10,7 +10,7 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
-  PROVIDER_KEEPS_SENT_TEXT,
+  PROVIDER_KEEPS_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -229,7 +229,7 @@ function describeChange(change: BulkChange, picked: PickedRows): string {
     .with(
       'forget',
       () =>
-        `Forget ${formatCount(picked.rows.length)} for good? You cannot undo it. Your messages and nixie's replies stay. ${BACKUPS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_SENT_TEXT}`,
+        `Forget ${formatCount(picked.rows.length)} for good? You cannot undo it. Your messages and nixie's replies stay. ${BACKUPS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_FORGOTTEN_TEXT}`,
     )
     .exhaustive();
 }

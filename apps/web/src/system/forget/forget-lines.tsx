@@ -8,6 +8,9 @@ export interface ForgetLinesProps {
 
   // the module whose program made what you forget, if any
   readonly ranBy?: string | null;
+
+  // whether a module that can't answer keeps the forget off
+  readonly needsEveryAnswer?: boolean;
 }
 
 const block = css({ flexBasis: 'full' });
@@ -46,12 +49,17 @@ export function ForgetLines(props: ForgetLinesProps): ReactNode {
           the Files page.
         </p>
       ) : null}
-      {unchecked.length === 0 ? null : (
+      {unchecked.length > 0 && props.needsEveryAnswer === true ? (
+        <p className={block} role="alert">
+          The forget could not read what it removes. Reload the page to try again.
+        </p>
+      ) : null}
+      {unchecked.length > 0 && props.needsEveryAnswer !== true ? (
         <p className={block} role="status">
           nixie couldn't check {unchecked.join(' or ')} for what else this touches. You can still
           forget it.
         </p>
-      )}
+      ) : null}
     </>
   );
 }

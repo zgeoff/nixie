@@ -1016,6 +1016,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'coding_message',
       'coding_read',
       'coding_stop',
+      'conversation_forget',
       'files_look',
       'files_send',
       'google_list_accounts',

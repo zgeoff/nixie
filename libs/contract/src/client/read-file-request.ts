@@ -3,6 +3,9 @@ import type { NixieLinkOptions } from '../link/build-rpc-link.ts';
 export interface FileCall {
   // the file, or an empty string for a new one
   readonly fileID: string;
+
+  // one of a feature's own downloads, by its name, whose ID then takes the place of the file's
+  readonly download?: string;
   readonly query: Readonly<Record<string, string>>;
 
   // the path of the call, as an oRPC call has one, and its input, for a headers callback
@@ -22,8 +25,9 @@ export async function readFileRequest(
   const url = new URL(baseURL);
 
   const prefix = url.pathname.replaceAll(/^\/+|\/+$/gu, '');
+  const folder = call.download === undefined ? '' : `${encodeURIComponent(call.download)}/`;
 
-  url.pathname = `${prefix === '' ? '' : `${prefix}/`}${FILES_PATH}${encodeURIComponent(call.fileID)}`;
+  url.pathname = `${prefix === '' ? '' : `${prefix}/`}${FILES_PATH}${folder}${encodeURIComponent(call.fileID)}`;
   url.hash = '';
 
   for (const [name, value] of Object.entries(call.query)) {

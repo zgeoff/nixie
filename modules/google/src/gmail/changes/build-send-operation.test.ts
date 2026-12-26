@@ -227,6 +227,77 @@ test('it answers a mail in its thread, to the place that the mail asks for', asy
   ]);
 });
 
+test('it names the mail that an answer answers on its card, with the day on your clock', async () => {
+  const ctx = await setupTest();
+
+  await ctx.advance(8 * 60 * 60_000);
+
+  const messageID = await ctx.takeIn({
+    from: 'Sam Plum <sam@example.org>',
+    subject: 'The ladder',
+  });
+
+  ctx.asks.add('google.mail-reply');
+
+  await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          sentence: 'Reply to sam@example.org about The ladder',
+          fields: expect.arrayContaining([
+            { label: 'In reply to', value: 'Sam Plum <sam@example.org>, 2 Mar 2027, "The ladder"' },
+          ]),
+        },
+      },
+    },
+  ]);
+});
+
+test('it says on the card that a change of the text drops the HTML', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('google.mail-send');
+
+  await ctx.act('google.mail-send', { ...ctx.mail, html: '<p>Is it free?</p>' });
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          fields: expect.arrayContaining([
+            {
+              label: 'If you change the text',
+              value: 'The HTML version of this mail is dropped, and nixie sends your text alone.',
+            },
+          ]),
+        },
+      },
+    },
+  ]);
+});
+
+test('it says nothing of dropped HTML on the card of a draft, which goes as it is', async () => {
+  const ctx = await setupTest();
+  const draftID = await ctx.writeDraft({ ...ctx.mail, html: '<p>Is it free?</p>' });
+
+  ctx.asks.add('google.mail-send-draft');
+
+  await ctx.act('google.mail-send-draft', { draftID });
+
+  const [card] = await ctx.readCards();
+
+  const shown = JSON.stringify(card?.description);
+
+  expect(shown).toContain('As HTML');
+  expect(shown).not.toContain('is dropped');
+});
+
 test.each([
   ['an address that nixie can not write to', 'Zoë <zoë@example.org>', 'bad-address'],
   ['nobody but the account itself', 'Robin <ROBIN@library.example>', 'nobody-left'],

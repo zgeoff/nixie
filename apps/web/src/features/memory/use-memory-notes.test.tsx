@@ -26,7 +26,7 @@ function setupTest() {
     ),
   }));
 
-  // A turn of the task that ended 30 days ago, which nixie leaves out when the page asks from a later
+  // A turn that ended 30 days ago, which nixie leaves out when the page asks from a later
   // time.
   const endedAtMs = 1_800_000_000_000 - 30 * 86_400_000;
 
@@ -48,7 +48,7 @@ function setupTest() {
     input !== null &&
     'threadID' in input &&
     'sinceMs' in input &&
-    input.threadID === threads.task &&
+    input.threadID !== threads.quiet &&
     Number(input.sinceMs) < endedAtMs
       ? [oldTurn]
       : [],
@@ -80,7 +80,7 @@ test('it shows each change to memory on the thread that made it, and on no other
   expect(shown).toHaveTextContent(/^notice-chat \| notice-beans.* \| none$/u);
 });
 
-test("it shows the memories of a task's turn, however long ago the turn ended", async () => {
+test("it shows the memories of a task's turn, however long ago it ended, and leaves those of the conversation to its turns' own lines", async () => {
   const ctx = setupTest();
 
   const shown = await ctx.rendered.findByText(/notice-chat.*turn-old/u);

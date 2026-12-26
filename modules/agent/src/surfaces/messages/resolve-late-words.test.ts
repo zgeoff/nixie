@@ -193,6 +193,23 @@ test('it says that a send nixie gave up on may have gone through', async () => {
   );
 });
 
+test('it gives one reason for a send that a rule or a stop held back', async () => {
+  const ctx = await setupTest();
+
+  const words = await ctx.readWords(
+    {
+      kind: 'sent',
+      actionID: toTagged('action-1'),
+      outcome: { kind: 'abandoned', by: 'ruling' },
+    },
+    true,
+  );
+
+  expect(words.text).toBe(
+    'Your call to garden_post (`act_p2m4`) failed: nixie held this call back before it went. A rule refused it, or Robin stopped the conversation. Robin approved it at Tue 1 Jun, 08:30, UTC.',
+  );
+});
+
 test('it says what the user changed on the card, for a call that then failed', async () => {
   const ctx = await setupTest();
 

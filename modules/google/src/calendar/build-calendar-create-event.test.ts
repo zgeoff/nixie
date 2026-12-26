@@ -138,12 +138,35 @@ test('it shows whom it invites on the card', async () => {
     {
       description: {
         value: {
-          sentence: 'Invite sam@example.org to Orchard picnic',
-          approveLabel: 'Invite',
+          sentence: 'Invite sam@example.org to "Orchard picnic" on Thu 4 Mar 2027, 12:00 Auckland',
+          approveLabel: 'Send invitations',
           fields: expect.arrayContaining([
-            { label: 'Starts', value: 'Thu 4 Mar 2027, 12:00 (+13:00)' },
+            { label: 'Starts', value: 'Thu 4 Mar 2027, 12:00 Auckland' },
+            { label: 'Calendar', value: 'robin@library.example' },
             { label: 'Account', value: 'robin@library.example' },
           ]),
+        },
+      },
+    },
+  ]);
+});
+
+test('it names the calendar on the card of an event with no guest', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('google.calendar-create-event');
+
+  await ctx.act('google.calendar-create-event', ctx.picnic);
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          sentence:
+            'Add "Orchard picnic" on Thu 4 Mar 2027, 12:00 Auckland to robin@library.example',
+          approveLabel: 'Add event',
         },
       },
     },

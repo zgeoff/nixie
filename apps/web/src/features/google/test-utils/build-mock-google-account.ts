@@ -4,6 +4,7 @@ import type { GoogleAccount } from '../types.ts';
 export function buildMockGoogleAccount(overrides: Partial<GoogleAccount> = {}): GoogleAccount {
   return {
     accountID: 'account-1',
+    shortID: 'gac_4k2p',
     address: 'sam@garden.example',
     isOn: true,
     state: 'working',

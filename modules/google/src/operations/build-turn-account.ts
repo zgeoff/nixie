@@ -2,7 +2,8 @@ import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { buildAccountNews } from '../accounts/build-account-news.ts';
-import type { NewsDesk } from '../accounts/types.ts';
+import type { BreakParts } from '../accounts/types.ts';
+import { writeMissedNews } from '../accounts/write-missed-news.ts';
 import { ACCOUNT_KINDS, ACCOUNT_SUBJECT_TYPE } from '../constants.ts';
 import { readAccount } from '../state/read-account.ts';
 import type { GoogleScope } from '../types.ts';
@@ -26,9 +27,10 @@ const TURN_WORDS = {
 // google.turn-off and google.turn-on. An account that stands so already changes nothing.
 export function buildTurnAccount(
   to: 'off' | 'on',
-  desk: Pick<NewsDesk, 'tell'>,
+  parts: Pick<BreakParts, 'breakNoticeMs' | 'desk'>,
 ): Operation<GoogleScope, z.infer<typeof accountInput>, null, z.infer<typeof noAccount>> {
   const words = TURN_WORDS[to];
+  const desk = parts.desk;
 
   return {
     description: words.description,
@@ -80,6 +82,10 @@ export function buildTurnAccount(
       // The news of a break waits while the account is off.
       if (to === 'on' && account.state !== 'working') {
         await desk.tell(tx, `broke/${key}`, buildAccountNews('broke', account));
+      }
+
+      if (to === 'on') {
+        await writeMissedNews(tx, account, parts);
       }
 
       return done(null);

@@ -43,6 +43,7 @@ commands the same way.
 
 ## Gotchas
 
-- The conversation still answers a message you send while nixie is paused, and takes the next plain
-  reply in the queue. Send none while a reply waits for the task's report.
+- A message you send while nixie is paused waits unread, until you resume nixie or press "Resume" on
+  the conversation. Its turn then takes the next plain reply in the queue. Send none while a reply
+  waits for the task's report.
 - Resume nixie before you check another feature: a paused nixie takes no task step.

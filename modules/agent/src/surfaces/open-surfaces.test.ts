@@ -34,16 +34,28 @@ async function setupTest() {
   const testHost = await startTestHost({ features: [garden] });
 
   const capability = testHost.capability(['garden.spade', 'garden.fork']);
+  const listings: string[] = [];
 
   // Keeps its keys, as a thread's step does.
   const step: ToolStep = {
-    ...buildToolStep({ threadID: 'thread-1', capability }),
+    ...buildToolStep({
+      threadID: 'thread-1',
+      capability: {
+        ...capability,
+        listOffered: (wired) => {
+          listings.push('listed');
+
+          return capability.listOffered(wired);
+        },
+      },
+    }),
     act: (key, operation, input) => capability.actByName(operation, input, { once: key }),
     findAction: (key, operation) => capability.findAction(operation, key),
   };
 
   return {
     dug,
+    listings,
     readTools: (tools: ToolSurface) =>
       testHost.host.readPorts((wired) => tools.readTools({ wired, canLoad: true, carried: [] })),
     buildUse: (name: string): ToolUse => ({
@@ -101,6 +113,14 @@ test('it gives a name that two surfaces use to the first of them', async () => {
   await tools.use(ctx.buildUse('menu_pick'));
 
   expect({ count: listed.loaded.length, dug: ctx.dug }).toStrictEqual({ count: 1, dug: ['spade'] });
+});
+
+test('it asks once what is offered for one read of the tools of two surfaces', async () => {
+  const ctx = await setupTest();
+
+  await ctx.readTools(ctx.open([ctx.spade, ctx.fork]));
+
+  expect(ctx.listings).toStrictEqual(['listed']);
 });
 
 test('it puts what a tool can call in its description for a runner whose tools stay fixed', async () => {

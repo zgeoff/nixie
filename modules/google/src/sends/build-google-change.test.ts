@@ -17,7 +17,7 @@ test.each([
   ['google.calendar-change-event', { title: 'Plums' }],
   ['google.calendar-cancel-event', {}],
 ])(
-  'it tries %s again when it emails nobody, and says that it never arrived',
+  'it tries %s again when it emails nobody, and asks you once Google stays silent through that too',
   async (operation, input) => {
     const ctx = await setupTest();
     const eventID = await ctx.showEvent();
@@ -27,15 +27,123 @@ test.each([
     const heard = await ctx.actOverTime(operation, { eventID, ...input });
     const cards = await ctx.readCards();
 
-    expect(heard.result).toMatchObject({
-      kind: 'sent',
-      outcome: { kind: 'failed', reason: expect.stringContaining('never arrived') },
-    });
-
+    expect(heard.result).toMatchObject({ kind: 'sent', outcome: { kind: 'unknown', attempts: 2 } });
     expect(heard.tookMs).toBeWithin(120_000, 210_000);
-    expect(cards).toStrictEqual([]);
+    expect(cards).toHaveLength(1);
   },
 );
+
+test('it makes a change that Google limits four times, on the fifth try', async () => {
+  const ctx = await setupTest();
+
+  const events = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+  const limits = { left: 4 };
+
+  ctx.google.answers.set(events, () => {
+    limits.left -= 1;
+
+    if (limits.left === 0) {
+      ctx.google.answers.delete(events);
+    }
+
+    return Response.json({}, { status: 429 });
+  });
+
+  await ctx.actOverTime('google.calendar-create-event', {
+    title: 'Fair',
+    start: '2027-03-04',
+    end: '2027-03-05',
+  });
+
+  await ctx.advance(8 * 60_000);
+  await ctx.advance(30 * 60_000);
+
+  const cards = await ctx.readCards();
+
+  expect(ctx.listNotices()).toMatchObject([{ kind: 'done' }]);
+  expect(ctx.calendar.listEvents(ctx.address)).toHaveLength(1);
+  expect(cards).toStrictEqual([]);
+});
+
+test('it asks you after the second silence, also when Google limits a try between the two', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent();
+
+  const event = 'https://www.googleapis.com/calendar/v3/calendars/primary/events/pears';
+  const writes = { count: 0 };
+
+  // The sign-in renews meanwhile, so only the event's own address is silent.
+  ctx.google.hooks.isSilent = (request, when) => {
+    if (request.method === 'GET' || when !== 'before' || request.address !== event) {
+      return false;
+    }
+
+    writes.count += 1;
+
+    if (writes.count !== 2) {
+      return true;
+    }
+
+    ctx.google.answers.set(event, () => {
+      ctx.google.answers.delete(event);
+
+      return Response.json({}, { status: 429 });
+    });
+
+    return false;
+  };
+
+  await ctx.actOverTime('google.calendar-change-event', { eventID, title: 'Plums' });
+
+  // The limited try comes again, that try gives up, and then its look asks.
+  await ctx.advance(8 * 60_000);
+  await ctx.advance(30 * 60_000);
+  await ctx.advance(30 * 60_000);
+  await ctx.advance(30 * 60_000);
+  await ctx.advance(30 * 60_000);
+
+  const cards = await ctx.readCards();
+
+  expect({ writes: writes.count, cards: cards.length }).toStrictEqual({ writes: 3, cards: 1 });
+});
+
+test('it asks you after the second silence, also when nixie died after the first', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent();
+
+  const writes = { count: 0 };
+  const died = Promise.withResolvers<void>();
+
+  // The sign-in renews after the restart, so only the event's own address is silent.
+  ctx.google.hooks.isSilent = (request, when) => {
+    if (request.method === 'GET' || when !== 'before' || !request.address.endsWith('/pears')) {
+      return false;
+    }
+
+    writes.count += 1;
+
+    died.resolve();
+
+    return true;
+  };
+
+  void ctx.act('google.calendar-change-event', { eventID, title: 'Plums' });
+
+  await died.promise;
+
+  await ctx.crash();
+
+  // The look finds nothing, the second try gives up, and then its look asks.
+  await ctx.advance(8 * 60_000);
+  await ctx.advance(30 * 60_000);
+  await ctx.advance(30 * 60_000);
+  await ctx.advance(30 * 60_000);
+  await ctx.advance(30 * 60_000);
+
+  const cards = await ctx.readCards();
+
+  expect({ writes: writes.count, cards: cards.length }).toStrictEqual({ writes: 2, cards: 1 });
+});
 
 test('it asks you after one try when Google may have emailed somebody', async () => {
   const ctx = await setupTest();
@@ -91,7 +199,7 @@ test('it shows the whole change on the card of work that is held to one of two a
     {
       description: {
         value: {
-          sentence: 'Invite sam@example.org to Fair',
+          sentence: 'Invite sam@example.org to "Fair" on Thu 4 Mar 2027 (all day)',
           fields: expect.arrayContaining([
             { label: 'Guests', value: 'sam@example.org' },
             { label: 'Account', value: 'the one Google account that this work may use' },

@@ -35,8 +35,12 @@ interface Brought {
 // Asks the bringers for their features on each call, so one that came with a commit is there for
 // the next read, and one that went is gone.
 export function createInstalledOperations(plan: InstalledOperationsPlan): InstalledOperations {
+  let fixedToolNames: ReadonlySet<string> | null = null;
+
   const collectNow = (): Brought => {
-    const brought = collectBrought(plan);
+    fixedToolNames ??= collectToolNames(plan.fixed);
+
+    const brought = collectBrought(plan, fixedToolNames);
 
     for (const entry of brought.operations.values()) {
       if (!plan.owners.has(entry.feature)) {
@@ -59,23 +63,30 @@ export function createInstalledOperations(plan: InstalledOperationsPlan): Instal
   };
 }
 
+// A model can't tell two tool names apart by case, so each is kept folded.
+function collectToolNames(fixed: InstalledOperationsPlan['fixed']): ReadonlySet<string> {
+  return new Set(
+    [...fixed.values()].map((entry) =>
+      buildToolName(entry.name, entry.operation.toolName).toLowerCase(),
+    ),
+  );
+}
+
 // Every operation the bringers bring now, and what they brought that nixie can't take. Of two that
 // clash, the one listed first stays.
 function collectBrought(
-  plan: Pick<InstalledOperationsPlan, 'fixed' | 'bringers' | 'taken'>,
+  plan: Pick<InstalledOperationsPlan, 'bringers' | 'taken'>,
+  fixedToolNames: ReadonlySet<string>,
 ): Brought {
   const operations = new Map<string, InstalledOperation>();
 
   const leftOut: LeftOut[] = [];
 
   const names = new Set<string>();
+  const toolNames = new Set<string>();
 
-  // A model can't tell two tool names apart by case, so each is kept folded.
-  const toolNames = new Set(
-    [...plan.fixed.values()].map((entry) =>
-      buildToolName(entry.name, entry.operation.toolName).toLowerCase(),
-    ),
-  );
+  const isToolNameTaken = (toolName: string) =>
+    fixedToolNames.has(toolName) || toolNames.has(toolName);
 
   for (const bringer of plan.bringers) {
     for (const feature of bringer.features?.() ?? []) {
@@ -93,7 +104,7 @@ function collectBrought(
 
         const reason = findOperationIssue(
           { name, feature: feature.name, operation, toolName },
-          toolNames,
+          isToolNameTaken,
         );
 
         if (reason !== null) {
@@ -172,7 +183,7 @@ const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
 
 function findOperationIssue(
   brought: BroughtOperation,
-  toolNames: ReadonlySet<string>,
+  isToolNameTaken: (toolName: string) => boolean,
 ): string | null {
   const prefix = `${brought.feature}.`;
 
@@ -198,7 +209,7 @@ function findOperationIssue(
     return `its tool name ${brought.toolName} must be letters, digits and underscores, starting with a letter, at most 64 long`;
   }
 
-  if (toolNames.has(brought.toolName.toLowerCase())) {
+  if (isToolNameTaken(brought.toolName.toLowerCase())) {
     return `nixie already has the tool name ${brought.toolName}`;
   }
 

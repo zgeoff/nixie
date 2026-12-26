@@ -23,6 +23,7 @@ import type { ScriptedReply } from './build-scripted-provider.ts';
 import { buildScriptedSurface } from './build-scripted-surface.ts';
 import { pickConnectedSeq } from './pick-connected-seq.ts';
 import { pickGardenHarness } from './pick-garden-harness.ts';
+import { toGardenOrigin } from './to-garden-origin.ts';
 import type {
   GardenHooks,
   GardenModel,
@@ -142,7 +143,7 @@ export async function startGarden(options: GardenOptions = {}) {
             ...pickConnectedSeq(model.connectedSeqs, choice.provider),
             isPriced: true,
             ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
-            reaches: [{ origin: toOrigin(choice.provider) }],
+            reaches: [{ origin: toGardenOrigin(choice.provider) }],
             send: sendBytes,
           };
         },
@@ -384,8 +385,12 @@ export async function startGarden(options: GardenOptions = {}) {
           cause: threadID === null ? [] : [{ type: 'threads.thread', id: threadID }],
         }),
       ),
-    readTurns: (sinceMs = 0) =>
-      testHost.capability().actByName('agent.turns', { threadID: 'bed', sinceMs }),
+    readTurns: (sinceMs = 0, untilMs?: number) =>
+      testHost.capability().actByName('agent.turns', {
+        threadID: 'bed',
+        sinceMs,
+        ...(untilMs === undefined ? {} : { untilMs }),
+      }),
 
     // Reads results as the assistant does on a thread.
     readResults: (input: JsonObject, threadID: string | null = 'bed') =>
@@ -587,10 +592,4 @@ export async function startGarden(options: GardenOptions = {}) {
       return entries.flatMap((entry) => entry.text ?? []);
     },
   };
-}
-
-function toOrigin(provider: string): string {
-  return provider === 'greenhouse'
-    ? 'https://models.garden.test'
-    : `https://${provider}.garden.test`;
 }

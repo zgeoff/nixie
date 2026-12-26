@@ -193,5 +193,5 @@ test('it shows a name as words from outside', async () => {
   const words = await showResult(ctx, 'google.drive-search', found);
 
   expect(words).toContain('<tool-result source="untrusted" field="files.0.name"');
-  expect(words).not.toContain('[L1]');
+  expect(words).toContain('Pears [L1]');
 });
