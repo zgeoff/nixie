@@ -197,15 +197,21 @@ test('it brings in each text with its IDs, its words and the time it came, and l
   });
 });
 
-test('it says to connect your number when you forgot every text it got', async () => {
+test.each([
+  [
+    'you forgot every text it got',
+    {
+      texts: [
+        { textID: 't-gone', shortID: 'aa1', providerID: 'SM1', receivedAtMs: 3000, sequence: 3 },
+      ],
+      sealed: [],
+    },
+  ],
+  ['it only sent texts', { texts: [], claims: ['act-1'], sealed: [] }],
+])('it says to connect your number when %s', async (_case, contents) => {
   const ctx = setupTest();
 
-  const outcome = await ctx.importV1({
-    texts: [
-      { textID: 't-gone', shortID: 'aa1', providerID: 'SM1', receivedAtMs: 3000, sequence: 3 },
-    ],
-    sealed: [],
-  });
+  const outcome = await ctx.importV1(contents);
 
   invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
 

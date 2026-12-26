@@ -124,7 +124,7 @@ async function runTextsImport(source: V1Source, target: StagedStore): Promise<Im
     },
     excluded: collectExcluded(read),
     byHand:
-      read.texts.length + read.forgottenCount + read.lostCount > 0
+      read.texts.length + read.forgottenCount + read.lostCount + read.claimCount > 0
         ? [
             "Connect your number on nixie's Texts page soon after the move. A text that comes before then never reaches nixie.",
           ]
