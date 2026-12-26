@@ -1,8 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { SETTINGS_CHANGE_KEY } from './constants.ts';
 import type { ImagesSettings } from './types.ts';
 import { useImagesChange } from './use-images-change.ts';
 
@@ -14,10 +18,22 @@ export interface ProviderFormProps {
 export function ProviderForm(props: ProviderFormProps): ReactNode {
   const provider = props.provider;
   const id = useId();
+  const queryClient = useQueryClient();
   const [key, setKey] = useState('');
-  const connect = useImagesChange('images.connect', provider);
+
+  const connect = useSecretSave('images.connect', provider, {
+    mutationKey: SETTINGS_CHANGE_KEY,
+    onSaved: () => {
+      setKey('');
+    },
+    refresh: () =>
+      queryClient.invalidateQueries({ queryKey: buildOperationKey('images.read-settings') }),
+  });
+
   const disconnect = useImagesChange('images.disconnect', provider);
-  const isPending = connect.isPending || disconnect.isPending;
+
+  // pending while any change of the settings goes on, the save of a key too
+  const isPending = disconnect.isPending;
 
   return (
     <form
@@ -25,15 +41,7 @@ export function ProviderForm(props: ProviderFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-
-        connect.run(
-          { provider: provider.id, key: key.trim() },
-          {
-            onSuccess: () => {
-              setKey('');
-            },
-          },
-        );
+        connect.mutate({ provider: provider.id, key: key.trim() });
       }}
     >
       <p>

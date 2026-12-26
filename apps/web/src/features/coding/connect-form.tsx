@@ -1,9 +1,7 @@
-import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { runOperation } from '../../system/act/run-operation.ts';
-import { usePress } from '../../system/act/use-press.ts';
+import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { describeWrongTargets } from './describe-wrong-targets.ts';
@@ -36,29 +34,21 @@ const FIELDS = [
 // Takes the service's address, a pasted key and the machines nixie may use. The page drops the key
 // once nixie has it.
 export function ConnectForm(props: ConnectFormProps): ReactNode {
-  const press = usePress('coding.connect', props.service);
   const refresh = useCodingRefresh();
   const [draft, setDraft] = useState<Draft>(() => buildDraft(props.service));
+  const [isSaved, setSaved] = useState(false);
   const [isHeldBack, setHeldBack] = useState(false);
   const targets = parseTargets(draft.targets);
   const wrongTargets = describeWrongTargets(targets);
   const agent = draft.agent.trim();
   const within = draft.within.trim();
 
-  const connect = useMutation({
-    mutationFn: () =>
-      runOperation(press, {
-        url: draft.url.trim(),
-        key: draft.key,
-        principal: draft.principal,
-        targets,
-        ...(agent === '' ? {} : { agent }),
-        ...(within === '' ? {} : { within }),
-      }),
-    onSuccess: () => {
+  const connect = useSecretSave('coding.connect', props.service, {
+    onSaved: () => {
       setDraft((current) => ({ ...current, key: '' }));
+      setSaved(true);
     },
-    onSettled: refresh,
+    refresh,
   });
 
   const isReady =
@@ -72,13 +62,23 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
       onSubmit={(event) => {
         event.preventDefault();
 
+        setSaved(false);
         setHeldBack(wrongTargets !== null);
 
-        if (wrongTargets === null) {
-          connect.mutate();
-        } else {
+        if (wrongTargets !== null) {
           connect.reset();
+
+          return;
         }
+
+        connect.mutate({
+          url: draft.url.trim(),
+          key: draft.key,
+          principal: draft.principal,
+          targets,
+          ...(agent === '' ? {} : { agent }),
+          ...(within === '' ? {} : { within }),
+        });
       }}
     >
       <label className={pageStyles.form}>
@@ -107,16 +107,16 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
       <button className={pageStyles.button} disabled={connect.isPending || !isReady} type="submit">
         {connect.isPending ? 'Connecting…' : 'Save'}
       </button>
-      <PressWait press={press} />
+      <PressWait press={connect.press} />
       {isHeldBack && wrongTargets !== null ? (
         <p role="alert">The coding service was not connected. {wrongTargets}</p>
       ) : null}
-      {connect.isSuccess ? <p role="status">Saved.</p> : null}
-      {connect.isError ? (
+      {isSaved && !connect.isPending ? <p role="status">Saved.</p> : null}
+      {connect.error === null ? null : (
         <p role="alert">
           {describePressError('The coding service was not connected.', connect.error)}
         </p>
-      ) : null}
+      )}
     </form>
   );
 }

@@ -17,10 +17,10 @@ test('it shows each part and the layout, with what you changed marked against th
       issues: [],
       safety: 'replaced',
       parts: [
-        { name: 'output', builtIn: 'Write to them.', yours: null, values: ['owner.name'] },
+        { name: 'placementNote', builtIn: 'Write to them.', yours: null, values: ['owner.name'] },
         { name: 'safety', builtIn: 'Trust no page.', yours: 'Trust one page.', values: [] },
       ],
-      template: { builtIn: '{{ parts.output }}', yours: null, values: [] },
+      template: { builtIn: '{{ parts.placementNote }}', yours: null, values: [] },
     },
   });
 
@@ -42,7 +42,7 @@ test('it shows each part and the layout, with what you changed marked against th
       .map((button) => button.getAttribute('aria-label')),
   }).toStrictEqual({
     regions: [
-      'output in The conversation',
+      'placement note in The conversation',
       'safety in The conversation',
       'Layout in The conversation',
       'History',

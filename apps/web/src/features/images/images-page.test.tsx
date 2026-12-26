@@ -432,6 +432,57 @@ test('it takes a forgotten image and its tile off the page before it has read ei
   }
 });
 
+test('it takes the tile of a forgotten image off the list that you go back to', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', {
+    images: [ctx.buildListed('storm', 'Storm'), ctx.buildListed('pond', 'Pond')],
+    next: null,
+  });
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+  ctx.updateValue('images.forget', { imageID: 'pond' });
+
+  const rendered = ctx.show('/images');
+
+  await rendered.findByRole('listitem', { name: 'Pond' });
+  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+
+  const tile = await rendered.findByRole('link', { name: 'Open Pond' });
+
+  await user.click(tile);
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+
+  const confirm = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  const reads = [ctx.hold('images.read'), ctx.hold('images.list')];
+
+  await user.click(confirm);
+  await rendered.findByText('Loading the image…');
+  await user.click(rendered.getByRole('button', { name: 'Close' }));
+  await user.click(rendered.getByRole('checkbox', { name: 'Show all' }));
+
+  await waitFor(() => {
+    expect(rendered.router.state.location.href).toBe('/images');
+  });
+
+  await rendered.findByRole('listitem', { name: 'Storm' });
+
+  expect(rendered.queryByRole('listitem', { name: 'Pond' })).toBeNull();
+
+  for (const read of reads) {
+    read.resolve();
+  }
+});
+
 test('it shows nothing it read before of an image when a later read of it fails', async () => {
   const ctx = setupTest();
 
@@ -532,6 +583,18 @@ test('it loads the older images after the last one on a press', async () => {
     { isForgotten: false, limit: 30 },
     { isForgotten: false, limit: 30, after: 'pond' },
   ]);
+});
+
+test('it says nothing of no images while older ones are left to load', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [], next: 'pond' });
+
+  const rendered = ctx.show('/images');
+
+  await rendered.findByRole('button', { name: 'Show older images' });
+
+  expect(rendered.queryByText(/^No image is pinned/u)).toBeNull();
 });
 
 test('it loads the list again on a press after it did not load', async () => {

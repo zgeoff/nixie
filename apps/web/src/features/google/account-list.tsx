@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AccountRow } from './account-row.tsx';
 import { describeGoogleAnswer } from './describe-google-answer.ts';
@@ -13,6 +15,7 @@ export interface AccountListProps {
 export function AccountList(props: AccountListProps): ReactNode {
   const accounts = props.listed.accounts;
   const forgotten = props.listed.forgotten;
+  const [didForget, setDidForget] = useState(false);
 
   return (
     <>
@@ -21,7 +24,13 @@ export function AccountList(props: AccountListProps): ReactNode {
       ) : (
         <ul aria-label="Google accounts" className={pageStyles.list}>
           {accounts.map((account) => (
-            <AccountRow account={account} key={account.accountID} />
+            <AccountRow
+              account={account}
+              key={account.accountID}
+              onForgotten={() => {
+                setDidForget(true);
+              }}
+            />
           ))}
         </ul>
       )}
@@ -35,6 +44,7 @@ export function AccountList(props: AccountListProps): ReactNode {
           ))}
         </ul>
       )}
+      {didForget ? <AfterForgetLines /> : null}
     </>
   );
 }

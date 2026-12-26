@@ -127,6 +127,7 @@ const rules = createRules({
   suggest: settings.proposedRules, // { approvals: 3, windowDays: 30, quietDays: 30 }
   news: { threadID: CONVERSATION_THREAD_ID }, // where a mandate's start and end are told
   readZone,
+  readNamedUses: vault.readNamedGroups, // built. The names that a rule's words show for a short ID
   grants: { read: readGrant }, // built. What a task was given, so its rules come on one card. null: no grants
   placeLists, // built, wired by the places port: '@known', '@blocked', …
   cardOffers, // the same: "Mark shop.example known"

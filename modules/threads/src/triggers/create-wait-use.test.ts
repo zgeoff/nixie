@@ -1072,6 +1072,64 @@ test('it marks a wait broken, and tells its waiter, when the table took its row 
   });
 });
 
+test('it tells the waiter of a forget while the source is away and only once on return', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'File it.',
+    when: { on: 'letters.arrived', match: {} },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+
+  await ctx.restart({ hasLetters: false });
+  await ctx.act('chores.forget', { choreID });
+  await ctx.runWaits();
+
+  const before = [...ctx.broken];
+
+  await ctx.restart({ hasLetters: true });
+  await ctx.runWaits();
+
+  expect(before).toStrictEqual([{ key: choreID, waitID, reason: 'forgotten' }]);
+  expect(ctx.broken).toStrictEqual(before);
+});
+
+test('it tells the waiter once when a forget ends the wait', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: { pond: 'east' } },
+  });
+
+  const waitID = await ctx.readWaitID(choreID);
+
+  await ctx.act('chores.forget', { choreID });
+  await ctx.runWaits();
+  await ctx.runWaits();
+
+  expect(ctx.broken).toStrictEqual([{ key: choreID, waitID, reason: 'forgotten' }]);
+});
+
+test('it skips the warning when another wait has taken the forgotten one’s place', async () => {
+  const ctx = await setupTest();
+
+  const choreID = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: { pond: 'east' } },
+  });
+
+  await ctx.act('chores.forget', { choreID });
+  await ctx.act('chores.change', { choreID, when: { on: 'clock.daily', match: { at: '18:00' } } });
+  await ctx.runWaits();
+
+  const wait = await ctx.readWait(choreID);
+
+  expect(wait?.on).toBe('clock.daily');
+  expect(ctx.broken).toStrictEqual([]);
+});
+
 test('it tells the source of a stopped wait whose match was forgotten', async () => {
   const ctx = await setupTest();
 

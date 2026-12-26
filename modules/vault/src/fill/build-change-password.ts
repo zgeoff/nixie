@@ -9,6 +9,7 @@ import { refuseVault, vaultRefusal } from '../entry/vault-refusal.ts';
 import type { Refused } from '../entry/vault-refusal.ts';
 import { writeEntryChange } from '../entry/write-entry-change.ts';
 import { readEntry } from '../state/read-entry.ts';
+import { readGroupName } from '../state/read-group-name.ts';
 import type { FillPlan, PageView, VaultKit, VaultReadTx } from '../types.ts';
 import { buildFillFields } from './build-fill-fields.ts';
 import { buildFillImpact } from './build-fill-impact.ts';
@@ -43,7 +44,10 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
     effects: ['vault.change-password', 'vault.change-yours', 'vault.open-locked'],
-    pins: { viewID: 'any', submit: 'any' },
+
+    // The entry is among what the action uses, which the offered rule holds by its short ID.
+    pins: { viewID: 'any', submit: 'any', entryID: 'any' },
+    content: [],
     sources: listResultSources,
     check: async (input, tx) => {
       const target = await readChangeTarget(plan, tx, input);
@@ -74,7 +78,13 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
 
       return {
         sentence: `Change a password on ${target.view.host}`,
-        fields: buildFillFields(target.view, target.words, input.submit),
+        fields: buildFillFields({
+          view: target.view,
+          words: target.words,
+          groupName: await readGroupName(tx, target.entry.groupID),
+          submit: input.submit,
+        }),
+        approveLabel: 'Change the password',
         basis: `${String(target.entry.version)} ${input.viewID}`,
       };
     },

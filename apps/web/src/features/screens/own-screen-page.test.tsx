@@ -1,0 +1,73 @@
+import { expect, test } from 'bun:test';
+import userEvent from '@testing-library/user-event';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { render } from '../../system/test-utils/render.tsx';
+import { OwnScreenPage } from './own-screen-page.tsx';
+import { ScreenFeedContext } from './screen-feed-context.ts';
+import { buildMockScene } from './test-utils/build-mock-scene.ts';
+import { buildStubScreenFeed } from './test-utils/build-stub-screen-feed.ts';
+import type { ScreenState } from './types.ts';
+
+function setupTest() {
+  const stub = buildStubNixie({ 'screens.switch': { isOn: true } });
+
+  return {
+    stub,
+    user: userEvent.setup(),
+    show: (state: ScreenState) => {
+      const screen = buildStubScreenFeed(state, { kind: 'refused', code: 'FAILED' });
+
+      return render(
+        <ScreenFeedContext value={screen.feed}>
+          <OwnScreenPage />
+        </ScreenFeedContext>,
+        { nixie: stub.nixie },
+      );
+    },
+  };
+}
+
+test('it draws what the screen of this browser shows', () => {
+  const ctx = setupTest();
+
+  const rendered = ctx.show({
+    connection: 'open',
+    scene: buildMockScene({ idle: [{ kind: 'markdown', text: '# Saturday' }] }),
+  });
+
+  expect({
+    heading: rendered.getByRole('heading').textContent,
+    notes: rendered.queryAllByRole('status').length,
+  }).toStrictEqual({ heading: 'Saturday', notes: 0 });
+});
+
+test('it keeps what the screen showed while the connection is away, and says that it connects', () => {
+  const ctx = setupTest();
+
+  const rendered = ctx.show({
+    connection: 'connecting',
+    scene: buildMockScene({ idle: [{ kind: 'markdown', text: '# Saturday' }] }),
+  });
+
+  expect({
+    heading: rendered.getByRole('heading').textContent,
+    note: rendered.getByRole('status').textContent,
+  }).toStrictEqual({ heading: 'Saturday', note: 'Connecting to nixie…' });
+});
+
+test('it says that the screen of this browser is off, and switches it on', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.show({ connection: 'open', scene: buildMockScene({ isOn: false }) });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Switch on screen' }));
+
+  expect({
+    text: rendered.queryAllByText(/^The screen of this browser is off/u).length,
+    calls: ctx.stub.calls,
+  }).toStrictEqual({
+    text: 1,
+    calls: [
+      { operation: 'screens.switch', input: { isOn: true }, clientActionID: expect.any(String) },
+    ],
+  });
+});

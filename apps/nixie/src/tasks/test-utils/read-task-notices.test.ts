@@ -106,6 +106,22 @@ test('it undoes a new schedule by stopping the task', async () => {
   const [task] = await ctx.readTasks();
   const [after] = await readTaskNotices(ctx);
 
+  const about = { type: 'tasks.task', id: task?.taskID };
+
+  const activity = await ctx.act('kernel.activity', { about, newestFirst: true });
+
+  const reads = expect.arrayContaining([about]);
+
+  expect(activity).toMatchObject({
+    records: expect.arrayContaining([
+      expect.objectContaining({
+        operation: 'tasks.undo',
+        result: 'done',
+        reads,
+      }),
+    ]),
+  });
+
   expect({ state: task?.state, undo: after?.undo }).toStrictEqual({
     state: 'stopped',
     undo: 'undone',

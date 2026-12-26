@@ -456,6 +456,35 @@ test.each([
   expect(rendered.queryByRole('button', { name: /^Open/u })).toBeNull();
 });
 
+test('it says why the files did not load, and loads them on a press', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateResult('files.list', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  const rendered = ctx.renderPage();
+
+  const alert = await rendered.findByRole('alert');
+
+  const failed = alert.textContent;
+  const empty = rendered.queryByText(/No files yet/u);
+
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  await user.click(rendered.getByRole('button', { name: 'Load them again' }));
+  await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  expect({ failed, empty, alert: rendered.queryByRole('alert') }).toStrictEqual({
+    failed: 'The files did not load. It failed when it ran: the store is full. Load them again',
+    empty: null,
+    alert: null,
+  });
+});
+
 test('it keeps the button for older files on a page that lists none, and says nothing of no files', async () => {
   const ctx = setupTest();
 

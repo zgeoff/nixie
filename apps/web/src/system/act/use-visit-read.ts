@@ -24,7 +24,7 @@ export function useVisitRead<Name extends OperationName>(
   const [visitID] = useState(() => crypto.randomUUID());
 
   return useQuery({
-    queryKey: [...buildOperationKey(read.operation), 'visit', visitID, read.input],
+    queryKey: [...buildOperationKey(read.operation), read.input, 'visit', visitID],
     queryFn: () => readUnlessGone(nixie, read),
     enabled: read.isEnabled,
 

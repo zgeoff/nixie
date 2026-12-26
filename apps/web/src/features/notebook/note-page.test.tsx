@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { buildNotebookModule } from './build-notebook-module.tsx';
 import { NotePage } from './note-page.tsx';
 import { buildMockReadNote } from './test-utils/build-mock-read-note.ts';
@@ -233,6 +236,169 @@ test('it lists each version with its writer, model and length, at an address of 
   await rendered.findByText(/nixie · from the conversation · garden-model · 25 characters/u);
 
   expect(version).toHaveAttribute('href', '/notebook/note-1?version=1');
+});
+
+test('it shows the older versions below the newer ones on "Load older versions"', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  const version = {
+    atMs: 1_800_000_000_000,
+    actorID: 'actor-nixie',
+    writer: null,
+    model: null,
+    characters: 25,
+  };
+
+  stub.updateValueByInput('notebook.versions', (input) => ({
+    kind: 'versions',
+    noteID: 'note-1',
+    isPrivate: false,
+    ...(pickField(input, 'after') === 2
+      ? { versions: [{ ...version, version: 1 }], next: null }
+      : { versions: [{ ...version, version: 2 }], next: 2 }),
+  }));
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: stub.nixie },
+  );
+
+  const older = await rendered.findByRole('button', { name: 'Load older versions' });
+
+  await user.click(older);
+  await rendered.findByRole('link', { name: 'Version 1' });
+
+  const history = within(rendered.getByRole('region', { name: 'History' }));
+
+  expect({
+    versions: history.getAllByRole('link').map((link) => link.textContent),
+    older: rendered.queryByRole('button', { name: 'Load older versions' }),
+  }).toStrictEqual({ versions: ['Version 2', 'Version 1'], older: null });
+});
+
+test('it takes a note off the page at once when "Load older versions" finds it forgotten', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  stub.updateValue('notebook.versions', {
+    kind: 'versions',
+    noteID: 'note-1',
+    isPrivate: false,
+    versions: [
+      {
+        version: 2,
+        atMs: 1_800_000_000_000,
+        actorID: 'actor-nixie',
+        writer: null,
+        model: null,
+        characters: 25,
+      },
+    ],
+    next: 2,
+  });
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: stub.nixie },
+  );
+
+  const older = await rendered.findByRole('button', { name: 'Load older versions' });
+
+  stub.updateResult('notebook.versions', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+    sentence: 'There is no note with that ID.',
+  });
+
+  // the page reads the note again, and that answer never comes
+  stub.hold('notebook.read');
+
+  await user.click(older);
+
+  await expect(rendered.findByText('Loading the note…')).resolves.toBeVisible();
+
+  expect(rendered.queryByText(/blue pot|Spare key/u)).toBeNull();
+});
+
+test('it keeps what it read of the other notes when "Load older versions" finds a note forgotten', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  const otherKey = [...buildOperationKey('notebook.read'), { noteID: 'note-2' }];
+
+  queryClient.setQueryData(otherKey, 'the other note');
+
+  stub.updateValue('notebook.versions', {
+    kind: 'versions',
+    noteID: 'note-1',
+    isPrivate: false,
+    versions: [
+      {
+        version: 2,
+        atMs: 1_800_000_000_000,
+        actorID: 'actor-nixie',
+        writer: null,
+        model: null,
+        characters: 25,
+      },
+    ],
+    next: 2,
+  });
+
+  const rendered = renderWithRouter(
+    <QueryClientProvider client={queryClient}>
+      <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />
+    </QueryClientProvider>,
+    { nixie: stub.nixie },
+  );
+
+  const older = await rendered.findByRole('button', { name: 'Load older versions' });
+
+  stub.updateResult('notebook.versions', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+    sentence: 'There is no note with that ID.',
+  });
+
+  stub.hold('notebook.read');
+
+  await user.click(older);
+  await rendered.findByText('Loading the note…');
+
+  expect(queryClient.getQueryData<string>(otherKey)).toBe('the other note');
+});
+
+test('it says that a note is retired, its tags, and when nixie last read it', async () => {
+  const stub = setupTest();
+
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({
+      isRetired: true,
+      tags: ['keys', 'garden'],
+      readAtMs: new Date(2026, 4, 3, 12).getTime(),
+    }),
+  );
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: stub.nixie },
+  );
+
+  const note = await rendered.findByRole('article', { name: 'Spare key' });
+
+  const facts = [...note.querySelectorAll('p')].slice(0, 3).map((line) => line.textContent);
+
+  expect(facts).toStrictEqual([
+    expect.toStartWith('Version 1 of 1 · Retired · nte1 · edited '),
+    'Tags: keys, garden',
+    expect.stringMatching(/^nixie last read it .*2026/u),
+  ]);
 });
 
 test('it reads the checked items of a checklist once you ask for them', async () => {

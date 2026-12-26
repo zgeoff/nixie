@@ -1,10 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { Connection } from './types.ts';
-import { useConnectionChange } from './use-connection-change.ts';
 
 export interface SearchKeyFormProps {
   readonly connection: Connection;
@@ -13,10 +15,14 @@ export interface SearchKeyFormProps {
 // Takes a pasted key. The page drops it once nixie has it, and shows only its fingerprint.
 export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
   const connection = props.connection;
+  const queryClient = useQueryClient();
   const [key, setKey] = useState('');
 
-  const connect = useConnectionChange('web.connect', connection, () => {
-    setKey('');
+  const connect = useSecretSave('web.connect', connection, {
+    onSaved: () => {
+      setKey('');
+    },
+    refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('web.connection') }),
   });
 
   const label = connection.isConnected ? 'Replace the key' : 'Save the key';

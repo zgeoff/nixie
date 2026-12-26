@@ -24,6 +24,7 @@ test('it erases the words and the password, keeps the ID and the group, and sign
     forgotten: { kind: 'done' },
     entry: {
       entryID,
+      shortID: expect.stringMatching(/^acc_/u),
       groupID: expect.any(String),
       label: null,
       username: null,

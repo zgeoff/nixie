@@ -55,11 +55,15 @@ export function buildFillInputs(viewType: string) {
       label: vaultInputs.label.describe(
         'What to call the account in the vault, such as "Tide shop".',
       ),
-      username: vaultInputs.username.describe('The email address or the username to sign up with.'),
+      username: vaultInputs.username.describe(
+        'The email address or the username to sign up with. Your mailbox address is the usual one.',
+      ),
       passwordRules: passwordRules.exactOptional(),
       groupID: groupID
         .exactOptional()
-        .describe('The group to keep the account in. Leave it out for the default one.'),
+        .describe(
+          'The ID of the group to keep the account in, as vault_list gives it. Leave it out for the default one.',
+        ),
     }),
     changePassword: z.strictObject({
       viewID,

@@ -25,7 +25,7 @@ test('it types the username and the password, and says that the page moved on', 
     result: {
       kind: 'done',
       actionID: expect.any(String),
-      changed: `vue_1\n${entryID}\nE9`,
+      changed: '',
       sources: [{ type: 'vault.entry', id: entryID }],
       value: {
         status: 'signed-in',
@@ -56,6 +56,24 @@ test('it types only the username on a page that asks for it first, and answers n
   expect({ result, typed: ctx.browser.typed }).toMatchObject({
     result: { kind: 'done', value: { status: 'next-step', filled: ['username'] } },
     typed: [{ control: 'E1', value: 'marlow@post.example' }],
+  });
+});
+
+test('it asks for another look after submitting only a username on a page that stayed', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [buildPageField({ control: 'E1', role: 'username' })],
+    landing: { hasMoved: false, hasPasswordField: true },
+  });
+
+  const result = await ctx.you.act('vault.sign-in', { viewID: 'vue_1', entryID, submit: 'E9' });
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: { status: 'stayed', message: 'Only the username was sent. Read the page again.' },
   });
 });
 

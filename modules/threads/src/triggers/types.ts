@@ -267,8 +267,8 @@ export interface Fired {
 
 // Why a wait can't fire: what it asks for no longer fits the trigger, the feature that offers it has
 // gone for longer than sourceGoneMs, a thread refused what it fired, or its last firing came while
-// the waiter might not hear the trigger.
-export type WaitBreak = 'match' | 'source-gone' | 'refused' | 'missed';
+// the waiter might not hear the trigger. A forgotten match ends the wait for good.
+export type WaitBreak = 'match' | 'source-gone' | 'refused' | 'missed' | 'forgotten';
 
 export interface BrokenWait {
   readonly key: string;
@@ -360,7 +360,7 @@ export interface WaitView {
 
   // false while nothing offers the trigger, or the waiter may not wait for it.
   readonly canFire: boolean;
-  readonly broken: WaitBreak | null;
+  readonly broken: Exclude<WaitBreak, 'forgotten'> | null;
 
   // Its trigger comes only once, so nothing more follows the firing it waits for.
   readonly comesOnce: boolean;
@@ -463,7 +463,7 @@ export type Heard =
 export interface BrokenNotice {
   readonly waitID: string;
   readonly on: string;
-  readonly reason: WaitBreak;
+  readonly reason: Exclude<WaitBreak, 'forgotten'>;
 }
 
 export interface TriggerDeps {

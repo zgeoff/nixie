@@ -3,7 +3,7 @@ import type { Entry, EntrySecrets, EntryWords, VaultReadTx } from '../types.ts';
 import { parseEntryRow } from './parse-entry-row.ts';
 import { readEntryWords } from './read-entry-words.ts';
 
-export interface ListedEntry extends Omit<Entry, 'nextRef' | 'shortID'> {
+export interface ListedEntry extends Omit<Entry, 'nextRef'> {
   readonly isForgotten: boolean;
   readonly isLocked: boolean;
 
@@ -42,6 +42,7 @@ export async function readEntryList(
 
     return {
       entryID: entry.entryID,
+      shortID: entry.shortID,
       kind: entry.kind,
       groupID: entry.groupID,
       isAssistantOwned: entry.isAssistantOwned,

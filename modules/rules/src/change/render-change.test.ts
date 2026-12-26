@@ -7,7 +7,7 @@ test('it opens a new rule with what it does, and keeps its name to a field', () 
   const change = renderChange(
     { kind: 'write', body },
     { kind: 'write', after: body },
-    { zone: 'UTC', heldNoteBy: 'you' },
+    { zone: 'UTC', names: new Map(), heldNoteBy: 'you' },
   );
 
   expect(change).toStrictEqual({
@@ -37,7 +37,7 @@ test('it opens an edit with the rule as it would be, and shows both names and bo
   const change = renderChange(
     { kind: 'edit', rule: 'rul_3k9a', base: 1, body: after },
     { kind: 'edit', before, after },
-    { zone: 'UTC', heldNoteBy: 'you' },
+    { zone: 'UTC', names: new Map(), heldNoteBy: 'you' },
   );
 
   expect(change).toStrictEqual({
@@ -67,7 +67,7 @@ test.each([
   const change = renderChange(
     { kind, rule: 'rul_3k9a', base: 1 },
     { kind, before },
-    { zone: 'UTC', heldNoteBy: 'nixie' },
+    { zone: 'UTC', names: new Map(), heldNoteBy: 'nixie' },
   );
 
   expect(change).toStrictEqual({
@@ -88,7 +88,9 @@ test.each([
   [{ kind: 'retire', rule: 'rul_3k9a', base: 1 }, 'Retire the rule rul_3k9a'],
   [{ kind: 'restore', rule: 'rul_3k9a', base: 1 }, 'Restore the rule rul_3k9a'],
 ] as const)('it gives the short ID of a rule it cannot read: %j', (input, sentence) => {
-  expect(renderChange(input, null, { zone: 'UTC', heldNoteBy: 'you' }).sentence).toBe(sentence);
+  expect(
+    renderChange(input, null, { zone: 'UTC', names: new Map(), heldNoteBy: 'you' }).sentence,
+  ).toBe(sentence);
 });
 
 test.each([
@@ -111,7 +113,7 @@ test.each([
   const change = renderChange(
     { kind: 'write', body },
     { kind: 'write', after: body },
-    { zone: 'UTC', heldNoteBy: 'you' },
+    { zone: 'UTC', names: new Map(), heldNoteBy: 'you' },
   );
 
   expect({ sentence: change.sentence, fields: change.fields }).toStrictEqual({

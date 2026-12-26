@@ -71,7 +71,7 @@ const TICKS = [
 ] as const;
 
 const REPORTS = [
-  { mode: 'wake', label: 'Start a turn of the conversation' },
+  { mode: 'wake', label: 'Start a conversation turn unless the starting task was forgotten' },
   { mode: 'next-turn', label: 'Wait for the next turn' },
   { mode: 'none', label: 'Stay with the task' },
 ] as const;
@@ -87,6 +87,7 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
   const built = buildChangeInput(props.base, draft);
   const isForgotten = task === null || task.name === null;
   const startsWhen = isForgotten ? null : task.startsWhen;
+  const startedBy = isForgotten ? null : task.startedBy;
   const before = buildTaskDraft(props.base);
 
   const change = useMutation({
@@ -151,7 +152,9 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
         >
           {REPORTS.map((one) => (
             <option key={one.mode} value={one.mode}>
-              {one.label}
+              {one.mode === 'wake' && startedBy !== null
+                ? `Start a turn of ${startedBy.name} while it is open`
+                : one.label}
             </option>
           ))}
         </select>

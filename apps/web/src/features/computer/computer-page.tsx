@@ -2,7 +2,9 @@ import { useMutation } from '@tanstack/react-query';
 import { ignoreRejection } from '@zgeoff/std';
 import type { ClipboardEvent, KeyboardEvent, ReactNode } from 'react';
 import { use, useEffect, useRef, useState } from 'react';
+import { isMatching } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { ActionFailureError } from '../../system/act/action-failure-error.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
@@ -232,9 +234,7 @@ export function ComputerPage(props: ComputerPageProps): ReactNode {
       <PressWait press={takeOverPress} />
       <PressWait press={handBackPress} />
       {takeOver.isError && !isHolding ? (
-        <p role="alert">
-          {describePressError('You did not take over the computer.', takeOver.error)}
-        </p>
+        <p role="alert">{describeTakeOverError(takeOver.error)}</p>
       ) : null}
       {handBack.isError ? (
         <p role="alert">
@@ -331,6 +331,17 @@ function describeDesktop(desktop: LiveDesktop): string {
   }
 
   return desktop.status === 'refused' ? (desktop.refusal ?? '') : SENTENCES[desktop.status];
+}
+
+const TOO_LATE = { kind: 'sent', outcome: { kind: 'failed', tooLate: true } } as const;
+
+// A take-over waits for the assistant's action to end, and its time passes when the action goes on.
+function describeTakeOverError(error: Error): string {
+  const lead = 'You did not take over the computer.';
+
+  return error instanceof ActionFailureError && isMatching(TOO_LATE, error.result)
+    ? `${lead} The assistant is mid-action. Try again in a moment.`
+    : describePressError(lead, error);
 }
 
 function isCopyChord(event: KeyboardEvent): boolean {

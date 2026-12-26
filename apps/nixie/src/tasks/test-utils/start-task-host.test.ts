@@ -10,6 +10,31 @@ function setupTest(
   return startTaskHost(policy);
 }
 
+test('it lists the assistant stop among actions that read the task', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
+
+  const about = { type: 'tasks.task', id: taskID };
+
+  const shortID = await ctx.readShortID(about);
+
+  await ctx.haveAssistantCall('tasks_stop', { taskID: shortID });
+
+  const activity = await ctx.act('kernel.activity', { about, newestFirst: true });
+
+  const reads = expect.arrayContaining([about]);
+
+  expect(activity).toMatchObject({
+    records: expect.arrayContaining([
+      expect.objectContaining({
+        operation: 'tasks.stop',
+        result: 'done',
+        reads,
+      }),
+    ]),
+  });
+});
+
 test('it names the thread of the task that a report in the conversation came from', async () => {
   const ctx = await setupTest();
 
@@ -2461,4 +2486,53 @@ test('it refuses an account that nobody connected before it asks you, and names 
     asked: [],
     tasks: [],
   });
+});
+
+test.each([
+  ['next-turn', 1],
+  ['none', 0],
+] as const)('it respects %s when a run ends silently', async (report, count) => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: '', when: ctx.isFor('Sow') }, { text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', report });
+
+  const messages = await ctx.act('conversation.read', {});
+
+  expect(messages).toHaveLength(count);
+});
+
+test.each([
+  ['finished and said nothing', false],
+  ['was stopped', true],
+] as const)('it tells the conversation once that a working task %s', async (end, stop) => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      text: '',
+      when: ctx.isFor('Sow'),
+      ...(stop ? { gate: Promise.withResolvers<void>().promise } : {}),
+    },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+
+  if (stop) {
+    await ctx.act('tasks.stop', { taskID });
+  }
+
+  const messages = await ctx.act('conversation.read', {});
+
+  expect(ctx.readConversationInput()).toContain(`The task "Sow" ${end}.`);
+
+  expect(messages).toStrictEqual([
+    expect.objectContaining({
+      text: expect.stringContaining(end),
+      author: { kind: 'sender', sender: 'tasks', threadID: expect.toStartWith(`tasks/${taskID}`) },
+    }),
+    expect.objectContaining({ text: 'Noted.' }),
+  ]);
 });
