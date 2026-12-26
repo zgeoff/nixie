@@ -270,7 +270,7 @@ test('it names the group of accounts in the words of a rule, on the card, in the
   const offered = await accounts.alwaysAllow();
   const rules = await accounts.readRules();
 
-  const written = rules.find((rule) => rule.words?.words.includes('vault.group'));
+  const written = rules.find((rule) => rule.words?.words.includes('vault.group') === true);
 
   invariant(written?.body, 'the rule for the group is listed');
 
