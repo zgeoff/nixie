@@ -5,8 +5,8 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import { createGitCommit, createGitRepo, readGitEnv, runGit } from '@zgeoff/testing/git';
 import { run } from '@zgeoff/testing/process';
 
-// A repository one migration past its release v1.2.2, with v9.0.0 on another branch, and a docker over
-// a registry of files, one per tag, that holds the digest the tag names.
+// A repository one migration past its release v1.2.2, with two later releases on another branch, and a
+// docker over a registry of files, one per tag, that holds the digest the tag names.
 async function setupTest() {
   const folder = createTempDir('nixie-rehearsal').path;
   const binPath = join(folder, 'bin');
@@ -31,6 +31,8 @@ async function setupTest() {
   await runGit(repo.path, env, ['tag', 'v1.2.2']);
   await runGit(repo.path, env, ['checkout', '--quiet', '-b', 'another-line']);
   await createGitCommit(repo.path, env, { 'notes.md': 'Beds.\n' });
+  await runGit(repo.path, env, ['tag', 'v8.0.0']);
+  await createGitCommit(repo.path, env, { 'notes.md': 'More beds.\n' });
   await runGit(repo.path, env, ['tag', 'v9.0.0']);
   await runGit(repo.path, env, ['checkout', '--quiet', '-']);
 
@@ -125,7 +127,7 @@ test('it counts the changes since the last release under the commit, and leaves 
   const tags = await ctx.readGitTags();
 
   expect({ tags, summary: ctx.readSummary() }).toStrictEqual({
-    tags: 'v1.2.2\nv9.0.0',
+    tags: 'v1.2.2\nv8.0.0\nv9.0.0',
     summary: expect.stringMatching(/"since": "v1\.2\.2"[^]*"name": "add-notes"/u),
   });
 });
