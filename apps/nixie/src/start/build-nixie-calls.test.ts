@@ -74,7 +74,9 @@ async function setupTest() {
 
   const nixie = started.nixie;
 
-  stack.defer(() => nixie.stop({ graceMs: 0 }));
+  stack.defer(async () => {
+    await nixie.stop({ graceMs: 0 });
+  });
 
   const signedIn = await signInDevice(nixie, 'Desk');
 

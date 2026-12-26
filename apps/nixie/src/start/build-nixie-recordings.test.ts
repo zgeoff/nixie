@@ -68,7 +68,9 @@ async function setupTest() {
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
-  stack.defer(() => started.nixie.stop({ graceMs: 0 }));
+  stack.defer(async () => {
+    await started.nixie.stop({ graceMs: 0 });
+  });
 
   const nixie = started.nixie;
   const you = nixie.you;

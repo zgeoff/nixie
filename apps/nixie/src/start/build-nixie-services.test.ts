@@ -69,7 +69,9 @@ function setupTest() {
 
       invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
-      stack.defer(() => started.nixie.stop({ graceMs: 0 }));
+      stack.defer(async () => {
+        await started.nixie.stop({ graceMs: 0 });
+      });
 
       const visited = await started.nixie.you.actByName('kinds.visit', {});
 
@@ -150,7 +152,9 @@ function setupTest() {
 
       invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
-      stack.defer(() => started.nixie.stop({ graceMs: 0 }));
+      stack.defer(async () => {
+        await started.nixie.stop({ graceMs: 0 });
+      });
 
       const set = await started.nixie.you.actByName('threads.wait', {
         when: { on: 'gate.rang', match: {} },

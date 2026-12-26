@@ -73,7 +73,9 @@ async function setupTest() {
       );
 
       if (started.kind === 'started') {
-        stack.defer(() => started.nixie.stop({ graceMs: 0 }));
+        stack.defer(async () => {
+          await started.nixie.stop({ graceMs: 0 });
+        });
       }
 
       return started;
@@ -92,7 +94,9 @@ async function setupTest() {
     start: async (store: InstalledStore, port: number, options: ServedJourneyOptions = {}) => {
       const served = await startServedJourney(store, port, { clock, ...options });
 
-      stack.defer(() => served.stop());
+      stack.defer(async () => {
+        await served.stop();
+      });
 
       return served;
     },
