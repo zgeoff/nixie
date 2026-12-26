@@ -3,9 +3,11 @@ import type { WholeTask } from './types.ts';
 
 // What a task was given beside its brief, one line for each thing.
 export function collectGivenLines(task: WholeTask): readonly string[] {
+  const recipient = task.startedBy?.name ?? 'the conversation';
+
   const reports = match(task.reports)
-    .with('wake', () => 'Its report starts a turn of the conversation')
-    .with('next-turn', () => 'Its report waits for the next turn of the conversation')
+    .with('wake', () => `Its report starts a turn of ${recipient}`)
+    .with('next-turn', () => `Its report waits for the next turn of ${recipient}`)
     .with('none', () => 'Its report stays here')
     .exhaustive();
 

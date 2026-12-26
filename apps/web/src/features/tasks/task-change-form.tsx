@@ -129,7 +129,9 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
         >
           {REPORTS.map((one) => (
             <option key={one.mode} value={one.mode}>
-              {one.label}
+              {one.mode === 'wake' && task.startedBy !== null
+                ? `Start a turn of ${task.startedBy.name}`
+                : one.label}
             </option>
           ))}
         </select>

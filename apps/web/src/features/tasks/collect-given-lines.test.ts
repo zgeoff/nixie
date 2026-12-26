@@ -41,3 +41,13 @@ test('it names each thing that a task was given', () => {
     'Its report stays here',
   ]);
 });
+
+test.each([
+  ['wake', 'Its report starts a turn of Garden'],
+  ['next-turn', 'Its report waits for the next turn of Garden'],
+  ['none', 'Its report stays here'],
+] as const)('it names the report destination for a child task with %s', (reports, line) => {
+  const task = buildMockWholeTask({ reports, startedBy: { taskID: 'garden', name: 'Garden' } });
+
+  expect(collectGivenLines(task)).toContain(line);
+});

@@ -3,7 +3,10 @@ import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { PopupThreadsProvider } from '../../system/questions/popup-threads-provider.tsx';
+import { QuestionPopup } from '../../system/questions/question-popup.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockQuestion } from '../../system/test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
@@ -776,4 +779,60 @@ test.each([
   });
 
   await expect(rendered.findByText('Used 1 tool')).resolves.toBeInTheDocument();
+});
+
+test('it opens only the approval from the task thread on screen', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      id: 'question-1',
+      cause: [{ type: 'threads.thread', id: 'tasks/task-1' }],
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'Mist the ferns', fields: [] },
+        version: 'version-1',
+      },
+    }),
+    buildMockQuestion({
+      id: 'question-2',
+      cause: [{ type: 'threads.thread', id: 'tasks/task-2' }],
+    }),
+  ]);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <PopupThreadsProvider>
+          <QuestionPopup />
+          <TaskPage taskID="task-1" threadID={null} />
+        </PopupThreadsProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    { modules: [tasksModule], nixie: ctx.stub.nixie },
+  );
+
+  const popup = await rendered.findByRole('complementary', { name: 'Approval' });
+
+  const cards = within(popup).getAllByRole('region', { hidden: true });
+
+  expect(cards.map((card) => card.textContent)).toStrictEqual([
+    expect.stringMatching(/^Mist the ferns/u),
+  ]);
+});
+
+test('it adds a line with Shift+Enter and sends with Enter', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const rendered = ctx.render();
+
+  const box = await rendered.findByRole('textbox', { name: 'Message to the task' });
+
+  await ctx.user.type(box, 'Mist the moss.{Shift>}{Enter}{/Shift}Then wait.{Enter}');
+
+  expect(ctx.stub.calls).toContainEqual(
+    expect.objectContaining({
+      operation: 'tasks.post',
+      input: expect.objectContaining({ to: 'task-1', text: 'Mist the moss.\nThen wait.' }),
+    }),
+  );
 });

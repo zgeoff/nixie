@@ -127,7 +127,7 @@ const startedFailed = threads.messages.type({
   formatWords: renderStartedFailed,
 });
 
-// Tells a task that one it started ended with no report. reason is the task's own, or null.
+// Tells the starter that a run ended without a report. reason is the task's own, or null.
 const startedEnded = threads.messages.type({
   hasWords: true,
   pickShownAs,

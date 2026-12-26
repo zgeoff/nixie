@@ -2462,3 +2462,50 @@ test('it refuses an account that nobody connected before it asks you, and names 
     tasks: [],
   });
 });
+
+test.each([
+  ['next-turn', 1],
+  ['none', 0],
+] as const)('it respects %s when a run ends silently', async (report, count) => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: '', when: ctx.isFor('Sow') }, { text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', report });
+
+  const messages = await ctx.act('conversation.read', {});
+
+  expect(messages).toHaveLength(count);
+});
+
+test.each([
+  ['finished and said nothing', false],
+  ['was stopped', true],
+] as const)('it tells the conversation once that a working task %s', async (end, stop) => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      text: '',
+      when: ctx.isFor('Sow'),
+      ...(stop ? { gate: Promise.withResolvers<void>().promise } : {}),
+    },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+
+  if (stop) {
+    await ctx.act('tasks.stop', { taskID });
+  }
+
+  const messages = await ctx.act('conversation.read', {});
+
+  expect(messages).toStrictEqual([
+    expect.objectContaining({
+      text: expect.stringContaining(end),
+      author: { kind: 'sender', sender: 'tasks', threadID: expect.toStartWith(`tasks/${taskID}`) },
+    }),
+    expect.objectContaining({ text: 'Noted.' }),
+  ]);
+});

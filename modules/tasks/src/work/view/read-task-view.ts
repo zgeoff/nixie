@@ -10,6 +10,7 @@ import { pickTaskStatus } from '../operations/pick-task-status.ts';
 import { renderTaskProblem } from '../operations/render-task-problem.ts';
 import { readTaskTools } from '../read-task-tools.ts';
 import { parseDefinitionWords } from '../state/parse-definition-words.ts';
+import { parseDefinition } from '../state/parse-definition.ts';
 import { parseEndingPayload } from '../state/parse-ending-payload.ts';
 import { parseRepliedPayload } from '../state/parse-replied-payload.ts';
 import { probeAtWork } from '../state/probe-at-work.ts';
@@ -61,6 +62,14 @@ export async function readTaskView(
   const isWorking = await probeWorking(tx, parts, run);
 
   const turn = run === null ? null : await parts.work.readTurnState(tx.wired, run.thread_id);
+  const isAsking = turn === 'asking' || turn === 'summing-up';
+
+  const definition =
+    run !== null && task.is_ongoing === 0 ? parseDefinition(run.definition) : task.definition;
+
+  const model = isWorking && !isAsking ? definition.model : null;
+  const models = model === null ? [] : await parts.options.listModels(tx.wired);
+  const missingModel = models.some((one) => one.name === model) ? null : model;
 
   const wait = await parts.waits.read(tx.wired, taskID);
   const state = await tx.readCauseState([{ type: TASK_SUBJECT_TYPE, id: taskID }]);
@@ -74,9 +83,9 @@ export async function readTaskView(
     isOngoing: task.is_ongoing === 1,
     state: pickTaskStatus(task.state, {
       isPaused: state.held?.scope === 'cause',
-      isRunning: isAtWork && isWorking,
+      isRunning: isAtWork && isWorking && missingModel === null,
     }),
-    isAsking: turn === 'asking' || turn === 'summing-up',
+    isAsking,
     isPausedByNixie: task.state === 'open' && state.held?.scope === 'all',
     tools: pickGivenTools(tools, choice).map((tool) => tool.name),
     startsOn: wait?.on ?? null,
@@ -88,6 +97,7 @@ export async function readTaskView(
     triggerID: wait === null ? null : toSubjectID(wait.waitID, 'threads.wait'),
     report: (endingID === null ? reply?.text : ending?.reason) ?? null,
     problem: renderTaskProblem({
+      missingModel,
       isInterrupted: runs.length > 0 && !isAtWork,
       isUnheard: runs.some((one) => one.has_unheard === 1),
 
