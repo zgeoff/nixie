@@ -37,6 +37,7 @@ function setupTest() {
           pins: {},
           argumentNames: [],
           isBrought: false,
+          names: new Map(),
           ruleRuling: () => ({ kind: 'ask', text: 'no rule allows it', credits: [] }),
           ...facts,
         },

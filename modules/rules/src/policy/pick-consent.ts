@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { buildOffer } from '../propose/build-offer.ts';
-import type { RuledUse } from '../types.ts';
+import type { RuledUse, UseNames } from '../types.ts';
 import { isDenyUnchecked } from './is-deny-unchecked.ts';
 import { isNamed } from './is-named.ts';
 import { pickAlwaysAsk } from './pick-always-ask.ts';
@@ -25,6 +25,9 @@ export interface ConsentFacts {
   readonly pins: Listing['pins'];
   readonly argumentNames: readonly string[];
   readonly isBrought: boolean;
+
+  // what the words of an offered rule call those things
+  readonly names: UseNames;
 }
 
 // The standard consent around the rules: your own action runs, with the tap that approving it would take.
@@ -253,7 +256,12 @@ function buildRuledAsk(
     always?.kind === 'rule'
       ? {
           always: always.body,
-          alwaysWords: renderRuleWords({ ...always.body, actors: [input.actor.label] }, 'UTC'),
+          alwaysWords: renderRuleWords(
+            { ...always.body, actors: [input.actor.label] },
+            'UTC',
+            'marked',
+            facts.names,
+          ),
         }
       : {};
 

@@ -8,12 +8,12 @@ import type {
   WiredReadPort,
   WriteTx,
 } from '@heynixie/kernel';
-import { defineFeature, done, refuse } from '@heynixie/kernel';
+import { defineFeature, done } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { buildChangeRule } from './change/build-change-rule.ts';
+import { buildRuleHistory } from './change/build-rule-history.ts';
 import { createRuleItems } from './change/create-rule-items.ts';
 import { LATER_TIMES, READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
@@ -45,6 +45,8 @@ import { pickConsent } from './policy/pick-consent.ts';
 import { readCardOffers } from './policy/read-card-offers.ts';
 import { readConditionZone } from './policy/read-condition-zone.ts';
 import { readContacts } from './policy/read-contacts.ts';
+import { readNamesByShortID } from './policy/read-names-by-short-id.ts';
+import type { NamedUse } from './policy/read-names-by-short-id.ts';
 import { readPlaces } from './policy/read-places.ts';
 import { readUses } from './policy/read-uses.ts';
 import { readWordsZone } from './policy/read-words-zone.ts';
@@ -66,13 +68,7 @@ import { buildSuggestionsProjection } from './schema/build-suggestions-projectio
 import { buildTaskRuleCardsMigration } from './schema/build-task-rule-cards-migration.ts';
 import { buildTaskRulesMigration } from './schema/build-task-rules-migration.ts';
 import { buildTaskRulesProjection } from './schema/build-task-rules-projection.ts';
-import {
-  historyOutputSchema,
-  listInputSchema,
-  listOutputSchema,
-  missingSchema,
-  ruleIDSchema,
-} from './schema/constants.ts';
+import { listInputSchema, listOutputSchema } from './schema/constants.ts';
 import type { LaterTimes } from './schema/constants.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
@@ -85,9 +81,8 @@ import { writeOldAnswersDropped } from './suggest/write-old-answers-dropped.ts';
 import { readEffects } from './tables/read-effects.ts';
 import { readListed } from './tables/read-listed.ts';
 import { readNoteWriters } from './tables/read-note-writers.ts';
-import { readRuleRef } from './tables/read-rule-ref.ts';
 import { readWriters } from './tables/read-writers.ts';
-import type { InstalledNames, ListedRule, NoteWriter, RuleBody } from './types.ts';
+import type { InstalledNames, ListedRule, NoteWriter, RuleBody, UseNames } from './types.ts';
 import { buildReadLaterTimes } from './waiting/build-read-later-times.ts';
 import { pickWaiting } from './waiting/pick-waiting.ts';
 import type { WaitingRead } from './waiting/pick-waiting.ts';
@@ -116,6 +111,10 @@ export interface RulesOptions {
 
   // the zone your local time reads in, for a condition, a mandate's end and the words of both
   readonly readZone: WiredReadPort<[], string>;
+
+  // The things that a rule's words call by name in place of the ID, such as each group of accounts.
+  // Left out, each thing reads as its ID.
+  readonly readNamedUses?: WiredReadPort<[], readonly NamedUse[]>;
 
   // when several alike approvals suggest a rule; left out, nixie suggests none
   readonly suggest?: SuggestOptions;
@@ -172,6 +171,12 @@ export function createRules(options: RulesOptions) {
       buildGrantOffersMigration(),
     ],
     uses: news === null ? {} : { messages: threads.messages.use({ 'mandate-news': mandateNews }) },
+  });
+
+  const readUseNames = kit.policyPort(async (tx): Promise<UseNames> => {
+    const named = await options.readNamedUses?.(tx.wired);
+
+    return readNamesByShortID(named ?? [], tx.readShortID);
   });
 
   // What a rule's names are checked against, for the issues you see beside it.
@@ -263,6 +268,7 @@ export function createRules(options: RulesOptions) {
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     readEffects,
     readZone,
+    readUseNames,
     writeRule,
   });
 
@@ -299,6 +305,7 @@ export function createRules(options: RulesOptions) {
     consent,
     placeLists,
     readZone,
+    readUseNames,
     readShownUses: kit.policyPort(async (tx, shown: readonly SubjectRef[]) => {
       const uses = await readUses(shown, tx.readShortID);
 
@@ -314,6 +321,7 @@ export function createRules(options: RulesOptions) {
         maxHours: maxMandateHours,
         you: consent.you,
         readZone,
+        readUseNames,
         writeRule,
         writeOpened: mandates.writeOpened,
       }),
@@ -321,13 +329,14 @@ export function createRules(options: RulesOptions) {
 
     'rules.end-mandate': kit.operation(buildEndMandate({ items, writeEnded: mandates.writeEnded })),
 
-    'rules.suggest': kit.operation(buildSuggestRule({ readZone, writeRule })),
+    'rules.suggest': kit.operation(buildSuggestRule({ readZone, readUseNames, writeRule })),
 
     'rules.list-standing': kit.operation(
       buildListStanding({
         you: consent.you,
         items,
         readZone,
+        readUseNames,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),
     ),
@@ -344,6 +353,7 @@ export function createRules(options: RulesOptions) {
       apply: async (tx, input) => {
         const stored = await readStoredRules(tx, input.state ?? 'active');
         const zone = await readWordsZone(readZone, tx.wired);
+        const useNames = await readUseNames(tx.wired);
 
         const names = readNames(tx.wired);
 
@@ -365,7 +375,11 @@ export function createRules(options: RulesOptions) {
             words:
               rule.body === null
                 ? null
-                : toRuleWords(rule.body, { zone, noteBy: noteWriters.get(rule.item.id) }),
+                : toRuleWords(rule.body, {
+                    zone,
+                    noteBy: noteWriters.get(rule.item.id),
+                    names: useNames,
+                  }),
             mandateID: mandateIDs.get(rule.item.id) ?? null,
           })),
         );
@@ -374,35 +388,11 @@ export function createRules(options: RulesOptions) {
 
     'rules.read-later-times': kit.operation(buildReadLaterTimes(options.laterTimes ?? LATER_TIMES)),
 
-    'rules.history': kit.operation({
-      description: 'Lists every version of one rule, oldest first.',
-      input: z.object({ rule: ruleIDSchema }),
-      output: historyOutputSchema,
-      refusal: missingSchema,
-      impact: () => READ_IMPACT,
-      describe: (input) => ({ sentence: `Show the history of the rule ${input.rule}`, fields: [] }),
-      apply: async (tx, input) => {
-        const item = await readRuleRef(tx, input.rule);
+    'rules.history': kit.operation(buildRuleHistory(items)),
 
-        if (item === null) {
-          return refuse({ code: 'missing' });
-        }
-
-        const versions = [];
-
-        for (const head of await items.history(tx, item)) {
-          const read = await items.read(tx, item, head.version);
-
-          const body = read.kind === 'found' ? read.item.body : null;
-
-          versions.push({ version: head.version, atMs: head.atMs, actorID: head.actorID, body });
-        }
-
-        return done(versions);
-      },
-    }),
-
-    'rules.change': kit.operation(buildChangeRule({ you: consent.you, items, mandates, readZone })),
+    'rules.change': kit.operation(
+      buildChangeRule({ you: consent.you, items, mandates, readZone, readUseNames }),
+    ),
 
     'rules.grant': kit.operation(
       buildGrantRules({
@@ -411,6 +401,7 @@ export function createRules(options: RulesOptions) {
         writeChange: grants.writeChange,
         writeOffersClosed: offers.writeOffersClosed,
         readZone,
+        readUseNames,
       }),
     ),
 
@@ -423,6 +414,7 @@ export function createRules(options: RulesOptions) {
         consent,
         placeLists,
         readZone,
+        readUseNames,
         readNames,
         items,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
@@ -486,8 +478,10 @@ export function createRules(options: RulesOptions) {
     const action = toRuledAction(input, zone, { places, contacts, uses });
     const condition = toConditionInput(action);
     const listed = readListed(tx.wired, input.operation);
+    const names = uses.length === 0 ? new Map<string, string>() : await readUseNames(tx.wired);
 
     const ruling = pickConsent(consent, {
+      names,
       input,
       ruleRuling: (latestAfterSeq) =>
         pickRuling(collectRulesSince(stored, action, latestAfterSeq), action, () => ({

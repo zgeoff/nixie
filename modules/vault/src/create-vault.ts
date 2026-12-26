@@ -74,6 +74,7 @@ import { VAULT_MIGRATIONS } from './schema/vault-migrations.ts';
 import { ENTRIES_PROJECTION } from './state/entries-projection.ts';
 import { GROUPS_PROJECTION } from './state/groups-projection.ts';
 import { PAGES_PROJECTION } from './state/pages-projection.ts';
+import { readNamedGroups } from './state/read-named-groups.ts';
 import { readWaitingEntries } from './state/read-waiting-entries.ts';
 import type {
   Card,
@@ -479,6 +480,8 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
 
       return view === null ? null : { salt: view.salt, copies: view.copies };
     }),
+
+    readNamedGroups: kit.readPort(readNamedGroups),
 
     // What the page needs for one act that opens a locked secret or changes the lock, or null.
     readLockNeeds: kit.readPort((tx, asked: AskedAct) =>

@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import type { MatchFields, RuleCheck, RulingKind } from '../types.ts';
+import type { MatchFields, RuleCheck, RulingKind, UseNames } from '../types.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
 import { renderAddress } from './render-address.ts';
 import { renderCodeSpan } from './render-code-span.ts';
@@ -24,14 +24,17 @@ const VALUES: Readonly<Record<RuleWording, RenderValue>> = {
 };
 
 // A rule as one sentence, such as "**Allow** `notebook.write` when it can be undone.", built on the
-// host so every client shows the same words. A time reads on the zone's wall clock.
+// host so every client shows the same words. A time reads on the zone's wall clock, and a thing the
+// rule names by ID reads by its name where names has one.
 export function renderRuleWords(
   rule: WordedRule,
   zone: string,
   wording: RuleWording = 'marked',
+  names: UseNames = new Map(),
 ): string {
   const isAllow = rule.ruling === 'allow';
   const renderValue = VALUES[wording];
+  const renderUsed: RenderValue = (id) => renderValue(names.get(id) ?? id);
   const mark = wording === 'marked' ? '**' : '';
 
   const lead = match(rule.ruling)
@@ -45,7 +48,8 @@ export function renderRuleWords(
       ? 'any action'
       : joinOr(rule.effects.map((effect) => renderValue(effect)));
 
-  const phrases = collectPhrases({ ...rule, effects: undefined }, isAllow, renderValue);
+  const renderers = { renderValue, renderUsed };
+  const phrases = collectPhrases({ ...rule, effects: undefined }, isAllow, renderers);
   const when = phrases.length === 0 ? '' : ` when ${joinAnd(phrases)}`;
 
   const until =
@@ -58,7 +62,7 @@ export function renderRuleWords(
   const except =
     rule.except === undefined
       ? ''
-      : `, except when ${joinOr(rule.except.map((block) => joinAnd(collectPhrases(block, !isAllow, renderValue))))}`;
+      : `, except when ${joinOr(rule.except.map((block) => joinAnd(collectPhrases(block, !isAllow, renderers))))}`;
 
   const reach = isAllow && isOpenCommand(rule) ? renderReach(rule) : '';
 
@@ -75,12 +79,20 @@ function joinList(items: readonly string[], word: string): string {
   return items.length <= 1 ? last : `${items.slice(0, -1).join(', ')} ${word} ${last}`;
 }
 
+interface Renderers {
+  readonly renderValue: RenderValue;
+
+  // for the ID of a thing that the action uses
+  readonly renderUsed: RenderValue;
+}
+
 function collectPhrases(
   fields: MatchFields,
   isAllow: boolean,
-  renderValue: RenderValue,
+  renderers: Renderers,
 ): readonly string[] {
   const impact = fields.impact;
+  const renderValue = renderers.renderValue;
 
   return [
     ...(fields.effects === undefined ? [] : [renderEffects(fields.effects, isAllow, renderValue)]),
@@ -106,7 +118,7 @@ function collectPhrases(
       : [
           `its cause is ${joinOr(fields.subjects.map((subject) => renderValue(`${subject.type} ${subject.id}`)))}`,
         ]),
-    ...(fields.uses === undefined ? [] : [renderUses(fields.uses, isAllow, renderValue)]),
+    ...(fields.uses === undefined ? [] : [renderUses(fields.uses, isAllow, renderers)]),
     ...(fields.actors === undefined
       ? []
       : [`the actor is ${joinOr(fields.actors.map((actor) => renderValue(actor)))}`]),
@@ -161,13 +173,16 @@ function renderMost(price: number): string {
 function renderUses(
   uses: NonNullable<MatchFields['uses']>,
   isAllow: boolean,
-  renderValue: RenderValue,
+  renderers: Renderers,
 ): string {
+  const renderValue = renderers.renderValue;
+  const renderUsed = renderers.renderUsed;
+
   if (!isAllow) {
     const listed = uses.map((used) =>
       used.in === undefined
         ? `any ${renderValue(used.type)}`
-        : `${renderValue(used.type)} ${joinOr(used.in.map((id) => renderValue(id)))}`,
+        : `${renderValue(used.type)} ${joinOr(used.in.map((id) => renderUsed(id)))}`,
     );
 
     return `it uses ${joinOr(listed)}`;
@@ -179,7 +194,7 @@ function renderUses(
 
     return entries.some((entry) => entry.in === undefined)
       ? `it uses any ${renderValue(type)}`
-      : `every ${renderValue(type)} it uses is ${joinOr(ids.map((id) => renderValue(id)))}`;
+      : `every ${renderValue(type)} it uses is ${joinOr(ids.map((id) => renderUsed(id)))}`;
   });
 
   return joinAnd(held);

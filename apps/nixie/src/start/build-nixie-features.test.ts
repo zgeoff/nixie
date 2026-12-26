@@ -258,6 +258,46 @@ test.each([
   },
 );
 
+test('it names the group of accounts in the words of a rule, on the card, in the list and in a test', async () => {
+  const accounts = await startAccountNixie();
+  const groupID = await accounts.addGroup('shops');
+  const entryID = await accounts.addAccount('marlow');
+
+  await accounts.you.act('vault.edit', { entryID, groupID });
+  await accounts.retireRule('allow-account-sign-in');
+  await accounts.act('vault.sign-in', 'https://library.example/sign-in', { entryID, submit: 'E3' });
+
+  const offered = await accounts.alwaysAllow();
+  const rules = await accounts.readRules();
+
+  const written = rules.find((rule) => rule.words?.words.includes('vault.group'));
+
+  invariant(written?.body, 'the rule for the group is listed');
+
+  const tested = await accounts.you.act('rules.test', {
+    draft: { body: written.body },
+    action: {
+      operation: 'vault.sign-in',
+      actorID: 'assistant',
+      input: {},
+      impact: { changesData: true, undoable: false, widensAccess: false, destinations: [] },
+    },
+  });
+
+  expect({ offered, listed: written.words, tested }).toMatchObject({
+    offered: expect.stringContaining('every `vault.group` it uses is `shops`'),
+    listed: { words: expect.stringContaining('every `vault.group` it uses is `shops`') },
+    tested: {
+      kind: 'done',
+      value: {
+        draft: {
+          words: { words: expect.stringContaining('every `vault.group` it uses is `shops`') },
+        },
+      },
+    },
+  });
+});
+
 test('it tells a browser of a waiting card, unasked, once no page was on screen for 2 minutes', async () => {
   const notified = await startNotifiedNixie();
   const phone = await notified.addBrowser('Potting shed phone');

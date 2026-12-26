@@ -24,7 +24,7 @@ test.each([
           },
           blocks: 0,
         },
-        { subject: { type: 'tasks.task', id: 'tidy' }, zone: 'UTC' },
+        { subject: { type: 'tasks.task', id: 'tidy' }, zone: 'UTC', names: new Map() },
         row.wording,
       ),
     ).toBe(row.words);
@@ -43,7 +43,7 @@ test('it leaves the ID of another subject that starts with the ID of the subject
       },
       blocks: 0,
     },
-    { subject: { type: 'garden.bed', id: 'north' }, zone: 'UTC' },
+    { subject: { type: 'garden.bed', id: 'north' }, zone: 'UTC', names: new Map() },
     'plain',
   );
 

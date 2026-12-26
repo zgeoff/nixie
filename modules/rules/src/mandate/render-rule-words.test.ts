@@ -4,6 +4,27 @@ import type { WordedRule } from './render-rule-words.ts';
 
 test.each<[string, WordedRule, string]>([
   [
+    'an allow',
+    { ruling: 'allow', uses: [{ type: 'garden.bed', in: ['bed_1', 'bed_2'] }] },
+    '**Allow** any action when every `garden.bed` it uses is `herbs` or `bed_2`.',
+  ],
+  [
+    'a deny with an exception',
+    {
+      ruling: 'deny',
+      uses: [{ type: 'garden.bed', in: ['bed_1'] }],
+      except: [{ uses: [{ type: 'garden.bed', in: ['bed_1'] }] }],
+    },
+    '**Deny** any action when it uses `garden.bed` `herbs`, except when every `garden.bed` it uses is `herbs`.',
+  ],
+])('#renderRuleWords names a used thing that has a name in %s', (_case, rule, expected) => {
+  const names = new Map([['bed_1', 'herbs']]);
+
+  expect(renderRuleWords(rule, 'UTC', 'marked', names)).toBe(expected);
+});
+
+test.each<[string, WordedRule, string]>([
+  [
     'an allow rule on effects',
     { ruling: 'allow', effects: ['notebook.write'] },
     '**Allow** `notebook.write`.',
