@@ -508,30 +508,14 @@ test('it keeps a mail trigger while the account is off and tells the conversatio
   const heard = JSON.stringify(ctx.requests[0]?.messages);
 
   expect(after.triggerID).toBeNull();
+  expect(after.when).toBeNull();
   expect(after.problem).toInclude('This trigger can no longer start the task');
   expect(heard).toInclude('Seed check');
   expect(heard).toInclude('This trigger can no longer start the task');
   expect(heard).not.toInclude('orchard.example');
-});
-
-test('it gives no warning about a forgotten task when the account goes too', async () => {
-  const ctx = await setupTest();
-  const connected = await ctx.connect();
-
-  const accountID = connected.accountID;
-
-  const created = await ctx.browser.act('tasks.create', {
-    name: 'Seed check',
-    brief: 'Count seeds.',
-    when: { on: 'google.mail-arrived', match: { accountID } },
-  });
-
-  invariant(created.kind === 'done', 'the mail starts a task');
-
-  const taskID = created.value.taskID;
-
-  const removed = await ctx.browser.act('tasks.forget', { taskID });
-  const forgotten = await ctx.browser.act('google.forget-account', { accountID });
+  expect(heard).not.toInclude(accountID);
+  expect(heard).not.toInclude('wren@example.org');
+  expect(heard.match(/This trigger can no longer start the task/gu)).toHaveLength(1);
 
   ctx.advance(84 * 60_000);
   ctx.script({ text: 'Dry.' });
@@ -539,17 +523,59 @@ test('it gives no warning about a forgotten task when the account goes too', asy
   await ctx.post('How is the soil?');
 
   await waitFor(() => {
-    expect(ctx.requests).toHaveLength(1);
+    expect(ctx.requests).toHaveLength(2);
   });
 
-  const heard = JSON.stringify(ctx.requests[0]?.messages);
-
-  expect(removed.kind).toBe('done');
-  expect(forgotten.kind).toBe('done');
-  expect(heard).toInclude('How is the soil?');
-  expect(heard).not.toInclude('Seed check');
-  expect(heard).not.toInclude('This trigger can no longer start the task');
+  expect(JSON.stringify(ctx.requests[1]?.messages)).toInclude('How is the soil?');
 });
+
+test.each(['task', 'account'])(
+  'it gives no warning about a forgotten task when the %s goes first',
+  async (first) => {
+    const ctx = await setupTest();
+    const connected = await ctx.connect();
+
+    const accountID = connected.accountID;
+
+    const created = await ctx.browser.act('tasks.create', {
+      name: 'Seed check',
+      brief: 'Count seeds.',
+      when: { on: 'google.mail-arrived', match: { accountID } },
+    });
+
+    invariant(created.kind === 'done', 'the mail starts a task');
+
+    const taskID = created.value.taskID;
+
+    // Hold the conversation so a warning queued just before the task goes cannot be read yet.
+    const only = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
+
+    await ctx.browser.act('kernel.pause', { only });
+
+    const forgetTask = () => ctx.browser.act('tasks.forget', { taskID });
+    const forgetAccount = () => ctx.browser.act('google.forget-account', { accountID });
+    const before = first === 'task' ? await forgetTask() : await forgetAccount();
+    const after = first === 'task' ? await forgetAccount() : await forgetTask();
+
+    ctx.advance(84 * 60_000);
+    ctx.script({ text: 'Dry.' });
+
+    await ctx.browser.act('kernel.resume', { only });
+    await ctx.post('How is the soil?');
+
+    await waitFor(() => {
+      expect(ctx.requests).toHaveLength(1);
+    });
+
+    const heard = JSON.stringify(ctx.requests[0]?.messages);
+
+    expect(before.kind).toBe('done');
+    expect(after.kind).toBe('done');
+    expect(heard).toInclude('How is the soil?');
+    expect(heard).not.toInclude('Seed check');
+    expect(heard).not.toInclude('This trigger can no longer start the task');
+  },
+);
 
 test('it shows the model no word of a mail once you forgot its account', async () => {
   const ctx = await setupTest();
