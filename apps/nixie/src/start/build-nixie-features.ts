@@ -27,6 +27,7 @@ import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
+import { makeSiteDeniedRead } from '../computer/make-site-denied-read.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieGoogle } from '../google/build-nixie-google.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
@@ -280,6 +281,7 @@ export function buildNixieFeatures(
     scanText: secretsService.scanText,
     pageChecks: secretsService.unsealing.pageChecks,
     wasTyped: assistant.threads.wasTyped,
+    isSiteDenied: makeSiteDeniedRead(ruling.policy, actors.assistant),
     timeZone: () => parts.homeZone,
   });
 
