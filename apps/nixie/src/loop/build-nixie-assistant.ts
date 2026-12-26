@@ -178,6 +178,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       recentCount: 20,
     },
     isRecordSearchable: true,
+    scrubText: needs.secretsService.scrubText,
     giveFiles: needs.files.give,
     homeZone: parts.homeZone,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>
@@ -286,6 +287,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
       running.readThreadModel(wired, threadID),
     readZone,
+    scrubText: needs.secretsService.scrubText,
     maxNotes: parts.maxNotes,
     noteChars: parts.noteChars,
   });
@@ -298,6 +300,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readMomentsOf: (wired, action, items): ReturnType<ReadMomentsOf> =>
       momentKeeping.readLinksTo(wired, action, items),
     settings: parts.memory ?? {},
+    scrubText: needs.secretsService.scrubText,
     readRecord: threading.readRecord,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
     readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>

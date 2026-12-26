@@ -1274,6 +1274,7 @@
       },
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "modules/health": {

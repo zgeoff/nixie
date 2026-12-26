@@ -31,8 +31,6 @@ const listInput = z.strictObject({
     ),
   text: z
     .string()
-    .min(1)
-    .max(200)
     .exactOptional()
     .describe('Words that the subject or the text holds, in any case, such as invoice.'),
   isUnread: z
@@ -74,7 +72,7 @@ const listOutput = z.object({
 });
 
 export function buildListMail(
-  options: Pick<MailOptions, 'isOwner'>,
+  options: Pick<MailOptions, 'isOwner' | 'scrubText'>,
 ): Operation<MailScope, ListInput, z.output<typeof listOutput>, MailRefusal> {
   return {
     description:
@@ -99,7 +97,7 @@ export function buildListMail(
 
         return mail === null
           ? refuseMail('unknown-mail')
-          : done({ mails: [toListed(mail)], next: null });
+          : done({ mails: [toListed(mail, options.scrubText)], next: null });
       }
 
       const before = input.before === undefined ? null : await readMailRow(tx, input.before);
@@ -108,10 +106,10 @@ export function buildListMail(
         return refuseMail('unknown-mail');
       }
 
-      const page = await readPage(tx, input, before);
+      const page = await readPage(tx, input, before, options.scrubText);
 
       return done({
-        mails: page.mails.map((mail) => toListed(mail)),
+        mails: page.mails.map((mail) => toListed(mail, options.scrubText)),
         next: page.next === null ? null : toMailID(page.next),
       });
     },
@@ -135,18 +133,20 @@ async function readOneMail(
   return mail ?? null;
 }
 
-function toListed(mail: OpenedMail): z.output<typeof listedMail> {
+type ScrubText = MailOptions['scrubText'];
+
+function toListed(mail: OpenedMail, scrubText: ScrubText): z.output<typeof listedMail> {
   const row = mail.row;
   const words = mail.words;
 
   return {
     mailID: toMailID(row.mail_id),
     threadID: toThreadID(row.thread_id),
-    from: words === null ? null : toShown(words.from),
+    from: words === null ? null : toShown(scrubText(words.from)),
     ...(row.state === 'received' || words === null
       ? {}
-      : { to: words.to.map((address) => toShown(address)) }),
-    subject: words === null ? null : toShown(words.subject),
+      : { to: words.to.map((address) => toShown(scrubText(address))) }),
+    subject: words === null ? null : toShown(scrubText(words.subject)),
     atMs: row.at_ms,
     isUnread: row.is_unread === 1,
     ...(row.state === 'received' ? {} : { state: row.state }),
@@ -168,6 +168,7 @@ async function readPage(
   tx: ReadTx<MailScope>,
   input: ListInput,
   start: MailRow | null,
+  scrubText: ScrubText,
 ): Promise<{ readonly mails: readonly OpenedMail[]; readonly next: string | null }> {
   const limit = input.limit ?? DEFAULT_LIMIT;
   const mails: OpenedMail[] = [];
@@ -184,7 +185,7 @@ async function readPage(
 
     const opened = await readMails(tx, rows);
 
-    mails.push(...opened.filter((mail) => isListed(input, mail)));
+    mails.push(...opened.filter((mail) => isListed(input, mail, scrubText)));
 
     before = rows.at(-1) ?? null;
 
@@ -201,7 +202,7 @@ async function readPage(
   };
 }
 
-function isListed(input: ListInput, mail: OpenedMail): boolean {
+function isListed(input: ListInput, mail: OpenedMail, scrubText: ScrubText): boolean {
   const words = mail.words;
 
   if (words === null) {
@@ -212,7 +213,9 @@ function isListed(input: ListInput, mail: OpenedMail): boolean {
 
   const hasText =
     wanted === undefined ||
-    [words.subject, words.text, words.html].some((text) => text.toLowerCase().includes(wanted));
+    [words.subject, words.text, words.html].some((text) =>
+      scrubText(text).toLowerCase().includes(wanted),
+    );
 
   return hasText && (input.from === undefined || isSentBy(input.from, words.from));
 }

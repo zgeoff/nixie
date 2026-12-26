@@ -120,7 +120,7 @@ function setupTest() {
       });
 
       return {
-        you: host.capability(owner, ['texts.list', 'texts.read', 'texts.forget', 'kernel.forget']),
+        you: host.capability(owner, ['texts.connect', 'texts.list', 'kernel.forget']),
 
         // Whether each v1 record still opens in the imported history, by its sequence.
         readHistory: (sequences: readonly number[]) =>
@@ -169,6 +169,14 @@ test('it brings in each text with its IDs, its words and the time it came, and l
   invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
 
   const started = await ctx.startImported();
+
+  await started.you.act('texts.connect', {
+    number: '+15550100002',
+    accountID: 'account-1',
+    keyID: 'key-1',
+    keySecret: 'pear-pear-pear',
+  });
+
   const listed = await started.you.act('texts.list', {});
 
   expect({ counts: outcome.manifest.counts, listed }).toMatchObject({
@@ -176,7 +184,7 @@ test('it brings in each text with its IDs, its words and the time it came, and l
     listed: {
       kind: 'done',
       value: {
-        number: null,
+        number: '+15550100002',
         texts: [
           { textID: 't-club', from: 'Garden Club', body: 'The seeds came', atMs: 20_500 },
           {
@@ -239,7 +247,11 @@ test("it erases v1's records of a text, of its arrival and of the wake that show
 
   const started = await ctx.startImported();
   const before = await started.readHistory([20, 21, 22, 23]);
-  const forgotten = await started.you.actByName('texts.forget', { textID: 't-code' });
+
+  const forgotten = await started.you.actByName('kernel.forget', {
+    subject: { type: 'texts.text', id: 't-code' },
+  });
+
   const after = await started.readHistory([20, 21, 22, 23]);
 
   expect({ forgotten: forgotten.kind, before, after }).toStrictEqual({

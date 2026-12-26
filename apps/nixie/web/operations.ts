@@ -9373,6 +9373,7 @@ declare module '@heynixie/contract' {
             | 'ended'
             | 'skipped';
           readonly isAsking: boolean;
+          readonly isPausedByNixie: boolean;
           readonly tools: readonly string[];
           readonly startsOn: string | null;
           readonly startsWhen: string | null;
@@ -9383,6 +9384,7 @@ declare module '@heynixie/contract' {
           readonly run: {
             // field: id of tasks.run
             readonly runID: string;
+            readonly threadID: string;
 
             // field: time
             readonly openedAtMs: number;
@@ -9533,6 +9535,7 @@ declare module '@heynixie/contract' {
           | 'ended'
           | 'skipped';
         readonly isAsking: boolean;
+        readonly isPausedByNixie: boolean;
         readonly tools: readonly string[];
         readonly startsOn: string | null;
         readonly startsWhen: string | null;
@@ -9543,6 +9546,7 @@ declare module '@heynixie/contract' {
         readonly run: {
           // field: id of tasks.run
           readonly runID: string;
+          readonly threadID: string;
 
           // field: time
           readonly openedAtMs: number;

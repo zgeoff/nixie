@@ -70,6 +70,10 @@ export async function startModelHost(plan: ModelHostPlan) {
 
   await writeFile(keyPath, 'orchard-secret-key\n');
 
+  const shedKeyPath = join(folder, 'shed.key');
+
+  await writeFile(shedKeyPath, 'shed-secret-key\n');
+
   const mountedSecrets = new Set<string>();
 
   const logLines: string[] = [];
@@ -104,7 +108,9 @@ export async function startModelHost(plan: ModelHostPlan) {
   invariant(model !== undefined, 'the settings name a model');
 
   const shed =
-    plan.shedURL === undefined ? [] : [buildShedProvider(plan.shedURL, plan.isNew !== true)];
+    plan.shedURL === undefined
+      ? []
+      : [buildShedProvider(plan.shedURL, shedKeyPath, plan.isNew !== true)];
 
   const web =
     plan.webDir === undefined
@@ -237,7 +243,7 @@ function buildHomeSettings(
   };
 }
 
-function buildShedProvider(baseURL: string, hasKey: boolean) {
+function buildShedProvider(baseURL: string, keyPath: string, hasKey: boolean) {
   const provider = createDeploymentProvider({
     profile: {
       api: 'anthropic-messages',
@@ -248,7 +254,7 @@ function buildShedProvider(baseURL: string, hasKey: boolean) {
       cacheLifetime: 'short',
     },
     contextWindow: 200_000,
-    readKey: () => Promise.resolve('shed-secret-key'),
+    readKey: () => readFile(keyPath, 'utf8'),
   });
 
   const connect = provider.connect;

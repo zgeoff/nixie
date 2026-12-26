@@ -13,12 +13,14 @@ conversation. A card that a call raised pops up on every page but the approvals 
 - card: each card outside "Did it happen?" is one line that opens. It has "Approve", or the action's
   own name, "Reject" and "Ask me later".
 - reject: "Reject" opens a note, and a second press sends it. "Keep it" goes back.
-- edit: the user changes the card's text before approving.
+- edit: the user changes the card's text before approving. A card under "Did it happen?" has no
+  "Edit", because "Send it again" sends the same words.
 - always-allow: the user saves a rule from the card, under "Remember a permission". That takes a
   passkey. The card then says "Rule added", with "Undo".
 - several: the user approves the ticked routine cards, or all of them, with one press.
 - follow: after the user approves something that nixie sends, such as a web fetch, the card changes
-  with no reload until it says how the send ended. It says when a pause holds the send.
+  with no reload until it says how the send ended. While a pause or anything else holds what the
+  user approved, the card says that nixie goes on "once the hold ends".
 - pop-up: the conversation shows its cards one at a time over its page, until the user answers or
   dismisses each. A card in front stays there when a newer one comes. A dismissed card still waits
   in Approvals.

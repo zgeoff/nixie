@@ -48,6 +48,14 @@ async function setupTest() {
       return draft.parse(result.value).draftID;
     },
 
+    // The lines of each mail that went which say whom it goes to and what it is about.
+    listSentHeaders: () =>
+      mailbox.listSent().map((sent) => {
+        const [head = ''] = Buffer.from(sent.raw).toString('latin1').split('\r\n\r\n');
+
+        return head.split(/\r\n|\r|\n/u).filter((line) => /^(?:to|cc|bcc|subject):/iu.test(line));
+      }),
+
     // The mails that went, with every address and the words.
     readSent: () =>
       mailbox.listSent().map((sent) => {
@@ -98,6 +106,171 @@ test('it sends a mail to everyone it names, in one form of each address', async 
       text: 'Is it free on Saturday?',
     },
   ]);
+});
+
+test.each([
+  ['subject', { subject: '   ' }, 'Subject:    \r\n'],
+  ['text', { text: '   ' }, `\r\n\r\n${Buffer.from('   ').toString('base64')}\r\n`],
+])('it sends a mail whose %s holds only spaces, and keeps them', async (_name, words, went) => {
+  const ctx = await setupTest();
+  const sent = await ctx.act('google.mail-send', { ...ctx.mail, ...words });
+
+  const [mail] = ctx.mailbox.listSent();
+
+  expect(sent.kind).toBe('done');
+  expect(Buffer.from(mail?.raw ?? '').toString('latin1')).toContain(went);
+});
+
+test('it answers a mail with a text that holds only spaces', async () => {
+  const ctx = await setupTest();
+  const messageID = await ctx.takeIn({ from: 'sam@example.org', subject: 'The ladder' });
+  const sent = await ctx.act('google.mail-reply', { messageID, text: '   ' });
+
+  expect(sent.kind).toBe('done');
+  expect(ctx.readSent()).toMatchObject([{ subject: 'Re: The ladder', text: '' }]);
+});
+
+test.each([
+  ['an empty', ''],
+  ['a null', null],
+])('it sends plain text alone for %s HTML, and shows none on the card', async (_name, html) => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('google.mail-send');
+
+  await ctx.act('google.mail-send', { ...ctx.mail, html });
+
+  const [card] = await ctx.readCards();
+
+  await ctx.approve([]);
+
+  const [mail] = ctx.mailbox.listSent();
+  const raw = Buffer.from(mail?.raw ?? '').toString('latin1');
+
+  expect(JSON.stringify(card?.description)).not.toContain('HTML');
+  expect(raw).toContain('text/plain');
+  expect(raw).not.toContain('text/html');
+});
+
+test.each([
+  ['an empty', ''],
+  ['a null', null],
+])('it sends the text that you changed on the card of a mail with %s HTML', async (_name, html) => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('google.mail-send');
+
+  await ctx.act('google.mail-send', { ...ctx.mail, html });
+  await ctx.approve([{ path: ['text'], value: 'Is it free on Sunday?' }]);
+
+  expect(ctx.readSent()).toMatchObject([{ text: 'Is it free on Sunday?' }]);
+});
+
+test.each([
+  ['an empty', ''],
+  ['a null', null],
+])('it answers a mail in plain text alone for %s HTML', async (_name, html) => {
+  const ctx = await setupTest();
+  const messageID = await ctx.takeIn({ from: 'sam@example.org', subject: 'The ladder' });
+  const sent = await ctx.act('google.mail-reply', { messageID, text: 'Ten works.', html });
+
+  const [mail] = ctx.mailbox.listSent();
+  const raw = Buffer.from(mail?.raw ?? '').toString('latin1');
+
+  expect(sent.kind).toBe('done');
+  expect(raw).toContain('text/plain');
+  expect(raw).not.toContain('text/html');
+});
+
+test('it sends a mail whose words you changed to spaces on its card', async () => {
+  const ctx = await setupTest();
+
+  ctx.rules.rule = (input) => (input.effects.includes('google.mail-send') ? 'ask' : 'allow');
+
+  await ctx.act('google.mail-send', ctx.mail);
+
+  await ctx.approve([
+    { path: ['subject'], value: '   ' },
+    { path: ['text'], value: '   ' },
+  ]);
+
+  expect(ctx.readSent()).toMatchObject([{ subject: '', text: '' }]);
+});
+
+test.each(['\n', '\r', '\r\n'])(
+  'it sends a line break %j in a subject as a space, in one header that adds nobody',
+  async (lineBreak) => {
+    const ctx = await setupTest();
+
+    const subject = `The ladder${lineBreak}Bcc: kim@example.org`;
+
+    const sent = await ctx.act('google.mail-send', { ...ctx.mail, subject });
+
+    expect(sent.kind).toBe('done');
+
+    expect(ctx.listSentHeaders()).toStrictEqual([
+      ['To: sam@example.org', 'Subject: The ladder Bcc: kim@example.org'],
+    ]);
+  },
+);
+
+test('it sends a line break that you put in the subject on the card as a space, and adds nobody', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('google.mail-send');
+
+  await ctx.act('google.mail-send', ctx.mail);
+  await ctx.approve([{ path: ['subject'], value: 'The ladder\nBcc: kim@example.org' }]);
+
+  expect(ctx.listSentHeaders()).toStrictEqual([
+    ['To: sam@example.org', 'Subject: The ladder Bcc: kim@example.org'],
+  ]);
+});
+
+test('it answers a mail that it sent with a line break in its subject, and adds nobody', async () => {
+  const ctx = await setupTest();
+
+  const sent = await ctx.act('google.mail-send', {
+    ...ctx.mail,
+    subject: 'The ladder\nBcc: kim@example.org',
+  });
+
+  invariant(sent.kind === 'done', 'the mail went');
+
+  const messageID = z.object({ messageID: z.string() }).parse(sent.value).messageID;
+
+  await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
+
+  expect(ctx.listSentHeaders().at(-1)).toStrictEqual([
+    'To: sam@example.org',
+    'Subject: Re: The ladder Bcc: kim@example.org',
+  ]);
+});
+
+test('it sends a draft with a line break in its subject to nobody more', async () => {
+  const ctx = await setupTest();
+
+  const draftID = await ctx.writeDraft({
+    ...ctx.mail,
+    subject: 'The ladder\nBcc: kim@example.org',
+  });
+
+  await ctx.act('google.mail-send-draft', { draftID });
+
+  expect(ctx.listSentHeaders()).toStrictEqual([
+    ['To: sam@example.org', 'Subject: The ladder Bcc: kim@example.org'],
+  ]);
+});
+
+test.each([
+  ['an empty subject', { subject: '' }],
+  ['an empty text', { text: '' }],
+])('it refuses a mail with %s', async (_name, words) => {
+  const ctx = await setupTest();
+  const sent = await ctx.act('google.mail-send', { ...ctx.mail, ...words });
+
+  expect(sent.kind).toBe('invalid');
+  expect(ctx.readSent()).toStrictEqual([]);
 });
 
 test('it opens a mail that it sent by the ID that the send returned', async () => {

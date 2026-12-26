@@ -1,4 +1,5 @@
 import { SendRefusedError, field } from '@heynixie/kernel';
+import { toExactOptional } from '@zgeoff/std';
 import { z } from 'zod';
 import { accountIDInput } from '../sends/account-id-input.ts';
 import { addMark } from '../sends/add-mark.ts';
@@ -29,16 +30,20 @@ import { readFile } from './read-file.ts';
 import { toFileURL } from './to-file-url.ts';
 import { writeSeenFile } from './write-seen-file.ts';
 
-const changeInput = z.strictObject({
-  accountID: accountIDInput,
-  fileID: fileIDInput,
-  name: FILE_FIELD_INPUTS.name
-    .exactOptional()
-    .describe('A new name for the file, such as Trip plan. Leave it out to keep the name.'),
-  text: FILE_FIELD_INPUTS.text.describe(
-    'The whole new content, which replaces all of the old: Markdown for a Google Doc, and plain text for a text file.',
-  ),
-});
+// null keeps the name. It leaves the input here, so the rules judge it as a name left out.
+const changeInput = z
+  .strictObject({
+    accountID: accountIDInput,
+    fileID: fileIDInput,
+    name: FILE_FIELD_INPUTS.name
+      .nullable()
+      .exactOptional()
+      .describe('A new name for the file, such as Trip plan. Leave it out to keep the name.'),
+    text: FILE_FIELD_INPUTS.text.describe(
+      'The whole new content, which replaces all of the old: Markdown for a Google Doc, and plain text for a text file.',
+    ),
+  })
+  .transform((input) => toExactOptional({ ...input, name: input.name ?? undefined }));
 
 const changeOutput = z.object({
   accountID: accountIDSchema,

@@ -177,11 +177,11 @@ export function buildNixieFeatures(
   // The browser that the assistant drives could be showing your places page.
   const readIsActing = (): Promise<boolean> => Promise.resolve(computer.readIsActing());
 
-  const places = buildNixiePlaces(
-    actors,
-    [texts.readOwnPlaces, google.readOwnPlaces],
+  const places = buildNixiePlaces(actors, {
+    own: [texts.readOwnPlaces, google.readOwnPlaces],
+    scrubText: secretsService.scrubText,
     readIsActing,
-  );
+  });
 
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
@@ -314,6 +314,7 @@ export function buildNixieFeatures(
   const mail = buildNixieMail(actors, parts, {
     isYours: places.lists['@owner'],
     tagLinks: web.tagLinks,
+    scrubText: secretsService.scrubText,
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({

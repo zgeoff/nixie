@@ -26,6 +26,9 @@ async function setupTest() {
 
   const pageSchema = z.object({ entries: z.array(entrySchema), next: z.string().nullable() });
   const answers: Record<string, DeskAnswer> = {};
+
+  const secrets = new Set<string>();
+
   const session = buildFakeEncoderSession({ meanings: { flat: 1, apartment: 1, cake: 2 } });
 
   const searching = search.create({
@@ -48,6 +51,8 @@ async function setupTest() {
     isKindNamed: () => true,
     wakeLimit: { times: 4, tells: 'home' },
     isRecordSearchable: true,
+    scrubText: (text) =>
+      [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
   });
 
   const host = await startTestHost({
@@ -75,6 +80,9 @@ async function setupTest() {
     description: service.owner.operations['threads.read'].description,
     clock: host.clock,
     answers,
+    writeSecret: (secret: string) => {
+      secrets.add(secret);
+    },
     readPage,
     readPageBytes: async (input: object) => {
       const result = await host.host
@@ -566,6 +574,64 @@ test('it marks a message longer than 2,000 characters in a list, and reads it wh
     text: 'a'.repeat(25_000),
   });
 });
+
+test.each([1, 11, 21])(
+  'it scrubs a message before it cuts it in a list and a search, %i characters into a secret',
+  async (shown) => {
+    const ctx = await setupTest();
+
+    const start = `plums ${'a'.repeat(1994 - shown)}`;
+
+    await ctx.tell('home', { text: `${start}marrow-bean-51-trellis by the old shed` });
+
+    ctx.writeSecret('marrow-bean-51-trellis');
+
+    const listed = await ctx.readTexts({ include: ['others'] });
+    const found = await ctx.readTexts({ include: ['others'], query: 'plums' });
+
+    const text = `${start}[secret removed] by the old shed`.slice(0, 2000);
+
+    expect({ listed, found }).toStrictEqual({
+      listed: [['others', text]],
+      found: [['others', text]],
+    });
+  },
+);
+
+test.each([1, 11, 21])(
+  'it pages through the scrubbed text of a whole message, %i characters into a secret',
+  async (shown) => {
+    const ctx = await setupTest();
+
+    await ctx.tell('home', { text: 'a'.repeat(25_000) });
+
+    const plain = await ctx.readPage({ include: ['others'] });
+
+    const plainID = 'entries' in plain ? (plain.entries[0]?.messageID ?? '') : '';
+
+    const [firstPlain] = await ctx.readWholePages(plainID);
+
+    const cutAt = firstPlain?.text?.length ?? 0;
+    const start = 'a'.repeat(cutAt - shown);
+
+    await ctx.tell('home', { text: `${start}marrow-bean-51-trellis${'b'.repeat(5000)}` });
+
+    ctx.writeSecret('marrow-bean-51-trellis');
+
+    const listed = await ctx.readPage({ include: ['others'], newestFirst: true });
+
+    const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
+
+    const pages = await ctx.readWholePages(messageID);
+
+    const scrubbed = `${start}[secret removed]${'b'.repeat(5000)}`;
+
+    expect(pages.map((page) => page.text)).toStrictEqual([
+      scrubbed.slice(0, cutAt),
+      scrubbed.slice(cutAt),
+    ]);
+  },
+);
 
 test('it refuses an after that points inside a character of a whole message', async () => {
   const ctx = await setupTest();

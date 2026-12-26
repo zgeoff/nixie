@@ -12,6 +12,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issues.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
@@ -421,6 +422,49 @@ test("it wakes the conversation with a mail as outside text, though the mail cop
       '(outside text)',
     ],
   });
+});
+
+test('it tells the conversation how to open a link of a mail, and where your own mail is, by tools that it has', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('conversation.post', { text: 'What can you do with mail?' });
+
+  await waitFor(() => {
+    expect(ctx.modelRequests).toHaveLength(1);
+  });
+
+  const tools = ctx.modelRequests[0]?.tools ?? [];
+  const describe = (name: string) => tools.find((tool) => tool.name === name)?.description;
+
+  expect({
+    issues: collectToolTextIssues(tools),
+    read: describe('mail_read'),
+    list: describe('mail_list'),
+    send: describe('mail_send'),
+  }).toStrictEqual({
+    issues: [],
+    read: expect.stringMatching(/ and marks it read, .* pass that ID as linkID to web_fetch\.$/u),
+    list: expect.toEndWith('google_list_accounts shows which accounts are connected.'),
+    send: expect.toEndWith('google_list_accounts shows which accounts are connected.'),
+  });
+});
+
+test('it names no tool for a link or for your own mail to a task that has neither', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Nothing new.', when: ctx.isTask });
+
+  await ctx.createTask(['mail.list', 'mail.read', 'mail.send']);
+
+  await waitFor(() => {
+    expect(ctx.modelRequests.filter(ctx.isTask)).toHaveLength(1);
+  });
+
+  const tools = ctx.modelRequests.find(ctx.isTask)?.tools ?? [];
+  const mail = tools.filter((tool) => ['mail_list', 'mail_read', 'mail_send'].includes(tool.name));
+  const named = mail.map((tool) => /web_fetch|google_|Gmail/u.test(tool.description));
+
+  expect(named).toStrictEqual([false, false, false]);
 });
 
 test('it words a wait for mail on its card', async () => {

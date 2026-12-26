@@ -13,8 +13,13 @@ async function setupTest() {
   const kit = defineFeature()({ name: 'garden', subjects: {}, migrations: [] });
   const dug: string[] = [];
 
+  // The tools that fail to say whether they are offered.
+  const lost = new Set<string>();
+
   const buildDig = (tool: string) =>
     kit.operation({
+      isOffered: () =>
+        lost.has(tool) ? Promise.reject(new Error(`the ${tool} is lost`)) : Promise.resolve(true),
       description: `Digs with a ${tool}.`,
       input: z.strictObject({}),
       output: z.string(),
@@ -31,31 +36,30 @@ async function setupTest() {
     operations: { 'garden.spade': buildDig('spade'), 'garden.fork': buildDig('fork') },
   });
 
-  const testHost = await startTestHost({ features: [garden] });
+  const offerFailures: unknown[] = [];
+
+  const testHost = await startTestHost({
+    features: [garden],
+    log: (event, fields) => {
+      if (event === 'kernel.offer_failed') {
+        offerFailures.push(fields?.['operation']);
+      }
+    },
+  });
 
   const capability = testHost.capability(['garden.spade', 'garden.fork']);
-  const listings: string[] = [];
 
   // Keeps its keys, as a thread's step does.
   const step: ToolStep = {
-    ...buildToolStep({
-      threadID: 'thread-1',
-      capability: {
-        ...capability,
-        listOffered: (wired) => {
-          listings.push('listed');
-
-          return capability.listOffered(wired);
-        },
-      },
-    }),
+    ...buildToolStep({ threadID: 'thread-1', capability }),
     act: (key, operation, input) => capability.actByName(operation, input, { once: key }),
     findAction: (key, operation) => capability.findAction(operation, key),
   };
 
   return {
     dug,
-    listings,
+    lost,
+    offerFailures,
     readTools: (tools: ToolSurface) =>
       testHost.host.readPorts((wired) => tools.readTools({ wired, canLoad: true, carried: [] })),
     buildUse: (name: string): ToolUse => ({
@@ -115,12 +119,14 @@ test('it gives a name that two surfaces use to the first of them', async () => {
   expect({ count: listed.loaded.length, dug: ctx.dug }).toStrictEqual({ count: 1, dug: ['spade'] });
 });
 
-test('it asks once what is offered for one read of the tools of two surfaces', async () => {
+test('it logs an operation that fails to say whether it is offered once for the listing of each surface', async () => {
   const ctx = await setupTest();
+
+  ctx.lost.add('fork');
 
   await ctx.readTools(ctx.open([ctx.spade, ctx.fork]));
 
-  expect(ctx.listings).toStrictEqual(['listed']);
+  expect(ctx.offerFailures).toStrictEqual(['garden.fork', 'garden.fork']);
 });
 
 test('it puts what a tool can call in its description for a runner whose tools stay fixed', async () => {
