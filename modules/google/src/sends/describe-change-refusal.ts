@@ -37,7 +37,7 @@ function describeItemRefusal(refusal: ItemRefusal, ownerName: string): string {
     )
     .with(
       'nothing-to-change',
-      () => 'It already stands as you asked, so there is nothing to change.',
+      () => 'The call names nothing to change. Give at least one field or guest to change.',
     )
     .with(
       'shared-file',

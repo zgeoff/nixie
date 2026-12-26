@@ -78,8 +78,8 @@ test('it lists the pages open in every tab, and drops one unheard from for 120 s
   const first = ctx.openTab();
   const second = ctx.openTab();
 
-  ctx.live.setViews(first, [ctx.view], 0);
-  ctx.live.setViews(second, [{ ...ctx.view, viewID: 'view-2' }], 60_000);
+  ctx.live.setViews(first, [ctx.view], [], 0);
+  ctx.live.setViews(second, [{ ...ctx.view, viewID: 'view-2' }], [], 60_000);
 
   expect({
     now: ctx.live.listViews('shown-1', 60_000).map((view) => view.viewID),
@@ -97,6 +97,7 @@ test('it keeps up to 16 open pages of one shown thing', () => {
       ...ctx.view,
       viewID: `view-${String(index)}`,
     })),
+    [],
     0,
   );
 
@@ -105,12 +106,13 @@ test('it keeps up to 16 open pages of one shown thing', () => {
 
 test('it keeps the last 20 errors of a page', () => {
   const ctx = setupTest();
+  const page = { shownID: 'shown-1', revision: 1 };
 
   for (let count = 1; count <= 21; count += 1) {
-    ctx.live.addError('shown-1', { atMs: count, message: `broken ${String(count)}` });
+    ctx.live.addError(page, { atMs: count, message: `broken ${String(count)}` });
   }
 
-  const errors = ctx.live.listErrors('shown-1');
+  const errors = ctx.live.listErrors(page);
 
   expect([errors.length, errors[0]?.message, errors.at(-1)?.message]).toStrictEqual([
     20,

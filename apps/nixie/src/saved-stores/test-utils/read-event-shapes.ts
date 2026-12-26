@@ -23,8 +23,17 @@ export async function readEventShapes(
     let page = await source.log.read(tx, { limit: PAGE });
 
     while (page.length > 0) {
-      for (const envelope of page.filter((event) => event.payload.kind === 'present')) {
-        const event = await readStoredEvent(source.log, tx, envelope);
+      const present = page.filter((event) => event.payload.kind === 'present');
+
+      const payloads = await source.log.readPayloads(
+        tx,
+        present.map((envelope) => envelope.eventID),
+      );
+
+      for (const envelope of present) {
+        const payload = payloads.get(envelope.eventID);
+
+        const event = await readStoredEvent(source.log, tx, { envelope, payload });
 
         lines.add(formatEventShape(event, pickDataKeys(event, dataKeys)));
       }
@@ -36,10 +45,19 @@ export async function readEventShapes(
   return [...lines].toSorted();
 }
 
-async function readStoredEvent(log: EventLog, tx: ReadTransaction, envelope: EventEnvelope) {
-  const read = await log.readPayload(tx, envelope.eventID);
+interface PresentEvent {
+  readonly envelope: EventEnvelope;
+  readonly payload: Awaited<ReturnType<EventLog['readPayload']>> | undefined;
+}
 
-  invariant(read.kind === 'present', () => `${envelope.eventID} has a ${read.kind} payload`);
+async function readStoredEvent(log: EventLog, tx: ReadTransaction, present: PresentEvent) {
+  const envelope = present.envelope;
+  const read = present.payload;
+
+  invariant(
+    read?.kind === 'present',
+    () => `${envelope.eventID} has a ${read?.kind ?? 'missing'} payload`,
+  );
 
   const attachments: Uint8Array[] = [];
 
