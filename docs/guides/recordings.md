@@ -13,24 +13,23 @@ question.
 2. Set up billing for the key's Google Cloud project. Without billing, Google may use your
    recordings to improve its products, and people at Google may listen to them. See
    [Google's terms](https://aistudio.google.com/docs/terms) for how your country changes this.
-3. On nixie's "Recordings" page, paste the key in "Key" and press the "Save" beside it.
-4. Leave the model and its prices as they are, unless you want another model. The prices fit
-   `gemini-3.8-flash` at what Google charges from January 2027. nixie works out the cost of each
+3. On nixie's "Recordings" page, paste the key in "Key" and press the "Save" beside it. Expect:
+   "nixie has the key." nixie tries the key with the first question, so a wrong key shows only then.
+4. Leave the model and its prices as they are, unless you want another model. The prices match what
+   Google charges for `gemini-3.8-flash` from January 2027. nixie works out the cost of each
    question from them, and shows it on the "Spending" page.
 
 For another model, or when Google changes its prices, work out the two prices from
-[Google's list](https://aistudio.google.com/docs/pricing), which gives them for a million tokens:
+[Google's list](https://aistudio.google.com/docs/pricing). Google prices a million tokens at a time,
+so use these counts:
 
 - A second of a recording is 32 tokens in.
 - A question is up to 3,000 tokens in and 500 tokens out.
 
-When you save the key, expect: "nixie has the key." nixie tries the key with the first question, so
-a wrong key shows only then.
-
 ## Ask about a recording
 
-1. In the conversation, press "Recording" and pick a file. A message takes one recording of up to 20
-   minutes and 50 MB.
+1. In the conversation, press "Recording" and pick a file. You can attach one recording to a
+   message, of up to 20 minutes and 50 MB.
 2. Write what you want to know, such as "What does the caller ask me to bring?", and press "Send".
 
 The assistant can ask again later about a recording that you sent before.
@@ -45,4 +44,4 @@ microphone. nixie keeps no sound of it.
    typing on".
 3. Tap the message box, then the microphone on the keyboard.
 
-When it says "Voice typing blocked", press that for the steps that allow the microphone.
+When you see "Voice typing blocked", press it for the steps that allow the microphone.

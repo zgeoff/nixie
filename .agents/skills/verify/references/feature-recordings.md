@@ -38,7 +38,8 @@ bun verify browser snapshot
 ```
 
 With a key saved, "Recording" shows beside "Photos" in the conversation. No browser command can pick
-a file there, so write the bytes of `buildMP3Bytes(12)`, a sound of 12 seconds from
+a file there, so send one with `send-upload`. To make the file, write the bytes of
+`buildMP3Bytes(12)`, a sound of 12 seconds from
 [the files feature's test utils](../../../../modules/files/src/test-utils/index.ts), to
 `/tmp/greenhouse.mp3` with `bun -e`.
 
@@ -61,8 +62,13 @@ file. Read what the assistant got back with `model input`. For a task, queue `--
 
 ## Gotchas
 
-- The stand-in refuses a key that ends in `wrong`, as the service refuses one that it doesn't know.
+- To check a wrong key, save one that ends in `wrong`. The stand-in refuses it, as the service
+  refuses a key that it doesn't know.
 - nixie keeps a key without trying it, so a wrong key shows only at the first question.
-- The stand-in keeps what it heard until `up --restart`, also after `action reset-data`.
-- Send an MP3, because `send-upload` gives a WAV file a type that nixie takes no recording in.
-- After a reload the browser forgets that it allowed the microphone, so the control starts over.
+- To clear what the stand-in heard, run `up --restart`, because `action reset-data` keeps it.
+- Send an MP3, because `send-upload` gives a WAV file a type that nixie doesn't accept for a
+  recording.
+- To check an upload of a file too large for one request, send `buildMP3Bytes(1190)`, a sound of
+  almost 20 minutes.
+- After a reload, press "Turn on voice typing" again, because the browser forgets that it allowed
+  the microphone.
