@@ -1,34 +1,26 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createTestStack } from './create-test-stack.ts';
 import { writeStoreCopy } from './write-store-copy.ts';
 
 async function setupTest() {
-  const root = await mkdtemp(join(tmpdir(), 'nixie-store-copy-'));
+  const stack = createTestStack();
 
-  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const folder = await mkdtemp(join(tmpdir(), 'nixie-store-copy-'));
 
-  return {
-    first: await mkdtemp(join(root, 'first-')),
-    second: await mkdtemp(join(root, 'second-')),
-  };
+  stack.defer(() => rm(folder, { recursive: true, force: true }));
+
+  return { folder };
 }
 
-test('it copies the prepared data and key even after another copy changed both files', async () => {
+test('it refuses to replace a database that a test already copied', async () => {
   const ctx = await setupTest();
 
-  const installed = { data: Uint8Array.of(1, 2), rootKey: new Uint8Array(32).fill(7) };
+  const installedAtMs = Date.UTC(2026, 2, 4, 9);
 
-  const first = await writeStoreCopy(ctx.first, installed);
+  await writeStoreCopy(ctx.folder, installedAtMs);
 
-  await writeFile(first.dataPath, 'changed');
-  await writeFile(first.rootKeyPath, 'changed');
-
-  const second = await writeStoreCopy(ctx.second, installed);
-
-  expect({
-    data: await Bun.file(second.dataPath).bytes(),
-    rootKey: await Bun.file(second.rootKeyPath).bytes(),
-  }).toStrictEqual(installed);
+  await expect(writeStoreCopy(ctx.folder, installedAtMs)).rejects.toMatchObject({ code: 'EEXIST' });
 });

@@ -11,7 +11,7 @@ import { startComputerJourney } from '../computer/test-utils/start-computer-jour
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { openBrowserPage } from '../test-utils/open-browser-page.ts';
 import { readStoredTexts } from '../test-utils/read-stored-texts.ts';
-import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { writeJourneyStore } from '../test-utils/write-journey-store.ts';
 import { writeWebClientBuild } from '../test-utils/write-web-client-build.ts';
 
 async function setupTest() {
@@ -28,7 +28,7 @@ async function setupTest() {
 
   const installedAtMs = Date.UTC(2026, 11, 16, 12);
 
-  const store = await writeInstalledStore(folder, installedAtMs);
+  const store = await writeJourneyStore(folder);
 
   const started = await startComputerJourney({
     store,

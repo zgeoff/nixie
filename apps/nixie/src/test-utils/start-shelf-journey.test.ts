@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { toSettledResult } from '@zgeoff/std';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { startShelfJourney } from './start-shelf-journey.ts';
-import { writeInstalledStore } from './write-installed-store.ts';
+import { writeJourneyStore } from './write-journey-store.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-shelf-'));
@@ -21,7 +21,7 @@ async function setupTest() {
 
   const installedAtMs = Date.UTC(2026, 11, 16, 12);
 
-  const store = await writeInstalledStore(folder, installedAtMs);
+  const store = await writeJourneyStore(folder);
 
   const served = await startShelfJourney({
     store,

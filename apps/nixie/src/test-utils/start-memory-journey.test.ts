@@ -6,8 +6,8 @@ import { waitFor } from '@zgeoff/testing';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
-import { writeInstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
+import { writeJourneyStore } from './write-journey-store.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-memory-journey-'));
@@ -18,7 +18,7 @@ async function setupTest() {
 
   return {
     clock: buildJourneyClock(installedAtMs),
-    store: await writeInstalledStore(folder, installedAtMs),
+    store: await writeJourneyStore(folder),
     writeModel: (texts: readonly string[]) =>
       writeJourneyModel(
         folder,

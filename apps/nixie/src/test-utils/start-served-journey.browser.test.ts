@@ -28,10 +28,10 @@ import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney } from './start-served-journey.ts';
 import { startStreamCounter } from './start-stream-counter.ts';
 import type { StreamCounter } from './start-stream-counter.ts';
-import { writeInstalledStore } from './write-installed-store.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
+import { writeJourneyStore } from './write-journey-store.ts';
 import { writeWebClientBuild } from './write-web-client-build.ts';
 
 interface StartedOn {
@@ -58,7 +58,7 @@ async function setupTest() {
     await rm(folder, { recursive: true, force: true });
   });
 
-  const store = await writeInstalledStore(folder, Date.UTC(2026, 11, 16, 12));
+  const store = await writeJourneyStore(folder);
 
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 

@@ -33,7 +33,7 @@ import { writeRestoredBackup } from './write-restored-backup.ts';
 import { writeStoryBackup } from './write-story-backup.ts';
 
 // Every part starts at the same instant with the key that opens saved stores.
-const installed = await readInstalledStore(STORY_START_MS, STORY_ROOT_KEY);
+await readInstalledStore(STORY_START_MS, STORY_ROOT_KEY);
 
 export interface WrittenStory {
   // The part's name, which names its folder in a saved store.
@@ -61,7 +61,7 @@ export async function writeStory(
 
   await mkdir(folder, { recursive: true });
 
-  const store = await writeStoreCopy(folder, installed);
+  const store = await writeStoreCopy(folder, STORY_START_MS, STORY_ROOT_KEY);
 
   const logged: string[] = [];
 

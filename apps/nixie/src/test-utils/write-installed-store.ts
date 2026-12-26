@@ -12,12 +12,10 @@ export interface InstalledStore {
 // Writes a store installed at installedAtMs, and its root key, into folder. Every store a process
 // writes for one time and key is a copy of one real install, so they share the root key, the installation
 // ID and the actor IDs: a test that needs two installs to differ runs the install itself.
-export async function writeInstalledStore(
+export function writeInstalledStore(
   folder: string,
   installedAtMs?: number,
   rootKey?: Uint8Array,
 ): Promise<InstalledStore> {
-  const installed = await readInstalledStore(installedAtMs, rootKey);
-
-  return writeStoreCopy(folder, installed);
+  return writeStoreCopy(folder, installedAtMs, rootKey);
 }

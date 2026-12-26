@@ -7,11 +7,8 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { openBrowserPage } from './open-browser-page.ts';
-import { readInstalledStore } from './read-installed-store.ts';
 import { startServedJourney } from './start-served-journey.ts';
-import { writeStoreCopy } from './write-store-copy.ts';
-
-const installed = await readInstalledStore(Date.UTC(2026, 11, 16, 12));
+import { writeJourneyStore } from './write-journey-store.ts';
 
 export interface WallJourneyPlan {
   // Writes the web client's build into the folder, and returns where.
@@ -41,7 +38,7 @@ export async function startWallJourney(plan: WallJourneyPlan) {
     await rm(folder, { recursive: true, force: true });
   });
 
-  const store = await writeStoreCopy(folder, installed);
+  const store = await writeJourneyStore(folder);
   const webDir = await plan.writeWebDir(folder);
   const served = await startServedJourney(store, 0, { webDir });
 

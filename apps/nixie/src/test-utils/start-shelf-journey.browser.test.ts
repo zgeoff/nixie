@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { openBrowserPage } from './open-browser-page.ts';
 import { startShelfJourney } from './start-shelf-journey.ts';
-import { writeInstalledStore } from './write-installed-store.ts';
+import { writeJourneyStore } from './write-journey-store.ts';
 import { writeWebClientBuild } from './write-web-client-build.ts';
 
 async function setupTest() {
@@ -22,7 +22,7 @@ async function setupTest() {
 
   const installedAtMs = Date.UTC(2026, 11, 16, 12);
 
-  const store = await writeInstalledStore(folder, installedAtMs);
+  const store = await writeJourneyStore(folder);
   const webDir = await writeWebClientBuild(folder, 'test-utils/start-shelf-web.tsx');
 
   const served = await startShelfJourney({

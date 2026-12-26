@@ -11,9 +11,9 @@ import { buildSearchTurn } from './build-search-turn.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney } from './start-served-journey.ts';
-import { writeInstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
+import { writeJourneyStore } from './write-journey-store.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-code-journey-'));
@@ -44,7 +44,7 @@ async function setupTest() {
     },
   };
 
-  const store = await writeInstalledStore(folder, Date.UTC(2026, 11, 16, 12));
+  const store = await writeJourneyStore(folder);
 
   return {
     writeModel: (turns: readonly JourneyTurn[]) =>
