@@ -1,13 +1,4 @@
-import type { AccountPin } from '../types';
-
-export interface TaskAccounts {
-  // The accounts that the task is given, or null for a task that v1 held to none, which gets each one
-  // that is on.
-  readonly accounts: readonly string[] | null;
-
-  // What v1 held the task to and v2 can't, each as a phrase. A task with any arrives paused.
-  readonly lostHolds: readonly string[];
-}
+import type { AccountPin, TaskAccounts } from '../types';
 
 // v1 held each tool to its own accounts, and v2 holds the whole task. So a task fits only when all its
 // tools had the same accounts, and each of those is on in nixie.

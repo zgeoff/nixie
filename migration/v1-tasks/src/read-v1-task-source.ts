@@ -109,7 +109,7 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
 
 // A v1 from before it connected to accounts has no table of them.
 function readConnections(source: V1Source): V1TaskSource['connections'] {
-  return hasTable(source, 'connections')
+  return readHasTable(source, 'connections')
     ? source.all('SELECT short_id, connection_id FROM connections').map((row) => ({
         short_id: readText(row, 'short_id'),
         connection_id: readText(row, 'connection_id'),
@@ -117,7 +117,7 @@ function readConnections(source: V1Source): V1TaskSource['connections'] {
     : [];
 }
 
-function hasTable(source: V1Source, name: 'connections' | 'coding_sessions'): boolean {
+function readHasTable(source: V1Source, name: 'connections' | 'coding_sessions'): boolean {
   const tables = source.all("SELECT name FROM sqlite_master WHERE type = 'table'");
 
   return tables.some((row) => isRecord(row) && row['name'] === name);
@@ -164,7 +164,7 @@ function readOptionalInteger(row: unknown, column: string): number | null {
 
 // A v1 from before coding sessions has no table of them.
 function readCodingTasks(source: V1Source): V1TaskSource['codingTasks'] {
-  return hasTable(source, 'coding_sessions')
+  return readHasTable(source, 'coding_sessions')
     ? source.all('SELECT task_id, unbound_at FROM coding_sessions').map((row) => ({
         task_id: readText(row, 'task_id'),
         is_open: readOptionalInteger(row, 'unbound_at') === null,
