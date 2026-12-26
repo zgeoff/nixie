@@ -103,9 +103,8 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   const availabilityListeners = new Set<() => void>();
   const lateListeners = new Set<() => void>();
 
-  // The readers whose first good read since the page came back is still to come, each with what aborts
-  // its latest try.
-  const lateReaders = new Map<LiveReader, AbortController>();
+  // Readers awaiting a good read after a return or an erase. A burst of erases has no try yet.
+  const lateReaders = new Map<LiveReader, AbortController | null>();
 
   const notifyLate = (): void => {
     for (const listener of lateListeners) {
@@ -172,6 +171,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     // The read on its way may hold the state from before the erase, so it no longer counts, and the
     // reader stays late until the read that follows the burst.
     lateReaders.get(reader)?.abort();
+    lateReaders.set(reader, null);
     eraseGatherer.add(reader, event);
   };
 
@@ -196,7 +196,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     state.reading = new AbortController();
 
     for (const controller of lateReaders.values()) {
-      controller.abort();
+      controller?.abort();
     }
 
     lateReaders.clear();
@@ -261,6 +261,10 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
             if (reader.shouldRead(event.event)) {
               handleEvent(reader, event.event);
             }
+          }
+
+          if (event.event.eventKind === ERASED_EVENT_KIND) {
+            notifyLate();
           }
         }
 

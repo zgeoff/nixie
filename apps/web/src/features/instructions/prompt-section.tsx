@@ -7,6 +7,7 @@ import { describeRequestError } from '../../system/errors/describe-request-error
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatPromptName } from './format-prompt-name.ts';
+import { isForgottenDraft } from './is-forgotten-draft.ts';
 import { listShownTexts } from './list-shown-texts.ts';
 import { PromptHistory } from './prompt-history.tsx';
 import { ResetControl } from './reset-control.tsx';
@@ -30,9 +31,32 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
   const shown = read.data !== undefined && 'parts' in read.data ? read.data : null;
   const name = formatPromptName(props.prompt);
 
+  const history = useQuery({
+    ...buildOperationQuery(nixie, 'instructions.versions', { prompt: props.prompt }),
+    enabled: false,
+  });
+
   const updateDraft = (part: string, draft: TextDraft | null): void => {
     setDrafts((held) => ({ ...held, [part]: draft }));
   };
+
+  if (shown !== null) {
+    const open = Object.entries(drafts);
+
+    const left = open.filter(
+      ([part, draft]) =>
+        draft === null ||
+        !isForgottenDraft(draft, {
+          version: shown.version,
+          words: findYours(shown, part),
+          versions: history.isError ? [] : history.data?.versions,
+        }),
+    );
+
+    if (left.length < open.length) {
+      setDrafts(Object.fromEntries(left));
+    }
+  }
 
   return (
     <article aria-label={name} className={pageStyles.stack}>
@@ -65,8 +89,14 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
           )}
           <PromptHistory
             isEditing={(part) => (drafts[part ?? ''] ?? null) !== null}
-            onUse={(change) => {
-              updateDraft(change.part ?? '', { text: change.after, base: shown.version });
+            onUse={(change, source) => {
+              updateDraft(change.part ?? '', {
+                source,
+                text: change.after,
+                start: change.after,
+                base: shown.version,
+                yours: findYours(shown, change.part ?? ''),
+              });
             }}
             prompt={props.prompt}
           />
@@ -74,6 +104,11 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
       )}
     </article>
   );
+}
+
+// Your words for one part of the prompt, or null for none.
+function findYours(read: PromptRead, part: string): string | null {
+  return listShownTexts(read).find((text) => (text.part ?? '') === part)?.yours ?? null;
 }
 
 interface UnusedNoteProps {

@@ -7,6 +7,7 @@ import { formatClosedState } from './format-closed-state.ts';
 import { useClosedSend } from './use-closed-send.ts';
 
 export interface GoneOutcomeProps {
+  readonly isForgotten: boolean;
   readonly actionID: string;
   readonly questionID: string;
 }
@@ -14,7 +15,7 @@ export interface GoneOutcomeProps {
 // How a question ended that left the list with no answer from this page, where you answered it, and how
 // the send that the answer approved ends.
 export function GoneOutcome(props: GoneOutcomeProps): ReactNode {
-  const closed = useClosedSend({ actionID: props.actionID, questionID: props.questionID });
+  const closed = useClosedSend(props);
   const state = closed.state;
   const followed = closed.followed;
 
