@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createReadyImp } from '@impz/testing';
 import { startHostImpd } from './start-host-impd.ts';
 
 async function setupTest() {
@@ -14,7 +15,8 @@ test('it records the env and signals of a command that a guest runs', async () =
   const imp = ctx.imp;
 
   await imp.impd.seedImage('guest');
-  await imp.impd.client.imps.create({ name: 'shed', image: 'guest' });
+
+  await createReadyImp(imp.impd.client, { name: 'shed', image: 'guest' });
 
   const exec = await imp.port.openExec('shed', ['cat'], {
     env: { CROP: 'peas' },
@@ -35,7 +37,8 @@ test("it answers a command with the test's own handler, and records nothing", as
   const imp = await ctx.startImpd({ guest: { exec: () => ({ code: 7 }) } });
 
   await imp.impd.seedImage('guest');
-  await imp.impd.client.imps.create({ name: 'shed', image: 'guest' });
+
+  await createReadyImp(imp.impd.client, { name: 'shed', image: 'guest' });
 
   const exec = await imp.port.openExec('shed', ['cat'], { env: {}, killGraceMs: 1000 });
   const exit = await exec.exit;

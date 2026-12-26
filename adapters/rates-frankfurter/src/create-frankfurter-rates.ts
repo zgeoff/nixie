@@ -26,7 +26,9 @@ const latestSchema = z.object({
   date: z.iso.date(),
 
   // How many units of each currency one dollar buys.
-  rates: z.record(z.string(), z.number().positive()),
+  rates: z
+    .record(z.string(), z.number().positive())
+    .refine((rates) => Object.keys(rates).length > 0),
 });
 
 const REQUEST_TIMEOUT_MS = 10_000;

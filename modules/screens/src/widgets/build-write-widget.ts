@@ -36,13 +36,15 @@ const input = z.strictObject({
     .optional(),
 });
 
+const outputSchema = z.object({ widgetID: field.id(WIDGET_TYPE), revision: z.int() });
+
 export function buildWriteWidget(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Writes a widget, a small web page for a region of a screen, and returns its widgetID and revision. Use it for a new widget, or to replace every file of one. To change part of one, use screens_edit_widget. Nothing shows until you publish the revision with screens_publish_widget. A widget has up to 128 files and 8 MiB.',
     input,
     content: ['name', 'manifest', 'put'],
-    output: z.object({ widgetID: field.id(WIDGET_TYPE), revision: z.int() }),
+    output: outputSchema,
     refusal: editRefusal,
     describeRefusal: describeScreensRefusal,
     check: (given) => {

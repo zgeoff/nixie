@@ -35,6 +35,8 @@ function setupTest() {
     backups: () => note('backups', { backups: [] }),
     restoreBackup: () => note('restoreBackup', { restored: 'data-1' }),
     updatePlanSignIn: (signIn) => note('updatePlanSignIn', signIn),
+    answerRecording: (answer) => note('answerRecording', answer),
+    listenerReceived: () => note('listenerReceived', { questions: [] }),
     updateCodingService: () => note('updateCodingService', { url: 'https://coding.example' }),
     updateCodingSession: () => note('updateCodingSession', { sessions: [] }),
     codingSessions: () => note('codingSessions', { sessions: [] }),

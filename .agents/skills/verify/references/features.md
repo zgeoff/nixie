@@ -14,10 +14,13 @@
   assistant sign in with it
 - [sign-up-for-account](feature-sign-up-for-account.md): Have the assistant open an account, with a
   password that nixie makes
+- [pay-with-card](feature-pay-with-card.md): Have the assistant pay at a checkout, and read what it
+  spent
 
 ## Conversation
 
 - [chat](feature-chat.md): Send a message, and read the reply
+- [recordings](feature-recordings.md): Send a recording, and let the assistant ask about it
 - [mail](feature-mail.md): Connect a mailbox, send a mail, and wake on its reply
 - [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part

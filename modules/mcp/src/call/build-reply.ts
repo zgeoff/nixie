@@ -35,15 +35,16 @@ export type ToolReply =
   // The server said no, and may have changed something before it did.
   | { readonly kind: 'refused'; readonly reason: string }
 
-  // The tool may have done its work, and nixie can't read what came of it.
-  | { readonly kind: 'broken'; readonly reason: string };
+  // The tool may have done its work, and nixie can't use what it answered. The fault follows the name of
+  // the tool, and holds no word of the server.
+  | { readonly kind: 'broken'; readonly fault: string };
 
 // What a call gives its caller, out of the result that the server sent.
 export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
   const parsed = toolResultSchema.safeParse(result).data;
 
   if (parsed === undefined) {
-    return { kind: 'broken', reason: "the server answered in a form that nixie can't read" };
+    return { kind: 'broken', fault: "answered in a form that nixie can't read" };
   }
 
   if (parsed.resultType !== undefined && parsed.resultType !== 'complete') {
@@ -74,7 +75,7 @@ export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
   if (plan.data !== null) {
     return data !== undefined && plan.data.safeParse(data).success
       ? { kind: 'done', text: '', data, pictures, leftOut, isBlank: isBlankData(data) }
-      : { kind: 'broken', reason: "the server's data doesn't fit the form that it lists" };
+      : { kind: 'broken', fault: "answered, but its answer doesn't fit the form that it lists" };
   }
 
   // A server that answers with data should repeat it as text, so the data counts only alone.

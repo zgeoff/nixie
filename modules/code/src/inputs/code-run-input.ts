@@ -41,6 +41,24 @@ const skillsInput = z
     'Up to 10 skills from your skill list, each copied read-only to /skills/<name>/, such as ["invoice-format"]. Leave it out for none.',
   );
 
+const language = z
+  .enum(['python', 'javascript', 'typescript', 'bash'], {
+    error: 'set language to python, javascript, typescript or bash',
+  })
+  .describe(
+    'The language of the program: python, javascript or typescript, which Bun runs, or bash.',
+  );
+
+const program = z
+  .string({ error: 'set program to the code, up to 100,000 characters' })
+  .min(1, { error: 'set program to the code, up to 100,000 characters' })
+  .max(CODE_RUN_LIMITS.programCharacters, {
+    error: 'set program to the code, up to 100,000 characters',
+  })
+  .describe(
+    'The program, up to 100,000 characters. It runs as one file in the work folder. It writes the files it returns under out/, at most 50 files and 20 MiB, or the call returns no files.',
+  );
+
 // The input of code.run, with its rules across files: no part that is empty or only dots, nothing under
 // out/, no path twice, and no path that is also a folder of another. It names a note, a page or a
 // skill only when the distribution can read one.
@@ -50,22 +68,8 @@ export function buildCodeRunInput(ports: CodeInputPorts): z.ZodType<CodeRunInput
   const filesError = `set files to a list of up to 50 ${entryShape} entries`;
 
   const shape = {
-    language: z
-      .enum(['python', 'javascript', 'typescript', 'bash'], {
-        error: 'set language to python, javascript, typescript or bash',
-      })
-      .describe(
-        'The language of the program: python, javascript or typescript, which Bun runs, or bash.',
-      ),
-    program: z
-      .string({ error: 'set program to the code, up to 100,000 characters' })
-      .min(1, { error: 'set program to the code, up to 100,000 characters' })
-      .max(CODE_RUN_LIMITS.programCharacters, {
-        error: 'set program to the code, up to 100,000 characters',
-      })
-      .describe(
-        'The program, up to 100,000 characters. It runs as one file in the work folder. It writes the files it returns under out/, at most 50 files and 20 MiB, or the call returns no files.',
-      ),
+    language,
+    program,
     files: z
       .array(buildFileEntry(ports), { error: filesError })
       .max(CODE_RUN_LIMITS.inputFiles, { error: filesError })

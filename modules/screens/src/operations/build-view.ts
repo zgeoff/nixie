@@ -8,11 +8,13 @@ import { viewOutput } from './constants.ts';
 import { readOwnScreen } from './read-own-screen.ts';
 import { writeOnline } from './write-online.ts';
 
+const inputSchema = z.strictObject({});
+
 // Opens the connection of the page that asks, and makes the screen of a session that never had one.
 export function buildView(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description: 'Follows what the screen of this session shows.',
-    input: z.strictObject({}),
+    input: inputSchema,
     output: viewOutput,
     recordsUse: [SCREEN_KINDS.connected],
     impact: () => READ_IMPACT,

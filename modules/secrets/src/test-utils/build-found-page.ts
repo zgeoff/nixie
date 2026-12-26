@@ -6,6 +6,6 @@ export function buildFoundPage(origin: string, ...controls: readonly string[]): 
     origin,
     controls: controls.map((control) => ({ control, origin, depth: 0 })),
     left: Promise.resolve(),
-    cardGone: Promise.resolve(),
+    secretGone: Promise.resolve(),
   };
 }

@@ -24,10 +24,10 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                           | v2            | v1 test, or the reason for a change                                                       |
-| ------------------------------------------------------ | ------------- | ----------------------------------------------------------------------------------------- |
-| Types a card at the shop you approved                  | built in part | Secrets, the vault and the computer have their halves and their tests. No wallet pays yet |
-| Forgets the old password once the site's page moves on | kept          | `it types the old password and a new one, and keeps the new one when the page moved`      |
+| What v1 does                                           | v2   | v1 test, or the reason for a change                                                  |
+| ------------------------------------------------------ | ---- | ------------------------------------------------------------------------------------ |
+| Types a card at the shop you approved                  | kept | `it pays with a locked card once one tap approves the payment, and not before`       |
+| Forgets the old password once the site's page moves on | kept | `it types the old password and a new one, and keeps the new one when the page moved` |
 
 ## Contracts
 
@@ -74,7 +74,7 @@ interface OpenedFill {
     origin: string; // of the tab's top page
     controls: { control: string; origin: string; depth: number }[]; // the frame of each field. The top page has depth 0
     left: Promise<unknown>; // settles when the tab leaves this page or closes
-    cardGone: Promise<unknown>; // settles when no card field holds a typed value
+    secretGone: Promise<unknown>; // settles when no field holds a typed secret
   }): Promise<
     | { kind: 'opened'; values: { control: string; value: string }[] }
     | { kind: 'stopped'; at: FillReport['at'] }
@@ -84,7 +84,7 @@ interface OpenedFill {
 // As the browser types each field and before the submit, it reads the frames and the controls again. It
 // stops with 'changed' when the document or a control is no longer the one it found.
 
-// The distribution is to join the two, and hand ports.fill to a feature such as the wallet.
+// The distribution joins the two, and hands ports.fill to a feature such as the wallet.
 const fill = (request) => secretsService.unsealing.fillPage(request, computer.fill);
 ```
 
@@ -185,12 +185,11 @@ each does to the key of a locked secret is in
 The secrets service's half of a fill is built: the checks, the opening, the report and the release
 of each value. [The computer](../features/computer.md) drives the browser and asks `pageChecks`. The
 [vault](../features/vault.md) keeps the cards, and fills a page to sign in, sign up and change a
-password. These parts are not built:
+password. The [wallet](../features/wallet.md) pays with a card.
 
-- No [wallet](../features/wallet.md) pays with a card.
-- A test types a card into a frame of a real Chrome tab. Another types a locked password that nixie
-  made, and a third searches the store and the log for a locked password after a fill. No test
-  searches every error.
+A test types a card into a frame of a real Chrome tab. Another types a locked password that nixie
+made, and a third searches the store and the log for a locked password after a fill. No test
+searches every error.
 
 ## Out of scope
 

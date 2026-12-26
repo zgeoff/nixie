@@ -72,6 +72,7 @@ const kit = defineFeature<WalletTables>()({
   subjects: {
     purchase: { shortIDPrefix: 'pur', forget: 'never' }, // the amounts
     item: { shortIDPrefix: 'itm', forget: 'plain' }, // what you bought, which a forget erases
+    rates: { shortIDPrefix: 'rts', forget: 'never' }, // one, for the rates of every day
   },
   migrations: WALLET_MIGRATIONS,
   uses: {
@@ -83,6 +84,7 @@ const kit = defineFeature<WalletTables>()({
 export interface WalletOptions {
   // The browser. The wallet names no other feature.
   readonly checkout: {
+    readonly viewType: string; // 'computer.view', so that a view's short ID works in the input
     readonly readView: WiredReadPort<[viewID: string], BrowserView | null>;
     readonly fill: (request: FillRequest, view: BrowserView) => Promise<FillReport>;
     readonly readLanding: (
@@ -92,16 +94,20 @@ export interface WalletOptions {
     readonly readPageCopy: (view: BrowserView, signal: AbortSignal) => Promise<Uint8Array>;
   };
 
-  // The cards, which the vault keeps.
+  // The cards, which the vault keeps, each as one secret with the parts number, expiry and code.
   readonly cards: {
+    readonly entryType: string; // 'vault.entry', for the same reason
+    readonly groupType: string; // 'vault.group'
     readonly readCard: WiredReadPort<[entryID: string], Card | null>;
     readonly listCards: WiredReadPort<[], readonly Card[]>;
-    readonly seal: (card: Card) => CardSecrets; // the number, the expiry and the code, still closed
+    readonly seal: (card: Card) => CardSecrets; // each part of the secret, still closed
   };
 
   readonly isOwner: (actor: Actor) => boolean; // whether you act, as memory takes it. For `month`
-  readonly rates: RateSource; // readRates({ network, signal }): every currency in dollars, and the date
+  // readRates({ network, signal }): every currency in dollars, and the date. null with no computer
+  readonly rates: RateSource | null;
   readonly conversionMargin: number; // for the fee of your bank
+  readonly ownerName: string; // what the assistant calls you, for the texts that it reads
 }
 ```
 
@@ -111,14 +117,22 @@ export interface WalletOptions {
 // The distribution.
 const wallet = createWallet({
   checkout: {
+    viewType: 'computer.view',
     readView: computer.readView,
     fill: (request, view) =>
       secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
     readLanding: computer.readLanding,
     readPageCopy: computer.readPageCopy,
   },
-  cards: { readCard: vault.readCard, listCards: vault.listCards, seal: vault.sealCard },
+  cards: {
+    entryType: 'vault.entry',
+    groupType: 'vault.group',
+    readCard: vault.readCard,
+    listCards: vault.listCards,
+    seal: vault.sealCard,
+  },
   isOwner,
+  ownerName: settings.ownerName,
   // adapters/rates-frankfurter, from v1, asking for every currency at once. The settings are v1's:
   // rates_url, and wallet_conversion_margin, 0.03 when left out
   rates: createFrankfurterRates({ url: settings.ratesURL }),
@@ -146,6 +160,9 @@ tapLevels: { 'wallet.open-locked': 'every-time' },
 | `wallet.read`                              | you, the conversation and tasks |
 | `wallet.cancel`                            | the conversation and tasks      |
 | `wallet.forget`, `wallet.mark-not-charged` | you alone                       |
+
+Without a [computer](computer.md) there is no wallet: the conversation and tasks get none of these,
+and nixie reads no rates. The Wallet page still lists what you bought before.
 
 ### `wallet.pay`
 
@@ -185,7 +202,7 @@ const pay = kit.operation({
       ],
     };
   },
-  describe: describePayment, // basis: the card's version and the view
+  describe: describePayment, // basis: the card, its version and the view
   apply: (tx, input) => tx.send(toPayIntent(input, tx.action.id)),
   send: {
     intent: payIntent,
@@ -233,8 +250,9 @@ const pay = kit.operation({
 ```
 
 [Page fills](../core/page-fills.md) says how secrets checks the card fields, their frames and the
-expected total. The vault keeps each card and locks it, as [its locks](vault-locks.md) say, and the
-wallet locks nothing.
+expected total. The vault keeps each card as one secret with named parts, and locks it, as
+[its locks](vault-locks.md) say. The wallet locks nothing. It alone checks that the number, the
+expiry and the code each go into a field of their own kind.
 
 **The card you approve** shows the shop, each payment frame's site, the total on the page, the price
 in dollars, the item, your card's label, whether it repeats, and the picture of the checkout. For a
@@ -266,10 +284,13 @@ repeat it names the unconfirmed purchase and when it was made.
 
 - After a stop, the browser empties the card fields. Until they are empty or the page has gone, the
   tab gives no picture and takes no click.
-- When a payment that the assistant waited for ends unconfirmed, the result says to have you look at
-  your bank. When nobody waits any more, `record` sends that as a message to the thread that paid.
+- When a payment ends unconfirmed, its result gives the reason, and the tool's text tells the
+  assistant to have you look at your bank. A crash, a pause or the time limit can cut a payment off
+  after the note, and then no result can say so. For those, `record` sends a message to the thread
+  that paid.
 - A failed fill keeps a scrubbed copy of the page, in the vault's way, with `isListed: false`. It
-  copies the item.
+  copies the item and the payment's action. The item copies the action too, so forgetting a refused
+  payment, which made no purchase, takes both.
 
 ### The other operations
 
@@ -279,6 +300,9 @@ repeat it names the unconfirmed purchase and when it was made.
 | `cancel`           | `purchaseID`                                                         | Marks a repeating purchase as cancelled. It cancels nothing at the shop. Refused with `unknown-purchase` or `not-repeating`      |
 | `mark-not-charged` | `purchaseID`                                                         | Takes an unconfirmed purchase out of the totals, and an equal payment then asks no more. Refused for a paid one                  |
 | `forget`           | `purchaseID`                                                         | Erases the item, the page and the results that showed it. The amounts, the shop and the date stay                                |
+
+For you alone, `read` also gives what the page shows: each shop's total, what the cards you forgot
+spent, how many purchases have no price, and each purchase's page total, action and thread.
 
 An unconfirmed purchase counts in the month's total until you mark it, because the money may have
 gone.
@@ -304,18 +328,19 @@ wallet.readRefsToOpen; // WiredReadPort<[input: unknown], readonly string[]>
 
 ### Events and tables
 
-| Event                                    | Clear                                                                         | Sealed   |
-| ---------------------------------------- | ----------------------------------------------------------------------------- | -------- |
-| `wallet.payment-started`                 | the action                                                                    | nothing  |
-| `wallet.purchased`, on the purchase      | the amounts, currency, rate, shop, card, status, repeats, and what allowed it | nothing  |
-| `wallet.item-kept`, on the item          | nothing                                                                       | the item |
-| `wallet.cancelled`, `wallet.not-charged` | nothing                                                                       | nothing  |
-| `wallet.rates-read`                      | the rates and their date                                                      | nothing  |
+| Event                                    | Clear                                                                                                                         | Sealed   |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `wallet.payment-started`                 | the action, and what allowed it                                                                                               | nothing  |
+| `wallet.purchased`, on the purchase      | the amounts, currency, rate, shop, card, status, repeats, what allowed it, and the IDs of the action, the thread and the item | nothing  |
+| `wallet.item-kept`, on the item          | nothing                                                                                                                       | the item |
+| `wallet.cancelled`, `wallet.not-charged` | nothing                                                                                                                       | nothing  |
+| `wallet.rates-read`                      | the rates and their date                                                                                                      | nothing  |
 
 `wallet.pay` writes the item in `apply`. `wallet.forget` calls `tx.forget` on it, which also erases
 the record of that payment's action, the results that showed the item and the page of a failed fill.
-The purchase stays. The tables are `wallet_purchases` and `wallet_rates`. No event and no table
-holds a card's number, expiry or code.
+The purchase stays. The tables are `wallet_purchases`, `wallet_items`, which finds the event that
+seals an item, `wallet_started`, which holds the notes that the probe reads, and `wallet_rates`. No
+event and no table holds a card's number, expiry or code.
 
 ### The Wallet page
 
@@ -328,8 +353,10 @@ holds a card's number, expiry or code.
 - **Never charged** is a button on an unconfirmed purchase.
 - The page has no Forget. The wallet's module gives `describeForget` for a payment, so Forget on the
   payment in the conversation runs `wallet.forget`.
-- You add and lock cards on the [Vault](vault.md) page, and this page links there.
-- The page watches `wallet.` events.
+- You add and lock cards on the [Vault](vault.md) page, and this page links there. One tap on the
+  Vault page shows the whole card.
+- The page watches `wallet.` events, and `events.erased` for an item that you forgot. The app also
+  makes it watch `vault.` events, because it lists the cards.
 
 ### When something arrives in the middle
 
@@ -346,14 +373,7 @@ holds a card's number, expiry or code.
 
 ## How it's built
 
-The fill of a card, its frames, the check of an expected text and the comparison of prices in the
-rules are built. The feature isn't. The [computer](computer.md) and the [vault](vault.md) come
-first.
-
-1. The cards that the vault hands over, and `wallet.read`.
-2. The rates, with the adapter from v1.
-3. `wallet.pay`, its note and its probe.
-4. Cancel, never charged and forget, then the page and `describeForget`.
+All of it is built, on the ports of the [computer](computer.md) and the [vault](vault.md).
 
 These v1 tests come across under their titles:
 

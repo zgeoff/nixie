@@ -28,6 +28,7 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'notebook_forget',
   'notebook_link',
   'notebook_retire',
+  'recordings_ask',
   'places_block',
   'places_propose',
   'places_propose_contact',
@@ -66,7 +67,7 @@ export function addToolSearches(
     }
 
     const name = reply.toolUse.name;
-    const isOnPage = name.startsWith('computer_') || name.startsWith('vault_');
+    const isOnPage = /^(?:computer|vault|wallet)_/u.test(name);
 
     if ((!waiting.has(name) && !isOnPage) || searched.has(name)) {
       return [reply];

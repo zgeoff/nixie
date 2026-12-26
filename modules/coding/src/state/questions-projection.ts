@@ -15,7 +15,7 @@ const KINDS = [
 // Each message whose answer nobody has heard yet, with who asked.
 export const questionsProjection: Projection<CodingTables> = {
   name: 'questions',
-  version: 1,
+  version: 2,
   kinds: KINDS,
   reset: async (db) => {
     await db.deleteFrom('coding_questions').execute();

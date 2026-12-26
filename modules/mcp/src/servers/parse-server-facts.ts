@@ -49,6 +49,12 @@ export function parseServerFacts(
     access:
       keepsSignIn && before !== null
         ? { ...before.access, ...signIn }
-        : { ...signIn, site: null, begun: null, tokenRef: null, isEnded: false },
+        : {
+            ...signIn,
+            site: null,
+            begun: null,
+            tokenRef: null,
+            isEnded: before !== null && (before.access.isEnded || before.access.tokenRef !== null),
+          },
   };
 }

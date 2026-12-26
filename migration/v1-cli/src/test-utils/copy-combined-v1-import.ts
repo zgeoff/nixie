@@ -41,12 +41,16 @@ import {
   buildV1TaskContents,
 } from '@heynixie/v1-tasks/test-utils';
 import { buildV1VaultContents } from '@heynixie/v1-vault/test-utils';
+import { buildV1WalletContents } from '@heynixie/v1-wallet/test-utils';
+import type { V1PurchaseFixture } from '@heynixie/v1-wallet/test-utils';
 import { buildEarlierLock, createTestLockClient } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
 import { buildImportPlan } from '../build-import-plan.ts';
 import { buildCombinedMomentContents } from './build-combined-moment-contents.ts';
 import { buildCombinedMoment } from './build-combined-moment.ts';
 import type { CombinedV1Moment } from './build-combined-moment.ts';
+import { buildCombinedPurchases } from './build-combined-purchases.ts';
+import { freezeDeep } from './freeze-deep.ts';
 
 // The v1 data the combined source holds, which a test names when its assertion depends on it.
 interface CombinedV1Fixture {
@@ -78,6 +82,7 @@ interface CombinedV1Fixture {
     readonly sentTo: string | null;
   }[];
   readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device' | 'added'>;
+  readonly purchases: readonly V1PurchaseFixture[];
   readonly moment: CombinedV1Moment;
 
   // a photo that the newest revision of the widget draws
@@ -275,6 +280,7 @@ async function writeCombinedImport(
 
   const vault = await createLockedVault(deploymentKeyText, authenticator.credentialID, nowMs);
 
+  const wallet = buildV1WalletContents(fixture.purchases, 400);
   const moment = buildCombinedMomentContents(fixture.moment);
 
   const files = await createV1Source(folder, {
@@ -284,6 +290,7 @@ async function writeCombinedImport(
       ...reminders.records,
       ...screens.records,
       ...vault.records,
+      ...wallet.records,
       buildV1Record({ sequence: fixture.image.sequence - 1, kind: 'tool_called' }),
     ],
     extraKeys: [...google.extraKeys, ...screens.keys, ...vault.keys],
@@ -299,6 +306,7 @@ async function writeCombinedImport(
         keyID: 'c0de0000-0000-4000-8000-000000000002',
         content: '{"text":"Here is the meter log."}',
       },
+      ...wallet.sealed,
       ...moment.records,
       {
         record: buildV1Record({
@@ -329,6 +337,7 @@ async function writeCombinedImport(
       ...sends,
       ...screens.sql,
       ...vault.extraSQL,
+      ...wallet.extraSQL,
     ],
   });
 
@@ -461,6 +470,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         sentTo: null,
       },
     ],
+    purchases: buildCombinedPurchases(startsAtMs),
     screens: {
       widget: {
         widgetID: 'tidewidget',
@@ -544,16 +554,4 @@ async function createLockedVault(deploymentKeyText: string, credentialID: string
   );
 
   return { ...contents, keys };
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value === 'object' && value !== null) {
-    for (const item of Object.values(value)) {
-      freezeDeep(item);
-    }
-
-    Object.freeze(value);
-  }
-
-  return value;
 }

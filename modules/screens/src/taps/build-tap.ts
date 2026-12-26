@@ -30,18 +30,22 @@ const input = z.strictObject({
   wantsWake: z.boolean(),
 });
 
+const outputSchema = z.object({ hasWoken: z.boolean() });
+
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.notShownNow,
+  refusals.tooMany,
+  refusals.notDeclared,
+]);
+
 // Records one event of a page, and gives it to the thread that hears them.
 export function buildTap(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description: 'Passes on what a page on the screen of this session sent.',
     input,
     content: ['name', 'data'],
-    output: z.object({ hasWoken: z.boolean() }),
-    refusal: z.discriminatedUnion('kind', [
-      refusals.notShownNow,
-      refusals.tooMany,
-      refusals.notDeclared,
-    ]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: (given) =>
       Buffer.byteLength(formatData(given.data) ?? '') > TAP_LIMITS.dataBytes
