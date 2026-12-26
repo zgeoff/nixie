@@ -1,6 +1,6 @@
 import { toSettledResult } from '@zgeoff/std';
+import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import type { ReadAct, SubjectRef } from '../../system/modules/types.ts';
-import { pickRefusalKind } from './pick-refusal-kind.ts';
 
 // A moment that a question or an activity row names, by its title.
 export async function nameMomentSubject(
@@ -13,7 +13,7 @@ export async function nameMomentSubject(
     return `the moment “${found.value.title}”`;
   }
 
-  if (pickRefusalKind(found.reason) === null) {
+  if (readRefusalKind(found.reason) === null) {
     throw found.reason;
   }
 

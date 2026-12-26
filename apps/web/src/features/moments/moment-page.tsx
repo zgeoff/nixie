@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
@@ -17,7 +18,6 @@ import { MomentLinks } from './moment-links.tsx';
 import { MomentNote } from './moment-note.tsx';
 import { MomentReflections } from './moment-reflections.tsx';
 import { MomentTitle } from './moment-title.tsx';
-import { pickRefusalKind } from './pick-refusal-kind.ts';
 import type { LinkedMemory, MomentPartProps } from './types.ts';
 
 export interface MomentPageProps {
@@ -62,7 +62,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
   }
 
   // a read that fails keeps the last one, which would still show a moment forgotten elsewhere
-  const refusal = pickRefusalKind(read.error);
+  const refusal = readRefusalKind(read.error);
   const pages = refusal === null ? (read.data?.pages ?? []) : [];
   const moment = pages.at(0);
 

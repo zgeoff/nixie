@@ -1,8 +1,8 @@
 import { toSettledResult } from '@zgeoff/std';
+import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import type { ForgetDescription, ReadAct, SubjectRef } from '../../system/modules/types.ts';
 import { ACTION_SUBJECT_TYPE, MESSAGE_SUBJECT_TYPE, MOMENT_SUBJECT_TYPE } from './constants.ts';
 import { formatDay } from './format-day.ts';
-import { pickRefusalKind } from './pick-refusal-kind.ts';
 import { readMomentWords } from './read-moment-words.ts';
 import type { MomentRead } from './types.ts';
 
@@ -48,7 +48,7 @@ async function describeWholeMoment(
     return buildDescription(momentID, words.value);
   }
 
-  if (pickRefusalKind(words.reason) !== 'damaged') {
+  if (readRefusalKind(words.reason) !== 'damaged') {
     throw words.reason;
   }
 

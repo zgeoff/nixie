@@ -1110,6 +1110,72 @@ test('it names the event and the cause when a rebuild cannot open a payload', as
   });
 });
 
+test('it names the damaged event of a rebuild that reads it between whole ones', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    for (const eventID of ['e-1', 'e-2', 'e-3']) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: eventID },
+        payload: { text: eventID },
+      });
+    }
+  });
+
+  await seedDamagedPayload(ctx.store, 'e-2');
+  await seedStaleProjections(ctx.store);
+
+  const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  expect(sync).toStrictEqual({
+    kind: 'failed',
+    owner: 'notes',
+    name: 'items',
+    eventID: 'e-2',
+    detail: 'payload could not be opened for event e-2',
+  });
+});
+
+test('it reads the keys of a page of events at once in a rebuild', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write(async (tx) => {
+    await ctx.log.syncProjections(tx);
+
+    for (const eventID of ['e-1', 'e-2', 'e-3']) {
+      await ctx.log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: eventID },
+        payload: { text: eventID },
+      });
+    }
+  });
+
+  await seedStaleProjections(ctx.store);
+
+  const recorded = ctx.store.recordStatements();
+
+  await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  const keyReads = recorded.filter((statement) => statement.sql.includes('from "events_keys"'));
+
+  const rows = await ctx.readNotes();
+
+  expect({ keyReads: keyReads.length, texts: rows.map((row) => row.text) }).toStrictEqual({
+    keyReads: 1,
+    texts: ['e-1', 'e-2', 'e-3'],
+  });
+});
+
 test('it erases one event, keeping its envelope and clear fields, and records the erasure', async () => {
   const ctx = await setupTest();
 

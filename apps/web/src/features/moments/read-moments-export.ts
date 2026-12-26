@@ -1,9 +1,9 @@
 import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import { toSettledResult } from '@zgeoff/std';
+import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import type { ReadAct } from '../../system/modules/types.ts';
 import type { NixieClient } from '../../system/types.ts';
-import { pickRefusalKind } from './pick-refusal-kind.ts';
 import { readListedMoments } from './read-listed-moments.ts';
 import type { MomentMessage, MomentRead, MomentSummary, MomentToolUse } from './types.ts';
 
@@ -80,7 +80,7 @@ async function readEveryMoment(
       continue;
     }
 
-    const refusal = pickRefusalKind(moment.reason);
+    const refusal = readRefusalKind(moment.reason);
 
     if (refusal === 'damaged') {
       moments.push({ ...listed, isDamaged: true });

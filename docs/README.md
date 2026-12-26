@@ -1,6 +1,6 @@
 # nixie documentation
 
-- [Glossary](glossary.md): what cleared, erased, forgotten and fresh each do to your messages.
+- [Glossary](glossary.md): each word that nixie's pages and docs use in a sense of their own.
 
 ## Architecture
 
@@ -31,16 +31,39 @@
 - [Run nixie with Compose](guides/compose.md): install nixie and its backups on one host, change a
   setting, upgrade and restore.
 - [Run nixie on Kubernetes](guides/kubernetes.md): the same from a Pulumi program, on a cluster.
+- [Set up the sandbox host](guides/sandbox-host.md): the server that runs the model's sandboxes. The
+  assistant needs it before it can answer.
+- [Connect a model](guides/models.md): a plan, an API key or a model server of your own, and what
+  runs on each.
+- [Connect outside services](guides/connect-services.md): what each feature needs from outside, with
+  the steps for web search, drawing and challenges on web pages.
+- [Give the assistant a phone number](guides/texts.md): texts through Twilio.
+- [Talk with the assistant on a call](guides/voice-calls.md): the speech key, a first call, and
+  rings.
+- [Get notices on your phone and computer](guides/notices.md): each browser, the iPhone's extra
+  steps, and quiet hours.
+- [Put nixie on a wall screen](guides/wall-screen.md): a tablet that shows what the assistant puts
+  on it.
+- [Connect a coding service](guides/coding-service.md): coding sessions on your own machines.
+- [Connect a tool server](guides/tool-servers.md): the tools of another program, over MCP.
+- [Bring in a skill](guides/bring-in-a-skill.md): what a skill's folder holds, and how to add it.
+- [Have nixie reflect on your moments](guides/reflect-on-moments.md): set up a task that writes a
+  reflection each night on the moments that have none.
+
+### Examples to copy
+
+- [Example tasks](guides/examples/tasks.md): five tasks, each with its brief.
+- [Things to ask for](guides/examples/requests.md): messages for the conversation, by feature.
+- [Example rules](guides/examples/rules.md): what to fill in for six rules and a mandate.
+- [Example instructions](guides/examples/instructions.md): a persona, and standing instructions for
+  the conversation and for tasks.
+- [Example skills](guides/examples/skills.md): two skills, one with a second file and one that the
+  assistant always reads before it uses a certain tool.
 
 ## Design
 
 - [The design of v2](design/overview.md): the parts of the core that aren't built, a sketch of each
   feature, and the rules for building from them.
-
-## Guides
-
-- [Have nixie reflect on your moments](guides/reflect-on-moments.md): set up a task that writes a
-  reflection each night on the moments that have none.
 
 ## Runbooks
 
