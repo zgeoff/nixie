@@ -135,11 +135,11 @@ that the browser reports.
 - Each field names a control, the secret and one part. Secrets splits the value in its own process,
   after every check of the page, and gives the browser one part for each field. The browser never
   gets the whole value.
-- Secrets refuses a field that names no part of a value with parts, one that names a part the value
-  doesn't have, and one that names a part of a password. It refuses these before it opens a value.
+- Before it opens a value, secrets checks the part that each field names. A field for a value with
+  parts must name one of them, and a field for any other value, such as a password, must name none.
 - Secrets refuses a value that isn't a JSON object of exactly the listed parts, each a text with
-  something in it. It opens the value to see that, and types nothing. The refusal says nothing of
-  what the value holds.
+  something in it. It finds this only once the value is open, and then types nothing. The refusal
+  doesn't say what the value holds.
 
 ### What arrives in the middle
 

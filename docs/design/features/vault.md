@@ -408,9 +408,9 @@ vault.sealCard; // (card) => { number, expiry, code }, each still closed. A fill
 ```
 
 Each of the three closed handles names the card's one secret and
-[one part of it](../core/page-fills.md#one-part-to-a-field). The vault tells secrets the name of
-each part and how the scrub looks for it: the number as text, the code as lone digits, and the
-expiry never.
+[one part of it](../core/page-fills.md#one-part-to-a-field). The scrub looks for the number, and for
+the code where its digits stand alone. It never looks for the expiry, because a date matches too
+many other texts.
 
 ## How it's built
 

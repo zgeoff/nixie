@@ -89,7 +89,7 @@ interface KeptSecret {
 
 type Sites =
   | Binding
-  | readonly Binding[] // the first that fits the request is used. All that are typed have the same parts, or none
+  | readonly Binding[] // the first that fits the request is used. When one is typed, all are, with the same placement
   | { approvedByAction: true; placement: TypedPlacement }; // always with parts
 
 interface TypedPlacement {
@@ -271,25 +271,26 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - A request's own secret is scrubbed from its reply at any length. In other text, a value under 8
   characters isn't looked for, and `put` says so at once.
 - Of a value with parts, the scrub looks for the whole text, and for each part as `hide` says. It
-  looks for an `as-text` part as for any other value, and never for a `never` part. It also looks
-  for the parts of a value that no fill would type, and for a text there that no part names, as
-  `as-text`. When nixie has lost a value's sites, it looks for every text in it that way. Sealing
-  the value makes the scrub forget the whole and each part, unless another secret that nixie can
-  open holds the same text.
+  looks for an `as-text` part as for any other value, and never for a `never` part. When the value
+  isn't exactly its listed parts, a fill refuses it, but the scrub still looks for each text in it.
+  It treats a text that no part names as `as-text`. When nixie has lost the value's sites, it treats
+  every text in the value as `as-text`.
+- Sealing a value makes the scrub forget the whole and each part, unless another secret that nixie
+  can open holds the same text.
 - While a page shows a typed part, the scrub looks for that part at any length, unless it is
   `never`.
-- It looks for an `as-lone-digits` part at any length, such as a card's code. That part is scrubbed
-  only where no digit stands beside it, and never inside a whole random ID, because an operation
-  given a cut ID finds nothing. A UUID, 12 to 64 hex digits in one case, and a nixie short ID with a
-  letter after its prefix count as a random ID when no letter or digit stands beside them. An escape
-  beside them counts as the character it stands for.
+- The scrub looks for an `as-lone-digits` part, such as a card's code, at any length. It scrubs that
+  part only where no digit stands beside it, and never inside a whole random ID, because an
+  operation given a cut ID finds nothing. A UUID, 12 to 64 hex digits in one case, and a nixie short
+  ID with a letter after its prefix count as a random ID when no letter or digit stands beside them.
+  An escape beside them counts as the character it stands for.
   - `CVV472`, `cvv-472` and `472USD` are scrubbed, and so is `cvc_4821`, which could be a label and
     its code. About 1 short ID in 1.7 million is cut that way.
   - A code that sits inside one of those shapes is left, as in `cvc_472x`.
   - A service's ID in mixed letters can still be cut, because it looks the same as words run
     together.
-- A value or a part of digits, such as a card's number, is also found with marks between its digits,
-  and as a JSON number.
+- A value or an `as-text` part of 12 to 19 digits, such as a card's number, is also found with marks
+  between its digits, and as a JSON number.
 - When a whole number of 8 digits or more in a result holds a secret, the number becomes the mark as
   text, even where the operation's output is typed as a number. A shorter number or a fraction is
   left alone, because a card's code would match an ordinary count.

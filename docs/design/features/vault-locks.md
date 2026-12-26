@@ -226,8 +226,9 @@ passkey again.
 - It takes the copy of the private half for each passkey that came along, under the passkey's ID, so
   that passkey still opens your locked entries. The passkeys come in first, as
   [the import from v1](import-from-v1.md) says.
-- A locked password or card comes over still sealed. nixie can't check what a locked card holds, so
-  one that can't be read as a card shows at its first tap, or stops its first payment.
+- A locked password or card comes over still sealed. nixie can't check what a locked card holds.
+  When it can't be read as a card, you find out when you first reveal it or pay with it: the page
+  shows none of it, and the payment types nothing.
 - It refuses a lock with no recovery copy, a secret with no key, and a public key that `set-up-lock`
   would refuse. It names the secret's label, and says to unlock it in the earlier nixie first.
 - A passkey without a copy opens nothing yet, such as one that you add at a new address. You give it
