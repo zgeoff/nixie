@@ -18,7 +18,7 @@ the composer, and needs no key.
 - a forget: when the user forgets the file, the answers from it go, and the questions stay.
 - voice typing: "Turn on voice typing" asks for the microphone, then reads "Voice typing on". Can't
   be driven: a blocked microphone, and one that doesn't start, because the browser of a check always
-  allows an invented one.
+  allows its stand-in.
 
 ## How a user reaches it
 
@@ -37,18 +37,22 @@ bun verify browser type --role textbox --name Key --value pear-pear-pear-pear
 bun verify browser snapshot
 ```
 
-Press "Recording" to pick an invented file, a 12-second tone named `greenhouse.wav`. A stand-in
-answers each question with the text you give it. Queue the assistant's question, then send a
-message:
+With a key saved, "Recording" shows beside "Photos" in the conversation. No browser command can pick
+a file there, so make a sound file of 12 seconds, from the repo root:
+
+```bash
+bun -e "import { buildMP3Bytes } from './modules/files/src/test-utils/index.ts'; await Bun.write('/tmp/greenhouse.mp3', buildMP3Bytes(12))"
+```
+
+A stand-in answers each question with the text you give it. Queue its answer and the assistant's
+question, then send the file with `send-upload`:
 
 ```wringer
-bun verify browser goto /
-bun verify browser click --role button --name Recording
-bun verify browser snapshot --until-text greenhouse.wav
 bun verify action answer-recording --text 'A tap drips twice.'
 bun verify action script-reply --ask-recording '{"question":"What drips?","from":"0:05","to":"0:12"}' --text 'It is the tap.'
-bun verify browser type --role textbox --name Message --value 'What is that noise?'
-bun verify browser click --role button --name Send
+bun verify action send-upload --path /tmp/greenhouse.mp3 --text 'What is that noise?'
+bun verify browser goto /
+bun verify browser snapshot --until-text 'It is the tap.'
 bun verify listener received
 ```
 
@@ -62,4 +66,5 @@ file. Read what the assistant got back with `model input`. For a task, queue `--
 - The stand-in refuses a key that ends in `wrong`, as the service refuses one that it doesn't know.
 - nixie keeps a key without trying it, so a wrong key shows only at the first question.
 - The stand-in keeps what it heard until `up --restart`, also after `action reset-data`.
+- Send an MP3, because `send-upload` gives a WAV file a type that nixie takes no recording in.
 - After a reload the browser forgets that it allowed the microphone, so the control starts over.

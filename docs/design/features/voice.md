@@ -134,10 +134,10 @@ const recordings = createRecordings({
 });
 
 buildNixieFiles(actors, storage, scrubBytes, { isListening: recordings.isListening });
-// → isOn: isListening, on the upload rule for sound. isOn is built, and nothing sets it yet
+// → isOn: isListening, on the upload rule for sound
 
-// The web entry. NEW: the conversation's module becomes a function with this option
-buildConversationModule({ useCanListen }); // exported beside recordingsModule, over recordings.read
+// The web module. NEW: the hook, in place of the fixed canListen of a web module
+const recordingsModule: WebModule<'recordings'> = { useCanListen: useIsConnected /* … */ };
 
 // The capabilities table
 'recordings.ask': threads, // the conversation and tasks, and never a call
@@ -266,10 +266,10 @@ file erases the answer. The question stays, because it is the assistant's own wo
   name. It has the model, the two prices and a field for the key, **Save** and **Disconnect**. It
   also says that a recording the assistant asks about goes to that service.
 - **The composer** belongs to the [conversation](conversation.md). It offers to pick a recording
-  only while something can listen. The app passes it the hook `useCanListen`, because no module
-  imports another. The offer comes and goes while the page is open, as you save a key or disconnect
-  it. A sound file that you drop or paste without a listener is left out, and the upload refuses one
-  from any other client.
+  only while something can listen. The conversation asks each module's hook `useCanListen`, because
+  no module imports another. The offer comes and goes while the page is open, as you save a key or
+  disconnect it. A sound file that you drop or paste without a listener is left out, and the upload
+  refuses one from any other client.
 - **Voice typing** is a small control beside the composer. It works with no listener and no key:
 
   | The browser's microphone   | The control                                                                            |
@@ -316,10 +316,8 @@ the file's facts in a check, and a port that lets a read write a charge.
 
 1. The feature, with a listener from the test utils that answers from a script.
 2. The adapter `adapters/listener-gemini`.
-3. The wiring: the upload rule's `isOn`, the capabilities and `paid`. It needs the
-   [spending](spending.md) feature first.
-4. The voice typing control, the Recordings page, and the option of the conversation's module. They
-   need the web client's microphone first.
+3. The wiring: the upload rule's `isOn`, the capabilities and `paid`.
+4. The voice typing control, the Recordings page, and the module's hook `useCanListen`.
 
 Bring these v1 tests across:
 

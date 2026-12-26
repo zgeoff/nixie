@@ -95,7 +95,5 @@ Read the short ID of each file with
   fails. Read why in the `scripted-model.refused` record.
 - `browser click` shows that the download started with no error on the page. `bun verify` can't open
   the downloaded file, so say so in `--not-reached`.
-- Press "Photos" in the conversation to attach an invented picture. Press "Recording" to attach an
-  invented recording, as the [recordings map](feature-recordings.md) says.
 - A user attaches a picture or a recording to a message with "Photos" or "Camera". `bun verify`
   can't pick a file, so name that path in `--not-reached`.

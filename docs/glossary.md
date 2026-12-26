@@ -11,6 +11,7 @@ tables are in order, from what you see each day to what runs underneath.
 | Brief        | The instructions of one task, which you can change on the task's page. Copy one from the [example tasks](guides/examples/tasks.md).                                                                                               |
 | Conversation | The one line of messages between you and the assistant, on nixie's first page.                                                                                                                                                    |
 | Ongoing      | Said of a task that keeps what it learned from one start to the next. Any other task starts each time with its brief and nothing from the time before. See [example tasks](guides/examples/tasks.md#watch-something-over-months). |
+| Recording    | A sound file that you attach to a message. nixie calls it a recording also when it is a song. See [Recordings](guides/recordings.md).                                                                                             |
 | Task         | Work that the assistant does in the background, at a time, after an event or at once. See the [example tasks](guides/examples/tasks.md).                                                                                          |
 | Task run     | One time that a task works, from its start to its report. The page "Past runs" lists the ones that ended.                                                                                                                         |
 | Thread       | A line of work with messages of its own, such as the conversation, one task or one call. See [when something is asked or read](architecture/asks-and-reads.md).                                                                   |
@@ -79,6 +80,7 @@ The words of a message go away only when you forget it.
 | Screen         | A browser that shows what the assistant puts on it. See [Wall screen](guides/wall-screen.md).                                                                                                                              |
 | Tool           | One thing that the assistant can use, such as a web search. Its own tools are part of nixie, and a [tool server](guides/tool-servers.md) adds more.                                                                        |
 | Tool server    | A program outside nixie that offers tools over MCP, the Model Context Protocol. See [Tool servers](guides/tool-servers.md).                                                                                                |
+| Voice typing   | Talking to your phone's keyboard, which types what you say. nixie only asks the browser for the microphone. See [Recordings](guides/recordings.md#talk-instead-of-typing).                                                 |
 | Widget         | A small page that the assistant writes for a screen. See the [example](guides/examples/requests.md#a-screen-on-the-wall).                                                                                                  |
 
 ## Running nixie
