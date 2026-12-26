@@ -654,7 +654,21 @@ test('it erases the answer with the recording, and keeps the question', async ()
     .filter((event) => event.texts.some((text) => text.includes('What about the gate?')))
     .map((event) => event.envelope.kind);
 
-  expect({ answer: answer.after, asking }).toStrictEqual({
+  const question = 'And now?';
+
+  const again = await ctx.act('garden').act('recordings.ask', { fileID, question });
+  const unknown = await ctx.act('garden').act('recordings.ask', { fileID: 'never-was', question });
+
+  expect({
+    answer: answer.after,
+    asking,
+    again,
+    heard: ctx.scripted.asked.length,
+    charges: ctx.paid.listCharges().length,
+  }).toStrictEqual({
+    again: unknown,
+    heard: 1,
+    charges: 1,
     answer: [],
     asking: ['kernel.action-started', 'kernel.send-queued'],
   });
