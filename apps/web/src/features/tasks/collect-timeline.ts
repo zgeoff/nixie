@@ -1,13 +1,22 @@
 import type { TaskTurn, ThreadEntry } from './types.ts';
 
+type Entry =
+  | ThreadEntry
+  | {
+      readonly who: 'to-conversation';
+      readonly messageID: string;
+      readonly atMs: number;
+      readonly text: string;
+    };
+
 export type TimelineItem =
-  | { readonly kind: 'message'; readonly atMs: number; readonly entry: ThreadEntry }
+  | { readonly kind: 'message'; readonly atMs: number; readonly entry: Entry }
   | { readonly kind: 'turn'; readonly atMs: number; readonly turn: TaskTurn };
 
 // A task's thread as its page shows it, oldest first. A turn that ended stands after what it said, and
 // one that still runs is last. A turn from before the first message shown stays out.
 export function collectTimeline(
-  entries: readonly ThreadEntry[],
+  entries: readonly Entry[],
   turns: readonly TaskTurn[],
 ): readonly TimelineItem[] {
   const startMs = Math.min(...entries.map((entry) => entry.atMs));

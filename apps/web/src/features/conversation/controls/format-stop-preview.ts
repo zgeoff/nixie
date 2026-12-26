@@ -20,8 +20,9 @@ export function formatStopPreview(
 
   return [
     queued.length === 0
-      ? 'The stop cancels no queued action.'
-      : `The stop cancels ${formatActionCount(queued.length)} not yet started: ${queued.join(', ')}.`,
+      ? 'Nothing was queued when this list loaded.'
+      : `When this list loaded, ${formatActionCount(queued.length)} queued — ${queued.join(', ')}.`,
+    'Stop cancels listed actions that are still queued. It also cancels later approvals for this conversation that are still waiting to run.',
     ...(started.length === 0
       ? []
       : [`Already started, so it runs to its outcome: ${started.join(', ')}.`]),
@@ -29,5 +30,5 @@ export function formatStopPreview(
 }
 
 function formatActionCount(count: number): string {
-  return `${String(count)} ${count === 1 ? 'action' : 'actions'}`;
+  return `${String(count)} ${count === 1 ? 'action was' : 'actions were'}`;
 }

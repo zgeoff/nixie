@@ -15,12 +15,14 @@ import { ReplyText } from '../../system/text/reply-text.tsx';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectTimeline } from './collect-timeline.ts';
+import { THREAD_SUBJECT_TYPE } from './constants.ts';
 import { LoadFailure } from './load-failure.tsx';
 import { OtherTaskLink } from './other-task-link.tsx';
 import { parsePlaceHash } from './parse-place-hash.ts';
 import { pickPlaceMessage } from './pick-place-message.ts';
 import { TurnTool } from './turn-tool.tsx';
 import type { TaskTurn, ThreadEntry } from './types.ts';
+import { useSentActions } from './use-sent-actions.ts';
 
 export interface TaskThreadProps {
   readonly taskID: string;
@@ -33,6 +35,8 @@ export interface TaskThreadProps {
 const PAGE_MESSAGES = 50;
 const FIRST_PAGE: string | null = null;
 const timeline = css({ display: 'flex', flexDirection: 'column', gap: '3' });
+const speaker = css({ display: 'block', fontWeight: 'semibold' });
+const words = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
 // What a task read and said, with what each of its turns did, oldest first.
 export function TaskThread(props: TaskThreadProps): ReactNode {
@@ -57,14 +61,71 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
   });
 
   const turns = useQuery(buildOperationQuery(nixie, 'agent.turns', { threadID, sinceMs: 0 }));
-  const entries = (pages.data?.pages ?? []).flatMap((page) => page.entries).toReversed();
+  const received = (pages.data?.pages ?? []).flatMap((page) => page.entries).toReversed();
   const hash = useLocation({ select: (location) => location.hash });
   const placeAtMs = parsePlaceHash(hash);
+  const sinceMs = received[0]?.atMs ?? null;
   const hasEarlier = pages.hasNextPage;
+  const exact = received.findLast((entry) => entry.atMs === placeAtMs);
 
-  // A page drawn from the cache can lack the message that the link names, so it waits for the read.
-  const canPlace = placeAtMs !== null && pages.isFetchedAfterMount;
-  const placeID = canPlace ? pickPlaceMessage({ entries, hasEarlier }, placeAtMs) : null;
+  const linked =
+    hasEarlier &&
+    exact === undefined &&
+    placeAtMs !== null &&
+    sinceMs !== null &&
+    placeAtMs >= sinceMs
+      ? placeAtMs
+      : undefined;
+
+  const sent = useSentActions(threadID, sinceMs, linked);
+
+  // A message lives on its receiver's thread. Its last ruling gives the time it went, even
+  // when an approval kept it waiting.
+  const actions = sinceMs === null || sent.isError ? [] : (sent.data ?? []);
+
+  const outgoing = actions.flatMap((record) => {
+    const fields = record.summary?.fields ?? [];
+    const text = fields.find((field) => field.label === 'Message')?.value;
+
+    const message =
+      record.sources === 'untraced'
+        ? undefined
+        : record.sources.find((source) => source.type === 'threads.message');
+
+    if (
+      record.result !== 'done' ||
+      text === undefined ||
+      message === undefined ||
+      fields.some((field) => field.label === 'Task') ||
+      !record.cause.some(
+        (subject) => subject.type === THREAD_SUBJECT_TYPE && subject.id === threadID,
+      )
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        who: 'to-conversation' as const,
+        messageID: message.id,
+        atMs: record.rulings.at(-1)?.atMs ?? record.atMs,
+        text,
+      },
+    ];
+  });
+
+  const entries = [...received, ...outgoing].toSorted((left, right) => left.atMs - right.atMs);
+
+  // A time can name messages in both directions. Prefer the original thread entry, even
+  // when the read of the task's actions failed.
+  const canPlace =
+    placeAtMs !== null &&
+    pages.isFetchedAfterMount &&
+    (exact !== undefined || sinceMs === null || placeAtMs < sinceMs || sent.isFetchedAfterMount);
+
+  const placeID = canPlace
+    ? (exact?.messageID ?? pickPlaceMessage({ entries, hasEarlier }, placeAtMs))
+    : null;
 
   // A failed read stops the search, until you load it again.
   const isSeeking = canPlace && placeID === null && hasEarlier && !pages.isError;
@@ -93,7 +154,7 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
 
   const notes = useThreadNotes(
     threadID,
-    entries.map((entry) => ({
+    received.map((entry) => ({
       messageID: entry.messageID,
       atMs: entry.atMs,
       place: entry.who === 'assistant' && !('sentBy' in entry) ? 'in-turn' : 'opens-turn',
@@ -122,6 +183,15 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
           sentence="What its turns did, did not load."
         />
       ) : null}
+      {sinceMs !== null && sent.isError ? (
+        <LoadFailure
+          error={sent.error}
+          onRetry={() => {
+            void sent.refetch();
+          }}
+          sentence="The messages it sent did not load."
+        />
+      ) : null}
       {notes.isFailed ? (
         <p role="alert">
           Some changes nixie made did not load.{' '}
@@ -146,15 +216,31 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
         </button>
       ) : null}
       <ol aria-label="Messages" className={timeline}>
-        {collectTimeline(entries, turns.data ?? []).map((item) =>
-          item.kind === 'turn' ? (
-            <TurnLine
-              isAtWork={props.isAtWork}
-              key={`turn/${item.turn.turnID}`}
-              line={line}
-              turn={item.turn}
-            />
-          ) : (
+        {collectTimeline(entries, turns.data ?? []).map((item) => {
+          if (item.kind === 'turn') {
+            return (
+              <TurnLine
+                isAtWork={props.isAtWork}
+                key={`turn/${item.turn.turnID}`}
+                line={line}
+                turn={item.turn}
+              />
+            );
+          }
+
+          if (item.entry.who === 'to-conversation') {
+            return (
+              <li
+                key={item.entry.messageID}
+                ref={item.entry.messageID === placeID ? showPlace : undefined}
+              >
+                <strong className={speaker}>To the conversation</strong>
+                <span className={words}>{item.entry.text}</span>
+              </li>
+            );
+          }
+
+          return (
             <Fragment key={item.entry.messageID}>
               <EntryItem
                 entry={item.entry}
@@ -163,8 +249,8 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
               />
               {notes.renderAfter(item.entry.messageID)}
             </Fragment>
-          ),
-        )}
+          );
+        })}
       </ol>
     </section>
   );
@@ -217,8 +303,6 @@ interface EntryItemProps extends EntrySpeakerProps {
   // Set on the message that the page opens at.
   readonly placeRef: RefCallback<HTMLLIElement> | undefined;
 }
-
-const speaker = css({ display: 'block', fontWeight: 'semibold' });
 
 function EntryItem(props: EntryItemProps): ReactNode {
   const entry = props.entry;
@@ -286,8 +370,6 @@ interface EntryTextProps {
   readonly entry: ThreadEntry;
   readonly text: string;
 }
-
-const words = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
 // Words that the model didn't write show as they came, so a code keeps its stars and a link shows its
 // address.

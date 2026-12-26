@@ -22,8 +22,16 @@ export function placeTimelineNotes(
 }
 
 function findTurnEnd(messages: readonly TimelineMessage[], atMs: number): string | null {
+  const boundary = messages.findIndex(
+    (message) => message.atMs === atMs && message.place === 'incoming',
+  );
+
   const start = messages.findLastIndex(
-    (message) => message.atMs < atMs || (message.atMs === atMs && message.place !== 'fresh-start'),
+    (message, index) =>
+      message.atMs < atMs ||
+      (message.atMs === atMs &&
+        message.place !== 'fresh-start' &&
+        (boundary === -1 || index < boundary)),
   );
 
   if (start === -1) {
