@@ -375,6 +375,8 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 | `calendar-respond` (`calendar_respond`)           | `eventID`, `answer`: accepted, declined or tentative                                                             | The organizer is the destination                                                                             |
 
 - A time is RFC 3339 with an offset, or a date for a whole day.
+- In a change, null counts as left out for the title, the times, the place and the notes, for your
+  rules too. So a `start` with a null `end` is refused.
 - The guests are destinations, both the saved ones and those added or removed. Your own address is
   left out. An action that emails somebody has the one effect `google.calendar-invite`. With no
   guests, Google emails nobody, and the action keeps its own name as its effect. Creating, changing
@@ -403,6 +405,8 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 | `drive-create` (`drive_create`) | `name` to 255, `text` to 1,000,000, `as`: `google_doc` or `text` | A file at the top of My Drive, shared with nobody. Returns its link                                                                                                                                                                                                                                                  |
 | `drive-change` (`drive_change`) | `fileID`, `name`, `text`                                         | Replaces the whole text. Refuses a file that is shared, in the trash or of another type, and looks again just before the upload                                                                                                                                                                                      |
 | `drive-trash` (`drive_trash`)   | `fileID`                                                         | One private file of yours, and no folder. Refused when its name, folder, type or version differs from the card. `undoable: false`, so it asks, because Google empties the trash                                                                                                                                      |
+
+A null `name` in `drive-change` keeps the file's name, as leaving it out does.
 
 A change to a file is looked for after 5 minutes by the mark that the action left on it, and goes
 again when the mark isn't there. A move to the trash whose answer is lost has no probe, so nixie

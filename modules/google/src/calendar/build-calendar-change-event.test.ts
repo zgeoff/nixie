@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { pick } from '@zgeoff/std';
 import { startCalendarHost } from '../test-utils/calendar/start-calendar-host.ts';
 
 async function setupTest() {
@@ -127,6 +128,65 @@ test('it leaves every field that you do not name', async () => {
     start: { dateTime: '2027-03-02T09:00:00+13:00' },
     location: 'The near row',
     description: 'Bring gloves.',
+  });
+});
+
+test.each([
+  ['title', { title: null, location: 'The far row' }, { location: 'The far row' }],
+  ['times', { start: null, end: null, title: 'Prune the plums' }, { summary: 'Prune the plums' }],
+  ['place', { location: null, title: 'Prune the plums' }, { summary: 'Prune the plums' }],
+  ['notes', { description: null, title: 'Prune the plums' }, { summary: 'Prune the plums' }],
+])('it keeps the %s that a change gives as null', async (_name, input, changed) => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ location: 'The near row', description: 'Bring gloves.' });
+
+  const before = pick(ctx.getPears(), ['summary', 'start', 'end', 'location', 'description']);
+
+  const answered = await ctx.change({ eventID, ...input });
+
+  expect(answered.kind).toBe('done');
+  expect(ctx.getPears()).toMatchObject({ ...before, ...changed });
+});
+
+test('it gives your rules and the card a null field as one that is left out', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ location: 'The near row', description: 'Bring gloves.' });
+
+  const judged = new Map<string, unknown>();
+
+  ctx.rules.rule = (asked) => {
+    judged.set(asked.operation, asked.input);
+
+    return asked.operation === 'google.calendar-change-event' ? 'ask' : 'allow';
+  };
+
+  await ctx.change({
+    eventID,
+    title: 'Prune the plums',
+    start: null,
+    end: null,
+    location: null,
+    description: null,
+  });
+
+  const [card] = await ctx.readCards();
+
+  expect(judged.get('google.calendar-change-event')).toStrictEqual({
+    eventID,
+    title: 'Prune the plums',
+  });
+
+  expect(card).toMatchObject({
+    description: {
+      value: {
+        fields: expect.arrayContaining([
+          { label: 'Title', value: 'Prune the pears → Prune the plums' },
+          { label: 'Starts', value: 'Tue 2 Mar 2027, 09:00 Auckland' },
+          { label: 'Ends', value: 'Tue 2 Mar 2027, 10:00 Auckland' },
+          { label: 'Place', value: 'The near row' },
+        ]),
+      },
+    },
   });
 });
 
@@ -271,6 +331,12 @@ test('it does not take a guest for gone when Google leaves some out of the event
 test.each([
   { title: 'nothing at all', event: {}, input: {}, kind: 'nothing-to-change' },
   {
+    title: 'each field to null',
+    event: {},
+    input: { title: null, start: null, end: null, location: null, description: null },
+    kind: 'nothing-to-change',
+  },
+  {
     title: 'only the account itself as a new guest',
     event: {},
     input: { addGuests: ['Robin@library.example'] },
@@ -310,6 +376,7 @@ test.each([
 
 test.each([
   { title: 'a start without an end', input: { start: '2027-03-02T11:00:00+13:00' } },
+  { title: 'a start with a null end', input: { start: '2027-03-02T11:00:00+13:00', end: null } },
   { title: 'a guest whose address is none', input: { addGuests: ['sam@'] } },
   { title: 'a guest to take off whose address is none', input: { removeGuests: ['sam'] } },
 ])('it refuses $title, before anyone is asked', async (row) => {
