@@ -55,6 +55,7 @@ import { buildCombinedMomentContents } from './build-combined-moment-contents.ts
 import { buildCombinedMoment } from './build-combined-moment.ts';
 import type { CombinedV1Moment } from './build-combined-moment.ts';
 import { buildCombinedPurchases } from './build-combined-purchases.ts';
+import { buildIdleTask } from './build-idle-task.ts';
 import { createLockedVault } from './create-locked-vault.ts';
 import { freezeDeep } from './freeze-deep.ts';
 
@@ -97,6 +98,8 @@ interface CombinedV1Fixture {
 
 // What a test's own v1 held beside the combined source.
 export interface OwnV1Contents {
+  readonly idleTask?: boolean;
+
   // the rules in force, in place of the combined source's
   readonly rules?: CombinedV1Fixture['rules'];
 
@@ -293,11 +296,13 @@ async function writeCombinedImport(folder: string, own: OwnV1Contents): Promise<
 
   const wallet = buildV1WalletContents(fixture.purchases, 400);
   const moment = buildCombinedMomentContents(fixture.moment);
+  const idle = own.idleTask ? buildIdleTask() : null;
 
   const files = await createV1Source(folder, {
     deploymentKeyText,
     withErasure: false,
     extraRecords: [
+      ...(idle?.records ?? []),
       ...reminders.records,
       ...screens.records,
       ...vault.records,
@@ -306,6 +311,7 @@ async function writeCombinedImport(folder: string, own: OwnV1Contents): Promise<
     ],
     extraKeys: [...google.extraKeys, ...screens.keys, ...vault.keys],
     extraSealedRecords: [
+      ...(idle?.sealed ?? []),
       {
         record: meterFiles.record,
         keyID: 'c0de0000-0000-4000-8000-000000000001',
@@ -333,6 +339,7 @@ async function writeCombinedImport(folder: string, own: OwnV1Contents): Promise<
     extraSQL: [
       ...buildV1RuleSQL({ inForce: fixture.rules }),
       ...buildV1TaskContents(meterTasks).extraSQL,
+      ...(idle?.sql ?? []),
       ...reminders.extraSQL,
       ...passkeys.extraSQL,
       ...meterFiles.sql,

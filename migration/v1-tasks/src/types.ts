@@ -23,6 +23,7 @@ export interface V1TaskRow {
 interface V1RunRow {
   readonly task_id: string;
   readonly ended_sequence: number | null;
+  readonly isIdle?: boolean;
 }
 
 interface V1MessageRow {

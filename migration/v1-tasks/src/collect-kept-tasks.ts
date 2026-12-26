@@ -1,10 +1,12 @@
 import type { V1StartedTaskRow, V1TaskSource } from './types';
 
 // The tasks that the conversation or another task started and that you keep open. Each one rests, with its
-// last run over and nothing that it waits for but a message.
+// last run over or idle and nothing that it waits for but a message.
 export function collectKeptTasks(source: V1TaskSource): readonly V1StartedTaskRow[] {
   const busyIDs = new Set([
-    ...source.runs.filter((run) => run.ended_sequence === null).map((run) => run.task_id),
+    ...source.runs
+      .filter((run) => run.ended_sequence === null && !run.isIdle)
+      .map((run) => run.task_id),
     ...source.waits.filter((wait) => wait.wait_state === 'open').map((wait) => wait.task_id),
     ...source.timers
       .filter((timer) => timer.fired_sequence === null && timer.withdrawn_sequence === null)

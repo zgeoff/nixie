@@ -6,6 +6,8 @@ import type { V1TaskSource } from './types';
 // Reads every v1 row the tasks importer accounts for, and the task rows of the trigger and fire-key
 // tables the reminders importer claims.
 export function readV1TaskSource(source: V1Source): V1TaskSource {
+  const idle = readIdleRuns(source);
+
   return {
     connections: readConnections(source),
     tasks: source
@@ -46,6 +48,7 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
     runs: source.all('SELECT task_id, ended_sequence FROM task_runs').map((row) => ({
       task_id: readText(row, 'task_id'),
       ended_sequence: readOptionalInteger(row, 'ended_sequence'),
+      isIdle: idle.has(readText(row, 'task_id')),
     })),
     messages: source.all('SELECT to_task, sent_sequence FROM task_messages').map((row) => ({
       to_task: readText(row, 'to_task'),
@@ -107,20 +110,54 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
   };
 }
 
-// A v1 from before it connected to accounts has no table of them.
-function readConnections(source: V1Source): V1TaskSource['connections'] {
-  return readHasTable(source, 'connections')
-    ? source.all('SELECT short_id, connection_id FROM connections').map((row) => ({
-        short_id: readText(row, 'short_id'),
-        connection_id: readText(row, 'connection_id'),
-      }))
-    : [];
-}
+// A started task in v1 can commit a wait and leave its run open for the next message.
+// Only consider that last commit, never a wait from before the run or a later step.
+function readIdleRuns(source: V1Source): ReadonlySet<string> {
+  const rows = source.all(`
+    SELECT t.task_id FROM task_runs r JOIN tasks t ON t.task_id = r.task_id
+    JOIN records opened ON opened.sequence = r.opened_sequence
+    JOIN records last ON last.sequence = (
+      SELECT max(sequence) FROM records WHERE thread = t.task_id
+    )
+    WHERE r.ended_sequence IS NULL AND r.report_id IS NULL
+      AND t.is_conversation = 0 AND t.started_by IS NOT NULL AND t.definition_id IS NULL
+      AND t.state = 'waiting' AND t.started_step_key IS NULL AND t.last_inbox_sequence <= t.read_cursor
+      AND json_extract(opened.payload, '$.taskID') = t.task_id
+      AND opened.kind = 'task.run_opened' AND opened.thread = t.task_id
+      AND json_extract(opened.payload, '$.runID') = r.run_id
+      AND last.sequence > r.opened_sequence AND last.kind = 'task.step_committed'
+      AND json_extract(last.payload, '$.taskID') = t.task_id
+      AND json_extract(last.payload, '$.nextState') = 'waiting'
+      AND json_extract(last.payload, '$.readCursor') = t.read_cursor
+      AND json_extract(last.payload, '$.timers') = '[]'
+      AND NOT EXISTS (SELECT 1 FROM task_messages m
+        WHERE m.to_task = t.task_id AND m.sent_sequence > t.read_cursor)`);
 
-function readHasTable(source: V1Source, name: 'connections' | 'coding_sessions'): boolean {
-  const tables = source.all("SELECT name FROM sqlite_master WHERE type = 'table'");
+  const idle = new Set(rows.map((row) => readText(row, 'task_id')));
 
-  return tables.some((row) => isRecord(row) && row['name'] === name);
+  if (idle.size === 0) {
+    return idle;
+  }
+
+  // Mail and text waits can wake a task directly, without a task_waits row.
+  if (readHasTable(source, 'wake_rules')) {
+    const rules = source.all(
+      'SELECT target_task_id FROM wake_rules WHERE ended_at IS NULL AND (expires_at IS NULL OR expires_at > ?)',
+      source.head.recordedAtMs,
+    );
+
+    for (const rule of rules) {
+      idle.delete(readText(rule, 'target_task_id'));
+    }
+  }
+
+  if (readHasTable(source, 'wake_held')) {
+    for (const held of source.all('SELECT target_task_id FROM wake_held')) {
+      idle.delete(readText(held, 'target_task_id'));
+    }
+  }
+
+  return idle;
 }
 
 function readText(row: unknown, column: string): string {
@@ -141,6 +178,25 @@ function readValue(row: unknown, column: string): unknown {
   }
 
   return Object.entries(row).find(([key]) => key === column)?.[1];
+}
+
+function readHasTable(
+  source: V1Source,
+  name: 'connections' | 'coding_sessions' | 'wake_rules' | 'wake_held',
+): boolean {
+  const tables = source.all("SELECT name FROM sqlite_master WHERE type = 'table'");
+
+  return tables.some((row) => isRecord(row) && row['name'] === name);
+}
+
+// A v1 from before it connected to accounts has no table of them.
+function readConnections(source: V1Source): V1TaskSource['connections'] {
+  return readHasTable(source, 'connections')
+    ? source.all('SELECT short_id, connection_id FROM connections').map((row) => ({
+        short_id: readText(row, 'short_id'),
+        connection_id: readText(row, 'connection_id'),
+      }))
+    : [];
 }
 
 function readInteger(row: unknown, column: string): number {
