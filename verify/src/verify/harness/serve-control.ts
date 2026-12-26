@@ -57,6 +57,14 @@ export function serveControl(
         routes.updatePlanSignIn,
         handlers.updatePlanSignIn,
       ),
+      [routes.answerRecording.path]: makeRouteHandler(
+        routes.answerRecording,
+        handlers.answerRecording,
+      ),
+      [routes.listenerReceived.path]: makeRouteHandler(
+        routes.listenerReceived,
+        handlers.listenerReceived,
+      ),
       [routes.updateCodingService.path]: makeRouteHandler(
         routes.updateCodingService,
         handlers.updateCodingService,

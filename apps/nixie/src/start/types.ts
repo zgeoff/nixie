@@ -262,8 +262,12 @@ export interface NixiePlanOptions {
   // show in dollars alone.
   readonly displayCurrency?: string;
 
-  // Where the rate of that currency comes from. Left out, it is Frankfurter's public site.
+  // Where the exchange rates come from, for that currency and for what a payment costs. Left out, it
+  // is Frankfurter's public site.
   readonly ratesURL?: string;
+
+  // The part of a price in another currency that is added for the fee of your bank. Left out, 0.03.
+  readonly walletConversionMargin?: number;
 
   // What the settings change of how the agent's turns work.
   readonly loop?: LoopOptions;

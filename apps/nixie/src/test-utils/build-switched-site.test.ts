@@ -32,7 +32,11 @@ async function setupTest() {
         return fake.runtime.create(id, spec, answer);
       },
     },
-    { host: 'tide-shop.example', port: shop, securePort: secureShop },
+    {
+      hosts: ['tide-shop.example', 'tide-bank.example'],
+      port: shop,
+      securePort: secureShop,
+    },
   );
 
   await runtime.create(
@@ -99,14 +103,15 @@ async function setupTest() {
   };
 }
 
-test('it leads the made-up site to its stand-in, and every other address to the proxy', async () => {
+test('it leads each made-up site to the stand-in, and every other address to the proxy', async () => {
   const ctx = await setupTest();
 
   expect([
     await ctx.ask('http://tide-shop.example/order'),
+    await ctx.ask('http://tide-bank.example/check'),
     await ctx.ask('http://tide-shop.example.reef.example/order'),
     await ctx.ask('http://reef.example/tide-shop.example'),
-  ]).toStrictEqual(['the shop', 'the proxy', 'the proxy']);
+  ]).toStrictEqual(['the shop', 'the shop', 'the proxy', 'the proxy']);
 });
 
 test('it opens a tunnel to the secure port of the made-up site', async () => {

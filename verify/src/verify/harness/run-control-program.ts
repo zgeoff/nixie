@@ -1,19 +1,21 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
 import { createTestCertificate } from '@heynixie/network/test-utils';
 import { startStandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
 import type { AppSession } from './build-control-handlers.ts';
-import { CODING_SERVICE_ORIGIN } from './constants.ts';
+import { CODING_SERVICE_ORIGIN, GEMINI_ORIGIN } from './constants.ts';
 import type { BackupJob } from './create-backup-job.ts';
 import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
 import { startCodingAPI } from './start-coding-api.ts';
+import { startGeminiAPI } from './start-gemini-api.ts';
 import { startGoogleAPI } from './start-google-api.ts';
 import { startImageAPI } from './start-image-api.ts';
 import { startMailAPI } from './start-mail-api.ts';
@@ -155,6 +157,10 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => signIn?.stop());
 
+  const listener = options.realModelURL === null ? startStandInGemini() : null;
+
+  stack.defer(() => listener?.stop());
+
   const coding = startCodingAPI(() => Date.now() + time.readSkippedMs());
 
   stack.defer(coding.stop);
@@ -163,6 +169,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   const images = options.realModelURL === null ? startImageAPI() : null;
 
   stack.defer(() => images?.stop());
+
+  const gemini =
+    images === null || listener === null
+      ? null
+      : startGeminiAPI({ pictures: images.url, recordings: listener.url });
+
+  stack.defer(() => gemini?.stop());
 
   const speech = options.realModelURL === null ? startSpeechAPI() : null;
 
@@ -209,11 +222,11 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       [CODING_SERVICE_ORIGIN]: coding.url,
       'https://registry.npmjs.org': packages.url,
       ...(texts === null ? {} : { 'https://api.twilio.com': texts.origin }),
-      ...(signIn === null || images === null || speech === null
+      ...(signIn === null || images === null || gemini === null || speech === null
         ? {}
         : {
             'https://api.openai.com': images.url,
-            'https://generativelanguage.googleapis.com': images.url,
+            [GEMINI_ORIGIN]: gemini.url,
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
@@ -376,6 +389,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       toolServer,
       texts,
       signIn,
+      listener,
       coding,
       mail,
       google,

@@ -113,8 +113,9 @@ const rules = createRules({
 });
 
 // The standard distribution has alwaysAsk: ['tasks.give-own-note', 'places.propose',
-// 'places.propose-contact', 'vault.add-site', 'vault.open-locked'],
-// neverStanding: ['computer.send'] and leftOutOfOfferedRules: ['tasks.run'], until the wallet exists.
+// 'places.propose-contact', 'vault.add-site', 'vault.open-locked', 'wallet.repeat-unconfirmed',
+// 'wallet.unclear-total', 'wallet.open-locked'], neverStanding: ['computer.send'] and
+// leftOutOfOfferedRules: ['tasks.run'].
 
 const plan = {
   features: [rules.feature],
@@ -470,8 +471,6 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 
 ## Not built yet
 
-- **The starter rule of [the wallet](../features/wallet.md),** a feature that the standard
-  distribution doesn't have.
 - Two of v1's tests have no v2 test: a screen click on another host is left to ask, and a card
   offers to mark one place known and offers none for two places.
 

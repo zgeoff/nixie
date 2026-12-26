@@ -208,7 +208,7 @@ export async function openChromeTab(web: Web) {
       left: page.left.promise,
 
       // It never looks for a field that the page emptied, so a value counts as there until the tab leaves.
-      cardGone: page.left.promise,
+      secretGone: page.left.promise,
     });
 
     if (opening.kind === 'stopped') {

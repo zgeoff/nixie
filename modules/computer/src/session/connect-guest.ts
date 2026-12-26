@@ -34,7 +34,7 @@ interface OpenAsk {
 
   // of the page that a fill typed into
   readonly left: PromiseWithResolvers<void>;
-  readonly cardGone: PromiseWithResolvers<void>;
+  readonly secretGone: PromiseWithResolvers<void>;
 }
 
 interface ConnectionState {
@@ -152,7 +152,7 @@ async function readMessages(state: ConnectionState): Promise<void> {
 
     // The guest is gone, and its pages with it.
     open.left.resolve();
-    open.cardGone.resolve();
+    open.secretGone.resolve();
   }
 
   state.asks.clear();
@@ -181,10 +181,10 @@ function hearMessage(state: ConnectionState, message: FromGuest): void {
 
       if (heard.news === 'left') {
         fill?.left.resolve();
-        fill?.cardGone.resolve();
+        fill?.secretGone.resolve();
         state.fills.delete(page);
       } else {
-        fill?.cardGone.resolve();
+        fill?.secretGone.resolve();
       }
     })
     .with({ kind: 'watch-ended' }, () => {
@@ -231,7 +231,7 @@ async function openFill(
       origin: question.origin,
       controls: question.controls,
       left: open.left.promise,
-      cardGone: open.cardGone.promise,
+      secretGone: open.secretGone.promise,
     });
 
     return values === null ? null : [...values];
@@ -271,7 +271,7 @@ async function sendAsk(
     reply: Promise.withResolvers(),
     openFill: options.openFill,
     left: Promise.withResolvers(),
-    cardGone: Promise.withResolvers(),
+    secretGone: Promise.withResolvers(),
   };
 
   const onAbort = (): void => {
