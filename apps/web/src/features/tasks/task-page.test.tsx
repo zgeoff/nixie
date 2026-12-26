@@ -375,6 +375,24 @@ test('it finds the task that stopped this one beyond the first activity page', a
   expect(within(line).getByRole('link')).toHaveTextContent('Moss watch');
 });
 
+test('it stops looking for a missing stop on the last activity page with a cursor', async () => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records: [buildMockActionRecord()],
+    nextAfterSeq: 12,
+    nextBeforeSeq: isRecord(input) && input['beforeSeq'] === undefined ? 12 : null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('This task has ended, so it takes no more messages.');
+
+  expect(ctx.stub.calls.filter((call) => call.operation === 'kernel.activity')).toHaveLength(1);
+});
+
 test('it says when undoing the schedule stopped the task', async () => {
   const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
 

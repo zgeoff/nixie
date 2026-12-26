@@ -250,7 +250,7 @@ function StoppedBy(props: Pick<TaskPageProps, 'taskID'>): ReactNode {
           return stop;
         }
 
-        beforeSeq = page.nextBeforeSeq;
+        beforeSeq = page.hasMore ? page.nextBeforeSeq : null;
       } while (beforeSeq !== null);
 
       return null;
