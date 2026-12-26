@@ -11,7 +11,7 @@ export function buildReleaseNotes(images: readonly string[], changes: ReleaseCha
     ),
     buildSection('New settings', changes.addedSettings),
     buildSection(
-      'Settings that are gone, which nixie now refuses in config.yaml',
+      'Settings that are gone, which nixie now skips with a warning',
       changes.removedSettings,
     ),
   ];

@@ -104,6 +104,7 @@
     "ci:images:check-image-size": "bun scripts/images/check-image-size.ts",
     "ci:images:check-nixie-image": "bun apps/nixie/src/image/run-image-check.ts",
     "ci:images:copy-encoder": "bun scripts/images/copy-image-encoder.ts",
+    "ci:images:rehearse-release": "bun scripts/images/rehearse-release.ts",
     "ci:install-browser": "bun run --cwd adapters/computer-guest playwright-core install --with-deps chromium",
     "ci:preview:check": "bun apps/nixie/src/image/run-preview-check.ts",
     "ci:test-docker:pull-image": "bun adapters/sandbox-docker/src/test-utils/pull-test-image.ts",
