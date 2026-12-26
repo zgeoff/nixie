@@ -35,7 +35,7 @@ After you copy the recipe, run every command from its folder, which holds `compo
    on this host alone. To open it from another machine,
    [put a proxy that ends HTTPS in front](#put-a-proxy-in-front).
 5. To let the assistant run, set `impd_url` and `impd_token_path` in `config.yaml`, and put the
-   sandbox host's token in `secrets/impd-token`.
+   token of your [sandbox host](sandbox-host.md) in `secrets/impd-token`.
 6. In `backup.env`, give the backup job its storage: two restic repositories, a password for each,
    and the variables that restic needs for them. Put no quotes around a value, because Docker takes
    every character after the `=` as part of it. Choose the storage as
@@ -50,6 +50,9 @@ After you copy the recipe, run every command from its folder, which holds `compo
    ```
 
    Expect: `installed /data/nixie.db`, then a code. Open the origin in your browser, and type it.
+
+8. [Connect a model](models.md), because the assistant answers only once it has one. Then see what
+   the [other features](connect-services.md) need.
 
 ## Change a setting or a secret
 
