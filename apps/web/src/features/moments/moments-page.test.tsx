@@ -62,6 +62,15 @@ test('it lists the moments newest first, each linked to its page', async () => {
   ]);
 });
 
+test('it says how to get a moment when there is none yet', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.open();
+
+  const line = await rendered.findByText(/^No moments yet/u);
+
+  expect(line).toHaveTextContent('No moments yet. Ask nixie to keep a part of your conversation.');
+});
+
 test('it says who kept a moment, when it changed, its reflections and that it is retired', async () => {
   const ctx = setupTest();
   const editedAtMs = Date.UTC(2026, 9, 4, 9);

@@ -13,14 +13,18 @@ export interface ConversationScrollerProps {
 
   readonly onEarlierWanted?: ((isWanted: boolean) => void) | undefined;
 
-  // the element to open at, once the list holds it
   readonly anchor?: string | undefined;
+}
+
+interface StartPosition {
+  readonly element: Element;
+  readonly top: number;
 }
 
 export function ConversationScroller(props: ConversationScrollerProps): ReactNode {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const isFollowing = useRef(true);
-  const lastHeight = useRef(0);
+  const lastStart = useRef<StartPosition | null>(null);
   const reachedAnchor = useRef<string | undefined>(undefined);
   const onEarlierWanted = props.onEarlierWanted;
 
@@ -35,7 +39,17 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
     const scroller = scrollerRef.current;
 
     if (scroller !== null && !isFollowing.current) {
-      scroller.scrollTop += scroller.scrollHeight - lastHeight.current;
+      // A browser with scroll anchoring moves the view by the same distance itself, as soon as anything
+      // here reads a position, and would move it twice.
+      scroller.style.overflowAnchor = 'none';
+
+      const start = lastStart.current;
+
+      if (start !== null && scroller.contains(start.element)) {
+        scroller.scrollTop += readTop(scroller, start.element) - start.top;
+      }
+
+      scroller.style.overflowAnchor = '';
     }
   }, [props.startKey]);
 
@@ -47,12 +61,12 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
     }
 
     if (scroller !== null) {
+      lastStart.current = isFollowing.current ? null : readStart(scroller);
       lastHeight.current = scroller.scrollHeight;
       onEarlierWanted?.(isNearStart(scroller));
     }
   }, [onEarlierWanted, props.arrivals, props.sends, props.startKey]);
 
-  // The view goes to a linked message once, and from there on scrolls as you do.
   useLayoutEffect(() => {
     const target =
       props.anchor === undefined || props.anchor === reachedAnchor.current
@@ -67,7 +81,7 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
     }
   }, [props.anchor, props.arrivals, props.startKey]);
 
-  useFollowOnResize(scrollerRef, isFollowing, lastHeight, onEarlierWanted);
+  const lastHeight = useFollowOnResize(scrollerRef, isFollowing, lastStart, onEarlierWanted);
 
   return (
     <div
@@ -81,17 +95,47 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
         isFollowing.current =
           isNearEnd(view) ||
           (isFollowing.current &&
+            previousEnd > 0 &&
             view.scrollHeight > lastHeight.current &&
             view.scrollTop >= previousEnd - 1);
 
-        lastHeight.current = event.currentTarget.scrollHeight;
-        onEarlierWanted?.(isNearStart(event.currentTarget));
+        lastHeight.current = view.scrollHeight;
+        lastStart.current = isFollowing.current ? null : readStart(view);
+        onEarlierWanted?.(isNearStart(view));
       }}
       ref={scrollerRef}
     >
       {props.children}
     </div>
   );
+}
+
+function readTop(scroller: HTMLElement, element: Element): number {
+  return (
+    element.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+  );
+}
+
+function readStart(scroller: HTMLElement): StartPosition | null {
+  const messages = scroller.querySelectorAll('li[id^="message-"]');
+  const top = scroller.getBoundingClientRect().top;
+  let low = 0;
+  let high = messages.length;
+
+  // A reader can scroll well past the first message while an earlier page is on its way.
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+
+    if (messages.item(middle).getBoundingClientRect().bottom <= top) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+
+  const element = messages[low];
+
+  return element === undefined ? null : { element, top: readTop(scroller, element) };
 }
 
 const nearStart = 200;
@@ -109,9 +153,11 @@ function isNearStart(element: ScrollPosition): boolean {
 function useFollowOnResize(
   scrollerRef: RefObject<HTMLDivElement | null>,
   isFollowing: RefObject<boolean>,
-  lastHeight: RefObject<number>,
+  lastStart: RefObject<StartPosition | null>,
   onEarlierWanted: ((isWanted: boolean) => void) | undefined,
-): void {
+): RefObject<number> {
+  const lastHeight = useRef(0);
+
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
 
@@ -124,6 +170,7 @@ function useFollowOnResize(
         scroller.scrollTop = scroller.scrollHeight;
       }
 
+      lastStart.current = isFollowing.current ? null : readStart(scroller);
       lastHeight.current = scroller.scrollHeight;
       onEarlierWanted?.(isNearStart(scroller));
     });
@@ -140,7 +187,9 @@ function useFollowOnResize(
     return () => {
       observer.disconnect();
     };
-  }, [isFollowing, lastHeight, onEarlierWanted, scrollerRef]);
+  }, [isFollowing, lastStart, onEarlierWanted, scrollerRef]);
+
+  return lastHeight;
 }
 
 const nearEnd = 48;

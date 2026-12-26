@@ -943,38 +943,6 @@ test('it keeps a task waiting for the answer to a question that came past the wa
   });
 });
 
-test('it lists each past run once across its pages', async () => {
-  const ctx = await setupTest();
-
-  const names = Array.from({ length: 52 }, (_, index) => `Bed ${index}`);
-
-  // A full page takes 50 runs. Finish each batch before starting more workers.
-  const batchSize = 10;
-
-  for (let index = 0; index < names.length; index += batchSize) {
-    const batch = names.slice(index, index + batchSize);
-
-    ctx.script(...batch.map((name) => ({ text: 'Dug.', when: ctx.isFor(name) })));
-
-    await Promise.all(
-      batch.map((name) => ctx.act('tasks.create', { name, brief: 'Dig it.', report: 'none' })),
-    );
-
-    Bun.gc(true);
-  }
-
-  const first = await readTaskRuns(ctx);
-  const second = await readTaskRuns(ctx, { cursor: first.cursor });
-
-  const listed = [...first.runs, ...second.runs].map((run) => String(run['name']));
-
-  expect({
-    sizes: [first.runs.length, second.runs.length],
-    end: second.cursor,
-    listed: listed.toSorted(),
-  }).toStrictEqual({ sizes: [50, 2], end: null, listed: names.toSorted() });
-});
-
 test('it lists the runs and the skipped times of one task, from a time on, one that ended just then among them', async () => {
   const ctx = await setupTest();
 

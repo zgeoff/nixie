@@ -60,6 +60,13 @@ const notice = css({
   width: 'full',
 });
 
+// Lies over the top of the thread and takes no room, so the message you read stays put when it goes.
+const overThread = css({
+  height: '0',
+  position: 'relative',
+  '& > p': { backgroundColor: 'canvas' },
+});
+
 export interface ConversationProps {
   // the message that a link opens the page at
   readonly linkedMessageID?: string | undefined;
@@ -216,9 +223,11 @@ export function Conversation(props: ConversationProps): ReactNode {
         </p>
       ) : null}
       {conversation.isEarlierLoading ? (
-        <p className={notice} role="status">
-          Loading earlier messages…
-        </p>
+        <div className={overThread}>
+          <p className={notice} role="status">
+            Loading earlier messages…
+          </p>
+        </div>
       ) : null}
       <ConversationScroller
         anchor={linkedMessageID === undefined ? undefined : toMessageAnchor(linkedMessageID)}
