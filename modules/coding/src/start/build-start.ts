@@ -22,11 +22,11 @@ import { readService } from '../state/read-service.ts';
 import { readSessionWords } from '../state/read-session-words.ts';
 import { readSession } from '../state/read-session.ts';
 import type { CodingParts, CodingScope, ConnectedService, SessionRow } from '../types.ts';
+import { buildStartInput } from './build-start-input.ts';
+import type { StartInput } from './build-start-input.ts';
 import { parseRepository } from './parse-repository.ts';
 import { runStartAttempt } from './run-start-attempt.ts';
 import type { StartedSession } from './run-start-attempt.ts';
-import { startInput } from './start-input.ts';
-import type { StartInput } from './start-input.ts';
 import { startIntent } from './start-intent.ts';
 import type { StartIntent } from './start-intent.ts';
 import { writeStartOutcome } from './write-start-outcome.ts';
@@ -61,7 +61,7 @@ export function buildStart(
 > {
   return {
     description: DESCRIPTION,
-    input: startInput,
+    input: buildStartInput(parts.settings),
     content: ['name', 'brief'],
     output: startOutput,
     refusal: codingRefusal,

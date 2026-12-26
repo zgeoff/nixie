@@ -356,6 +356,22 @@ test('it offers every coding tool once a service is connected, in words that nam
   });
 });
 
+test('it tells the assistant how a task names the host its sessions start from', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.you.act('conversation.post', { text: 'The gate is broken.' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const tool = ctx.requests[0]?.tools?.find((offered) => offered.name === 'coding_start');
+
+  expect(tool?.description).toInclude(
+    'in the places of tasks_create, such as "repository-host code.example"',
+  );
+});
+
 test('it brings the memories that bear on a start before the next request', async () => {
   const ctx = await setupTest([
     {

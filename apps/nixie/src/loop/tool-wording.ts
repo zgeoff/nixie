@@ -59,6 +59,12 @@ export const TOOL_WORDING = {
       'reminders.set': 'For a note to {{ owner.name }} at a time, use reminders_set.',
     },
   },
+  'coding.start': {
+    alongside: {
+      'tasks.create':
+        'For a task that starts sessions itself, name the host of each repository in the places of tasks_create, such as "repository-host code.example".',
+    },
+  },
   'tasks.list': {
     alongside: {
       'time.skip':

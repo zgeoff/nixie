@@ -39,6 +39,14 @@ export const WATCHED_EVENTS = [
   'decision',
 ] as const;
 
+// What each event means, in the words the assistant reads.
+export const WATCHED_EVENTS_TEXT = [
+  'waiting when it needs an answer; idle when it finishes its turn, whoever wrote to it last;',
+  'gone when it is out of reach; progress, blocked and decision for its notes;',
+  'and ended, whose last reply otherwise waits for your next turn.',
+  'An answer to coding_message wakes you whichever events you name.',
+].join(' ');
+
 export const DEFAULT_WAKES = {
   started: ['waiting', 'idle', 'blocked', 'decision', 'ended', 'gone'],
   joined: ['waiting', 'ended', 'gone'],
