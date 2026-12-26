@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readInstalledStore } from './read-installed-store.ts';
+import type { InstalledStoreBytes } from './read-installed-store.ts';
 import { writeJourneyStore } from './write-journey-store.ts';
 
 async function setupTest() {
@@ -26,8 +27,10 @@ test('it copies the prepared data and key even after another copy changed both f
 
   const second = await writeJourneyStore(ctx.second);
 
-  expect({
+  const copied: InstalledStoreBytes = {
     data: await readFile(second.dataPath),
     rootKey: await Bun.file(second.rootKeyPath).bytes(),
-  }).toStrictEqual(installed);
+  };
+
+  expect(copied).toStrictEqual(installed);
 });

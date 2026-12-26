@@ -33,7 +33,9 @@ async function setupTest() {
 
       invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
 
-      stack.defer(() => started.nixie.stop({ graceMs: 0 }));
+      stack.defer(async () => {
+        await started.nixie.stop({ graceMs: 0 });
+      });
 
       return started.nixie;
     },
