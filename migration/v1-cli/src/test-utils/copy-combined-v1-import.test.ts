@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import invariant from 'tiny-invariant';
-import { copyCombinedV1Import } from './copy-combined-v1-import.ts';
+import { copyCombinedV1Import } from './prepared/copy-combined-v1-import.ts';
 
 function setupTest() {
   const first = mkdtempSync(join(tmpdir(), 'v1-cli-copy-'));

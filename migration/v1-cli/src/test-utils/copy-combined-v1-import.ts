@@ -129,9 +129,6 @@ export interface CombinedImportCopy {
   readonly filesDir: string;
 }
 
-// A test with its own rules would otherwise run both imports inside its time limit.
-const sharedImport = await createCombinedImport({});
-
 // Copies the combined v1 import, which runs once per test process, since it takes most of a test's
 // time limit. Nothing changes the shared one: each test gets its own copies, and the original is
 // frozen. A test that gives its own v1 contents gets an import of its own.
@@ -139,7 +136,8 @@ export async function copyCombinedV1Import(
   folder: string,
   own: OwnV1Contents | null = null,
 ): Promise<CombinedImportCopy> {
-  const combined = own === null ? sharedImport : await createCombinedImport(own);
+  const combined = await (own === null ? startSharedImport() : createCombinedImport(own));
+
   const rootKeyPath = join(folder, 'root.key');
   const dataPath = join(folder, 'v2', 'nixie.db');
   const filesDir = join(folder, 'v2-files');
@@ -172,6 +170,14 @@ interface CombinedImport {
 
   // the sealed bytes of each file, by its name in the files folder
   readonly files: ReadonlyMap<string, Uint8Array>;
+}
+
+let imported: Promise<CombinedImport> | null = null;
+
+function startSharedImport(): Promise<CombinedImport> {
+  imported ??= createCombinedImport({});
+
+  return imported;
 }
 
 async function createCombinedImport(own: OwnV1Contents): Promise<CombinedImport> {
