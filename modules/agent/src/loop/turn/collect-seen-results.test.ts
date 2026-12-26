@@ -49,6 +49,48 @@ test('it collects the sources and shown items of results that ran or a gate stop
   });
 });
 
+test('it withholds items between calls even when the reply that asked for both was erased', () => {
+  const records: LoopRecord[] = [
+    {
+      seq: 1,
+      eventID: 'event-1',
+      atMs: 1,
+      erased: true,
+      kind: 'message',
+      turnID: 'turn',
+      requestID: 'request',
+      stop: 'tool_uses',
+      toolUses: [
+        { id: 'read', name: 'execute' },
+        { id: 'write', name: 'execute' },
+      ],
+      contextTokens: null,
+      reply: { type: 'chat.message', id: 'reply' },
+    },
+    {
+      seq: 2,
+      eventID: 'event-2',
+      atMs: 2,
+      erased: false,
+      kind: 'tool-use-ended',
+      turnID: 'turn',
+      toolUseID: 'read',
+      outcome: 'done',
+      sources: [{ type: 'script', id: 'read' }],
+      shownItems: ['skills:garden@1'],
+      loads: [],
+      isUntraced: false,
+      endsTurn: false,
+      hasChanged: false,
+    },
+  ];
+
+  expect(collectSeenResults(records)).toStrictEqual({
+    seen: [{ type: 'script', id: 'read' }],
+    seenItems: [],
+  });
+});
+
 test('it drops the sources and shown items of results before the last renewal', () => {
   const records: LoopRecord[] = [
     {

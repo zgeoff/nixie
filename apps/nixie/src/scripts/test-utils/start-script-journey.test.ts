@@ -758,6 +758,12 @@ test('it lists what waits for you on the conversation and on its tasks, for a sc
 test.each([
   ['the full read', "return nixie.skills.read({ name: 'garden' })", 1, true],
   ['a wrapped read', "return { results: [await nixie.skills.read({ name: 'garden' })] }", 1, true],
+  [
+    'a read inside a wrapper named skill',
+    "return { kind: 'skill', results: [await nixie.skills.read({ name: 'garden' })] }",
+    1,
+    true,
+  ],
   ['the instructions', "return (await nixie.skills.read({ name: 'garden' })).text", 1, true],
   ['a discarded read', "await nixie.skills.read({ name: 'garden' }); return null", 0, false],
   [

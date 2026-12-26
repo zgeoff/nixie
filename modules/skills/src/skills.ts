@@ -170,12 +170,13 @@ function hasRead(value: unknown, read: Extract<ReadOutput, { kind: 'skill' }>): 
     return false;
   }
 
-  if (value['kind'] === 'skill') {
-    return (
-      value['skill'] === read.skill &&
-      value['version'] === read.version &&
-      value['text'] === read.text
-    );
+  if (
+    value['kind'] === 'skill' &&
+    value['skill'] === read.skill &&
+    value['version'] === read.version &&
+    value['text'] === read.text
+  ) {
+    return true;
   }
 
   return Object.values(value).some((item) => hasRead(item, read));
