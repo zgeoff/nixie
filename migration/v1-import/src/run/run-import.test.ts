@@ -1199,7 +1199,7 @@ test('it lists in the manifest, by importer, what an importer leaves for you to 
   ]);
 });
 
-test('it names each sandbox that v1 left on the host in the manifest, and nothing else of it', async () => {
+test('it ends the steps for you with the general ones, and names each sandbox that v1 left and nothing else of it', async () => {
   const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'), {
     extraSQL: [
       'CREATE TABLE sandboxes (sandbox_id TEXT PRIMARY KEY, adapter TEXT, owner TEXT, kind TEXT, state TEXT, spec TEXT, created_sequence INTEGER)',
@@ -1214,16 +1214,20 @@ test('it names each sandbox that v1 left on the host in the manifest, and nothin
   invariant(outcome.kind === 'imported', () => JSON.stringify(outcome));
 
   expect({
-    named: outcome.manifest.followUps.flatMap((step) =>
-      step.kind === 'delete-sandboxes' || step.kind === 'keep-sandboxes'
-        ? [[step.kind, step.names]]
-        : [],
-    ),
+    steps: outcome.manifest.followUps
+      .slice(3)
+      .map((step) => ('names' in step ? [step.kind, step.names] : step.kind)),
     isMarked: JSON.stringify(outcome).includes('marked-'),
   }).toStrictEqual({
-    named: [
+    steps: [
+      ['set-bootstrap', expect.toSatisfyAll((name: string) => name.startsWith('NIXIE_MEMORY_'))],
+      'general',
+      'general',
+      'general',
+      'general',
       ['delete-sandboxes', ['sbx-1']],
       ['keep-sandboxes', ['sbx-2']],
+      'general',
     ],
     isMarked: false,
   });

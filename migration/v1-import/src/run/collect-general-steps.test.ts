@@ -16,7 +16,7 @@ test('#collectGeneralSteps names the sandboxes to delete apart from those of the
     {
       kind: 'delete-sandboxes',
       names: ['sbx-code', 'sbx-fetch'],
-      detail: expect.stringContaining('Delete these on the sandbox host'),
+      detail: expect.stringContaining('Delete each of these that is still on'),
     },
     {
       kind: 'keep-sandboxes',
@@ -39,9 +39,12 @@ test('#collectGeneralSteps lists what belongs to no importer, and names no sandb
       ],
       detail: expect.stringContaining("v1's config file"),
     },
-    { kind: 'general', detail: expect.stringContaining('Connect each model provider') },
-    { kind: 'general', detail: expect.stringContaining('quiet hours') },
-    { kind: 'general', detail: expect.stringContaining('secrets file') },
+    { kind: 'general', detail: expect.stringMatching(/Models page.*NIXIE_HOME_MODELS/u) },
+    { kind: 'general', detail: expect.stringMatching(/quiet hours on nixie's Notices page/u) },
+    {
+      kind: 'general',
+      detail: expect.stringMatching(/Web search page.*images.*Images page.*token.*Mailbox page/u),
+    },
     { kind: 'general', detail: expect.stringContaining('Keep v1 stopped') },
     { kind: 'general', detail: expect.stringContaining('Delete the v1 folder and its backups') },
   ]);

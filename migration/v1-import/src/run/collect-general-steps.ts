@@ -31,7 +31,7 @@ export function collectGeneralSteps(sandboxes: readonly V1Sandbox[]): readonly F
     {
       kind: 'general',
       detail:
-        "Connect each model provider on nixie's Models page. The import brings no key and no plan.",
+        "Connect each model provider on nixie's Models page. The import brings no key and no plan. Name a model server of your own in NIXIE_HOME_MODELS instead.",
     },
     {
       kind: 'general',
@@ -55,7 +55,7 @@ export function collectGeneralSteps(sandboxes: readonly V1Sandbox[]): readonly F
             kind: 'delete-sandboxes' as const,
             names: others.map((sandbox) => sandbox.sandboxID),
             detail:
-              'Delete these on the sandbox host. v1 left them there, and nixie removes only the sandboxes that it labelled.',
+              'Delete each of these that is still on the sandbox host. v1 made them, and nixie removes only the sandboxes that it labelled.',
           },
         ]),
     ...(computers.length === 0
@@ -65,7 +65,7 @@ export function collectGeneralSteps(sandboxes: readonly V1Sandbox[]): readonly F
             kind: 'keep-sandboxes' as const,
             names: computers.map((sandbox) => sandbox.sandboxID),
             detail:
-              "Keep these on the sandbox host until you are happy with the move, because going back to v1 needs its computer. Then delete them too: nixie doesn't.",
+              'Leave these on the sandbox host until you are happy with the move, because going back to v1 needs its computer. Then delete each one that is still there.',
           },
         ]),
     {
