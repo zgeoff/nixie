@@ -1,86 +1,121 @@
 # Save and lock a password
 
-Save a password on the "Vault" page so nixie can type it into a site's sign-in form. Keep the
-password out of the conversation. Lock the entry if each use of the password should wait for a tap
-of your passkey.
+Save a password on "Vault" so nixie can sign in for you. Keep the password out of the conversation.
+Lock the entry to require a passkey each time nixie uses the password.
+
+**Keep the recovery code away from this device.** If you lose the code and every passkey that opens
+the locks, the passwords stay locked for good. Reset them on their sites.
 
 ## Save an account
 
-1. Open nixie at its [HTTPS address](connect-services.md#before-you-connect-anything) and sign in.
-2. Open "Vault". Under "Add an entry", give the account a label, such as "Library".
-3. In "Site", type the address where the password goes, such as `https://library.example`. Leave off
-   the path. The entry covers that site, including its other pages.
-4. Fill in "Username" if the account has one. Type the password in "Password".
-5. Pick a group or leave "The default group" selected. Press "Add entry". The page says "The entry
-   is added." Check the site and group beside the label.
-
-To make a group first, type a name such as `books` under "Groups" and press "Add group". Rules can
-cover a whole group, so check which rules apply before moving an account into it.
+1. Sign in at [nixie's address](connect-services.md#before-you-connect-anything). Open "Vault".
+2. To create a group, type a name such as `books` under "Groups". Press "Add group". The group
+   appears in the list and in the "Group" menu. Rules can cover a whole group.
+3. Under "Add an entry", give the account a label, such as "Library".
+4. In the site field, type the HTTPS address of the sign-in page without the path, such as
+   `https://library.example`. Include any port number. The host and port must match where nixie
+   types the password.
+5. Fill in "Username" if the account has one. Type the password in "Password". Choose a group or
+   leave "The default group" selected.
+6. Tick "The assistant made this account" only if it did. This affects which rules apply to password
+   changes.
+7. Press "Add entry". When "The entry is added." appears, check the site and group beside the label.
 
 ## Lock the entry
 
-If you lose every passkey that opens your locked passwords and the recovery code, those passwords
-stay locked for good. A backup made before you lock an entry can still open it. Change the password
-on the site if someone else may have that backup.
+Use a browser and passkey that support the WebAuthn PRF extension. If nixie says the passkey can't
+open locked secrets in this browser, try another browser or passkey. Whenever "Use your passkey"
+appears, press it to open the browser prompt.
 
-1. Under "Locked secrets", press "Set up locks". If several passkeys appear, choose one before
-   pressing the button. If nixie has no passkey yet, [add one](#add-a-passkey) first. If the section
-   already shows a count of locked secrets, go to step 3.
-2. Follow the passkey prompt. If "Use your passkey" appears, press it. Write down the code under
-   "Your recovery code" and keep it away from this device. nixie shows it once.
-3. Press "Lock" beside the account. The row says "Locked" and the button changes to "Unlock".
-   Locking another entry takes no tap.
+1. Under "Locked secrets", check for "Set up locks". If locks are already set up, go to step 4. If
+   no passkey can open those locks, [recover access](#recover-access) first.
+2. If nixie has no passkey, [add one](#add-a-passkey-with-a-code). If several appear, choose one.
+   Press "Set up locks" and follow the passkey prompt.
+3. Write down the code under "Your recovery code". nixie shows it once.
+4. Press "Lock" beside the account. The row says "Locked" and the button changes to "Unlock".
 
-Pressing "Lock" before setup starts setup with the last passkey added. Save the recovery code that
-appears beside the entry.
+Backups made before locking can still open the password. If someone else has a copy, change the
+password on the site and [update the entry](#update-the-entry).
 
-## Use a locked password
+## Sign in with a locked password
 
-Ask in the conversation, for example, "Sign in to the library with my Library account." Open
-"Approvals", open the sign-in card and check the site and account. Press "Sign in" and use a passkey
-that opens your locked secrets. The entry stays locked.
+1. Ask in the conversation, for example, "Sign in to the library with my Library account."
+2. Open the sign-in card in "Approvals". Check the site and account.
+3. Press "Sign in". If the card is under "Waiting for a tap", press "Tap and resume" instead.
+4. Use a passkey that opens the locks. nixie submits the form. The site can still ask for another
+   step, such as a code. The entry stays locked.
 
-- To read the password yourself, press "Reveal password" on "Vault" and use your passkey. Press
-  "Hide password" when done. Even an unlocked entry takes a tap to reveal.
-- To stop requiring a tap for each sign-in, press "Unlock" and use your passkey. The "Locked" mark
-  goes away and the button changes to "Lock". Your rules still apply.
+## Reveal or unlock a password
 
-## Add a passkey
+To read a password once, leave the lock in place.
 
-For a first passkey, open "Passkeys". Get a fresh code with `nixie enrol-code` on the host, as in
-the install guide for [Compose](compose.md#install) or [Kubernetes](kubernetes.md#install). Type it
-in "Code from nixie enrol-code", press "Add with the code" and follow the browser prompt.
+1. On "Vault", press "Reveal password". Even an unlocked entry takes a tap.
+2. For a locked entry, use a passkey that opens the locks. Press "Hide password" when done.
 
-To keep access if you lose a device, add a passkey on a second device while the first still works.
+To let nixie use the password without a tap whenever your rules allow it, unlock the entry.
 
-1. On "Vault", under "Locked secrets", press "Add another passkey". Use a passkey that opens your
-   locks to allow the new one, then follow the prompt to create it.
-2. If the page says the new passkey "opens no locked secret yet", press "Use a passkey that does"
-   beside its name. Use the first passkey, then the new one. The message for that passkey goes away.
+1. Press "Unlock" beside the account.
+2. Use a passkey that opens the locks. The "Locked" mark disappears and the button changes to
+   "Lock".
+
+## Add a passkey with a code
+
+A code from the host lets you sign in or add a passkey. Only the recovery code or a passkey that
+opens the locks can give another passkey access to locked passwords.
+
+1. Get a fresh code with `nixie enrol-code` on the host. Follow the command for
+   [Compose](compose.md#install) or [Kubernetes](kubernetes.md#install).
+2. On "Passkeys", enter it in "Code from nixie enrol-code". Press "Add with the code".
+3. Follow the browser prompt. If nixie requires removal of other passkeys, check the
+   [recovery steps](#recover-access) before confirming. The new passkey appears on "Passkeys".
+
+## Add a second device
+
+1. On the second device, sign in at the same nixie address. If the first passkey is unavailable
+   there, [add a passkey with a code](#add-a-passkey-with-a-code) and follow steps 3 and 4 of
+   [Recover access](#recover-access).
+2. Otherwise, under "Locked secrets" on "Vault", press "Add another passkey". Use the first passkey
+   to allow the new one. Follow the prompt to create it.
+3. If the new passkey "opens no locked secret yet", press "Use a passkey that does". Use the first
+   passkey, then the new one.
+4. [Reveal a password](#reveal-or-unlock-a-password) from a locked entry with the new passkey to
+   check access.
 
 ## Recover access
 
-The host code gets a browser or passkey into nixie. The recovery code gives a passkey access to
-locked secrets.
+1. If the browser is locked and you lost its passkey, press "Sign out". If nixie warns about
+   messages it may never have received, "Sign out and remove it" or "Sign out and remove them"
+   deletes those local messages. To sign back in, enter a
+   [fresh host code](#add-a-passkey-with-a-code) in "Enrolment code". Fill in "Device name" and
+   press "Enrol".
+2. If you need a passkey, press "Add a passkey" when offered or
+   [add one with a code](#add-a-passkey-with-a-code). Check that you have the recovery code before
+   replacing passkeys. Choose "Remove my other passkeys" and "Remove them and add this one" only to
+   revoke all the others.
+3. On "Vault", under "Locked secrets", find the passkey that "opens no locked secret yet". Type the
+   saved recovery code in "Recovery code" beside that passkey.
+4. Press "Use the recovery code". Follow the prompt for that passkey. Its message disappears. The
+   entries stay locked.
 
-1. If the browser is locked and you lost its passkey, press "Sign out". Sign in with a fresh code
-   from `nixie enrol-code`. If the browser is already open, stay signed in.
-2. If you have no usable passkey, add one when nixie asks or [add a passkey](#add-a-passkey) with a
-   fresh host code. "Remove them and add this one" removes every other passkey. Before confirming,
-   make sure you have the recovery code.
-3. Open "Vault". Under "Locked secrets", find the passkey that "opens no locked secret yet". Type
-   the saved code in "Recovery code" beside that passkey and press "Use the recovery code".
-4. Follow the prompt for that passkey. Its message goes away. The entries stay locked. Use the
-   passkey to reveal a password or approve a sign-in.
+### Replace a lost recovery code
 
-If you lost the code but still have a passkey that opens the locks, press "Make a new recovery code"
-under "Locked secrets". Use that passkey and write down the new code. It replaces the old code.
-Backups made before the change still take the old code.
+1. Under "Locked secrets", press "Make a new recovery code".
+2. Use a passkey that opens the locks. Write down the new code. It replaces the previous code. The
+   previous code still works with
+   [backups that retain its keys](../runbooks/backup-and-restore.md#restore).
 
-## Update or forget the entry
+## Update the entry
 
-After changing a password on the site, type it in "New password" beside the entry and press "Save
-changes". This changes only the saved copy. A locked entry takes a tap and stays locked.
+1. After changing the password on the site, type it in "New password" beside the entry.
+2. Press "Save changes". For a locked entry, use a passkey that opens the locks. The field clears.
+   Only the saved copy changes. The entry keeps its lock.
 
-To erase the saved password, press "Forget", read what stays and press "Forget for good". The row
-says "Forgotten entry". This leaves the account on the site.
+## Forget the entry
+
+Forgetting erases the saved password and saved pages. It signs nixie's browser out of the sites but
+leaves the account there. [Older backups](../runbooks/backup-and-restore.md#after-a-forget) can
+still hold the password.
+
+1. Press "Forget" and read what stays.
+2. Press "Forget for good". For a locked entry, confirm with a passkey. The row says "Forgotten
+   entry".
