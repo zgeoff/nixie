@@ -11,7 +11,15 @@ test.each([
   ],
   ['notebook_notes', 0, { class: 'empty' }],
   ['moments', 3, { class: 'no-feature-yet', feature: 'moments' }],
-  ['identities', 2, { class: 'not-supported', feature: 'sign-in' }],
+  [
+    'identities',
+    2,
+    {
+      class: 'not-supported',
+      feature: 'sign-in',
+      reason: 'v1 sign-ins, which belong to the old server; each browser signs in once more',
+    },
+  ],
   [
     'enrolment_codes',
     1,

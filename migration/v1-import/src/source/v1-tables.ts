@@ -4,7 +4,7 @@ export type V1TableHome =
   | { readonly kind: 'feature'; readonly feature: string }
   | { readonly kind: 'derived'; readonly reason: string }
   | { readonly kind: 'no-feature-yet'; readonly feature: string }
-  | { readonly kind: 'not-supported'; readonly feature: string }
+  | { readonly kind: 'not-supported'; readonly feature: string; readonly reason: string }
   | { readonly kind: 'lapsed'; readonly reason: string };
 
 export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1TableHome>([
@@ -33,8 +33,22 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
     'calls',
     { kind: 'derived', reason: 'v1 list of its calls, whose records come across as history' },
   ],
-  ['client_actions', { kind: 'not-supported', feature: 'sign-in' }],
-  ['client_locks', { kind: 'not-supported', feature: 'sign-in' }],
+  [
+    'client_actions',
+    {
+      kind: 'not-supported',
+      feature: 'sign-in',
+      reason: 'v1 answers kept for a browser that asks twice; each browser signs in once more',
+    },
+  ],
+  [
+    'client_locks',
+    {
+      kind: 'not-supported',
+      feature: 'sign-in',
+      reason: 'the lock of each v1 sign-in, which ends with it; each browser signs in once more',
+    },
+  ],
   ['closed_rule_proposals', { kind: 'feature', feature: 'rules' }],
   ['code_file_sends', { kind: 'feature', feature: 'code' }],
   ['code_files', { kind: 'feature', feature: 'code' }],
@@ -65,7 +79,14 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
     { kind: 'lapsed', reason: 'v1 enrolment codes lapse 15 minutes after they are issued' },
   ],
   ['expired_keys', { kind: 'feature', feature: 'history' }],
-  ['identities', { kind: 'not-supported', feature: 'sign-in' }],
+  [
+    'identities',
+    {
+      kind: 'not-supported',
+      feature: 'sign-in',
+      reason: 'v1 sign-ins, which belong to the old server; each browser signs in once more',
+    },
+  ],
   ['images', { kind: 'feature', feature: 'images' }],
   [
     'key_marks',
@@ -135,14 +156,28 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['prompt_exports', { kind: 'feature', feature: 'instructions' }],
   ['proposals', { kind: 'feature', feature: 'history' }],
   ['purged_record_keys', { kind: 'feature', feature: 'history' }],
-  ['push_subscriptions', { kind: 'not-supported', feature: 'sign-in' }],
+  [
+    'push_subscriptions',
+    {
+      kind: 'not-supported',
+      feature: 'sign-in',
+      reason: 'made with the push keys of v1; turn notifications on again in each browser',
+    },
+  ],
   ['record_attachments', { kind: 'feature', feature: 'history' }],
   ['records', { kind: 'feature', feature: 'history' }],
   [
     'recoveries',
     { kind: 'derived', reason: 'v1 list of its restores, whose records come across as history' },
   ],
-  ['refusals', { kind: 'not-supported', feature: 'sign-in' }],
+  [
+    'refusals',
+    {
+      kind: 'not-supported',
+      feature: 'sign-in',
+      reason: 'when v1 last turned a caller away; the records of it stay in imported history',
+    },
+  ],
   ['reminder_moves', { kind: 'feature', feature: 'reminders' }],
   ['reminder_versions', { kind: 'feature', feature: 'reminders' }],
   ['reminders', { kind: 'feature', feature: 'reminders' }],

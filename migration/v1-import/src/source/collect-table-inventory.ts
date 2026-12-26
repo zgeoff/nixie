@@ -58,6 +58,14 @@ export function collectTableInventory(
       unported.push(`${table} (${String(rows)} rows, ${home.feature})`);
     } else if (home.kind === 'lapsed') {
       entries.push({ table, rows, class: 'lapsed', reason: home.reason });
+    } else if (home.kind === 'not-supported') {
+      entries.push({
+        table,
+        rows,
+        class: 'not-supported',
+        feature: home.feature,
+        reason: home.reason,
+      });
     } else {
       entries.push({ table, rows, class: home.kind, feature: home.feature });
     }
