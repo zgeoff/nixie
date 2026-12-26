@@ -318,6 +318,13 @@ export interface StoredSecrets<
     ref: SecretRef,
   ) => Promise<SecretReplace>;
 
+  // Erases the secret at once, with no last use, and leaves the record of each action that wrote or
+  // read it.
+  readonly drop: (
+    tx: SecretsWriteTx<SecretsScope<Owner, Type, Tables>>,
+    ref: SecretRef,
+  ) => Promise<boolean>;
+
   // When each kept secret was last renewed or put, without opening any value, oldest first.
   readonly listRenewedAt: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,

@@ -234,6 +234,26 @@ test('it takes your own placing of a page as your answer, and asks nobody for a 
   ]);
 });
 
+test('it leaves the failure of a source out of the errors of a revision published since', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answers.set('https://tides.example', 'unresolved');
+
+  const shown = await ctx.showSources({ url: 'https://tides.example/a' });
+
+  await ctx.runFetches();
+
+  const widgetID = shown.widgetID;
+  const put = { path: 'index.html', text: '<p>Ebb</p>' };
+
+  await ctx.conversation.run('screens.edit-widget', { widgetID, revision: 1, changes: [{ put }] });
+  await ctx.conversation.run('screens.publish-widget', { widgetID, revision: 2 });
+
+  const read = await ctx.conversation.run('screens.read-widget', { instanceID: shown.instanceID });
+
+  expect(read).toMatchObject({ errors: [] });
+});
+
 test('it tries a source that failed again after its own minutes, and names its site and the failure', async () => {
   const ctx = await setupTest();
 

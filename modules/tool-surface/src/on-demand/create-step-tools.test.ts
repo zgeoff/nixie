@@ -161,7 +161,6 @@ test('it loads what a search finds, and names alone what the model already has',
     text: 'Loaded, best match first: spade.\nYou already have: garden_sow.',
     isError: false,
     sources: [],
-    isPrivate: false,
     loads: ['spade'],
   });
 });
@@ -187,7 +186,6 @@ test('it loads nothing for a search that matches nothing', async () => {
     text: 'No tool matches. Search again with other words.',
     isError: false,
     sources: [],
-    isPrivate: false,
   });
 });
 
@@ -202,7 +200,6 @@ test('it refuses a tool that no search has loaded, says what to do, and never ru
       text: 'spade is a deferred tool that no search has loaded, so it did not run. Call tool_search to load it, then call it again.',
       isError: true,
       sources: [],
-      isPrivate: false,
     },
     dug: [],
   });

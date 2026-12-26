@@ -21,11 +21,9 @@ import type { CauseRun } from './create-cause-grants.ts';
 import { describeError } from './describe-error.ts';
 import { drawDescription } from './draw-description.ts';
 import { hasForgottenRead } from './has-forgotten-read.ts';
-import { isPrivateEnd } from './is-private-end.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
-import { readActionPrivacy } from './read-action-privacy.ts';
 import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { readUseIssue } from './read-use-issue.ts';
@@ -67,15 +65,12 @@ interface Done {
   readonly kind: 'done';
   readonly value: unknown;
   readonly sources: readonly SubjectRef[];
-  readonly privacy: { readonly isPrivate?: true };
 }
 
-// An apply that returned its send. Its value comes with the answer. Until the output can say whether
-// it is private, an operation that may be private counts as private.
+// An apply that returned its send. Its value comes with the answer.
 interface Waiting {
   readonly kind: 'waiting';
   readonly sources: readonly SubjectRef[];
-  readonly privacy: { readonly isPrivate?: true };
 }
 
 // A refusal, or a result read from a subject a forget erased while the action ran.
@@ -143,9 +138,7 @@ export async function applyAction(
       ? await drawDescription(deps, ktx.tx, request)
       : null;
 
-  const uses = request.impact.uses ?? [];
-
-  const keepWords = (isPrivate: boolean, wrote: readonly SubjectRef[]): Promise<void> =>
+  const keepWords = (): Promise<void> =>
     drawn === null
       ? Promise.resolve()
       : writeDescribed(ktx, {
@@ -153,14 +146,9 @@ export async function applyAction(
           installed: request.installed,
           description: drawn.description,
           reads: drawn.reads,
-          isPrivate,
           changesData: request.impact.changesData,
-          touched: collectTouched({ reads: uses, writes: wrote }),
         });
 
-  // An action that returned no output can't say its result is private, so an operation that may
-  // keep its result private keeps these words private too.
-  const mayBePrivate = request.installed.operation.isPrivate !== undefined;
   const reads: SubjectRef[] = [...request.reads];
   const writes: SubjectRef[] = [];
 
@@ -232,26 +220,27 @@ export async function applyAction(
   } catch (error) {
     sends.discard(ktx, request.actionID);
 
-    await keepWords(mayBePrivate, []);
+    await keepWords();
 
     const unkept = error instanceof UnkeptApplyError ? error.unkept : null;
 
     if (unkept?.kind === 'refused') {
-      const refused = await resolveRefused(deps, ktx, request, unkept.refusal);
-
-      return await writeSettled(ktx, request.actionID, refused, reads);
+      return await writeSettled(
+        ktx,
+        request.actionID,
+        {
+          kind: 'refused',
+          actionID: request.actionID,
+          refusal: unkept.refusal,
+          ...pickRefusalSentence(request.installed, unkept.refusal),
+        },
+        reads,
+      );
     }
 
     const reason = unkept === null ? describeError(error) : FORGOTTEN_REASON;
 
-    return await writeFailed(deps, ktx, {
-      actionID: request.actionID,
-      isShared: request.approvedBy !== null,
-      installed: request.installed,
-      value: request.value,
-      reason,
-      reads,
-    });
+    return await writeFailed(ktx, { actionID: request.actionID, reason, reads });
   } finally {
     markWaitStage(request.marks, null);
   }
@@ -262,7 +251,7 @@ export async function applyAction(
     drawn = await drawDescription(deps, ktx.tx, request);
   }
 
-  await keepWords(applied.privacy.isPrivate === true, writes);
+  await keepWords();
 
   const [sendID] = await sends.flush(ktx, request.actionID, request.impact);
 
@@ -303,11 +292,7 @@ async function runApply(
   const returned = await operation.apply(tx, request.value, request.prepared);
 
   if (returned.kind === 'sending') {
-    return {
-      kind: 'waiting',
-      sources: collectTouched(touched),
-      privacy: operation.isPrivate === undefined ? {} : { isPrivate: true },
-    };
+    return { kind: 'waiting', sources: collectTouched(touched) };
   }
 
   const applied = checkApplied(installed, returned);
@@ -317,14 +302,8 @@ async function runApply(
   }
 
   const sources = collectSources(installed, applied.value, touched);
-  const isPrivate = operation.isPrivate?.(request.value, applied.value) === true;
 
-  return {
-    kind: 'done',
-    value: applied.value,
-    sources,
-    privacy: isPrivate ? { isPrivate: true } : {},
-  };
+  return { kind: 'done', value: applied.value, sources };
 }
 
 // Holds a result to the operation's own schemas, so nothing outside them is ever recorded.
@@ -427,34 +406,6 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
   };
 }
 
-async function resolveRefused(
-  deps: ActDeps,
-  ktx: KernelWriteTx,
-  request: ApplyRequest,
-  refusal: unknown,
-): Promise<SettledResult> {
-  const refused = {
-    kind: 'refused',
-    actionID: request.actionID,
-    refusal,
-    ...pickRefusalSentence(request.installed, refusal),
-  } as const;
-
-  // The reply to an approval says how the action ended to anyone who reads it.
-  if (request.approvedBy === null) {
-    return refused;
-  }
-
-  const privacy = await readActionPrivacy(deps, ktx, {
-    actionID: request.actionID,
-    installed: request.installed,
-    values: [request.value],
-    isShared: true,
-  });
-
-  return isPrivateEnd(refused, privacy) ? { ...refused, isPrivate: true } : refused;
-}
-
 async function readHasErased(
   deps: ActDeps,
   ktx: KernelWriteTx,
@@ -479,22 +430,10 @@ function buildAppliedResult(
   sendID: SendID | undefined,
 ): SettledResult {
   if (applied.kind === 'done') {
-    return {
-      kind: 'done',
-      actionID,
-      value: applied.value,
-      sources: applied.sources,
-      ...applied.privacy,
-    };
+    return { kind: 'done', actionID, value: applied.value, sources: applied.sources };
   }
 
   invariant(sendID !== undefined, 'only tx.send gives an apply what it returns for a send');
 
-  return {
-    kind: 'sending',
-    actionID,
-    sendID,
-    sources: applied.sources,
-    ...applied.privacy,
-  };
+  return { kind: 'sending', actionID, sendID, sources: applied.sources };
 }

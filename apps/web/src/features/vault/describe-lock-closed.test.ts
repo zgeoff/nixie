@@ -4,7 +4,7 @@ import { describeLockClosed } from './describe-lock-closed.ts';
 test.each([
   [
     'no-copy',
-    'This passkey opens no locked secret yet. Open Locked secrets to give it a copy of the key.',
+    'This passkey opens no locked secret yet. Open the Vault page to give it a copy of the key.',
   ],
   ['no-key', 'This passkey can’t open locked secrets in this browser. Use another passkey.'],
   [

@@ -42,7 +42,6 @@ function setupTest() {
     'kernel.result': {
       result: { kind: 'done', actionID: 'action-1', value: 'The beds are wet.' },
       input: { kind: 'present', value: { bed: 'the kale' } },
-      card: null,
     },
     'kernel.forget': {
       erasedEvents: 1,
@@ -144,40 +143,6 @@ test('it forgets the result of a tool once you confirm it', async () => {
       ctx.stub.calls.filter((call) => call.operation === 'kernel.forget').map((call) => call.input),
     ).toStrictEqual([{ subject: { type: 'kernel.action', id: 'action-1' } }]);
   });
-});
-
-test('it drops private words that come after you closed the tool, so the next opening starts closed', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'failed', actionID: 'action-1', reason: 'it is private', isPrivate: true },
-    input: { kind: 'private' },
-    card: null,
-  });
-
-  const rendered = ctx.show();
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Used 2 tools' }));
-
-  const tool = await rendered.findByRole('button', { name: 'garden_water: done' });
-
-  await ctx.user.click(tool);
-
-  const show = await rendered.findByRole('button', { name: 'Show private' });
-
-  ctx.stub.hold('kernel.result');
-
-  await ctx.user.click(show);
-  await ctx.user.click(tool);
-
-  ctx.stub.release('kernel.result');
-
-  await ctx.user.click(tool);
-
-  const showAgain = await rendered.findByRole('button', { name: 'Show private' });
-
-  // It would be off while the first opening's read still counted for this one.
-  expect(showAgain).toBeEnabled();
 });
 
 test('it still lists the tools when nixie cannot say what they did, and reads it again on a press', async () => {

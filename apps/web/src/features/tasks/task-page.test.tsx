@@ -379,7 +379,6 @@ test('it shows what a tool was given and what came back once you open it', async
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'a-1', value: { litres: 4 } },
     input: { kind: 'present', value: { bed: 'fern corner' } },
-    card: null,
   });
 
   const rendered = ctx.render();

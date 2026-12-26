@@ -82,6 +82,7 @@ test('it says why a field takes no role, and where it sits', () => {
       origin: 'https://shop.example',
       depth: 0,
       postsTo: 'https://evil.example',
+      form: 0,
       skipped: 'form posts to another origin',
     },
   ]);

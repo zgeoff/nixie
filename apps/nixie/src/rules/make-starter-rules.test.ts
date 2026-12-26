@@ -324,9 +324,9 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
   }).widenByRule.flatMap((exception) => exception.operations);
 
   expect({
-    // The kernel answers for its own two: reading the cards changes nothing, and an answer widens
-    // what its card's action does. An invitation is an effect of the calendar's changes, and opening a
-    // page has the first of the computer's three. A click has the others, and needs an open page.
+    // The kernel answers for its own two. An invitation is an effect of the calendar's changes, and
+    // opening a page has the first of the computer's three. A click, with the others, and each of the
+    // vault's need an open page.
     unread: [...named].filter((name) => !(name in inputs)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
@@ -338,6 +338,9 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
       'google.calendar-invite',
       'kernel.answer',
       'kernel.questions',
+      'vault.change-password',
+      'vault.sign-in',
+      'vault.sign-up',
     ],
     refused: [],
     excepted: ['devices.issue-operator-code', 'places.mark', 'kernel.answer'],

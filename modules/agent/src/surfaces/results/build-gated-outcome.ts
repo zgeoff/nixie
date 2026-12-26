@@ -9,7 +9,6 @@ export function buildGatedOutcome(
     text: decision.text,
     isError: true,
     sources: decision.sources,
-    isPrivate: false,
     ...(decision.shownItems.length === 0 ? {} : { shownItems: decision.shownItems }),
   };
 }

@@ -289,6 +289,67 @@ test('it leaves the name of a forgotten card nowhere, also in a list of the card
   });
 });
 
+test('it erases a dropped value in the same commit, and keeps the result of the action that brought it in', async () => {
+  const ctx = await setupTest();
+
+  const you = ctx.host.capability();
+
+  const added = await you.actByName(
+    'purse.add',
+    { value: '4000001234567899', label: 'the card' },
+    {},
+  );
+
+  invariant(added.kind === 'done', `the card ended ${JSON.stringify(added)}`);
+
+  const card = z.object({ card: z.string() }).parse(added.value).card;
+
+  const before = await ctx.readKept();
+
+  const isDropped = await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.remove({ wired }, card, { old: 'dropped' }),
+  );
+
+  const after = await ctx.readKept();
+
+  await ctx.host.runWorker('secrets.remove-secrets');
+
+  const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
+  const result = await you.actByName('kernel.result', { actionID: added.actionID }, {});
+
+  expect({
+    isDropped,
+    wasInLog: before.log.includes('4000001234567899'),
+    isInLog: after.log.includes('4000001234567899'),
+    isInStore: after.store.includes('4000001234567899'),
+    isInResult: JSON.stringify(result).includes('4000001234567899'),
+    listed,
+    result,
+  }).toMatchObject({
+    isDropped: true,
+    wasInLog: true,
+    isInLog: false,
+    isInStore: false,
+    isInResult: false,
+    listed: { kept: [], removed: [{ ref: card, outcome: 'not-attempted' }] },
+    result: { kind: 'done', value: { result: { kind: 'done', value: { card } } } },
+  });
+});
+
+test('it never drops a sign-in, which its provider must hear the end of', async () => {
+  const ctx = await setupTest();
+
+  const added = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
+  );
+
+  const tried = ctx.host.host.writePorts((wired) =>
+    ctx.signIn.remove({ wired }, added.ref, { old: 'dropped' }),
+  );
+
+  await expect(tried).rejects.toThrow('a sign-in ends at its provider first');
+});
+
 // Both hosts draw the same IDs and keys, so a digest of the card would be the one thing that differs.
 test('it keeps no digest of a card in the log or the store, before and after a forget', async () => {
   const ctx = await setupTest();

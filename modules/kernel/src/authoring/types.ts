@@ -54,17 +54,11 @@ interface PicturePoint {
 }
 
 // One line of a card: words, a form with no words yet, HTML as it will look, or a stored file, whose
-// forget withdraws the question. A private line shows its words only once the user opens them, so
-// each copy of a card gives its label alone. Its edit starts at an input that content lists.
+// forget withdraws the question.
 export type DescriptionField =
-  | {
-      readonly label: string;
-      readonly value: string;
-      readonly edit?: FieldEdit;
-      readonly isPrivate?: true;
-    }
-  | { readonly label: string; readonly edit: FieldEdit; readonly isPrivate?: true }
-  | { readonly label: string; readonly html: string; readonly isPrivate?: true }
+  | { readonly label: string; readonly value: string; readonly edit?: FieldEdit }
+  | { readonly label: string; readonly edit: FieldEdit }
+  | { readonly label: string; readonly html: string }
   | {
       readonly label: string;
       readonly file: SubjectRef;
@@ -73,9 +67,7 @@ export type DescriptionField =
       // The file's name and type, which the kernel reads in when it lists the question; an
       // operation's own value is never kept.
       readonly facts?: FileFacts;
-      readonly isPrivate?: true;
-    }
-  | { readonly label: string; readonly isPrivate: true };
+    };
 
 export interface Description {
   readonly sentence: string;

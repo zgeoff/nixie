@@ -23,12 +23,12 @@ const BED = z.object({ bed: z.string() });
 const NOTHING = z.object({});
 const CODE = z.object({ code: z.string() });
 const JOB = z.object({ job: z.string() });
-const NOTE = z.object({ text: z.string(), isPrivate: z.boolean() });
+const NOTE = z.object({ text: z.string() });
 const EVENT = z.object({ eventID: z.string() });
 
 // A shed of test operations: count reads a number the test sets, dig and inspect reach outside in
 // prepare, unlock gives a secret, relock takes one, stop stops a job, label takes a field a test can
-// rename, and a note, pinned or posted, may be private.
+// rename, note pins a note, and post sends one.
 export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'name') {
   const kit = defineFeature<object>()({
     name: 'shed',
@@ -138,7 +138,6 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
 
       return Promise.resolve(done(null));
     },
-    isPrivate: (input) => input.isPrivate,
   });
 
   const post = kit.operation({
@@ -166,7 +165,6 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
         return Promise.resolve(posted);
       },
     },
-    isPrivate: (input) => input.isPrivate,
   });
 
   const jobs = kit.projection({

@@ -175,17 +175,7 @@ async function setupTest() {
     description: "Reads the gardener's journal.",
     input: z.strictObject({}),
     output: z.strictObject({ entry: z.string() }),
-    isPrivate: () => true,
     apply: () => done({ entry: 'The tomatoes split after rain' }),
-  });
-
-  const readDiary = kit.operation({
-    ...plain,
-    description: "Reads the gardener's diary.",
-    input: z.strictObject({}),
-    output: z.strictObject({ entry: z.string() }),
-    isPrivate: () => true,
-    apply: () => done({ entry: 'The basil looks tired' }),
   });
 
   const note = kit.operation({
@@ -233,7 +223,6 @@ async function setupTest() {
     }),
     input: z.strictObject({ text: z.string() }),
     output: z.strictObject({ queued: z.boolean() }),
-    isPrivate: () => true,
     apply: (tx, input) => tx.send({ text: input.text }),
     send: {
       intent: z.strictObject({ text: z.string() }),
@@ -301,7 +290,6 @@ async function setupTest() {
       'garden.water': water,
       'garden.harvest': harvest,
       'garden.read-label': readLabel,
-      'garden.read-diary': readDiary,
       'garden.read-journal': readJournal,
       'garden.run-script': runScript,
       'garden.cite': cite,
@@ -318,7 +306,7 @@ async function setupTest() {
   const rulings: Partial<Record<string, Ruling>> = {
     'garden.dig': { kind: 'deny', reason: { text: 'no digging after dark', credits: [] } },
     'garden.prune': { kind: 'ask', reason: { text: 'pruning cuts what grew', credits: [] } },
-    'garden.read-journal': { kind: 'ask', reason: { text: 'the journal is private', credits: [] } },
+    'garden.read-journal': { kind: 'ask', reason: { text: 'the journal is locked', credits: [] } },
   };
 
   // Whether nobody can rule on an attempt of a send now.
@@ -576,7 +564,6 @@ test('it answers a tool outside the reach as no tool of yours, and runs nothing'
     text: 'You have no tool named garden_water.',
     isError: true,
     sources: [],
-    isPrivate: false,
   });
 
   expect(ctx.watered).toStrictEqual([]);
@@ -621,7 +608,6 @@ test('it stops a use the gate stops, with the gate text and its sources, and run
     text: 'Read the watering skill first.',
     isError: true,
     sources: [{ type: 'garden.skill', id: 'skill-uuid' }],
-    isPrivate: false,
   });
 
   expect(ctx.watered).toStrictEqual([]);
@@ -644,7 +630,6 @@ test('it carries the shown items of what the gate delivers on a use the gate sto
     text: 'Read the digging skill first.',
     isError: true,
     sources: [{ type: 'garden.skill', id: 'skill-uuid' }],
-    isPrivate: false,
     shownItems: ['garden:skill-uuid@3'],
   });
 });
@@ -749,7 +734,6 @@ test('it refuses the short ID of another kind of subject, naming the field and n
     text: "This call did not run, because its input doesn't fit:\n- plantID is the ID of something else.",
     isError: true,
     sources: [],
-    isPrivate: false,
   });
 
   expect(ctx.watered).toStrictEqual([]);
@@ -775,7 +759,6 @@ test('it reads a time in the zone, and shows the result with its short ID, its t
     text: `{"plantID":"${shortID}","plantedAt":"2027-01-01T09:00:00+11:00 (Friday)"}`,
     isError: false,
     sources: [{ type: 'garden.plant', id: plantID }],
-    isPrivate: false,
     changed: { operation: 'garden.plant', text: 'Basil' },
   });
 });
@@ -851,7 +834,6 @@ test('it refuses a time the clocks skip in the zone, and runs nothing', async ()
     text: "This call did not run, because its input doesn't fit:\n- plantedAt is skipped when clocks change in Australia/Sydney; pick another time.",
     isError: true,
     sources: [],
-    isPrivate: false,
   });
 });
 
@@ -871,7 +853,6 @@ test('it refuses input with a key the schema lacks without repeating the key', a
     text: "This call did not run, because its input doesn't fit:\n- This tool takes only plantID.",
     isError: true,
     sources: [],
-    isPrivate: false,
   });
 });
 
@@ -890,7 +871,6 @@ test('it shows a refusal with short IDs and times in the zone', async () => {
     text: `{"plantID":"${shortID}","readyAt":"2027-02-01T09:00:00+11:00 (Monday)"}`,
     isError: true,
     sources: 'untraced',
-    isPrivate: false,
   });
 });
 
@@ -935,23 +915,6 @@ test('it shows the other branch of a mixed union as nixie wrote it', async () =>
   ]);
 });
 
-test('it marks the result of a private operation private', async () => {
-  const ctx = await setupTest();
-
-  const surface = ctx.makeSurface(null)(ctx.openThread(['garden.read-diary']));
-
-  const outcome = await surface.use(ctx.buildUse('garden_read_diary', {}));
-
-  expect(outcome).toStrictEqual({
-    actionID: expect.any(String),
-    kind: 'done',
-    text: '{"entry":"The basil looks tired"}',
-    isError: false,
-    sources: [],
-    isPrivate: true,
-  });
-});
-
 test.each([
   [3, 'This run may make 3 calls to garden_dig and has made them all, so this one did not run.'],
   [1, 'This run may make 1 call to garden_dig and has made it, so this one did not run.'],
@@ -972,7 +935,6 @@ test.each([
     text,
     isError: true,
     sources: [],
-    isPrivate: false,
   });
 });
 
@@ -989,7 +951,6 @@ test('it tells the model the rules refused a call, copying no subject', async ()
     text: 'This call was refused, so it did not run: no digging after dark',
     isError: true,
     sources: [],
-    isPrivate: false,
   });
 });
 
@@ -1008,7 +969,6 @@ test('it tells the model a call waits for the owner, and why', async () => {
     ),
     isError: false,
     sources: [],
-    isPrivate: false,
   });
 });
 
@@ -1028,13 +988,12 @@ test('it returns stopped and runs nothing when the use is stopped first', async 
     text: 'nixie is stopping, so the call did not run.',
     isError: true,
     sources: [],
-    isPrivate: false,
   });
 
   expect(ctx.watered).toStrictEqual([]);
 });
 
-test('it tells the model a send is under way, keeping the result private', async () => {
+test('it tells the model a send is under way', async () => {
   const ctx = await setupTest();
 
   const surface = ctx.makeSurface(null)(ctx.openThread(['garden.post']));
@@ -1047,7 +1006,6 @@ test('it tells the model a send is under way, keeping the result private', async
     text: 'No answer yet. You get it in a message when it comes, so do not make this call again.',
     isError: false,
     sources: [],
-    isPrivate: true,
   });
 });
 
@@ -1103,7 +1061,6 @@ test('it reads the late notice of a held call the owner approved as done', async
     text: '{}',
     isError: false,
     sources: [],
-    isPrivate: false,
     changed: { operation: 'garden.prune', text: '' },
   });
 });
@@ -1124,11 +1081,10 @@ test('it reads the late notice of a held call the owner rejected as not run', as
     text: 'Your human declined this call, so it did not run.',
     isError: true,
     sources: [],
-    isPrivate: false,
   });
 });
 
-test('it keeps the late notice of an approved private call private', async () => {
+test('it reads the late notice of an approved call as its result', async () => {
   const ctx = await setupTest();
 
   const surface = ctx.makeSurface(null)(ctx.openThread(['garden.read-journal']));
@@ -1144,7 +1100,7 @@ test('it keeps the late notice of an approved private call private', async () =>
     text: '{"entry":"The tomatoes split after rain"}',
     isError: false,
     sources: [],
-    isPrivate: true,
+    changed: { operation: 'garden.read-journal', text: '' },
   });
 });
 

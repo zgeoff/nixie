@@ -1908,7 +1908,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary where it has one, who asked, why it was allowed or refused, what it read and how it ended. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. The summary can be null, such as for an action that was denied or stopped, only read something, was forgotten, or is private and asked for by someone else. What {{ owner.name }} only looked at is left out.
+    // Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary where it has one, who asked, why it was allowed or refused, what it read and how it ended. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. The summary can be null, such as for an action that was denied or stopped, only read something or was forgotten. What {{ owner.name }} only looked at is left out.
     // effects: kernel.activity
     readonly 'kernel.activity': {
       readonly input: {
@@ -1942,20 +1942,13 @@ declare module '@heynixie/contract' {
           readonly summary: {
             // field: outside-text
             readonly sentence: string;
-            readonly fields: readonly (
-              | {
-                  // field: outside-text
-                  readonly label: string;
+            readonly fields: readonly {
+              // field: outside-text
+              readonly label: string;
 
-                  // field: outside-text
-                  readonly value: string;
-                }
-              | {
-                  // field: outside-text
-                  readonly label: string;
-                  readonly isPrivate: true;
-                }
-            )[];
+              // field: outside-text
+              readonly value: string;
+            }[];
           } | null;
           readonly actorID: string;
           readonly cause: readonly {
@@ -2107,12 +2100,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2120,12 +2111,10 @@ declare module '@heynixie/contract' {
                   readonly actionID: string;
                   readonly refusal: unknown;
                   readonly sentence?: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2146,8 +2135,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2216,7 +2204,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly heldBy?: readonly {
                     readonly subject: {
                       readonly type: string;
@@ -2230,8 +2217,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2262,12 +2248,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2291,20 +2275,17 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
                   readonly kind: 'failed';
                   readonly actionID: string;
                   readonly reason: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2328,12 +2309,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2341,12 +2320,10 @@ declare module '@heynixie/contract' {
                   readonly actionID: string;
                   readonly refusal: unknown;
                   readonly sentence?: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2367,8 +2344,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2437,7 +2413,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly heldBy?: readonly {
                     readonly subject: {
                       readonly type: string;
@@ -2451,8 +2426,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2483,12 +2457,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2512,20 +2484,17 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
                   readonly kind: 'failed';
                   readonly actionID: string;
                   readonly reason: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2577,7 +2546,6 @@ declare module '@heynixie/contract' {
                           readonly kind: 'schema';
                           readonly schema: Readonly<Record<string, unknown>>;
                         };
-                    readonly isPrivate?: true;
                   }
                 | {
                     readonly label: string;
@@ -2593,12 +2561,10 @@ declare module '@heynixie/contract' {
                           readonly kind: 'schema';
                           readonly schema: Readonly<Record<string, unknown>>;
                         };
-                    readonly isPrivate?: true;
                   }
                 | {
                     readonly label: string;
                     readonly html: string;
-                    readonly isPrivate?: true;
                   }
                 | {
                     readonly label: string;
@@ -2614,11 +2580,6 @@ declare module '@heynixie/contract' {
                       readonly name: string;
                       readonly type: string;
                     };
-                    readonly isPrivate?: true;
-                  }
-                | {
-                    readonly label: string;
-                    readonly isPrivate: true;
                   }
               )[];
               readonly approveLabel?: string;
@@ -2690,12 +2651,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2703,12 +2662,10 @@ declare module '@heynixie/contract' {
                   readonly actionID: string;
                   readonly refusal: unknown;
                   readonly sentence?: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2729,8 +2686,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2799,7 +2755,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly heldBy?: readonly {
                     readonly subject: {
                       readonly type: string;
@@ -2813,8 +2768,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2845,12 +2799,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2874,20 +2826,17 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
                   readonly kind: 'failed';
                   readonly actionID: string;
                   readonly reason: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -3064,7 +3013,6 @@ declare module '@heynixie/contract' {
                             readonly kind: 'schema';
                             readonly schema: Readonly<Record<string, unknown>>;
                           };
-                      readonly isPrivate?: true;
                     }
                   | {
                       readonly label: string;
@@ -3080,12 +3028,10 @@ declare module '@heynixie/contract' {
                             readonly kind: 'schema';
                             readonly schema: Readonly<Record<string, unknown>>;
                           };
-                      readonly isPrivate?: true;
                     }
                   | {
                       readonly label: string;
                       readonly html: string;
-                      readonly isPrivate?: true;
                     }
                   | {
                       readonly label: string;
@@ -3101,11 +3047,6 @@ declare module '@heynixie/contract' {
                         readonly name: string;
                         readonly type: string;
                       };
-                      readonly isPrivate?: true;
-                    }
-                  | {
-                      readonly label: string;
-                      readonly isPrivate: true;
                     }
                 )[];
                 readonly approveLabel?: string;
@@ -3185,12 +3126,11 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Reads what one past action was given and what it returned, by the ID that kernel.activity lists. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten, is private or is damaged. A private result reads only to the actor who asked for the action, and a private input to nobody. With showPrivate, {{ owner.name }} reads both, with the card that waits, private lines and all, and nixie notes when they did.
+    // Reads what one past action was given and what it returned, by the ID that kernel.activity lists. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten or is damaged.
     // effects: kernel.result
     readonly 'kernel.result': {
       readonly input: {
         readonly actionID: string;
-        readonly showPrivate?: true;
       };
       readonly output: {
         readonly result:
@@ -3202,12 +3142,10 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               }[];
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3215,12 +3153,10 @@ declare module '@heynixie/contract' {
               readonly actionID: string;
               readonly refusal: unknown;
               readonly sentence?: string;
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3241,8 +3177,7 @@ declare module '@heynixie/contract' {
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3311,7 +3246,6 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               }[];
-              readonly isPrivate?: true;
               readonly heldBy?: readonly {
                 readonly subject: {
                   readonly type: string;
@@ -3325,8 +3259,7 @@ declare module '@heynixie/contract' {
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3357,12 +3290,10 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               }[];
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3386,20 +3317,17 @@ declare module '@heynixie/contract' {
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
               readonly kind: 'failed';
               readonly actionID: string;
               readonly reason: string;
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3418,72 +3346,8 @@ declare module '@heynixie/contract' {
               readonly value: unknown;
             }
           | {
-              readonly kind: 'forgotten' | 'private' | 'damaged';
+              readonly kind: 'forgotten' | 'damaged';
             };
-        readonly card: {
-          readonly sentence: string;
-          readonly fields: readonly (
-            | {
-                readonly label: string;
-                readonly value: string;
-                readonly edit?:
-                  | {
-                      readonly path: readonly (string | number)[];
-                      readonly clears?: readonly (readonly (string | number)[])[];
-                      readonly kind: 'text' | 'time' | 'list';
-                    }
-                  | {
-                      readonly path: readonly (string | number)[];
-                      readonly clears?: readonly (readonly (string | number)[])[];
-                      readonly kind: 'schema';
-                      readonly schema: Readonly<Record<string, unknown>>;
-                    };
-                readonly isPrivate?: true;
-              }
-            | {
-                readonly label: string;
-                readonly edit:
-                  | {
-                      readonly path: readonly (string | number)[];
-                      readonly clears?: readonly (readonly (string | number)[])[];
-                      readonly kind: 'text' | 'time' | 'list';
-                    }
-                  | {
-                      readonly path: readonly (string | number)[];
-                      readonly clears?: readonly (readonly (string | number)[])[];
-                      readonly kind: 'schema';
-                      readonly schema: Readonly<Record<string, unknown>>;
-                    };
-                readonly isPrivate?: true;
-              }
-            | {
-                readonly label: string;
-                readonly html: string;
-                readonly isPrivate?: true;
-              }
-            | {
-                readonly label: string;
-                readonly file: {
-                  readonly type: string;
-                  readonly id: string;
-                };
-                readonly point?: {
-                  readonly x: number;
-                  readonly y: number;
-                };
-                readonly facts?: {
-                  readonly name: string;
-                  readonly type: string;
-                };
-                readonly isPrivate?: true;
-              }
-            | {
-                readonly label: string;
-                readonly isPrivate: true;
-              }
-          )[];
-          readonly approveLabel?: string;
-        } | null;
       };
       readonly refusal: {
         readonly code: 'unknown-action';
@@ -7644,7 +7508,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last errors that its pages reported. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture.
+    // Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last 20 errors of the page in each region, and the time of each. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture. It refuses a screen that is off.
     // effects: screens.preview
     readonly 'screens.preview': {
       readonly input: {
@@ -7660,6 +7524,9 @@ declare module '@heynixie/contract' {
         readonly pixelRatio: number | null;
         readonly errors: readonly {
           readonly region: string | null;
+
+          // field: time
+          readonly atMs: number;
 
           // field: outside-text
           readonly message: string;
@@ -7701,6 +7568,9 @@ declare module '@heynixie/contract' {
         readonly pixelRatio: number | null;
         readonly errors: readonly {
           readonly region: string | null;
+
+          // field: time
+          readonly atMs: number;
 
           // field: outside-text
           readonly message: string;
@@ -7780,7 +7650,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors that they reported. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
+    // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors of its published revision. Each open page has its screen, its region, its revision, the inputs that it last received, its handlers and the time when it last reported. Each error has its screen, its region and its time. A revision of null, or null in place of the inputs, means that nixie does not know them yet. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
     // effects: screens.read-widget
     readonly 'screens.read-widget': {
       readonly input: {
@@ -7842,10 +7712,22 @@ declare module '@heynixie/contract' {
             readonly name: string;
             readonly inputs: Readonly<Record<string, unknown>>;
             readonly pages: readonly {
+              // field: id of screens.screen
+              readonly screenID: string;
+              readonly region: string;
+
+              // field: time
+              readonly reportedAtMs: number;
               readonly isCurrent: boolean;
+              readonly revision: number | null;
+              readonly inputs: unknown;
               readonly handlers: readonly string[];
             }[];
             readonly errors: readonly {
+              // field: id of screens.screen
+              readonly screenID: string;
+              readonly region: string;
+
               // field: time
               readonly atMs: number;
 
@@ -8297,7 +8179,6 @@ declare module '@heynixie/contract' {
           // field: file
           readonly fileID: string;
         }[];
-        readonly isPrivate: boolean;
       };
       readonly refusal: never;
     };
@@ -9589,6 +9470,96 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Keeps a password with the sites that it goes to, or a payment card. Only a page that nixie fills gets the value.
+    // effects: vault.add
+    readonly 'vault.add': {
+      readonly input:
+        | {
+            readonly kind: 'password';
+            readonly label: string;
+            readonly sites: readonly string[];
+            readonly username: string | null;
+            readonly password: string;
+            readonly isAssistantOwned: boolean;
+
+            // field: id of vault.group
+            readonly groupID?: string;
+            readonly number?: unknown;
+            readonly expiry?: unknown;
+            readonly code?: unknown;
+          }
+        | {
+            readonly kind: 'card';
+            readonly label: string;
+            readonly number: string;
+            readonly expiry: string;
+            readonly code: string;
+
+            // field: id of vault.group
+            readonly groupID?: string;
+            readonly password?: unknown;
+          };
+      readonly output: {
+        // field: id of vault.entry
+        readonly entryID: string;
+        readonly warning?: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Adds a group for entries, so that one rule can cover them all.
+    // effects: vault.add-group
+    readonly 'vault.add-group': {
+      readonly input: {
+        readonly name: string;
+      };
+      readonly output: {
+        // field: id of vault.group
+        readonly groupID: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
     // Gives a passkey a copy of the key that opens your locks, which your browser encrypted for that passkey.
     // effects: vault.add-lock-copy
     readonly 'vault.add-lock-copy': {
@@ -9603,6 +9574,318 @@ declare module '@heynixie/contract' {
       readonly refusal: {
         readonly kind: 'stale' | 'no-passkey';
       };
+    };
+
+    // Adds the site of a page to one of the accounts in the vault, so that its password may be typed there too. Use it when a site signs in on a second address, such as login.tide.example beside tide.example. It adds that exact site and no other, and it always asks {{ owner.name }} first.
+    // effects: vault.add-site
+    readonly 'vault.add-site': {
+      readonly input: {
+        // field: id of computer.view
+        readonly viewID: string;
+
+        // field: id of vault.entry
+        readonly entryID: string;
+      };
+      readonly output: {
+        readonly sites: readonly string[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Changes the password of one of the accounts in the vault, on the site's page for that or on the page that a reset mail opens. nixie makes the new password, types it with the current one where the page asks for that, and submits the form in one step, so you never see either. changed means that the page moved on, and the vault holds the new password. stayed means that the vault keeps the old one, and message says what to do. The page has to be on one of the sites of the account.
+    // effects: vault.change-password, vault.change-yours, vault.open-locked
+    readonly 'vault.change-password': {
+      readonly input: {
+        // field: id of computer.view
+        readonly viewID: string;
+
+        // field: id of vault.entry
+        readonly entryID: string;
+        readonly submit: string;
+        readonly passwordRules?: {
+          readonly maxLength?: number;
+          readonly symbols?: boolean;
+        };
+      };
+      readonly output: {
+        readonly status: 'changed' | 'stayed';
+        readonly filled: readonly string[];
+        readonly page: {
+          // field: outside-text
+          readonly address: string;
+
+          // field: outside-text
+          readonly text: string;
+        };
+        readonly message?: string;
+        readonly fields?: readonly {
+          readonly control: string;
+          readonly role: string | null;
+          readonly isFilled: boolean;
+          readonly skipped: string | null;
+        }[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Moves an entry to another group, gives it a new password, or both. A locked entry takes a new password only with your passkey.
+    // effects: vault.edit, vault.end-locked, vault.widen-group
+    readonly 'vault.edit': {
+      readonly input: {
+        // field: id of vault.entry
+        readonly entryID: string;
+
+        // field: id of vault.group
+        readonly groupID?: string;
+        readonly password?: string;
+      };
+      readonly output: {
+        readonly warning?: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Forgets an entry: its password or its card, its label, username and sites, and the pages kept of it. The browser signs out of its sites. Nothing brings the entry back.
+    // effects: vault.forget, vault.end-locked
+    readonly 'vault.forget': {
+      readonly input: {
+        // field: id of vault.entry
+        readonly entryID: string;
+      };
+      readonly output: {
+        readonly mayLeaveQuotes?: true;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Shows what a sign-in would look at on a page: each field, the frame it is in, what it would take, and why it takes nothing. It types nothing and reads no password. Use it when vault_sign_in finds no field to fill, to see why. savedPageID names the copy of the page, which you can't open.
+    // effects: vault.inspect
+    readonly 'vault.inspect': {
+      readonly input: {
+        // field: id of computer.view
+        readonly viewID: string;
+        readonly kind: 'password' | 'card';
+        readonly savePage?: boolean;
+      };
+      readonly output: {
+        readonly origin: string;
+        readonly fields: readonly {
+          readonly control: string;
+          readonly role: string | null;
+          readonly origin: string;
+          readonly depth: number;
+          readonly skipped: string | null;
+        }[];
+        readonly savedPageID?: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Lists the accounts in the vault that you can sign in to, each with its sites and its username, and never a password. Use it to find the ID that vault_sign_in takes. A locked account needs a tap of the passkey of {{ owner.name }} each time.
+    // effects: vault.list
+    readonly 'vault.list': {
+      readonly input: {
+        // field: id of vault.group
+        readonly groupID?: string;
+      };
+      readonly output: {
+        readonly accounts: readonly {
+          // field: id of vault.entry
+          readonly entryID: string;
+          readonly label: string;
+          readonly group: {
+            // field: id of vault.group
+            readonly groupID: string;
+            readonly name: string;
+          };
+          readonly sites: readonly string[];
+          readonly username: string | null;
+          readonly isLocked: boolean;
+          readonly isPending: boolean;
+          readonly warning?: string;
+        }[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Locks an entry, so that nixie can’t open it without your passkey. It is refused until locks are set up.
+    // effects: vault.lock
+    readonly 'vault.lock': {
+      readonly input: {
+        // field: id of vault.entry
+        readonly entryID: string;
+      };
+      readonly output: Readonly<Record<string, never>>;
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Gives every entry and group of the vault, with no password and no part of a card. takesCards is false while the wallet is off.
+    // effects: vault.read-entries
+    readonly 'vault.read-entries': {
+      readonly input: Readonly<Record<string, unknown>>;
+      readonly output: {
+        readonly entries: readonly {
+          readonly entryID: string;
+          readonly kind: 'card' | 'password';
+          readonly groupID: string;
+          readonly label: string | null;
+          readonly username: string | null;
+          readonly sites: readonly string[];
+          readonly isAssistantOwned: boolean;
+          readonly isPending: boolean;
+          readonly isLocked: boolean;
+          readonly isForgotten: boolean;
+          readonly refs: readonly string[];
+          readonly warning: string | null;
+        }[];
+        readonly groups: readonly {
+          readonly groupID: string;
+          readonly name: string;
+          readonly isDefault: boolean;
+        }[];
+        readonly takesCards: boolean;
+      };
+      readonly refusal: never;
     };
 
     // Gives what nixie keeps of your locks, each part public or encrypted, and how many secrets are locked. lock is null while no locks are set up.
@@ -9626,6 +9909,37 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Removes a group that holds no entry and is not the default.
+    // effects: vault.remove-group
+    readonly 'vault.remove-group': {
+      readonly input: {
+        // field: id of vault.group
+        readonly groupID: string;
+      };
+      readonly output: Readonly<Record<string, never>>;
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
     // Replaces the recovery code of your locks: keeps the copy that your browser encrypted for the new code, and forgets the one before.
     // effects: vault.replace-recovery-copy
     readonly 'vault.replace-recovery-copy': {
@@ -9639,6 +9953,37 @@ declare module '@heynixie/contract' {
       };
       readonly refusal: {
         readonly kind: 'stale';
+      };
+    };
+
+    // Chooses the group of an entry that names none, such as one that a sign-up makes.
+    // effects: vault.set-default-group
+    readonly 'vault.set-default-group': {
+      readonly input: {
+        // field: id of vault.group
+        readonly groupID: string;
+      };
+      readonly output: Readonly<Record<string, never>>;
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
       };
     };
 
@@ -9657,6 +10002,151 @@ declare module '@heynixie/contract' {
       };
       readonly refusal: {
         readonly kind: 'has-lock' | 'missing-record' | 'bad-key' | 'no-passkey';
+      };
+    };
+
+    // Signs in to one of the accounts in the vault on a page that shows the site's sign-in form. You never see the password: the username and the password are typed and the form is submitted in one step. signed-in means that the page moved on and asks for no password, even when it asks for a code. next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again. stayed means that the site did not take the password, and message says what to do. The page has to be on one of the sites of the account.
+    // effects: vault.sign-in, vault.open-locked
+    readonly 'vault.sign-in': {
+      readonly input: {
+        // field: id of computer.view
+        readonly viewID: string;
+
+        // field: id of vault.entry
+        readonly entryID: string;
+        readonly submit: string;
+      };
+      readonly output: {
+        readonly status: 'signed-in' | 'next-step' | 'stayed';
+        readonly filled: readonly string[];
+        readonly page: {
+          // field: outside-text
+          readonly address: string;
+
+          // field: outside-text
+          readonly text: string;
+        };
+        readonly message?: string;
+        readonly fields?: readonly {
+          readonly control: string;
+          readonly role: string | null;
+          readonly isFilled: boolean;
+          readonly skipped: string | null;
+        }[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Signs you up for an account of your own on a page that shows a site's sign-up form. nixie makes the password, keeps it in the vault, types it with the username and submits the form in one step, so you never see it. Fill any other field, such as a name, first, and read the page again after that. signed-in and next-step both mean that the page moved on, and the account is ready, even when the page asks for a code. stayed means that the page did not move, so the account stays pending until its first sign-in, and message says what to do.
+    // effects: vault.sign-up
+    readonly 'vault.sign-up': {
+      readonly input: {
+        // field: id of computer.view
+        readonly viewID: string;
+        readonly submit: string;
+        readonly label: string;
+        readonly username: string;
+        readonly passwordRules?: {
+          readonly maxLength?: number;
+          readonly symbols?: boolean;
+        };
+
+        // field: id of vault.group
+        readonly groupID?: string;
+      };
+      readonly output: {
+        readonly status: 'signed-in' | 'next-step' | 'stayed';
+
+        // field: id of vault.entry
+        readonly entryID: string;
+        readonly isPending: boolean;
+        readonly filled: readonly string[];
+        readonly page: {
+          // field: outside-text
+          readonly address: string;
+
+          // field: outside-text
+          readonly text: string;
+        };
+        readonly message?: string;
+        readonly fields?: readonly {
+          readonly control: string;
+          readonly role: string | null;
+          readonly isFilled: boolean;
+          readonly skipped: string | null;
+        }[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
+      };
+    };
+
+    // Unlocks an entry with your passkey, so that nixie can open it again without one.
+    // effects: vault.unlock
+    readonly 'vault.unlock': {
+      readonly input: {
+        // field: id of vault.entry
+        readonly entryID: string;
+      };
+      readonly output: Readonly<Record<string, never>>;
+      readonly refusal: {
+        readonly kind:
+          | 'bad-rules'
+          | 'cards-off'
+          | 'default-group'
+          | 'entry-changed'
+          | 'group-exists'
+          | 'group-holds-entries'
+          | 'is-locked'
+          | 'no-field'
+          | 'no-lock'
+          | 'not-locked'
+          | 'page-changed'
+          | 'posts-elsewhere'
+          | 'site-known'
+          | 'unknown-entry'
+          | 'unknown-group'
+          | 'wrong-kind'
+          | 'wrong-site';
+        readonly message: string;
       };
     };
 

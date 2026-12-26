@@ -41,28 +41,6 @@ async function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
-  const label = kit.operation({
-    description: 'Labels a tree, with a line of its card kept private.',
-    input: z.object({ text: z.string() }),
-    output: z.null(),
-    impact: () => impact,
-    describe: (input) => ({
-      sentence: 'Label a tree.',
-      fields: [{ label: 'Text', value: input.text, isPrivate: true }],
-    }),
-    apply: () => Promise.resolve(done(null)),
-  });
-
-  const hide = kit.operation({
-    description: 'Hides a gift in a tree, which may be private.',
-    input: z.object({ gift: z.string(), isSecret: z.boolean() }),
-    output: z.null(),
-    impact: () => impact,
-    describe: () => ({ sentence: 'Hide a gift.', fields: [] }),
-    apply: () => Promise.resolve(done(null)),
-    isPrivate: (input) => input.isSecret,
-  });
-
   const open = kit.operation({
     description: 'Opens the gate with its code.',
     input: z.object({ code: z.string() }),
@@ -109,8 +87,6 @@ async function setupTest() {
         operations: {
           'orchard.plant': plant,
           'orchard.prune': prune,
-          'orchard.label': label,
-          'orchard.hide': hide,
           'orchard.open': open,
           'orchard.visit': visit,
           'orchard.order': order,
@@ -252,8 +228,6 @@ test('it gives the words of an action whose answer came with its send', async ()
 
 test.each([
   { name: 'changes no data', operation: 'orchard.visit', input: { page: 'apples' } },
-  { name: 'is private', operation: 'orchard.hide', input: { gift: 'a watch', isSecret: true } },
-  { name: 'has a private line', operation: 'orchard.label', input: { text: 'a watch' } },
   { name: 'takes a secret', operation: 'orchard.open', input: { code: '4821' } },
 ])('it gives no words for an action that $name', async (row) => {
   const ctx = await setupTest();
@@ -261,11 +235,4 @@ test.each([
 
   expect(result).toMatchObject({ kind: 'done' });
   expect(result).not.toHaveProperty('changed');
-});
-
-test('it gives the words of an action that may be private and was not', async () => {
-  const ctx = await setupTest();
-  const changed = await ctx.readChanged('orchard.hide', { gift: 'a watch', isSecret: false });
-
-  expect(changed).toBe('a watch');
 });

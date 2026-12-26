@@ -20,7 +20,6 @@ function setupTest(record: Partial<ActionRecord> = {}) {
     'kernel.result': {
       result: { kind: 'done', actionID: 'action-1', value: { stdout: 'nine\nten' } },
       input: { kind: 'present', value: { program: 'a = 9' } },
-      card: null,
     },
   });
 
@@ -77,7 +76,6 @@ test('it shows what an action was given once you load a failed read again', asyn
   ctx.stub.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'action-1', value: { stdout: 'nine' } },
     input: { kind: 'present', value: { program: 'a = 9' } },
-    card: null,
   });
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Load it again' }));
@@ -115,7 +113,6 @@ test('it forgets an action, and drops its words with no live updates', async () 
       reason: 'the result of this action was forgotten',
     },
     input: { kind: 'forgotten' },
-    card: null,
   });
 
   await ctx.user.click(confirm);
@@ -233,54 +230,6 @@ test('it says that the files of a program may stay when nixie cannot check them 
   ).resolves.toBeInTheDocument();
 });
 
-test('it hands the private words that you opened to the forget, reads them once, and takes them back once you hide them', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'failed', actionID: 'action-1', reason: 'it is private', isPrivate: true },
-    input: { kind: 'private' },
-    card: null,
-  });
-
-  const rendered = await ctx.openForget([
-    {
-      name: 'shed',
-      describeForget: async (subject, read) => {
-        const words = await read('kernel.result', { actionID: subject.id });
-
-        return { lines: [{ sentence: `The words are ${words.input.kind}.`, items: [] }] };
-      },
-    },
-  ]);
-
-  await rendered.findByText('The words are private.');
-
-  ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'done', actionID: 'action-1', value: { run: 'run-1' }, isPrivate: true },
-    input: { kind: 'present', value: { program: 'a = 9' } },
-    card: null,
-  });
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Show private' }));
-  await rendered.findByText('The words are present.');
-
-  const openings = ctx.stub.calls.filter(
-    (call) =>
-      call.operation === 'kernel.result' && JSON.stringify(call.input).includes('showPrivate'),
-  );
-
-  ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'failed', actionID: 'action-1', reason: 'it is private', isPrivate: true },
-    input: { kind: 'private' },
-    card: null,
-  });
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Hide private' }));
-  await rendered.findByText('The words are private.');
-
-  expect(openings).toBeArrayOfSize(1);
-});
-
 test.each([
   {
     name: 'waits for your approval',
@@ -304,7 +253,6 @@ test.each([
       reason: { text: 'the rule ask-first asks', credits: [] },
     },
     input: { kind: 'present', value: { program: 'a = 9' } },
-    card: null,
   });
 
   const rendered = render(<ActionContents actionID="action-1" shows="input-and-result" />, {
@@ -339,7 +287,6 @@ test('it says that an asked action has not finished when nixie cannot say whethe
       reason: { text: 'the rule ask-first asks', credits: [] },
     },
     input: { kind: 'present', value: { program: 'a = 9' } },
-    card: null,
   });
 
   const rendered = render(<ActionContents actionID="action-1" shows="input-and-result" />, {
