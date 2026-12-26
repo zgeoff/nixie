@@ -46,6 +46,65 @@ test('it emails each guest of an event that it cancels', async () => {
   });
 });
 
+test('it says on the card whom Google emails, when the event is, and where', async () => {
+  const ctx = await setupTest();
+
+  const eventID = await ctx.showEvent({
+    location: 'The near row',
+    attendees: [{ email: 'Sam@Example.org' }, { email: 'lee@example.org' }],
+  });
+
+  ctx.asks.add('google.calendar-cancel-event');
+
+  await ctx.cancel(eventID);
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          sentence:
+            'Cancel "Prune the pears" on Tue 2 Mar 2027, 09:00 Auckland and email sam@example.org, lee@example.org',
+          approveLabel: 'Cancel and email',
+          fields: [
+            { label: 'Title', value: 'Prune the pears' },
+            { label: 'Starts', value: 'Tue 2 Mar 2027, 09:00 Auckland' },
+            { label: 'Ends', value: 'Tue 2 Mar 2027, 10:00 Auckland' },
+            { label: 'Calendar', value: 'robin@library.example' },
+            { label: 'Place', value: 'The near row' },
+            { label: 'Guests', value: 'sam@example.org, lee@example.org' },
+            { label: 'Account', value: 'robin@library.example' },
+            { label: 'Contacts', value: 'https://www.googleapis.com' },
+          ],
+        },
+      },
+    },
+  ]);
+});
+
+test('it says on the card of an event with no guest only what it cancels', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent();
+
+  ctx.asks.add('google.calendar-cancel-event');
+
+  await ctx.cancel(eventID);
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          sentence: 'Cancel "Prune the pears" on Tue 2 Mar 2027, 09:00 Auckland',
+          approveLabel: 'Cancel event',
+        },
+      },
+    },
+  ]);
+});
+
 test('it refuses a second cancellation and a change of an event that it cancelled', async () => {
   const ctx = await setupTest();
   const eventID = await ctx.showEvent();

@@ -8,7 +8,7 @@ import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { createGoogle } from '@heynixie/google';
 import { startStandInGoogle } from '@heynixie/google/test-utils';
 import type { StandInAccount } from '@heynixie/google/test-utils';
-import { buildSubjectsService, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { buildSubjectsService, manualClock, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
@@ -76,6 +76,9 @@ function setupTest() {
         news: { threadID: 'home' },
         runType: 'bench.job',
         ownerName: 'Wren',
+        clock: manualClock(0),
+        readZone: () => Promise.resolve('Pacific/Auckland'),
+        readShortID: () => Promise.resolve('gac_4k2p'),
         returnURL,
         tagLinks: null,
         reader: null,

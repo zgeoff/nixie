@@ -140,7 +140,6 @@ export function createExecuteSurface(options: CreateExecuteSurfaceOptions) {
     return {
       outcome: await readOutcome(tx, script, watch.getPhase(scriptID)),
       sources: row.outcome_id === null ? [] : [{ type: OUTCOME_SUBJECT_TYPE, id: row.outcome_id }],
-      isPrivate: script.heard.some((call) => call.isPrivate),
       isMessage: row.state !== 'open' && row.is_told === 0,
     };
   });

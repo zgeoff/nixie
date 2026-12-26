@@ -55,24 +55,8 @@ export interface KernelTables
     // The event that keeps the words the action was described with, so they outlive its operation.
     described_event_id: string | null;
 
-    // 1 when only the actor who asked may read the summary those words give.
-    is_summary_private: 0 | 1;
-
     // 1 while the log still holds what the action returned, so expiry finds old results by age.
     holds_result: 0 | 1;
-
-    // 1 once a line of the action's card was private, as asked or as approved.
-    has_private_line: 0 | 1;
-
-    // When the user last opened the action's private words, or null.
-    private_opened_at_ms: number | null;
-  };
-
-  // What an action with private words used or wrote.
-  readonly kernel_private_subjects: {
-    action_id: string;
-    subject_type: string;
-    subject_id: string;
   };
   readonly kernel_action_causes: { action_id: string; subject_type: string; subject_id: string };
   readonly kernel_rulings: {

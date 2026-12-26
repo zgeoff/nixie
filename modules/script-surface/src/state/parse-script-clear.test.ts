@@ -30,7 +30,6 @@ test.each([
       kind: 'done',
       actionID: null,
       sources: [],
-      isPrivate: false,
     },
   },
   { kind: 'scripts.reported', clear: { scriptID: 'a', state: 'threw', isTold: true } },

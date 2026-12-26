@@ -31,6 +31,7 @@ function renderReason(facts: BreakFacts): string {
     .with('denied', 'refused', () => 'Google refuses to renew its sign-in')
     .with('busy', () => 'Google is too busy to renew its sign-in')
     .with('no-answer', () => "Google doesn't answer when nixie renews its sign-in")
+    .with('unauthorised', () => 'Google refuses its sign-in, though it still renews')
     .with(null, () => "nixie can't renew its sign-in")
     .exhaustive();
 

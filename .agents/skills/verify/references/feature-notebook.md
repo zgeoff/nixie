@@ -1,8 +1,8 @@
 # notebook
 
 The assistant writes notes and checklists with its notebook tools, and the user reads them on the
-notebook pages. The user can forget a note there, and never changes its text. A private note stays
-out of sight until the user turns on "Show private", and its text stays closed until the user
+notebook pages. The user can forget a note there, and never changes its text. These pages leave a
+private note out until the user turns on "Show private", and keep its text closed until the user
 presses "Open".
 
 ## Sub-features
@@ -95,8 +95,9 @@ bun verify action script-reply --forget-note '<note ID>' --text 'I asked you abo
 ## Gotchas
 
 - When your change touches private notes, look for the private note's words, with "Show private"
-  off, in the list, a search, the page of a note linked with it, "Check", `/activity` and
-  `/approvals`. Expect them in none of these.
+  off, in the list, a search, the page of a note linked with it, and "Check". Expect to find none
+  there. Do expect them on the note's card in `/approvals`, in `/activity` and in a tool's details
+  in the conversation.
 - `--notebook` queues every reply of one turn: the writes, a link between the notes, and the closing
   text.
 - The address holds "Show private". When you open a page by its plain address, "Show private" is

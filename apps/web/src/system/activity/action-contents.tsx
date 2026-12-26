@@ -6,14 +6,10 @@ import { buildOperationKey, buildOperationQuery } from '../act/build-operation-q
 import { runRead } from '../act/run-read.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../forget/constants.ts';
-import { PrivateWordsControl } from '../private-words/private-words-control.tsx';
-import { usePrivateWords } from '../private-words/use-private-words.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionForgetControl } from './action-forget-control.tsx';
 import type { Contents } from './format-action-contents.ts';
 import { formatActionContents } from './format-action-contents.ts';
-import { hasPrivateContents } from './has-private-contents.ts';
-import { pickCurrentOpening } from './pick-current-opening.ts';
 
 export interface ActionContentsProps {
   readonly actionID: string;
@@ -28,12 +24,10 @@ export interface ActionContentsProps {
 const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
 const muted = css({ color: 'textMuted' });
 
-// What one action was given and what came back, with private words closed until you open them. It
-// reads as it mounts and keeps nothing once it goes. A failed read hides what came before it, since
-// a forget may have been what set it off.
+// What one action was given and what came back. It reads as it mounts and keeps nothing once it goes.
+// A failed read hides what came before it, since a forget may have been what set it off.
 export function ActionContents(props: ActionContentsProps): ReactNode {
   const nixie = useNixieClient();
-  const words = usePrivateWords(props.actionID, null);
   const input = { actionID: props.actionID };
 
   // It stays here because the read starts over on a forget, which takes the control away.
@@ -89,23 +83,15 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
     return <p className={muted}>Loading…</p>;
   }
 
-  const isPrivate = hasPrivateContents(read.data);
-  const opened = isPrivate ? pickCurrentOpening(words.opened, read.data) : null;
-  const held = opened ?? read.data;
-  const standing = isAsked && !isWaiting ? { ...held, result: null } : held;
-  const shown = formatActionContents(standing, opened !== null);
+  const standing = isAsked && !isWaiting ? { ...read.data, result: null } : read.data;
+  const shown = formatActionContents(standing);
 
   return (
     <div className={contents}>
-      {isPrivate ? <PrivateWordsControl words={{ ...words, opened }} /> : null}
       <ContentsSection contents={shown.input} title="Input" />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
       {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (
-        <ActionForgetControl
-          actionID={props.actionID}
-          onForgotten={setMayLeaveQuotes}
-          opened={opened}
-        />
+        <ActionForgetControl actionID={props.actionID} onForgotten={setMayLeaveQuotes} />
       ) : null}
       {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
     </div>

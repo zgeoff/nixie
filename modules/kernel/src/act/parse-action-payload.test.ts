@@ -10,7 +10,7 @@ test.each([
       input: { bed: 'south' },
       edits: [
         { path: ['bed'], label: 'Bed', value: 'south' },
-        { path: ['why'], label: 'Why', value: 'It is dry.', isPrivate: true },
+        { path: ['why'], label: 'Why', value: 'It is dry.' },
       ],
     },
   ],
@@ -41,7 +41,7 @@ test.each([
       sentence: 'Plant a bed',
       fields: [
         { label: 'Bed', value: 'north' },
-        { label: 'Why', isPrivate: true },
+        { label: 'Why', value: 'It is dry.' },
       ],
     },
   ],

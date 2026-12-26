@@ -11,7 +11,7 @@ const letter = z.strictObject({ letter: z.string() });
 const letterInput = z.strictObject({});
 
 // Things that a script reads: look gives a time, open-door refuses a locked door, and read-letter gives
-// something private.
+// text.
 export function buildShed() {
   const kit = defineFeature<object>()({ name: 'shed', subjects: {}, migrations: [] });
 
@@ -59,7 +59,6 @@ export function buildShed() {
         description: 'Reads the letter in the shed.',
         input: letterInput,
         output: z.string(),
-        isPrivate: () => true,
         impact: () => impact,
         describe: () => ({ sentence: 'Read a letter', fields: [] }),
         apply: () => done('dear gardener'),

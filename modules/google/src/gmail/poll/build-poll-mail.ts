@@ -1,9 +1,12 @@
 import { SendRefusedError } from '@heynixie/kernel';
 import type { Worker, WorkerContext } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
+import { isRefused } from '../../accounts/is-refused.ts';
 import type { CallAccount } from '../../accounts/make-account-caller.ts';
+import type { ReadAccountShortID } from '../../accounts/make-short-id-read.ts';
 import { toAccountReach } from '../../accounts/to-account-reach.ts';
-import type { AccountMemory } from '../../accounts/types.ts';
+import type { AccountMemory, BreakParts } from '../../accounts/types.ts';
+import { writeRefusedAccounts } from '../../accounts/write-refused-accounts.ts';
 import { pickRetry } from '../../checks/pick-retry.ts';
 import { ACCOUNT_KINDS, GMAIL_ORIGIN } from '../../constants.ts';
 import { readAccount } from '../../state/read-account.ts';
@@ -15,9 +18,10 @@ import { readPollStart } from './read-poll-start.ts';
 import { writePolled } from './write-polled.ts';
 import type { PollTriggers } from './write-polled.ts';
 
-interface PollParts {
+interface PollParts extends BreakParts {
   readonly callAccount: CallAccount;
-  readonly memory: Pick<AccountMemory, 'polls'>;
+  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs' | 'polls' | 'refused' | 'shortIDs'>;
+  readonly readShortID: ReadAccountShortID;
   readonly triggers: PollTriggers;
 
   // How often nixie looks in each account.
@@ -44,6 +48,9 @@ export function buildPollMail(parts: PollParts): Worker<GoogleScope> {
         .map((account) => toAccountReach(account, GMAIL_ORIGIN));
     },
     work: async (context) => {
+      // A call of a tool hears a refusal too, and this worker comes round the most often.
+      await writeRefusedAccounts(context, parts);
+
       const every = await context.read((tx) => readAccounts(tx));
 
       const accounts = every.filter((account) => isPolled(account));
@@ -78,6 +85,8 @@ export function buildPollMail(parts: PollParts): Worker<GoogleScope> {
           continue;
         }
 
+        await writeRefusedAccounts(context, parts);
+
         const now = await context.read((tx) => readAccount(tx, account.accountID));
 
         // It broke, or you turned it off or forgot it, while the poll was out.
@@ -89,6 +98,10 @@ export function buildPollMail(parts: PollParts): Worker<GoogleScope> {
         const reason = polled.reason;
 
         failures.push(reason);
+
+        const shortID = await context.read((tx) => parts.readShortID(tx, account.accountID));
+
+        parts.memory.shortIDs.set(account.accountID, shortID);
 
         polls.set(
           account.accountID,
@@ -110,8 +123,11 @@ export function buildPollMail(parts: PollParts): Worker<GoogleScope> {
   };
 }
 
+// The refusal may have come from another service, while Gmail still gives its mail.
 function isPolled(account: Account): boolean {
-  return account.isOn && account.state === 'working' && account.permissions.gmail === 'granted';
+  const isWorking = account.state === 'working' || isRefused(account);
+
+  return account.isOn && isWorking && account.permissions.gmail === 'granted';
 }
 
 async function pollAccount(

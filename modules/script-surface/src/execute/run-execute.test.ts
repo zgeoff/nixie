@@ -23,7 +23,6 @@ async function setupTest() {
     text: 'It ran.',
     isError: false,
     sources: [],
-    isPrivate: false,
   };
 
   const step: SurfaceStep = {

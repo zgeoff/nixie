@@ -6,7 +6,6 @@ import { readEndedActions } from '../act/read-ended-actions.ts';
 import { readIntactEnvelopes } from '../act/read-intact-envelopes.ts';
 import { readLastCredited } from '../act/read-last-credited.ts';
 import { readOpenActionCounts } from '../act/read-open-action-counts.ts';
-import { readPrivateOpenedAtMs } from '../act/read-private-opened-at-ms.ts';
 import type { OwnAction } from '../act/types.ts';
 import type {
   AttachmentOpened,
@@ -63,17 +62,6 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
       );
 
       return scope.readOpenQuestions(tx, about);
-    },
-    readPrivateOpenedAtMs: (subject) => {
-      invariant(
-        subject.type.startsWith(`${scope.feature}.`),
-        `${scope.feature} may ask only about what it owns, not ${subject.type}`,
-      );
-
-      return readPrivateOpenedAtMs(
-        buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs: scope.nowMs }),
-        subject,
-      );
     },
     readOwnActions: (operation, options) => readOwnActions(tx, scope, operation, options.limit),
     readHolds: () => readOwnHolds(tx, scope),
