@@ -149,6 +149,7 @@ export interface ActionsEnv {
     about: QuestionsAbout,
   ) => Promise<OpenQuestions>;
   readonly readActions: (tx: ReadTransaction, request: ActionsRequest) => Promise<ReadActions>;
+  readonly rejectHeldApprovals: (tx: WriteTransaction, request: RejectionRequest) => Promise<void>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, request: ChangeRequest) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, request: HoldRequest) => Promise<void>;
@@ -165,6 +166,11 @@ interface ChangeRequest {
   readonly subject: SubjectRef;
   readonly actorID: string;
   readonly atMs: number;
+}
+
+export interface RejectionRequest extends StopRequest {
+  readonly note: string;
+  readonly actionID: ActionID | null;
 }
 
 interface StopRequest {

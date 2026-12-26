@@ -73,6 +73,16 @@ test('it says that the assistant can do only what an operation of the standard d
   expect(installed).toIncludeAllMembers(Object.keys(ABILITIES));
 });
 
+test('it says where to find the ID of a message or a tool call to forget', () => {
+  const words = TOOL_WORDING['conversation.forget'].alongside;
+
+  expect(words).toStrictEqual({
+    'threads.read':
+      'To find the ID of a message that shows you none, such as your own, use log_read.',
+    'kernel.activity': 'To find the ID of a tool call, use actions_list.',
+  });
+});
+
 test('it sends the assistant from a proposal of places to a mandate for a kind of action', () => {
   const words = TOOL_WORDING['places.propose'].alongside['rules.propose-mandate'];
 

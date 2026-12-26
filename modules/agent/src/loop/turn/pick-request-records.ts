@@ -61,7 +61,7 @@ export function pickRequestRecords(allRecords: readonly LoopRecord[]): RequestRe
       (record) =>
         !isOfTurn(record) &&
         !record.erased &&
-        (record.kind === 'input' || (record.kind === 'message' && record.stop !== 'tool_uses')),
+        (record.kind === 'input' || (record.kind === 'message' && hasSpoken(record))),
     ),
   };
 }
@@ -86,4 +86,9 @@ function collectEarlierInputs(
   return before.filter(
     (record) => record.kind === 'tool-use-input' && missing.has(record.toolUseID),
   );
+}
+
+// Whether an answer can hold words to show. One that used tools and delivered no reply said nothing.
+function hasSpoken(answer: Extract<LoopRecord, { kind: 'message' }>): boolean {
+  return answer.stop !== 'tool_uses' || answer.reply !== null;
 }

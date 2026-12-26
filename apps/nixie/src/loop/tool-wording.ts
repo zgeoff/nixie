@@ -130,6 +130,13 @@ export const TOOL_WORDING = {
         'When an item comes from a photo, use its file ID to open it with files_look. If the excerpt omits the ID, check the original message first.',
     },
   },
+  'conversation.forget': {
+    alongside: {
+      'threads.read':
+        'To find the ID of a message that shows you none, such as your own, use log_read.',
+      'kernel.activity': 'To find the ID of a tool call, use actions_list.',
+    },
+  },
   'memory.edit': { alongside: { 'notebook.link': CHANGE_OF_MIND } },
   'memory.retire': { alongside: { 'notebook.link': CHANGE_OF_MIND } },
   'mail.read': {

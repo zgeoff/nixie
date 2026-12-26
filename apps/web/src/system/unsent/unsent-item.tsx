@@ -1,12 +1,14 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
+import { useBlobURL } from '../utils/use-blob-url.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { formatAge } from './format-age.ts';
 import type { UnsentEntry } from './types.ts';
+import { UnsentContext } from './unsent-context.ts';
 
 export interface UnsentItemProps {
   readonly entry: UnsentEntry;
@@ -25,7 +27,10 @@ export function UnsentItem(props: UnsentItemProps): ReactNode {
         {entry.message.text}
       </span>{' '}
       {entry.message.files.length === 0 ? null : (
-        <span>With {entry.message.files.map((file) => file.name).join(', ')}. </span>
+        <>
+          <UnsentPictures entry={entry} key={entry.message.filesID} />
+          <span>With {entry.message.files.map((file) => file.name).join(', ')}. </span>
+        </>
       )}
       <UnsentStatus entry={entry} />
       {entry.isStored ? null : (
@@ -36,6 +41,56 @@ export function UnsentItem(props: UnsentItemProps): ReactNode {
       )}
       <UnsentChoices entry={entry} onDiscard={props.onDiscard} onSend={props.onSend} />
     </li>
+  );
+}
+
+function UnsentPictures(props: Pick<UnsentItemProps, 'entry'>): ReactNode {
+  const sender = use(UnsentContext);
+  const message = props.entry.message;
+  const [files, setFiles] = useState<readonly File[]>([]);
+
+  useEffect(() => {
+    let current = true;
+
+    if (sender !== null && message.files.some((file) => file.mediaType.startsWith('image/'))) {
+      const readPictures = async (): Promise<void> => {
+        const loaded = await sender.readFiles(message);
+
+        if (current) {
+          setFiles(loaded);
+        }
+      };
+
+      void readPictures();
+    }
+
+    return () => {
+      current = false;
+    };
+  }, [message, sender]);
+
+  return (
+    <div className={css({ display: 'flex', flexWrap: 'wrap', gap: '1' })}>
+      {files.map((file, index) =>
+        file.type.startsWith('image/') ? <UnsentPicture file={file} key={index} /> : null,
+      )}
+    </div>
+  );
+}
+
+interface UnsentPictureProps {
+  readonly file: File;
+}
+
+function UnsentPicture(props: UnsentPictureProps): ReactNode {
+  const url = useBlobURL(props.file);
+
+  return url === null ? null : (
+    <img
+      alt={props.file.name}
+      className={css({ height: '16', width: '16', objectFit: 'cover' })}
+      src={url}
+    />
   );
 }
 

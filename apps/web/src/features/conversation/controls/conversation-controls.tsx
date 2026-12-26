@@ -98,6 +98,7 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
       Promise.all([
         readAgain(queryClient, buildOperationKey('kernel.status')),
         readAgain(queryClient, [...buildOperationKey('kernel.activity'), 'hold']),
+        readAgain(queryClient, [...buildOperationKey('kernel.activity'), 'stops']),
       ]),
   });
 

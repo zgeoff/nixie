@@ -35,6 +35,7 @@ async function setupTest() {
     },
     readDelivered: () => chatHost.readKindPayloads('threads.delivered'),
     readStoredText: () => Buffer.from(chatHost.store.readBytes()).toString('latin1'),
+    description: chatHost.chat.operations['conversation.forget'].description,
     describeForget: (messageID: string) =>
       chatHost.read(chatHost.chat, (tx) =>
         Promise.resolve(
@@ -43,6 +44,14 @@ async function setupTest() {
       ),
   };
 }
+
+test('it tells the assistant to forget words that should not be kept, such as a password', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.description).toInclude(
+    'when a message or a tool result holds something that should not be kept, such as a password',
+  );
+});
 
 test('#describe shows the words a forget would remove, on a choice labelled Forget', async () => {
   const ctx = await setupTest();

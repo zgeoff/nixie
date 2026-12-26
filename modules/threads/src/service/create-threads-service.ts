@@ -278,7 +278,7 @@ export function createThreadsService(
 
       return run;
     }),
-    interrupt: kit.port(async (tx, feature, threadID) => {
+    interrupt: kit.port(async (tx, feature, threadID, interrupt) => {
       const thread = await readThreadRow(tx, threadID);
 
       if (thread?.feature !== feature) {
@@ -287,7 +287,11 @@ export function createThreadsService(
 
       const step = steps.get(threadID);
 
-      const isKept = await writeInterrupted(tx, { thread, isRunning: step !== undefined });
+      const isKept = await writeInterrupted(tx, {
+        thread,
+        isRunning: step !== undefined,
+        options: interrupt,
+      });
 
       if (isKept) {
         tx.afterCommit(() => {

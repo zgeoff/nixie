@@ -3,7 +3,7 @@ import type { ToolOutcome } from '../../types.ts';
 import { CUT_ACTION_TEXT, FORGOTTEN_RESULT_TEXT, LOOP_KINDS } from '../constants.ts';
 import { toFilesClear } from '../state/to-files-clear.ts';
 import type { KeptFiles, ToolUseRef } from '../state/types.ts';
-import type { LoopScope } from '../types.ts';
+import type { LoopScope, ToolUseOutcome } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { readHasForgotten } from './read-has-forgotten.ts';
@@ -11,7 +11,6 @@ import { readKeptFiles } from './read-kept-files.ts';
 import { sendToolUseEnded } from './send-tool-use-ended.ts';
 import { toStoredTool } from './to-stored-tool.ts';
 import type { KeyedUse, Moved, StepRun } from './types.ts';
-import { writeToolUseText } from './write-tool-use-text.ts';
 
 export interface KeyedEnd {
   readonly turnID: string;
@@ -22,51 +21,69 @@ export interface KeyedEnd {
   readonly startSeq: number;
 }
 
-// Keeps what a use under a key came to. One that a crash cut reads as unknown.
-export function writeKeyedEnd(run: StepRun, end: KeyedEnd): Promise<Moved> {
-  return end.used.isCut
-    ? writeToolUseText(run, end.turnID, end.ref, { outcome: 'unknown', text: CUT_ACTION_TEXT })
-    : writeToolUseEnd(run, end);
-}
-
-// Keeps a tool use's result. Its shown items sit in the clear, which a forget keeps, so a result with a
-// shown item that could hold words is never kept.
-async function writeToolUseEnd(run: StepRun, end: KeyedEnd): Promise<Moved> {
+// Keeps what a use under a key came to.
+export async function writeKeyedEnd(run: StepRun, end: KeyedEnd): Promise<Moved> {
   const turnID = end.turnID;
   const ref = end.ref;
-  const used = end.used;
-  const issue = pickShownItemIssue(used.outcome.shownItems ?? []);
+  const ended = pickEndedOutcome(end.used);
 
-  // A repeat would bring the same shown item, so the tool use ends here and the turn goes on.
-  if (issue !== null) {
-    return writeToolUseText(run, turnID, ref, {
-      outcome: 'unknown',
-      text: `This call ran, and nixie could not keep its result: ${issue}.`,
-    });
-  }
-
-  const kept = await readKeptFiles(run, { pictures: used.outcome.pictures }, true);
+  const kept = await readKeptFiles(run, { pictures: ended.pictures }, true);
 
   await run.ctx.write(async (tx) => {
-    const outcome = await readCurrentOutcome(tx, used.outcome, end.startSeq);
+    const outcome = await readCurrentOutcome(tx, ended, end.startSeq);
 
-    const parts = buildToolUseEnd(turnID, ref.id, { ...used, outcome }, kept);
+    const parts = buildToolUseEnd(
+      turnID,
+      ref.id,
+      { outcome, questionShortID: end.used.questionShortID },
+      kept,
+    );
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.toolUseEnded, parts);
   });
 
-  sendToolUseEnded(run, turnID, ref, used.outcome.kind);
+  sendToolUseEnded(run, turnID, ref, ended.kind);
 
   return 'continue';
+}
+
+type EndedOutcome = Omit<ToolOutcome, 'kind'> & { readonly kind: ToolUseOutcome };
+
+// What the log keeps of a use. One that a crash or an interrupt cut reads as unknown, and names its
+// action, whose record says what became of it.
+function pickEndedOutcome(used: KeyedUse): EndedOutcome {
+  if (used.isCut) {
+    return buildUnknownOutcome(used, CUT_ACTION_TEXT);
+  }
+
+  // Shown items sit in the clear, which a forget keeps, so a result with one that could hold words is
+  // never kept. A repeat would bring the same one, so the tool use ends here and the turn goes on.
+  const issue = pickShownItemIssue(used.outcome.shownItems ?? []);
+
+  return issue === null
+    ? used.outcome
+    : buildUnknownOutcome(used, `This call ran, and nixie could not keep its result: ${issue}.`);
+}
+
+function buildUnknownOutcome(used: KeyedUse, text: string): EndedOutcome {
+  const actionID = used.outcome.actionID;
+
+  return {
+    kind: 'unknown',
+    text,
+    isError: true,
+    sources: [],
+    ...(actionID === undefined ? {} : { actionID }),
+  };
 }
 
 // The outcome, with no words left when its action, or something it quotes, was forgotten since the use
 // began. A forget erases only the copies already kept.
 async function readCurrentOutcome(
   tx: ReadTx<LoopScope>,
-  outcome: ToolOutcome,
+  outcome: EndedOutcome,
   startSeq: number,
-): Promise<ToolOutcome> {
+): Promise<EndedOutcome> {
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
 
   const action =
@@ -86,13 +103,16 @@ async function readCurrentOutcome(
     : outcome;
 }
 
-function withoutChanged(outcome: ToolOutcome): ToolOutcome {
+function withoutChanged(outcome: EndedOutcome): EndedOutcome {
   const { changed: _, ...rest } = outcome;
 
   return rest;
 }
 
-type EndedUse = Pick<KeyedUse, 'outcome' | 'questionShortID'>;
+interface EndedUse {
+  readonly outcome: EndedOutcome;
+  readonly questionShortID: string | null;
+}
 
 // The result copies its sources, so forgetting one erases it and the next request renews.
 function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse, kept: KeptFiles) {

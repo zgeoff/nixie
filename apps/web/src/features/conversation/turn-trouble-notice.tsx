@@ -36,7 +36,7 @@ export function TurnTroubleNotice(props: TurnTroubleNoticeProps): ReactNode {
         <p className={notice} role="alert">
           nixie failed to summarize the conversation{' '}
           {failedSummaries === 1 ? 'once' : `${String(failedSummaries)} times in a row`}. It tries
-          again before your next message.
+          again before your next message, and the conversation stops when its context is full.
         </p>
       )}
       {failure === null ? null : (

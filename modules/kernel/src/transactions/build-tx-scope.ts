@@ -77,6 +77,14 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     actionID: request.actionID ?? null,
     readOpenQuestions: deps.env.readOpenQuestions,
     readActions: deps.env.readActions,
+    rejectHeldApprovals: (tx, cause, note) =>
+      deps.env.rejectHeldApprovals(tx, {
+        cause,
+        note,
+        actorID: request.actorID,
+        atMs: request.nowMs,
+        actionID: request.actionID ?? null,
+      }),
     stopCause: (tx, cause) =>
       deps.env.stopCause(tx, { cause, actorID: request.actorID, atMs: request.nowMs }),
     withdrawQuestions: (tx, subject) =>

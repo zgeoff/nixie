@@ -15,6 +15,7 @@ import { buildChatRead } from './operations/build-chat-read.ts';
 import { buildChatRetry } from './operations/build-chat-retry.ts';
 import { buildChatStartFresh } from './operations/build-chat-start-fresh.ts';
 import { buildChatStop } from './operations/build-chat-stop.ts';
+import type { ChatThread } from './operations/types.ts';
 import { CHAT_MIGRATIONS } from './quiet/chat-migrations.ts';
 import { parseDuePayload } from './quiet/parse-due-payload.ts';
 import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
@@ -270,13 +271,13 @@ export function createConversation(options: CreateConversationOptions) {
     });
   };
 
-  const parts = {
+  const parts: ChatThread = {
     open,
     readMessages,
     deliver: kit.uses.messages.deliver,
     startFresh: (wired: WiredTx) => chat.startFresh(wired, CONVERSATION_THREAD_ID),
-    interrupt: async (wired: WiredTx) => {
-      await chat.interrupt(wired, CONVERSATION_THREAD_ID);
+    interrupt: async (wired, interrupt) => {
+      await chat.interrupt(wired, CONVERSATION_THREAD_ID, interrupt);
     },
     forgetMessage: (wired: WiredTx, messageID: string) =>
       chat.forgetMessage(wired, CONVERSATION_THREAD_ID, messageID),

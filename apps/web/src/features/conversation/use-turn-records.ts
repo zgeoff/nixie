@@ -71,7 +71,7 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
         operation: 'agent.transcript',
         shouldRead: (event) =>
           shouldReadTrouble(event, latestTrouble.current) ||
-          isRenewal(event) ||
+          hasReopened(event) ||
           event.eventKind === ERASED_EVENT_KIND ||
           (showsRecords && isTurnEvent(event)),
         read: async (event) => {
@@ -103,6 +103,10 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
   };
 }
 
-function isRenewal(event: WireEvent): boolean {
-  return event.eventKind === 'agent.renewed' && event.subject.id === CONVERSATION_THREAD_ID;
+// Whether a summary or a rebuild opened a new context, whose line on the page needs the record.
+function hasReopened(event: WireEvent): boolean {
+  return (
+    event.subject.id === CONVERSATION_THREAD_ID &&
+    (event.eventKind === 'agent.compacted' || event.eventKind === 'agent.renewed')
+  );
 }

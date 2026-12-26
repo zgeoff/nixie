@@ -50,6 +50,9 @@ async function setupTest() {
 
         // As the loop writes it: only an answer that stopped to use tools lists its tool uses.
         toolUses: stop === 'tool_uses' ? toolUses : [],
+
+        // Only an answer with words was delivered.
+        ...(text === '' ? {} : { reply: { type: 'threads.message', id: `reply-${turnID}` } }),
       },
       {
         message: {
@@ -111,6 +114,10 @@ async function setupTest() {
         { text: `Shelf ${toolUseID} holds jam.`, isError: false },
       );
     },
+
+    wordlessToolUse: (turnID: string, toolUseID: string) =>
+      appendAnswer(turnID, 'tool_uses', '', [toolUseID]),
+    finalAnswer: (turnID: string, text: string) => appendAnswer(turnID, 'end', text),
 
     // An answer that the output cap cut while it wrote a tool use.
     cappedAnswer: (turnID: string, toolUseID: string) =>
@@ -313,7 +320,7 @@ test.each([
   {
     history: 'with a message forgotten before a compaction',
     recentTokens: 20_000,
-    messageCount: 7,
+    messageCount: 6,
     writeHistory: async (seed: Seeder) => {
       await seed.turns(1, 1);
       await seed.forgottenTurn('t-a');
@@ -357,6 +364,38 @@ test.each([
 
   expect(requests.built).toStrictEqual(requests.full);
   expect(requests.built.messages).toHaveLength(row.messageCount);
+});
+
+test('it keeps the words said beside a tool use after a compaction, joined with the answer that followed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openTurn('t-a');
+  await ctx.seed.toolUseRound('t-a', 'c-1');
+  await ctx.seed.finalAnswer('t-a', 'It holds jam.');
+  await ctx.seed.summary(null, 'Robin asked about shelves.');
+
+  const requests = await ctx.readRequests(20_000);
+
+  expect(requests.built.messages.filter((message) => message.role !== 'user')).toStrictEqual([
+    {
+      role: 'assistant',
+      content: [{ type: 'text', text: 'Let me look.\n\nIt holds jam.' }],
+      source: { provider: 'nixie', api: 'transcript', model: 'transcript' },
+    },
+  ]);
+});
+
+test('it opens no answer before a compaction that used tools and said nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.openTurn('t-a');
+  await ctx.seed.wordlessToolUse('t-a', 'c-1');
+  await ctx.seed.summary(null, 'Robin asked about shelves.');
+
+  const requests = await ctx.readRequests(20_000);
+
+  // the message and the summary
+  expect(requests.pickedCount).toBe(2);
 });
 
 test('it opens the pages of recent messages only until the budget cuts', async () => {

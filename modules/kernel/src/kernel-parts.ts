@@ -147,6 +147,11 @@ export interface FeatureTxScope {
     about: QuestionsAbout,
   ) => Promise<OpenQuestions>;
   readonly readActions: (tx: ReadTransaction, request: ActionsRequest) => Promise<ReadActions>;
+  readonly rejectHeldApprovals: (
+    tx: WriteTransaction,
+    cause: SubjectRef,
+    note: string,
+  ) => Promise<void>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, change: HoldChange) => Promise<void>;
@@ -358,6 +363,7 @@ export type KernelParts = () => {
 // ---------------------------------------------------------------------------------------------
 // act/ (kernel lead): the action path, the record, keyed repeats, policy calls.
 export interface ResumeRequest {
+  readonly checkHeld: CheckAgain | null;
   readonly actionID: ActionID;
   readonly answer: Answer;
   readonly answerer: Answerer;

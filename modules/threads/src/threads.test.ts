@@ -755,6 +755,41 @@ test('it starts no step for a thread that is held, and steps the others', async 
   expect(ctx.script.heard).toStrictEqual([['heard: plant peas']]);
 });
 
+test('it keeps a held approval on an ordinary interrupt and a stop by another feature', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.plant');
+
+  ctx.script.model = buildScript({
+    'heard: plant peas': {
+      text: '',
+      calls: [{ id: 'call-1', operation: 'yard.plant', input: { seed: 'peas' } }],
+    },
+  });
+
+  await ctx.openDesk('task');
+  await ctx.tell('task', 'plant peas');
+  await ctx.runDesk();
+  await ctx.holdThread('task');
+
+  const approval = await ctx.approve();
+
+  await ctx.interruptDesk('task');
+
+  const stopped = await ctx.inBench((tx) =>
+    ctx.parts().bench.work.interrupt(tx.wired, 'task', { rejectHeldApprovals: 'The work ended.' }),
+  );
+
+  await ctx.releaseThread('task');
+  await ctx.runDue();
+
+  expect({ approval, stopped, planted: ctx.outside.plants }).toMatchObject({
+    approval: { kind: 'done', value: { kind: 'held' } },
+    stopped: false,
+    planted: ['peas'],
+  });
+});
+
 test('it brings an approved result to the thread after its work finished, once', async () => {
   const ctx = await setupTest();
 

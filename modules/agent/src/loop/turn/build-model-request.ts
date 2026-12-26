@@ -14,9 +14,12 @@ import { toBlockID } from '../render/to-block-id.ts';
 import type { LoopRecord, ZonedRecord } from '../state/types.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
 import type { LoopSettings } from '../types.ts';
+import { buildTextAnswer } from './build-text-answer.ts';
+import { collectAnswerText } from './collect-answer-text.ts';
 import { collectSentOrder } from './collect-sent-order.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
 import { findOpened } from './find-opened.ts';
+import { joinAnswers } from './join-answers.ts';
 import { parseOpened } from './parse-opened.ts';
 import { pickCacheKey } from './pick-cache-key.ts';
 import { pickNewLoads } from './pick-new-loads.ts';
@@ -89,11 +92,13 @@ export function buildModelRequest(
   const messages: ModelMessage[] = [
     ...buildLead(records, sent, payloads),
     ...(summary === null ? [] : [{ role: 'user' as const, text: summary }]),
-    ...collectRecent(
-      before.filter((record) => turnID === null || pickTurnID(record) !== turnID),
-      payloads,
-      plan,
-    ).messages,
+    ...joinAnswers(
+      collectRecent(
+        before.filter((record) => turnID === null || pickTurnID(record) !== turnID),
+        payloads,
+        plan,
+      ).messages,
+    ),
     ...collectMessages(sent, payloads, findInput, plan),
   ];
 
@@ -425,14 +430,6 @@ function renderContext(opened: Opened | undefined): string | null {
     : blocks.map((block) => `## ${block.title}\n\n${block.text}`).join('\n\n');
 }
 
-function buildTextAnswer(text: string): AnswerMessage {
-  return {
-    role: 'assistant',
-    content: [{ type: 'text', text }],
-    source: { provider: 'nixie', api: 'transcript', model: 'transcript' },
-  };
-}
-
 // Reasoning and signatures go back only to the provider and model that wrote them. The same model may
 // answer at two providers, so its name can't tell them apart.
 function dropReasoning(message: AnswerMessage): AnswerMessage {
@@ -576,7 +573,8 @@ function buildRecentMessage(
     return { role: 'user', text: renderInput(record, opened, frame) };
   }
 
-  if (record.kind === 'message' && record.stop !== 'tool_uses') {
+  // The words alone, because a tool use whose result is not sent makes the request invalid.
+  if (record.kind === 'message') {
     const answer = pickWords(LOOP_KINDS.message, opened)?.message;
     const text = answer === undefined ? '' : collectAnswerText(answer);
 
@@ -592,11 +590,4 @@ function pickMessageText(message: ModelMessage): string {
   }
 
   return message.text;
-}
-
-export function collectAnswerText(message: AnswerMessage): string {
-  return message.content
-    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-    .join('')
-    .trim();
 }

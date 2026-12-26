@@ -1,14 +1,21 @@
 import type { ActionRecord } from '../../../system/activity/types.ts';
 
 // What a stop cancels, and what has begun and runs to its end, from the open actions.
-export function formatStopPreview(records: readonly ActionRecord[]): readonly string[] {
+export function formatStopPreview(
+  records: readonly ActionRecord[],
+  approvals: readonly string[] = [],
+): readonly string[] {
   const pending = records.flatMap((record) =>
     record.sends
       .filter((send) => send.outcome === 'pending')
       .map((send) => ({ operation: record.operation, isQueued: send.state === 'queued' })),
   );
 
-  const queued = pending.filter((send) => send.isQueued).map((send) => send.operation);
+  const queued = [
+    ...pending.filter((send) => send.isQueued).map((send) => send.operation),
+    ...approvals,
+  ];
+
   const started = pending.filter((send) => !send.isQueued).map((send) => send.operation);
 
   return [

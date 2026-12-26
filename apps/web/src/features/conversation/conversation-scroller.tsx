@@ -62,6 +62,7 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
 
     if (scroller !== null) {
       lastStart.current = isFollowing.current ? null : readStart(scroller);
+      lastHeight.current = scroller.scrollHeight;
       onEarlierWanted?.(isNearStart(scroller));
     }
   }, [onEarlierWanted, props.arrivals, props.sends, props.startKey]);
@@ -80,15 +81,27 @@ export function ConversationScroller(props: ConversationScrollerProps): ReactNod
     }
   }, [props.anchor, props.arrivals, props.startKey]);
 
-  useFollowOnResize(scrollerRef, isFollowing, lastStart, onEarlierWanted);
+  const lastHeight = useFollowOnResize(scrollerRef, isFollowing, lastStart, onEarlierWanted);
 
   return (
     <div
       className={css({ flex: '1', minWidth: '0', overflowY: 'auto' })}
       onScroll={(event) => {
-        isFollowing.current = isNearEnd(event.currentTarget);
-        lastStart.current = isFollowing.current ? null : readStart(event.currentTarget);
-        onEarlierWanted?.(isNearStart(event.currentTarget));
+        // A scroll from the last jump can arrive after pictures grew the list, before
+        // ResizeObserver has moved the view to its new end.
+        const view = event.currentTarget;
+        const previousEnd = lastHeight.current - view.clientHeight;
+
+        isFollowing.current =
+          isNearEnd(view) ||
+          (isFollowing.current &&
+            lastHeight.current > 0 &&
+            view.scrollHeight > lastHeight.current &&
+            view.scrollTop >= previousEnd - 1);
+
+        lastHeight.current = view.scrollHeight;
+        lastStart.current = isFollowing.current ? null : readStart(view);
+        onEarlierWanted?.(isNearStart(view));
       }}
       ref={scrollerRef}
     >
@@ -142,7 +155,9 @@ function useFollowOnResize(
   isFollowing: RefObject<boolean>,
   lastStart: RefObject<StartPosition | null>,
   onEarlierWanted: ((isWanted: boolean) => void) | undefined,
-): void {
+): RefObject<number> {
+  const lastHeight = useRef(0);
+
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
 
@@ -156,6 +171,7 @@ function useFollowOnResize(
       }
 
       lastStart.current = isFollowing.current ? null : readStart(scroller);
+      lastHeight.current = scroller.scrollHeight;
       onEarlierWanted?.(isNearStart(scroller));
     });
 
@@ -172,6 +188,8 @@ function useFollowOnResize(
       observer.disconnect();
     };
   }, [isFollowing, lastStart, onEarlierWanted, scrollerRef]);
+
+  return lastHeight;
 }
 
 const nearEnd = 48;

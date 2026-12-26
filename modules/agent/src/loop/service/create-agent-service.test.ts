@@ -1104,6 +1104,53 @@ test('it ends an interrupted turn at once while an action is stuck, and the mode
   });
 });
 
+test('it names the action of a tool use that the user interrupted, whose words go when the action is forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] });
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.hooks.digging = () => gate.promise;
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.interrupt();
+  await ctx.settle();
+
+  const query = { threadID: 'bed', limit: 10, fromSeq: 0, toSeq: Number.MAX_SAFE_INTEGER };
+
+  const before = await ctx.readToolUses(query);
+  const results = await ctx.readResults({});
+
+  gate.resolve();
+
+  await ctx.forgetAction(before.calls[0]?.actionID ?? '');
+  await ctx.settle();
+
+  const after = await ctx.readToolUses(query);
+
+  const forgotten = after.calls.map((call) => [call.input, call.result]);
+
+  expect({ cut: before.calls[0], results, forgotten }).toStrictEqual({
+    cut: {
+      seq: expect.toBeNumber(),
+      turnID: expect.toBeString(),
+      atMs: expect.toBeNumber(),
+      name: 'garden_dig',
+      actionID: expect.toBeString(),
+      outcome: 'unknown',
+      input: '{"bed":"north"}',
+      result:
+        "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
+    },
+
+    // The words above are nixie's own, so there is no result to read back.
+    results: expect.toContainEntry(['value', { results: [], next: null }]),
+    forgotten: [[null, null]],
+  });
+});
+
 test('it stops the action that runs, and the tool that uses it, once the user interrupts', async () => {
   const heard: AbortSignal[] = [];
 

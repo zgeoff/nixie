@@ -2,7 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
+import { runRead } from '../../../system/act/run-read.ts';
+import type { Question } from '../../../system/questions/types.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
+import type { NixieClient } from '../../../system/types.ts';
+import { pickField } from '../../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { readThreadActions } from '../turns/read-thread-actions.ts';
 import { collectQueuedSendIDs } from './collect-queued-send-ids.ts';
@@ -26,11 +30,61 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
 
   const actions = useQuery({
     queryKey: [...buildOperationKey('kernel.activity'), 'open'],
-    queryFn: () => readThreadActions(nixie, { state: 'open' }),
+    queryFn: async () => {
+      const open = await readThreadActions(nixie, { state: 'open' });
+
+      const records = open.filter((record) => isConversationAction(record));
+
+      const asked = new Set(
+        records.filter((record) => record.result === 'asked').map((record) => record.id),
+      );
+
+      const questions =
+        asked.size === 0 ? [] : await runRead(nixie, 'kernel.questions', { state: 'open' });
+
+      const approvals: Question[] = [];
+
+      for (const question of questions) {
+        if (
+          asked.has(question.actionID) &&
+          question.reason.kind === 'ruling' &&
+          question.reason.sendID === null
+        ) {
+          const held = await readHeldApproval(nixie, question);
+
+          if (held) {
+            approvals.push(question);
+          }
+        }
+      }
+
+      return { records, approvals };
+    },
     gcTime: 0,
   });
 
-  const records = actions.isError ? undefined : actions.data?.filter(isConversationAction);
+  const records = actions.isError ? undefined : actions.data?.records;
+  const approvals = actions.data?.approvals ?? [];
+
+  const confirmStop = async (): Promise<void> => {
+    const latest = await actions.refetch();
+
+    if (!latest.isSuccess) {
+      return;
+    }
+
+    const sends = collectQueuedSendIDs(records ?? []);
+    const added = collectQueuedSendIDs(latest.data.records).some((id) => !sends.includes(id));
+
+    const newApproval = latest.data.approvals.some(
+      (current) =>
+        !approvals.some((old) => old.id === current.id && old.askedAtMs === current.askedAtMs),
+    );
+
+    if (!added && !newApproval) {
+      props.onConfirm(collectQueuedSendIDs(latest.data.records));
+    }
+  };
 
   return (
     <div aria-label="Stop the conversation" className={group} role="group">
@@ -50,13 +104,16 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
       ) : null}
       {records === undefined
         ? null
-        : formatStopPreview(records).map((line) => <p key={line}>{line}</p>)}
+        : formatStopPreview(
+            records,
+            approvals.map((question) => question.operation),
+          ).map((line) => <p key={line}>{line}</p>)}
       <div className={buttons}>
         <button
           className={pageStyles.button}
-          disabled={props.isPending || records === undefined}
+          disabled={props.isPending || actions.isFetching || records === undefined}
           onClick={() => {
-            props.onConfirm(collectQueuedSendIDs(records ?? []));
+            void confirmStop();
           }}
           type="button"
         >
@@ -64,7 +121,7 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
         </button>
         <button
           className={pageStyles.button}
-          disabled={props.isPending}
+          disabled={props.isPending || actions.isRefetching}
           onClick={props.onKeep}
           type="button"
         >
@@ -73,4 +130,43 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
       </div>
     </div>
   );
+}
+
+// A held approval leaves its card open. Look up the answer to this question alone.
+async function readHeldApproval(nixie: NixieClient, question: Question): Promise<boolean> {
+  let beforeSeq: number | undefined;
+
+  while (true) {
+    const page = await runRead(nixie, 'kernel.activity', {
+      about: { type: 'kernel.question', id: question.id },
+      fromMs: question.askedAtMs,
+      newestFirst: true,
+      limit: 200,
+      ...(beforeSeq === undefined ? {} : { beforeSeq }),
+    });
+
+    for (const answer of page.records) {
+      if (answer.operation !== 'kernel.answer' || answer.result !== 'done') {
+        continue;
+      }
+
+      const contents = await runRead(nixie, 'kernel.result', { actionID: answer.id });
+
+      if (contents.result?.kind !== 'done') {
+        continue;
+      }
+
+      const kind = pickField(contents.result.value, 'kind');
+
+      if (kind === 'held' || kind === 'answered' || kind === 'later') {
+        return kind === 'held';
+      }
+    }
+
+    if (!page.hasMore || page.nextBeforeSeq === null) {
+      return false;
+    }
+
+    beforeSeq = page.nextBeforeSeq;
+  }
 }

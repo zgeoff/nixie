@@ -6,7 +6,7 @@ import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { ToolUseRef } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
-import { collectAnswerText } from './build-model-request.ts';
+import { collectAnswerText } from './collect-answer-text.ts';
 import { pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';

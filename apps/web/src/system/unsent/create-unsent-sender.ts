@@ -551,6 +551,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   };
 
   return {
+    readFiles,
     list: () => state.entries,
     subscribe: (onChange) => {
       listeners.add(onChange);

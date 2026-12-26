@@ -9,6 +9,7 @@ import { CUT_ACTION_TEXT, CUT_ACTION_TEXTS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { KeyedUse, KnownTurn, LoopThread, ProcessStart } from '../turn/types.ts';
 import { waitForAbort } from '../turn/wait-for-abort.ts';
+import { readCutActionID } from './read-cut-action-id.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
 // Asks for the action of one tool use.
@@ -24,6 +25,7 @@ export interface StepThreadParts {
   readonly start: ProcessStart;
   readonly knownTurns: Map<string, KnownTurn>;
   readonly knownRecords: Map<string, readonly LoopRecord[]>;
+  readonly sleep: (durationMs: number, signal: AbortSignal) => Promise<void>;
 }
 
 // What a use comes to when nobody waits for its action any more.
@@ -135,10 +137,18 @@ export function buildStepThread<S extends Scope>(
   // gives its result, and one that never began never begins. One that may have gone out before a
   // restore never begins either, and reads as one that a crash cut.
   const runUncut = async (use: ToolUse, askedSeq: number, interrupted: AbortSignal) => {
-    const action: { state: 'waiting' | 'running' | 'over' | 'lost' } = { state: 'waiting' };
+    let begun: string | null = null;
+
+    const action: { state: 'waiting' | 'running' | 'over' | 'lost'; operation: string } = {
+      state: 'waiting',
+      operation: '',
+    };
+
     const signal = AbortSignal.any([use.signal, interrupted]);
 
     const using = useThrough({ ...use, signal }, async (operation, input) => {
+      action.operation = operation;
+
       const mayHaveActed = await step.mayHaveActed(use.toolUseID, operation, askedSeq);
 
       if (mayHaveActed) {
@@ -156,7 +166,12 @@ export function buildStepThread<S extends Scope>(
       const acting = {
         findAction: step.findAction,
         act: (key: string, name: string, given: unknown) =>
-          step.act(key, name, given, { signal: interrupted }),
+          step.act(key, name, given, {
+            signal: interrupted,
+            onStarted: (id) => {
+              begun = id;
+            },
+          }),
       };
 
       const result = await actOnce(acting, use.toolUseID, operation, input);
@@ -170,14 +185,27 @@ export function buildStepThread<S extends Scope>(
       await waitForAbort(interrupted);
 
       return match(action.state)
-        .returnType<Promise<KeyedUse | null> | KeyedUse | null>()
+        .returnType<Promise<KeyedUse | null> | KeyedUse | 'cut' | null>()
         .with('waiting', () => null)
-        .with('running', 'lost', () => CUT_USE)
+        .with('running', () => 'cut')
+        .with('lost', () => CUT_USE)
         .with('over', () => using)
         .exhaustive();
     };
 
     const used = await Promise.race([using, waitForCut()]);
+
+    if (used === 'cut') {
+      const actionID = await readCutActionID({
+        readStarted: () => begun,
+        findAction: () => step.findAction(use.toolUseID, action.operation),
+        sleep: parts.sleep,
+      });
+
+      return actionID === null
+        ? CUT_USE
+        : { ...CUT_USE, outcome: { ...CUT_USE.outcome, actionID } };
+    }
 
     return action.state === 'lost' ? CUT_USE : used;
   };

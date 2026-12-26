@@ -107,6 +107,12 @@ export async function startTalkHost(
 
   return {
     you,
+    askForTask: () =>
+      testHost.host
+        .capability(assistant, ['yard.mail'], {
+          cause: [THREAD, { type: 'threads.thread', id: 'task-1' }],
+        })
+        .actByName('yard.mail', { to: 'Sam' }),
     asking,
     jobs,
     updates,

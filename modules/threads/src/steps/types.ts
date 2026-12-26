@@ -80,7 +80,10 @@ export interface Step<S extends Scope = AnyScope> {
   readonly forgotten: (sinceSeq: number) => AbortSignal;
 }
 
-interface StepActOptions {
+interface StepActOptions extends Pick<
+  NonNullable<Parameters<UntypedCapability['actByName']>[2]>,
+  'onStarted'
+> {
   // Calls the action off, such as for an interrupt. One that has done nothing yet does nothing, and
   // one whose work may have reached outside ends as failed. What it committed or sent stands.
   readonly signal?: AbortSignal;

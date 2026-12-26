@@ -8,6 +8,11 @@ export interface PlaceTurnsInput {
   // oldest first
   readonly messages: readonly Pick<Message, 'messageID' | 'atMs' | 'author'>[];
   readonly turns: readonly Turn[];
+  readonly stops?: readonly {
+    readonly id: string;
+    readonly atMs: number;
+    readonly text: string;
+  }[];
 
   // what nixie recorded of each action the turns' tools began, by its ID
   readonly actions: ReadonlyMap<string, ActionRecord>;
@@ -22,6 +27,12 @@ export interface PlaceTurnsInput {
   readonly youID: string;
 }
 
+// spot: the index of the message it stands after, or -1 for before them all
+interface Placed {
+  readonly spot: number;
+  readonly entry: TurnEntry;
+}
+
 // The lines of each turn, by the message they stand after, or null for those before every message
 // shown. A tool stands after the last message before it began, and always before its turn's reply.
 export function placeTurns(
@@ -30,6 +41,10 @@ export function placeTurns(
   const placed = [
     ...input.turns.flatMap((turn) => placeTurn(turn, input)),
     ...placeRecords(input),
+    ...(input.stops ?? []).map((stop): Placed => ({
+      spot: pickSpot(input, stop.atMs),
+      entry: { key: stop.id, atMs: stop.atMs, kind: 'end', text: stop.text },
+    })),
   ].toSorted((first, second) => first.entry.atMs - second.entry.atMs);
 
   const byMessage = new Map<string | null, TurnEntry[]>();
@@ -41,12 +56,6 @@ export function placeTurns(
   }
 
   return byMessage;
-}
-
-// spot: the index of the message it stands after, or -1 for before them all
-interface Placed {
-  readonly spot: number;
-  readonly entry: TurnEntry;
 }
 
 function placeTurn(turn: Turn, input: PlaceTurnsInput): readonly Placed[] {

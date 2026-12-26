@@ -273,7 +273,9 @@ await nixie.act('threads.stop-wait', { triggerID }); // built. For each timer of
 await nixie.act('kernel.resume', { only: thread }); // built
 
 // conversation.stop, in one commit
-await chat.interrupt(tx.wired, CONVERSATION_THREAD_ID);
+await chat.interrupt(tx.wired, CONVERSATION_THREAD_ID, {
+  rejectHeldApprovals: 'The conversation was stopped.',
+});
 await tx.append({
   kind: 'conversation.stopped', // NEW
   subject: tx.newSubject('conversation.stop'),
@@ -315,9 +317,12 @@ loaded, and "Keep it running" leaves everything as it was.
   alike, so the assistant reads one neutral text for both: "nixie held this call back before it
   went. A rule refused it, or Robin stopped the conversation." A send of a task goes on, because the
   guard looks at sends of the conversation alone.
-- **Waiting cards stay open.** v1 takes them back. The kernel withdraws the cards of a piece of work
-  only when that work ends for good, and the conversation goes on after a restart. When you approve
-  one while the conversation is stopped, the action waits for Restart.
+- Stop cancels approvals of this conversation that still wait to run, including one given after the
+  list loaded. Threads checks that the conversation owns the thread. The Stop commit rejects those
+  approvals even when no turn is running. Restart cannot run them. A task keeps its own approvals.
+- **Unanswered cards stay open.** v1 takes them back. The kernel withdraws the cards of a piece of
+  work only when that work ends for good, and the conversation goes on after a restart. When you
+  approve one while the conversation is stopped, the action waits for Restart.
 - The policy is wrapped because the kernel has no call that cancels one send, and it asks the policy
   before each try. The app wraps it by hand, because the conversation is a feature. nixie puts the
   `guard` of each service, such as the one of devices, in front by itself.

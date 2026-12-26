@@ -3,6 +3,7 @@ import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
 import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
+import { buildMockQuestion } from '../../../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../../system/test-utils/build-stub-timer.ts';
@@ -121,6 +122,128 @@ function setupTest() {
       ),
   };
 }
+
+test('it names only the approvals and sends cancelled by this stop outside the visible turns', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records:
+      isRecord(input) && 'query' in input
+        ? [
+            buildMockActionRecord({
+              id: 'stop-1',
+              atMs: ctx.startMs + 4000,
+              operation: 'conversation.stop',
+            }),
+          ]
+        : [
+            buildMockActionRecord({
+              operation: 'mail.send',
+              sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+            }),
+          ],
+    nextAfterSeq: 2,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  ctx.stub.updateValueByInput('kernel.questions', (input) =>
+    isRecord(input) && input['state'] === 'answered'
+      ? ['stop-1', 'stop-2'].map((id) =>
+          buildMockQuestion({
+            operation: id === 'stop-1' ? 'web.fetch' : 'mail.read',
+            state: {
+              kind: 'answered',
+              byActorID: 'actor-you',
+              choice: 'reject',
+              atMs: ctx.startMs + 4000,
+              presence: null,
+              answeredFrom: { type: 'kernel.action', id },
+            },
+          }),
+        )
+      : [],
+  );
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'stop-1', value: { stopped: ['send-1'] } },
+    input: { kind: 'present', value: { sendIDs: ['send-1'] } },
+  });
+
+  const page = renderConversation(ctx.stub);
+
+  const line = await page.rendered.findByText('Stopped. Cancelled mail.send, web.fetch.');
+
+  expect(line).toBeVisible();
+});
+
+test('it keeps the cancellation recorded by an earlier stop as a separate answer', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records:
+      isRecord(input) && 'query' in input
+        ? [
+            buildMockActionRecord({
+              id: 'answer-1',
+              operation: 'kernel.answer',
+              atMs: ctx.startMs + 4000,
+            }),
+          ]
+        : [
+            buildMockActionRecord({
+              id: 'action-1',
+              operation: 'web.fetch',
+              cause: [{ type: 'threads.thread', id: 'conversation' }],
+            }),
+          ],
+    nextAfterSeq: 2,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  ctx.stub.updateValue('kernel.result', {
+    result: {
+      kind: 'done',
+      actionID: 'answer-1',
+      value: {
+        kind: 'answered',
+        result: { kind: 'rejected', actionID: 'action-1', note: 'The conversation was stopped.' },
+      },
+    },
+    input: { kind: 'present', value: { choice: 'reject' } },
+  });
+
+  const page = renderConversation(ctx.stub);
+
+  const line = await page.rendered.findByText('Cancelled web.fetch.');
+
+  expect(line).toBeVisible();
+});
+
+test('it offers a retry when the stop history fails to load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateResult('kernel.activity', {
+    kind: 'failed',
+    actionID: 'read',
+    reason: 'unavailable',
+  });
+
+  const page = renderConversation(ctx.stub);
+
+  const retry = await page.rendered.findByRole('button', { name: 'Load it again' });
+
+  expect(retry).toBeVisible();
+});
 
 test('it shows a tool between the words around it on a page that opens after the turn', async () => {
   const ctx = setupTest();
