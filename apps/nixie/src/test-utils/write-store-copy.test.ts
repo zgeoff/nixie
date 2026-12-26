@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestStack } from './create-test-stack.ts';
+import { writeInstalledStore } from './write-installed-store.ts';
 import { writeStoreCopy } from './write-store-copy.ts';
 
 async function setupTest() {
@@ -18,9 +19,7 @@ async function setupTest() {
 test('it refuses to replace a database that a test already copied', async () => {
   const ctx = await setupTest();
 
-  const installedAtMs = Date.UTC(2026, 2, 4, 9);
+  await writeInstalledStore(ctx.folder);
 
-  await writeStoreCopy(ctx.folder, installedAtMs);
-
-  await expect(writeStoreCopy(ctx.folder, installedAtMs)).rejects.toMatchObject({ code: 'EEXIST' });
+  await expect(writeStoreCopy(ctx.folder)).rejects.toMatchObject({ code: 'EEXIST' });
 });
