@@ -774,8 +774,9 @@ test('it holds a v1 task to one of the two accounts on the imported store, and w
   const readTask = async (name: string) => {
     const listed = await you.act('tasks.list', {});
 
-    const task =
-      listed.kind === 'done' ? listed.value.tasks.find((one) => one.name === name) : undefined;
+    invariant(listed.kind === 'done', `the tasks list: ${listed.kind}`);
+
+    const task = listed.value.tasks.find((one) => one.name === name);
 
     invariant(task !== undefined, `you see no task ${name}`);
 
