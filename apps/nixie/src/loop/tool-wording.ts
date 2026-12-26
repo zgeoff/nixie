@@ -118,11 +118,35 @@ export const TOOL_WORDING = {
       'notebook.find': 'For your own longer thinking, use notebook_find.',
       'notebook.read':
         'An item shows up to 25 notes that link to it in linkedNotes; open one with notebook_read.',
+      'moments.read':
+        'linkedMoments holds up to 25 moments linked to an item; when the reason behind it matters, open one with moments_read.',
       'files.look': 'When an item comes from a photo, open it with files_look.',
     },
   },
   'memory.edit': { alongside: { 'notebook.link': CHANGE_OF_MIND } },
   'memory.retire': { alongside: { 'notebook.link': CHANGE_OF_MIND } },
+  'moments.keep': {
+    alongside: {
+      'threads.read':
+        'To find the ID of a message that shows you none, such as your own, use log_read.',
+      'kernel.activity': 'To find the ID of a tool use, use actions_list.',
+    },
+  },
+  'moments.edit': {
+    alongside: {
+      'threads.read': 'To find the ID of a message, use log_read.',
+      'kernel.activity': 'To find the ID of a tool use, use actions_list.',
+    },
+  },
+  'moments.read': {
+    alongside: {
+      'kernel.activity':
+        "To see what {{ owner.name }}'s rules decided about a tool use, pass its actionID to actions_list.",
+    },
+  },
+  'moments.link': {
+    alongside: { 'memory.recall': 'memory_recall shows the ID of an item.' },
+  },
   'files.look': {
     alongside: {
       'code.send-file': 'To show a picture to {{ owner.name }}, use files_send.',

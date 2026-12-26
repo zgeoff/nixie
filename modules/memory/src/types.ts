@@ -162,6 +162,14 @@ interface LinkedNotes extends LinkCounts {
   readonly total: number;
 }
 
+interface LinkedMoments {
+  // The first of them, each with its title, or null when it can't be read.
+  readonly moments: readonly { readonly moment: SubjectRef; readonly title: string | null }[];
+
+  // How many link to it in all.
+  readonly total: number;
+}
+
 export interface MemoryOptions {
   // Whether an actor is the owner, whose changes need no notice.
   readonly isOwner: (actor: Actor) => boolean;
@@ -208,6 +216,14 @@ export interface MemoryOptions {
     wired: WiredRead,
     items: readonly SubjectRef[],
   ) => Promise<ReadonlyMap<string, LinkCounts>>;
+
+  // The moments that link to each item, by the item's ID, for an action that may read them. Left out:
+  // a recall shows none.
+  readonly readMomentsOf?: (
+    wired: WiredRead,
+    action: ActionOrigin,
+    items: readonly SubjectRef[],
+  ) => Promise<ReadonlyMap<string, LinkedMoments>>;
 
   // Whether a message is the owner's own, for an action that cites it.
   readonly probeOwnMessage: (

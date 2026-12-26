@@ -369,6 +369,11 @@ export const controlRoutes = {
       retireNote: z.string().min(1).optional(),
       forgetNote: z.string().min(1).optional(),
 
+      // a moment the model keeps before its reply, from that many of the newest messages
+      keepMoment: z
+        .strictObject({ title: z.string().min(1), messages: z.int().min(1).max(50).default(1) })
+        .optional(),
+
       // the ID of a message, or of a tool call, that the model asks to forget before its reply
       forget: forgottenSchema.optional(),
 

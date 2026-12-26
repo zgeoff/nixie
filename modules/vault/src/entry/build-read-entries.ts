@@ -19,7 +19,7 @@ const entry = z.object({
   isLocked: z.boolean(),
   isForgotten: z.boolean(),
 
-  // What secrets.reveal takes: the password, or the number, the expiry and the code of a card.
+  // What secrets.reveal takes: one for a password, or for a card as JSON of its parts.
   refs: z.array(z.string()).readonly(),
   warning: z.string().nullable(),
 });

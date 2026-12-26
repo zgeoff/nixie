@@ -19,6 +19,8 @@ type ForgottenItems = Extract<
   { readonly items: unknown }
 >['items'];
 
+type MomentID = InputOf<NixieOperations['moments.forget']>['momentID'];
+
 async function setupTest(replies: readonly ScriptedReply[]) {
   const testHost = await startAssistantTestHost(replies);
 
@@ -33,6 +35,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   const noting = nixie.host.capability(
     nixie.actors.assistant,
     ['memory.recall', 'notebook.write', 'notebook.link', 'notebook.read'],
+    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+  );
+
+  // The assistant with its moments at hand.
+  const keeping = nixie.host.capability(
+    nixie.actors.assistant,
+    ['memory.recall', 'moments.keep', 'moments.link', 'moments.read'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
@@ -143,6 +152,36 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(linked.kind === 'done', `the link ended ${linked.kind}`);
 
       return { type: 'notebook.note', id: noteID } as const;
+    },
+
+    // Has the assistant keep a message as a moment with a link to a fact.
+    linkMoment: async (title: string, message: Source, itemID: string) => {
+      const kept = await keeping.act('moments.keep', { first: message, last: message, title });
+
+      invariant(kept.kind === 'done', `the keep ended ${kept.kind}`);
+
+      const momentID = kept.value.momentID;
+
+      const linked = await keeping.act('moments.link', {
+        momentID,
+        itemID: { type: 'memory.item', id: itemID },
+      });
+
+      invariant(linked.kind === 'done', `the link ended ${linked.kind}`);
+
+      return { type: 'moments.moment', id: momentID } as const;
+    },
+
+    // Every active fact, as the assistant recalls it with its moments at hand.
+    recallWithMoments: async () => {
+      const recalled = await keeping.act('memory.recall', {});
+
+      return readRecalled(recalled).items;
+    },
+    forgetMoment: async (momentID: MomentID) => {
+      const forgotten = await nixie.you.act('moments.forget', { momentID, version: 1 });
+
+      invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
     },
 
     // Every active fact, as the assistant recalls it.
@@ -471,6 +510,72 @@ test('it tells the assistant how many notes dispute a fact that your message bri
   });
 
   expect(JSON.stringify(ctx.requests[0])).toContain('(disputed by 1 note)');
+});
+
+test('it shows each moment that links to a fact to a caller that may read moments', async () => {
+  const ctx = await setupTest([]);
+  const message = await ctx.postAndOpen('The spare key is with Ola.');
+  const key = await ctx.rememberAsYou('Ola has the spare key', ctx.thread);
+
+  await ctx.rememberAsYou('Ola lives next door', ctx.thread);
+
+  const moment = await ctx.linkMoment('Where the key went', message, key.itemID);
+  const seen = await ctx.recallWithMoments();
+  const unseen = await ctx.recallAsAssistant();
+
+  expect({
+    seen: seen.map((item) => [item.text, item.linkedMoments]),
+    unseen: unseen.map((item) => [item.text, item.linkedMoments]),
+  }).toStrictEqual({
+    seen: [
+      ['Ola lives next door', undefined],
+      ['Ola has the spare key', { moments: [{ moment, title: 'Where the key went' }], total: 1 }],
+    ],
+    unseen: [
+      ['Ola lives next door', undefined],
+      ['Ola has the spare key', undefined],
+    ],
+  });
+});
+
+test('it leaves nothing of a forgotten moment in a recall, or in an earlier answer that showed it', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+  const message = await ctx.post('The spare key is with Ola.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const key = await ctx.rememberAsYou('Ola has the spare key', ctx.thread);
+  const moment = await ctx.linkMoment('Where it went', message, key.itemID);
+
+  ctx.reply(
+    { toolUses: [{ name: 'memory_recall', input: {} }], stop: 'tool_uses' },
+    { text: 'Ola has it.' },
+    { text: 'Forgotten.' },
+  );
+
+  await ctx.post('Who has the key?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.forgetMoment(moment.id);
+  await ctx.post('And now?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const recalled = await ctx.recallWithMoments();
+
+  expect({
+    holdsTitle: ctx.requests
+      .slice(2)
+      .map((request) => JSON.stringify(request).includes('Where it went')),
+    linkedMoments: recalled.map((item) => item.linkedMoments),
+  }).toStrictEqual({ holdsTitle: [true, false], linkedMoments: [undefined] });
 });
 
 test('it refuses a task a note about the assistant itself, and lets the conversation and a call write one', async () => {

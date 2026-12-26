@@ -3,6 +3,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { MemoryOptions } from '@heynixie/memory';
+import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
 import type { CountLinksTo, ReadLinksTo } from '@heynixie/notebook';
 import { findAskingThread } from '@heynixie/threads';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
@@ -21,6 +22,7 @@ export interface NixieMemoryNeeds
   readonly readRecord: ThreadsService['readRecord'];
   readonly readLinksTo: ReadLinksTo;
   readonly countLinksTo: CountLinksTo;
+  readonly readMomentsOf: ReadMomentsOf;
   readonly settings: NixieMemorySettings;
 
   // Whether the task on a thread was given notes about the assistant itself.
@@ -56,6 +58,22 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
       );
     },
     countLinksTo: needs.countLinksTo,
+    readMomentsOf: async (wired, action, items) => {
+      const linking = await needs.readMomentsOf(wired, action, items);
+
+      return new Map(
+        [...linking].map(([itemID, linked]) => [
+          itemID,
+          {
+            ...linked,
+            moments: linked.moments.map((link) => ({
+              moment: { type: 'moments.moment', id: link.momentID },
+              title: link.title,
+            })),
+          },
+        ]),
+      );
+    },
     probeOwnMessage: async (wired, action, messageID) => {
       const message = await readNearMessage(needs, wired, messageID, action);
 

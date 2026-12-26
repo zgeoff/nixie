@@ -81,6 +81,9 @@ bun verify model received '--text=Changed in memory by'
   `"fromNoteID":{"from":"notebook_write","field":"noteID"}` and
   `"to":{"from":"memory_remember","field":"itemID"}`. Then count the requests that hold
   `"linkedNotes":{"notes":[{"note":`.
+- To see the moments that link to a fact, link the fact on a moment's page, as the
+  [moments map](feature-moments.md) shows. Then script `memory_recall`, and count the requests that
+  hold `"linkedMoments":{"moments":[{"moment":`.
 - To have the model move a whole topic, script `memory_move_topic` with
   `{"from":{"topic":"Garden","subject":"owner"},"to":{"topic":"Yard","subject":"owner"}}`.
 - To move facts of different kinds, tick them, press "Move" and type the new topic. Then choose

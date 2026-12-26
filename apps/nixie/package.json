@@ -42,6 +42,7 @@
     "@heynixie/memory": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/models": "workspace:*",
+    "@heynixie/moments": "workspace:*",
     "@heynixie/network": "workspace:*",
     "@heynixie/notebook": "workspace:*",
     "@heynixie/notifications": "workspace:*",

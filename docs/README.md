@@ -47,6 +47,8 @@
 - [Connect a coding service](guides/coding-service.md): coding sessions on your own machines.
 - [Connect a tool server](guides/tool-servers.md): the tools of another program, over MCP.
 - [Bring in a skill](guides/bring-in-a-skill.md): what a skill's folder holds, and how to add it.
+- [Have nixie reflect on your moments](guides/reflect-on-moments.md): set up a task that writes a
+  reflection each night on the moments that have none.
 
 ### Examples to copy
 

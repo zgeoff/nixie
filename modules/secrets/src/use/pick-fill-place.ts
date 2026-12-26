@@ -1,6 +1,6 @@
 import type { CheckedAttempt } from '@heynixie/kernel';
 import { listBindings } from '../binding/list-bindings.ts';
-import { findCardPart } from '../service/find-card-part.ts';
+import { findTypedPlacement } from '../parts/find-typed-placement.ts';
 import type { Sites } from '../types.ts';
 import { parseSecureOrigin } from './parse-secure-origin.ts';
 import type { FoundPage } from './types.ts';
@@ -24,8 +24,8 @@ export type FillPlace =
     };
 
 // Whether the secret may be typed into the control where the browser found it. A password goes where
-// one of its bindings names both the page and the frame. A card goes where the approved action does,
-// and one with bindings of its own needs those too.
+// one of its bindings names both the page and the frame. A value with parts goes where the approved
+// action does, and one with bindings of its own needs those too.
 export function pickFillPlace(
   target: FillTarget,
   page: TopPage,
@@ -47,12 +47,15 @@ export function pickFillPlace(
   }
 
   const spot = { top, frame, depth: found.depth };
-  const isCard = findCardPart(target.sites) !== undefined;
-  const approved = isCard ? findApprovedOrigins(destinations, spot) : null;
+  const hasParts = findTypedPlacement(target.sites)?.parts !== undefined;
+  const approved = hasParts ? findApprovedOrigins(destinations, spot) : null;
   const bound = 'approvedByAction' in target.sites ? null : findBoundOrigins(target.sites, spot);
 
   // Each rule that the secret is under has to allow the place.
-  if ((isCard && approved === null) || (!('approvedByAction' in target.sites) && bound === null)) {
+  if (
+    (hasParts && approved === null) ||
+    (!('approvedByAction' in target.sites) && bound === null)
+  ) {
     return stopped;
   }
 
@@ -70,11 +73,11 @@ interface Spot {
   readonly depth: number;
 }
 
-// How deep a card's control may sit: in the top page, or in a frame directly in it.
-const DEEPEST_CARD_FRAME = 1;
+// How deep a control may sit that takes a part: in the top page, or in a frame directly in it.
+const DEEPEST_PART_FRAME = 1;
 
 // The shop is the action's one host, on any port, and each payment frame is named by its origin. Each is
-// compared as the text that the rules judged and the card showed, so no other way to write one opens
+// compared as the text that the rules judged and you were shown, so no other way to write one opens
 // anything.
 function findApprovedOrigins(
   destinations: CheckedAttempt['destinations'],
@@ -91,7 +94,7 @@ function findApprovedOrigins(
     .map((place) => place.id);
 
   const isAllowed =
-    spot.depth === 0 || (spot.depth === DEEPEST_CARD_FRAME && frames.includes(spot.frame));
+    spot.depth === 0 || (spot.depth === DEEPEST_PART_FRAME && frames.includes(spot.frame));
 
   return isAllowed ? [spot.top, ...frames] : null;
 }

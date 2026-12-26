@@ -4,6 +4,7 @@ import { runForValue } from '../../system/act/run-for-value.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useReveal } from '../../system/secrets/use-reveal.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { formatCard } from './format-card.ts';
 import { PasskeyWait } from './passkey-wait.tsx';
 import type { VaultEntry } from './types.ts';
 
@@ -15,24 +16,22 @@ export interface EntryRevealProps {
   readonly onShown: (shown: string | null) => void;
 }
 
-// Shows what an entry holds until you hide it or leave the page. Each value takes its own passkey tap,
-// so a card takes one for each of its three.
+// Shows what an entry holds, after one passkey tap, until you hide it or leave the page.
 export function EntryReveal(props: EntryRevealProps): ReactNode {
   const press = useReveal();
   const word = props.entry.kind === 'card' ? 'card' : 'password';
 
-  // The values go to the state of the row, and never into the result, which a cache keeps.
+  // The value goes to the state of the row. The result, which a cache keeps, says only whether the page
+  // could read it.
   const reveal = useMutation({
     mutationFn: async () => {
-      const values: string[] = [];
+      const revealed = await runForValue(press, { ref: props.entry.refs[0] ?? '' });
 
-      for (const ref of props.entry.refs) {
-        const revealed = await runForValue(press, { ref });
+      const shown = props.entry.kind === 'card' ? formatCard(revealed.value) : revealed.value;
 
-        values.push(revealed.value);
-      }
+      props.onShown(shown);
 
-      props.onShown(values.join(' · '));
+      return shown !== null;
     },
     gcTime: 0,
   });
@@ -67,6 +66,9 @@ export function EntryReveal(props: EntryRevealProps): ReactNode {
       <PasskeyWait press={press} />
       {reveal.isError ? (
         <p role="alert">{describePressError('Nothing is shown.', reveal.error)}</p>
+      ) : null}
+      {reveal.data === false ? (
+        <p role="alert">Nothing is shown. What this entry keeps can’t be read as a card.</p>
       ) : null}
     </>
   );
