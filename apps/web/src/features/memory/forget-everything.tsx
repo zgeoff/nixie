@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import invariant from 'tiny-invariant';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
@@ -15,6 +15,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MEMORY_FORGET_KEY } from './constants.ts';
 import { ForgettingLine } from './forgetting-line.tsx';
+import { ForgottenItemsContext } from './forgotten-items-context.ts';
 import { formatForgetStop } from './format-forget-stop.ts';
 import { runForgetAll } from './run-forget-all.ts';
 import type { ForgetProgress } from './run-forget-all.ts';
@@ -82,6 +83,7 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
   const isCatchingUp = useCatchingUp('memory.list');
   const refresh = useRefreshMemory();
   const pickLeaveSignal = useLeaveSignal();
+  const removed = useContext(ForgottenItemsContext);
   const press = usePress('memory.forget', active.data);
 
   const count =
@@ -101,6 +103,8 @@ function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps):
           const done = await runOperation(press, input);
 
           invariant(done.kind === 'ran', 'a forget sends nothing');
+
+          removed.onForgotten(done.value.itemIDs);
 
           return done.value;
         },

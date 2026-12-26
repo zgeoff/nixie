@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { ActionFailureError } from '../../system/act/action-failure-error.ts';
@@ -17,6 +17,7 @@ import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MAX_MOVED, MEMORY_FORGET_KEY } from './constants.ts';
 import { ForgettingLine } from './forgetting-line.tsx';
+import { ForgottenItemsContext } from './forgotten-items-context.ts';
 import { formatForgetStop } from './format-forget-stop.ts';
 import { MemoryTargetFields } from './memory-target-fields.tsx';
 import type { MemoryTarget } from './memory-target-fields.tsx';
@@ -74,6 +75,7 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
   const move = usePress('memory.move-topic', rows);
   const retire = usePress('memory.retire', rows);
   const restore = usePress('memory.restore', rows);
+  const removed = useContext(ForgottenItemsContext);
   const forget = usePress('memory.forget', rows);
   const topic = target.topic;
   const subject = target.subject;
@@ -101,7 +103,13 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
             rows,
             async (row) => {
               if (row.held !== null) {
-                await runOperation(forget, { items: [{ itemID: row.itemID, ...row.held }] });
+                const done = await runOperation(forget, {
+                  items: [{ itemID: row.itemID, ...row.held }],
+                });
+
+                invariant(done.kind === 'ran', 'a forget sends nothing');
+
+                removed.onForgotten(done.value.itemIDs);
               }
             },
             { isStop: isForgetStop, onDone: setForgotten, signal: pickLeaveSignal() },

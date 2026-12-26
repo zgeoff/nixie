@@ -354,7 +354,13 @@ test('it reads its lists again once, after the last item of a forget', async () 
 
   const stub = buildStubNixie({
     'memory.list': {
-      items: [],
+      items: [
+        { kind: 'item', item: buildMockMemoryItem() },
+        {
+          kind: 'item',
+          item: buildMockMemoryItem({ itemID: 'item-2', shortID: 'm-8', gist: 'orchids' }),
+        },
+      ],
       total: 2,
       after: null,
       core: { items: 0, tokens: 0, budgetTokens: 2000 },
@@ -369,7 +375,7 @@ test('it reads its lists again once, after the last item of a forget', async () 
 
     return {
       kind: 'forgotten',
-      itemIDs: ['item-1'],
+      itemIDs: [lefts.length === 2 ? 'item-1' : 'item-2'],
       left: { items: lefts.shift() ?? 0, startedAtMs: 5 },
     };
   });
@@ -395,6 +401,7 @@ test('it reads its lists again once, after the last item of a forget', async () 
   await rendered.findByText(/^Forget everything in memory\?/u);
 
   const before = countReads();
+  const visibleBefore = rendered.getAllByText('fern watering').length;
 
   await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
   await rendered.findByText(/^1 item forgotten/u);
@@ -413,13 +420,27 @@ test('it reads its lists again once, after the last item of a forget', async () 
   await user.hover(ask);
 
   const during = countReads() - before;
+  const visibleDuring = rendered.queryAllByText('fern watering').length;
+  const others = rendered.queryAllByText('orchids').length;
 
   gate.resolve();
 
   await rendered.findByText('nixie forgot 2 items.');
 
   await waitFor(() => {
-    expect({ during, after: countReads() - before }).toStrictEqual({ during: 0, after: 1 });
+    expect({
+      visibleBefore,
+      visibleDuring,
+      others,
+      during,
+      after: countReads() - before,
+    }).toStrictEqual({
+      visibleBefore: 2,
+      visibleDuring: 0,
+      others: 2,
+      during: 0,
+      after: 1,
+    });
   });
 });
 
@@ -475,11 +496,13 @@ test('it forgets the items you ticked one by one, and names those a stop left', 
   const alert = await rendered.findByRole('alert');
 
   expect({
+    visible: rendered.queryAllByText(/^bean row/u).map((row) => row.textContent),
     alert: alert.textContent,
     forgets: stub.calls
       .filter((call) => call.operation === 'memory.forget')
       .map((call) => call.input),
   }).toStrictEqual({
+    visible: ['bean row 2', 'bean row 3'],
     alert:
       'The forget did not finish. 1 item forgotten, 2 left.m-2: A rule refuses this: no forgetting on a Sunday.m-3',
     forgets: [
