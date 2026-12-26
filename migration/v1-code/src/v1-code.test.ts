@@ -7,8 +7,8 @@ import { createTestConversation } from '@heynixie/conversation/test-utils';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
-import { createStoreStorage, files } from '@heynixie/files';
-import { writeImportedBytes } from '@heynixie/files/import';
+import { files } from '@heynixie/files';
+import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { allowAll, field, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
 import type { ScrubPayload, SubjectRef } from '@heynixie/kernel';
 import {
@@ -154,10 +154,12 @@ async function setupTest(contents: V1Contents) {
     ]),
   );
 
+  const outside = createOutsideStorage();
+
   const services = [
     ...conversing.services,
     files.create({
-      storage: createStoreStorage(store),
+      storage: outside.storage,
       userID: owner.id,
       threadType: 'threads.thread',
       scrubBytes: (bytes) => bytes,
@@ -313,6 +315,7 @@ async function setupTest(contents: V1Contents) {
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
     fingerprint: () => '',
+    files: outside.storage,
     actors,
   };
 
@@ -403,7 +406,7 @@ async function setupTest(contents: V1Contents) {
         await importEvents(tx, log, events.records);
 
         for (const content of events.contents) {
-          await writeImportedBytes(tx, content.fileID, content.sealed);
+          await outside.storage.write(content.fileID, content.sealed);
         }
       }),
     startNixie,

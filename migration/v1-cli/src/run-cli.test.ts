@@ -30,6 +30,7 @@ async function setupTest() {
 
   return {
     targetDir,
+    filesDir: files.filesDir,
     settings,
     stdout,
     stderr,
@@ -71,7 +72,7 @@ async function setupTest() {
 
 test('it imports, prints the manifest as JSON and exits 0', async () => {
   const ctx = await setupTest();
-  const exitCode = await ctx.run(ctx.args, {});
+  const exitCode = await ctx.run(ctx.args, { NIXIE_FILES_DIR: ctx.filesDir });
 
   const outcome: unknown = JSON.parse(ctx.stdout.join(''));
 
@@ -85,6 +86,7 @@ test('it builds the importers for the source folder, and the owner zone and defi
   const ctx = await setupTest();
 
   await ctx.run(ctx.args, {
+    NIXIE_FILES_DIR: ctx.filesDir,
     NIXIE_OWNER_ZONE: 'Pacific/Auckland',
     NIXIE_DEFINITIONS_DIR: '/synthetic/definitions',
   });
@@ -104,7 +106,7 @@ test('it prints every refusal as JSON, exits 2 and writes nothing', async () => 
 
   const args = ctx.args.with(3, join(ctx.targetDir, '..', 'missing-key'));
 
-  const exitCode = await ctx.run(args, {});
+  const exitCode = await ctx.run(args, { NIXIE_FILES_DIR: ctx.filesDir });
 
   const outcome: unknown = JSON.parse(ctx.stdout.join(''));
 
@@ -116,24 +118,14 @@ test('it prints every refusal as JSON, exits 2 and writes nothing', async () => 
   expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
 });
 
-test('it refuses with exit 2 and builds no importers when NIXIE_FILES_DIR is set', async () => {
+test('it exits 64 without NIXIE_FILES_DIR, and imports nothing', async () => {
   const ctx = await setupTest();
-  const exitCode = await ctx.run(ctx.args, { NIXIE_FILES_DIR: '/synthetic/files' });
+  const exitCode = await ctx.run(ctx.args, {});
 
-  const outcome: unknown = JSON.parse(ctx.stdout.join(''));
-
-  const detail =
-    "NIXIE_FILES_DIR is set, and the import keeps each imported file's bytes in the data file, where a nixie start with NIXIE_FILES_DIR set does not read them; run the import without NIXIE_FILES_DIR until the import supports a files folder";
-
-  expect({ exitCode, outcome, settings: ctx.settings }).toStrictEqual({
-    exitCode: 2,
-    outcome: {
-      kind: 'refused',
-      code: 'files-dir-set',
-      detail,
-      refusals: [{ code: 'files-dir-set', detail }],
-    },
-    settings: [],
+  expect({ exitCode, stdout: ctx.stdout, stderr: ctx.stderr.join('') }).toStrictEqual({
+    exitCode: 64,
+    stdout: [],
+    stderr: expect.stringContaining('NIXIE_FILES_DIR must name the folder'),
   });
 
   expect(readdirSync(ctx.targetDir)).toStrictEqual([]);
@@ -141,7 +133,7 @@ test('it refuses with exit 2 and builds no importers when NIXIE_FILES_DIR is set
 
 test('it exits 64 with the usage on stderr for a missing option, and imports nothing', async () => {
   const ctx = await setupTest();
-  const exitCode = await ctx.run(ctx.args.slice(2), {});
+  const exitCode = await ctx.run(ctx.args.slice(2), { NIXIE_FILES_DIR: ctx.filesDir });
 
   expect({ exitCode, stdout: ctx.stdout, stderr: ctx.stderr.join('') }).toStrictEqual({
     exitCode: 64,

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/events';
+import type { FileStorage } from '@heynixie/files';
 import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
 import type { Actor, Feature, HostPlan, PassNetwork, Policy, Service } from '@heynixie/kernel';
 import { buildTestCapabilities, createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
@@ -8,7 +9,9 @@ import type { InstallationRefused } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
 import { createKernelTarget } from '../run/create-kernel-target.ts';
 import type { ImportTarget } from '../run/types.ts';
+import { createNoFiles } from './create-no-files.ts';
 import { openTargetStore } from './open-target-store.ts';
+import { openTestFiles } from './open-test-files.ts';
 
 type Started<Features extends readonly Feature[]> = Awaited<
   ReturnType<typeof startHost<Features, readonly Service[]>>
@@ -38,9 +41,12 @@ export interface KernelTestTargetOptions<Features extends readonly Feature[]> {
   readonly features?: Features;
   readonly services?: readonly Service[];
 
-  // Builds the features and the services for the installation's actors, as a distribution does, in
-  // place of the two above.
-  readonly build?: (actors: TestActors) => {
+  // Builds the features and the services for the installation's actors over the storage of the
+  // files, as a distribution does, in place of the two above.
+  readonly build?: (
+    actors: TestActors,
+    files: FileStorage,
+  ) => {
     readonly features: Features;
     readonly services: readonly Service[];
   };
@@ -61,8 +67,11 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
   const clock = options.clock ?? manualClock(1_900_000_000_000);
   const ids = createTestIDs();
 
-  const plan = (actors: TestActors): HostPlan<Features | readonly []> => {
-    const built = options.build?.(actors);
+  // The files of the last import, which a start then reads.
+  const held = { files: createNoFiles() };
+
+  const plan = (actors: TestActors, files: FileStorage): HostPlan<Features | readonly []> => {
+    const built = options.build?.(actors, files);
     const features = built?.features ?? options.features ?? [];
     const services = built?.services ?? options.services ?? [];
 
@@ -88,6 +97,13 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
       keyRing: openLocalKeyRing(new Uint8Array(readFileSync(path))),
     }),
     openStore: openTargetStore,
+    openFiles: (paths) => {
+      const opened = openTestFiles(paths);
+
+      held.files = opened.storage;
+
+      return opened;
+    },
     clock,
     ids,
     roles: ROLES,
@@ -115,7 +131,7 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
         return installation;
       }
 
-      return startHost(installation, plan(installation.actors));
+      return startHost(installation, plan(installation.actors, held.files));
     },
   };
 }

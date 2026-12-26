@@ -3,8 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
-import { createStoreStorage, files } from '@heynixie/files';
-import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { files } from '@heynixie/files';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createMail } from '@heynixie/mail';
 import type { HostMail } from '@heynixie/mail';
@@ -53,14 +52,11 @@ function setupTest() {
   // The mails that reach the mailbox, each read by the first poll after it came.
   const inbox: HostMail[] = [];
   const sendNothing = () => Promise.reject(new Error(`the test in ${folder} sends nothing`));
-
-  // The import opens no file, and the started nixie reads each from its own store.
-  const held = { storage: createOutsideStorage().storage };
   const clock = manualClock(Date.parse('2026-12-20T09:00:00Z'));
 
   const kernel = createKernelTestTarget({
     clock,
-    build: (actors) => ({
+    build: (actors, storage) => ({
       features: [
         createMail({
           host: {
@@ -83,7 +79,7 @@ function setupTest() {
       services: [
         secrets.create({ alsoKnown: new Set() }),
         files.create({
-          storage: held.storage,
+          storage,
           userID: actors.owner.id,
           threadType: 'threads.thread',
           opensUploads: () => true,
@@ -165,8 +161,6 @@ function setupTest() {
       invariant(opened.kind === 'opened', 'the imported store opens');
 
       const store = opened.store;
-
-      held.storage = createStoreStorage(store);
 
       const started = await kernel.startImported(store, keyRing);
 

@@ -23,6 +23,7 @@ import type { StagedStore, V1Source } from '@heynixie/v1-import/extension';
 import {
   buildV1Record,
   createKernelTestTarget,
+  createNoFiles,
   createV1Source,
   openTargetStore,
 } from '@heynixie/v1-import/test-utils';
@@ -128,6 +129,7 @@ async function setupTest() {
       throw new Error('the conversation importer names no v1 sequence');
     },
     fingerprint: () => '',
+    files: createNoFiles(),
     actors: { ownerID: owner.id, assistantID: assistant.id, systemID: actorIDs.system },
   };
 

@@ -54,6 +54,7 @@ function setupTest() {
           fingerprintFile: files.fingerprintFile,
           targetPath: join(targetDir, 'nixie.db'),
           targetKeyFile,
+          filesDir: files.filesDir,
         },
         [
           v1Reminders({ ownerZone: 'UTC', readNowMs: () => 0, carryAfterMs: () => {} }),

@@ -21,6 +21,7 @@ import type { ConversionSession, StagedStore, V1Source } from '../extension/type
 import { readFileSHA256 } from '../source/read-file-sha256.ts';
 import { buildV1Record } from '../test-utils/build-v1-record.ts';
 import { createKernelTestTarget } from '../test-utils/create-kernel-test-target.ts';
+import { createNoFiles } from '../test-utils/create-no-files.ts';
 import { createTestTarget } from '../test-utils/create-test-target.ts';
 import { createV1Source } from '../test-utils/create-v1-source.ts';
 import type { V1SourceOptions } from '../test-utils/create-v1-source.ts';
@@ -59,6 +60,7 @@ async function setupTest(
     fingerprintFile: files.fingerprintFile,
     targetPath: join(targetDir, 'nixie.db'),
     targetKeyFile,
+    filesDir: files.filesDir,
   };
 
   // The temp folder of an import that runs in its own process.
@@ -126,12 +128,13 @@ async function setupTest(
   const createLeft = async () => {
     const store = await openLeft();
 
-    const created = await createKernelTestTarget().target.create(
-      { ...store, close: () => Promise.resolve() },
+    const created = await createKernelTestTarget().target.create({
+      store: { ...store, close: () => Promise.resolve() },
       keyRing,
-      [],
-      () => Promise.reject(new Error('an import ran on a store that was not empty')),
-    );
+      actors: [],
+      files: createNoFiles(),
+      run: () => Promise.reject(new Error('an import ran on a store that was not empty')),
+    });
 
     const installation = await readInstallation(store);
 
@@ -170,6 +173,100 @@ test('it imports readable, erased and attached v1 records into a new v2 file and
   const after = await readFileSHA256(join(ctx.sourceDir, 'nixie.db'));
 
   expect(after).toBe(before);
+});
+
+test('it writes the files of an importer into the files folder', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const saving = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: async (_source: unknown, target: StagedStore) => {
+      await target.files.write('peas', new Uint8Array([1]));
+
+      return { counts: {}, excluded: [], accounted: {} };
+    },
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [saving], createTestTarget());
+
+  expect({ kind: outcome.kind, files: readdirSync(ctx.options.filesDir) }).toStrictEqual({
+    kind: 'imported',
+    files: ['peas'],
+  });
+});
+
+test('it removes the files it wrote, and the folder it made for them, when it refuses', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const refusing = {
+    name: 'synthetic',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: async (_source: unknown, target: StagedStore) => {
+      await target.files.write('peas', new Uint8Array([1]));
+
+      return { counts: {}, excluded: [], accounted: {} };
+    },
+    verify: () => Promise.resolve([{ what: 'peas', detail: 'the bytes differ' }]),
+  };
+
+  const outcome = await runImport(ctx.options, [refusing], createTestTarget());
+
+  expect({ outcome, hasFolder: existsSync(ctx.options.filesDir) }).toMatchObject({
+    outcome: { kind: 'refused', code: 'verify-failed' },
+    hasFolder: false,
+  });
+});
+
+test('it refuses a files folder that holds a file, and leaves the file', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  mkdirSync(ctx.options.filesDir);
+  writeFileSync(join(ctx.options.filesDir, 'other-job'), 'SYNTH-other');
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect({
+    outcome,
+    files: readdirSync(ctx.options.filesDir),
+    target: readdirSync(ctx.targetDir),
+  }).toMatchObject({
+    outcome: { kind: 'refused', code: 'files-folder' },
+    files: ['other-job'],
+    target: [],
+  });
+});
+
+test.each([
+  ['a link that leads nowhere', (path: string) => symlinkSync(join(path, 'gone'), path)],
+  ['a file', (path: string) => writeFileSync(path, 'SYNTH-other')],
+])('it refuses a files folder that is %s', async (_, seed) => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  seed(ctx.options.filesDir);
+
+  const outcome = await runImport(ctx.options, [], createTestTarget());
+
+  expect(outcome).toMatchObject({ kind: 'refused', code: 'files-folder' });
+});
+
+test('it refuses a files folder that the distribution refuses, and writes nothing', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const target = {
+    ...createTestTarget(),
+    openFiles: () => ({ kind: 'refused' as const, detail: 'the folder holds the root key' }),
+  };
+
+  const outcome = await runImport(ctx.options, [], target);
+
+  expect({ outcome, target: readdirSync(ctx.targetDir) }).toMatchObject({
+    outcome: { kind: 'refused', code: 'files-folder', detail: 'the folder holds the root key' },
+    target: [],
+  });
 });
 
 test('it imports a record whose key is gone with no erasure behind it as erased, lists it apart from erasures, and keeps a record that cites it', async () => {

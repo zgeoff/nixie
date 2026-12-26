@@ -6,6 +6,7 @@ import invariant from 'tiny-invariant';
 import { isJsonObject } from '../history/build-history-imports.ts';
 import { describeTargetRecovery } from '../source/describe-target-recovery.ts';
 import { buildFeatureFingerprint } from './build-feature-fingerprint.ts';
+import { createTrackedFiles } from './create-tracked-files.ts';
 import { readFingerprintRefusal } from './read-fingerprint-refusal.ts';
 import { describeError, refuse } from './refuse.ts';
 import { removeQuietly } from './remove-quietly.ts';
@@ -23,9 +24,9 @@ import { writeImport } from './write-import.ts';
 // The files SQLite and the v2 store create beside a database.
 const companionSuffixes = ['-wal', '-shm', '-journal', '-lock'];
 
-// Creates the target file exclusively and creates the installation in it, so the kernel keeps it
-// staged and no v2 process will start it until activation, the last commit. A run that ends before
-// activation removes the file it created; a crash leaves an unactivated file that refuses to start.
+// Creates the installation in a new target file, which no v2 process starts until activation, the
+// last commit. An import that ends before it removes the data file and each file it wrote in the
+// files folder; a crash leaves them, and nixie refuses to start on the unactivated data file.
 export async function writeTarget(run: ImportRun, checked: CheckedSource): Promise<ImportOutcome> {
   const target = resolve(run.options.targetPath);
   const keyRing = run.target.openKeyRing(run.options.targetKeyFile);
@@ -33,6 +34,18 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
   if (keyRing.kind === 'refused') {
     return refuse([{ code: 'key-missing', detail: keyRing.detail }]);
   }
+
+  const filesDir = run.options.filesDir;
+  const openedFiles = run.target.openFiles(run.options);
+
+  if (openedFiles.kind === 'refused') {
+    return refuse([{ code: 'files-folder', detail: openedFiles.detail }]);
+  }
+
+  const files = createTrackedFiles(openedFiles.storage, {
+    path: filesDir,
+    isNew: !existsSync(filesDir),
+  });
 
   const created = createTargetFile(target);
 
@@ -61,13 +74,15 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
       const actors = mintActors();
       const held: { manifest: ImportManifest | null } = { manifest: null };
 
-      const installed = await run.target.create(
-        { ...opened.store, close: () => closeQuietly(opened.store) },
-        keyRing.keyRing,
+      const installed = await run.target.create({
+        store: { ...opened.store, close: () => closeQuietly(opened.store) },
+        keyRing: keyRing.keyRing,
         actors,
-        async (staged) => {
+        files: files.storage,
+        run: async (staged) => {
           const written = await writeImport(staged, run.importers, checked, {
             actors,
+            files: files.storage,
             fingerprint: buildFeatureFingerprint(keyRing.keyRing),
           });
 
@@ -93,7 +108,7 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
             manifest: toJsonObject(held.manifest),
           };
         },
-      );
+      });
 
       if (installed.kind === 'refused') {
         return refuse([{ code: 'staging-failed', detail: installed.detail }]);
@@ -122,6 +137,8 @@ export async function writeTarget(run: ImportRun, checked: CheckedSource): Promi
       for (const path of ownedPaths) {
         removeQuietly(path);
       }
+
+      await files.removeWritten();
     }
   }
 }

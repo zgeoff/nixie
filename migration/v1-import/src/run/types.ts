@@ -1,4 +1,5 @@
 import type { EventLog, JsonObject, KeyRing } from '@heynixie/events';
+import type { FileStorage } from '@heynixie/files';
 import type { ReadTransaction, Store, WriteTransaction } from '@heynixie/storage';
 import type {
   ConversionReport,
@@ -26,19 +27,32 @@ export interface ImportTarget {
   readonly openKeyRing: (rootKeyPath: string) => OpenedKeyRing;
   readonly openStore: (path: string) => Promise<OpenedTargetStore>;
 
+  // The storage that nixie runs with over the files folder, or why nixie would refuse the folder
+  // beside this data file and this root key. It writes nothing.
+  readonly openFiles: (options: ImportOptions) => OpenedFiles;
+
   // Creates the installation on an empty store with these actors, runs the import while nothing
   // fires or sends, then activates it with the summary the import returns, and closes the store. A
   // throw from the import comes out unchanged and leaves the store staged, so no start runs it.
-  readonly create: (
-    store: Store,
-    keyRing: KeyRing,
-    actors: readonly ImportedActor[],
-    run: (staged: StagedTarget) => Promise<ImportSummary>,
-  ) => Promise<CreateOutcome>;
+  readonly create: (creation: Creation) => Promise<CreateOutcome>;
 
   // Once the import ends, imported or refused, closes what staging opened beside the store, such as
   // a search index, and returns a line for each part still closing.
   readonly close: () => Promise<readonly string[]>;
+}
+
+export type OpenedFiles =
+  | { readonly kind: 'opened'; readonly storage: FileStorage }
+  | { readonly kind: 'refused'; readonly detail: string };
+
+export interface Creation {
+  readonly store: Store;
+  readonly keyRing: KeyRing;
+  readonly actors: readonly ImportedActor[];
+
+  // The storage that the distribution's features write their files through while the import runs.
+  readonly files: FileStorage;
+  readonly run: (staged: StagedTarget) => Promise<ImportSummary>;
 }
 
 // What the distribution supplies to the import CLI: its staging target and the feature importers
@@ -127,6 +141,9 @@ export interface ImportOptions {
 
   // The v2 root key file the distribution starts with.
   readonly targetKeyFile: string;
+
+  // The folder that nixie keeps the files' sealed bytes in. Must be empty, or not exist.
+  readonly filesDir: string;
 }
 
 interface ExcludedRows {

@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import type { StagedStore } from '@heynixie/v1-import/extension';
-import { buildV1Record, createV1TestSource } from '@heynixie/v1-import/test-utils';
+import { buildV1Record, createNoFiles, createV1TestSource } from '@heynixie/v1-import/test-utils';
 import { buildV1RuleSQL } from './test-utils/build-v1-rule-sql.ts';
 import type { V1RuleSeeds } from './test-utils/build-v1-rule-sql.ts';
 import { v1Rules } from './v1-rules.ts';
@@ -22,6 +22,7 @@ function setupTest(seeds: V1RuleSeeds, stoppedAtMs: number) {
       throw new Error('the rules importer named an imported event');
     },
     fingerprint: () => '',
+    files: createNoFiles(),
     actors: { ownerID: 'owner-1', assistantID: 'assistant-1', systemID: 'system-1' },
   };
 

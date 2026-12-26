@@ -27,6 +27,10 @@ test.each([
   ['target-in-source', { targetParentRealPath: '/data/v1' }],
   ['target-in-source', { targetParentRealPath: '/data/v1/sub' }],
   ['target-in-source', { targetParentRealPath: '/data/v1/..archive' }],
+  ['target-in-source', { filesDir: '/data/v1/files' }],
+  ['files-folder', { filesDirState: 'holds-files' }],
+  ['files-folder', { filesDirState: 'no-folder' }],
+  ['files-folder', { filesDirState: 'no-parent' }],
 ] satisfies [string, Partial<PreflightFacts>][])('it refuses %s', (code, overrides) => {
   expect(pickPreflightRefusal(buildPreflightFacts(overrides))).toMatchObject({ code });
 });

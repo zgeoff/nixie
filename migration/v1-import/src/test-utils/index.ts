@@ -6,6 +6,7 @@ export {
   type KernelTestTargetOptions,
 } from './create-kernel-test-target.ts';
 
+export { createNoFiles } from './create-no-files.ts';
 export { createV1Kept, type V1KeptOptions } from './create-v1-kept.ts';
 export { createV1Key, type V1Key } from './create-v1-key.ts';
 export { createTestOpener } from './create-test-opener.ts';
@@ -20,6 +21,7 @@ export {
 } from './create-v1-source.ts';
 
 export { openTargetStore } from './open-target-store.ts';
+export { seedNewestV1Schema } from './seed-newest-v1-schema.ts';
 
 export {
   createV1TestSource,

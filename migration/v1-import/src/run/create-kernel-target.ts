@@ -1,4 +1,4 @@
-import type { KeyRing } from '@heynixie/events';
+import type { FileStorage } from '@heynixie/files';
 import { createInstallation } from '@heynixie/kernel';
 import type { Actor, Clock, Feature, HostPlan, IDSource } from '@heynixie/kernel';
 import type { ImportInto } from '@heynixie/kernel/import';
@@ -20,8 +20,13 @@ export interface KernelTargetParts<Role extends string> {
   // Each role the distribution acts as, with its label. They include the owner and the assistant.
   readonly roles: Readonly<Record<Role | ImportedActor['role'], string>>;
 
-  // The distribution's plan for the installation's actors.
-  readonly build: (actors: Readonly<Record<Role, Actor>>) => HostPlan<readonly Feature[]>;
+  readonly openFiles: ImportTarget['openFiles'];
+
+  // The distribution's plan for the installation's actors, over the storage of its files.
+  readonly build: (
+    actors: Readonly<Record<Role, Actor>>,
+    files: FileStorage,
+  ) => HostPlan<readonly Feature[]>;
   readonly close: ImportTarget['close'];
 }
 
@@ -33,30 +38,34 @@ export function createKernelTarget<const Role extends string>(
   return {
     openKeyRing: parts.openKeyRing,
     openStore: parts.openStore,
+    openFiles: parts.openFiles,
     close: parts.close,
-    create: async (store, keyRing: KeyRing, actors, run) => {
-      const imported = new Set<string>(actors.map((actor) => actor.role));
+    create: async (creation) => {
+      const imported = new Set<string>(creation.actors.map((actor) => actor.role));
 
       const held: { summary: ImportSummary | null } = { summary: null };
 
       const makeImport =
         (generated: readonly GeneratedActor[]) =>
         async (into: ImportInto<ImportedActor['role']>) => {
-          held.summary = await run(toStagedTarget(into, generated));
+          held.summary = await creation.run(toStagedTarget(into, generated));
         };
 
-      const created = await createInstallation(store, {
-        keyRing,
+      const created = await createInstallation(creation.store, {
+        keyRing: creation.keyRing,
         clock: parts.clock,
         ids: parts.ids,
         roles: parts.roles,
-        importedActors: actors,
+        importedActors: creation.actors,
         build: (all) => {
           const generated = Object.entries(all)
             .filter(([role]) => !imported.has(role))
             .map(([role, actor]) => ({ role, id: actor.id, label: actor.label }));
 
-          return { plan: parts.build(all), imports: [makeImport(generated)] };
+          return {
+            plan: parts.build(all, creation.files),
+            imports: [makeImport(generated)],
+          };
         },
         summary: () => held.summary,
       });

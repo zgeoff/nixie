@@ -14,6 +14,7 @@ import type {
   ConversionSession,
   StagedStore,
 } from '@heynixie/v1-import/extension';
+import { createNoFiles } from '@heynixie/v1-import/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildMockV1TaskRow } from './test-utils/build-mock-v1-task-row';
@@ -182,6 +183,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     read: () => Promise.reject(new Error('the tasks run read the staged store')),
     eventIDOf: () => '',
     fingerprint: () => '',
+    files: createNoFiles(),
     actors: { ownerID: 'owner', assistantID: 'assistant', systemID: 'system' },
   };
 

@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
@@ -102,6 +110,9 @@ export interface CombinedImportCopy {
   // the test's own copy of the imported store and its root key
   readonly dataPath: string;
   readonly rootKeyPath: string;
+
+  // the test's own copy of the folder that the import wrote the files' bytes in
+  readonly filesDir: string;
 }
 
 // Copies the combined v1 import, which runs once per test process, since it takes most of a test's
@@ -115,10 +126,16 @@ export async function copyCombinedV1Import(
 
   const rootKeyPath = join(folder, 'root.key');
   const dataPath = join(folder, 'v2', 'nixie.db');
+  const filesDir = join(folder, 'v2-files');
 
   mkdirSync(join(folder, 'v2'));
+  mkdirSync(filesDir);
   writeFileSync(dataPath, combined.data, { mode: 0o600 });
   writeFileSync(rootKeyPath, combined.rootKey, { mode: 0o600 });
+
+  for (const [name, sealed] of combined.files) {
+    writeFileSync(join(filesDir, name), sealed);
+  }
 
   return {
     fixture: structuredClone(combined.fixture),
@@ -126,6 +143,7 @@ export async function copyCombinedV1Import(
     authenticator: combined.authenticator,
     dataPath,
     rootKeyPath,
+    filesDir,
   };
 }
 
@@ -135,6 +153,9 @@ interface CombinedImport {
   readonly authenticator: TestAuthenticator;
   readonly data: Uint8Array;
   readonly rootKey: Uint8Array;
+
+  // the sealed bytes of each file, by its name in the files folder
+  readonly files: ReadonlyMap<string, Uint8Array>;
 }
 
 let imported: Promise<CombinedImport> | null = null;
@@ -352,12 +373,15 @@ async function writeCombinedImport(folder: string, own: OwnV1Contents): Promise<
   // A write-ahead log left beside the data file holds commits the copied file would miss.
   invariant(!existsSync(`${dataPath}-wal`), 'the import left a write-ahead log');
 
+  const written = outcome.kind === 'imported' ? readdirSync(files.filesDir) : [];
+
   return {
     fixture: freezeDeep(fixture),
     outcome: freezeDeep(outcome),
     authenticator,
     data: readFileSync(dataPath),
     rootKey: readFileSync(rootKeyPath),
+    files: new Map(written.map((name) => [name, readFileSync(join(files.filesDir, name))])),
   };
 }
 

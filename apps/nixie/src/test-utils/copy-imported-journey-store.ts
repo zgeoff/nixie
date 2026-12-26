@@ -59,6 +59,9 @@ async function createImport(variant: V1JourneyVariant): Promise<ImportedJourney>
     // A write-ahead log left beside the data file holds commits the copied file would miss.
     invariant(!existsSync(`${imported.store.dataPath}-wal`), 'the import left a write-ahead log');
 
+    // The copy holds the store alone.
+    invariant(!existsSync(join(folder, 'files')), 'neither v1 source holds a file');
+
     return {
       data: await readFile(imported.store.dataPath),
       rootKey: await readFile(imported.store.rootKeyPath),

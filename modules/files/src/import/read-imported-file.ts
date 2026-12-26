@@ -1,20 +1,19 @@
 import { unsealBytes } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
-import { buildOwner } from '@heynixie/storage';
 import type { ReadTransaction } from '@heynixie/storage';
-import { BYTES_SUBJECT_TYPE, FILES_SERVICE, FILE_KINDS, FILE_SUBJECT_TYPE } from '../constants.ts';
-import { FILES_MIGRATIONS } from '../schema/files-migrations.ts';
+import { BYTES_SUBJECT_TYPE, FILE_KINDS, FILE_SUBJECT_TYPE } from '../constants.ts';
 import { parseOpenedClear } from '../state/parse-opened-clear.ts';
 import { parseSavedClear } from '../state/parse-saved-clear.ts';
 import { parseSavedPayload } from '../state/parse-saved-payload.ts';
-import type { FileContentsTables } from '../types.ts';
+import type { FileStorage } from '../types.ts';
 
-const owner = buildOwner<FileContentsTables>(FILES_SERVICE, FILES_MIGRATIONS);
+// The store that an import writes, and the storage of its files.
+export interface ImportedFiles {
+  readonly read: <T>(work: (tx: ReadTransaction, log: EventLog) => Promise<T>) => Promise<T>;
+  readonly files: Pick<FileStorage, 'read'>;
+}
 
-// An imported file has one event per thread that showed it, far below this.
-const EVENTS_PER_FILE = 1000;
-
-// An imported file as the store holds it, for an import to check against its source.
+// An imported file as nixie holds it, for an import to check against its source.
 export interface ImportedFileRead {
   readonly name: string;
   readonly mediaType: string;
@@ -22,17 +21,36 @@ export interface ImportedFileRead {
   // every thread that opens the file, each once, sorted
   readonly threadIDs: readonly string[];
 
-  // null when the store holds no bytes for the file, or they don't open
+  // null when the storage holds no bytes for the file, or they don't open
   readonly bytes: Uint8Array | null;
 }
 
-// Reads an imported file from its events and the bytes kept in nixie's own store, or null when no
-// event saved it.
+// Reads an imported file from its events and then its bytes, or null when no event saved it. Call it
+// outside a transaction, because a transaction can't wait for the storage.
 export async function readImportedFile(
-  tx: ReadTransaction,
-  log: EventLog,
+  store: ImportedFiles,
   fileID: string,
 ): Promise<ImportedFileRead | null> {
+  const saved = await store.read((tx, log) => readSavedFile(tx, log, fileID));
+
+  if (saved === null) {
+    return null;
+  }
+
+  const sealed = await store.files.read(fileID);
+
+  return {
+    name: saved.name,
+    mediaType: saved.mediaType,
+    threadIDs: saved.threadIDs,
+    bytes: sealed === null ? null : openSealed(saved.key, sealed, fileID),
+  };
+}
+
+// An imported file has one event per thread that showed it, far below this.
+const EVENTS_PER_FILE = 1000;
+
+async function readSavedFile(tx: ReadTransaction, log: EventLog, fileID: string) {
   const fileEvents = await log.read(tx, {
     subject: { type: FILE_SUBJECT_TYPE, id: fileID },
     limit: EVENTS_PER_FILE,
@@ -62,18 +80,11 @@ export async function readImportedFile(
     .filter((event) => event.kind === FILE_KINDS.opened)
     .map((event) => parseOpenedClear(event.clear).threadID);
 
-  const row = await owner
-    .toTables(tx)
-    .selectFrom('files_contents')
-    .select('sealed')
-    .where('file_id', '=', fileID)
-    .executeTakeFirst();
-
   return {
     name: payload.name,
     mediaType: clear.mediaType,
     threadIDs: [...new Set([...clear.threadIDs, ...opens])].toSorted(),
-    bytes: row === undefined ? null : openSealed(payload.key, row.sealed, fileID),
+    key: payload.key,
   };
 }
 

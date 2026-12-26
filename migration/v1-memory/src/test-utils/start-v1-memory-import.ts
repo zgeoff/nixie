@@ -21,7 +21,7 @@ import { openKeywordIndex } from '@heynixie/store-sqlite';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import type { Mismatch, Refusal, StagedStore } from '@heynixie/v1-import/extension';
 import type { buildV1Record } from '@heynixie/v1-import/test-utils';
-import { createV1TestSource } from '@heynixie/v1-import/test-utils';
+import { createNoFiles, createV1TestSource } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
 import { v1Memory } from '../v1-memory.ts';
 import { buildV1MemorySQL } from './build-v1-memory-sql.ts';
@@ -155,6 +155,7 @@ export async function startV1MemoryImport() {
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
     fingerprint: () => '',
+    files: createNoFiles(),
     actors: { ownerID: OWNER.id, assistantID: ASSISTANT.id, systemID: SYSTEM_ID },
   };
 

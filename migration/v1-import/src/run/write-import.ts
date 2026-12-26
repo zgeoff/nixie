@@ -34,6 +34,7 @@ export interface Written {
 
 interface StagedParts {
   readonly actors: readonly ImportedActor[];
+  readonly files: StagedStore['files'];
   readonly fingerprint: StagedStore['fingerprint'];
 }
 
@@ -109,6 +110,7 @@ export async function writeImport(
       return eventID;
     },
     actors: { ...roles, systemID: historySystemActorID },
+    files: parts.files,
     fingerprint: parts.fingerprint,
   };
 

@@ -3,14 +3,13 @@ import { readImportedFile } from '@heynixie/files/import';
 import { IMAGE_KINDS, IMAGE_SUBJECT_TYPE, parseImagesClear } from '@heynixie/images/import';
 import type { ImageImport } from '@heynixie/images/import';
 import type { ReadTransaction } from '@heynixie/storage';
-import type { Mismatch } from '@heynixie/v1-import/extension';
+import type { Mismatch, StagedStore } from '@heynixie/v1-import/extension';
 import type { ImagesPlan, V1Image } from './types.ts';
 
 // Holds the store to what the import plans for each v1 image. An image left out is absent, and a copy
 // has the bytes, prompt, name, pin and photo mark of its v1 image.
 export async function readImageMismatches(
-  tx: ReadTransaction,
-  log: EventLog,
+  target: StagedStore,
   plan: ImagesPlan,
   images: readonly V1Image[],
 ): Promise<readonly Mismatch[]> {
@@ -21,7 +20,7 @@ export async function readImageMismatches(
   for (const image of images) {
     const picture = planned.get(image.imageID);
 
-    const subject = await log.resolveShortID(tx, image.imageID);
+    const subject = await target.read((tx, log) => log.resolveShortID(tx, image.imageID));
 
     const isThere = subject?.type === IMAGE_SUBJECT_TYPE;
     const what = `image ${image.imageID}`;
@@ -34,7 +33,7 @@ export async function readImageMismatches(
       continue;
     }
 
-    const details = isThere ? await readDifferences(tx, log, picture) : ['it was not imported'];
+    const details = isThere ? await readDifferences(target, picture) : ['it was not imported'];
 
     mismatches.push(...details.map((detail) => ({ what, detail })));
   }
@@ -43,10 +42,38 @@ export async function readImageMismatches(
 }
 
 async function readDifferences(
+  target: StagedStore,
+  picture: ImageImport,
+): Promise<readonly string[]> {
+  const staged = await target.read((tx, log) => readStagedPicture(tx, log, picture));
+
+  if (staged === null) {
+    return ['no event says how it was made'];
+  }
+
+  const copy = await readImportedFile(target, staged.fileID);
+
+  const bytes = copy?.bytes ?? null;
+  const isSame = bytes !== null && Buffer.from(bytes).equals(picture.content);
+
+  return [
+    ...(isSame ? [] : ["its copy differs from the history's picture"]),
+    ...staged.differences,
+  ];
+}
+
+interface StagedPicture {
+  readonly fileID: string;
+
+  // what the events of the picture say other than v1 did
+  readonly differences: readonly string[];
+}
+
+async function readStagedPicture(
   tx: ReadTransaction,
   log: EventLog,
   picture: ImageImport,
-): Promise<readonly string[]> {
+): Promise<StagedPicture | null> {
   const events = await log.read(tx, {
     subject: { type: IMAGE_SUBJECT_TYPE, id: picture.imageID },
   });
@@ -56,29 +83,25 @@ async function readDifferences(
   );
 
   if (made === undefined) {
-    return ['no event says how it was made'];
+    return null;
   }
 
   const clear = parseImagesClear(made.kind, made.clear);
 
   if (clear.kind !== IMAGE_KINDS.drawn && clear.kind !== IMAGE_KINDS.imported) {
-    return ['no event says how it was made'];
+    return null;
   }
 
-  const copy = await readImportedFile(tx, log, clear.clear.file);
   const prompt = await readText(tx, log, made, 'prompt');
 
   const named = events.findLast((event) => event.kind === IMAGE_KINDS.named);
 
   const name = await readText(tx, log, named, 'name');
 
-  const bytes = copy?.bytes ?? null;
-  const isSame = bytes !== null && Buffer.from(bytes).equals(picture.content);
   const wantPrompt = picture.origin.kind === 'drawn' ? picture.origin.prompt : null;
   const isPinned = events.some((event) => event.kind === IMAGE_KINDS.pinned);
 
-  return [
-    ...(isSame ? [] : ["its copy differs from the history's picture"]),
+  const differences = [
     ...(prompt === wantPrompt ? [] : ['its prompt differs']),
     ...(name === (picture.name?.text ?? null) ? [] : ['its name differs']),
     ...(isPinned === (picture.pinnedAtMs !== null) ? [] : ['its pin differs']),
@@ -87,6 +110,8 @@ async function readDifferences(
     ...(made.atMs === picture.atMs ? [] : ['its time differs']),
     ...(isSameOrigin(clear, picture.origin) ? [] : ['what it was made from differs']),
   ];
+
+  return { fileID: clear.clear.file, differences };
 }
 
 async function readText(

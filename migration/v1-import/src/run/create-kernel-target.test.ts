@@ -41,6 +41,7 @@ async function setupTest() {
     fingerprintFile: files.fingerprintFile,
     targetPath: join(targetDir, 'nixie.db'),
     targetKeyFile,
+    filesDir: files.filesDir,
   };
 
   const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));

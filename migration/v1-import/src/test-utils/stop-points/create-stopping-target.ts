@@ -1,4 +1,4 @@
-import type { ImportTarget } from '../../run/types.ts';
+import type { Creation, ImportTarget } from '../../run/types.ts';
 import { stopAt } from './stop-at.ts';
 
 // Wraps a target with the stop points the interruption checks kill at: after the target file is
@@ -12,11 +12,11 @@ export function createStoppingTarget(target: ImportTarget): ImportTarget {
 
       return target.openStore(path);
     },
-    create: async (store, keyRing, actors, run) => {
-      const created = await target.create(store, keyRing, actors, async (staged) => {
+    create: async (creation) => {
+      const runToStop: Creation['run'] = async (staged) => {
         let writes = 0;
 
-        const summary = await run({
+        const summary = await creation.run({
           ...staged,
           write: async (work) => {
             const result = await staged.write(work);
@@ -40,7 +40,9 @@ export function createStoppingTarget(target: ImportTarget): ImportTarget {
         stopAt('staged');
 
         return summary;
-      });
+      };
+
+      const created = await target.create({ ...creation, run: runToStop });
 
       stopAt('activated');
 

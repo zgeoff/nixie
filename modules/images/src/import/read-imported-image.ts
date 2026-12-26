@@ -4,8 +4,6 @@ import type { SubjectRef } from '@heynixie/kernel';
 import { IMAGE_KINDS, IMAGE_SUBJECT_TYPE } from '../constants.ts';
 import { parseImagesClear } from '../state/parse-images-clear.ts';
 
-type LogRead = Parameters<EventLog['read']>[0];
-
 export interface ImportedImage {
   // the picture, and what it was imported from, whose forget takes each copy of it too
   readonly lineage: readonly SubjectRef[];
@@ -17,12 +15,30 @@ export interface ImportedImage {
 }
 
 // A picture that an import brought, by the ID that the model knows it by, for another import that
-// copies it. Null when none came in under that ID.
+// copies it. Null when none came in under that ID. Call it outside a transaction, because a
+// transaction can't wait for the storage.
 export async function readImportedImage(
-  tx: LogRead,
-  log: EventLog,
+  store: Parameters<typeof readImportedFile>[0],
   shortID: string,
 ): Promise<ImportedImage | null> {
+  const made = await store.read((tx, log) => readMadeImage(tx, log, shortID));
+
+  if (made === null) {
+    return null;
+  }
+
+  const file = await readImportedFile(store, made.fileID);
+
+  const bytes = file?.bytes ?? null;
+
+  return bytes === null ? null : { ...made, bytes };
+}
+
+async function readMadeImage(
+  tx: Parameters<EventLog['read']>[0],
+  log: EventLog,
+  shortID: string,
+): Promise<Omit<ImportedImage, 'bytes'> | null> {
   const subject = await log.resolveShortID(tx, shortID);
 
   if (subject?.type !== IMAGE_SUBJECT_TYPE) {
@@ -35,19 +51,13 @@ export async function readImportedImage(
     const made = parseImagesClear(event.kind, event.clear);
 
     if (made.kind === IMAGE_KINDS.drawn || made.kind === IMAGE_KINDS.imported) {
-      const file = await readImportedFile(tx, log, made.clear.file);
-
-      const bytes = file?.bytes ?? null;
       const sources = made.kind === IMAGE_KINDS.imported ? made.clear.sources : [];
 
-      return bytes === null
-        ? null
-        : {
-            lineage: [subject, ...sources],
-            fileID: made.clear.file,
-            bytes,
-            hasPhoto: made.kind === IMAGE_KINDS.imported && made.clear.hasPhoto,
-          };
+      return {
+        lineage: [subject, ...sources],
+        fileID: made.clear.file,
+        hasPhoto: made.kind === IMAGE_KINDS.imported && made.clear.hasPhoto,
+      };
     }
   }
 

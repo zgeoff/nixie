@@ -1,6 +1,6 @@
 import type { Reference } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
-import { buildFileImport, writeImportedBytes } from '@heynixie/files/import';
+import { buildFileImport } from '@heynixie/files/import';
 import type { ImportedFile } from '@heynixie/files/import';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
 import { MAIL_SUBJECT_TYPE } from '@heynixie/mail';
@@ -167,40 +167,35 @@ async function writeMail(target: StagedStore, write: MailWrite): Promise<void> {
     target,
   );
 
-  const result = await target.write(async (tx, log) => {
-    const newShortID = await mintImportShortIDs(tx, log, {
+  const newShortID = await target.read((tx, log) =>
+    mintImportShortIDs(tx, log, {
       prefix: FILE_PREFIX,
       count: write.files.filter((file) => file !== null).length,
       ids: { bytes: (count) => crypto.getRandomValues(new Uint8Array(count)) },
-    });
+    }),
+  );
 
-    const files = write.files.flatMap((file, position) =>
-      file === null
-        ? []
-        : [
-            {
-              fileID: file.fileID,
-              imported: buildAttachmentFile(
-                { mail: write.mail, file, position, shortID: newShortID() },
-                target,
-              ),
-            },
-          ],
-    );
+  const files = write.files.flatMap((file, position) =>
+    file === null
+      ? []
+      : [
+          {
+            fileID: file.fileID,
+            imported: buildAttachmentFile(
+              { mail: write.mail, file, position, shortID: newShortID() },
+              target,
+            ),
+          },
+        ],
+  );
 
-    const imported = await importEvents(tx, log, [
-      ...files.flatMap((file) => file.imported.records),
-      ...records,
-    ]);
+  for (const file of files) {
+    await target.files.write(file.fileID, file.imported.sealed);
+  }
 
-    if (imported.kind === 'imported') {
-      for (const file of files) {
-        await writeImportedBytes(tx, file.fileID, file.imported.sealed);
-      }
-    }
-
-    return imported;
-  });
+  const result = await target.write((tx, log) =>
+    importEvents(tx, log, [...files.flatMap((file) => file.imported.records), ...records]),
+  );
 
   if (result.kind === 'refused') {
     throw new Error(`the event log refused an imported mail (${result.reason}): ${result.detail}`);
@@ -260,7 +255,7 @@ async function readMismatches(source: V1Source, target: StagedStore): Promise<re
 
   for (const mail of read.mails) {
     const contents = await readAttachmentBytes(source, mail);
-    const staged = await target.read((tx, log) => readStagedMail(tx, log, mail));
+    const staged = await readStagedMail(target, mail);
 
     const wanted = buildMailRecords(
       mail,

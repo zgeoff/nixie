@@ -17,6 +17,8 @@ export function buildPreflightFacts(overrides: Partial<PreflightFacts> = {}): Pr
     targetParentIsDirectory: true,
     targetParentRealPath: '/data/v2',
     targetKeyFileIsFile: true,
+    filesDir: '/data/files',
+    filesDirState: 'usable',
     ...overrides,
   };
 }

@@ -3,11 +3,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { createFolderStorage } from '@heynixie/files';
 import { field } from '@heynixie/kernel';
 import type { Presence } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { buildListedNixie, systemIDs } from '@heynixie/nixie';
 import { buildScriptedModels, startInlineNixie } from '@heynixie/nixie/test-utils';
+import { openNodeFolder } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { V1_GOOGLE_TOOL_NAMES } from '@heynixie/v1-google';
 import { V1_TOOL_NAMES } from '@heynixie/v1-tasks';
@@ -49,6 +51,7 @@ async function setupTest(own: OwnV1Contents | null = null) {
       { dataPath, rootKeyPath, homeZone: copy.fixture.ownerZone },
       {
         ...parts,
+        fileStorage: createFolderStorage(openNodeFolder(copy.filesDir)),
         clock,
         ids: systemIDs,
         model,
@@ -72,6 +75,10 @@ async function setupTest(own: OwnV1Contents | null = null) {
     outcome,
     clock,
     scripted,
+
+    removeFilesFolder: () => {
+      rmSync(copy.filesDir, { recursive: true });
+    },
 
     // Stops nixie and starts the same store again.
     restart: async () => {
@@ -540,6 +547,29 @@ test("it keeps a v1 task's file with its converted task, and out of the conversa
     inTask: { kind: 'done', value: { name: 'raw.csv', bytes: 7 } },
     inConversation: { kind: 'refused', refusal: { kind: 'no-file' } },
     text: '412,413',
+  });
+});
+
+test('it reads an imported file from the files folder after a start', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.files).toContainEqual({
+    fileID: 'meterlog01',
+    taskID: 'meterrun01',
+    path: 'out/log.txt',
+    text: 'reading 412',
+    sentTo: 'conversation',
+  });
+
+  const inFolder = await ctx.readFileText('meterlog01');
+
+  ctx.removeFilesFolder();
+
+  const withoutFolder = await ctx.readFileText('meterlog01');
+
+  expect({ inFolder, withoutFolder }).toStrictEqual({
+    inFolder: 'reading 412',
+    withoutFolder: 'missing',
   });
 });
 

@@ -1,9 +1,13 @@
-import { createStoreStorage } from '@heynixie/files';
+import { createFolderStorage } from '@heynixie/files';
 import { RESERVED_NAMES, listOperations } from '@heynixie/kernel';
 import { NIXIE_ROLES, buildListedNixie, buildNixie } from '@heynixie/nixie';
 import type { Actors, Nixie, NixieHostDeps } from '@heynixie/nixie';
-import type { Store } from '@heynixie/storage';
-import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
+import {
+  openNodeFolder,
+  openRootKeyRing,
+  openSqliteStore,
+  readFoldersIssue,
+} from '@heynixie/store-sqlite';
 import { v1Calls } from '@heynixie/v1-calls';
 import { v1Code } from '@heynixie/v1-code';
 import { v1Coding } from '@heynixie/v1-coding';
@@ -13,7 +17,7 @@ import { v1Devices } from '@heynixie/v1-devices';
 import { V1_GOOGLE_TOOL_NAMES, v1Google } from '@heynixie/v1-google';
 import { v1Images } from '@heynixie/v1-images';
 import { createKernelTarget } from '@heynixie/v1-import';
-import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
+import type { ImportOptions, ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
 import { v1Mail } from '@heynixie/v1-mail';
 import { v1MCP } from '@heynixie/v1-mcp';
@@ -37,9 +41,6 @@ type CarriedTask = Parameters<V1TasksOptions['carryTask']>[0];
 
 interface PlanState {
   homeZone: string;
-
-  // the new store, which holds the imported files too
-  store: Store | null;
   built: { readonly actors: Actors; readonly nixie: Nixie } | null;
 
   // What the task or the repeating reminder that the conversion sets next carries over, which the
@@ -52,7 +53,7 @@ interface PlanState {
 export type ImportPlanDeps = Pick<NixieHostDeps, 'clock' | 'ids'>;
 
 export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
-  const state: PlanState = { homeZone: 'UTC', store: null, built: null, carriedTask: null };
+  const state: PlanState = { homeZone: 'UTC', built: null, carriedTask: null };
   const readActors = () => state.built?.actors ?? null;
 
   const target = createKernelTarget({
@@ -61,13 +62,8 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
 
       return opened.kind === 'opened' ? opened : { kind: 'refused', detail: opened.detail };
     },
-    openStore: async (path) => {
-      const opened = await openTargetStore(path);
-
-      state.store = opened.kind === 'opened' ? opened.store : null;
-
-      return opened;
-    },
+    openStore: openTargetStore,
+    openFiles: openTargetFiles,
     clock: deps.clock,
     ids: deps.ids,
     roles: NIXIE_ROLES,
@@ -76,10 +72,10 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
 
       return [];
     },
-    build: (actors) => {
+    build: (actors, files) => {
       const nixie = buildNixie(actors, {
         homeZone: state.homeZone,
-        ...(state.store === null ? {} : { fileStorage: createStoreStorage(state.store) }),
+        fileStorage: files,
         clock: deps.clock,
         ids: deps.ids,
 
@@ -173,4 +169,22 @@ async function openTargetStore(path: string): Promise<OpenedTargetStore> {
   });
 
   return opened.kind === 'opened' ? opened : { kind: 'refused', detail: opened.kind };
+}
+
+type OpenedFiles = ReturnType<ImportTarget['openFiles']>;
+
+// Opens the files folder as nixie start opens it, and refuses one that nixie start would refuse.
+function openTargetFiles(options: ImportOptions): OpenedFiles {
+  const issue = readFoldersIssue({
+    filesDir: options.filesDir,
+    backupDir: null,
+    dataPath: options.targetPath,
+    rootKeyPath: options.targetKeyFile,
+    requestCopiesDir: null,
+    sources: [],
+  });
+
+  return issue === null
+    ? { kind: 'opened', storage: createFolderStorage(openNodeFolder(options.filesDir)) }
+    : { kind: 'refused', detail: issue.detail };
 }

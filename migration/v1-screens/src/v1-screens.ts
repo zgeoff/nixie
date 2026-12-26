@@ -1,7 +1,7 @@
 import type { EventLog } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import type { ImportRecord } from '@heynixie/events/import';
-import { readImportedFile, writeImportedBytes } from '@heynixie/files/import';
+import { readImportedFile } from '@heynixie/files/import';
 import { readImportedImage } from '@heynixie/images/import';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
 import { WIDGET_TYPE, buildScreensImport } from '@heynixie/screens/import';
@@ -176,9 +176,7 @@ async function readPlan(
   const packages = await readV1Packages(importer.sourceDir, data.packages);
 
   const pictures =
-    target === null
-      ? new Map<string, HeldPicture>()
-      : await target.read((tx, log) => readHeldPictures(tx, log, widgets));
+    target === null ? new Map<string, HeldPicture>() : await readHeldPictures(target, widgets);
 
   const plan = collectScreensPlan({
     source: data,
@@ -196,8 +194,7 @@ async function readPlan(
 
 // Each picture that a widget draws, as the import of images brought it.
 async function readHeldPictures(
-  tx: ReadTransaction,
-  log: EventLog,
+  target: StagedStore,
   widgets: readonly OpenedWidget[],
 ): Promise<ReadonlyMap<string, HeldPicture>> {
   const pictureIDs = new Set(
@@ -209,7 +206,7 @@ async function readHeldPictures(
   const pictures = new Map<string, HeldPicture>();
 
   for (const pictureID of pictureIDs) {
-    const held = await readImportedImage(tx, log, pictureID);
+    const held = await readImportedImage(target, pictureID);
 
     if (held !== null) {
       pictures.set(pictureID, held);
@@ -227,29 +224,26 @@ async function runScreensImport(
   const read = await readPlan(importer, source, target);
 
   const plan = read.plan;
+  const drafted = buildScreensImport(plan.data, { newID: () => '', newShortID: (kind) => kind });
 
-  await target.write(async (tx, log) => {
-    const drafted = buildScreensImport(plan.data, { newID: () => '', newShortID: (kind) => kind });
+  const shortIDs = await target.read((tx, log) => readShortIDs(tx, log, drafted.records));
 
-    const shortIDs = await readShortIDs(tx, log, drafted.records);
-
-    const built = buildScreensImport(plan.data, {
-      newID: () => crypto.randomUUID(),
-      newShortID: (kind) => shortIDs[kind](),
-    });
-
-    const result = await importEvents(tx, log, built.records);
-
-    if (result.kind !== 'imported') {
-      throw new Error(
-        `the event log refused an imported screens event (${result.reason}): ${result.detail}`,
-      );
-    }
-
-    for (const content of built.contents) {
-      await writeImportedBytes(tx, content.fileID, content.sealed);
-    }
+  const built = buildScreensImport(plan.data, {
+    newID: () => crypto.randomUUID(),
+    newShortID: (kind) => shortIDs[kind](),
   });
+
+  for (const content of built.contents) {
+    await target.files.write(content.fileID, content.sealed);
+  }
+
+  const result = await target.write((tx, log) => importEvents(tx, log, built.records));
+
+  if (result.kind !== 'imported') {
+    throw new Error(
+      `the event log refused an imported screens event (${result.reason}): ${result.detail}`,
+    );
+  }
 
   return {
     counts: {
@@ -362,31 +356,28 @@ async function readMismatches(
 
   // The bytes and the key of a file are checked together, below.
   const records = expected.records.filter((record) => record.kind.startsWith('screens.'));
+  const mismatches: Mismatch[] = [];
 
-  return target.read(async (tx, log) => {
-    const mismatches: Mismatch[] = [];
+  for (const [id, wanted] of Map.groupBy(records, (record) => record.subject.id)) {
+    for (const [type, sameType] of Map.groupBy(wanted, (record) => record.subject.type)) {
+      const staged = await target.read((tx, log) => readStaged(tx, log, { type, id }));
 
-    for (const [id, wanted] of Map.groupBy(records, (record) => record.subject.id)) {
-      for (const [type, sameType] of Map.groupBy(wanted, (record) => record.subject.type)) {
-        const staged = await readStaged(tx, log, { type, id });
-
-        mismatches.push(...collectRecordMismatches(`${type} ${id}`, sameType, staged));
-      }
+      mismatches.push(...collectRecordMismatches(`${type} ${id}`, sameType, staged));
     }
+  }
 
-    for (const file of expected.contents) {
-      const held = await readImportedFile(tx, log, file.fileID);
+  for (const file of expected.contents) {
+    const held = await readImportedFile(target, file.fileID);
 
-      if (!Bun.deepEquals(held?.bytes, file.bytes)) {
-        mismatches.push({
-          what: `the file ${file.fileID} of a widget or a package`,
-          detail: 'its copy differs from the bytes that v1 held',
-        });
-      }
+    if (!Bun.deepEquals(held?.bytes, file.bytes)) {
+      mismatches.push({
+        what: `the file ${file.fileID} of a widget or a package`,
+        detail: 'its copy differs from the bytes that v1 held',
+      });
     }
+  }
 
-    return mismatches;
-  });
+  return mismatches;
 }
 
 const EVENTS_PER_SUBJECT = 10_000;
