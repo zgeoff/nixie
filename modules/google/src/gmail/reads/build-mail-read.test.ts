@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { MailSeed } from '../../test-utils/gmail/build-seeded-raw.ts';
 import { startGoogleHost } from '../../test-utils/start-google-host.ts';
 import type { GoogleOptions } from '../../types.ts';
 
@@ -22,7 +21,7 @@ async function setupTest(changed: Partial<GoogleOptions> = {}) {
     mailbox,
 
     // Delivers a mail, finds it, and gives nixie's ID of it.
-    takeIn: async (seed: MailSeed = {}) => {
+    takeIn: async (seed: Parameters<typeof mailbox.deliver>[0] = {}) => {
       mailbox.deliver(seed);
 
       const result = await host.act('google.mail-search', { query: 'ladder', limit: 1 });
@@ -70,6 +69,27 @@ test('it opens a mail with its people, its words and its attachments', async () 
   });
 });
 
+test('it shows where a mail asks for its answers, and its labels by name', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.labels.set('Garden [L1]', 'Label_7');
+
+  const messageID = await ctx.takeIn({
+    replyTo: 'The desk <desk@library.example>, shed@library.example',
+    labels: ['INBOX', 'Label_7', 'Label_9'],
+  });
+
+  const read = await ctx.act('google.mail-read', { messageID });
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      replyTo: ['desk@library.example', 'shed@library.example'],
+      labels: ['INBOX', 'Garden (L1]', 'Label_9'],
+    },
+  });
+});
+
 test('it reads the HTML of a mail with no plain text, with its links as link IDs', async () => {
   const ctx = await setupTest();
 
@@ -109,15 +129,31 @@ test('it opens a mail that has HTML alone without its text when nixie has nothin
   });
 });
 
-test('it says that it could not read a mail whose HTML nobody could read', async () => {
+test('it opens a mail that has HTML alone without its text when the reader fails', async () => {
   const ctx = await setupTest();
 
   ctx.gmail.readsHTML = false;
 
-  const messageID = await ctx.takeIn({ text: null, html: '<p>Hello</p>' });
+  const messageID = await ctx.takeIn({
+    from: 'Sam Plum <sam@example.org>',
+    subject: 'The ladder',
+    text: null,
+    html: '<p>Hello</p>',
+    files: [{ name: 'shed.pdf', type: 'application/pdf', bytes: new Uint8Array(3) }],
+  });
+
   const read = await ctx.act('google.mail-read', { messageID });
 
-  expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'unreadable' } });
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      from: 'Sam Plum <sam@example.org>',
+      subject: 'The ladder',
+      text: null,
+      unsupported: true,
+      attachments: [{ name: 'shed.pdf' }],
+    },
+  });
 });
 
 test('it reads a mail only in a conversation, whose links it can keep', async () => {
@@ -195,5 +231,22 @@ test('it marks every text of a stranger, whatever it copies', async () => {
   const operation = ctx.getFeature().feature.operations['google.mail-read'];
   const schema = JSON.stringify(z.toJSONSchema(operation.output));
 
-  expect(schema.match(/"field":"outside-text"/gu)).toHaveLength(8);
+  expect(schema.match(/"field":"outside-text"/gu)).toHaveLength(10);
+});
+
+test('it gives the words of a draft as the draft holds them, so they can be written back', async () => {
+  const ctx = await setupTest();
+
+  const text = 'See the [L1 cache](https://shed.example/l1).';
+  const mail = { to: ['sam@example.org'], subject: '[L1] ladder', text };
+
+  const written = await ctx.act('google.mail-draft', mail);
+
+  invariant(written.kind === 'done', `the draft ended ${written.kind}`);
+
+  const draft = z.object({ draftID: z.string() }).parse(written.value);
+
+  const read = await ctx.act('google.mail-read', { draftID: draft.draftID });
+
+  expect(read).toMatchObject({ kind: 'done', value: { subject: '[L1] ladder', text } });
 });

@@ -287,7 +287,8 @@ const mailSend = {
   drops the HTML, by `clears`. A stored draft can't be edited on its card.
 - **`mail-read` calls `tagLinks` in its `record`,** with the text and the link targets that the HTML
   reader returns, or with `links: []` for plain text. When it answers null, the transcript ended, so
-  the read fails and says so.
+  the read fails and says so. The plain text of a draft comes as the draft holds it, because the
+  assistant may write it into a new one.
 - **A draft that changed in Gmail** fails its attempt, because its digest differs from the saved
   one. The refusal says to read it again with `mail-read`, which saves its people, subject, words,
   files and digest for a new card.
@@ -383,7 +384,8 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 - Each write uses `retry: { kind: 'never' }` and a probe, which only reads. It answers `landed` when
   it finds the event of this action, its mark, the answer or the cancellation. When it finds none,
   it answers `missing` for a write that emails nobody, and nixie writes again. For one that emails
-  somebody it answers `unknown`, and nixie asks you, as in v1.
+  somebody, or when Google stays silent on that second write too, it answers `unknown`, and nixie
+  asks you.
 
 ### Drive
 
@@ -475,9 +477,10 @@ that is missing, it says why and which tools that holds back.
 
 The thread in `news` gets one message, with no wake, when an account breaks, once more after
 `google_break_notice` if it is still broken, when it works again, when a grant has 3 days left, and
-when you turn an account off or on. The first says why it broke, when it last worked, which tools
-stop and where to sign in again. When you forget one, the message says that a Google account was
-removed, and not which.
+when you turn an account off or on. The first says why it broke, when it last worked and where to
+sign in again. Only when the grant ended does it also name the tools that stop, because the tools of
+an account that fails in another way still work. When you forget one, the message says that a Google
+account was removed, and not which.
 
 - **When an account works again,** the message counts the calls that failed and the task runs that
   went without it. The `record` of a failed call appends `google.call-failed` while the account is

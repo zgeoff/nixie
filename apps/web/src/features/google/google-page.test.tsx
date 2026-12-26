@@ -74,6 +74,7 @@ test('it lists the steps in the console until a client is set, and connects no a
     steps: within(steps)
       .getAllByRole('listitem')
       .map((step) => step.getAttribute('aria-label')),
+    publishing: within(steps).getByRole('listitem', { name: 'Publish the app' }).textContent,
     warning: within(steps).getByText(/Google may first say that it hasn't verified the app/u),
     connect: within(steps).getByRole('button', { name: 'Connect a Google account' }),
     accounts: page.getByText('No account is connected yet.'),
@@ -86,6 +87,8 @@ test('it lists the steps in the console until a client is set, and connects no a
       'Create a web client',
       'Connect an account',
     ],
+    publishing:
+      "Publish the appChoose External, then publish the app with no test users. While it's in testing, Google ends each sign-in after 7 days. nixie asks for all of Drive, so connect Google again after you publish.Audience",
     warning: expect.anything(),
     connect: expect.toSatisfy((button: HTMLButtonElement) => button.disabled),
     accounts: expect.anything(),
@@ -403,6 +406,21 @@ test('it shows what each account may be used for, and which tools a missing perm
     "List of calendars: you left it out on Google's page. This holds back the list of calendars. Sign in again to grant it.",
     'Drive: its API is off in your Google project. This holds back every Drive tool. Turn the API on, then sign in again.',
   ]);
+});
+
+test('it shows the short ID of an account, which the health of nixie names it by', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('google.list-accounts', {
+    accounts: [buildMockGoogleAccount({ shortID: 'gac_8s1d' })],
+    forgotten: [],
+  });
+
+  const page = ctx.renderPage();
+
+  const row = await page.findByRole('listitem', { name: 'sam@garden.example' });
+
+  expect(within(row).getByText('gac_8s1d')).toBeInTheDocument();
 });
 
 test('it shows how an account stands, when it broke and when it last worked', async () => {

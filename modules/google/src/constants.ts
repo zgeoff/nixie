@@ -60,6 +60,9 @@ export const PERMISSION_SCOPES = {
   drive: 'https://www.googleapis.com/auth/drive',
 } as const;
 
+// Why an account fails. unauthorised: Google refuses a sign-in that renews. The rest say why it doesn't
+// renew.
+export const FAILING_REASONS = ['denied', 'refused', 'busy', 'no-answer', 'unauthorised'] as const;
 export const DAY_MS = 24 * 60 * 60_000;
 
 // How long nixie keeps the words of an item after it last showed the item.

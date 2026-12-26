@@ -26,6 +26,7 @@ test.each([
   ['a limit', { kind: 'rate-limited' as const, retryAfterMs: null }, null],
   ['an error of the server', { kind: 'server-error' as const, status: 500 }, null],
   ['a token that no longer counts', { kind: 'unauthorised' as const }, null],
+  ['a sign-in that ended', { kind: 'ended' as const }, null],
 ])('it reads %s', (_title, reply, expected) => {
   const state = classifyProbe(reply);
 
