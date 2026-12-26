@@ -1,9 +1,10 @@
 # Code layout
 
-nixie is one Bun workspace. Every package is private and takes the name `@heynixie/<folder>`. Every
-package is consumed as source through an `exports` map whose `.` points at `src/index.ts`. To change
-the package and edge tables below, edit a package's `package.json` or the edges in
-[`.oxlintrc.json`](../../.oxlintrc.json), then run `bun run package-map`, which writes the tables.
+nixie is one Bun workspace. Every package is private and takes the name `@heynixie/<folder>`, and a
+package under `testing/` takes `@heynixie/test-<folder>`. Every package is consumed as source
+through an `exports` map whose `.` points at `src/index.ts`. To change the package and edge tables
+below, edit a package's `package.json` or the edges in [`.oxlintrc.json`](../../.oxlintrc.json),
+then run `bun run package-map`, which writes the tables.
 
 ## Folders
 
@@ -14,6 +15,7 @@ the package and edge tables below, edit a package's `package.json` or the edges 
 | `adapters/`  | one outside system each, such as SQLite or a model API                                    |
 | `apps/`      | what a person runs: the standard distribution, a smaller one, and the web client          |
 | `guests/`    | what runs inside a sandbox, such as the image for the model's code, outside the workspace |
+| `testing/`   | private packages that only tests import                                                   |
 | `migration/` | the offline import from v1; removing it as the steps below say leaves a working build     |
 | `verify/`    | the verify CLI, which starts nixie and checks a change in it as the user would            |
 | `preview/`   | the throwaway test build of one pull request, outside the workspace                       |
@@ -140,6 +142,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `migration/v1-texts`         | migration    | the import extension for the texts that v1's phone number received                                                                                                     |                                                            |
 | `migration/v1-vault`         | migration    | the import extension for v1's passwords, cards and their locks                                                                                                         | `./test-utils`                                             |
 | `deploy/pulumi-k8s`          | deployment   | the Pulumi component that runs nixie on Kubernetes, with its backups                                                                                                   |                                                            |
+| `testing/distribution`       | testing      | starts features in a test beside every core service they can use, for real, with fakes for what is outside nixie                                                       |                                                            |
 | `verify`                     | verify       | the verify CLI, which drives a running nixie as its user would and records what it checked                                                                             |                                                            |
 
 <!-- end generated:packages -->
@@ -157,7 +160,8 @@ tests included.
 | `lib`           | `libs/`                                                                                  | lib                                           |
 | `client`        | `apps/web`                                                                               | lib                                           |
 | `backup-job`    | `apps/backup-job`                                                                        | lib                                           |
-| `module`        | `modules/`                                                                               | core, lib                                     |
+| `testing`       | `testing/*`                                                                              | core, lib                                     |
+| `module`        | `modules/`                                                                               | core, lib, testing                            |
 | `storage`       | `modules/storage`                                                                        | lib                                           |
 | `events`        | `modules/events`                                                                         | storage, lib                                  |
 | `kernel`        | `modules/kernel`                                                                         | events, storage, lib                          |
@@ -190,12 +194,13 @@ pages.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
 adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package, of
-a kind of its own. A package has another kind only when
-[`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts) names it: the kernel, the core
-tier and the agent layer are core, and web is a client. A new feature needs no change to the lint
-config. A new core package needs an entry in that file, and a place in the `core` zone and in one of
-the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a new client
-needs an entry in `reserved-kinds.ts` too.
+a kind of its own, and so is each package under `testing/`, of the kind testing. Such a package
+imports only core packages and libs, so that it names no feature, and only tests import it. A
+package has another kind only when [`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts)
+names it: the kernel, the core tier and the agent layer are core, and web is a client. A new feature
+needs no change to the lint config. A new core package needs an entry in that file, and a place in
+the `core` zone and in one of the tighter zones. A new app needs a place in the `distribution` or
+`client` zone, and a new client needs an entry in `reserved-kinds.ts` too.
 
 Only the `migration` edge allows `migration`, so the runtime never reaches the v1 import. A feature
 never depends on another feature or an adapter, so a distribution can leave any feature out: a
@@ -264,7 +269,8 @@ config for a whole file, or in a disable comment above a single line.
 
 `bun run check:name-leaks` refuses:
 
-- the folder name of a feature package in the `src/` of a core package;
+- the folder name of a feature package in the `src/` of a core package or a package under
+  `testing/`;
 - the key of a service, such as `timers` or `search`, in any core package other than the one that
   owns that service. [Record 0077](../decisions/0077-no-bridge-packages.md) says why a service is
   the kernel's one plug-in point.

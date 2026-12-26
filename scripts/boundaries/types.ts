@@ -6,6 +6,7 @@ export type WorkspaceGroup =
   | 'apps'
   | 'migration'
   | 'deploy'
+  | 'testing'
   | 'verify';
 
 // What a package is, which decides the names a core package may not hold and the package map's order
@@ -18,6 +19,7 @@ export type PackageKind =
   | 'distribution'
   | 'migration'
   | 'deployment'
+  | 'testing'
   | 'verify';
 
 export interface WorkspacePackage {

@@ -1843,7 +1843,6 @@
         "tiny-invariant": "catalog:",
       },
       "devDependencies": {
-        "@zgeoff/testing": "catalog:",
         "kysely": "catalog:",
         "zod": "catalog:",
       },

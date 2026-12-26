@@ -76,6 +76,35 @@ test('it checks the src folder of each core package for each feature name and se
   });
 });
 
+test('it checks a package for tests for each feature name, and lets it name the services', () => {
+  const config = pickNameLeaks([
+    {
+      folder: 'testing/distribution',
+      group: 'testing',
+      name: '@heynixie/test-distribution',
+      kind: 'testing',
+      description: 'a package for this test',
+      exportKeys: ['.'],
+    },
+  ]);
+
+  expect({
+    folders: config.folders,
+    excepted: config.exceptions?.map((exception) => ({
+      where: exception.where,
+      names: exception.names,
+    })),
+  }).toStrictEqual({
+    folders: ['testing/distribution/src'],
+    excepted: [
+      {
+        where: 'testing/distribution/src',
+        names: ['devices', 'timers', 'search', 'files', 'secrets', 'threads', 'agent', 'sandboxes'],
+      },
+    ],
+  });
+});
+
 test('it lets a core package that holds a service name that service', () => {
   expect(
     pickNameLeaks([

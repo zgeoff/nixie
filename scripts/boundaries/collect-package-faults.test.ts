@@ -19,6 +19,21 @@ test.each([
   ).toStrictEqual([row.fault]);
 });
 
+test('it names a package under testing/ for tests', () => {
+  expect(
+    collectPackageFaults([
+      {
+        folder: 'testing/alpha',
+        group: 'testing',
+        name: '@heynixie/alpha',
+        kind: 'testing',
+        description: 'a package for this test',
+        exportKeys: ['.'],
+      },
+    ]),
+  ).toStrictEqual(['testing/alpha is named @heynixie/alpha; name it @heynixie/test-alpha']);
+});
+
 test.each([
   {
     case: 'no exports map',

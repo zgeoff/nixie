@@ -24,9 +24,9 @@ const THREAD_ID = 'talk';
 const OWNER: Actor = { id: 'owner', label: 'Owner' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'the assistant' };
 
-// For a test of what a feature does in any distribution. It starts the features that build returns
-// beside every core service, with workers running on a manual clock. For what only the kernel or one
-// core service does, use startTestHost; for how the standard distribution is wired, startTestNixie.
+// Use it for what a feature does; for the kernel or one core service use startTestHost, and for the standard distribution's wiring startTestNixie.
+// It starts the features that build returns beside every core service, with workers running on a
+// manual clock.
 export async function startTestDistribution<const Features extends readonly Feature[]>(
   build: BuildFeatures<Features>,
   options: TestDistributionOptions = {},

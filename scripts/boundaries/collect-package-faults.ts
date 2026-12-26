@@ -12,9 +12,12 @@ export function collectPackageFaults(packages: readonly WorkspacePackage[]): str
 
 const scope = '@heynixie/';
 
+// What a name says beside its folder, so that a package for tests reads as one where it is imported.
+const namePrefixes: Partial<Record<WorkspacePackage['group'], string>> = { testing: 'test-' };
+
 function collectNameFault(workspacePackage: WorkspacePackage): string[] {
   const folderName = workspacePackage.folder.split('/').at(-1) ?? '';
-  const expected = `${scope}${folderName}`;
+  const expected = `${scope}${namePrefixes[workspacePackage.group] ?? ''}${folderName}`;
 
   return workspacePackage.name === expected
     ? []

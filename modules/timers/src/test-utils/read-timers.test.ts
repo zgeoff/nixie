@@ -4,12 +4,21 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import { timers } from '../service/timers.ts';
 import { readTimers } from './read-timers.ts';
 
+interface BellScope {
+  readonly name: string;
+  readonly tables: object;
+  readonly subjects: never;
+}
+
 test('it reads the timers that features set, soonest due first', async () => {
+  // A name typed as any string, which the handler's scope asks for.
+  const bell = { name: 'bell' };
+
   const kit = defineFeature<object>()({
-    name: 'bell',
+    name: bell.name,
     subjects: {},
     migrations: [],
-    uses: { due: timers.use({ onDue: () => Promise.resolve() }) },
+    uses: { due: timers.use<BellScope>({ onDue: () => Promise.resolve() }) },
   });
 
   const host = await startTestHost({
