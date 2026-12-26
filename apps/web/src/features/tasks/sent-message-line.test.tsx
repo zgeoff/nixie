@@ -56,7 +56,7 @@ function setupTest() {
             taskName: 'Fern watch',
             sentAtMs: 2000,
             messageID: 'direct',
-            queuedText: null,
+            threadID: null,
             ...message,
           }}
         />,
@@ -144,6 +144,18 @@ test('it opens the original thread for a quiet message before a stop and a later
   });
 });
 
+test('it opens a quiet thread between two reopens even when it had no run', async () => {
+  const ctx = setupTest();
+
+  ctx.updateTasks([buildMockTask()]);
+
+  const rendered = ctx.render({ threadID: 'tasks/task-1/quiet' });
+
+  const link = await rendered.findByRole('link', { name: /^Sent a message/u });
+
+  expect(link).toHaveAttribute('href', '/tasks/task-1?thread=tasks%2Ftask-1%2Fquiet#at-2000');
+});
+
 test('it looks for no earlier thread of an ongoing task that kept its first', async () => {
   const ctx = setupTest();
 
@@ -164,6 +176,10 @@ test('it looks for no earlier thread of an ongoing task that kept its first', as
 
 test.each([
   { text: 'Water now.', href: '/tasks/task-1?thread=tasks%2Ftask-1%2Fstart-1#at-3000' },
+  {
+    text: '<tool-result source="untrusted" fence="f">\nWater now.\n</tool-result fence="f">',
+    href: '/tasks/task-1?thread=tasks%2Ftask-1%2Fstart-1#at-3000',
+  },
   { text: null, href: null },
 ])('it follows a queued message after delivery unless forgotten ($text)', async (row) => {
   const ctx = setupTest();
@@ -190,7 +206,7 @@ test.each([
     next: null,
   });
 
-  const rendered = ctx.render({ messageID: null, queuedText: 'Water now.' });
+  const rendered = ctx.render({ messageID: null });
 
   await waitFor(() => {
     expect(ctx.stub.calls.map((call) => call.operation)).toContain('threads.read');
@@ -203,7 +219,7 @@ test("it opens the page alone for a message that waits for the task's next start
 
   ctx.updateTasks([buildMockTask({ isOngoing: false })]);
 
-  const rendered = ctx.render({ messageID: null, queuedText: 'Water now.' });
+  const rendered = ctx.render({ messageID: null });
 
   const link = await rendered.findByRole('link', { name: /^Sent a message/u });
 

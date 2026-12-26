@@ -43,5 +43,5 @@ export interface SentMessage {
 
   readonly sentAtMs: number;
   readonly messageID: string | null;
-  readonly queuedText: string | null;
+  readonly threadID: string | null;
 }

@@ -1,5 +1,4 @@
 import { runRead } from '../../system/act/run-read.ts';
-import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { NixieClient } from '../../system/types.ts';
 import type { SentMessage, Task, TaskRun, ThreadEntry } from './types.ts';
@@ -13,7 +12,7 @@ interface Place {
 // arrived during a run. The open run comes after all the finished ones.
 export async function readPastThread(
   nixie: NixieClient,
-  message: Pick<SentMessage, 'taskID' | 'sentAtMs' | 'messageID' | 'queuedText'>,
+  message: Pick<SentMessage, 'taskID' | 'sentAtMs' | 'messageID'>,
   task: Pick<Task, 'run' | 'isOngoing'>,
 ): Promise<Place | 'forgotten' | null> {
   const taskID = message.taskID;
@@ -78,21 +77,9 @@ export async function readPastThread(
   );
 
   // Two identical sends in this batch cannot be told apart once one copy loses its words.
-  if (delivered.some((entry) => entry.text === null)) {
-    return 'forgotten';
-  }
-
-  const found = delivered.some((entry) => {
-    if (entry.text === null || message.queuedText === null) {
-      return false;
-    }
-
-    const text = formatOutsideText(entry.text);
-
-    return entry.isCut ? message.queuedText.startsWith(text) : message.queuedText === text;
-  });
-
-  return found ? { threadID, atMs } : 'forgotten';
+  return delivered.length === 0 || delivered.some((entry) => entry.text === null)
+    ? 'forgotten'
+    : { threadID, atMs };
 }
 
 async function readAt(

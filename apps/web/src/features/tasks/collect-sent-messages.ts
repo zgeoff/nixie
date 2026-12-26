@@ -39,10 +39,12 @@ export function collectSentMessages(records: readonly ActionRecord[]): readonly 
         taskName: field.value,
         sentAtMs,
         messageID,
-        queuedText:
-          messageID === null
-            ? (record.summary?.fields.find((shown) => shown.label === 'Message')?.value ?? null)
-            : null,
+        threadID:
+          sources.find(
+            (source) =>
+              source.type === THREAD_SUBJECT_TYPE &&
+              (source.id === `tasks/${taskID}` || source.id.startsWith(`tasks/${taskID}/`)),
+          )?.id ?? null,
       },
     ];
   });

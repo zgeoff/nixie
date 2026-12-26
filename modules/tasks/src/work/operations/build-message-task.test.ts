@@ -107,6 +107,7 @@ test('it leaves a record that names the task, the message and when the message c
     sources: [
       { type: 'threads.message', id: expect.any(String) },
       { type: 'tasks.task', id: created.taskID },
+      { type: 'threads.thread', id: `tasks/${created.taskID}` },
     ],
     ruledAtMs: 3_600_000,
   });

@@ -1,5 +1,5 @@
 import type { ApplyTx, ReadTx, SubjectRef } from '@heynixie/kernel';
-import { findAskingThread } from '@heynixie/threads';
+import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { readWakeLimit } from '../../settings/read-wake-limit.ts';
@@ -122,7 +122,15 @@ async function writeDelivered(
 
   const delivery = {
     key: tx.action.id,
-    copies: [...toTaskRefs(message.from), ...toTaskRefs(task)],
+
+    // A quiet message can be the only record of which thread received it before a stop.
+    copies: [
+      ...toTaskRefs(message.from),
+      ...toTaskRefs(task),
+      ...(message.from === null && threadID !== null && task !== null
+        ? [{ type: THREAD_SUBJECT_TYPE, id: receiver.threadID }]
+        : []),
+    ],
     wake: isWaking,
     from: threadID === null ? { action: tx.action } : { thread: threadID },
   };

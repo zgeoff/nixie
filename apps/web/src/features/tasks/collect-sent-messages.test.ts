@@ -26,6 +26,7 @@ test('it gives each message its task, and the time it came to the task after a c
       sources: [
         { type: 'threads.message', id: 'message-1' },
         { type: 'tasks.task', id: 'task-9' },
+        { type: 'threads.thread', id: 'tasks/task-9/quiet' },
       ],
     }),
   ]);
@@ -38,7 +39,7 @@ test('it gives each message its task, and the time it came to the task after a c
       taskName: 'Moss watch',
       sentAtMs: 9000,
       messageID: 'message-1',
-      queuedText: null,
+      threadID: 'tasks/task-9/quiet',
     },
   ]);
 });
@@ -61,7 +62,7 @@ test("it gives a message that waits for the task's next start no place", () => {
       taskName: 'Moss watch',
       sentAtMs: 1_800_000_000_000,
       messageID: null,
-      queuedText: null,
+      threadID: null,
     },
   ]);
 });

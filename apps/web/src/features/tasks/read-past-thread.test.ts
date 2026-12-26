@@ -17,7 +17,7 @@ test('it finds the thread of the first run that ended since, on the last page', 
 
   const place = await readPastThread(
     stub.nixie,
-    { taskID: 'task-1', sentAtMs: 150, messageID: 'msg', queuedText: null },
+    { taskID: 'task-1', sentAtMs: 150, messageID: 'msg' },
     { run: null, isOngoing: false },
   );
 
@@ -35,7 +35,7 @@ test('it finds no thread when no run has ended since', async () => {
 
   const place = await readPastThread(
     stub.nixie,
-    { taskID: 'task-1', sentAtMs: 150, messageID: 'msg', queuedText: null },
+    { taskID: 'task-1', sentAtMs: 150, messageID: 'msg' },
     { run: null, isOngoing: false },
   );
 
