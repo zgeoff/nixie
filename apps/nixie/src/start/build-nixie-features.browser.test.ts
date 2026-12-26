@@ -100,11 +100,11 @@ async function setupTest() {
     },
     askFor,
 
-    // Approves the one card that waits, with a tap of the passkey.
-    approve: async () => {
+    // Approves the one card that waits by its button, with a tap of the passkey.
+    approve: async (label: string) => {
       await browser.view.navigate(`${started.url}/approvals`);
       await browser.openCards();
-      await browser.clickButton('Approve');
+      await browser.clickButton(label);
     },
 
     // What the assistant heard, once it took every answer of the script.
@@ -154,7 +154,7 @@ test('it signs in with a locked account once you tap for it, and no event, log l
     'I am signed in.',
   ]);
 
-  await ctx.approve();
+  await ctx.approve('Sign in');
 
   const heard = await ctx.readHeard();
   const holders = await ctx.readHolders(['orchard-gate-plum-41']);
@@ -177,7 +177,7 @@ test('it changes the password of a locked account once you tap for it, and no ev
     'The password is changed.',
   ]);
 
-  await ctx.approve();
+  await ctx.approve('Change the password');
 
   const heard = await ctx.readHeard();
 
@@ -204,7 +204,7 @@ test('it signs up with a password that nixie makes once you approve it, and no e
     ['I wait for your yes.', 'I have an account.'],
   );
 
-  await ctx.approve();
+  await ctx.approve('Sign up');
 
   const heard = await ctx.readHeard();
 

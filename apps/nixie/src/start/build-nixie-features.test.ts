@@ -17,6 +17,7 @@ import { pickNixieSettings } from './pick-nixie-settings.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
+import { startAccountNixie } from './test-utils/start-account-nixie.ts';
 import { startNotifiedNixie } from './test-utils/start-notified-nixie.ts';
 
 async function setupTest() {
@@ -219,6 +220,43 @@ test('it gives the vault no passkey reads of devices until devices is given the 
   expectTypeOf(alone).not.toExtend<PasskeyReads>();
   expectTypeOf(connected).toExtend<PasskeyReads>();
 });
+
+test.each([
+  ['a sign-in', 'vault.sign-in', '/sign-in', 'E3'],
+  ['a password change', 'vault.change-password', '/change', 'E4'],
+] as const)(
+  'it offers a rule for %s that holds only for that account, its group and that site',
+  async (_name, operation, path, submit) => {
+    const accounts = await startAccountNixie();
+    const groupID = await accounts.addGroup('shops');
+    const entryID = await accounts.addAccount('marlow');
+    const otherID = await accounts.addAccount('moss');
+
+    await accounts.retireRule('allow-account-sign-in');
+
+    const url = `https://library.example${path}`;
+
+    const first = await accounts.act(operation, url, { entryID, submit });
+
+    await accounts.alwaysAllow();
+
+    const again = await accounts.act(operation, url, { entryID, submit });
+    const otherAccount = await accounts.act(operation, url, { entryID: otherID, submit });
+
+    const otherSite = await accounts.act(operation, `https://login.library.example${path}`, {
+      entryID,
+      submit,
+    });
+
+    await accounts.you.act('vault.edit', { entryID, groupID });
+
+    const otherGroup = await accounts.act(operation, url, { entryID, submit });
+
+    expect(
+      [first, again, otherAccount, otherSite, otherGroup].map((result) => result.kind),
+    ).toStrictEqual(['asked', 'done', 'asked', 'asked', 'asked']);
+  },
+);
 
 test('it tells a browser of a waiting card, unasked, once no page was on screen for 2 minutes', async () => {
   const notified = await startNotifiedNixie();

@@ -5,6 +5,7 @@ import { readIsLocked } from '../entry/read-is-locked.ts';
 import { vaultRefusal } from '../entry/vault-refusal.ts';
 import { writeEntryReady } from '../entry/write-entry-ready.ts';
 import { readEntry } from '../state/read-entry.ts';
+import { readGroupName } from '../state/read-group-name.ts';
 import type { FillPlan, PageView, VaultKit } from '../types.ts';
 import { buildFillFields } from './build-fill-fields.ts';
 import { buildFillImpact } from './build-fill-impact.ts';
@@ -33,6 +34,7 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
     describeRefusal: (refusal) => refusal.message,
     effects: ['vault.sign-in', 'vault.open-locked'],
     pins: { viewID: 'any', submit: 'any' },
+    content: [],
     sources: listResultSources,
     check: async (input, tx) => {
       const target = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
@@ -61,7 +63,13 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
 
       return {
         sentence: `Sign in on ${target.view.host}`,
-        fields: buildFillFields(target.view, target.words, input.submit),
+        fields: buildFillFields({
+          view: target.view,
+          words: target.words,
+          groupName: await readGroupName(tx, target.entry.groupID),
+          submit: input.submit,
+        }),
+        approveLabel: 'Sign in',
         basis: `${String(target.entry.version)} ${input.viewID}`,
       };
     },

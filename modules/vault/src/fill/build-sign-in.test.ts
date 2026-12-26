@@ -25,7 +25,7 @@ test('it types the username and the password, and says that the page moved on', 
     result: {
       kind: 'done',
       actionID: expect.any(String),
-      changed: `vue_1\n${entryID}\nE9`,
+      changed: '',
       sources: [{ type: 'vault.entry', id: entryID }],
       value: {
         status: 'signed-in',

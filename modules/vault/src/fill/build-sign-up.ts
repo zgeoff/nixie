@@ -1,7 +1,7 @@
 import { done } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import type { z } from 'zod';
-import { ENTRY_SUBJECT_TYPE, GROUP_SUBJECT_TYPE } from '../constants.ts';
+import { ENTRY_SUBJECT_TYPE, FIRST_GROUP_NAME, GROUP_SUBJECT_TYPE } from '../constants.ts';
 import { buildPasswordSites } from '../entry/build-password-sites.ts';
 import { refuseVault, vaultRefusal } from '../entry/vault-refusal.ts';
 import type { Refused } from '../entry/vault-refusal.ts';
@@ -66,7 +66,13 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
 
       return {
         sentence: `Sign up on ${target.view.host}`,
-        fields: buildFillFields(target.view, input, input.submit),
+        fields: buildFillFields({
+          view: target.view,
+          words: input,
+          groupName: target.groupName,
+          submit: input.submit,
+        }),
+        approveLabel: 'Sign up',
         basis: `${target.groupID ?? 'first'} ${input.viewID}`,
       };
     },
@@ -162,6 +168,7 @@ type SignUpInput = z.infer<FillInputs['signUp']>;
 interface SignUpTarget<View extends PageView> extends FillPageTarget<View> {
   // Null in a vault that made none yet.
   readonly groupID: string | null;
+  readonly groupName: string;
 }
 
 async function readSignUpTarget<View extends PageView>(
@@ -192,7 +199,13 @@ async function readSignUpTarget<View extends PageView>(
     hasUsername: true,
   });
 
-  return target.kind === 'refused' ? target : { ...target, groupID: group?.groupID ?? null };
+  return target.kind === 'refused'
+    ? target
+    : {
+        ...target,
+        groupID: group?.groupID ?? null,
+        groupName: group?.name ?? FIRST_GROUP_NAME,
+      };
 }
 
 function buildStayedMessage(ownerName: string): string {
