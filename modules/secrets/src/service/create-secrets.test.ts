@@ -112,12 +112,12 @@ async function setupTest(options: SetupOptions = {}) {
             placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
           },
         }),
-        code: secrets.use({
-          type: 'code',
+        pin: secrets.use({
+          type: 'pin',
           sites: {
             origins: ['https://shop.test'],
             methods: [],
-            placement: { kind: 'typed', cardPart: 'security-code' },
+            placement: { kind: 'typed', parts: { pin: { hide: 'as-lone-digits' } } },
           },
         }),
       },
@@ -125,7 +125,7 @@ async function setupTest(options: SetupOptions = {}) {
 
     return {
       purse,
-      code: kit.uses.code,
+      pin: kit.uses.pin,
       account: kit.uses.account,
       signIn: kit.uses.signIn,
       service,
@@ -449,7 +449,7 @@ test('it still names the entry in its mark for a new value, a reply and a restar
   );
 
   await ctx.host.host.writePorts((wired) =>
-    ctx.code.put({ wired }, { value: '9306', label: 'code', shortID: 'crd_4m9x' }),
+    ctx.pin.put({ wired }, { value: '{"pin":"9306"}', label: 'pin', shortID: 'gat_4m9x' }),
   );
 
   const reply = await ctx.web.fetch('https://mail.test/inbox', { secret: ctx.account.seal(ref) });
@@ -459,9 +459,9 @@ test('it still names the entry in its mark for a new value, a reply and a restar
 
   await ctx.host.restart(next.features, [next.service]);
 
-  expect([text, next.service.scrubText('token-turnip-2 and code 9306.')]).toStrictEqual([
+  expect([text, next.service.scrubText('token-turnip-2 and PIN 9306.')]).toStrictEqual([
     'You sent Bearer [account removed: acc_7k2d]',
-    '[account removed: acc_7k2d] and code [code removed: crd_4m9x].',
+    '[account removed: acc_7k2d] and PIN [pin removed: gat_4m9x].',
   ]);
 });
 
@@ -511,19 +511,19 @@ test.each([
   expect(ctx.service.scanText(row.text, { shapes: row.shapes })).toStrictEqual(row.found);
 });
 
-test('it scrubs a saved card code from a result with no page fill open', async () => {
+test('it scrubs a saved part from a result with no page fill open', async () => {
   const ctx = await setupTest();
 
   await ctx.host.host.writePorts((wired) =>
     ctx.purse.cards.put(
       { wired },
       {
-        value: '581',
-        label: 'code',
+        value: '{"pin":"581"}',
+        label: 'pin',
         sites: {
           origins: ['https://shop.test'],
           methods: [],
-          placement: { kind: 'typed', cardPart: 'security-code' },
+          placement: { kind: 'typed', parts: { pin: { hide: 'as-lone-digits' } } },
         },
       },
     ),
@@ -535,7 +535,7 @@ test('it scrubs a saved card code from a result with no page fill open', async (
 
   const noted = await restarted
     .capability()
-    .actByName('post.note', { text: 'The code is 581, order 45812.' }, {});
+    .actByName('post.note', { text: 'The PIN is 581, order 45812.' }, {});
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 
@@ -548,17 +548,17 @@ test('it scrubs a saved card code from a result with no page fill open', async (
         kind: 'done',
         actionID: noted.actionID,
         sources: [],
-        value: { text: 'The code is [secret removed], order 45812.' },
+        value: { text: 'The PIN is [secret removed], order 45812.' },
       },
     },
   });
 });
 
-test("it scrubs a saved card code that goes to its feature's sites from a result after a restart", async () => {
+test("it scrubs a saved part that goes to its feature's sites from a result after a restart", async () => {
   const ctx = await setupTest();
 
   await ctx.host.host.writePorts((wired) =>
-    ctx.code.put({ wired }, { value: '9306', label: 'code' }),
+    ctx.pin.put({ wired }, { value: '{"pin":"9306"}', label: 'pin' }),
   );
 
   const next = ctx.create();
@@ -567,7 +567,7 @@ test("it scrubs a saved card code that goes to its feature's sites from a result
 
   const noted = await restarted
     .capability()
-    .actByName('post.note', { text: 'The code is 9306, order 193067.' }, {});
+    .actByName('post.note', { text: 'The PIN is 9306, order 193067.' }, {});
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 
@@ -580,25 +580,59 @@ test("it scrubs a saved card code that goes to its feature's sites from a result
         kind: 'done',
         actionID: noted.actionID,
         sources: [],
-        value: { text: 'The code is [secret removed], order 193067.' },
+        value: { text: 'The PIN is [secret removed], order 193067.' },
       },
     },
   });
 });
 
-test('it scrubs a card code from a result as soon as it is put', async () => {
+test('it scrubs a whole value and each of its parts from a result as soon as it is put', async () => {
+  const ctx = await setupTest();
+
+  const value = '{"serial":"shed-pass-71","pin":"4821","until":"12/29"}';
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put(
+      { wired },
+      {
+        value,
+        label: 'shed pass',
+        sites: {
+          approvedByAction: true,
+          placement: {
+            kind: 'typed',
+            parts: {
+              serial: { hide: 'as-text' },
+              pin: { hide: 'as-lone-digits' },
+              until: { hide: 'never' },
+            },
+          },
+        },
+      },
+    ),
+  );
+
+  const text = `Serial shed-pass-71, PIN 4821, until 12/29, order 548219, all of it ${value}.`;
+  const scrubbed = ctx.service.scrubText(text);
+
+  expect(scrubbed).toBe(
+    'Serial [secret removed], PIN [secret removed], until 12/29, order 548219, all of it [secret removed].',
+  );
+});
+
+test('it scrubs a part of lone digits from a result as soon as it is put', async () => {
   const ctx = await setupTest();
 
   await ctx.host.host.writePorts((wired) =>
     ctx.purse.cards.put(
       { wired },
       {
-        value: '581',
-        label: 'code',
+        value: '{"pin":"581"}',
+        label: 'pin',
         sites: {
           origins: ['https://shop.test'],
           methods: [],
-          placement: { kind: 'typed', cardPart: 'security-code' },
+          placement: { kind: 'typed', parts: { pin: { hide: 'as-lone-digits' } } },
         },
       },
     ),
@@ -606,7 +640,7 @@ test('it scrubs a card code from a result as soon as it is put', async () => {
 
   const noted = await ctx.host
     .capability()
-    .actByName('post.note', { text: 'The code is 581, order 45812.' }, {});
+    .actByName('post.note', { text: 'The PIN is 581, order 45812.' }, {});
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 
@@ -619,13 +653,13 @@ test('it scrubs a card code from a result as soon as it is put', async () => {
         kind: 'done',
         actionID: noted.actionID,
         sources: [],
-        value: { text: 'The code is [secret removed], order 45812.' },
+        value: { text: 'The PIN is [secret removed], order 45812.' },
       },
     },
   });
 });
 
-test('it leaves the IDs in a result whole when they hold the digits of a kept card code', async () => {
+test('it leaves the IDs in a result whole when they hold the digits of a kept part', async () => {
   const ctx = await setupTest();
 
   const text = 'Opened nte_581k, 7c1e581a-90bd-4f16-8a2c-d35be0f6a1bc.';
@@ -634,12 +668,12 @@ test('it leaves the IDs in a result whole when they hold the digits of a kept ca
     ctx.purse.cards.put(
       { wired },
       {
-        value: '581',
-        label: 'code',
+        value: '{"pin":"581"}',
+        label: 'pin',
         sites: {
           origins: ['https://shop.test'],
           methods: [],
-          placement: { kind: 'typed', cardPart: 'security-code' },
+          placement: { kind: 'typed', parts: { pin: { hide: 'as-lone-digits' } } },
         },
       },
     ),
@@ -656,19 +690,19 @@ test('it leaves the IDs in a result whole when they hold the digits of a kept ca
   });
 });
 
-test("it scrubs a card code's new value from a result as soon as it replaces the old", async () => {
+test("it scrubs a part's new value from a result as soon as it replaces the old", async () => {
   const ctx = await setupTest();
 
   const added = await ctx.host.host.writePorts((wired) =>
     ctx.purse.cards.put(
       { wired },
       {
-        value: '581',
-        label: 'code',
+        value: '{"pin":"581"}',
+        label: 'pin',
         sites: {
           origins: ['https://shop.test'],
           methods: [],
-          placement: { kind: 'typed', cardPart: 'security-code' },
+          placement: { kind: 'typed', parts: { pin: { hide: 'as-lone-digits' } } },
         },
       },
     ),
@@ -676,11 +710,13 @@ test("it scrubs a card code's new value from a result as soon as it replaces the
 
   const ref = added.ref;
 
-  await ctx.host.host.writePorts((wired) => ctx.purse.cards.put({ wired }, { ref, value: '274' }));
+  await ctx.host.host.writePorts((wired) =>
+    ctx.purse.cards.put({ wired }, { ref, value: '{"pin":"274"}' }),
+  );
 
   const noted = await ctx.host
     .capability()
-    .actByName('post.note', { text: 'The code is 274, order 52741.' }, {});
+    .actByName('post.note', { text: 'The PIN is 274, order 52741.' }, {});
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 
@@ -693,17 +729,17 @@ test("it scrubs a card code's new value from a result as soon as it replaces the
         kind: 'done',
         actionID: noted.actionID,
         sources: [],
-        value: { text: 'The code is [secret removed], order 52741.' },
+        value: { text: 'The PIN is [secret removed], order 52741.' },
       },
     },
   });
 });
 
-test('it scrubs a kept value from a result as soon as a put of new sites makes it a card code', async () => {
+test('it scrubs a part from a result as soon as a put of new sites gives the kept value parts', async () => {
   const ctx = await setupTest();
 
   const added = await ctx.host.host.writePorts((wired) =>
-    ctx.account.put({ wired }, { value: '693', label: 'pin' }),
+    ctx.account.put({ wired }, { value: '{"pin":"693"}', label: 'pin' }),
   );
 
   const ref = added.ref;
@@ -720,7 +756,7 @@ test('it scrubs a kept value from a result as soon as a put of new sites makes i
         sites: {
           origins: ['https://shop.test'],
           methods: [],
-          placement: { kind: 'typed', cardPart: 'security-code' },
+          placement: { kind: 'typed', parts: { pin: { hide: 'as-lone-digits' } } },
         },
       },
     ),
@@ -728,7 +764,7 @@ test('it scrubs a kept value from a result as soon as a put of new sites makes i
 
   const noted = await ctx.host
     .capability()
-    .actByName('post.note', { text: 'The code is 693, order 46931.' }, {});
+    .actByName('post.note', { text: 'The PIN is 693, order 46931.' }, {});
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 
@@ -741,17 +777,17 @@ test('it scrubs a kept value from a result as soon as a put of new sites makes i
         kind: 'done',
         actionID: noted.actionID,
         sources: [],
-        value: { text: 'The code is [secret removed], order 46931.' },
+        value: { text: 'The PIN is [secret removed], order 46931.' },
       },
     },
   });
 });
 
-test("it scrubs a card's number from a result that holds it as a JSON number", async () => {
+test('it scrubs a value of digits from a result that holds it as a JSON number', async () => {
   const ctx = await setupTest();
 
   await ctx.host.host.writePorts((wired) =>
-    ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'number' }),
+    ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'serial' }),
   );
 
   const read = await ctx.host.capability().actByName('post.receipt', {}, {});
@@ -812,24 +848,13 @@ test("it cuts the host's own secret from a payload's words and names, and leaves
   });
 });
 
-test("it lists a card's expiry as too short to scrub, and its number as long enough", async () => {
+test('it lists a short value as too short to scrub, and a longer one as long enough', async () => {
   const ctx = await setupTest();
 
   await ctx.host.host.writePorts(async (wired) => {
-    await ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'number' });
+    await ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'long' });
 
-    return ctx.purse.cards.put(
-      { wired },
-      {
-        value: '12/29',
-        label: 'expiry',
-        sites: {
-          origins: ['https://shop.test'],
-          methods: [],
-          placement: { kind: 'typed', cardPart: 'expiry' },
-        },
-      },
-    );
+    return ctx.purse.cards.put({ wired }, { value: '12/29', label: 'short' });
   });
 
   const listed = await ctx.host.host.readPorts((wired) => ctx.purse.cards.list({ wired }));
@@ -838,11 +863,11 @@ test("it lists a card's expiry as too short to scrub, and its number as long eno
     kept: [
       {
         ref: expect.stringContaining('purse/card/'),
-        label: 'number',
+        label: 'long',
         sites: {
           origins: ['https://shop.test'],
           methods: [],
-          placement: { kind: 'typed', cardPart: 'number' },
+          placement: { kind: 'typed' },
         },
         isEnded: false,
         isTooShortToScrub: false,
@@ -852,11 +877,11 @@ test("it lists a card's expiry as too short to scrub, and its number as long eno
       },
       {
         ref: expect.stringContaining('purse/card/'),
-        label: 'expiry',
+        label: 'short',
         sites: {
           origins: ['https://shop.test'],
           methods: [],
-          placement: { kind: 'typed', cardPart: 'expiry' },
+          placement: { kind: 'typed' },
         },
         isEnded: false,
         isTooShortToScrub: true,
@@ -869,19 +894,19 @@ test("it lists a card's expiry as too short to scrub, and its number as long eno
   });
 });
 
-test('it lists a saved card code as long enough to scrub', async () => {
+test('it lists a value with a short part as long enough to scrub', async () => {
   const ctx = await setupTest();
 
   await ctx.host.host.writePorts((wired) =>
     ctx.purse.cards.put(
       { wired },
       {
-        value: '581',
-        label: 'code',
+        value: '{"pin":"581"}',
+        label: 'pin',
         sites: {
           origins: ['https://shop.test'],
           methods: [],
-          placement: { kind: 'typed', cardPart: 'security-code' },
+          placement: { kind: 'typed', parts: { pin: { hide: 'as-lone-digits' } } },
         },
       },
     ),
@@ -893,11 +918,11 @@ test('it lists a saved card code as long enough to scrub', async () => {
     kept: [
       {
         ref: expect.stringContaining('purse/card/'),
-        label: 'code',
+        label: 'pin',
         sites: {
           origins: ['https://shop.test'],
           methods: [],
-          placement: { kind: 'typed', cardPart: 'security-code' },
+          placement: { kind: 'typed', parts: { pin: { hide: 'as-lone-digits' } } },
         },
         isEnded: false,
         isTooShortToScrub: false,

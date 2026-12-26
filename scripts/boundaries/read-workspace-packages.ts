@@ -53,6 +53,12 @@ async function readPackage(
     name,
     description,
     exportKeys: isRecord(exportsMap) ? Object.keys(exportsMap) : null,
+    dependencyNames: [
+      'dependencies',
+      'devDependencies',
+      'peerDependencies',
+      'optionalDependencies',
+    ].flatMap((key) => readKeys(manifest, key)),
   };
 }
 
@@ -74,4 +80,10 @@ function readString(manifest: unknown, key: string): string | null {
   const value = isRecord(manifest) ? manifest[key] : undefined;
 
   return typeof value === 'string' ? value : null;
+}
+
+function readKeys(manifest: unknown, key: string): string[] {
+  const value = isRecord(manifest) ? manifest[key] : undefined;
+
+  return isRecord(value) ? Object.keys(value) : [];
 }

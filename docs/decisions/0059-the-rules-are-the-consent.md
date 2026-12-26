@@ -4,9 +4,7 @@
 - Updated: 2026-12-24
 - Decided by: the user
 - Status: decided
-- Not built yet: the automatic lock, saved passwords and card payments, in
-  [Browser lock](../design/core/browser-lock.md), [Vault](../design/features/vault.md) and
-  [Wallet](../design/features/wallet.md)
+- Not built yet: the automatic lock, in [Browser lock](../design/core/browser-lock.md)
 
 ## Decision
 

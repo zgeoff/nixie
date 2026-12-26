@@ -33,6 +33,12 @@ const input = z.strictObject({
     .optional(),
 });
 
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.noScreen,
+  refusals.screenOff,
+  refusals.imagesOff,
+]);
+
 export function buildPreview(kit: ScreensKit, parts: ScreensParts) {
   const libraryType = parts.options.library?.subjectType;
 
@@ -45,11 +51,7 @@ export function buildPreview(kit: ScreensKit, parts: ScreensParts) {
     description: `Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last ${String(PAGE_MEMORY.errors)} errors of the page in each region, and the time of each. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture. It refuses a screen that is off.`,
     input,
     output,
-    refusal: z.discriminatedUnion('kind', [
-      refusals.noScreen,
-      refusals.screenOff,
-      refusals.imagesOff,
-    ]),
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       if (given.save === true && parts.options.library === null) {

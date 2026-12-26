@@ -11,6 +11,7 @@ test('it renders each package by folder and kind, with what it holds and its sub
         description: 'reminders',
         kind: 'feature',
         exportKeys: ['.'],
+        dependencyNames: [],
       },
       {
         folder: 'libs/wire',
@@ -19,6 +20,7 @@ test('it renders each package by folder and kind, with what it holds and its sub
         description: 'frames',
         kind: 'lib',
         exportKeys: ['.'],
+        dependencyNames: [],
       },
       {
         folder: 'modules/events',
@@ -27,6 +29,7 @@ test('it renders each package by folder and kind, with what it holds and its sub
         description: 'the event log',
         kind: 'core',
         exportKeys: ['.', './test-utils'],
+        dependencyNames: [],
       },
     ],
     { zones: {}, edges: [] },

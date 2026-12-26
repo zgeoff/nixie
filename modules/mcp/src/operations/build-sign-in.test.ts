@@ -527,18 +527,44 @@ test.each([
   ['the address', { url: 'https://orchard.example/other' }],
   ['the range', { within: '10.0.0.0/8' }],
   ['a scope less', { signIn: { clientID: 'nixie-orchard', scopes: [] } }],
-])('it ends the sign-in at the site when a change is about %s', async (_name, changes) => {
+])('it ends the sign-in, also at the site, when a change is about %s', async (_name, changes) => {
   const ctx = await setupTest();
 
   await ctx.connect();
   await ctx.signIn();
 
   const changed = await ctx.connect({ ...changes, replaces: true });
+  const server = await ctx.readServer();
 
-  expect({ changed, forms: ctx.site.forms.at(-1)?.to }).toMatchObject({
+  expect({ changed, server, forms: ctx.site.forms.at(-1)?.to }).toMatchObject({
     changed: { kind: 'done', value: { state: 'needs-sign-in' } },
+    server: { access: 'needs-sign-in', signIn: { isEnded: true } },
     forms: '/revoke',
   });
+});
+
+test('it says that a server was never signed in to after a change before the first sign-in', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+  await ctx.connect({ signIn: { clientID: 'nixie-meadow', scopes: [] }, replaces: true });
+
+  const server = await ctx.readServer();
+
+  expect(server).toMatchObject({ access: 'needs-sign-in', signIn: { isEnded: false } });
+});
+
+test('it still says that the sign-in ended after a second change', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+  await ctx.signIn();
+  await ctx.connect({ signIn: { clientID: 'nixie-meadow', scopes: [] }, replaces: true });
+  await ctx.connect({ signIn: { clientID: 'nixie-marsh', scopes: [] }, replaces: true });
+
+  const server = await ctx.readServer();
+
+  expect(server).toMatchObject({ access: 'needs-sign-in', signIn: { isEnded: true } });
 });
 
 test('it signs in again after a change that ended the sign-in', async () => {

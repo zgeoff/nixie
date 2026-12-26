@@ -1,10 +1,10 @@
 import type { Files } from '@heynixie/files';
-import type { Clock, JsonObject, JsonValue, Operation, Scope } from '@heynixie/kernel';
+import type { Clock, JsonObject, JsonValue, Operation, Scope, WiredTx } from '@heynixie/kernel';
 import type { z } from 'zod';
 import type { callIntentSchema } from '../schema/call-intent-schema.ts';
 import type { unavailableSchema } from '../schema/unavailable-schema.ts';
 import type { ServerTrouble } from '../servers/find-trouble.ts';
-import type { ConnectedServer, PickOffer, SignIns, ToolVersion } from '../types.ts';
+import type { CallAsk, ConnectedServer, PickOffer, SignIns } from '../types.ts';
 import type { ToolReply } from './build-reply.ts';
 
 export interface ServerScope extends Scope {
@@ -33,6 +33,7 @@ export interface SentReply {
   readonly staged: readonly string[];
 }
 
+// It sends null for a call whose answer nixie can't use, once the user said that it did its work.
 export type ServerOperation = Operation<
   ServerScope,
   JsonObject,
@@ -40,7 +41,7 @@ export type ServerOperation = Operation<
   Unavailable,
   undefined,
   CallIntent,
-  SentReply
+  SentReply | null
 >;
 
 export type ToolSend = NonNullable<ServerOperation['send']>;
@@ -64,7 +65,18 @@ export interface CallParts {
   // when the signal ended the wait.
   readonly waitForListing: (serverID: string, signal: AbortSignal) => Promise<boolean>;
 
-  // The changed tool that each waiting call last asked the user about, by the call's action. It is in
-  // memory, so a restart before the answer asks once more.
-  readonly asked: Map<string, ToolVersion>;
+  // What an attempt of the call last asked the user, by the call's action, or null.
+  readonly findAsk: (actionID: string) => CallAsk | null;
+
+  // Keeps what an attempt is about to ask, so the next one knows what the user's yes was about, also
+  // after a restart.
+  readonly writeAsk: (wired: WiredTx, asked: WaitingAsk) => Promise<void>;
+}
+
+export interface WaitingAsk {
+  readonly serverID: string;
+  readonly actionID: string;
+
+  // null once the call ended.
+  readonly ask: CallAsk | null;
 }

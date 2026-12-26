@@ -117,7 +117,7 @@ export function buildFind(
                 match:
                   reader.isOwner && row.isPrivate
                     ? null
-                    : pickMatchPassage(getNoteText(content), input.query),
+                    : pickMatchPassage(parts.scrubText(getNoteText(content)), input.query),
                 ...(hit.score === undefined ? {} : { score: hit.score }),
                 ...(hit.similarity === undefined ? {} : { similarity: hit.similarity }),
               },

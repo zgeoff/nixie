@@ -2,7 +2,7 @@ import type { SealedSecret } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { Card, EntrySecrets } from '../types.ts';
 
-// The three secrets of a card, still closed.
+// One secret, closed three times: each handle opens as its own part of the card and no other.
 export interface SealedCard {
   readonly number: SealedSecret;
   readonly expiry: SealedSecret;
@@ -13,16 +13,13 @@ export function sealCard(
   secrets: Pick<EntrySecrets, 'seal'>,
   card: Pick<Card, 'refs'>,
 ): SealedCard {
-  const [number, expiry, code] = card.refs;
+  const [ref] = card.refs;
 
-  invariant(
-    number !== undefined && expiry !== undefined && code !== undefined,
-    'a card keeps its number, its expiry and its code',
-  );
+  invariant(ref !== undefined, 'a card keeps one secret');
 
   return {
-    number: secrets.seal(number),
-    expiry: secrets.seal(expiry),
-    code: secrets.seal(code),
+    number: secrets.seal(ref, 'number'),
+    expiry: secrets.seal(ref, 'expiry'),
+    code: secrets.seal(ref, 'code'),
   };
 }

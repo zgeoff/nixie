@@ -109,7 +109,9 @@ export function buildListPlaces(
           ? { own, rows: await readEveryRow(tx) }
           : await readCoveringEntry(tx, own, { text: input.covers, level: input.level });
 
-      const kept = await readKeptEntries(tx, found.rows, input);
+      const isHolding = makeHoldingCheck(input.query, options.scrubText);
+
+      const kept = await readKeptEntries(tx, found.rows, input, isHolding);
 
       const page = pickListPage(kept, input.after, input.limit ?? USUALLY_LISTED);
 
@@ -117,7 +119,7 @@ export function buildListPlaces(
         return { kind: 'refused', refusal: { kind: 'unknown-after' } };
       }
 
-      const keptOwn = found.own.filter((entry) => isOwnKept(entry, input));
+      const keptOwn = found.own.filter((entry) => isOwnKept(entry, input, isHolding));
 
       const shown = await readEntries(
         tx,
@@ -201,6 +203,24 @@ async function readCoveringEntry(
   return { own: [], rows: [] };
 }
 
+type HoldingCheck = (texts: readonly (string | null)[]) => boolean;
+
+// Whether one of the texts holds the query, in any capitals, once each is scrubbed. With no query,
+// every text does.
+function makeHoldingCheck(
+  query: string | undefined,
+  scrubText: PlacesOptions['scrubText'],
+): HoldingCheck {
+  if (query === undefined) {
+    return () => true;
+  }
+
+  const wanted = query.toLowerCase();
+
+  return (texts) =>
+    texts.some((text) => text !== null && scrubText(text).toLowerCase().includes(wanted));
+}
+
 interface KeptEntry {
   readonly id: string;
   readonly row: PlaceRow;
@@ -210,6 +230,7 @@ async function readKeptEntries(
   tx: ListTx,
   rows: readonly PlaceRow[],
   input: ListInput,
+  isHolding: HoldingCheck,
 ): Promise<readonly KeptEntry[]> {
   const kept = rows.filter(
     (row) =>
@@ -221,26 +242,18 @@ async function readKeptEntries(
     return kept.map((row) => ({ id: row.place_id, row }));
   }
 
-  const query = input.query;
-
   const entries = await readEntries(tx, kept);
 
   return entries
-    .filter((entry) => isHolding(query, [entry.place, entry.name]))
+    .filter((entry) => isHolding([entry.place, entry.name]))
     .map((entry) => ({ id: entry.row.place_id, row: entry.row }));
 }
 
-function isHolding(query: string, texts: readonly (string | null)[]): boolean {
-  const wanted = query.toLowerCase();
-
-  return texts.some((text) => text?.toLowerCase().includes(wanted) === true);
-}
-
-function isOwnKept(entry: OwnEntry, input: ListInput): boolean {
+function isOwnKept(entry: OwnEntry, input: ListInput, isHolding: HoldingCheck): boolean {
   return (
     (input.level === undefined || input.level === 'yours') &&
     (input.kind === undefined || input.kind === entry.place.kind) &&
-    (input.query === undefined || isHolding(input.query, [entry.text]))
+    isHolding([entry.text])
   );
 }
 

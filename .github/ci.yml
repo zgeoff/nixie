@@ -29,6 +29,7 @@ slow-tests:
       - libs/**
       - modules/**
       - preview/**
+      - testing/**
       - verify/**
   # the imp tests on a real impd, which boots a VM per sandbox: on the schedule, or when a dispatch
   # names it

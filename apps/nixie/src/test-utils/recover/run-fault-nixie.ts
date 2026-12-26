@@ -37,14 +37,15 @@ const {
   // the image that a local build of the computer made, which has no digest that a setting could name
   NIXIE_TEST_COMPUTER_IMAGE: computerImage,
 
-  // the ports of this host that stand in for the one made-up site, over http and https
+  // the ports of this host that stand in for the made-up sites, over http and https
   NIXIE_TEST_SITE_PORT: sitePort,
   NIXIE_TEST_SITE_SECURE_PORT: siteSecurePort,
   NIXIE_TEST_STAND_INS: standIns,
   ...env
 } = process.env;
 
-const SITE_HOST = 'tide-shop.example';
+// a shop, and the bank that checks a payment there
+const SITE_HOSTS = ['tide-shop.example', 'tide-bank.example'];
 
 if (faultPoint !== undefined) {
   const point = parseFaultPoint(faultPoint);
@@ -157,7 +158,7 @@ process.exitCode = await runNixieCommand({
                 sitePort === undefined
                   ? computer
                   : buildSwitchedSite(computer, {
-                      host: SITE_HOST,
+                      hosts: SITE_HOSTS,
                       port: Number(sitePort),
                       securePort: Number(siteSecurePort),
                     }),

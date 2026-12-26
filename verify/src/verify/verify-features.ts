@@ -23,7 +23,17 @@ export const verifyFeatures = [
     summary: 'Have the assistant open an account, with a password that nixie makes',
     area: 'Vault',
   },
+  {
+    name: 'pay-with-card',
+    summary: 'Have the assistant pay at a checkout, and read what it spent',
+    area: 'Vault',
+  },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
+  {
+    name: 'recordings',
+    summary: 'Send a recording, and let the assistant ask about it',
+    area: 'Conversation',
+  },
   {
     name: 'mail',
     summary: 'Connect a mailbox, send a mail, and wake on its reply',
@@ -69,6 +79,7 @@ export const verifyFeatures = [
     summary: 'Put widgets on a screen, tap one, and forget one',
     area: 'Conversation',
   },
+  { name: 'moments', summary: 'Keep a stretch, read it back, and forget it', area: 'Conversation' },
   {
     name: 'texts',
     summary: 'Connect a phone number, send a text, and wake on one',

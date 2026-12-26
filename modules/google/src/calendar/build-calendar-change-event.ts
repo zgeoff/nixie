@@ -15,7 +15,14 @@ import { buildEventsURL } from './build-events-url.ts';
 import { changedOutput } from './changed-output.ts';
 import { checkReached } from './check-reached.ts';
 import { collectReached } from './collect-reached.ts';
-import { CHANGE_EFFECT, EVENT_GONE, INVITE_EFFECT, MOST_MARKS_CHARS } from './constants.ts';
+import {
+  CHANGE_EFFECT,
+  END_WORDS,
+  EVENT_GONE,
+  INVITE_EFFECT,
+  MOST_MARKS_CHARS,
+  START_WORDS,
+} from './constants.ts';
 import type { EventFacts } from './event-facts.ts';
 import { EVENT_FIELD_INPUTS } from './event-field-inputs.ts';
 import { eventIDInput } from './event-id-input.ts';
@@ -35,21 +42,25 @@ import { toSentEntry } from './to-sent-entry.ts';
 import type { CalendarEvent } from './types.ts';
 import { writeChangedEvent } from './write-changed-event.ts';
 
+// null keeps a field as it is. It leaves the input here, so the rules judge it as a field left out.
 const changeInput = z
   .strictObject({
     accountID: accountIDInput,
     eventID: eventIDInput,
     title: EVENT_FIELD_INPUTS.title
+      .nullable()
       .exactOptional()
       .describe('The new title, such as Dentist. Leave it out to keep the title.'),
-    start: EVENT_FIELD_INPUTS.start.exactOptional(),
-    end: EVENT_FIELD_INPUTS.end.exactOptional(),
+    start: EVENT_FIELD_INPUTS.start.nullable().exactOptional().describe(START_WORDS),
+    end: EVENT_FIELD_INPUTS.end.nullable().exactOptional().describe(END_WORDS),
     location: EVENT_FIELD_INPUTS.location
+      .nullable()
       .exactOptional()
       .describe(
         'The new place, such as 12 High Street, or an empty text to take the place out. Leave it out to keep it.',
       ),
     description: EVENT_FIELD_INPUTS.description
+      .nullable()
       .exactOptional()
       .describe(
         'The new notes, which replace all of the old ones, or an empty text to take them out. Leave it out to keep them.',
@@ -61,6 +72,16 @@ const changeInput = z
       .exactOptional()
       .describe('The address of each guest to take off the event, such as sam@example.org.'),
   })
+  .transform((input) =>
+    toExactOptional({
+      ...input,
+      title: input.title ?? undefined,
+      start: input.start ?? undefined,
+      end: input.end ?? undefined,
+      location: input.location ?? undefined,
+      description: input.description ?? undefined,
+    }),
+  )
   .refine((input) => (input.start === undefined) === (input.end === undefined), {
     path: ['end'],
     error: 'give start and end together',

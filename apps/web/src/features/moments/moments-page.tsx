@@ -1,0 +1,188 @@
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { runRead } from '../../system/act/run-read.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { LISTED_MOMENTS } from './constants.ts';
+import { MomentsExport } from './moments-export.tsx';
+import type { MomentSummary, MomentsSearch } from './types.ts';
+
+export interface MomentsPageProps {
+  readonly search: MomentsSearch;
+  readonly onSearch: (search: MomentsSearch) => void;
+}
+
+const firstPage: string | null = null;
+
+// The moments, newest first. A search gives one page, of the best matches.
+export function MomentsPage(props: MomentsPageProps): ReactNode {
+  const nixie = useNixieClient();
+  const search = props.search;
+  const query = search.query;
+
+  const input = {
+    ...(query === undefined ? {} : { query }),
+    ...(search.retired === true ? { includeRetired: true } : {}),
+    limit: LISTED_MOMENTS,
+  };
+
+  const found = useInfiniteQuery({
+    queryKey: [...buildOperationKey('moments.find'), input, 'pages'],
+    queryFn: (context) =>
+      runRead(nixie, 'moments.find', {
+        ...input,
+        ...(context.pageParam === null ? {} : { after: context.pageParam }),
+      }),
+    initialPageParam: firstPage,
+    getNextPageParam: (page) => page.next ?? undefined,
+  });
+
+  const moments = (found.data?.pages.flatMap((page) => page.moments) ?? []).toSorted(
+    (left, right) => right.keptAtMs - left.keptAtMs,
+  );
+
+  const isWordsOnly = query !== undefined && found.data?.pages[0]?.isMeaningReady === false;
+
+  return (
+    <main className={pageStyles.page}>
+      <h1 className={pageStyles.heading}>Moments</h1>
+      <MomentsSearchForm onSearch={props.onSearch} search={search} />
+      <MomentsExport />
+      {isWordsOnly ? (
+        <p className={pageStyles.muted}>
+          This search went by words alone, because search by meaning isn't ready yet.
+        </p>
+      ) : null}
+      {found.isPending ? <p className={pageStyles.muted}>Loading the moments…</p> : null}
+      {found.isError ? (
+        <p role="alert">
+          The moments did not load. {describeRequestError(found.error)}{' '}
+          <button
+            className={pageStyles.button}
+            onClick={() => {
+              void found.refetch();
+            }}
+            type="button"
+          >
+            Load them again
+          </button>
+        </p>
+      ) : null}
+      {found.isSuccess && moments.length === 0 ? (
+        <p className={pageStyles.muted}>
+          {query === undefined
+            ? 'No moments yet. Ask nixie to keep a part of your conversation.'
+            : 'No moment matches the search.'}
+        </p>
+      ) : null}
+      <ol aria-label="Moments" className={pageStyles.list}>
+        {moments.map((moment) => (
+          <MomentRow key={moment.momentID} moment={moment} />
+        ))}
+      </ol>
+      {found.hasNextPage ? (
+        <button
+          className={pageStyles.button}
+          disabled={found.isFetchingNextPage}
+          onClick={() => {
+            void found.fetchNextPage();
+          }}
+          type="button"
+        >
+          {found.isFetchingNextPage ? 'Loading…' : 'Show older moments'}
+        </button>
+      ) : null}
+    </main>
+  );
+}
+
+function MomentsSearchForm(props: MomentsPageProps): ReactNode {
+  const [text, setText] = useState(props.search.query ?? '');
+  const isRetired = props.search.retired === true;
+
+  const submit = (includesRetired: boolean): void => {
+    const query = text.trim();
+
+    props.onSearch({
+      ...(query === '' ? {} : { query }),
+      ...(includesRetired ? { retired: true } : {}),
+    });
+  };
+
+  return (
+    <form
+      aria-label="Search moments"
+      className={pageStyles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+
+        submit(isRetired);
+      }}
+      role="search"
+    >
+      <input
+        aria-label="Words"
+        maxLength={500}
+        onChange={(event) => {
+          setText(event.target.value);
+        }}
+        placeholder="Words in a title, a note or a reflection"
+        value={text}
+      />
+      <button className={pageStyles.button} type="submit">
+        Search
+      </button>
+      <label className={pageStyles.check}>
+        <input
+          checked={isRetired}
+          onChange={(event) => {
+            submit(event.target.checked);
+          }}
+          type="checkbox"
+        />
+        Show retired moments
+      </label>
+    </form>
+  );
+}
+
+interface MomentRowProps {
+  readonly moment: MomentSummary;
+}
+
+function MomentRow(props: MomentRowProps): ReactNode {
+  const moment = props.moment;
+  const title = moment.title ?? 'A moment that nixie cannot read';
+  const reflections = moment.reflectionCount;
+
+  return (
+    <li aria-label={title} className={pageStyles.row}>
+      <Link
+        className={pageStyles.link}
+        params={{ momentID: moment.momentID }}
+        to="/moments/$momentID"
+      >
+        {title}
+      </Link>
+      <span className={pageStyles.muted}>
+        Kept by {moment.taskName === null ? 'nixie' : `the task “${moment.taskName}”`}{' '}
+        <ShownTime atMs={moment.keptAtMs} />
+        {moment.editedAtMs === null ? null : (
+          <>
+            {' · edited '}
+            <ShownTime atMs={moment.editedAtMs} />
+          </>
+        )}
+        {reflections === 0
+          ? null
+          : ` · ${String(reflections)} ${reflections === 1 ? 'reflection' : 'reflections'}`}
+        {moment.state === 'retired' ? ' · retired' : null}
+      </span>
+    </li>
+  );
+}

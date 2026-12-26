@@ -1,10 +1,12 @@
 import type { Clock, MemoryProjection } from '@heynixie/kernel';
 import { waitUntil } from '@zgeoff/std';
 import { match } from 'ts-pattern';
+import { isSameAddress } from '../address/is-same-address.ts';
 import { MCP_KINDS } from '../constants.ts';
-import type { ConnectedServer } from '../types.ts';
+import type { CallAsk, ConnectedServer } from '../types.ts';
 import type { ServerTimes } from './collect-listings.ts';
 import { findTrouble } from './find-trouble.ts';
+import { parseCallAsked } from './parse-call-asked.ts';
 import { parseHealthChanged } from './parse-health-changed.ts';
 import { parseListed } from './parse-listed.ts';
 import { parseServerFacts } from './parse-server-facts.ts';
@@ -26,6 +28,9 @@ export interface ServerList {
   readonly times: ReadonlyMap<string, ServerTimes>;
   readonly noteTimes: (id: string, times: ServerTimes) => void;
 
+  // What each call that waits last asked the user, by its action, also after a restart.
+  readonly findAsk: (actionID: string) => CallAsk | null;
+
   // Calls the listener after each server that there is a new reason to ask at once.
   readonly onChanged: (listener: () => void) => void;
 
@@ -38,6 +43,9 @@ export interface ServerList {
 export function createServerList(localOrigins: ReadonlySet<string>): ServerList {
   const held = new Map<string, ConnectedServer>();
   const times = new Map<string, ServerTimes>();
+
+  // By the action, with the server that the call goes to.
+  const asks = new Map<string, { readonly serverID: string; readonly ask: CallAsk }>();
 
   const listeners: (() => void)[] = [];
 
@@ -67,6 +75,13 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
     held.delete(id);
     times.delete(id);
 
+    // A call can end without a word once its server is gone.
+    for (const [actionID, asked] of asks) {
+      if (asked.serverID === id) {
+        asks.delete(actionID);
+      }
+    }
+
     wakeWaiting();
   };
 
@@ -87,6 +102,7 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
     findByID,
     findNamed: (name) => list().find((server) => server.name === name) ?? null,
     localOrigins,
+    findAsk: (actionID) => asks.get(actionID)?.ask ?? null,
     times,
     noteTimes: (id, noted) => {
       times.set(id, noted);
@@ -135,8 +151,10 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
             keep({
               ...parseServerFacts(kind, event.data, null),
               id,
+              addressSeq: event.seq,
               listing: null,
               listingID: null,
+              toolSeqs: new Map(),
               gone: [],
               isUnhealthy: false,
             });
@@ -144,11 +162,17 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
             askAgain(id);
           })
           .with(MCP_KINDS.changed, (kind) => {
-            change(id, (server) => ({
-              ...server,
-              ...parseServerFacts(kind, event.data, server),
-              isUnhealthy: false,
-            }));
+            change(id, (server) => {
+              const facts = parseServerFacts(kind, event.data, server);
+              const isMoved = !isSameAddress(server.address, facts.address);
+
+              return {
+                ...server,
+                ...facts,
+                addressSeq: isMoved ? event.seq : server.addressSeq,
+                isUnhealthy: false,
+              };
+            });
 
             askAgain(id);
           })
@@ -180,9 +204,24 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
             wakeWaiting();
           })
           .with(MCP_KINDS.listed, () => {
-            const { serverID, gone, ...listing } = parseListed(event.data);
+            const { serverID, gone, unchanged, ...listing } = parseListed(event.data);
 
-            change(serverID, (server) => ({ ...server, listing, listingID: id, gone }));
+            const kept = new Map(unchanged.map((tool) => [tool.name, tool.seq]));
+
+            const toolSeqs = new Map(
+              listing.tools.map((tool) => [tool.name, kept.get(tool.name) ?? event.seq]),
+            );
+
+            change(serverID, (server) => ({ ...server, listing, listingID: id, toolSeqs, gone }));
+          })
+          .with(MCP_KINDS.callAsked, () => {
+            const asked = parseCallAsked(event.data);
+
+            if (asked.ask === null) {
+              asks.delete(asked.actionID);
+            } else {
+              asks.set(asked.actionID, { serverID: id, ask: asked.ask });
+            }
           })
           .with(MCP_KINDS.healthChanged, () => {
             change(id, (server) => ({
@@ -203,6 +242,7 @@ export function createServerList(localOrigins: ReadonlySet<string>): ServerList 
       clear: () => {
         held.clear();
         times.clear();
+        asks.clear();
 
         wakeWaiting();
       },

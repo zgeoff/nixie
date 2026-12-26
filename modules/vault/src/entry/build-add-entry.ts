@@ -9,7 +9,7 @@ import {
 import { writeFirstGroup } from '../group/write-first-group.ts';
 import { readGroups } from '../state/read-groups.ts';
 import type { VaultKit, VaultPlan, VaultReadTx } from '../types.ts';
-import { buildCardValues } from './build-card-values.ts';
+import { buildCardValue } from './build-card-value.ts';
 import { buildPasswordSites } from './build-password-sites.ts';
 import { vaultInputs } from './vault-inputs.ts';
 import { refuseVault, vaultRefusal } from './vault-refusal.ts';
@@ -113,6 +113,6 @@ function buildNewEntry(input: AddInput, groupID: string): NewEntry {
     groupID,
     isAssistantOwned: false,
     isPending: false,
-    values: buildCardValues(input),
+    values: [buildCardValue(input)],
   };
 }

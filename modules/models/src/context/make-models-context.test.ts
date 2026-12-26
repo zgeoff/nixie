@@ -1,30 +1,25 @@
 import { expect, test } from 'bun:test';
 import type { ContextQuery } from '@heynixie/agent';
-import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
-import { secrets } from '@heynixie/secrets';
+import { startTestDistribution } from '@heynixie/test-distribution';
 import { z } from 'zod';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 import { makeModelsContext } from './make-models-context.ts';
 
 async function setupTest() {
-  const models = createModels({
-    providers: [buildTestProvider({ id: 'orchard' }), buildTestProvider({ id: 'meadow' })],
-    warnDays: 3,
-  });
+  const ctx = await startTestDistribution(
+    () => {
+      const models = createModels({
+        providers: [buildTestProvider({ id: 'orchard' }), buildTestProvider({ id: 'meadow' })],
+        warnDays: 3,
+      });
 
-  const testHost = await startTestHost({
-    features: [models.feature],
-    services: [secrets.create({ alsoKnown: new Set() })],
-    startMs: Date.parse('2027-03-01T00:00:00Z'),
-  });
+      return { features: [models.feature] as const };
+    },
+    { startsAt: '2027-03-01T00:00:00Z' },
+  );
 
-  await waitForQuiet();
-
-  const act = (operation: string, input: object) =>
-    testHost.capability().actByName(operation, input);
-
-  await act('models.choose', {
+  await ctx.owner.act('models.choose', {
     conversation: { provider: 'orchard', model: 'pear-1' },
     task: { provider: 'meadow', model: 'pear-1' },
   });
@@ -32,11 +27,11 @@ async function setupTest() {
   const source = makeModelsContext({ ownerName: 'Wren' });
 
   return {
-    act,
+    owner: ctx.owner,
     read: (
       opening: ContextQuery['opening'],
       run: ContextQuery['act'] = (operation, input) =>
-        testHost.capability().actByName(operation, z.looseObject({}).parse(input)),
+        ctx.kernel.capability().actByName(operation, z.looseObject({}).parse(input)),
     ) =>
       source(
         {
@@ -60,7 +55,11 @@ async function setupTest() {
 test('it tells the model that the key it runs on ends soon, once the warning time begins', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1', lastDay: '2027-03-04' });
+  await ctx.owner.act('models.connect', {
+    provider: 'orchard',
+    key: 'key-1',
+    lastDay: '2027-03-04',
+  });
 
   const blocks = await ctx.read('first');
 
@@ -77,8 +76,17 @@ test('it tells the model that the key it runs on ends soon, once the warning tim
 test('it tells the model nothing of a key that is more than the warning time from its end, or that only tasks use', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1', lastDay: '2027-03-05' });
-  await ctx.act('models.connect', { provider: 'meadow', key: 'key-2', lastDay: '2027-03-02' });
+  await ctx.owner.act('models.connect', {
+    provider: 'orchard',
+    key: 'key-1',
+    lastDay: '2027-03-05',
+  });
+
+  await ctx.owner.act('models.connect', {
+    provider: 'meadow',
+    key: 'key-2',
+    lastDay: '2027-03-02',
+  });
 
   const blocks = await ctx.read('first');
 

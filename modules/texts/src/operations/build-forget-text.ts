@@ -7,7 +7,8 @@ import { readTextRow } from '../state/read-text-row.ts';
 import { readTexts } from '../state/read-texts.ts';
 import type { TextsScope } from '../types.ts';
 import { textIDInput } from './build-read-text.ts';
-import { UNKNOWN_TEXT_WORDS, unknownText } from './unknown-text.ts';
+import { describeTextRefusal, textRefusal } from './describe-text-refusal.ts';
+import { readNumberRefusal } from './read-number-refusal.ts';
 
 const forgetOutput = z.object({
   kind: z.literal('forgotten'),
@@ -21,16 +22,17 @@ export function buildForgetText(): Operation<
   TextsScope,
   z.infer<typeof textIDInput>,
   z.infer<typeof forgetOutput>,
-  z.infer<typeof unknownText>
+  z.infer<typeof textRefusal>
 > {
   return {
     description:
       'Erases one text for good: its sender, its words and each message that woke you with it. Use it when {{ owner.name }} asks you to forget a text, or for a code you no longer need. The phone provider keeps its own copy.',
     input: textIDInput,
     output: forgetOutput,
-    refusal: unknownText,
-    describeRefusal: () => UNKNOWN_TEXT_WORDS,
+    refusal: textRefusal,
+    describeRefusal: describeTextRefusal,
     isOffered: readHasNumber,
+    check: (_input, tx) => readNumberRefusal(tx),
     impact: () => ({
       changesData: true,
       undoable: false,
@@ -42,6 +44,12 @@ export function buildForgetText(): Operation<
       fields: await readFields(tx, input.textID),
     }),
     apply: async (tx, input) => {
+      const refused = await readNumberRefusal(tx);
+
+      if (refused !== undefined) {
+        return refused;
+      }
+
       const row = await readTextRow(tx, input.textID);
 
       if (row?.direction !== 'in' || row.event_id === null) {
