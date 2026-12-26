@@ -417,6 +417,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readToolUses: (wired, query) => running.readToolUses(wired, query),
     readWaitingQuestions: needs.readWaitingQuestions,
     readPersona: instructing.readPersona,
+    listFeatures: reach.listFeatures,
   });
 
   const guest = parts.model?.sandboxes?.kind;

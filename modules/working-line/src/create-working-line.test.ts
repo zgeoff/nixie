@@ -46,6 +46,7 @@ async function setupTest() {
 
       return Promise.resolve({ ...read, calls: read.calls.slice(-query.limit) });
     },
+    pickRunningInput: (_toolName, input) => input,
     readWaitingQuestions: () => {
       seen.checks += 1;
 
