@@ -7,9 +7,6 @@ export interface UnreadFacts {
   readonly nowMs: number;
   readonly hasPendingWake: boolean;
 
-  // A pause leaves the thread to the user, so only a message of theirs that is due opens a turn.
-  readonly isForUser: boolean;
-
   // The place in the log before which a message that is still unread had no room in a full request.
   readonly leftBeforeSeq: number;
 
@@ -31,12 +28,8 @@ export function pickUnread(unread: readonly UnreadMessage[], facts: UnreadFacts)
     message.wakesAtMs !== null && message.wakesAtMs <= facts.nowMs;
 
   const readable = unread.filter((message) => message.text !== null);
-
-  const isWoken =
-    (facts.hasPendingWake && !facts.isForUser) ||
-    readable.some((message) => isDue(message) && (message.isFromUser || !facts.isForUser));
-
-  const isLeft = !facts.isForUser && collectLeftBehind(unread, facts.leftBeforeSeq).length > 0;
+  const isWoken = facts.hasPendingWake || readable.some((message) => isDue(message));
+  const isLeft = collectLeftBehind(unread, facts.leftBeforeSeq).length > 0;
 
   if (readable.length > 0 && (isWoken || isLeft)) {
     const waiting = unread.findIndex((message) => message.text !== null && message.endsBatch);

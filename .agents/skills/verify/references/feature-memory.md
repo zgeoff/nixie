@@ -9,9 +9,9 @@ moves, pins, retires, restores, forgets and exports facts there.
 
 - notice: a turn that changed memory shows a line such as "Remembered 1 fact". "View" opens it, with
   "Undo". A move of many facts is one line with no undo.
-- in-view: a line such as "Had 2 memories in view" opens with "View memories" to the facts the model
-  had before it in that turn. Each shows its short ID, its score and its first line, and opens to
-  its whole text. The score is "–" when no search by words brought the fact.
+- in-view: a turn's line counts the facts the model had before it, such as "2 memories", and opens
+  to them. Each shows its short ID, its score and its first line, and opens to its whole text. The
+  score is "–" when no search by words brought the fact.
 - memory-page: `/memory` opens with the pinned facts, what is new this week and the topics. Links
   open the lists: nixie's self-notes, ending soon, unused, retired and forgotten.
 - item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a

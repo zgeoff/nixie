@@ -287,7 +287,9 @@ type UnsentState =
 
 - The confirmation asks every module, and shows each one's lines in turn.
 - When a module fails or takes over 5 seconds, the confirmation says that it couldn't check that
-  feature, and still offers the forget.
+  feature, and still offers the forget. The conversation is the one exception: for its messages and
+  tool calls, the confirmation then says that it could not read what the forget removes, and offers
+  no forget, unless only the feature that ran the program couldn't answer.
 - An item that the assistant marked private reads "a private note", and never its title.
 - The module whose `subjects.types` names a type owns it, and the build's check refuses a second
   owner. The page runs one action: the `forget` that its owner describes, or else the one described
@@ -382,7 +384,7 @@ The vault's module does all of this. The system half of the client knows nothing
 | Arrives                | A press                                                 | An unsent message                                                                         | A forget's confirmation                           |
 | ---------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | a forget               | The page reads again, and the press gets nixie's answer | A posted one that was forgotten leaves the list                                           | The subject is already gone, and the page says so |
-| a pause                | nixie answers that it is held                           | It posts, because the conversation runs while nixie is paused                             | Runs                                              |
+| a pause                | nixie answers that it is held                           | It posts, and waits in the conversation for its answer until you resume                   | Runs                                              |
 | a crash or restart     | Tries again with the same ID                            | `find` first, then the same ID                                                            | Opens again and asks each module again            |
 | a silent service       | Tries again with growing pauses, up to a minute         | Tries again with growing pauses. Once nixie answers, one over 2 minutes old waits for you | Names the feature it couldn't check               |
 | the same request twice | One action                                              | One message                                                                               | The second forget finds nothing left              |
@@ -434,8 +436,6 @@ The vault's module does all of this. The system half of the client knows nothing
   [wall screens](../features/wall-screens.md) the second.
 - **The `forget` of an action.** The page takes a described `forget` only from the owner of the
   subject or of `madeWith`. So for an action it runs `kernel.forget`, whatever a module describes.
-- **A message that waits in a pause.** The conversation answers you while nixie is paused, and is to
-  wait until you resume.
 - **Notes in a task's timeline.** Only the conversation draws what `useTimelineNotes` gives.
   [Moments](../features/moments.md) and [tasks](../features/tasks.md) need it on a task's page.
 - **`describeThread`**, an optional field of a module. It gives the label and the link of a thread
@@ -457,8 +457,6 @@ The vault's module does all of this. The system half of the client knows nothing
   pages.
 - **A module's lines about a forget,** for every feature but the conversation, files, code runs and
   the notebook, such as memory and tasks.
-- **The spans of an unsent message.** The composer can't tell a paste from typing, so a message that
-  waits keeps no spans.
 - **A box to write to a task on its page.** The page shows the task and takes no message.
 - No test answers a card on one device while another shows it on screen. One test covers a page that
   was hidden meanwhile.

@@ -8,8 +8,8 @@ import { buildBalancedCondition } from './build-balanced-condition.ts';
 import { buildMockConditionInput } from './build-mock-condition-input.ts';
 
 // The parser counts 5 nodes in each term `operation.lowerAscii().lowerAscii().contains("m0")`.
-// Timing found it the costliest: lowerAscii copies the text, about 100 times as slowly when it is
-// 2-byte. A loop body reads only its element, so the terms sit outside any macro.
+// Timing found it the costliest that the limits on work stop: lowerAscii copies the text, about 100
+// times as slowly when it is 2-byte. A loop body reads only its element, so the terms sit outside any macro.
 const nodesPerTerm = 5;
 
 export interface CostliestConditionOptions {

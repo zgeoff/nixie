@@ -1,7 +1,15 @@
-import type { ActionID, ActionOrigin, SubjectID, WiredPort } from '@heynixie/kernel';
+import type {
+  ActionID,
+  ActionOrigin,
+  Clock,
+  SubjectID,
+  SubjectRef,
+  WiredPort,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { PageReader } from '@heynixie/page-text';
-import type { ChangedSignIn, SecretHandle, SignInHandle } from '@heynixie/secrets';
-import type { PERMISSIONS } from './constants.ts';
+import type { SecretHandle, SignInHandle } from '@heynixie/secrets';
+import type { FAILING_REASONS, PERMISSIONS } from './constants.ts';
 
 export interface GoogleOptions {
   // The thread that hears that an account broke, works again or was turned off.
@@ -13,6 +21,15 @@ export interface GoogleOptions {
 
   // The user's configured name.
   readonly ownerName: string;
+
+  // The host's own clock, which a read waits on before it goes out again.
+  readonly clock: Clock;
+
+  // The user's time zone, which a card shows each time in.
+  readonly readZone: WiredReadPort<[], string>;
+
+  // The ID that the assistant reads for an account, which the page and the health of nixie show too.
+  readonly readShortID: WiredReadPort<[subject: SubjectRef], string | null>;
 
   // Where Google sends your browser back to, or null while nixie has no web address.
   readonly returnURL: string | null;
@@ -58,10 +75,10 @@ export type PermissionState = 'granted' | 'left-out' | 'api-off';
 
 export type Permissions = Readonly<Record<Permission, PermissionState>>;
 
-// failing: its sign-in no longer renews, and may again. ended: only a new sign-in helps.
+// failing: its sign-in doesn't work, and may again. ended: only a new sign-in helps.
 export type AccountState = 'working' | 'failing' | 'ended';
 
-export type FailingReason = NonNullable<ChangedSignIn['reason']>;
+export type FailingReason = (typeof FAILING_REASONS)[number];
 
 export type AccountID = SubjectID<'google.account'>;
 

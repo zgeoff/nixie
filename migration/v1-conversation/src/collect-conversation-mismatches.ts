@@ -1,15 +1,21 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { PastedSpans } from '@heynixie/conversation/import';
 import type { Mismatch } from '@heynixie/v1-import/extension';
-import type { ConversationPlan, PlannedMessage } from './types.ts';
+import type { ConversationPlan, PlannedMessage, StagedFile } from './types.ts';
 
 // What the staged log holds for one planned message.
 export interface StagedMessage {
   readonly forgotten: boolean;
   readonly text: string | null;
+  readonly pasted: PastedSpans;
   readonly from: PlannedMessage['from'];
   readonly hasShortID: boolean;
   readonly copiedFrom: readonly string[];
   readonly threadID: string | null;
   readonly isTaken: boolean;
+
+  // Each file it names, or null for one that no event saved.
+  readonly files: readonly (StagedFile | null)[];
 }
 
 export interface StagedConversation {
@@ -34,21 +40,40 @@ export function collectConversationMismatches(
       return [{ what, detail: 'missing from the staged store' }];
     }
 
+    const content = message.content.kind === 'present' ? message.content : null;
+    const copiedFrom = message.copiedFrom.toSorted();
+
     const expected = {
-      forgotten: message.content.kind === 'erased',
-      text: message.content.kind === 'present' ? message.content.text : null,
+      forgotten: content === null,
+      text: content?.text ?? null,
+      pasted: content?.pasted ?? [],
       from: message.from,
       hasShortID: true,
-      copiedFrom: [...message.copiedFrom].toSorted(),
+      copiedFrom,
       threadID: plan.threadID,
       isTaken: true,
     };
 
-    const actual = { ...found, copiedFrom: [...found.copiedFrom].toSorted() };
+    const { files, ...rest } = found;
+    const actual = { ...rest, copiedFrom: found.copiedFrom.toSorted() };
 
-    return JSON.stringify(actual) === JSON.stringify(expected)
-      ? []
-      : [{ what, detail: 'reads back other than the v1 record it was imported from' }];
+    const expectedFiles = (content?.files ?? []).map((file) => ({
+      name: file.name,
+      mediaType: file.mediaType,
+      threadIDs: [plan.threadID],
+      messageIDs: [message.messageID],
+      copiedFrom,
+      holdsHistoryBytes: true,
+    }));
+
+    return [
+      ...(isDeepStrictEqual(actual, expected)
+        ? []
+        : [{ what, detail: 'reads back other than the v1 record it was imported from' }]),
+      ...(isDeepStrictEqual(files, expectedFiles)
+        ? []
+        : [{ what, detail: 'its files read back other than the attachments of its v1 record' }]),
+    ];
   });
 
   for (const detail of staged.unreadable) {

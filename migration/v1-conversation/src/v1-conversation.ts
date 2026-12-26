@@ -1,8 +1,10 @@
+import { pastedSpansSchema } from '@heynixie/conversation/import';
 import { UnreadableEventError } from '@heynixie/events';
 import type { EventEnvelope, EventLog, JsonObject } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { mintImportShortIDs } from '@heynixie/kernel/import';
-import type { ReadTransaction } from '@heynixie/storage';
+import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import {
   MESSAGE_SHORT_ID_PREFIX,
   MESSAGE_SUBJECT_TYPE,
@@ -16,11 +18,27 @@ import { buildConversationEvents } from './build-conversation-events.ts';
 import { collectConversationMismatches } from './collect-conversation-mismatches.ts';
 import type { StagedConversation, StagedMessage } from './collect-conversation-mismatches.ts';
 import { OPENED_V1_KINDS, collectConversationPlan } from './collect-conversation-plan.ts';
-import { COPIED_FROM_ROLE, EVENT_TARGET_TYPE } from './constants.ts';
-import type { HistoryEvent, KeyGone, PlannedMessage } from './types.ts';
+import {
+  COPIED_FROM_ROLE,
+  COPIES_ROLE,
+  EVENT_TARGET_TYPE,
+  FILE_SHORT_ID_PREFIX,
+} from './constants.ts';
+import { readStagedFiles } from './files/read-staged-files.ts';
+import { writeMessageFiles } from './files/write-message-files.ts';
+import { pickObject } from './pick-object.ts';
+import type {
+  ConversationPlan,
+  FileLinks,
+  HistoryEvent,
+  KeyGone,
+  MessageFiles,
+  PlannedMessage,
+} from './types.ts';
 
-// Imports the turns of the v1 conversation as conversation messages, so the owner can read and
-// forget them. It reads only the imported history, claims no v1 table, and writes only events.
+// Imports the turns of the v1 conversation as conversation messages, with the pictures and the
+// recordings they brought, so the owner can read and forget them. It reads only the imported
+// history and claims no v1 table.
 export function v1Conversation(): FeatureImporter {
   return {
     name: 'conversation',
@@ -45,7 +63,9 @@ async function runConversationImport(target: StagedStore) {
     };
   }
 
-  // v1 gave its messages no short ID, so each gets a random one in the kernel's form.
+  const fileCount = plan.messages.reduce((total, message) => total + countFiles(message), 0);
+
+  // v1 gave its messages and their files no short ID, so each gets a random one in the kernel's form.
   const result = await target.write(async (tx, log) => {
     const newShortID = await mintImportShortIDs(tx, log, {
       prefix: MESSAGE_SHORT_ID_PREFIX,
@@ -55,6 +75,7 @@ async function runConversationImport(target: StagedStore) {
 
     const records = buildConversationEvents(plan, {
       systemID: target.actors.systemID,
+      files: await writeFiles(tx, log, plan, fileCount),
       newID: () => crypto.randomUUID(),
       newShortID,
     });
@@ -75,6 +96,7 @@ async function runConversationImport(target: StagedStore) {
       'conversation.discarded': countGone(plan.messages, 'discarded'),
       'conversation.lost': countGone(plan.messages, 'lost'),
       'conversation.contextRecords': plan.sessionEventIDs.length,
+      'conversation.files': fileCount,
       'conversation.unseenAttachments': plan.unseenAttachments,
     },
     excluded: [],
@@ -144,8 +166,7 @@ async function* readAllEvents(tx: ReadTransaction, log: EventLog): AsyncGenerato
 }
 
 function pickV1Sequence(clear: JsonObject, eventID: string): number {
-  const v1 = clear['v1'];
-  const sequence = isJsonObject(v1) ? v1['sequence'] : null;
+  const sequence = pickObject(clear['v1'])?.['sequence'];
 
   if (typeof sequence !== 'number') {
     throw new TypeError(`history event ${eventID} names no v1 sequence`);
@@ -154,14 +175,9 @@ function pickV1Sequence(clear: JsonObject, eventID: string): number {
   return sequence;
 }
 
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 // The history import marks a key gone with no v1 erasure behind it as lost or discarded.
 function pickKeyGone(clear: JsonObject): KeyGone {
-  const v1 = clear['v1'];
-  const keyGone = isJsonObject(v1) ? v1['keyGone'] : undefined;
+  const keyGone = pickObject(clear['v1'])?.['keyGone'];
 
   return keyGone === 'lost' || keyGone === 'discarded' ? keyGone : 'forgotten';
 }
@@ -181,34 +197,79 @@ async function readOpenedPayload(
   return read.kind === 'present' ? read.payload : null;
 }
 
+function countFiles(message: PlannedMessage): number {
+  return message.content.kind === 'present' ? message.content.files.length : 0;
+}
+
+// The files of each message that brought any, by message ID.
+async function writeFiles(
+  tx: WriteTransaction,
+  log: EventLog,
+  plan: ConversationPlan,
+  count: number,
+): Promise<ReadonlyMap<string, MessageFiles>> {
+  const threadID = plan.threadID;
+
+  const files = new Map<string, MessageFiles>();
+
+  if (threadID === null) {
+    return files;
+  }
+
+  const newShortID = await mintImportShortIDs(tx, log, {
+    prefix: FILE_SHORT_ID_PREFIX,
+    count,
+    ids: { bytes: (length) => crypto.getRandomValues(new Uint8Array(length)) },
+  });
+
+  for (const message of plan.messages.filter((planned) => countFiles(planned) > 0)) {
+    const written = await writeMessageFiles(tx, log, message, {
+      threadID,
+      newID: () => crypto.randomUUID(),
+      newShortID,
+    });
+
+    files.set(message.messageID, written);
+  }
+
+  return files;
+}
+
 function countGone(messages: readonly PlannedMessage[], keyGone: KeyGone): number {
   return messages.filter(
     (message) => message.content.kind === 'erased' && message.content.keyGone === keyGone,
   ).length;
 }
 
-async function readMismatches(target: StagedStore) {
-  const read = await target.read(async (tx, log) => {
+function readMismatches(target: StagedStore) {
+  return target.read(async (tx, log) => {
     const events = await readHistoryEvents(tx, log);
-    const staged = await readStaged(tx, log);
 
-    return { events, staged };
+    const plan = collectConversationPlan(events);
+
+    if (plan.damaged.length > 0) {
+      return plan.damaged.map((detail) => ({ what: 'conversation history', detail }));
+    }
+
+    const staged = await readStaged(tx, log, plan);
+
+    return collectConversationMismatches(plan, staged);
   });
-
-  const plan = collectConversationPlan(read.events);
-
-  if (plan.damaged.length > 0) {
-    return plan.damaged.map((detail) => ({ what: 'conversation history', detail }));
-  }
-
-  return collectConversationMismatches(plan, read.staged);
 }
 
-type OpenedMessage = Omit<StagedMessage, 'isTaken'>;
+interface OpenedMessage extends Omit<StagedMessage, 'isTaken' | 'files'> {
+  readonly fileIDs: readonly string[];
+}
 
-// The conversation's imported events, read back through the log as any reader sees them.
-async function readStaged(tx: ReadTransaction, log: EventLog): Promise<StagedConversation> {
+// The conversation's imported events, read back through the log as any reader sees them, with the
+// files of each planned message.
+async function readStaged(
+  tx: ReadTransaction,
+  log: EventLog,
+  plan: ConversationPlan,
+): Promise<StagedConversation> {
   const opened = new Map<string, OpenedMessage>();
+  const links = new Map<string, FileLinks>();
   const taken = new Set<string>();
 
   const unreadable: string[] = [];
@@ -226,6 +287,11 @@ async function readStaged(tx: ReadTransaction, log: EventLog): Promise<StagedCon
         const message = await readStagedMessage(tx, log, envelope);
 
         opened.set(envelope.subject.id, message);
+      } else if (envelope.subject.type === FILE_SUBJECT_TYPE) {
+        links.set(envelope.subject.id, {
+          messageIDs: collectTargets(envelope, COPIES_ROLE, MESSAGE_SUBJECT_TYPE),
+          copiedFrom: collectCopiedFrom(envelope),
+        });
       }
     } catch (error) {
       if (!(error instanceof UnreadableEventError)) {
@@ -236,22 +302,32 @@ async function readStaged(tx: ReadTransaction, log: EventLog): Promise<StagedCon
     }
   }
 
-  const messages = new Map(
-    [...opened].map(([messageID, message]): [string, StagedMessage] => [
-      messageID,
-      { ...message, isTaken: message.from === 'assistant' || taken.has(messageID) },
-    ]),
-  );
+  const messages = new Map<string, StagedMessage>();
+
+  for (const planned of plan.messages) {
+    const message = opened.get(planned.messageID);
+
+    if (message !== undefined) {
+      const { fileIDs, ...facts } = message;
+
+      messages.set(planned.messageID, {
+        ...facts,
+        isTaken: message.from === 'assistant' || taken.has(planned.messageID),
+        files: await readStagedFiles(tx, log, planned, { fileIDs, links }),
+      });
+    }
+  }
 
   return { messages, sessionCopies, unreadable };
 }
 
 function collectCopiedFrom(envelope: EventEnvelope): string[] {
+  return collectTargets(envelope, COPIED_FROM_ROLE, EVENT_TARGET_TYPE);
+}
+
+function collectTargets(envelope: EventEnvelope, role: string, type: string): string[] {
   return envelope.references
-    .filter(
-      (reference) =>
-        reference.role === COPIED_FROM_ROLE && reference.target.type === EVENT_TARGET_TYPE,
-    )
+    .filter((reference) => reference.role === role && reference.target.type === type)
     .map((reference) => reference.target.id);
 }
 
@@ -271,17 +347,22 @@ async function readStagedMessage(
   const message = pickMessageFacts(envelope);
 
   const value =
-    read.kind === 'present' ? parseMessagePayload(message.kind, read.payload).value : null;
+    read.kind === 'present'
+      ? pickObject(parseMessagePayload(message.kind, read.payload).value)
+      : null;
 
-  const text = isJsonObject(value) ? value['text'] : null;
+  const text = value?.['text'];
+  const fileIDs = value?.['fileIDs'];
 
   return {
     forgotten: envelope.payload.kind === 'erased',
     text: typeof text === 'string' ? text : null,
+    pasted: pastedSpansSchema.safeParse(value?.['pasted']).data ?? [],
     from: message.from,
     hasShortID: envelope.shortID !== null,
     copiedFrom: collectCopiedFrom(envelope),
     threadID: message.threadID,
+    fileIDs: Array.isArray(fileIDs) ? fileIDs.filter((id) => typeof id === 'string') : [],
   };
 }
 

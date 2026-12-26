@@ -91,3 +91,37 @@ test('it loses each request that names an operation, and waits for a button that
 
   expect({ status, list }).toStrictEqual({ status: 'lost', list: 'answered' });
 });
+
+test('it pastes what it cut as a paste, and picks a file in a file field', async () => {
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response(
+        "<textarea></textarea><input type=file><script>const seen = []; document.querySelector('textarea').addEventListener('beforeinput', (event) => { seen.push(event.inputType); }); document.querySelector('input').addEventListener('change', (event) => { seen.push(event.target.files[0].name); })</script>",
+        { headers: { 'content-type': 'text/html' } },
+      ),
+  });
+
+  onTestFinished(async () => {
+    await server.stop(true);
+  });
+
+  const page = await openBrowserPage(server.url.origin, () => Promise.resolve('unused-code'));
+
+  await page.view.navigate(server.url.origin);
+  await page.view.click('textarea');
+  await page.view.type('Plum');
+  await page.pressEditKeys('selectAll');
+  await page.pressEditKeys('cut');
+  await page.pressEditKeys('paste');
+  await page.updateFileField('input', import.meta.path);
+
+  const seen: unknown = await page.view.evaluate('seen');
+
+  expect(seen).toIncludeAllMembers([
+    'deleteByCut',
+    'insertFromPaste',
+    'open-browser-page.browser.test.ts',
+  ]);
+});

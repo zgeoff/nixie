@@ -2,16 +2,35 @@
 name: project-testing
 description:
   "nixie's test facts: each test lane with its command, its limit and where CI runs it; what the
-  test preload does to requests and temp folders; how to test a feature or core-tier code on a real
-  SQLite store; when to crash, restart or really kill a host; how to test a web client screen; how
-  to start nixie from a copied installed store, and add a feature or a row to it; how to wait on the
-  model and on workers that wake on a commit; and where to prove an import edge or a nixie lint
-  rule. Load it beside testing before you design, write, run or review a nixie test."
+  test preload does to requests and temp folders; which helper starts the code under test; how to
+  test a feature or core-tier code on a real SQLite store; when to crash, restart or really kill a
+  host; how to test a web client screen; how to start nixie from a copied installed store, and add a
+  feature or a row to it; how to wait on the model and on workers that wake on a commit; and where
+  to prove an import edge or a nixie lint rule. Load it beside testing before you design, write, run
+  or review a nixie test."
 metadata:
   kind: rule-set
 ---
 
 # nixie testing
+
+## Which helper
+
+Take the first line that fits:
+
+1. A function works something out from its inputs: call it directly.
+2. The kernel or a core service does something: use
+   [`startTestHost`](../../../modules/kernel/src/test-utils/start-test-host.ts), beside that code.
+3. A feature does something, whichever distribution it is in: use
+   [`startTestDistribution`](../../../testing/distribution/src/start-test-distribution.ts), beside
+   the feature.
+4. The standard distribution does something, because of how it is wired or set up: use
+   [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts), in
+   `apps/nixie`.
+5. The real program survives being killed or restarted: write an e2e test, in `apps/nixie/e2e/`.
+
+To choose between 3 and 4, ask: "If someone built a different distribution with this feature, should
+this still be true?" When the answer is yes, take 3. When it is no, take 4.
 
 ## References
 
@@ -90,11 +109,16 @@ metadata:
 
 ## Tests on real SQLite
 
-- Run storage code against the real SQLite store, never a stand-in, because a stand-in can't run the
-  SQL that Kysely builds.
-- Test a feature on the real kernel with `startTestHost` from `@heynixie/kernel/test-utils`, in a
-  test file beside the code. It runs the feature's migrations on the test's own store, with a manual
+- Run storage code against the real SQLite store, because a stand-in can't run the SQL that Kysely
+  builds.
+- Test a feature with `startTestDistribution` from `@heynixie/test-distribution`, in a test file
+  beside the code. Test the kernel or a core service with `startTestHost` from
+  `@heynixie/kernel/test-utils`. Both run the migrations on the test's own store, with a manual
   clock and repeatable IDs.
+- With `startTestDistribution`, work that waits off the event loop, such as compressing bytes, can
+  still be running when `advanceTo`, `act` or `attempt` returns. Wait for its outcome with `waitFor`
+  from `@zgeoff/testing`. To test that nothing happened, first wait for an outcome that comes after
+  the work, then assert.
 - Test the rows a projection builds, live and after a rebuild, with `createProjectionStore` from
   `@heynixie/kernel/test-utils`.
 - Test core-tier code on a store from `createTestStore` in `@heynixie/storage/test-utils`, beside
@@ -105,12 +129,12 @@ metadata:
 
 ## Restarts, crashes and kills
 
-- Call `restart` on a `startTestHost` host to test a clean stop: a write in flight commits, and work
-  under way hears the abort.
+- Call `restart` on a `startTestHost` host, or on what `startTestDistribution` returns, to test a
+  clean stop: a write in flight commits, and work under way hears the abort.
 - Call `crash` to test what a kill leaves at one point of a write, a send or a worker's round: the
   write in flight rolls back, and nothing hears an abort. Pass it each feature from a new
   `defineFeature` call, and each service built again, because the crashed host never releases its
-  own.
+  own. `startTestDistribution` does both by calling your `build` again.
 - Expect code that already runs to go on until its next store call or clock sleep. So a test that
   counts model requests can see one more.
 - Await the promise that `crash` returns to get the next host. Never await a call to the crashed
@@ -131,10 +155,10 @@ metadata:
   assistant, call
   [`startAssistantTestHost`](../../../apps/nixie/src/loop/test-utils/start-assistant-test-host.ts),
   which starts on such a copy.
-- To add a feature to the nixie you start, pass `add` to
+- To add an invented feature to the nixie you start, pass `add` to
   [`startTestNixie`](../../../apps/nixie/src/start/test-utils/start-test-nixie.ts). Return the
-  feature, and one row for each of its operations that names every caller the test needs, such as
-  `you` for the user's own client. The start refuses a feature whose operation has no row.
+  feature, and one row for each of its operations. In each row, list every caller the test needs,
+  such as `you` for the user's own client. The start refuses a feature whose operation has no row.
 - Call an added operation from the user's client with `actByName`, because `act` takes only the
   distribution's own operations.
 - Call `buildTestNixie`, from the same file, when the test reads the plan and starts no host.

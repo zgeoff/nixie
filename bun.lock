@@ -719,6 +719,7 @@
       "dependencies": {
         "@heynixie/conversation": "workspace:*",
         "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/threads": "workspace:*",
@@ -1480,6 +1481,7 @@
       "devDependencies": {
         "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
+        "@heynixie/test-distribution": "workspace:*",
       },
     },
     "modules/rules": {
@@ -1497,6 +1499,7 @@
       },
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
+        "@zgeoff/rig": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -1820,6 +1823,28 @@
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+    },
+    "testing/distribution": {
+      "name": "@heynixie/test-distribution",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/devices": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/search": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/store-sqlite": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@heynixie/tool-surface": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+      "devDependencies": {
+        "kysely": "catalog:",
         "zod": "catalog:",
       },
     },
@@ -2243,6 +2268,8 @@
     "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:adapters/store-sqlite"],
 
     "@heynixie/tasks": ["@heynixie/tasks@workspace:modules/tasks"],
+
+    "@heynixie/test-distribution": ["@heynixie/test-distribution@workspace:testing/distribution"],
 
     "@heynixie/text-edit": ["@heynixie/text-edit@workspace:libs/text-edit"],
 

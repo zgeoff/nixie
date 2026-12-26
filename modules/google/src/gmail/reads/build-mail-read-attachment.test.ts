@@ -52,7 +52,7 @@ test('it reads a text attachment in parts', async () => {
       name: 'notes.txt',
       type: 'text/plain',
       bytes: 20_008,
-      text: '(L1] end',
+      text: '[L1] end',
       part: 2,
       parts: 2,
       picture: null,

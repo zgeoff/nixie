@@ -22,7 +22,7 @@ test('it lists the images, the migrations, and the settings that came and went',
 
 - \`origin\`
 
-## Settings that are gone, which nixie now refuses in config.yaml
+## Settings that are gone, which nixie now skips with a warning
 
 - \`hue\`
 `);

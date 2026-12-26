@@ -25,6 +25,16 @@ test('it lists the accounts in the order you first connected them', async () => 
   expect(listed.accounts.map((account) => account.accountID)).toStrictEqual([robinID, kitID]);
 });
 
+test('it lists each account with the short ID that the assistant reads for it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect(ctx.robin);
+
+  const listed = await ctx.listAccounts();
+
+  expect(listed.accounts[0]?.shortID).toStartWith('gac_');
+});
+
 test('it lists a task run only the accounts that it may use', async () => {
   const ctx = await setupTest();
 

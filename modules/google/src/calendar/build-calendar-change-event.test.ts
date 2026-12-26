@@ -166,24 +166,92 @@ test('it still emails the last guest that a change takes off', async () => {
   expect(ctx.impacts.at(-1)).toMatchObject({ reaches: ['sam@example.org'] });
 });
 
+test('it gives an event the title that nixie last saw after somebody renamed it in Google', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ location: 'The near row' });
+
+  ctx.calendar.change(ctx.address, 'pears', { summary: 'Prune the plums' });
+
+  const changed = await ctx.change({
+    eventID,
+    title: 'Prune the pears',
+    location: 'The far row',
+  });
+
+  expect(changed.kind).toBe('done');
+  expect(ctx.getPears()).toMatchObject({ summary: 'Prune the pears', location: 'The far row' });
+});
+
+test('it invites a guest again who left the event since nixie last read it', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ attendees: [{ email: 'sam@example.org' }] });
+
+  ctx.calendar.change(ctx.address, 'pears', { attendees: [] });
+
+  const changed = await ctx.change({ eventID, addGuests: ['sam@example.org'] });
+
+  expect(changed.kind).toBe('done');
+  expect(ctx.getPears().attendees).toMatchObject([{ email: 'sam@example.org' }]);
+});
+
 test.each([
-  { title: 'nothing at all', event: {}, input: {}, kind: 'nothing-to-change' },
   {
     title: 'the title and the times that it has',
-    event: {},
     input: {
       title: 'Prune the pears',
       start: '2027-03-01T20:00:00Z',
       end: '2027-03-01T21:00:00Z',
     },
-    kind: 'nothing-to-change',
   },
   {
     title: 'a guest who is there already, written in another form',
-    event: { attendees: [{ email: 'sam@example.org' }] },
     input: { addGuests: ['SAM@example.org'] },
-    kind: 'nothing-to-change',
   },
+  {
+    title: 'the event without the guest to take off',
+    input: { removeGuests: ['lee@example.org'] },
+  },
+])('it writes nothing and emails nobody when Google shows $title', async (row) => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ attendees: [{ email: 'sam@example.org' }] });
+  const changed = await ctx.change({ eventID, ...row.input });
+
+  expect(changed).toMatchObject({
+    kind: 'sent',
+    outcome: { kind: 'failed', reason: expect.stringContaining('already stands as you asked') },
+  });
+
+  expect(ctx.listWrites()).toStrictEqual([]);
+  expect(ctx.calendar.emails).toStrictEqual([]);
+});
+
+test('it does not take a guest for gone when Google leaves some out of the event', async () => {
+  const ctx = await setupTest();
+
+  const eventID = await ctx.showEvent({
+    attendees: [{ email: 'sam@example.org' }, { email: 'lee@example.org' }],
+  });
+
+  ctx.calendar.change(ctx.address, 'pears', {
+    attendees: [{ email: 'sam@example.org' }],
+    hiddenGuests: ['lee@example.org'],
+  });
+
+  const changed = await ctx.change({ eventID, removeGuests: ['lee@example.org'] });
+
+  expect(changed).toMatchObject({
+    kind: 'sent',
+    outcome: {
+      kind: 'failed',
+      reason: expect.stringContaining('The people whom Google would email'),
+    },
+  });
+
+  expect(ctx.listWrites()).toStrictEqual([]);
+});
+
+test.each([
+  { title: 'nothing at all', event: {}, input: {}, kind: 'nothing-to-change' },
   {
     title: 'only the account itself as a new guest',
     event: {},
@@ -291,17 +359,57 @@ test('it shows each field before and after, the notes too, and whom Google email
     {
       description: {
         value: {
-          sentence: 'Change the event Prune the pears',
-          fields: expect.arrayContaining([
+          sentence:
+            'Change "Prune the pears" on Tue 2 Mar 2027, 09:00 Auckland and email sam@example.org',
+          approveLabel: 'Send changes',
+          fields: [
             { label: 'Title', value: 'Prune the pears → Prune the plums' },
             {
               label: 'Starts',
-              value: 'Tue 2 Mar 2027, 09:00 (+13:00) → Tue 2 Mar 2027, 11:00 (+13:00)',
+              value: 'Tue 2 Mar 2027, 09:00 Auckland → Tue 2 Mar 2027, 11:00 Auckland',
             },
+            {
+              label: 'Ends',
+              value: 'Tue 2 Mar 2027, 10:00 Auckland → Tue 2 Mar 2027, 12:00 Auckland',
+            },
+            { label: 'Calendar', value: 'robin@library.example' },
             { label: 'Notes before', value: 'Bring gloves.' },
             { label: 'Notes after', value: 'Bring the long ladder.' },
             { label: 'Guests', value: 'sam@example.org' },
-          ]),
+            { label: 'Account', value: 'robin@library.example' },
+            { label: 'Contacts', value: 'https://www.googleapis.com' },
+          ],
+        },
+      },
+    },
+  ]);
+});
+
+test('it shows the fields that stay with the one value they have', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ location: 'The near row' });
+
+  ctx.asks.add('google.calendar-change-event');
+
+  await ctx.change({ eventID, title: 'Prune the plums' });
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          sentence: 'Change "Prune the pears" on Tue 2 Mar 2027, 09:00 Auckland',
+          approveLabel: 'Change event',
+          fields: [
+            { label: 'Title', value: 'Prune the pears → Prune the plums' },
+            { label: 'Starts', value: 'Tue 2 Mar 2027, 09:00 Auckland' },
+            { label: 'Ends', value: 'Tue 2 Mar 2027, 10:00 Auckland' },
+            { label: 'Calendar', value: 'robin@library.example' },
+            { label: 'Place', value: 'The near row' },
+            { label: 'Account', value: 'robin@library.example' },
+            { label: 'Contacts', value: 'https://www.googleapis.com' },
+          ],
         },
       },
     },

@@ -17,7 +17,7 @@ import { toVaultImport } from './to-vault-import.ts';
 import type { V1Vault } from './types.ts';
 
 // Imports v1's passwords, cards and groups, with the locks that your passkeys and your recovery code
-// open. A locked password comes over closed, so the import never sees it.
+// open. A locked entry comes over closed, so the import never sees it.
 export function v1Vault(): FeatureImporter {
   return {
     name: 'vault',
