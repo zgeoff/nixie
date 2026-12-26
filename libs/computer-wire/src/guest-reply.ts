@@ -254,6 +254,12 @@ export const guestReply = z.discriminatedUnion('kind', [
     // Whether the page, the screen or a file may have changed all the same.
     mayHaveActed: z.boolean(),
     front: front.nullable(),
+
+    // What the browser called a page that never came. It never holds the address.
+    error: z
+      .string()
+      .regex(/^(?:net::ERR_[A-Z0-9_]+|Timeout \d+ms exceeded)$/u)
+      .optional(),
   }),
 ]);
 

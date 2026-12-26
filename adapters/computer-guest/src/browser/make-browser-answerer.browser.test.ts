@@ -299,11 +299,16 @@ test('it reports a page that never came as a load failure', async () => {
 
   const reply = await ctx.answer({
     kind: 'open',
-    url: 'https://shop.example:1/',
+    url: 'https://shop.example:1/?bed=net::ERR_SPRING',
     withPicture: false,
   });
 
-  expect(reply).toMatchObject({ kind: 'stopped', reason: 'unreachable' });
+  expect(reply).toStrictEqual({
+    kind: 'stopped',
+    reason: 'unreachable',
+    mayHaveActed: false,
+    error: expect.stringMatching(/^net::ERR_(?!SPRING)[A-Z_]+$/u),
+  });
 });
 
 test('it keeps the page when an image and an embedded frame are refused', async () => {

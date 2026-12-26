@@ -73,7 +73,19 @@ async function stopTrip(tab: Tab, reason: unknown): Promise<TabReply> {
     await settleErrorPage(tab);
   }
 
-  return buildStop(tab.gate.takeRefusal(tab.frameID) ?? 'unreachable');
+  const refusal = tab.gate.takeRefusal(tab.frameID);
+
+  return refusal === null
+    ? buildStop('unreachable', { error: findLoadError(reason) })
+    : buildStop(refusal);
+}
+
+// The browser's own name for the failure, which stands at the start of the message. The rest can hold
+// the address, with a login or a key in it, so none of it goes out.
+const LOAD_ERROR = /(?<=^(?:[\w.]+: )?)(?:net::ERR_[A-Z0-9_]+|Timeout \d+ms exceeded)/u;
+
+function findLoadError(reason: unknown): string | null {
+  return reason instanceof Error ? (LOAD_ERROR.exec(reason.message)?.[0] ?? null) : null;
 }
 
 export interface ReadFacts extends PageAsk {
