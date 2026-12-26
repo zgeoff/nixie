@@ -714,73 +714,80 @@ test('it keeps the names a card showed when its buttons came on, when later read
   expect(approve).toBeEnabled();
 });
 
-test('it drops the name of a forgotten thing from a card whose buttons are on', async () => {
-  const ctx = setupTest();
-  const timer = buildStubTimer();
-  const question = buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] });
+test.each([true, false])(
+  'it drops the name of a forgotten thing from an open card, name read fails: %s',
+  async (fails) => {
+    const ctx = setupTest();
+    const timer = buildStubTimer();
+    const question = buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] });
 
-  const readName = mock<() => Promise<string | null>>()
-    .mockResolvedValueOnce('the tomato bed')
-    .mockResolvedValue(null);
+    const readName = mock<() => Promise<string | null>>()
+      .mockResolvedValueOnce('the tomato bed')
+      .mockResolvedValue(null);
 
-  ctx.stub.updateValue('kernel.questions', [question]);
+    if (fails) {
+      readName.mockRejectedValue(new Error('the shed is locked'));
+    }
 
-  const rendered = renderWithRouter(
-    <LiveProvider onRefused={() => {}}>
-      <QuestionsPage />
-    </LiveProvider>,
-    {
-      nixie: { ...ctx.nixie, startTimer: timer.startTimer },
-      modules: [
-        {
-          name: 'garden',
-          watches: [
-            { eventKindPrefix: 'events.erased', operations: ['kernel.actors'] },
-            { eventKindPrefix: 'garden.', operations: ['kernel.actors'] },
-          ],
-          subjects: { types: ['garden.bed'], name: readName },
-        },
-      ],
-    },
-  );
+    ctx.stub.updateValue('kernel.questions', [question]);
 
-  await ctx.openCards(rendered);
-  await rendered.findByText('the tomato bed');
+    const rendered = renderWithRouter(
+      <LiveProvider onRefused={() => {}}>
+        <QuestionsPage />
+      </LiveProvider>,
+      {
+        nixie: { ...ctx.nixie, startTimer: timer.startTimer },
+        modules: [
+          {
+            name: 'garden',
+            watches: [
+              { eventKindPrefix: 'events.erased', operations: ['kernel.actors'] },
+              { eventKindPrefix: 'garden.', operations: ['kernel.actors'] },
+            ],
+            subjects: { types: ['garden.bed'], name: readName },
+          },
+        ],
+      },
+    );
 
-  const approve = rendered.getByRole('button', { name: 'Water' });
+    await ctx.openCards(rendered);
+    await rendered.findByText('the tomato bed');
 
-  await waitFor(() => {
-    expect(approve).toBeEnabled();
-  });
+    const approve = rendered.getByRole('button', { name: 'Water' });
 
-  ctx.pushEvent('events.erased');
+    await waitFor(() => {
+      expect(approve).toBeEnabled();
+    });
 
-  await waitFor(() => {
-    act(() => {
-      timer.advance(burstQuietMs);
+    ctx.pushEvent('events.erased');
+
+    await waitFor(() => {
+      act(() => {
+        timer.advance(burstQuietMs);
+      });
+
+      expect(rendered.getByText('garden.bed bed-1')).toBeInTheDocument();
+      expect(approve).toBeEnabled();
+    });
+
+    readName.mockResolvedValue('a much longer name for the new bed');
+
+    const before = readName.mock.calls.length;
+
+    ctx.pushEvent('garden.renamed');
+
+    await waitFor(() => {
+      expect(readName.mock.calls.length).toBeGreaterThan(before);
     });
 
     expect(rendered.getByText('garden.bed bed-1')).toBeInTheDocument();
-    expect(approve).toBeEnabled();
-  });
 
-  readName.mockResolvedValue('a much longer name for the new bed');
-
-  const before = readName.mock.calls.length;
-
-  ctx.pushEvent('garden.renamed');
-
-  await waitFor(() => {
-    expect(readName.mock.calls.length).toBeGreaterThan(before);
-  });
-
-  expect(rendered.getByText('garden.bed bed-1')).toBeInTheDocument();
-
-  expect({
-    isOff: approve.hasAttribute('disabled'),
-    old: rendered.queryByText('the tomato bed'),
-  }).toStrictEqual({ isOff: false, old: null });
-});
+    expect({
+      isOff: approve.hasAttribute('disabled'),
+      old: rendered.queryByText('the tomato bed'),
+    }).toStrictEqual({ isOff: false, old: null });
+  },
+);
 
 test('it takes the words off a card you answered once what they quote is forgotten', async () => {
   const ctx = setupTest();

@@ -49,7 +49,7 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
         !isForgottenDraft(draft, {
           version: shown.version,
           words: findYours(shown, part),
-          versions: history.data?.versions,
+          versions: history.isError ? [] : history.data?.versions,
         }),
     );
 

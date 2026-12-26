@@ -40,7 +40,7 @@ export function useSubjectNameReads(subjects: readonly SubjectRef[]): readonly S
     const name = reads[index];
 
     return {
-      text: name?.data ?? formatSubject(subject),
+      text: name?.isError ? formatSubject(subject) : (name?.data ?? formatSubject(subject)),
       isSettled: namers[index] === null || (name !== undefined && hasFirstTryEnded(name)),
     };
   });

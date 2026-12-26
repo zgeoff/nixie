@@ -131,6 +131,42 @@ test('it shows why nixie refused a save, and drops your draft when you cancel', 
   });
 });
 
+test('it closes untouched words from history when the history read after a forget fails', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.list': { prompts: [] },
+    'instructions.read': { prompt: 'persona', version: 2, text: 'You are Wren.' },
+    'instructions.versions': {
+      versions: [
+        { version: 1, atMs: 100, actorID: 'actor-helper', reason: null, isForgotten: false },
+      ],
+    },
+  });
+
+  const user = userEvent.setup();
+  const rendered = renderLivePages({ stub, module: instructionsModule, path: '/instructions' });
+
+  const show = await rendered.findByRole('button', { name: 'Show what version 1 changed' });
+
+  await user.click(show);
+
+  const use = await rendered.findByRole('button', { name: 'Use this text of Persona' });
+
+  await user.click(use);
+  await rendered.findByRole('textbox', { name: 'New text of Persona' });
+
+  stub.updateResult('instructions.versions', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  await rendered.readAgainAfterErase('instructions.versions');
+  await rendered.findByText(/^The history did not load/u);
+
+  expect(rendered.queryByRole('textbox', { name: 'New text of Persona' })).toBeNull();
+});
+
 test('it closes the editor when the persona is forgotten elsewhere and you changed nothing', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],

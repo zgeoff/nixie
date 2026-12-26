@@ -30,7 +30,7 @@ export function PersonaSection(): ReactNode {
     isForgottenDraft(draft, {
       version: persona.version,
       words: persona.text,
-      versions: history.data?.versions,
+      versions: history.isError ? [] : history.data?.versions,
     })
   ) {
     setDraft(null);
