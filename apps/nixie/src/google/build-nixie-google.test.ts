@@ -243,6 +243,7 @@ async function setupTest() {
       const created = await nixie.you.act('tasks.create', {
         name,
         brief: 'Say how the beds look.',
+        actions: ['time_now'],
         ongoing: true,
       });
 
