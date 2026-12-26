@@ -1,15 +1,19 @@
 import { expect, test } from 'bun:test';
-import { startTestHost } from '@heynixie/kernel/test-utils';
-import { secrets } from '@heynixie/secrets';
+import { startTestDistribution } from '@heynixie/test-distribution';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 
-test('it says what to paste when a provider that takes a key gets none', async () => {
-  const secretsService = secrets.create({ alsoKnown: new Set() });
-  const models = createModels({ providers: [buildTestProvider({ id: 'orchard' })] });
+function setupTest() {
+  return startTestDistribution(() => {
+    const models = createModels({ providers: [buildTestProvider({ id: 'orchard' })] });
 
-  const testHost = await startTestHost({ features: [models.feature], services: [secretsService] });
-  const refused = await testHost.capability().actByName('models.connect', { provider: 'orchard' });
+    return { features: [models.feature] as const };
+  });
+}
+
+test('it says what to paste when a provider that takes a key gets none', async () => {
+  const ctx = await setupTest();
+  const refused = await ctx.owner.attempt('models.connect', { provider: 'orchard' });
 
   expect(refused).toMatchObject({
     kind: 'refused',

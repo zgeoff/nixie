@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test';
-import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
-import { secrets } from '@heynixie/secrets';
-import { z } from 'zod';
+import { startTestDistribution } from '@heynixie/test-distribution';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 import type { OfferedModel } from '../types.ts';
@@ -9,45 +7,28 @@ import type { OfferedModel } from '../types.ts';
 async function setupTest() {
   let models = createModels({ providers: [buildTestProvider({ id: 'orchard' })] });
 
-  let testHost = await startTestHost({
-    features: [models.feature],
-    services: [secrets.create({ alsoKnown: new Set() })],
-    startMs: 1_000_000,
+  const ctx = await startTestDistribution(() => ({ features: [models.feature] as const }), {
+    startsAt: 1_000_000,
   });
 
-  await waitForQuiet();
+  await ctx.owner.act('models.connect', { provider: 'orchard', key: 'key-1' });
 
-  const act = (operation: string, input: object) =>
-    testHost.capability().actByName(operation, input);
-
-  await act('models.connect', { provider: 'orchard', key: 'key-1' });
-
-  const provider = z.looseObject({ models: z.array(z.unknown()) });
-  const readShown = z.object({ value: z.object({ providers: z.array(provider) }) });
-
-  return {
-    act,
-
+  return Object.assign(ctx, {
     // Starts a release whose list for the provider is another.
     restartWith: async (listed: readonly OfferedModel[]) => {
       models = createModels({ providers: [buildTestProvider({ id: 'orchard', models: listed })] });
 
-      testHost = await testHost.restart(
-        [models.feature],
-        [secrets.create({ alsoKnown: new Set() })],
-      );
-
-      await waitForQuiet();
+      await ctx.restart();
     },
-    readRefusal: async (operation: string, input: object) => {
-      const result = await act(operation, input);
+    readRefusal: async (input: Parameters<typeof ctx.owner.attempt<'models.set-model'>>[1]) => {
+      const result = await ctx.owner.attempt('models.set-model', input);
 
       return result.kind === 'refused' ? result.refusal : result.kind;
     },
     readModel: () =>
-      testHost.host.readPorts((wired) => models.readModel(wired, { role: 'conversation' })),
+      ctx.kernel.host.readPorts((wired) => models.readModel(wired, { role: 'conversation' })),
     readPrice: (model: string) =>
-      testHost.host.readPorts((wired) =>
+      ctx.kernel.host.readPorts((wired) =>
         models.findPrice(
           wired,
           { provider: 'orchard', model },
@@ -55,23 +36,25 @@ async function setupTest() {
         ),
       ),
     readOffered: async () => {
-      const read = await act('models.read', {});
+      const read = await ctx.owner.act('models.read', {});
 
-      return readShown.parse(read).value.providers[0]?.models;
+      return read.providers[0]?.models;
     },
-  };
+  });
 }
 
 test('it offers a model that you typed in, which then answers and is priced', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('models.set-model', {
+  await ctx.owner.act('models.set-model', {
     provider: 'orchard',
     id: 'thistle-2',
     model: { contextWindow: 256_000, efforts: ['high', 'low'], prices: { input: 1.5, output: 6 } },
   });
 
-  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'thistle-2' } });
+  await ctx.owner.act('models.choose', {
+    conversation: { provider: 'orchard', model: 'thistle-2' },
+  });
 
   const model = await ctx.readModel();
 
@@ -90,11 +73,11 @@ test('it offers a model that you typed in, which then answers and is priced', as
 test('it takes the space off an ID that you pasted, and keeps one entry for it', async () => {
   const ctx = await setupTest();
 
-  const model = { contextWindow: 256_000, efforts: ['high'] };
+  const model = { contextWindow: 256_000, efforts: ['high'] } as const;
 
-  await ctx.act('models.set-model', { provider: 'orchard', id: ' thistle-2\n', model });
+  await ctx.owner.act('models.set-model', { provider: 'orchard', id: ' thistle-2\n', model });
 
-  await ctx.act('models.set-model', {
+  await ctx.owner.act('models.set-model', {
     provider: 'orchard',
     id: 'thistle-2',
     model: { ...model, contextWindow: 128_000 },
@@ -111,19 +94,19 @@ test('it takes the space off an ID that you pasted, and keeps one entry for it',
 test('it refuses a model that the list has, to add it or to take it away', async () => {
   const ctx = await setupTest();
 
-  const added = await ctx.readRefusal('models.set-model', {
+  const added = await ctx.readRefusal({
     provider: 'orchard',
     id: 'pear-1',
     model: { contextWindow: 50_000, efforts: ['low'] },
   });
 
-  const removed = await ctx.readRefusal('models.set-model', {
+  const removed = await ctx.readRefusal({
     provider: 'orchard',
     id: 'pear-1',
     model: null,
   });
 
-  const refusal = { kind: 'is-listed', name: 'The orchard', model: 'pear-1' };
+  const refusal = { kind: 'is-listed', name: 'The orchard', model: 'pear-1' } as const;
 
   expect([added, removed]).toStrictEqual([refusal, refusal]);
 });
@@ -131,13 +114,15 @@ test('it refuses a model that the list has, to add it or to take it away', async
 test('it goes by the list, and sends the usual effort, once a release lists a model that you typed in', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('models.set-model', {
+  await ctx.owner.act('models.set-model', {
     provider: 'orchard',
     id: 'thistle-2',
     model: { contextWindow: 256_000, efforts: ['xhigh'], prices: { input: 9, output: 9 } },
   });
 
-  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'thistle-2' } });
+  await ctx.owner.act('models.choose', {
+    conversation: { provider: 'orchard', model: 'thistle-2' },
+  });
 
   await ctx.restartWith([
     {
@@ -171,18 +156,20 @@ test('it refuses to remove a model that a choice names, and removes it once none
   const removal = { provider: 'orchard', id: 'thistle-2', model: null };
   const choice = { provider: 'orchard', model: 'thistle-2' };
 
-  await ctx.act('models.set-model', {
+  await ctx.owner.act('models.set-model', {
     ...removal,
     model: { contextWindow: 256_000, efforts: ['high'] },
   });
 
-  await ctx.act('models.choose', { taskModels: { careful: { choice, about: 'For research.' } } });
+  await ctx.owner.act('models.choose', {
+    taskModels: { careful: { choice, about: 'For research.' } },
+  });
 
-  const used = await ctx.readRefusal('models.set-model', removal);
+  const used = await ctx.readRefusal(removal);
 
-  await ctx.act('models.choose', { taskModels: { careful: null } });
+  await ctx.owner.act('models.choose', { taskModels: { careful: null } });
 
-  const removed = await ctx.readRefusal('models.set-model', removal);
+  const removed = await ctx.readRefusal(removal);
 
   expect({ used, removed, offered: await ctx.readOffered() }).toMatchObject({
     used: { kind: 'in-use', model: 'thistle-2' },
@@ -210,7 +197,10 @@ test.each([
   ],
 ])('it takes no entry with %s', async (_name, model) => {
   const ctx = await setupTest();
-  const result = await ctx.act('models.set-model', { provider: 'orchard', id: 'thistle-2', model });
+
+  const result = await ctx.kernel
+    .capability()
+    .actByName('models.set-model', { provider: 'orchard', id: 'thistle-2', model });
 
   expect(result.kind).toBe('invalid');
 });
