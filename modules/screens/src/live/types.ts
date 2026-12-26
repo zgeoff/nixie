@@ -1,13 +1,19 @@
-import type { PageMessage, ScreenMessage } from '@heynixie/screen-page';
+import type { PageMessage, ScenePage, ScreenMessage } from '@heynixie/screen-page';
 
 export type SizeReport = Omit<Extract<PageMessage, { readonly kind: 'size' }>, 'kind'>;
 
-type ViewReport = Extract<PageMessage, { readonly kind: 'views' }>['views'][number];
+export type ViewReport = Extract<PageMessage, { readonly kind: 'views' }>['views'][number];
 
 // One open tab.
 export interface LiveTab {
   readonly screenID: string;
   readonly send: (message: ScreenMessage) => void;
+}
+
+// The page of one shown thing, in the revision that it runs.
+export interface RevisionPage {
+  readonly shownID: string;
+  readonly revision: number;
 }
 
 export interface PageError {
@@ -16,6 +22,9 @@ export interface PageError {
 }
 
 export interface LiveView extends ViewReport {
+  // Each is null while nixie doesn't know it, such as for a page that connects again with older inputs.
+  readonly revision: number | null;
+  readonly inputs: ScenePage['inputs'];
   readonly atMs: number;
 }
 
@@ -34,12 +43,21 @@ export interface LiveScreens {
   // The latest from a tab that draws the screen, or else from any.
   readonly pickSize: (screenID: string) => SizeReport | null;
   readonly setSize: (tab: LiveTab, size: SizeReport, nowMs: number) => void;
-  readonly setViews: (tab: LiveTab, views: readonly ViewReport[], nowMs: number) => void;
+
+  // Takes the pages that the tab was last sent, which tell the revision and the inputs of a view.
+  readonly setViews: (
+    tab: LiveTab,
+    views: readonly ViewReport[],
+    pages: readonly ScenePage[],
+    nowMs: number,
+  ) => void;
 
   // The open pages of one shown thing that were heard from lately, over every tab.
   readonly listViews: (shownID: string, nowMs: number) => readonly LiveView[];
-  readonly addError: (shownID: string, error: PageError) => void;
-  readonly listErrors: (shownID: string) => readonly PageError[];
+
+  // Errors are held for each revision apart, so a publish leaves those of the older one behind.
+  readonly addError: (page: RevisionPage, error: PageError) => void;
+  readonly listErrors: (page: RevisionPage) => readonly PageError[];
 
   // Forgets what a removed screen left.
   readonly removeScreen: (screenID: string) => void;

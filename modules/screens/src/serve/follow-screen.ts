@@ -1,5 +1,5 @@
 import type { ConnectionHandlers, ConnectionSocket } from '@heynixie/http-surface';
-import type { PageMessage, Scene, ScreenMessage } from '@heynixie/screen-page';
+import type { PageMessage, Scene, ScenePage, ScreenMessage } from '@heynixie/screen-page';
 import { pageMessage } from '@heynixie/screen-page';
 import { match } from 'ts-pattern';
 import type { LiveTab } from '../live/types.ts';
@@ -105,10 +105,12 @@ export function followScreen(
   };
 }
 
-function findPage(scene: Scene | null, shownID: string) {
-  const pages = (scene?.layout?.regions ?? []).flatMap((region) => region.page ?? []);
+function findPage(scene: Scene | null, shownID: string): ScenePage | null {
+  return listPages(scene).find((page) => page.shownID === shownID) ?? null;
+}
 
-  return pages.find((page) => page.shownID === shownID) ?? null;
+function listPages(scene: Scene | null): readonly ScenePage[] {
+  return (scene?.layout?.regions ?? []).flatMap((region) => region.page ?? []);
 }
 
 type Report = Exclude<PageMessage, { readonly kind: 'read-data' }>;
@@ -127,11 +129,12 @@ function writeReport(parts: ServeParts, tab: LiveTab, scene: Scene | null, messa
     .with({ kind: 'views' }, (report) => {
       const views = report.views.filter((view) => findPage(scene, view.shownID) !== null);
 
-      live.setViews(tab, views, nowMs);
+      live.setViews(tab, views, listPages(scene), nowMs);
     })
     .with({ kind: 'error' }, (report) => {
-      if (findPage(scene, report.shownID) !== null) {
-        live.addError(report.shownID, { atMs: nowMs, message: report.message });
+      // One of a page that still runs the revision from before a publish counts for nothing.
+      if (findPage(scene, report.shownID)?.revision === report.revision) {
+        live.addError(report, { atMs: nowMs, message: report.message });
       }
     })
     .exhaustive();

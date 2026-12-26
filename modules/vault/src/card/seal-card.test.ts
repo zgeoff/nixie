@@ -73,6 +73,84 @@ test('it types a locked card with the key that a tap brings, and leaves it in no
   });
 });
 
+test('it shows a whole locked card with one tap, and opens nothing else', async () => {
+  const ctx = await setupTest();
+  const cardID = await ctx.addCard();
+  const otherID = await ctx.addCard();
+  const passwordID = await ctx.addPassword();
+  const client = await ctx.lockEntry(cardID);
+
+  await ctx.you.actByName('vault.lock', { entryID: otherID });
+  await ctx.you.actByName('vault.lock', { entryID: passwordID });
+
+  const card = await ctx.readEntry(cardID);
+
+  const input = { ref: card?.refs[0] };
+
+  const before = await ctx.you.actByName('secrets.reveal', input);
+  const shown = await ctx.actWithTap(client, 'fern', 'secrets.reveal', input);
+  const after = await Promise.all([cardID, otherID, passwordID].map((id) => ctx.reveal(id)));
+
+  expect({
+    refs: card?.refs.length,
+    before: before.kind,
+    shown,
+    after: after.map((one) => one.kind),
+  }).toMatchObject({
+    refs: 1,
+    before: 'refused',
+    shown: {
+      result: {
+        kind: 'done',
+        value: { value: '{"number":"4242424242424242","expiry":"04/29","code":"737"}' },
+      },
+    },
+    after: ['refused', 'refused', 'refused'],
+  });
+});
+
+test('it asks for another tap to pay with a locked card that you just looked at, and types nothing', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addCard();
+  const client = await ctx.lockEntry(entryID);
+  const card = await ctx.readEntry(entryID);
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [
+      buildPageField({ control: 'E1', role: 'card-number' }),
+      buildPageField({ control: 'E2', role: 'card-expiry' }),
+      buildPageField({ control: 'E3', role: 'card-code' }),
+    ],
+  });
+
+  await ctx.actWithTap(client, 'fern', 'secrets.reveal', { ref: card?.refs[0] });
+  await ctx.you.actByName('safe.pay', { entryID, shop: 'tide.example' }, { waitForOutcomeMs: 0 });
+
+  const approval = await ctx.readApproval();
+
+  expect({ approval, typed: ctx.browser.typed }).toStrictEqual({
+    approval: expect.toBeObject(),
+    typed: [],
+  });
+});
+
+test('it scrubs the number, the code and the whole of an open card, and nothing of a locked one', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addCard();
+
+  const whole = '{"number":"4242424242424242","expiry":"04/29","code":"737"}';
+  const text = `paid 4242424242424242, code 737, until 04/29: ${whole}`;
+  const open = ctx.service.scrubText(text);
+
+  await ctx.lockEntry(entryID);
+
+  expect({ open, locked: ctx.service.scrubText(text) }).toStrictEqual({
+    open: expect.stringMatching(/^paid \[.+\], code \[.+\], until 04\/29: \[[^[\]]+\]$/u),
+    locked: text,
+  });
+});
+
 test('it lists the cards that you keep, each with its label and whether it is locked, and no password', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addCard();
@@ -89,7 +167,7 @@ test('it lists the cards that you keep, each with its label and whether it is lo
       label: 'Blue card',
       version: expect.any(Number),
       isLocked: true,
-      refs: [expect.any(String), expect.any(String), expect.any(String)],
+      refs: [expect.any(String)],
     },
   ]);
 });

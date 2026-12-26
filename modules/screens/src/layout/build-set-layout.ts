@@ -1,5 +1,5 @@
 import { done, invalid, refuse } from '@heynixie/kernel';
-import { LAYOUT_LIMITS } from '@heynixie/screen-page';
+import { BACKGROUND_NAMES, LAYOUT_LIMITS } from '@heynixie/screen-page';
 import { z } from 'zod';
 import { CHANGE_IMPACT, SCREEN_KINDS, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
@@ -21,7 +21,13 @@ const regionInput = z.strictObject({
   row: place.describe('The first row it covers, from 1.'),
   columnSpan: place.describe('How many columns it covers. 1 when left out.').optional(),
   rowSpan: place.describe('How many rows it covers. 1 when left out.').optional(),
-  background: z.string().max(32).describe('A colour, such as navy or #0a1b2c.').optional(),
+  background: z
+    .string()
+    .max(32)
+    .describe(
+      `The colour behind what it shows: ${BACKGROUND_NAMES.join(', ')}, or #rrggbb, such as #0a1b2c. None when left out.`,
+    )
+    .optional(),
 });
 
 const input = z.strictObject({

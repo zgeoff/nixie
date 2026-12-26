@@ -334,7 +334,7 @@ test('it reports an event that the widget does not declare, and sends nothing', 
   shown.post({ type: 'event', name: 'door', wake: false });
 
   expect({ errors: ctx.errors, calls: ctx.stub.calls }).toStrictEqual({
-    errors: [{ shownID: 'shown-tides', message: 'The event door is not declared.' }],
+    errors: [{ shownID: 'shown-tides', revision: 1, message: 'The event door is not declared.' }],
     calls: [],
   });
 });
@@ -358,14 +358,14 @@ test('it hears nothing from a window that is not the frame of the region', () =>
 
 test('it tells of a touch inside a frame, and of the errors of its page', () => {
   const ctx = setupTest();
-  const shown = ctx.show(ctx.layout({ page: buildMockScenePage() }));
+  const shown = ctx.show(ctx.layout({ page: buildMockScenePage({ revision: 3 }) }));
 
   shown.post({ type: 'touch' });
   shown.post({ type: 'error', message: 'tide is not defined' });
 
   expect({ touches: ctx.touches.count, errors: ctx.errors }).toStrictEqual({
     touches: 1,
-    errors: [{ shownID: 'shown-tides', message: 'tide is not defined' }],
+    errors: [{ shownID: 'shown-tides', revision: 3, message: 'tide is not defined' }],
   });
 });
 
@@ -407,6 +407,7 @@ test('it closes a page that opened another address, and keeps one that loaded it
     errors: [
       {
         shownID: 'shown-tides',
+        revision: 1,
         message: 'The page tried to open another address, so it was closed.',
       },
     ],
@@ -439,6 +440,7 @@ test('it closes a page that opened another address before it was ready', () => {
     errors: [
       {
         shownID: 'shown-tides',
+        revision: 1,
         message: 'The page tried to open another address, so it was closed.',
       },
     ],

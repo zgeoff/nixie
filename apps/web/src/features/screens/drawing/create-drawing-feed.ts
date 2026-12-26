@@ -22,8 +22,8 @@ export function createDrawingFeed(drawing: Drawing): DrawingFeed {
       setDrawnSize: () => {},
       setWindowSize: () => {},
       setView: () => {},
-      reportError: (shownID, message) => {
-        errors.push({ shownID, message });
+      reportError: (page, message) => {
+        errors.push({ shownID: page.shownID, message });
       },
       readData: (shownID, url) => {
         const held = drawing.data.find((one) => one.shownID === shownID && one.url === url);

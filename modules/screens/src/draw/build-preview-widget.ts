@@ -140,6 +140,7 @@ async function stageWidget(
   const revision = widget.revision;
   const manifest = revision.body.manifest;
 
+  const nowMs = await context.read((tx) => Promise.resolve(tx.nowMs));
   const problems = await readWidgetProblems(context, parts, revision.body);
 
   const files = await readPageFiles(
@@ -195,8 +196,9 @@ async function stageWidget(
     scene,
     files,
     size,
-    errors: problems.map((message) => ({ region: null, message })),
+    errors: problems.map((message) => ({ region: null, atMs: nowMs, message })),
     openRegions: new Set(),
+    nowMs,
     copies: await context.read((tx) =>
       readWidgetCopies(tx, { files: parts.files, library: parts.options.library }, revision),
     ),
