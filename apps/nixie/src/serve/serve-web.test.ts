@@ -286,12 +286,6 @@ async function setupTest() {
 
       const events = stream[Symbol.asyncIterator]();
 
-      const opened = await events.next();
-
-      invariant(opened.done !== true && opened.value.kind === 'opened', 'the feed did not open');
-
-      await client.live.show({ feedID: opened.value.feedID, threadID: 'thread-1' });
-
       const leave = async () => {
         controller.abort();
 
@@ -299,6 +293,12 @@ async function setupTest() {
       };
 
       stack.defer(leave);
+
+      const opened = await events.next();
+
+      invariant(opened.done !== true && opened.value.kind === 'opened', 'the feed did not open');
+
+      await client.live.show({ feedID: opened.value.feedID, threadID: 'thread-1' });
 
       return { client, leave };
     },
