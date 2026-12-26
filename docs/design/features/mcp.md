@@ -241,20 +241,27 @@ interface ListedServer {
   // uses names the server. price is null, or the amount that a correction names
   impact,
   // undoable is true for a read, and when destructiveHint is false
-  describe, // basis: tool.version
-  apply: (tx, given) => tx.send({ version: tool.version, input: given, actionID: tx.action.id }),
+  describe, // basis: the server, its address and your correction
+  // changed: 'tool' or 'address' when either changed since the call was made
+  apply: (tx, given) => tx.send({ version, changed, input: given, actionID: tx.action.id }),
   // retry is with-key when a correction names a repeat key, and a check is the probe
   send: { intent, retry: { kind: 'never' }, waitMs: 10_000, timeLimitMs: 65_000, attempt, record },
 });
 ```
 
 - `version` is a digest of the server's ID, its address and the tool's whole form: its name,
-  description, hints, input and output. A change makes an open card go stale. An attempt whose
-  `version` is an older one sends nothing and throws a `NeedsUserError` with `changed: 'nothing'`,
+  description, hints, input and output. An attempt sends nothing when the tool changed since the
+  call was made, or since you let it go. It throws a `NeedsUserError` with `changed: 'nothing'`,
   which names the change and shows the arguments again. Your yes lets the call go to the tool as you
   then saw it, when its arguments fit the tool's form. When the server's address changed, or the
   arguments no longer fit, the attempt throws a `SendRefusedError` with `changed: 'nothing'` in
   place of asking.
+- Each listing names the listing that each unchanged tool dates from, so a yes to a card that waited
+  never counts for a tool that changed meanwhile. A change of the tool leaves the open card as it
+  is, because a stale card would ask you once more without naming the change. A change of the
+  address or of your correction makes the card stale.
+- `mcp.call-asked` holds what an attempt asks you, so your yes counts after a restart too, and nixie
+  asks once about each change.
 - An attempt lists the server first when no listing has worked since nixie started and the next try
   is due. So no call goes to a tool that changed while nixie was off.
 - `content` names each top-level argument whose form can hold free text, inside an object, a list or
@@ -275,6 +282,10 @@ interface ListedServer {
   than the attempt's own, so the attempt ends first.
 - When no answer comes, a tool that only reads fails, and one that changes things asks you once
   whether it happened. The app's `whenUnknown` already says so.
+- When an answer breaks the tool's own output form, the reason says that the tool answered, and
+  quotes nothing of the answer. A read fails with that reason. For a change, the attempt asks you
+  with a `NeedsUserError` and `changed: 'unknown'`, and your yes ends the call as done. A `check`
+  settles it before you are asked. With a `repeat_key`, nixie asks after the third such answer.
 
 What the call answers with:
 
@@ -399,15 +410,16 @@ All but `mcp.listed` are about `mcp.server`, whose ID is new when you connect a 
 through a change. `mcp.listed` is about `mcp.listing`, which is new each time. Everything they hold
 is sealed.
 
-| Event                                | Holds                                                                                                                                   |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `mcp.connected`, `mcp.changed`       | the name, address, range and description, the client ID and scopes, and the action's ID, which an import leaves empty                   |
-| `mcp.sign-in-found`                  | the sign-in site's addresses and issuer                                                                                                 |
-| `mcp.sign-in-began`, `mcp.signed-in` | the sign-in's ID and the action's ID, and then the reference of its token                                                               |
-| `mcp.sign-in-ended`                  | nothing                                                                                                                                 |
-| `mcp.listed`                         | the server's ID, every tool with its whole form, those left out with the reason, the protocol's form and the names of the dropped tools |
-| `mcp.health-changed`                 | whether it is unhealthy, and nixie's words for why                                                                                      |
-| `mcp.disconnected`                   | nothing                                                                                                                                 |
+| Event                                | Holds                                                                                                                                                                                    |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcp.connected`, `mcp.changed`       | the name, address, range and description, the client ID and scopes, and the action's ID, which an import leaves empty                                                                    |
+| `mcp.sign-in-found`                  | the sign-in site's addresses and issuer                                                                                                                                                  |
+| `mcp.sign-in-began`, `mcp.signed-in` | the sign-in's ID and the action's ID, and then the reference of its token                                                                                                                |
+| `mcp.sign-in-ended`                  | nothing                                                                                                                                                                                  |
+| `mcp.listed`                         | the server's ID, every tool with its whole form, those left out with the reason, the protocol's form, the names of the dropped tools and the listing that each unchanged tool dates from |
+| `mcp.call-asked`                     | the action's ID, and whether nixie asked about a changed tool, with its version, or about an answer that breaks the form                                                                 |
+| `mcp.health-changed`                 | whether it is unhealthy, and nixie's words for why                                                                                                                                       |
+| `mcp.disconnected`                   | nothing                                                                                                                                                                                  |
 
 ### The page
 
@@ -477,8 +489,8 @@ is sealed.
 New tests: a change of description keeps the tools and the sign-in; a server that trickles its reply
 is cut at 60 seconds; an imported server lists its tools after a sign-in when a rule asks about its
 origin; a sign-in site with no address for ending a sign-in works; a deny with `has(args.force)`
-stops a call that sets it; a tool that changes while its card is open makes the card stale; a call
-never probes for the protocol's form.
+stops a call that sets it; a tool that changes while its card is open makes nixie ask once more; a
+call never probes for the protocol's form.
 
 **Journeys in `bun verify`:** open a stand-in server that is signed in already and see its tools;
 ask the assistant to use one that reads, and one that asks first; change the server's tools and read
