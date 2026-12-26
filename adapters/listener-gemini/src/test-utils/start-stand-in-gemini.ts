@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { KEY_HEADER } from '../constants.ts';
 
-export interface StandInRequest {
+interface StandInRequest {
   readonly method: string;
 
   // With its query.

@@ -8,7 +8,7 @@ import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
 import type { AppSession } from './build-control-handlers.ts';
-import { CODING_SERVICE_ORIGIN } from './constants.ts';
+import { CODING_SERVICE_ORIGIN, GEMINI_ORIGIN } from './constants.ts';
 import type { BackupJob } from './create-backup-job.ts';
 import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
@@ -226,7 +226,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
         ? {}
         : {
             'https://api.openai.com': images.url,
-            'https://generativelanguage.googleapis.com': gemini.url,
+            [GEMINI_ORIGIN]: gemini.url,
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,

@@ -1,3 +1,5 @@
+import { GEMINI_ORIGIN } from './constants.ts';
+
 export interface GeminiAPI {
   readonly url: string;
   readonly stop: () => Promise<void>;
@@ -26,10 +28,21 @@ export function startGeminiAPI(standIns: GeminiStandIns): GeminiAPI {
 
     const standIn = isDrawing ? standIns.pictures : standIns.recordings;
 
-    return fetch(new URL(`${url.pathname}${url.search}`, standIn), {
+    const answer = await fetch(new URL(`${url.pathname}${url.search}`, standIn), {
       method: request.method,
       headers,
       body: body.length === 0 ? null : body,
+    });
+
+    const uploadURL = URL.parse(answer.headers.get('x-goog-upload-url') ?? '');
+
+    if (uploadURL === null) {
+      return answer;
+    }
+
+    // nixie sends a file only to Gemini's own address, never to the stand-in's.
+    return new Response(null, {
+      headers: { 'x-goog-upload-url': `${GEMINI_ORIGIN}${uploadURL.pathname}${uploadURL.search}` },
     });
   };
 

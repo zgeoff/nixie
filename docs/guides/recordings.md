@@ -14,12 +14,18 @@ question.
    recordings to improve its products, and people at Google may listen to them. See
    [Google's terms](https://aistudio.google.com/docs/terms) for how your country changes this.
 3. On nixie's "Recordings" page, paste the key in "Key" and press the "Save" beside it.
-4. Compare the prices under "Model" with
-   [Google's prices](https://aistudio.google.com/docs/pricing). nixie works out the cost of each
-   question from yours, and shows it on the "Spending" page.
+4. Leave the model and its prices as they are, unless you want another model. The prices fit
+   `gemini-3.8-flash` at what Google charges from January 2027. nixie works out the cost of each
+   question from them, and shows it on the "Spending" page.
 
-Expect: "nixie has the key." nixie tries the key with the first question, so a wrong key shows only
-then.
+For another model, or when Google changes its prices, work out the two prices from
+[Google's list](https://aistudio.google.com/docs/pricing), which gives them for a million tokens:
+
+- A second of a recording is 32 tokens in.
+- A question is up to 3,000 tokens in and 500 tokens out.
+
+When you save the key, expect: "nixie has the key." nixie tries the key with the first question, so
+a wrong key shows only then.
 
 ## Ask about a recording
 

@@ -5,8 +5,7 @@
   "description": "questions about a recording: a second model listens to the file and answers, with the user's key",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@heynixie/files": "workspace:*",

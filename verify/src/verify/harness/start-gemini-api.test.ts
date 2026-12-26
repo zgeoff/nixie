@@ -49,7 +49,7 @@ test('it draws a picture for a request with no sound, and answers a question abo
   });
 });
 
-test('it sends an upload to the stand-in that listens', async () => {
+test('it sends an upload to the stand-in that listens, and names an address at Gemini for the file', async () => {
   const ctx = setupTest();
 
   const begun = await ctx.ask('/upload/v1beta/files', {});
@@ -58,7 +58,7 @@ test('it sends an upload to the stand-in that listens', async () => {
     address: begun.headers.get('x-goog-upload-url'),
     requests: ctx.listener.requests.map((request) => request.path),
   }).toStrictEqual({
-    address: expect.stringContaining('/upload/v1beta/files?upload_id=fern'),
+    address: 'https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=fern',
     requests: ['/upload/v1beta/files'],
   });
 });
