@@ -17,9 +17,15 @@ const PAGES: Readonly<Record<string, string>> = {
   '/offers':
     '<title>Offers</title><button style="position: fixed; inset: 0; width: 100%" onclick="open(`/other`, ``, `popup,width=500,height=400`)">Show</button>',
 
-  // answers nothing any more, 2 seconds after it showed
-  '/busy':
-    '<title>Busy</title><p>Counting</p><script>setTimeout(() => { const said = new XMLHttpRequest(); said.open("GET", "/counting", false); said.send(); for (;;); }, 2000)</script>',
+  // Stay responsive until the test has the open reply. Signal the proxy just before blocking.
+  '/busy': `<title>Busy</title><p>Counting</p><script>
+    window.addEventListener('click', () => {
+      const said = new XMLHttpRequest();
+      said.open('GET', '/counting', false);
+      said.send();
+      for (;;);
+    });
+  </script>`,
 
   // Titled with whether two characters of each script draw apart. A character that no font holds
   // draws the same empty box as every other one.

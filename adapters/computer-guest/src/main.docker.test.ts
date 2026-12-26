@@ -557,7 +557,17 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
     const bridge = ctx.openBridge();
 
     await bridge.greet();
-    await bridge.ask({ kind: 'open', url: 'http://garden.example/busy', withPicture: false });
+
+    const url = 'http://garden.example/busy';
+
+    const opened = await bridge.ask({ kind: 'open', url, withPicture: false });
+
+    expect(opened).toMatchObject({ kind: 'page', front: { kind: 'browser', address: url } });
+
+    // Click inside the page directly. A bridge click would also read the now busy screen.
+    await ctx.run(
+      'export DISPLAY=:99; setpriv --reuid=1003 --regid=1003 --clear-groups xdotool mousemove 640 500 click 1',
+    );
 
     await waitFor(
       async () => {
