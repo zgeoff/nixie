@@ -53,6 +53,55 @@ test('it types the card, presses pay once, and keeps the purchase as paid', asyn
   });
 });
 
+test('it types each part of the card into the field of its own kind, in whatever order the page has them', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    fields: [
+      buildCardField({ control: 'E1', role: 'card-code' }),
+      buildCardField({ control: 'E2', role: 'card-number' }),
+      buildCardField({ control: 'E3', role: 'card-expiry' }),
+    ],
+  });
+
+  await ctx.pay();
+
+  expect(ctx.browser.typed).toMatchObject([
+    { control: 'E2', value: '4242424242424242' },
+    { control: 'E3', value: '04/29' },
+    { control: 'E1', value: '737' },
+  ]);
+});
+
+test.each(['card-number', 'card-expiry', 'card-code'])(
+  'it types no part of the card when the page has a field of another kind in place of its %s',
+  async (missing) => {
+    const ctx = await setupTest();
+
+    const parts = [
+      { control: 'E1', role: 'card-number' },
+      { control: 'E2', role: 'card-expiry' },
+      { control: 'E3', role: 'card-code' },
+    ] as const;
+
+    ctx.checkouts.show({
+      viewID: 'vue_1',
+      fields: parts.map((part) =>
+        buildCardField({ control: part.control, role: part.role === missing ? null : part.role }),
+      ),
+    });
+
+    const result = await ctx.pay();
+
+    expect({ result, typed: ctx.browser.typed, charges: ctx.countCharges() }).toMatchObject({
+      result: { kind: 'refused', refusal: { kind: 'no-card-field' } },
+      typed: [],
+      charges: 0,
+    });
+  },
+);
+
 test('it leaves no part of the card in the log, in a result or in a kept page', async () => {
   const ctx = await setupTest();
 

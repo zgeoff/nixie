@@ -37,7 +37,6 @@ export function resolveToolOutcome(parts: SurfaceParts, ask: OutcomeAsk): Promis
   const outcome = {
     kind: result.kind,
     sources: pickSources(result),
-    isPrivate: isPrivateResult(result),
     ...(result.kind === 'done' && result.changed !== undefined
       ? { changed: { operation: ask.listing.operation, text: result.changed } }
       : {}),
@@ -81,20 +80,6 @@ function pickSources(result: ActionResult): ToolOutcome['sources'] {
     )
     .with({ kind: 'refused' }, () => 'untraced')
     .otherwise(() => []);
-}
-
-// Only a call that gave something back hides the rest of its turn from other readers. A refusal or a
-// failure is marked for any input its operation could keep private.
-function isPrivateResult(result: ActionResult): boolean {
-  return match(result)
-    .returnType<boolean>()
-    .with(
-      { kind: 'done' },
-      { kind: 'sending' },
-      { kind: 'sent' },
-      (valued) => valued.isPrivate === true,
-    )
-    .otherwise(() => false);
 }
 
 function readActionShortID(

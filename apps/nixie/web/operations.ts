@@ -275,10 +275,13 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Gives the call that is going on, the settings of calls and the voices.
+    // Gives the call that is going on, the settings of calls and the voices, and how one call stands.
     // effects: calls.read
     readonly 'calls.read': {
-      readonly input: Readonly<Record<string, never>>;
+      readonly input: {
+        // field: id of calls.call
+        readonly callID?: string;
+      };
       readonly output: {
         readonly isConnected: boolean;
         readonly service: string;
@@ -303,6 +306,12 @@ declare module '@heynixie/contract' {
           readonly isHere: boolean;
           readonly startedAtMs: number | null;
           readonly ringEndsAtMs: number | null;
+        } | null;
+        readonly asked: {
+          readonly state: 'ringing' | 'connecting' | 'live' | 'ended';
+          readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped' | null;
+          readonly isHere: boolean;
+          readonly wasLive: boolean;
         } | null;
       };
       readonly refusal: never;
@@ -1899,7 +1908,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary where it has one, who asked, why it was allowed or refused, what it read and how it ended. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. The summary can be null, such as for an action that was denied or stopped, only read something, was forgotten, or is private and asked for by someone else. What {{ owner.name }} only looked at is left out.
+    // Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary where it has one, who asked, why it was allowed or refused, what it read and how it ended. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. The summary can be null, such as for an action that was denied or stopped, only read something or was forgotten. What {{ owner.name }} only looked at is left out.
     // effects: kernel.activity
     readonly 'kernel.activity': {
       readonly input: {
@@ -1933,20 +1942,13 @@ declare module '@heynixie/contract' {
           readonly summary: {
             // field: outside-text
             readonly sentence: string;
-            readonly fields: readonly (
-              | {
-                  // field: outside-text
-                  readonly label: string;
+            readonly fields: readonly {
+              // field: outside-text
+              readonly label: string;
 
-                  // field: outside-text
-                  readonly value: string;
-                }
-              | {
-                  // field: outside-text
-                  readonly label: string;
-                  readonly isPrivate: true;
-                }
-            )[];
+              // field: outside-text
+              readonly value: string;
+            }[];
           } | null;
           readonly actorID: string;
           readonly cause: readonly {
@@ -2098,12 +2100,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2111,12 +2111,10 @@ declare module '@heynixie/contract' {
                   readonly actionID: string;
                   readonly refusal: unknown;
                   readonly sentence?: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2137,8 +2135,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2207,7 +2204,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly heldBy?: readonly {
                     readonly subject: {
                       readonly type: string;
@@ -2221,8 +2217,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2253,12 +2248,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2282,20 +2275,17 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
                   readonly kind: 'failed';
                   readonly actionID: string;
                   readonly reason: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2319,12 +2309,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2332,12 +2320,10 @@ declare module '@heynixie/contract' {
                   readonly actionID: string;
                   readonly refusal: unknown;
                   readonly sentence?: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2358,8 +2344,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2428,7 +2413,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly heldBy?: readonly {
                     readonly subject: {
                       readonly type: string;
@@ -2442,8 +2426,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2474,12 +2457,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2503,20 +2484,17 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
                   readonly kind: 'failed';
                   readonly actionID: string;
                   readonly reason: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2568,7 +2546,6 @@ declare module '@heynixie/contract' {
                           readonly kind: 'schema';
                           readonly schema: Readonly<Record<string, unknown>>;
                         };
-                    readonly isPrivate?: true;
                   }
                 | {
                     readonly label: string;
@@ -2584,12 +2561,10 @@ declare module '@heynixie/contract' {
                           readonly kind: 'schema';
                           readonly schema: Readonly<Record<string, unknown>>;
                         };
-                    readonly isPrivate?: true;
                   }
                 | {
                     readonly label: string;
                     readonly html: string;
-                    readonly isPrivate?: true;
                   }
                 | {
                     readonly label: string;
@@ -2605,11 +2580,6 @@ declare module '@heynixie/contract' {
                       readonly name: string;
                       readonly type: string;
                     };
-                    readonly isPrivate?: true;
-                  }
-                | {
-                    readonly label: string;
-                    readonly isPrivate: true;
                   }
               )[];
               readonly approveLabel?: string;
@@ -2681,12 +2651,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2694,12 +2662,10 @@ declare module '@heynixie/contract' {
                   readonly actionID: string;
                   readonly refusal: unknown;
                   readonly sentence?: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2720,8 +2686,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2790,7 +2755,6 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly heldBy?: readonly {
                     readonly subject: {
                       readonly type: string;
@@ -2804,8 +2768,7 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2836,12 +2799,10 @@ declare module '@heynixie/contract' {
                     readonly type: string;
                     readonly id: string;
                   }[];
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -2865,20 +2826,17 @@ declare module '@heynixie/contract' {
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
                   readonly kind: 'failed';
                   readonly actionID: string;
                   readonly reason: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
-                    readonly value?: unknown;
-                    readonly isPrivate?: true;
+                    readonly value: unknown;
                   }[];
                 }
               | {
@@ -3055,7 +3013,6 @@ declare module '@heynixie/contract' {
                             readonly kind: 'schema';
                             readonly schema: Readonly<Record<string, unknown>>;
                           };
-                      readonly isPrivate?: true;
                     }
                   | {
                       readonly label: string;
@@ -3071,12 +3028,10 @@ declare module '@heynixie/contract' {
                             readonly kind: 'schema';
                             readonly schema: Readonly<Record<string, unknown>>;
                           };
-                      readonly isPrivate?: true;
                     }
                   | {
                       readonly label: string;
                       readonly html: string;
-                      readonly isPrivate?: true;
                     }
                   | {
                       readonly label: string;
@@ -3092,11 +3047,6 @@ declare module '@heynixie/contract' {
                         readonly name: string;
                         readonly type: string;
                       };
-                      readonly isPrivate?: true;
-                    }
-                  | {
-                      readonly label: string;
-                      readonly isPrivate: true;
                     }
                 )[];
                 readonly approveLabel?: string;
@@ -3176,12 +3126,11 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Reads what one past action was given and what it returned, by the ID that kernel.activity lists. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten, is private or is damaged. A private result reads only to the actor who asked for the action, and a private input to nobody. With showPrivate, {{ owner.name }} reads both, with the card that waits, private lines and all, and nixie notes when they did.
+    // Reads what one past action was given and what it returned, by the ID that kernel.activity lists. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten or is damaged.
     // effects: kernel.result
     readonly 'kernel.result': {
       readonly input: {
         readonly actionID: string;
-        readonly showPrivate?: true;
       };
       readonly output: {
         readonly result:
@@ -3193,12 +3142,10 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               }[];
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3206,12 +3153,10 @@ declare module '@heynixie/contract' {
               readonly actionID: string;
               readonly refusal: unknown;
               readonly sentence?: string;
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3232,8 +3177,7 @@ declare module '@heynixie/contract' {
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3302,7 +3246,6 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               }[];
-              readonly isPrivate?: true;
               readonly heldBy?: readonly {
                 readonly subject: {
                   readonly type: string;
@@ -3316,8 +3259,7 @@ declare module '@heynixie/contract' {
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3348,12 +3290,10 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly id: string;
               }[];
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3377,20 +3317,17 @@ declare module '@heynixie/contract' {
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
               readonly kind: 'failed';
               readonly actionID: string;
               readonly reason: string;
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
-                readonly value?: unknown;
-                readonly isPrivate?: true;
+                readonly value: unknown;
               }[];
             }
           | {
@@ -3409,72 +3346,8 @@ declare module '@heynixie/contract' {
               readonly value: unknown;
             }
           | {
-              readonly kind: 'forgotten' | 'private' | 'damaged';
+              readonly kind: 'forgotten' | 'damaged';
             };
-        readonly card: {
-          readonly sentence: string;
-          readonly fields: readonly (
-            | {
-                readonly label: string;
-                readonly value: string;
-                readonly edit?:
-                  | {
-                      readonly path: readonly (string | number)[];
-                      readonly clears?: readonly (readonly (string | number)[])[];
-                      readonly kind: 'text' | 'time' | 'list';
-                    }
-                  | {
-                      readonly path: readonly (string | number)[];
-                      readonly clears?: readonly (readonly (string | number)[])[];
-                      readonly kind: 'schema';
-                      readonly schema: Readonly<Record<string, unknown>>;
-                    };
-                readonly isPrivate?: true;
-              }
-            | {
-                readonly label: string;
-                readonly edit:
-                  | {
-                      readonly path: readonly (string | number)[];
-                      readonly clears?: readonly (readonly (string | number)[])[];
-                      readonly kind: 'text' | 'time' | 'list';
-                    }
-                  | {
-                      readonly path: readonly (string | number)[];
-                      readonly clears?: readonly (readonly (string | number)[])[];
-                      readonly kind: 'schema';
-                      readonly schema: Readonly<Record<string, unknown>>;
-                    };
-                readonly isPrivate?: true;
-              }
-            | {
-                readonly label: string;
-                readonly html: string;
-                readonly isPrivate?: true;
-              }
-            | {
-                readonly label: string;
-                readonly file: {
-                  readonly type: string;
-                  readonly id: string;
-                };
-                readonly point?: {
-                  readonly x: number;
-                  readonly y: number;
-                };
-                readonly facts?: {
-                  readonly name: string;
-                  readonly type: string;
-                };
-                readonly isPrivate?: true;
-              }
-            | {
-                readonly label: string;
-                readonly isPrivate: true;
-              }
-          )[];
-          readonly approveLabel?: string;
-        } | null;
       };
       readonly refusal: {
         readonly code: 'unknown-action';
@@ -3674,6 +3547,113 @@ declare module '@heynixie/contract' {
         readonly tokenFingerprint: string | null;
       } | null;
       readonly refusal: never;
+    };
+
+    // Connects an outside tool server, so you can use its tools. They come once you have signed in to it. With replaces, it changes a connected server, which keeps its tools.
+    // effects: mcp.connect
+    readonly 'mcp.connect': {
+      readonly input: {
+        readonly server: string;
+        readonly url: string;
+        readonly about?: string;
+        readonly within?: string;
+        readonly signIn: {
+          readonly clientID: string;
+          readonly scopes: readonly string[];
+        };
+        readonly replaces?: true;
+      };
+      readonly output: {
+        readonly server: string;
+        readonly state: 'listing' | 'needs-sign-in';
+      };
+      readonly refusal: {
+        readonly kind: 'own-machine' | 'name-taken' | 'not-connected';
+        readonly server: string;
+      };
+    };
+
+    // Disconnects a tool server. Its tools go at once, and nixie ends its sign-in.
+    // effects: mcp.disconnect
+    readonly 'mcp.disconnect': {
+      readonly input: {
+        readonly server: string;
+      };
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Asks a connected tool server where to sign in to it, and returns that site.
+    // effects: mcp.find-sign-in
+    readonly 'mcp.find-sign-in': {
+      readonly input: {
+        readonly server: string;
+      };
+      readonly output: {
+        readonly site: string;
+      };
+      readonly refusal: {
+        readonly kind: 'not-connected' | 'own-machine' | 'no-site' | 'no-address';
+        readonly server: string;
+      };
+    };
+
+    // Lists the outside tool servers that are connected, with each one's tools, whether it needs a sign-in, and what keeps it from working. Use it when a server's tool is missing or fails.
+    // effects: mcp.list-servers
+    readonly 'mcp.list-servers': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly servers: readonly {
+          readonly name: string;
+          readonly about: string | null;
+          readonly url: string;
+          readonly within: string | null;
+          readonly access: 'signed-in' | 'needs-sign-in';
+          readonly signIn: {
+            readonly clientID: string;
+            readonly scopes: readonly string[];
+            readonly isEnded: boolean;
+          };
+          readonly trouble: {
+            readonly reason: string;
+
+            // field: time
+            readonly nextTryAtMs: number;
+          } | null;
+          readonly isUnhealthy: boolean;
+          readonly tools:
+            | readonly {
+                // field: outside-text
+                readonly name: string;
+                readonly isReadOnly: boolean;
+              }[]
+            | null;
+          readonly leftOut: readonly {
+            // field: outside-text
+            readonly name: string;
+            readonly reason: string;
+          }[];
+          readonly gone: readonly string[];
+        }[];
+        readonly returnURL: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Begins a sign-in to a connected tool server, and returns the address of the site's own page.
+    // effects: mcp.sign-in
+    readonly 'mcp.sign-in': {
+      readonly input: {
+        readonly server: string;
+      };
+      readonly output: {
+        readonly authorizeURL: string;
+        readonly expiresAtMs: number;
+      };
+      readonly refusal: {
+        readonly kind: 'not-connected' | 'own-machine' | 'no-site' | 'no-address';
+        readonly server: string;
+      };
     };
 
     // Reads the memory a turn brings in: the pinned items, what changed since the thread was told, the index as a transcript opens, and the few items that match the turn's text or bear on what a step changed, leaving out each item the thread already holds.
@@ -8181,7 +8161,6 @@ declare module '@heynixie/contract' {
           // field: file
           readonly fileID: string;
         }[];
-        readonly isPrivate: boolean;
       };
       readonly refusal: never;
     };

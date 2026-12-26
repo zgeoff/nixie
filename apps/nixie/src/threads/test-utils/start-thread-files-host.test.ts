@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { startThreadFilesHost } from './start-thread-files-host.ts';
 
@@ -108,7 +107,7 @@ test('it brings a late result to the thread that started the one that ended, and
   const kept = await ctx.paint('job');
 
   await ctx.forgetFile(gone);
-  await ctx.approveLate([gone, kept], false);
+  await ctx.approveLate([gone, kept]);
 
   const transcript = await ctx.readHomeTranscript();
 
@@ -127,7 +126,7 @@ test('it opens no file of a late result that the thread which acted could not op
   const ctx = await setupTest();
   const picture = await ctx.upload('wren.png');
 
-  await ctx.approveLate([picture], false);
+  await ctx.approveLate([picture]);
 
   const transcript = await ctx.readHomeTranscript();
   const name = await ctx.readName('home', picture);
@@ -138,25 +137,10 @@ test('it opens no file of a late result that the thread which acted could not op
   });
 });
 
-test('it keeps what a private late result returned out of the message, and opens none of its files', async () => {
-  const ctx = await setupTest();
-  const picture = await ctx.paint('job');
-
-  await ctx.approveLate([picture], true);
-
-  const transcript = await ctx.readHomeTranscript();
-  const name = await ctx.readName('home', picture);
-
-  expect({ transcript, name }).toStrictEqual({
-    transcript: ['late of another thread: {"kind":"done","value":null}', 'ok'],
-    name: null,
-  });
-});
-
-test('it keeps why a private call failed once you approved it out of the message', async () => {
+test('it says in the message why a call failed once you approved it', async () => {
   const ctx = await setupTest();
 
-  await ctx.approveLate([], true);
+  await ctx.approveLate([]);
 
   const stored = await ctx.readStoredMessages();
 
@@ -171,70 +155,9 @@ test('it keeps why a private call failed once you approved it out of the message
           result: {
             kind: 'failed',
             actionID: expect.any(String),
-            reason: 'The reason is private.',
-            isPrivate: true,
+            reason: 'the shelf at the harbour is bare',
           },
           question: { shortID: expect.any(String), approvedAtMs: expect.any(Number) },
-        },
-      },
-    },
-  ]);
-});
-
-test('it keeps why a private call was refused out of the message', async () => {
-  const ctx = await setupTest();
-
-  await ctx.tellLate({
-    kind: 'refused',
-    actionID: toTagged('action-1'),
-    refusal: { note: 'the harbour key is bent' },
-    sentence: 'The harbour key is bent.',
-    isPrivate: true,
-  });
-
-  const stored = await ctx.readStoredMessages();
-
-  expect(stored).toStrictEqual([
-    {
-      kind: 'present',
-      payload: {
-        type: 'threads.lateResult',
-        value: {
-          key: null,
-          operation: 'post.collect',
-          result: { kind: 'refused', actionID: 'action-1', refusal: null, isPrivate: true },
-        },
-      },
-    },
-  ]);
-});
-
-test('it keeps why a private send failed out of the message', async () => {
-  const ctx = await setupTest();
-
-  await ctx.tellLate({
-    kind: 'sent',
-    actionID: toTagged('action-1'),
-    outcome: { kind: 'failed', reason: 'the post office at the harbour is shut' },
-    isPrivate: true,
-  });
-
-  const stored = await ctx.readStoredMessages();
-
-  expect(stored).toStrictEqual([
-    {
-      kind: 'present',
-      payload: {
-        type: 'threads.lateResult',
-        value: {
-          key: null,
-          operation: 'post.collect',
-          result: {
-            kind: 'sent',
-            actionID: 'action-1',
-            outcome: { kind: 'failed', reason: 'The reason is private.' },
-            isPrivate: true,
-          },
         },
       },
     },

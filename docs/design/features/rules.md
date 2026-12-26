@@ -286,10 +286,12 @@ off, "Always allow", taps and "Approve all routine" are built. These are left:
   shows as its name, as today.
 - **One card by itself.** `/approvals/$question` shows one card, whatever became of it.
 - **A new card pops up in its own conversation.** It shows whole, over the thread that the card came
-  from, and on no other page. A link goes to the approvals page, as "Approvals", or as "Approvals (2
-  more)" when others wait in the thread. The card in front stays while it is open. **Dismiss** hides
-  it, and it still waits on the page. What you typed in a card stays when another card comes to the
-  front. Once no card of the thread waits, the answered ones show what became of them.
+  from, and on no other page. Only a card from a [call](./calls.md#in-your-browser) pops up above
+  other pages too, but never over the approvals page. A link goes to the approvals page, as
+  "Approvals", or as "Approvals (2 more)" when others wait in the thread. The card in front stays
+  while it is open. **Dismiss** hides it, and it still waits on the page. What you typed in a card
+  stays when another card comes to the front. Once no card of the thread waits, the answered ones
+  show what became of them.
 
 **The list** is flat today, with whole cards. It takes v1's parts, in this order:
 
@@ -380,7 +382,7 @@ and goes by the task alone today, so it has to return the rules. The stored even
 ## What the assistant is told
 
 - A held action says which rule holds it, and a refused one gives the rule's note. This is built.
-- An approval says what you edited, by field. A private field says only that it changed.
+- An approval says what you edited, by field.
 - A mandate that starts or ends is a message that wakes nothing. This is built.
 - `rules.list-standing` also gives each rule's body and version, so the assistant can propose an
   edit. Deny rules stay out of that list, as in v1.

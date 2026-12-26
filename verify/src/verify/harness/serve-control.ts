@@ -46,6 +46,7 @@ export function serveControl(
         routes.updateSandboxHost,
         handlers.updateSandboxHost,
       ),
+      [routes.toolServer.path]: makeRouteHandler(routes.toolServer, handlers.toolServer),
       [routes.deliverText.path]: makeRouteHandler(routes.deliverText, handlers.deliverText),
       [routes.textProvider.path]: makeRouteHandler(routes.textProvider, handlers.textProvider),
       [routes.updateDisk.path]: makeRouteHandler(routes.updateDisk, handlers.updateDisk),

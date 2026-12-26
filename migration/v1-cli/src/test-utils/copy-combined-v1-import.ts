@@ -16,6 +16,7 @@ import type { V1ImageRow } from '@heynixie/v1-images/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
 import { buildV1Record, createV1Kept, createV1Source } from '@heynixie/v1-import/test-utils';
+import { buildV1ServerSQL } from '@heynixie/v1-mcp/test-utils';
 import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
 import {
   buildV1ReminderContents,
@@ -68,6 +69,7 @@ interface CombinedV1Fixture {
     readonly tools: readonly string[];
     readonly schedule: Readonly<Record<string, unknown>>;
   }[];
+  readonly servers: readonly { readonly name: string; readonly about: string }[];
   readonly files: readonly {
     readonly fileID: string;
     readonly taskID: string;
@@ -298,10 +300,7 @@ async function writeCombinedImport(
         keyID: 'c0de0000-0000-4000-8000-000000000002',
         content: '{"text":"Here is the meter log."}',
       },
-      ...wallet.sealed.map((one, index) => ({
-        ...one,
-        keyID: `c0de0000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`,
-      })),
+      ...wallet.sealed,
       {
         record: buildV1Record({
           sequence: fixture.image.sequence,
@@ -325,6 +324,7 @@ async function writeCombinedImport(
       ...buildV1DoNotDisturbSQL(1),
       ...buildV1SearchCallsSQL(['2026-11-02']),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
+      ...buildV1ServerSQL(fixture.servers.map((server) => ({ serverID: server.name }))),
       ...google.extraSQL,
       ...sends,
       ...screens.sql,
@@ -345,6 +345,9 @@ async function writeCombinedImport(
       '  limits:',
       '    taskRun:',
       `      default: ${limits}`,
+      'mcp:',
+      '  servers:',
+      ...fixture.servers.map((server) => `    ${server.name}: { description: ${server.about} }`),
       'tasks:',
       '  messaging:',
       `    hopLimit: ${fixture.hopLimit}`,
@@ -442,6 +445,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         },
       },
     ],
+    servers: [{ name: 'orchard', about: 'Counts the trees.' }],
     files: [
       {
         fileID: 'meterlog01',

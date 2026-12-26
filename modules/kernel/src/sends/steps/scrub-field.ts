@@ -25,7 +25,7 @@ export function scrubField(field: DescriptionField, scrubText: ScrubText): Descr
       label,
       edit: scrubEdit(form.edit, scrubText),
     }))
-    .otherwise(() => ({ label, isPrivate: true }));
+    .exhaustive();
 }
 
 type FieldEdit = NonNullable<Extract<DescriptionField, { value: string }>['edit']>;

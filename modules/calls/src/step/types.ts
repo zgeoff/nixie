@@ -1,4 +1,4 @@
-import type { SubjectRef } from '@heynixie/kernel';
+import type { EventID, SubjectRef } from '@heynixie/kernel';
 import type { Step } from '@heynixie/threads';
 import type { CallsScope } from '../types.ts';
 
@@ -10,15 +10,31 @@ export interface Given {
   // The messages of the call's thread that it read or that came of it.
   readonly messageIDs: Set<string>;
 
-  // What its tool results copied words from.
+  // The records of the tool results that it got. A forget of what a result copied erases its words.
+  readonly toolUseIDs: Set<EventID>;
+
+  // What its own tool results copied words from.
   readonly sources: SubjectRef[];
 
   // The tools' instructions and other items that its results showed it.
   readonly items: string[];
 
-  // Some result can't say what it copied, so any forget may have taken its words.
-  isUntraced: boolean;
-
   // The last forget that what it was given is newer than.
   forgetSeq: number;
+}
+
+// One thing that was said on a call, came for it, or came of one of its tools.
+export interface CallLine {
+  readonly who: 'caller' | 'you' | 'news' | 'tool';
+  readonly text: string;
+
+  // Nobody knows how much of it was heard.
+  readonly isCutShort: boolean;
+  readonly from:
+    | { readonly kind: 'message'; readonly messageID: string }
+    | {
+        readonly kind: 'tool-use';
+        readonly eventID: EventID;
+        readonly copies: readonly SubjectRef[];
+      };
 }

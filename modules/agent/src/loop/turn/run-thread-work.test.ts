@@ -1089,52 +1089,48 @@ test('it tells the feature once when a woken turn fails, and wakes again only af
   });
 });
 
-test("it hides a private note's words, and the turn after them, from the owner's transcript, and still sends them to the model", async () => {
+test("it shows a tool use's words in the owner's transcript until the owner forgets what the result came from", async () => {
+  const sources: { type: string; id: string }[] = [];
+
   const ctx = await setupTest({
     tools: [
       {
         ...buildNoteTool(),
         answer: () => ({
           kind: 'done',
-          text: 'Saved private note n1: the diary key is in the boot.',
+          text: 'Saved note n1: the diary key is in the boot.',
           isError: false,
-          sources: [{ type: 'notes.item', id: 'n1' }],
-          isPrivate: true,
+          sources,
         }),
       },
     ],
   });
 
+  const said = await ctx.say('The diary key is in the boot.', false);
+
+  sources.push({ type: 'threads.message', id: said });
+
   ctx.script(
     { toolUses: [{ name: 'notes_write', input: { text: 'the diary key is in the boot' } }] },
-    { text: 'Kept that to myself: the diary key is in the boot.' },
-    { text: 'Hello again.' },
+    { text: 'Kept.' },
   );
 
-  await ctx.say('Keep a private note.');
-  await ctx.settle();
-  await ctx.say('Hi.');
+  await ctx.say('Keep a note.');
   await ctx.settle();
 
-  const transcript = await ctx.readTranscript();
+  const before = await ctx.readTranscript();
 
-  expect({
-    isShown: JSON.stringify(transcript).includes('diary key'),
-    hidden: transcript
-      .filter((entry) => ['message', 'tool-use-input', 'tool-use-ended'].includes(entry.kind))
-      .map((entry) => [entry.kind, entry.text === null]),
-    isSent: JSON.stringify(ctx.requests[2]?.messages).includes('diary key'),
-  }).toStrictEqual({
-    isShown: false,
-    hidden: [
-      ['message', false],
-      ['tool-use-input', true],
-      ['tool-use-ended', true],
-      ['message', true],
-      ['message', false],
-    ],
-    isSent: true,
-  });
+  await ctx.forget(said);
+
+  const after = await ctx.readTranscript();
+
+  expect(
+    [before, after].map((transcript) =>
+      transcript
+        .filter((entry) => entry.text?.includes('diary key') === true)
+        .map((entry) => entry.kind),
+    ),
+  ).toStrictEqual([['input', 'tool-use-input', 'tool-use-ended'], []]);
 });
 
 test('it hands each tool use the sources and shown items of the results the model holds, after a restart too', async () => {
@@ -1152,7 +1148,6 @@ test('it hands each tool use the sources and shown items of the results the mode
             text: path === undefined ? 'Water the ferns weekly.' : 'Ferns like shade.',
             isError: false,
             sources: [{ type: 'skills.skill', id: 'ferns' }],
-            isPrivate: false,
             ...(path === undefined ? { shownItems: ['skills:ferns@3'] } : {}),
           };
         },
@@ -1201,7 +1196,6 @@ test("it erases a tool result when the owner forgets one of the result's sources
           sources: [
             { type: 'threads.message', id: z.object({ id: z.string() }).parse(use.input).id },
           ],
-          isPrivate: false,
           shownItems: ['garden:found@1'],
         }),
       },
@@ -1242,7 +1236,6 @@ test('it ends a tool use as unknown when its result carries a shown item that co
           text: 'Water the ferns weekly.',
           isError: false,
           sources: [],
-          isPrivate: false,
           shownItems: ['skills:water the ferns@1'],
         }),
       },
@@ -1276,7 +1269,6 @@ test('it gives a tool use no shown items from results and messages that a compac
       text: 'Water the ferns weekly.',
       isError: false,
       sources: [{ type: 'skills.skill', id: 'ferns' }],
-      isPrivate: false,
       shownItems: ['skills:ferns@3'],
     }),
   };
@@ -2238,7 +2230,6 @@ test('it takes a forgotten result from the model that a turn moved to, and says 
           text: 'The gate code is 4417.',
           isError: false,
           sources: [{ type: 'threads.message', id: codeID.value }],
-          isPrivate: false,
         }),
       },
     ],

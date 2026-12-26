@@ -1,5 +1,5 @@
 import type { SubjectRef } from '../core-tier/types.ts';
-import type { Answerer, CheckAgain, DrawnCard } from '../kernel-parts.ts';
+import type { Answerer, CheckAgain } from '../kernel-parts.ts';
 import type {
   ActionID,
   Answer,
@@ -112,9 +112,6 @@ export type Claim =
 interface ClaimedQuestion {
   readonly kind: 'claimed';
   readonly row: QuestionRow;
-
-  // The card as it read when the answer took it, or null when nothing was drawn.
-  readonly card: DrawnCard | null;
 
   // The subjects the approved card was drawn from, or none for an answer that approves no card.
   readonly reads: readonly SubjectRef[];

@@ -115,6 +115,7 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
+  { name: 'servers', summary: 'Connect an outside tool server, and use its tools', area: 'Work' },
   { name: 'spending', summary: 'Read what paid tools and models cost', area: 'Work' },
   {
     name: 'notifications',

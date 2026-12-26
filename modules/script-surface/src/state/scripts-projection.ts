@@ -7,7 +7,7 @@ import { parseScriptClear } from './parse-script-clear.ts';
 // Each script and what it heard. The rows hold no words, so a forget changes none.
 export const SCRIPTS_PROJECTION: Projection<ScriptsTables> = {
   name: 'scripts',
-  version: 1,
+  version: 2,
   kinds: Object.values(SCRIPT_KINDS),
   reset: async (db) => {
     await db.deleteFrom('scripts_heard').execute();
@@ -60,7 +60,6 @@ export const SCRIPTS_PROJECTION: Projection<ScriptsTables> = {
             action_id: stored.clear.actionID,
             event_id: event.eventID,
             sources: JSON.stringify(stored.clear.sources),
-            is_private: stored.clear.isPrivate ? 1 : 0,
           })
           .execute(),
       )

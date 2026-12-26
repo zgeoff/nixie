@@ -19,6 +19,7 @@ const savedRead = z.strictObject({ operation: z.string(), input: JSON_VALUE, out
 
 const savedReads: z.ZodType<SavedReads> = z.strictObject({
   atMs: z.int(),
+  origin: z.string().optional(),
   reads: z.array(savedRead),
 });
 
@@ -63,6 +64,7 @@ export async function readSavedStoreIssues(
       codingService: createStandInService().service,
       staging: createTestStaging(),
       mailbox: createFastmailMailbox(clock.now),
+      ...(saved.origin === undefined ? {} : { origin: saved.origin }),
       log: (event, fields, level) => {
         writeLine(event, fields, level);
 

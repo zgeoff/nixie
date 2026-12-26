@@ -25,7 +25,6 @@ const storedHeard = z.object({
   kind: z.string(),
   actionID: z.string().nullable(),
   sources: subjectList,
-  isPrivate: z.boolean(),
 });
 
 const storedReported = z.object({

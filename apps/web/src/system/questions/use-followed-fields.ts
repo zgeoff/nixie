@@ -1,4 +1,3 @@
-import type { OutputOf } from '@heynixie/contract';
 import { useQuery } from '@tanstack/react-query';
 import { runRead } from '../act/run-read.ts';
 import { useReadAct } from '../act/use-read-act.ts';
@@ -14,9 +13,6 @@ export interface FollowedFieldsOptions {
   readonly question: Question;
   readonly fields: readonly QuestionField[];
   readonly edits: readonly FieldChange[];
-
-  // the private words of the action, once the user opened them
-  readonly opened: OutputOf<'kernel.result'> | null;
 }
 
 export interface FollowedFields {
@@ -51,12 +47,7 @@ export function useFollowedFields(options: FollowedFieldsOptions): FollowedField
   const read = useQuery({
     queryKey: ['followed-line', question.id, pickDrawingVersion(question), settled],
     queryFn: async (): Promise<string | null> => {
-      const held =
-        options.opened === null
-          ? runRead(nixie, 'kernel.result', { actionID: question.actionID })
-          : Promise.resolve(options.opened);
-
-      const action = await held;
+      const action = await runRead(nixie, 'kernel.result', { actionID: question.actionID });
 
       if (line === undefined || action.input.kind !== 'present') {
         throw new Error('nixie holds no words of this action to check');

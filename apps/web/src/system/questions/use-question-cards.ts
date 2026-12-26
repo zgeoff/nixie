@@ -47,11 +47,12 @@ interface PageTrackedQuestion extends TrackedQuestion {
 
 const PARTS: readonly CardPart[] = ['tap', 'unknown', 'always', 'routine', 'later'];
 
-// The cards of one page, or of the pop-up over a thread, which shows only some. Each question keeps its
-// card, with how it ended, until you leave.
+// The cards of one page, or of the pop-up, which shows only some. Each question keeps its card, with how
+// it ended, until you leave, or until the pop-up stops showing it. The pop-up is asked about a question
+// with whether you answered it here.
 export function useQuestionCards(
   input: InputOf<'kernel.questions'>,
-  isShownHere?: (question: Question) => boolean,
+  isShownHere?: (question: Question, isAnswered: boolean) => boolean,
 ): QuestionCards {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
@@ -71,12 +72,19 @@ export function useQuestionCards(
   const read = isRead ? (questions.data ?? []) : [];
 
   const waiting = read.filter(
-    (question) => question.state.kind === 'open' && isShownHere?.(question) !== false,
+    (question) => question.state.kind === 'open' && isShownHere?.(question, false) !== false,
   );
 
   const nowMs = usePutOffClock(waiting);
   const open = sortQuestions(waiting, (question) => pickQuestionGroup(modules, question), nowMs);
-  const views = pickQuestionCards(open, seen, tracked, nowMs);
+
+  const seenHere = seen.filter((question) => {
+    const isAnswered = tracked.some((entry) => entry.question.id === question.id);
+
+    return isShownHere?.(question, isAnswered) !== false;
+  });
+
+  const views = pickQuestionCards(open, seenHere, tracked, nowMs);
   const parts = pickCardParts(views, { open, held: heldParts, busyIDs, nowMs });
 
   const shown = PARTS.flatMap((part) =>
@@ -85,7 +93,7 @@ export function useQuestionCards(
 
   const settledCount = useSettledCardCount(shown.map((card) => card.view.question));
 
-  if (views.some((view, index) => view.question !== seen[index])) {
+  if (views.length !== seen.length || views.some((view, index) => view.question !== seen[index])) {
     setSeen(views.map((view) => view.question));
   }
 

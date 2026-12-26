@@ -13,6 +13,7 @@ export const CALL_KINDS = {
 } as const;
 
 export const KEY_CHANGED = 'calls.key-changed';
+export const TOOL_USED = 'calls.tool-used';
 export const CALL_ENDS = ['you', 'nixie', 'missed', 'declined', 'dropped'] as const;
 export const HOUR_MS = 60 * 60 * 1000;
 export const MINUTE_MS = 60 * 1000;
@@ -32,7 +33,10 @@ export const MOST_RESULT_CHARS = 32_000;
 export const TAKE_RESULTS_MS = 5000;
 export const CONTEXT_LINES = 40;
 export const CONTEXT_CHARS = 24_000;
+
+// The transcript that a summary is drawn from, and the most that one line of it takes.
 export const TRANSCRIPT_CHARS = 32_000;
+export const MOST_LINE_CHARS = 8000;
 
 // A browser that has left this much unread gets no more until it has taken some. The connection is
 // cut off only at four times as much.

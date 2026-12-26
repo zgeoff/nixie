@@ -422,8 +422,15 @@ test('it times the call by the clock while it goes on', async () => {
   expect(time.textContent).toBe('1:05');
 });
 
-test('it says that a ring is over, and offers a call instead', async () => {
+test('it says how a ring that is over ended, and offers a call instead', async () => {
   const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      asked: { state: 'ended', endedBy: 'missed', isHere: false, wasLive: false },
+    }),
+  );
 
   const rendered = renderWithRouter(
     <MicrophoneContext value={ctx.microphone.microphone}>
@@ -434,14 +441,17 @@ test('it says that a ring is over, and offers a call instead', async () => {
     { nixie: ctx.nixie },
   );
 
-  await rendered.findByText(
-    'This call is no longer ringing. Another device answered it, or it ended.',
-  );
+  await rendered.findByText('The call went unanswered.');
+
+  const answers = rendered.queryAllByRole('button', { name: 'Answer' }).length;
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Start a call instead' }));
   await rendered.findByRole('button', { name: 'Start a call' });
 
-  expect(rendered.queryAllByRole('button', { name: 'Answer' })).toHaveLength(0);
+  expect({ answers, asked: ctx.readInputs('calls.read')[0] }).toStrictEqual({
+    answers: 0,
+    asked: { callID: 'call-7' },
+  });
 });
 
 test('it shows Answer again after a blocked microphone, while the call still rings', async () => {

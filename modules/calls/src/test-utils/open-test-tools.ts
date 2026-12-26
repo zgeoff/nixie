@@ -1,4 +1,6 @@
-import type { ToolStep, ToolSurface } from '@heynixie/agent';
+import type { ToolOutcome, ToolStep, ToolSurface } from '@heynixie/agent';
+import type { ActionResult } from '@heynixie/kernel';
+import type { OverLimit } from '@heynixie/threads';
 import { z } from 'zod';
 
 // The item that a tool's instructions show, which a use must have seen first.
@@ -14,7 +16,6 @@ export function openTestTools(step: ToolStep): ToolSurface {
         text: 'Read this first: hoe between the rows.',
         isError: false,
         sources: [],
-        isPrivate: false,
         shownItems: [HOE_INSTRUCTIONS],
       };
     }
@@ -23,12 +24,16 @@ export function openTestTools(step: ToolStep): ToolSurface {
 
     const done = result.kind === 'done' ? JSON.stringify(z.json().parse(result.value)) : null;
 
+    const refused =
+      result.kind === 'refused' ? JSON.stringify(z.json().parse(result.refusal)) : null;
+
     return {
       kind: result.kind,
-      text: done ?? result.kind,
+      text: done ?? refused ?? result.kind,
       isError: done === null,
-      sources: [],
-      isPrivate: false,
+
+      // As the agent's own tools give them: a refusal can't say what it copied.
+      sources: pickSources(result),
       ...('actionID' in result ? { actionID: result.actionID } : {}),
     };
   };
@@ -51,4 +56,12 @@ export function openTestTools(step: ToolStep): ToolSurface {
     },
     use: runUse,
   };
+}
+
+function pickSources(result: ActionResult | OverLimit): ToolOutcome['sources'] {
+  if (result.kind === 'refused') {
+    return 'untraced';
+  }
+
+  return result.kind === 'done' ? (result.sources ?? 'untraced') : [];
 }

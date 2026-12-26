@@ -28,7 +28,5 @@ export async function readNoteText(
 
   const content = await readNoteContent(tx, row.noteID);
 
-  return content === null
-    ? null
-    : { subject, text: getNoteText(content), isPrivate: row.isPrivate };
+  return content === null ? null : { subject, text: getNoteText(content) };
 }

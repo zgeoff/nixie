@@ -10,7 +10,7 @@ test('it writes one line for each call, with what came back when it ended', () =
   expect(text).toBe('seeds_find {"kind":"pea"} done two packets\nbeds_dig {"bed":"north"} done');
 });
 
-test('it names a call that still runs by its tool alone, because only its end says whether it is private', () => {
+test('it names a call that still runs by its tool alone, because nothing marks a secret in its input', () => {
   const text = formatCalls([
     { name: 'locker_write', input: '{"code":"4412"}', outcome: null, result: null },
   ]);
@@ -19,7 +19,7 @@ test('it names a call that still runs by its tool alone, because only its end sa
 });
 
 test.each(['refused', 'failed', 'unknown'] as const)(
-  'it names a %s call by its tool and outcome alone, because nothing marks its private words',
+  'it names a %s call by its tool and outcome alone, because nothing marks a secret in its words',
   (outcome) => {
     const text = formatCalls([
       { name: 'locker_write', input: '{"code":"4412"}', outcome, result: 'the code is 4411 now' },
@@ -29,7 +29,7 @@ test.each(['refused', 'failed', 'unknown'] as const)(
   },
 );
 
-test('it names a private call by its tool and outcome alone', () => {
+test('it names a call whose words were forgotten by its tool and outcome alone', () => {
   const text = formatCalls([{ name: 'seeds_find', input: null, outcome: 'done', result: null }]);
 
   expect(text).toBe('seeds_find done');

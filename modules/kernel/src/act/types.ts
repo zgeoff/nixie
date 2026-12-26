@@ -246,13 +246,6 @@ export type StoredInput =
   // Held but unable to run, such as a damaged input.
   | { readonly kind: 'unreadable'; readonly detail: string };
 
-export interface StoredResult {
-  readonly result: ActionResult;
-
-  // The result with the private words it leaves out, or null when it leaves out none.
-  readonly opened: ActionResult | null;
-}
-
 export type EditedCheck = Extract<
   ActionResult,
   { kind: 'invalid' } | { kind: 'refused' } | { kind: 'failed' }

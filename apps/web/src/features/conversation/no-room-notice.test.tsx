@@ -13,8 +13,7 @@ function setupTest(refusal: unknown) {
         refusal,
         sentence: 'budget reached: stall.search-day. Resets at midnight.',
       },
-      input: { kind: 'private' },
-      card: null,
+      input: { kind: 'present', value: { query: 'tomato seeds' } },
     },
   });
 

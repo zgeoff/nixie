@@ -8,7 +8,6 @@ import { buildPolicyFacts } from './build-policy-facts.ts';
 import { findEffectIssue } from './find-effect-issue.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickEffects } from './pick-effects.ts';
-import type { HiddenReason } from './private-reason-error.ts';
 import { readImpact } from './read-impact.ts';
 import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
 import type { ActDeps, ActionAsker, CardContacts, WaitMarks } from './types.ts';
@@ -52,9 +51,6 @@ export type Judgement =
   | {
       readonly kind: 'failed';
       readonly reason: string;
-
-      // The whole reason, when the reason leaves private words out.
-      readonly hidden?: HiddenReason;
 
       // what the impact read, which the reason can quote
       readonly reads: readonly SubjectRef[];

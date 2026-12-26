@@ -118,7 +118,6 @@ async function runFound(
       text: `This run may make ${formatCallCount(result.max)} to ${use.name} and has made ${result.max === 1 ? 'it' : 'them all'}, so this one did not run.`,
       isError: true,
       sources: [],
-      isPrivate: false,
     };
   }
 

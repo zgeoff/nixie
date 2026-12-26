@@ -49,7 +49,6 @@ export function buildFind(
     output: findOutput,
     impact: () => READS_NOTES,
     describe: () => ({ sentence: 'Find notes', fields: [] }),
-    isPrivate: (_input, output) => output.notes.some((note) => note.isPrivate),
     sources: (output, opened) =>
       pickNoteSources(
         opened,

@@ -1,7 +1,6 @@
 import type { UnwrittenKinds } from './types.ts';
 
-const ENDED_SIGN_IN =
-  'nixie drops the words of a sign-in in your browser as it ends, and the story leaves none open';
+const ENDED_SIGN_IN = 'nixie drops the words of a sign-in in your browser as it ends';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
@@ -39,7 +38,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation, worker or import of screens flags a widget',
-  'secrets.sign-in-asked': ENDED_SIGN_IN,
   'secrets.sign-in-ended': ENDED_SIGN_IN,
   'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
@@ -47,7 +45,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'tasks.model-taken':
     'only a run whose model has gone writes it, and the story takes no model away',
   'tasks.tool-gone':
-    'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
+    'only a task that loses a tool it was given writes it, and the story gives no task a tool that goes',
   'threads.action-counted':
     'no feature of the standard distribution limits how often a run may act',
   'threads.action-settled':

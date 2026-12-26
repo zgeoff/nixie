@@ -25,8 +25,12 @@ export interface V1PurchaseFixture {
 }
 
 export interface V1WalletContents {
-  // The record of each purchase, whose sealed part holds what was bought.
-  readonly sealed: readonly { readonly record: V1Record; readonly content: string }[];
+  // The record of each purchase, whose sealed part holds what was bought, and the key that seals it.
+  readonly sealed: readonly {
+    readonly record: V1Record;
+    readonly keyID: string;
+    readonly content: string;
+  }[];
 
   // The records with nothing sealed, such as a mark that a purchase was never charged.
   readonly records: readonly V1Record[];
@@ -63,6 +67,7 @@ export function buildV1WalletContents(
         kind: 'purchase.recorded',
         payload: JSON.stringify({ purchase: one.purchase.purchase }),
       }),
+      keyID: `c0de0000-0000-4000-8000-${String(one.sequence).padStart(12, '0')}`,
       content: JSON.stringify({ item: one.purchase.item }),
     })),
     records: placed.flatMap((one) =>

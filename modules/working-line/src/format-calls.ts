@@ -1,11 +1,11 @@
 import type { ThreadToolUse } from '@heynixie/agent';
 
-// Only a call that gave something back says whether its words are private.
+// nixie knows a secret that a call was given only once the call has kept it.
 const WORDED_OUTCOMES: ReadonlySet<ThreadToolUse['outcome']> = new Set(['done', 'sending', 'sent']);
 
 // The calls as the model reads them, one a line. The words come with known secrets already cut, so
 // a cut here never leaves a part of one. A call that still runs, or that gave nothing back, may hold
-// private words that nothing marks, so it shows its name and how it ended.
+// a secret that nothing marks, so it shows its name and how it ended.
 export function formatCalls(
   calls: readonly Pick<ThreadToolUse, 'name' | 'input' | 'outcome' | 'result'>[],
 ): string {

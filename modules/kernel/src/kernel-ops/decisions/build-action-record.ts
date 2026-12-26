@@ -56,8 +56,8 @@ export interface ActionRecordFacts {
   readonly sends: readonly SendFact[];
 }
 
-// What nixie did and why. It holds no input and no result value, so a private result shows only its
-// kind. Its summary is what the feature said the action does.
+// What nixie did and why. It holds no input and no result value. Its summary is what the feature said
+// the action does.
 export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
   return {
     id: facts.actionID,

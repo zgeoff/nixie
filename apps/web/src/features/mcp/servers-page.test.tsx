@@ -1,0 +1,354 @@
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { render } from '../../system/test-utils/render.tsx';
+import { ServersPage } from './servers-page.tsx';
+import { buildMockServer } from './test-utils/build-mock-server.ts';
+import type { ServersRead } from './types.ts';
+
+function setupTest(read: Partial<ServersRead>) {
+  const assign = spyOn(globalThis.location, 'assign').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    assign.mockRestore();
+  });
+
+  const stub = buildStubNixie({
+    'mcp.list-servers': {
+      servers: [],
+      returnURL: 'https://nixie.example/sign-in/return',
+      ...read,
+    },
+    'mcp.connect': { server: 'orchard', state: 'needs-sign-in' },
+    'mcp.find-sign-in': { site: 'accounts.example' },
+    'mcp.sign-in': { authorizeURL: 'https://accounts.example/authorize?state=1', expiresAtMs: 1 },
+    'mcp.disconnect': true,
+  });
+
+  return {
+    stub,
+    user: userEvent.setup(),
+    page: render(<ServersPage />, { nixie: stub.nixie }),
+    readOpened: () => assign.mock.calls.flat(),
+    readPresses: () =>
+      stub.calls
+        .filter((call) => call.clientActionID !== undefined)
+        .map((call) => ({ operation: call.operation, input: call.input })),
+  };
+}
+
+test('it says that no server is connected, and shows the form', async () => {
+  const ctx = setupTest({});
+
+  const form = await ctx.page.findByRole('form', { name: 'Connect a server' });
+
+  expect([
+    ctx.page.queryByText('No server is connected.'),
+    form,
+    ctx.page.queryByRole('button', { name: 'Cancel' }),
+  ]).toStrictEqual([expect.anything(), expect.anything(), null]);
+});
+
+test('it connects a server by its client, then empties the form', async () => {
+  const ctx = setupTest({});
+
+  const name = await ctx.page.findByLabelText('Name');
+
+  await ctx.user.type(name, 'orchard');
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://orchard.example/mcp');
+  await ctx.user.type(ctx.page.getByLabelText('Client ID'), 'nixie-orchard');
+  await ctx.user.type(ctx.page.getByLabelText(/^Scopes/u), 'trees.read trees.write');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect it' }));
+
+  await waitFor(() => {
+    expect(ctx.page.getByLabelText('Client ID')).toHaveValue('');
+  });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'mcp.connect',
+      input: {
+        server: 'orchard',
+        url: 'https://orchard.example/mcp',
+        signIn: { clientID: 'nixie-orchard', scopes: ['trees.read', 'trees.write'] },
+      },
+    },
+  ]);
+});
+
+test('it asks for the name, the address and the client ID before it connects a server', async () => {
+  const ctx = setupTest({});
+
+  const connect = await ctx.page.findByRole('button', { name: 'Connect it' });
+
+  await ctx.user.click(connect);
+
+  expect([
+    ctx.page.getByLabelText('Name').hasAttribute('required'),
+    ctx.page.getByLabelText('Address').hasAttribute('required'),
+    ctx.page.getByLabelText('Client ID').hasAttribute('required'),
+    ctx.readPresses(),
+  ]).toStrictEqual([true, true, true, []]);
+});
+
+test('it shows the return address beside the client ID', async () => {
+  const ctx = setupTest({});
+
+  const form = await ctx.page.findByRole('form', { name: 'Connect a server' });
+
+  expect([
+    within(form).queryByText('https://nixie.example/sign-in/return'),
+    within(form).queryByLabelText('Client ID'),
+  ]).toStrictEqual([expect.anything(), expect.anything()]);
+});
+
+test('it says that a sign-in needs a web address when nixie has none', async () => {
+  const ctx = setupTest({ returnURL: null });
+
+  const note = await ctx.page.findByRole('note');
+
+  expect(note.textContent).toBe('A sign-in needs nixie to have a web address of its own.');
+});
+
+test('it says why you can not sign in to a server while nixie has no web address', async () => {
+  const ctx = setupTest({
+    returnURL: null,
+    servers: [
+      buildMockServer({
+        access: 'needs-sign-in',
+        signIn: { clientID: 'nixie-orchard', scopes: [], isEnded: false },
+        tools: null,
+      }),
+    ],
+  });
+
+  const row = await ctx.page.findByRole('listitem', { name: 'orchard' });
+
+  expect({
+    note: within(row).getByRole('note').textContent,
+    button: within(row).getByRole('button', { name: 'Sign in' }),
+  }).toStrictEqual({
+    note: 'A sign-in needs nixie to have a web address of its own.',
+    button: expect.toSatisfy((button: HTMLButtonElement) => button.disabled),
+  });
+});
+
+test('it says why a server was not connected, and keeps what you typed', async () => {
+  const ctx = setupTest({});
+
+  ctx.stub.updateResult('mcp.connect', {
+    kind: 'invalid',
+    issues: [{ path: ['url'], message: 'write an https address' }],
+  });
+
+  const name = await ctx.page.findByLabelText('Name');
+
+  await ctx.user.type(name, 'orchard');
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'http://orchard.example/mcp');
+  await ctx.user.type(ctx.page.getByLabelText('Client ID'), 'nixie-orchard');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect it' }));
+
+  const alert = await ctx.page.findByRole('alert');
+
+  expect([alert.textContent, name]).toStrictEqual([
+    'The server was not connected. nixie refused it: write an https address.',
+    expect.toSatisfy((field: HTMLInputElement) => field.value === 'orchard'),
+  ]);
+});
+
+test('it lists what each tool does, those left out with the reason, and those that are gone', async () => {
+  const ctx = setupTest({
+    servers: [
+      buildMockServer({
+        tools: [
+          { name: 'count-trees', isReadOnly: true },
+          { name: 'prune', isReadOnly: false },
+        ],
+        leftOut: [{ name: 'water the roses', reason: 'nixie cannot use its name' }],
+        gone: ['graft'],
+      }),
+    ],
+  });
+
+  const tools = await ctx.page.findByRole('list', { name: 'Tools of orchard' });
+
+  const shown = within(tools).getAllByRole('listitem');
+
+  expect(shown.map((tool) => tool.textContent)).toStrictEqual([
+    'count-trees only reads',
+    'prune changes things',
+    'water the roses left out, because nixie cannot use its name',
+    'graft gone from the server',
+  ]);
+});
+
+test('it shows the text of a server as text, never as markup', async () => {
+  const ctx = setupTest({
+    servers: [
+      buildMockServer({ tools: [{ name: '<img src="x" alt="probe">', isReadOnly: false }] }),
+    ],
+  });
+
+  const tools = await ctx.page.findByRole('list', { name: 'Tools of orchard' });
+
+  expect([tools.querySelector('img'), tools.textContent]).toStrictEqual([
+    null,
+    '<img src="x" alt="probe"> changes things',
+  ]);
+});
+
+test('it says what keeps a server from working and when nixie tries it again', async () => {
+  const ctx = setupTest({
+    servers: [
+      buildMockServer({
+        isUnhealthy: true,
+        trouble: { reason: 'the server refused the sign-in', nextTryAtMs: 1_800_000_060_000 },
+      }),
+    ],
+  });
+
+  const status = await ctx.page.findByRole('status');
+
+  expect([status.textContent, status.querySelector('time')?.dateTime]).toStrictEqual([
+    expect.stringContaining(
+      'nixie keeps failing to list its tools: the server refused the sign-in. It tries again',
+    ),
+    '2027-01-15T08:01:00.000Z',
+  ]);
+});
+
+test('it drops what you typed in the change of a server when you cancel it', async () => {
+  const ctx = setupTest({ servers: [buildMockServer({ url: 'https://orchard.example/mcp' })] });
+
+  const change = await ctx.page.findByRole('button', { name: 'Change' });
+
+  await ctx.user.click(change);
+  await ctx.user.type(ctx.page.getByLabelText('Address'), '/other');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Change' }));
+
+  expect(ctx.page.getByLabelText('Address')).toHaveValue('https://orchard.example/mcp');
+  expect(ctx.readPresses()).toStrictEqual([]);
+});
+
+test('it keeps a server when you press Keep', async () => {
+  const ctx = setupTest({ servers: [buildMockServer()] });
+
+  const disconnect = await ctx.page.findByRole('button', { name: 'Disconnect' });
+
+  await ctx.user.click(disconnect);
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Keep' }));
+
+  expect([
+    ctx.page.queryByRole('button', { name: 'Disconnect it' }),
+    ctx.page.queryByRole('button', { name: 'Disconnect' }),
+    ctx.readPresses(),
+  ]).toStrictEqual([null, expect.anything(), []]);
+});
+
+test('it finds the site of a server and opens it when you sign in', async () => {
+  const ctx = setupTest({
+    servers: [
+      buildMockServer({
+        access: 'needs-sign-in',
+        signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'], isEnded: false },
+        tools: null,
+      }),
+    ],
+  });
+
+  const signIn = await ctx.page.findByRole('button', { name: 'Sign in' });
+
+  await ctx.user.click(signIn);
+
+  await waitFor(() => {
+    expect(ctx.readOpened()).toStrictEqual(['https://accounts.example/authorize?state=1']);
+  });
+
+  // nixie refuses an ID for a press whose answer it keeps no copy of
+  expect(ctx.stub.calls.filter((call) => call.operation !== 'mcp.list-servers')).toStrictEqual([
+    {
+      operation: 'mcp.find-sign-in',
+      input: { server: 'orchard' },
+      clientActionID: expect.any(String),
+    },
+    { operation: 'mcp.sign-in', input: { server: 'orchard' } },
+  ]);
+});
+
+test('it says why a sign-in did not start, and opens no site', async () => {
+  const ctx = setupTest({
+    servers: [
+      buildMockServer({
+        access: 'needs-sign-in',
+        signIn: { clientID: 'nixie-orchard', scopes: [], isEnded: true },
+      }),
+    ],
+  });
+
+  ctx.stub.updateResult('mcp.find-sign-in', {
+    kind: 'sent',
+    actionID: 'action-1',
+    outcome: { kind: 'failed', reason: 'the server does not say where to sign in' },
+  });
+
+  const signIn = await ctx.page.findByRole('button', { name: 'Sign in again' });
+
+  await ctx.user.click(signIn);
+
+  const alert = await ctx.page.findByRole('alert');
+
+  expect([alert.textContent, ctx.readOpened()]).toStrictEqual([
+    'The sign-in did not start. Sending it failed: the server does not say where to sign in.',
+    [],
+  ]);
+});
+
+test('it changes a server from what it holds, its client and scopes among it', async () => {
+  const ctx = setupTest({
+    servers: [buildMockServer({ about: 'Counts trees.', within: '10.0.0.0/8' })],
+  });
+
+  const change = await ctx.page.findByRole('button', { name: 'Change' });
+
+  await ctx.user.click(change);
+
+  const address = ctx.page.getByLabelText('Address');
+
+  await ctx.user.clear(address);
+  await ctx.user.type(address, 'https://orchard.example/tools');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save the change' }));
+  await ctx.page.findByRole('button', { name: 'Change' });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'mcp.connect',
+      input: {
+        server: 'orchard',
+        url: 'https://orchard.example/tools',
+        about: 'Counts trees.',
+        within: '10.0.0.0/8',
+        signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
+        replaces: true,
+      },
+    },
+  ]);
+});
+
+test('it disconnects a server once you confirm it', async () => {
+  const ctx = setupTest({ servers: [buildMockServer()] });
+
+  const disconnect = await ctx.page.findByRole('button', { name: 'Disconnect' });
+
+  await ctx.user.click(disconnect);
+
+  ctx.stub.updateValue('mcp.list-servers', { servers: [], returnURL: null });
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Disconnect it' }));
+  await ctx.page.findByText('No server is connected.');
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'mcp.disconnect', input: { server: 'orchard' } },
+  ]);
+});

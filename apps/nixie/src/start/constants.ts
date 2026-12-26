@@ -77,6 +77,9 @@ export const TRIGGER_DESCRIPTIONS = {
   'mail.arrived': "A mail arrives in the assistant's own mailbox.",
 } as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
 
+// Each kind of place that a task may list, for your one yes to cover what its tools change there.
+export const TASK_PLACE_KINDS = ['address', 'host', 'origin', 'payment-frame', 'server'] as const;
+
 // The memory and skill operations that a task has by a setting of its own, and what comes with the tool
 // that starts a task. A list of tools has to name those that write memory.
 export const TASK_SETTING_TOOLS = {

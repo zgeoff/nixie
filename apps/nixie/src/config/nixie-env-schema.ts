@@ -12,6 +12,7 @@ import { parseDuration } from './parse-duration.ts';
 import { parseHomeModels } from './parse-home-models.ts';
 import { parseHTTPSOrigin } from './parse-https-origin.ts';
 import { parseOrigin } from './parse-origin.ts';
+import { parseToolOverrides } from './parse-tool-overrides.ts';
 import { parseWakes } from './parse-wakes.ts';
 
 // The most minutes that a safe integer of milliseconds holds.
@@ -68,6 +69,26 @@ const minutes = buildSetting('must be a whole number of minutes, 1 or more', (va
 const seconds = buildSetting('must be a whole number of seconds, 1 or more', (value) =>
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
+
+const characters = buildSetting('must be a whole number of characters, 1 or more', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+// Its message says which part of the mapping is wrong.
+const toolOverrides = z
+  .string()
+  .transform((value, ctx) => {
+    const parsed = parseToolOverrides(value);
+
+    if (parsed.kind === 'invalid') {
+      ctx.issues.push({ code: 'custom', input: value, message: parsed.message });
+
+      return z.NEVER;
+    }
+
+    return parsed.overrides;
+  })
+  .optional();
 
 const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
@@ -342,6 +363,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
   NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
   NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
+  NIXIE_MCP_LISTING_TIMEOUT_SECONDS: seconds,
+  NIXIE_MCP_RESULT_TEXT_CHARS: characters,
+  NIXIE_MCP_TOOL_OVERRIDES: toolOverrides,
   NIXIE_CODING_TOOL_WAIT_MS: milliseconds,
   NIXIE_CODING_WAKE_STARTED: wakes,
   NIXIE_CODING_WAKE_JOINED: wakes,
