@@ -40,8 +40,11 @@ export function collectSeenResults(records: readonly LoopRecord[]): SeenResults 
     record.kind === 'input' && !record.wake ? (record.shownItems ?? []) : [],
   );
 
+  const reply = window.findLast((record) => record.kind === 'message');
+  const shown = held.filter((record) => reply === undefined || record.seq < reply.seq);
+
   return {
     seen: held.flatMap((record) => record.sources),
-    seenItems: [...messageItems, ...held.flatMap((record) => record.shownItems)],
+    seenItems: [...messageItems, ...shown.flatMap((record) => record.shownItems)],
   };
 }

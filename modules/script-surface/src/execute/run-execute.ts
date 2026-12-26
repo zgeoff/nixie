@@ -235,6 +235,7 @@ async function resolveUseOutcome(
     text,
     isError: read.outcome.state === 'threw' || read.outcome.state === 'stopped',
     sources: [script, ...read.sources],
+    ...(read.shownItems === undefined ? {} : { shownItems: read.shownItems }),
     ...(read.outcome.pictures.length === 0 ? {} : { pictures: read.outcome.pictures }),
   };
 }

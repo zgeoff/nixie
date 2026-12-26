@@ -107,6 +107,12 @@ export interface ScriptExample {
 }
 
 export interface CreateExecuteSurfaceOptions {
+  readonly listShownItems?: (
+    operation: string,
+    answer: unknown,
+    returned: unknown,
+  ) => readonly string[];
+
   // Where scripts replay. null refuses every script.
   readonly process: ScriptProcess | null;
 
