@@ -8,7 +8,7 @@ import { parseSignedInPayload } from './parse-signed-in-payload.ts';
 import { permissionsSchema } from './permissions-schema.ts';
 import { pickPermissions } from './pick-permissions.ts';
 
-type AccountsRead = Pick<ReadTx<GoogleScope>, 'db' | 'readPayloads'>;
+type AccountsRead = Pick<ReadTx<GoogleScope>, 'db' | 'nowMs' | 'readPayloads'>;
 
 // Every account that you haven't forgotten, the first connected first. A damaged record throws, so
 // nothing acts for an account that nixie can't name.
@@ -29,8 +29,25 @@ export async function readAccounts(tx: AccountsRead): Promise<readonly Account[]
       throw new Error(`nixie can't read the record of the Google account ${row.account_id}`);
     }
 
-    return toAccount(row, parseSignedInPayload(ACCOUNT_KINDS.signedIn, payload.payload).address);
+    const address = parseSignedInPayload(ACCOUNT_KINDS.signedIn, payload.payload).address;
+
+    return toStanding(toAccount(row, address), tx.nowMs);
   });
+}
+
+// The end of a sign-in counts from its own time on, before a worker writes it down and though Google may
+// go on renewing it.
+function toStanding(account: Account, nowMs: number): Account {
+  const endsAtMs = account.endsAtMs;
+
+  return endsAtMs === null || endsAtMs > nowMs
+    ? account
+    : {
+        ...account,
+        state: 'ended',
+        why: null,
+        brokenSinceMs: Math.min(account.brokenSinceMs ?? endsAtMs, endsAtMs),
+      };
 }
 
 const accountIDSchema = field.id(ACCOUNT_SUBJECT_TYPE);

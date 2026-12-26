@@ -4,7 +4,7 @@ import type { GoogleScope, Permission } from '../types.ts';
 
 // Whether an account that is on has the permission, so a tool that needs it shows.
 export async function readIsOffered(
-  tx: Pick<ReadTx<GoogleScope>, 'db' | 'readPayloads'>,
+  tx: Pick<ReadTx<GoogleScope>, 'db' | 'nowMs' | 'readPayloads'>,
   permission: Permission,
 ): Promise<boolean> {
   const accounts = await readAccounts(tx);

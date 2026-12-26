@@ -6,6 +6,7 @@ import type { CallAccount } from '../accounts/make-account-caller.ts';
 import type { ReadAccountShortID } from '../accounts/make-short-id-read.ts';
 import { toAccountReach } from '../accounts/to-account-reach.ts';
 import type { AccountMemory, BreakParts } from '../accounts/types.ts';
+import { writeEndedAccounts } from '../accounts/write-ended-accounts.ts';
 import { writeRefusedAccounts } from '../accounts/write-refused-accounts.ts';
 import { writeWorksAgain } from '../accounts/write-works-again.ts';
 import {
@@ -30,7 +31,8 @@ interface CheckParts extends BreakParts {
 }
 
 // Makes one cheap read for each permission of each account that is on, once a day and right after a
-// sign-in. An answer that says nothing keeps the last result, and that account alone waits.
+// sign-in. An answer that says nothing keeps the last result, and that account alone waits. It also
+// notes each sign-in that ends, at the time of its end.
 export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
   const retries = parts.memory.retries;
 
@@ -49,6 +51,8 @@ export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
         );
     },
     work: async (context) => {
+      await writeEndedAccounts(context, parts);
+
       const every = await context.read((tx) => readAccounts(tx));
 
       const accounts = every.filter((account) => isCheckable(account));
@@ -104,9 +108,16 @@ export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
 
       const after = await context.read((tx) => readAccounts(tx));
 
-      const dueAtMs = after
+      // An end that came during this round lies before now, so the next round follows at once.
+      const endsAtMs = after.flatMap((account) =>
+        account.endsAtMs === null || account.endsAtMs <= context.atMs ? [] : [account.endsAtMs],
+      );
+
+      const checksAtMs = after
         .filter((account) => isCheckable(account))
         .map((account) => pickDueAtMs(account, retries));
+
+      const dueAtMs = [...endsAtMs, ...checksAtMs];
 
       return {
         nextAtMs: dueAtMs.length === 0 ? null : Math.min(...dueAtMs),

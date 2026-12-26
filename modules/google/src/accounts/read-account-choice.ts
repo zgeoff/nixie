@@ -24,7 +24,7 @@ export type AccountChoice =
 // Settles which account a call uses: the one of its items, or else the one it names, or else the only
 // one that fits. An account that the work may not use reads as one that isn't there.
 export async function readAccountChoice(
-  tx: Pick<ReadTx<GoogleScope>, 'db' | 'readPayloads'>,
+  tx: Pick<ReadTx<GoogleScope>, 'db' | 'nowMs' | 'readPayloads'>,
   ask: AccountAsk,
 ): Promise<AccountChoice> {
   const items = await readItemAccounts(tx, ask.itemIDs ?? []);
