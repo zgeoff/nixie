@@ -12,7 +12,6 @@ export async function runFreshUnread(run: StepRun): Promise<boolean> {
   const plan = pickUnread(unread, {
     nowMs: run.ctx.atMs,
     hasPendingWake: false,
-    isForUser: step.isForUser,
     leftBeforeSeq: 0,
   });
 

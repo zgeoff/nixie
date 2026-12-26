@@ -200,4 +200,10 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await sql`ALTER TABLE threads_waits ADD COLUMN last_wake_set_at_ms INTEGER`.execute(db);
     },
   },
+  {
+    name: 'drop-user-turns',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_threads DROP COLUMN is_user_turn`.execute(db);
+    },
+  },
 ];

@@ -6,8 +6,10 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
+import { AfterForgetLines } from '../forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../forget/constants.ts';
 import { CardFieldList } from '../questions/card-field-list.tsx';
+import { ClippedText } from '../text/clipped-text.tsx';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionForgetControl } from './action-forget-control.tsx';
 import { collectUnshownFields } from './collect-unshown-fields.ts';
@@ -44,7 +46,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   const input = { actionID: props.actionID };
 
   // It stays here because the read starts over on a forget, which takes the control away.
-  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
+  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
   // Taking the signal before the read starts lets a part that closes cancel it. Without that, the
   // cache keeps the words it held until the read ends, and the next opening would show them.
@@ -116,9 +118,17 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
       <ContentsSection contents={shown.input} title="Input" />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
       {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (
-        <ActionForgetControl actionID={props.actionID} onForgotten={setMayLeaveQuotes} />
+        <ActionForgetControl
+          actionID={props.actionID}
+          onForgotten={(mayLeaveQuotes) => {
+            setForgotten({ mayLeaveQuotes });
+          }}
+        />
       ) : null}
-      {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
+      {forgotten?.mayLeaveQuotes === true ? (
+        <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p>
+      ) : null}
+      {forgotten === null ? null : <AfterForgetLines />}
     </div>
   );
 }
@@ -142,18 +152,6 @@ interface ContentsSectionProps {
 
 const title = css({ fontWeight: 'semibold' });
 
-const value = css({
-  backgroundColor: 'surface',
-  borderRadius: 'md',
-  fontFamily: 'mono',
-  fontSize: 'xs',
-  maxHeight: '96',
-  overflow: 'auto',
-  overflowWrap: 'anywhere',
-  padding: '2',
-  whiteSpace: 'pre-wrap',
-});
-
 function ContentsSection(props: ContentsSectionProps): ReactNode {
   return (
     <section aria-label={props.title}>
@@ -164,11 +162,7 @@ function ContentsSection(props: ContentsSectionProps): ReactNode {
         props.contents.parts.map((part) => (
           <div key={part.label ?? ''}>
             {part.label === null ? null : <p className={muted}>{part.label}</p>}
-            {part.text === '' ? (
-              <p className={muted}>empty</p>
-            ) : (
-              <pre className={value}>{part.text}</pre>
-            )}
+            {part.text === '' ? <p className={muted}>empty</p> : <ClippedText text={part.text} />}
           </div>
         ))
       )}

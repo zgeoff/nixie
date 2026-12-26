@@ -37,6 +37,7 @@ test('it imports the store v1 wrote, and accounts for every memory row', async (
     counts: {
       'conversation.contextRecords': 0,
       'conversation.discarded': 0,
+      'conversation.files': 0,
       'conversation.forgotten': 0,
       'conversation.lost': 0,
       'conversation.messages': 1,

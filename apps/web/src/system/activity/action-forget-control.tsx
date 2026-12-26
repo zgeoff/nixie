@@ -6,6 +6,7 @@ import { readAgain } from '../act/read-again.ts';
 import { ForgetConfirmation } from '../forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { pageStyles } from '../shell/page-styles.ts';
+import { dropActionWords } from './drop-action-words.ts';
 import { useLeftBehind } from './use-left-behind.ts';
 
 export interface ActionForgetControlProps {
@@ -44,6 +45,7 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
 
         // The page drops the words itself, because the live updates may be away.
         void queryClient.resetQueries({ queryKey: buildOperationKey('kernel.result') });
+        void dropActionWords(queryClient);
         void readAgain(queryClient, buildOperationKey('kernel.activity'));
       }}
     />
@@ -67,6 +69,7 @@ function ActionForgetConfirmation(props: ActionForgetConfirmationProps): ReactNo
   return (
     <ForgetConfirmation
       label="Forget this action"
+      needsEveryAnswer
       onClosed={props.onClosed}
       onForgotten={props.onForgotten}
       question="Forget this action for good? nixie erases its record of what the action was given and what came back. An action that has not happened yet never will."

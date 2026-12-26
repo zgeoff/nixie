@@ -210,8 +210,6 @@ interface ServiceContext {
 
 ## Not built yet
 
-- **A conversation that waits in a pause.** Today its runner still answers you while nixie is
-  paused, as [thread steps](./thread-steps.md#not-built-yet) says.
 - No feature polls a mailbox or a phone number, or holds a call's socket. The mail and call names in
   the sketches are examples.
 
