@@ -147,14 +147,13 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
   const readPlan = async (
     tx: Parameters<typeof readSettled>[0],
     input: Input,
-    onlyUses: SettledAsk['onlyUses'],
+    use: Pick<SettledAsk, 'isChange' | 'onlyUses'>,
   ) => {
     const settled = await readSettled(tx, {
       accountID: input.accountID,
       itemID: spec.pickItemID?.(input) ?? null,
       permission: spec.permission,
-      isChange: true,
-      onlyUses,
+      ...use,
     });
 
     if (settled.kind === 'refused') {
@@ -189,12 +188,12 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
     describeRefusal: (refusal) => describeChangeRefusal(refusal, deps.ownerName),
     isOffered: probeOffered,
     check: async (input, tx) => {
-      const read = await readPlan(tx, input, tx.action.onlyUses);
+      const read = await readPlan(tx, input, { isChange: true, onlyUses: tx.action.onlyUses });
 
       return read.kind === 'planned' ? undefined : read;
     },
     impact: async (input, tx) => {
-      const read = await readPlan(tx, input, tx.action.onlyUses);
+      const read = await readPlan(tx, input, { isChange: true, onlyUses: tx.action.onlyUses });
 
       if (read.kind !== 'planned') {
         return {
@@ -219,7 +218,8 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
       };
     },
     describe: async (input, tx) => {
-      const read = await readPlan(tx, input, []);
+      // Drawing a card changes nothing, so a sign-in that ended meanwhile hides none of the change.
+      const read = await readPlan(tx, input, { isChange: false, onlyUses: [] });
 
       // A card can't tell which accounts the work may use, so with several it says that there is one.
       const shown =
@@ -243,7 +243,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
       };
     },
     apply: async (tx, input) => {
-      const read = await readPlan(tx, input, tx.action.onlyUses);
+      const read = await readPlan(tx, input, { isChange: true, onlyUses: tx.action.onlyUses });
 
       if (read.kind === 'invalid') {
         throw new Error(

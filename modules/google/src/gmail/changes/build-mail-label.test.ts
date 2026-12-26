@@ -106,7 +106,7 @@ test.each([
   });
 });
 
-test('it says that you have to sign in again when Google ended the sign-in', async () => {
+test('it asks to try again later when Google refuses a sign-in that still renews', async () => {
   const ctx = await setupTest();
 
   ctx.google.answers.set('https://gmail.googleapis.com/gmail/v1/users/me/labels', () =>
@@ -119,6 +119,6 @@ test('it says that you have to sign in again when Google ended the sign-in', asy
   });
 
   expect(changed).toMatchObject({
-    outcome: { kind: 'failed', reason: expect.stringContaining('sign in') },
+    outcome: { kind: 'failed', reason: expect.stringContaining('try again later') },
   });
 });

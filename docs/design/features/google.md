@@ -222,6 +222,10 @@ settles the account in this order, and `apply` does it again after a card:
 | `unknown-item`   | nixie never showed it, dropped its copy, or you forgot it. The assistant searches again   |
 | `mixed-accounts` | the items belong to two accounts                                                          |
 
+A grant counts as ended from its end on, though Google may go on renewing it. When Google refuses a
+sign-in that still renews, the call fails and says to try again later, because a new sign-in may not
+help.
+
 Each action names its account in `uses`, so an account outside a task's own is denied, and no
 refusal lists it. `isOffered` hides a tool until an account that is on has its permission. It never
 hides `google.list-accounts`, which the page needs before the first account. An attempt reads the
@@ -375,6 +379,7 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
   counts as both. `calendar-respond` declares and reports only `google.calendar-invite`.
 - `not-organizer`, `cancelled`, `not-invited`, `other-calendar` and `no-organizer` refuse before a
   card.
+- An answer to an event that you organize emails nobody.
 - nixie answers an invitation only on the account's own calendar. On any other calendar, the answer
   would go as the person whose calendar it is, so nixie refuses with `other-calendar`.
 - An attempt reads the event first, and compares its guests with `context.destinations`. It refuses
@@ -501,7 +506,8 @@ account was removed, and not which.
   request needs it or you ask; tell you once about a long break, when the news says so; mention an
   ending grant only when it matters to the request or you ask; and say each once in a session.
 - **Once a day, and right after a sign-in,** `checkAccounts` makes one cheap read for each
-  permission of each account that is on. A quota or server error keeps the last result.
+  permission of each account that is on. A quota or server error keeps the last result. It also
+  writes down each grant that reaches its end, at that time or at the next start.
 - **The last success** of an account is kept in memory, and written with the event that says it
   broke. After a restart, it starts from the last daily check.
 

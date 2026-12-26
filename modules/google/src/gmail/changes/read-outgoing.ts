@@ -1,7 +1,8 @@
 import type { Files } from '@heynixie/files';
-import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
+import type { ReadTx } from '@heynixie/kernel';
 import type { AccountRefusal } from '../../accounts/account-refusal.ts';
 import { readAccountChoice } from '../../accounts/read-account-choice.ts';
+import type { AccountAsk } from '../../accounts/read-account-choice.ts';
 import { toReachedAddress } from '../../addresses/to-reached-address.ts';
 import { readSeen } from '../../items/read-seen.ts';
 import type { GoogleScope } from '../../types.ts';
@@ -45,7 +46,7 @@ export type OutgoingAsk =
 export async function readOutgoing(
   tx: ReadTx<GoogleScope>,
   ask: OutgoingAsk,
-  onlyUses: ActionOrigin['onlyUses'],
+  use: Pick<AccountAsk, 'isChange' | 'onlyUses'>,
 ): Promise<OutgoingRead> {
   const itemIDs = ask.kind === 'new' ? [] : [ask.kind === 'answer' ? ask.messageID : ask.draftID];
 
@@ -53,8 +54,7 @@ export async function readOutgoing(
     accountID: ask.kind === 'new' ? ask.accountID : undefined,
     itemIDs,
     permission: 'gmail',
-    isChange: true,
-    onlyUses,
+    ...use,
   });
 
   if (choice.kind === 'refused') {
