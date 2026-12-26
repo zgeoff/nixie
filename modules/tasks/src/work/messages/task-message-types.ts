@@ -67,11 +67,16 @@ const askEnded = threads.messages.type({
     `${shown.name === null ? 'A task' : `The task "${shown.name}"`} that you asked ${renderEndedAs(shown.state, 'finished without answering')}, so no answer will come. Go on without it.`,
 });
 
+// Older reports have only the name and words.
+const reported = named.extend({ taskID: field.id(TASK_SUBJECT_TYPE).exactOptional() });
+
 // What a run came to, in its own last words.
 const report = threads.messages.type({
   pickShownAs,
-  value: named,
-  formatWords: (shown) => `Report from the task "${shown.name}":\n\n${shown.text}`,
+  value: reported,
+  formatWords: (shown) =>
+    `Report from the task "${shown.name}"${formatTaskID(shown.taskID)}:\n\n${shown.text}`,
+  formatUserWords: (shown) => `Report from the task "${shown.name}":\n\n${shown.text}`,
 });
 
 const failure = z.object({
@@ -115,9 +120,9 @@ const waitsStopped = threads.messages.type({
 const startedReport = threads.messages.type({
   hasWords: true,
   pickShownAs,
-  value: named,
+  value: reported,
   formatWords: (shown) =>
-    `Report from the task "${shown.name}", which you started:\n\n${shown.text}`,
+    `Report from the task "${shown.name}"${formatTaskID(shown.taskID)}, which you started:\n\n${shown.text}`,
 });
 
 const startedFailed = threads.messages.type({
@@ -127,19 +132,21 @@ const startedFailed = threads.messages.type({
   formatWords: renderStartedFailed,
 });
 
-// Tells a task that one it started ended with no report. reason is the task's own, or null.
+// Tells the starter that a run ended without a report. reason is the task's own, or null.
 const startedEnded = threads.messages.type({
   hasWords: true,
   pickShownAs,
   value: z.object({
     name: z.string().nullable(),
     state: endedAs,
+    isForConversation: z.literal(true).exactOptional(),
     reason: z.string().nullable(),
 
     // The same news as the page of the task that started it shows.
     text: z.string(),
   }),
-  formatWords: renderStartedEnded,
+  formatWords: (shown) =>
+    shown.isForConversation === true ? shown.text : renderStartedEnded(shown),
 });
 
 const said = threads.messages.type({
@@ -152,8 +159,9 @@ const said = threads.messages.type({
 const told = threads.messages.type({
   hasWords: true,
   pickShownAs,
-  value: named,
-  formatWords: (shown) => `Message from the task "${shown.name}":\n\n${shown.text}`,
+  value: reported,
+  formatWords: (shown) =>
+    `Message from the task "${shown.name}"${formatTaskID(shown.taskID)}:\n\n${shown.text}`,
 });
 
 const ended = threads.messages.type({
@@ -210,4 +218,8 @@ export const TASK_MESSAGE_TYPES = {
 // The element that a model reads each in, as the messages of a task.
 function pickShownAs(): string {
   return 'task-messages';
+}
+
+function formatTaskID(taskID: string | undefined): string {
+  return taskID === undefined ? '' : ` (\`${taskID}\`)`;
 }

@@ -4,24 +4,24 @@ import { buildOperationKey, buildOperationQuery } from '../../system/act/build-o
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-
-const CHANGE_KEY = 'images-settings-change';
+import { SETTINGS_CHANGE_KEY } from './constants.ts';
 
 // One button of the settings, which then reads them again. shown is what the page shows of the
 // setting, as images.read-settings answered it.
-export function useImagesChange<
-  Name extends 'images.change-settings' | 'images.connect' | 'images.disconnect',
->(name: Name, shown: unknown) {
+export function useImagesChange<Name extends 'images.change-settings' | 'images.disconnect'>(
+  name: Name,
+  shown: unknown,
+) {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'images.read-settings', {}));
   const press = usePress(name, shown);
   const queryClient = useQueryClient();
 
   // One change at a time, because a saved profile sends every profile as the page last read it.
-  const changing = useIsMutating({ mutationKey: [CHANGE_KEY] });
+  const changing = useIsMutating({ mutationKey: SETTINGS_CHANGE_KEY });
 
   const change = useMutation({
-    mutationKey: [CHANGE_KEY],
+    mutationKey: SETTINGS_CHANGE_KEY,
     mutationFn: (input: InputOf<Name>) => runOperation(press, input),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('images.read-settings') }),

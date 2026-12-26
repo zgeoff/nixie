@@ -4,7 +4,7 @@ import { parseFields } from './parse-fields.ts';
 // Each part of a value by its name, or null for a value that isn't JSON of exactly the listed parts,
 // each a text with something in it.
 export function parseParts(value: string, parts: SecretParts): ReadonlyMap<string, string> | null {
-  const held = parseFields(value);
+  const held = parseFields(value, 'fill');
 
   if (held === null) {
     return null;

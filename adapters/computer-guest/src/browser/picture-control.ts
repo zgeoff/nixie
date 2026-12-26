@@ -1,7 +1,9 @@
 import type { GuestAsk } from '@heynixie/computer-wire';
+import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
 import type { PictureClip } from '../page/take-picture.ts';
 import { takePicture } from '../page/take-picture.ts';
+import { watchFrameOrigins } from '../page/watch-frame-origins.ts';
 import { readExpectedControl, stopChanged } from './act-on-control.ts';
 import type { TabReply } from './build-stop.ts';
 import type { Tab } from './types.ts';
@@ -25,9 +27,21 @@ export async function pictureControl(
 
   const clip = box === null ? null : clipToWindow(box, windowSchema.parse(size));
 
-  return clip === null
-    ? stopChanged(tab)
-    : { kind: 'picture', picture: await takePicture(tab.page, clip) };
+  if (clip === null) {
+    return stopChanged(tab);
+  }
+
+  // a frame may lie over the control
+  const watch = watchFrameOrigins(tab.page, { countsPage: true });
+
+  const taken = await toSettledResult(takePicture(tab.page, clip));
+  const shown = await watch.end();
+
+  if (taken.status === 'rejected') {
+    throw taken.reason;
+  }
+
+  return { kind: 'picture', picture: taken.value, shown };
 }
 
 function clipToWindow(box: PictureClip, window: z.infer<typeof windowSchema>): PictureClip | null {

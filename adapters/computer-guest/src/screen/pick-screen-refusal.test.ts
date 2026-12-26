@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseChord } from './parse-chord.ts';
+import { parseChord } from '@heynixie/computer-wire';
 import type { ScreenAim } from './pick-screen-refusal.ts';
 import { pickScreenRefusal } from './pick-screen-refusal.ts';
 import type { ScreenTarget } from './types.ts';

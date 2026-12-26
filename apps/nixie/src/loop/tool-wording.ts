@@ -1,5 +1,8 @@
 import type { ToolWording } from '@heynixie/agent';
 
+const CHANGE_OF_MIND =
+  'When you change your mind about an item, keep the argument in your notebook, linked to the item with supersedes or disputes. To link a note, use notebook_link.';
+
 // How the assistant and its tasks read a tool whose own package can't name what its text needs, such
 // as a tool of another feature.
 export const TOOL_WORDING = {
@@ -122,7 +125,9 @@ export const TOOL_WORDING = {
       'notebook.read':
         'An item shows up to 25 notes that link to it in linkedNotes; open one with notebook_read.',
       'moments.read':
-        'An item shows up to 25 moments that link to it in linkedMoments. When the reason behind a fact matters, open one with moments_read.',
+        'linkedMoments holds up to 25 moments linked to an item; when the reason behind it matters, open one with moments_read.',
+      'files.look':
+        'When an item comes from a photo, use its file ID to open it with files_look. If the excerpt omits the ID, check the original message first.',
     },
   },
   'conversation.forget': {
@@ -132,6 +137,8 @@ export const TOOL_WORDING = {
       'kernel.activity': 'To find the ID of a tool call, use actions_list.',
     },
   },
+  'memory.edit': { alongside: { 'notebook.link': CHANGE_OF_MIND } },
+  'memory.retire': { alongside: { 'notebook.link': CHANGE_OF_MIND } },
   'mail.read': {
     alongside: {
       'web.fetch':

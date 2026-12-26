@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_GIVEN_ITEMS, MAX_ID_LENGTH, MAX_QUERY_LENGTH } from '../constants.ts';
+import { sliceCodePoints } from '../utils/slice-code-points.ts';
 
 const itemID = z.string().min(1).max(MAX_ID_LENGTH);
 const version = z.int().min(1);
@@ -15,7 +16,7 @@ export const contextInput = z.strictObject({
   opens: z.boolean().describe('Whether a transcript opens now, so the index comes too.'),
   text: z
     .string()
-    .transform((text) => text.slice(-MAX_QUERY_LENGTH))
+    .transform((text) => sliceCodePoints(text, -MAX_QUERY_LENGTH))
     .describe('The text of the turn.'),
   given: z
     .array(z.string())
@@ -32,7 +33,7 @@ export const contextInput = z.strictObject({
     .describe('How far in the log the thread was told of changes. Leave it out for no news.'),
   relatedTo: z
     .string()
-    .transform((text) => text.slice(0, MAX_QUERY_LENGTH))
+    .transform((text) => sliceCodePoints(text, 0, MAX_QUERY_LENGTH))
     .optional()
     .describe("What the step's changes said, to find the items that bear on them."),
 });

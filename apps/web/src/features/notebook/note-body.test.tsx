@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
+import type { OpenedFile } from '@heynixie/contract';
 import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -39,6 +40,23 @@ test('it never loads a picture from another site, and links to it in its place',
     'href',
     'https://maps.example/plan.png',
   );
+});
+
+test('it shows a picture that nixie stores', async () => {
+  const nixie = buildStubNixie({}).nixie;
+
+  const openFile = mock<(file: string) => Promise<OpenedFile>>(() =>
+    Promise.resolve({ kind: 'opened', file: new File(['x'], 'plan.png') }),
+  );
+
+  const rendered = render(<NoteBody checked={null} text="![the plan](image:file-1)" />, {
+    nixie: { ...nixie, client: { ...nixie.client, openFile } },
+  });
+
+  const picture = await rendered.findByRole('img', { name: 'the plan' });
+
+  expect(picture).toHaveAttribute('src', expect.stringMatching(/^blob:/u));
+  expect(openFile.mock.calls).toStrictEqual([['file-1']]);
 });
 
 test('it says that a picture nixie no longer stores is unavailable', async () => {

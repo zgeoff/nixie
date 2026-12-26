@@ -348,6 +348,8 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
       running.host.host.readPorts((wired) =>
         current.parts.mail.isOwnAddress(wired, { kind: 'address', id }),
       ),
+    readGetsMail: (username: string | null) =>
+      running.host.host.readPorts((wired) => current.parts.mail.readGetsMail(wired, username)),
     writeRestored: () =>
       running.host.writeRestored({ copyID: 'copy-1', takenAtMs: started.clock.now() }),
     crash: async () => {

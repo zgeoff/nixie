@@ -3,6 +3,7 @@ import type { BrowserContext } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { startRequestGate } from '../gate/start-request-gate.ts';
 import type { GateOptions, RequestGate } from '../gate/types.ts';
+import { watchFrameSites } from '../page/read-frame-site.ts';
 import type { TerminalAccount } from '../shell/terminal-account.ts';
 import { VIEWPORT } from './constants.ts';
 import { removeBrowserSingletons } from './remove-browser-singletons.ts';
@@ -131,6 +132,8 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<LaunchedBrow
   });
 
   try {
+    watchFrameSites(context);
+
     const gate = await startRequestGate(context, launch);
 
     return { context, account: launch.account, gate };

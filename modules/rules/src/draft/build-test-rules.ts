@@ -22,7 +22,7 @@ import type { RulesScope } from '../schema/rules-tables.ts';
 import { readEffects } from '../tables/read-effects.ts';
 import { readListed } from '../tables/read-listed.ts';
 import { readNoteVersions } from '../tables/read-note-versions.ts';
-import type { InstalledNames, RuledAction, StoredRule } from '../types.ts';
+import type { InstalledNames, RuledAction, StoredRule, UseNames } from '../types.ts';
 import { collectDraftRules } from './collect-draft-rules.ts';
 
 export interface TestRulesDeps {
@@ -30,6 +30,7 @@ export interface TestRulesDeps {
   readonly items: Pick<RuleItems, 'isShippedNote' | 'read'>;
   readonly placeLists: Readonly<Record<string, ListKeeper>>;
   readonly readZone: WiredReadPort<[], string>;
+  readonly readUseNames: WiredReadPort<[], UseNames>;
   readonly readNames: (wired: WiredRead) => InstalledNames;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 }
@@ -111,6 +112,7 @@ export function buildTestRules(
       const condition = toConditionInput(action);
 
       const zone = await readWordsZone(deps.readZone, tx.wired);
+      const useNames = await deps.readUseNames(tx.wired);
 
       const decide = (inForce: readonly StoredRule[]): RulesRuling => {
         const ruled = pickUnaskedRuling(
@@ -156,7 +158,7 @@ export function buildTestRules(
         current: toTested(decide(stored)),
         draft: {
           ...toTested(decide(drafted.rules)),
-          words: toRuleWords(draft.body, { zone, noteBy }),
+          words: toRuleWords(draft.body, { zone, noteBy, names: useNames }),
         },
         issues: [
           ...issues,

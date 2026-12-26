@@ -246,7 +246,9 @@ test('it finishes a task that meets three passing errors with answers in between
   }).toStrictEqual({
     state: 'done',
     requests: 6,
-    heard: expect.stringContaining('Report from the task "Count beds":\n\nTwelve beds.'),
+    heard: expect.stringMatching(
+      /Report from the task "Count beds" \(`tsk_\w+`\):\n\nTwelve beds\./u,
+    ),
   });
 });
 

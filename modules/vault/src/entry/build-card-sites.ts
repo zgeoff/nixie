@@ -7,6 +7,7 @@ export function buildCardSites(): Sites {
     approvedByAction: true,
     placement: {
       kind: 'typed',
+      noun: 'card',
       parts: {
         number: { hide: 'as-text' },
         expiry: { hide: 'never' },

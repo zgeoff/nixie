@@ -2,6 +2,7 @@ import type { GuestAsk, GuestReply } from '@heynixie/computer-wire';
 import type { FoundPage } from '@heynixie/secrets';
 
 export interface AskOptions {
+  readonly checkDownload?: (origin: string) => Promise<boolean>;
   readonly signal: AbortSignal;
 
   // Gives the values to type once the guest found the page, or null to type nothing.
@@ -25,6 +26,9 @@ export interface ScreenListener {
 
 // One connection to the program that runs on the desktop.
 export interface GuestConnection {
+  readonly checksDownloads: boolean;
+  readonly readsReceipts: boolean;
+
   // Every tab belongs to the guest that opened it.
   readonly guest: string;
 

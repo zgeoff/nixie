@@ -15,6 +15,10 @@ export type RulingKind = RuleBody['ruling'];
 
 export type NoteWriter = 'you' | 'nixie';
 
+// The things that a rule's words call by name: by type, the name of each by the short ID that a rule
+// holds.
+export type UseNames = ReadonlyMap<string, ReadonlyMap<string, string>>;
+
 // A rule as one change left it.
 export interface WrittenRule {
   readonly item: SubjectRef;

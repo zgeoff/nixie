@@ -147,3 +147,105 @@ test('it lists a moment whose words no longer open, with no title', async () => 
 
   expect(found.moments).toMatchObject([{ momentID: kept.momentID, title: null }]);
 });
+
+test.each([
+  [' ＧＡＲＤ ', true],
+  ['庭園', true],
+  ['garden!', false],
+  ['invis', false],
+  ['ﷺ', false],
+] as const)('it searches for the literal part %s', async (query, matches) => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('Invisible transcript');
+  const kept = await ctx.keep(message, message, { title: 'Garden' });
+
+  await ctx.you('moments.note', { momentID: kept.momentID, version: 1, text: '日本庭園です' });
+  await ctx.keep(message, message, { title: 'صلى' });
+
+  const found = await ctx.readList({ query });
+
+  expect(found).toStrictEqual({
+    moments: matches
+      ? [
+          {
+            momentID: kept.momentID,
+            title: 'Garden',
+            version: 2,
+            state: 'active',
+            threadID: 'home',
+            taskName: null,
+            keptAtMs: 0,
+            editedAtMs: 0,
+            reflectionCount: 0,
+          },
+        ]
+      : [],
+    next: null,
+    lastForgetSeq: 0,
+    isMeaningReady: false,
+  });
+});
+
+test('it ranks a match in both fields above a newer match in one after a rebuild', async () => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('Which path?');
+  const kept = await ctx.keep(message, message, { title: 'Garden' });
+
+  await ctx.you('moments.note', { momentID: kept.momentID, version: 1, text: '日本庭園です' });
+  await ctx.keep(message, message, { title: 'Garden path' });
+  await ctx.rebuild();
+
+  const found = await ctx.readList({ query: 'gard  庭園', limit: 1 });
+
+  expect(found).toStrictEqual({
+    moments: [
+      {
+        momentID: kept.momentID,
+        title: 'Garden',
+        version: 2,
+        state: 'active',
+        threadID: 'home',
+        taskName: null,
+        keptAtMs: 0,
+        editedAtMs: 0,
+        reflectionCount: 0,
+      },
+    ],
+    next: null,
+    lastForgetSeq: 0,
+    isMeaningReady: false,
+  });
+});
+
+test('it fills the page past a match damaged after indexing', async () => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('Which path?');
+  const kept = await ctx.keep(message, message, { title: 'Garden' });
+
+  await ctx.you('moments.note', { momentID: kept.momentID, version: 1, text: 'The gate' });
+
+  const broken = await ctx.keep(message, message, { title: 'Garden path' });
+
+  await ctx.damage(broken.momentID);
+
+  const found = await ctx.readList({ query: 'gard', limit: 1 });
+
+  expect(found).toStrictEqual({
+    moments: [
+      {
+        momentID: kept.momentID,
+        title: 'Garden',
+        version: 2,
+        state: 'active',
+        threadID: 'home',
+        taskName: null,
+        keptAtMs: 0,
+        editedAtMs: 0,
+        reflectionCount: 0,
+      },
+    ],
+    next: null,
+    lastForgetSeq: 0,
+    isMeaningReady: false,
+  });
+});

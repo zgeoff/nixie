@@ -1,5 +1,6 @@
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from '@heynixie/computer-wire';
 import { z } from 'zod';
+import { refuseStop } from '../act/refuse-stop.ts';
 import { buildScreenAct, describeScreen, nameTarget } from './build-screen-act.ts';
 import type { ScreenPlan } from './run-screen-ask.ts';
 import { SCREEN_ACT_NOTE, SCREEN_NOTE, screenInput } from './screen-input.ts';
@@ -19,11 +20,19 @@ export function buildScreenClick(plan: ScreenPlan) {
     }),
     pins: { viewID: 'any', x: 'any', y: 'any', button: 'any' },
     isLook: false,
-    describe: (input, target) => ({
-      sentence: `Click a point on ${nameTarget(target)}`,
-      fields: describeScreen(target, { x: input.x / SCREEN_WIDTH, y: input.y / SCREEN_HEIGHT }),
-      approveLabel: 'Click',
-    }),
+    check: (input, front) =>
+      front.kind === 'browser' && typeof front.pageTop === 'number' && input.y < front.pageTop
+        ? refuseStop('address-bar')
+        : undefined,
+    describe: (input, target) => {
+      const click = input.button === 'right' ? 'Right-click' : 'Click';
+
+      return {
+        sentence: `${click} a point on ${nameTarget(target)}`,
+        fields: describeScreen(target, { x: input.x / SCREEN_WIDTH, y: input.y / SCREEN_HEIGHT }),
+        approveLabel: click,
+      };
+    },
     buildAsk: (input, expect) => ({
       kind: 'screen-click',
       x: input.x,

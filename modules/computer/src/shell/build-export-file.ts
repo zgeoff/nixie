@@ -37,8 +37,9 @@ export function buildExportFile(plan: ActPlan) {
 
       const name = asked.path.slice(asked.path.lastIndexOf('/') + 1);
       const bytes = Uint8Array.fromBase64(read.reply.base64);
+      const mediaType = pickMediaType(name, bytes);
 
-      const file = await plan.files.stage({ name, mediaType: pickMediaType(name), bytes }, context);
+      const file = await plan.files.stage({ name, mediaType, bytes }, context);
 
       return {
         kind: 'acted',

@@ -45,6 +45,7 @@ test('it recalls an item by the words of a query, with its sources, labels and s
         writtenBy: 'owner',
         threadID: null,
         model: null,
+        isApproved: false,
         usage: 'never came up',
         state: 'active',
         subject: 'owner',

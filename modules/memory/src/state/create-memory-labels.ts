@@ -1,6 +1,7 @@
 import type { MemoryProjection } from '@heynixie/kernel';
 import { EDITED_KIND, WRITTEN_KIND } from '../constants.ts';
 import { pickReadableBody } from '../search/pick-readable-body.ts';
+import { sliceCodePoints } from '../utils/slice-code-points.ts';
 
 interface ItemLabels {
   readonly gist: string;
@@ -36,7 +37,7 @@ export function createMemoryLabels(scrubText: (text: string) => string): MemoryL
       return labels === undefined
         ? null
         : {
-            gist: labels.gist || scrubText(labels.text).slice(0, GIST_FROM_TEXT),
+            gist: labels.gist || sliceCodePoints(scrubText(labels.text), 0, GIST_FROM_TEXT),
             topic: labels.topic,
           };
     },

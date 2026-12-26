@@ -140,7 +140,9 @@ function SessionFacts(props: SessionFactsProps): ReactNode {
         {state === null ? null : `${state} · `}
         {formatSessionStanding(session)}
         {session.target === null ? null : ` · on ${session.target}`}
-        {session.lastEventAtMs === null ? null : (
+        {session.lastEventAtMs === null ? (
+          ' · no event yet'
+        ) : (
           <>
             {' '}
             · last event <ShownTime atMs={session.lastEventAtMs} />

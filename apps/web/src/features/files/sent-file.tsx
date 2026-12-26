@@ -133,7 +133,7 @@ function DownloadChip(props: FileViewProps): ReactNode {
 
   return (
     <button
-      aria-label={`Download ${props.file.name}`}
+      aria-label={`Download ${props.label}`}
       disabled={download.isPending}
       onClick={download.start}
       type="button"

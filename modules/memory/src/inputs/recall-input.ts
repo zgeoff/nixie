@@ -59,7 +59,7 @@ export const recallInput = z
       .boolean()
       .optional()
       .describe(
-        'true adds every earlier version of each item, with its labels and the version that replaced it. Leave it out for the current version only.',
+        'true adds every earlier version of each item, with its labels and the version that replaced it, and each time the item was retired, restored or ended by its end time. Leave it out for the current version only.',
       ),
     limit: z
       .int()

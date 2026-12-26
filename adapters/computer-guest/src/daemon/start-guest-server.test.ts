@@ -86,8 +86,20 @@ test('it says that the disk is new in its first answer alone', async () => {
   const second = await ctx.connect().greet();
 
   expect([first, second]).toStrictEqual([
-    { kind: 'ready', guest: 'guest-one', isNewDisk: true },
-    { kind: 'ready', guest: 'guest-one', isNewDisk: false },
+    {
+      kind: 'ready',
+      guest: 'guest-one',
+      isNewDisk: true,
+      checksDownloads: true,
+      readsReceipts: true,
+    },
+    {
+      kind: 'ready',
+      guest: 'guest-one',
+      isNewDisk: false,
+      checksDownloads: true,
+      readsReceipts: true,
+    },
   ]);
 });
 

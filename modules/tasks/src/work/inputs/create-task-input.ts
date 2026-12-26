@@ -15,10 +15,10 @@ const contextField = z.strictObject({
 
 export const createTaskInput = z.strictObject({
   name: nameField.describe(
-    'A short label, up to 120 characters, such as "Compare kettles". No other task that has not ended may have it.',
+    'A short label, up to 120 characters, such as "Compare kettles". Use a new name for new work while the task is open.',
   ),
   brief: briefField.describe(
-    'Everything the task needs to do the work, since it sees nothing else of the conversation.',
+    'Put the goal on the first line. Include everything needed for the work, since the task sees nothing else of the conversation.',
   ),
   ongoing: z
     .boolean()
@@ -35,7 +35,7 @@ export const createTaskInput = z.strictObject({
   actions: actionsField
     .exactOptional()
     .describe(
-      'The only things the task may use: a tool by its name, or an area for all of its tools, such as "notebook". An outside server is an area too, so "garden" gives all its tools and "garden.dig" only that one. Name each trigger it may wait for here too, apart from times, which it always may. A task that reads your memory gets the tools that read it by itself, and needs those that change it named here. [] is none. Leave it out to give the task everything a task may use, apart from tasks_create and tasks_stop, which a task gets only when you name them.',
+      'The only things the task may use: a tool by its name, or an area for all of its tools, such as "notebook". An outside server is an area too, so "garden" gives all its tools and "garden.dig" only that one. Name each trigger it may wait for here too, apart from times, which it always may. A task that reads your memory gets the tools that read it by itself, and needs those that change it named here. [] is none. Leave it out for all available task tools in the conversation, or your own tools if you are a task. Name tasks_create and tasks_stop explicitly to pass them on.',
     ),
   places: placesField
     .exactOptional()
@@ -45,7 +45,7 @@ export const createTaskInput = z.strictObject({
   context: contextField
     .exactOptional()
     .describe(
-      'Leave it out, and the task reads your persona and the pinned memory. Set persona or memory to false to leave that out. For a cold read of a skill or a document, set both to false, so the task reads it with nothing you know.',
+      'By default the task reads the persona and pinned memory available to you. Set persona or memory to false to leave that out. For a cold read of a skill or a document, set both to false, so the task reads it with nothing you know.',
     ),
   report: reportMode
     .exactOptional()

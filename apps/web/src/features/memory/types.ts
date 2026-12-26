@@ -9,6 +9,8 @@ export type MemoryVersion = Extract<
   { readonly isRemoved: false }
 >;
 
+export type MemoryStateChange = NonNullable<MemoryItem['stateChanges']>[number];
+
 export type MemorySource = MemoryItem['sources'][number];
 
 export type MemoryChange = 'pin' | 'unpin' | 'retire' | 'restore' | 'forget';

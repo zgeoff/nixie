@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { CONTROL_CLOSE, CONTROL_OPEN } from '@heynixie/computer-wire';
 import { waitFor } from '@zgeoff/testing';
+import { buildFramePage } from '../test-utils/build-frame-page.ts';
 import { buildControlAsk, findTestControl } from '../test-utils/find-test-control.ts';
 import { readShownPage, startTestBrowser } from '../test-utils/start-test-browser.ts';
 import type { TestPages } from '../test-utils/start-test-site.ts';
@@ -117,6 +118,44 @@ test('it reads the frames of a page where they stand, and goes on with the numbe
       skipped: null,
     },
   ]);
+});
+
+test('it names the site of every frame, nested ones and one that the page wrote too, and leaves out those it is told to', async () => {
+  const ctx = await setupTest({
+    '/outer': buildFramePage((port) => `https://shed.example:${port}/middle`),
+    '/middle': (_, port) =>
+      new Response(
+        `<button>middle</button><iframe src="https://reef.example:${String(port)}/inner"></iframe>`,
+        { headers: { 'Content-Type': 'text/html' } },
+      ),
+    '/inner': (_, port) =>
+      new Response(
+        `<button>inner</button><iframe src="https://kelp.example:${String(port)}/last"></iframe>`,
+        { headers: { 'Content-Type': 'text/html' } },
+      ),
+    '/last': `<button>last</button><iframe srcdoc="<p>written</p>"></iframe>`,
+  });
+
+  const page = await ctx.open('/outer');
+
+  const read = await ctx.answer({
+    kind: 'read',
+    tab: page.tab,
+    withPicture: false,
+    withheld: [`https://reef.example:${String(ctx.site.port)}`],
+  });
+
+  const toSite = (host: string) => `https://${host}.example:${String(ctx.site.port)}`;
+
+  expect(page.frames).toIncludeSameMembers([toSite('shed'), toSite('reef'), toSite('kelp')]);
+  expect(page.text).toContain('written');
+
+  expect(read).toMatchObject({
+    kind: 'page',
+    page: { controls: [{ name: 'middle' }], fields: [] },
+  });
+
+  expect(JSON.stringify(read)).not.toMatch(/inner|last|written/u);
 });
 
 test('it shows no value of a password or a card field', async () => {
@@ -258,11 +297,16 @@ test('it reports a page that never came as a load failure', async () => {
 
   const reply = await ctx.answer({
     kind: 'open',
-    url: 'https://shop.example:1/',
+    url: 'https://shop.example:1/?bed=net::ERR_SPRING',
     withPicture: false,
   });
 
-  expect(reply).toMatchObject({ kind: 'stopped', reason: 'unreachable' });
+  expect(reply).toStrictEqual({
+    kind: 'stopped',
+    reason: 'unreachable',
+    mayHaveActed: false,
+    error: expect.stringMatching(/^net::ERR_(?!SPRING)[A-Z_]+$/u),
+  });
 });
 
 test('it keeps the page when an image and an embedded frame are refused', async () => {
@@ -688,6 +732,7 @@ test('it downloads a file a click starts', async () => {
   expect({ reply, saved: ctx.saved }).toStrictEqual({
     reply: {
       kind: 'downloaded',
+      from: ctx.shop,
       path: 'downloads/report.txt',
       bytes: 10,
       page: expect.objectContaining({ title: 'Sign up' }),
@@ -889,6 +934,48 @@ test('it takes the picture of one control as the size of its box', async () => {
   expect(reply).toStrictEqual({
     kind: 'picture',
     picture: { base64: expect.stringMatching(/^iVBORw0KGgo/u), width: 200, height: 50 },
+    shown: [ctx.shop],
+  });
+});
+
+test('it names the site of a frame that lay over a control in its picture', async () => {
+  const ctx = await setupTest({
+    '/covered': (_, port) =>
+      new Response(
+        `<button style="width:200px;height:50px">Box</button><iframe style="position:fixed;inset:0" src="https://reef.example:${String(port)}/terms"></iframe>`,
+        { headers: { 'Content-Type': 'text/html' } },
+      ),
+  });
+
+  const page = await ctx.open('/covered');
+
+  const { withPicture: _, ...ask } = buildControlAsk(page, 'Box');
+
+  const reply = await ctx.answer({ kind: 'picture-control', ...ask });
+
+  expect(reply).toMatchObject({
+    kind: 'picture',
+    shown: [ctx.shop, `https://reef.example:${String(ctx.site.port)}`],
+  });
+});
+
+test('it names the site that a download came from after its redirects', async () => {
+  const ctx = await setupTest({
+    '/hop': '<a href="/away" download>Fetch</a>',
+    '/away': (_, port) => Response.redirect(`https://reef.example:${String(port)}/report.txt`, 302),
+  });
+
+  const page = await ctx.open('/hop');
+
+  const reply = await ctx.answer({
+    kind: 'download',
+    ...buildControlAsk(page, 'Fetch'),
+    maxBytes: 100,
+  });
+
+  expect(reply).toMatchObject({
+    kind: 'downloaded',
+    from: `https://reef.example:${String(ctx.site.port)}`,
   });
 });
 

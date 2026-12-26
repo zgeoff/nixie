@@ -32,6 +32,12 @@ process.exitCode = await runNixieCommand({
 
 process.exit();
 
-function print(line: string): void {
+function print(line: string, stream?: 'stderr'): void {
+  if (stream === 'stderr') {
+    console.error(line);
+
+    return;
+  }
+
   console.log(line);
 }

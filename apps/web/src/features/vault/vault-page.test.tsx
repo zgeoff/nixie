@@ -54,6 +54,7 @@ function setupTest() {
     },
     buildEntry: (entry: Partial<VaultEntry> = {}): VaultEntry => ({
       entryID: 'entry-1',
+      shortID: 'acc_k3m9',
       kind: 'password',
       groupID: 'group-1',
       label: 'Tide shop',
@@ -112,7 +113,7 @@ test('it still shows the locks when the entries did not load', async () => {
   expect(rendered.getByRole('heading', { name: 'Locked secrets' })).toBeInTheDocument();
 });
 
-test('it shows each entry with its group and its marks, and a forgotten one with its ID alone', async () => {
+test('it shows each entry with its group and its marks, and names a forgotten one by its short ID alone', async () => {
   const ctx = setupTest();
 
   const shown = await ctx.showEntries(
@@ -128,6 +129,7 @@ test('it shows each entry with its group and its marks, and a forgotten one with
     }),
     ctx.buildEntry({
       entryID: 'entry-3',
+      shortID: 'acc_p7w2',
       label: null,
       username: null,
       sites: [],
@@ -146,7 +148,7 @@ test('it shows each entry with its group and its marks, and a forgotten one with
       'Group default · Locked · Pending, no sign-in yet · https://tide.example · marlow',
     ],
     ['Garden card', 'Group market · Card'],
-    ['Forgotten entry entry-3', 'entry-3'],
+    ['Forgotten entry acc_p7w2', undefined],
   ]);
 });
 
@@ -523,6 +525,35 @@ test('it offers no card form while nixie takes no cards', async () => {
   await rendered.findByRole('form', { name: 'Add an entry' });
 
   expect(rendered.queryByRole('form', { name: 'Add a card' })).toBeNull();
+});
+
+test('it lists a card with no buttons while nixie takes no cards, and leaves a password as it is', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('vault.read-entries', {
+    ...ctx.vault,
+    takesCards: false,
+    entries: [
+      ctx.buildEntry(),
+      ctx.buildEntry({ entryID: 'entry-2', kind: 'card', label: 'Garden card', sites: [] }),
+    ],
+  });
+
+  const rendered = ctx.show();
+
+  const card = await rendered.findByRole('listitem', { name: 'Garden card' });
+
+  const password = rendered.getByRole('listitem', { name: 'Tide shop' });
+
+  expect({
+    card: card.textContent,
+    cardButtons: within(card).queryAllByRole('button').length,
+    passwordForget: within(password).queryByRole('button', { name: 'Forget' }) !== null,
+  }).toStrictEqual({
+    card: 'Garden cardGroup default · Card · marlow',
+    cardButtons: 0,
+    passwordForget: true,
+  });
 });
 
 test('it counts the entries of each group, and removes no default group', async () => {

@@ -28,6 +28,7 @@ import type { Vault } from '@heynixie/vault';
 import { createWallet } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
+import { makeSiteDeniedRead } from '../computer/make-site-denied-read.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieGoogle } from '../google/build-nixie-google.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
@@ -131,6 +132,7 @@ export function buildNixieFeatures(
       clearSite: (wired, origins) => computer.clearSite(wired, origins),
     },
     isWider: (wired, from, to) => ruling.isWider(wired, from, to),
+    readGetsMail: (wired, username) => mail.readGetsMail(wired, username),
     takesCards: true,
     opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
@@ -200,6 +202,10 @@ export function buildNixieFeatures(
     },
     placeKinds: TASK_PLACE_KINDS,
     cardOffers: places.readOffers,
+    readNamedUses: (wired, subjects) =>
+      wired.readInstalled().subjectTypes.has('vault.group')
+        ? vault.readNamedGroups(wired, subjects)
+        : Promise.resolve([]),
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },
@@ -292,6 +298,7 @@ export function buildNixieFeatures(
     scanText: secretsService.scanText,
     pageChecks: secretsService.unsealing.pageChecks,
     wasTyped: assistant.threads.wasTyped,
+    isSiteDenied: makeSiteDeniedRead(ruling.policy, actors.assistant),
     timeZone: () => parts.homeZone,
   });
 
@@ -299,8 +306,12 @@ export function buildNixieFeatures(
     checkout: {
       viewType: 'computer.view',
       readView: computer.readView,
-      fill: (request, view) =>
-        secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
+      fill: (request, view, finish) =>
+        secretsService.unsealing.fillPage(request, async (fill) => {
+          const report = await computer.fillPage(fill, view);
+
+          return finish(report);
+        }),
       readLanding: computer.readLanding,
       readPageCopy: computer.readPageCopy,
     },

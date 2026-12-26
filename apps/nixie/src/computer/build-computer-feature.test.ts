@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildControl } from '@heynixie/computer/test-utils';
+import { buildControl, openUserPage } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -29,7 +29,7 @@ async function setupTest() {
     store: await writeInstalledStore(folder),
     clock,
     webDir: null,
-    replies: [],
+    replies: [{ text: 'Thank you.' }],
   });
 
   opened.stop = started.stop;
@@ -37,6 +37,22 @@ async function setupTest() {
   return {
     ...started,
     clock,
+
+    // Opens your page with the live view, and gives the ID that a take-over names.
+    openLiveView: async () => {
+      const watched = await started.nixie.you.act('computer.watch', {});
+
+      const connection = started.nixie.connections?.find(
+        (candidate) => candidate.operation === 'computer.watch',
+      );
+
+      invariant(watched.kind === 'done', () => `no live view: ${JSON.stringify(watched)}`);
+      invariant(connection !== undefined, 'the computer has a live view');
+
+      const page = await openUserPage(connection, watched.value);
+
+      return page.connectionID;
+    },
 
     // Opens a page, and keeps the browser at it until the test lets go.
     holdBrowser: async () => {
@@ -169,6 +185,39 @@ test('it keeps a page from the assistant, and closes its tab, when a site redire
     }),
     tabs: [],
   });
+});
+
+test('it names no words of a place you blocked when you hand the computer back', async () => {
+  const ctx = await setupTest();
+
+  ctx.desktop.web.set('https://tide.example/', {});
+
+  await ctx.nixie.you.act('places.block', { place: 'reef.example' });
+  await ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  const connectionID = await ctx.openLiveView();
+
+  await ctx.nixie.you.act('computer.take-over', { connectionID });
+
+  ctx.desktop.front = {
+    kind: 'browser',
+    tab: 't1',
+    page: 2,
+    address: 'https://www.reef.example/in',
+    title: 'Reef',
+  };
+
+  const handed = await ctx.nixie.you.act('computer.hand-back', { connectionID });
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(1);
+  });
+
+  const messages = JSON.stringify(ctx.scripted.requests[0]?.messages);
+
+  expect(handed.kind).toBe('done');
+  expect(messages).toContain('t1 tide.example');
+  expect(messages).not.toMatch(/reef|what the window says/iu);
 });
 
 test('it refuses your change of a place while the assistant acts in the browser, and takes it once that is done', async () => {

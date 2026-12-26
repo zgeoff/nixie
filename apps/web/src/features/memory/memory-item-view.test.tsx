@@ -6,6 +6,7 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { MemoryItemView } from './memory-item-view.tsx';
 import { buildMockMemoryItem } from './test-utils/build-mock-memory-item.ts';
+import type { MemoryItem } from './types.ts';
 
 test('it lets you open no change of an item while the page catches up', async () => {
   const stub = buildStubNixie({
@@ -258,6 +259,211 @@ test('it keeps what you typed, and saves nothing, when the item changes under yo
     isKept: true,
     isOff: true,
   });
+});
+
+test.each<[string, Partial<MemoryItem>, string, object]>([
+  ['Pin', {}, 'memory.pin', { itemID: 'item-1', version: 2, isPinned: true }],
+  ['Unpin', { isPinned: true }, 'memory.pin', { itemID: 'item-1', version: 2, isPinned: false }],
+  ['Retire', {}, 'memory.retire', { itemID: 'item-1', version: 2 }],
+  ['Restore', { state: 'retired' }, 'memory.restore', { itemID: 'item-1', version: 2 }],
+  [
+    'Forget',
+    { state: 'retired' },
+    'memory.forget',
+    { items: [{ itemID: 'item-1', version: 2, state: 'retired' }] },
+  ],
+])('it sends %s only once you confirm it', async (label, held, operation, input) => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.recall': {
+      kind: 'recalled',
+      items: [buildMockMemoryItem(held)],
+      missing: [],
+      after: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+    nixie: stub.nixie,
+  });
+
+  const listSent = () =>
+    stub.calls.filter((call) => call.operation === operation).map((call) => call.input);
+
+  const press = await rendered.findByRole('button', { name: label });
+
+  await user.click(press);
+  await user.click(rendered.getByRole('button', { name: 'Keep it as it is' }));
+  await user.click(rendered.getByRole('button', { name: label }));
+
+  const early = listSent();
+  const confirm = rendered.getByRole('button', { name: /^\w+ (?:this item|for good)$/u });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  await user.click(confirm);
+
+  await waitFor(() => {
+    expect({ early, sent: listSent() }).toStrictEqual({ early: [], sent: [input] });
+  });
+});
+
+test('it says why nothing changed when the item changed after you opened a change, beside its new words', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie(
+    {
+      'kernel.actors': [],
+      'memory.recall': {
+        kind: 'recalled',
+        items: [buildMockMemoryItem()],
+        missing: [],
+        after: null,
+      },
+    },
+    {
+      'memory.retire': {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'stale' },
+        sentence: 'Item m-7 changed since you read it.',
+      },
+    },
+  );
+
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+    nixie: stub.nixie,
+  });
+
+  const retire = await rendered.findByRole('button', { name: 'Retire' });
+
+  await user.click(retire);
+
+  stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem({ version: 3, text: 'Waters the ferns on Fridays' })],
+    missing: [],
+    after: null,
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Retire this item' }));
+
+  const words = await rendered.findByText('Waters the ferns on Fridays', { selector: 'p' });
+
+  expect(words).toBeInTheDocument();
+
+  expect(rendered.getByRole('alert').textContent).toBe(
+    'The change did not finish. Item m-7 changed since you read it.',
+  );
+});
+
+test('it lists each version with its writer, its source and the words it changed, the newest first', async () => {
+  const user = userEvent.setup();
+
+  const version = {
+    isRemoved: false as const,
+    atMs: 1_800_000_000_000,
+    actorID: 'actor-you',
+    gist: 'fern watering',
+    topic: 'home/garden',
+    untilMs: null,
+    writtenBy: 'owner' as const,
+    threadID: null,
+    model: null,
+    sources: [],
+    replacedBy: null,
+  };
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.recall': {
+      kind: 'recalled',
+      items: [
+        buildMockMemoryItem({
+          version: 3,
+          history: [
+            { version: 1, isRemoved: true },
+            {
+              ...version,
+              version: 2,
+              text: 'Waters the ferns on Mondays',
+              writtenBy: 'assistant',
+              threadID: 'tasks/tsk-ferns',
+              model: 'stub-model-1',
+              replacedBy: 3,
+              sources: [
+                {
+                  source: { type: 'threads.message', id: 'message-1' },
+                  isForgotten: false,
+                  words: 'Mondays are fern days.',
+                },
+              ],
+            },
+            { ...version, version: 3, text: 'Waters the ferns on Fridays' },
+          ],
+        }),
+      ],
+      missing: [],
+      after: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+    nixie: stub.nixie,
+  });
+
+  const summary = await rendered.findByText('History');
+
+  await user.click(summary);
+
+  const list = summary.parentElement?.querySelector('ol');
+
+  expect({
+    rows: [...(list?.children ?? [])].map((row) => row.textContent),
+    removed: list?.querySelector('del')?.textContent,
+    added: list?.querySelector('ins')?.textContent,
+  }).toStrictEqual({
+    rows: [
+      expect.stringMatching(/^Version 3 by .*Written by youWaters the ferns on MondaysFridays$/u),
+      expect.stringMatching(
+        /^Version 2 by .*Written by nixie in a task with stub-model-1Waters the ferns on Mondays.*“Mondays are fern days\.”$/u,
+      ),
+      'Version 1 was removed.',
+    ],
+    removed: 'Mondays',
+    added: 'Fridays',
+  });
+});
+
+test('it shows the photo that an item came from', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.recall': {
+      kind: 'recalled',
+      items: [
+        buildMockMemoryItem({
+          sources: [
+            { source: { type: 'files.file', id: 'file-1' }, isForgotten: false, words: null },
+          ],
+        }),
+      ],
+      missing: [],
+      after: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+    nixie: stub.nixie,
+    modules: [{ name: 'shed', FileView: (props) => <img alt={`photo ${props.file}`} /> }],
+  });
+
+  const sources = await rendered.findByRole('list', { name: 'Sources' });
+
+  expect(within(sources).getByRole('img', { name: 'photo file-1' })).toBeInTheDocument();
 });
 
 test('it opens each source to its words, and a forgotten one to none', async () => {

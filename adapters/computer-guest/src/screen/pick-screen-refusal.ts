@@ -1,5 +1,6 @@
-import type { StopReason } from '@heynixie/computer-wire';
-import type { Chord, ScreenTarget } from './types.ts';
+import { isAddressBarChord } from '@heynixie/computer-wire';
+import type { Chord, StopReason } from '@heynixie/computer-wire';
+import type { ScreenTarget } from './types.ts';
 
 // What an act does: a click or a scroll at a point, or text or a chord for the window in front.
 export type ScreenCheck =
@@ -40,19 +41,6 @@ export function isBrowserWithoutTab(target: ScreenTarget): boolean {
   return target.binding.kind === 'browser' && target.binding.tab === undefined;
 }
 
-// chords that move focus to the address bar or the toolbar, or open a new window or tab
-const BROWSER_CHORDS: ReadonlySet<string> = new Set([
-  'ctrl+l',
-  'alt+d',
-  'f6',
-  'ctrl+k',
-  'ctrl+e',
-  'ctrl+t',
-  'ctrl+n',
-  'ctrl+shift+n',
-  'alt+shift+t',
-]);
-
 function isBrowserControl(target: ScreenTarget, check: ScreenCheck): boolean {
   if (target.binding.kind !== 'browser') {
     return false;
@@ -62,5 +50,5 @@ function isBrowserControl(target: ScreenTarget, check: ScreenCheck): boolean {
     return target.pageTop !== null && check.y < target.pageTop;
   }
 
-  return check.kind === 'chord' && BROWSER_CHORDS.has(check.chord.join('+'));
+  return check.kind === 'chord' && isAddressBarChord(check.chord);
 }

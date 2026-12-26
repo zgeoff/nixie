@@ -21,6 +21,7 @@ test('it builds an active item, with the overrides applied', () => {
     writtenBy: 'owner',
     threadID: null,
     model: null,
+    isApproved: false,
     usage: 'never came up',
     sources: [],
   });

@@ -2,7 +2,7 @@ import { NeedsUserError } from '@heynixie/kernel';
 import type { ActionID, ServiceContext } from '@heynixie/kernel';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import { buildReveal } from './build-reveal.ts';
-import type { Revealed } from './build-reveal.ts';
+import type { RevealReads, Revealed } from './build-reveal.ts';
 import { openSealedValue } from './open-sealed-value.ts';
 import type { KeyHolder, SecretsKit, SecretsTx, Stored } from './types.ts';
 
@@ -16,6 +16,9 @@ export interface SealedReadsPlan {
 
   // Whether the secret's use says that you may see its value.
   readonly isRevealable: (ref: string) => boolean;
+
+  // Why the secret's use shows no value of it now, or null.
+  readonly readRefusal: RevealReads['readRefusal'];
 }
 
 interface OpenedByKey {
@@ -118,7 +121,12 @@ export function createSealedReads(plan: SealedReadsPlan) {
   };
 
   return {
-    operations: { 'secrets.reveal': buildReveal(plan.kit, closed, readRevealed) },
+    operations: {
+      'secrets.reveal': buildReveal(plan.kit, closed, {
+        readRefusal: plan.readRefusal,
+        readRevealed,
+      }),
+    },
 
     // Opens sealed secrets once for a send's attempt. Asks you when the action has no key for them.
     openSealed: async (

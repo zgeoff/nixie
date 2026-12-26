@@ -71,6 +71,12 @@ export function TaskMessageBox(props: TaskMessageBoxProps): ReactNode {
         onChange={(event) => {
           setText(event.target.value);
         }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }
+        }}
         rows={3}
         value={text}
       />

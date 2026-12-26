@@ -13,7 +13,7 @@ import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { SignInHooks } from '../sign-in/types.ts';
 import { parseSecretRef, secretsFor } from '../stored/secrets-for.ts';
 import type { SecretRef } from '../stored/types.ts';
-import type { SecretParts } from '../types.ts';
+import type { ValueShape } from '../types.ts';
 import { createSecretDoor } from '../use/create-secret-door.ts';
 import type { ClientRead, HeldUse, SecretUse } from '../use/types.ts';
 import { SECRETS_SERVICE, attachUse, readAttachable } from './attach-use.ts';
@@ -24,8 +24,8 @@ import { createRemovals } from './create-removals.ts';
 import { createRenewals } from './create-renewals.ts';
 import { createTroubleNotes } from './create-trouble-notes.ts';
 import { createValueWrites } from './create-value-writes.ts';
-import { findParts } from './find-parts.ts';
 import { findSealRefusal } from './find-seal-refusal.ts';
+import { findValueShape } from './find-value-shape.ts';
 import { isWithinKept } from './is-within-kept.ts';
 import { listClientOrigins } from './list-client-origins.ts';
 import { makePayloadScrubber } from './make-payload-scrubber.ts';
@@ -99,15 +99,15 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     return withdrawn.filter((ref) => !done.has(ref));
   };
 
-  const findPartsOf = (ref: string, own: SitesRead | undefined): SecretParts | undefined =>
-    findParts(own, holders.get(toHolderPrefix(ref))?.sites);
+  const findShapeOf = (ref: string, own: SitesRead | undefined): ValueShape | undefined =>
+    findValueShape(own, holders.get(toHolderPrefix(ref))?.sites);
 
   // Adds the kept value as a start would, once a put's sites are written. New sites may give the
   // value parts, which are scrubbed each on its own too.
   const readKeptIntoScrub = kit.readPort(async (tx, ref: SecretRef) => {
     const own = await readOwnSites(tx, ref);
 
-    await stored.readIntoScrub(tx, (each) => findPartsOf(each, own), ref);
+    await stored.readIntoScrub(tx, (each) => findShapeOf(each, own), ref);
   });
 
   const keyHolder = options.keyHolder ?? null;
@@ -118,6 +118,8 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     keyHolder,
     getContext: () => getRunning().context,
     isRevealable: (ref) => holders.get(toHolderPrefix(ref))?.isRevealable === true,
+    readRefusal: (tx, ref) =>
+      holders.get(toHolderPrefix(ref))?.readRevealRefusal?.(tx.wired, ref) ?? Promise.resolve(null),
   });
 
   const values = createValueWrites({
@@ -126,7 +128,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
     scrub,
     getRunning,
     findSealRefusal: (ref, own) => findSealRefusal(own, holders.get(toHolderPrefix(ref))),
-    findParts: findPartsOf,
+    findShape: findShapeOf,
     readKeptIntoScrub,
   });
 
@@ -463,7 +465,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
         await context.read(async (tx) => {
           const sites = await readEveryOwnSites(tx.wired);
 
-          await stored.readIntoScrub(tx, (ref) => findPartsOf(ref, sites.get(ref)));
+          await stored.readIntoScrub(tx, (ref) => findShapeOf(ref, sites.get(ref)));
 
           await readSignIns(tx.wired);
         });

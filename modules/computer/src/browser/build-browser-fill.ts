@@ -16,7 +16,6 @@ const input = z.strictObject({
   control: browserInput.control,
   value: z
     .string()
-    .max(10_000)
     .describe('What replaces the text in the control, such as "Brighton", or "" to clear it.'),
   submit: z
     .boolean()

@@ -13,10 +13,10 @@ import type { RunAct } from '../browser/settle-by-abort.ts';
 import { settleByAbort } from '../browser/settle-by-abort.ts';
 import type { Tab } from '../browser/types.ts';
 import type { AskContext, FillNews, TypedValue } from '../daemon/types.ts';
-import { readPage } from '../page/read-page.ts';
 import { toOrigin } from '../page/to-origin.ts';
 import type { GuardedControl } from './read-guarded-control.ts';
 import { readGuardedControl } from './read-guarded-control.ts';
+import { readOwnWords } from './read-own-words.ts';
 import { runGuardedClick } from './run-guarded-click.ts';
 import { watchCard } from './watch-card.ts';
 import { watchLeaving } from './watch-leaving.ts';
@@ -50,6 +50,7 @@ interface FillWork extends FillOptions {
 
 async function answerFill(tab: Tab, ask: FillAsk, options: FillWork): Promise<TabReply> {
   const progress = { hasFilled: false, hasTypedCard: false, hasPressed: false };
+  const filled = toOrigin(tab.page.url());
 
   tab.gate.takeRefusal(tab.frameID);
 
@@ -75,11 +76,14 @@ async function answerFill(tab: Tab, ask: FillAsk, options: FillWork): Promise<Ta
     return buildStop(refusal, { mayHaveActed: true });
   }
 
-  const page = await toSettledResult(readPage(tab, false));
+  const text = await toSettledResult(readOwnWords(tab, filled));
 
-  const text = page.status === 'fulfilled' ? (page.value?.text ?? null) : null;
-
-  return { kind: 'typed-secrets', stoppedAt, hasFilled: progress.hasFilled, text };
+  return {
+    kind: 'typed-secrets',
+    stoppedAt,
+    hasFilled: progress.hasFilled,
+    text: text.status === 'fulfilled' ? text.value : null,
+  };
 }
 
 interface FillProgress {

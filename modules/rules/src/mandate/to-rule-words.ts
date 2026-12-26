@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { ruleWordsSchema } from '../schema/constants.ts';
-import type { NoteWriter } from '../types.ts';
+import type { NoteWriter, UseNames } from '../types.ts';
 import { renderCondition } from './render-condition.ts';
 import { renderRuleWords } from './render-rule-words.ts';
 import type { WordedRule } from './render-rule-words.ts';
@@ -12,6 +12,7 @@ export interface RuleWordsOptions {
 
   // who wrote the note, or undefined for a rule without one
   readonly noteBy: NoteWriter | undefined;
+  readonly names: UseNames;
 }
 
 // A rule in words, and for a rule with a condition, its note and who wrote it, the condition in words
@@ -20,7 +21,7 @@ export function toRuleWords(
   rule: WordedRule & { readonly note?: string | undefined },
   options: RuleWordsOptions,
 ): RuleWords {
-  const words = renderRuleWords(rule, options.zone, 'marked');
+  const words = renderRuleWords(rule, options.zone, 'marked', options.names);
 
   if (rule.condition === undefined) {
     return { words };
