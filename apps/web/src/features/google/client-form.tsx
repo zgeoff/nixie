@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
+import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { GoogleSetup } from './types.ts';
-import { useGoogleChange } from './use-google-change.ts';
+import { useGoogleRefresh } from './use-google-refresh.ts';
 
 export interface ClientFormProps {
   readonly setup: GoogleSetup;
@@ -14,7 +15,14 @@ export interface ClientFormProps {
 export function ClientForm(props: ClientFormProps): ReactNode {
   const [clientID, setClientID] = useState('');
   const [clientSecret, setClientSecret] = useState('');
-  const save = useGoogleChange('google.set-client', props.setup);
+  const refresh = useGoogleRefresh();
+
+  const save = useSecretSave('google.set-client', props.setup, {
+    onSaved: () => {
+      setClientSecret('');
+    },
+    refresh,
+  });
 
   return (
     <form
@@ -22,17 +30,7 @@ export function ClientForm(props: ClientFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-
-        save.mutate(
-          { clientID: clientID.trim(), clientSecret: clientSecret.trim() },
-          {
-            onSuccess: () => {
-              setClientSecret('');
-
-              save.reset();
-            },
-          },
-        );
+        save.mutate({ clientID: clientID.trim(), clientSecret: clientSecret.trim() });
       }}
     >
       <div className={pageStyles.form}>

@@ -5,18 +5,14 @@ import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import type { Connection } from './types.ts';
 
-// One button of the page that changes the key, which then reads the page again. shown is what the page
-// shows of the key.
-export function useConnectionChange<Name extends 'web.connect' | 'web.disconnect'>(
-  name: Name,
-  shown: Connection,
-  onDone: () => void,
-) {
+// The button that takes the key away, which then reads the page again. shown is what the page shows of
+// the key.
+export function useConnectionChange(name: 'web.disconnect', shown: Connection, onDone: () => void) {
   const press = usePress(name, shown);
   const queryClient = useQueryClient();
 
   const change = useMutation({
-    mutationFn: (input: InputOf<Name>) => runOperation(press, input),
+    mutationFn: (input: InputOf<'web.disconnect'>) => runOperation(press, input),
     onSuccess: onDone,
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('web.connection') }),

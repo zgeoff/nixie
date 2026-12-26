@@ -1,0 +1,52 @@
+import type { InputOf, OperationName } from '@heynixie/contract';
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
+import type { OpenPress } from './open-presses.ts';
+import { runOperation } from './run-operation.ts';
+import { usePress } from './use-press.ts';
+
+export interface SecretSaveOptions {
+  readonly mutationKey?: readonly unknown[];
+
+  // told once nixie has the secret, so the form can empty its field
+  readonly onSaved: () => void;
+
+  // reads again what the page shows, after a save that failed too
+  readonly refresh: () => Promise<unknown>;
+}
+
+// The save of a form that takes a pasted key or token. The page holds the secret no longer than the
+// form does: a save and a press that got no answer both go with the form, and earlier once nixie has
+// the secret. Until then a press repeated in the form keeps its ID.
+export function useSecretSave<Name extends OperationName>(
+  name: Name,
+  shown: unknown,
+  options: SecretSaveOptions,
+) {
+  const [presses] = useState(() => new Map<string, OpenPress>());
+  const press = usePress(name, shown, presses);
+
+  const save = useMutation({
+    ...(options.mutationKey === undefined ? {} : { mutationKey: options.mutationKey }),
+    gcTime: 0,
+    mutationFn: (input: InputOf<Name>) => runOperation(press, input),
+    onSuccess: options.onSaved,
+    onSettled: options.refresh,
+  });
+
+  // Forgets each secret that the form sent, as when you cancel.
+  const drop = (): void => {
+    presses.clear();
+    save.reset();
+  };
+
+  return {
+    press,
+    mutate: (input: InputOf<Name>) => {
+      save.mutate(input, { onSuccess: drop });
+    },
+    drop,
+    isPending: save.isPending,
+    error: save.isError ? save.error : null,
+  };
+}
