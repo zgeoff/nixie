@@ -187,11 +187,11 @@ export interface Card {
   readonly version: number;
   readonly isLocked: boolean;
 
-  // names its number, its expiry and its code, and opens none
+  // names its one secret, and opens nothing
   readonly refs: readonly string[];
 }
 
-// Still closed.
+// The parts of a card's one secret, each still closed.
 interface CardSecrets {
   readonly number: SealedSecret;
   readonly expiry: SealedSecret;

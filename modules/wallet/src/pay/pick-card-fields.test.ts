@@ -26,34 +26,52 @@ test('it picks the field for each part, and names each frame once', () => {
   });
 });
 
-test.each([
-  { title: 'the page shows no field for a part', codes: [] },
-  { title: 'the page shows a part twice', codes: [{ control: 'E3' }, { control: 'E4' }] },
-  { title: 'a part sits in a deeper frame', codes: [{ control: 'E3', depth: 2 }] },
-  { title: 'a part is not on https', codes: [{ control: 'E3', origin: 'http://shop.example' }] },
-  { title: 'a part is hidden', codes: [{ control: 'E3', skipped: 'hidden' }] },
-])('it finds no card field when $title', (row) => {
+test.each(
+  (['card-number', 'card-expiry', 'card-code'] as const).flatMap((role) => [
+    { role, title: 'is missing', shown: [] },
+    { role, title: 'shows twice', shown: [{ control: 'E3' }, { control: 'E4' }] },
+    { role, title: 'sits in a deeper frame', shown: [{ control: 'E3', depth: 2 }] },
+    { role, title: 'is not on https', shown: [{ control: 'E3', origin: 'http://shop.example' }] },
+    { role, title: 'is hidden', shown: [{ control: 'E3', skipped: 'hidden' }] },
+  ]),
+)('it finds no card field when the $role field $title', (row) => {
+  const parts = [
+    buildCardField({ control: 'E1', role: 'card-number' }),
+    buildCardField({ control: 'E2', role: 'card-expiry' }),
+    buildCardField({ control: 'E5', role: 'card-code' }),
+  ];
+
   const picked = pickCardFields({
     origin: 'https://shop.example',
     fields: [
-      buildCardField({ control: 'E1', role: 'card-number' }),
-      buildCardField({ control: 'E2', role: 'card-expiry' }),
-      ...row.codes.map((code) => buildCardField({ role: 'card-code', ...code })),
+      ...parts.filter((part) => part.role !== row.role),
+      ...row.shown.map((field) => buildCardField({ role: row.role, ...field })),
     ],
   });
 
   expect(picked).toStrictEqual({ kind: 'no-card-field' });
 });
 
-test('it types into no form that sends to a site which is neither the shop nor the frame', () => {
-  const picked = pickCardFields({
-    origin: 'https://shop.example',
-    fields: [
-      buildCardField({ control: 'E1', role: 'card-number' }),
-      buildCardField({ control: 'E2', role: 'card-expiry' }),
-      buildCardField({ control: 'E3', role: 'card-code', postsTo: 'https://elsewhere.example' }),
-    ],
-  });
+test.each(['card-number', 'card-expiry', 'card-code'])(
+  'it types no card when the form of its %s field sends to a site that is neither the shop nor the frame',
+  (sent) => {
+    const parts = [
+      { control: 'E1', role: 'card-number' },
+      { control: 'E2', role: 'card-expiry' },
+      { control: 'E3', role: 'card-code' },
+    ] as const;
 
-  expect(picked).toStrictEqual({ kind: 'posts-elsewhere' });
-});
+    const picked = pickCardFields({
+      origin: 'https://shop.example',
+      fields: parts.map((part) =>
+        buildCardField({
+          control: part.control,
+          role: part.role,
+          postsTo: part.role === sent ? 'https://elsewhere.example' : 'https://shop.example',
+        }),
+      ),
+    });
+
+    expect(picked).toStrictEqual({ kind: 'posts-elsewhere' });
+  },
+);

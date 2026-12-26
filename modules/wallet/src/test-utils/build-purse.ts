@@ -15,13 +15,25 @@ export function buildPurse(held: HeldCards, onSeal: () => void) {
     subjects: {},
     migrations: [],
     uses: {
-      numbers: buildPart('number', 'number'),
-      expiries: buildPart('expiry', 'expiry'),
-      codes: buildPart('code', 'security-code'),
+      cards: secrets.use({
+        type: 'card',
+        sites: {
+          approvedByAction: true,
+          placement: {
+            kind: 'typed',
+            parts: {
+              number: { hide: 'as-text' },
+              expiry: { hide: 'never' },
+              code: { hide: 'as-lone-digits' },
+            },
+            whileTyped: 'hold-tab',
+          },
+        },
+      }),
     },
   });
 
-  const kept = kit.uses;
+  const kept = kit.uses.cards;
 
   const cards: Cards = {
     entryType: 'purse.card',
@@ -29,19 +41,15 @@ export function buildPurse(held: HeldCards, onSeal: () => void) {
     readCard: (_wired, entryID) => Promise.resolve(held.get(entryID) ?? null),
     listCards: () => Promise.resolve([...held.values()]),
     seal: (card) => {
-      const [number, expiry, code] = card.refs;
+      const [ref] = card.refs;
 
-      invariant(
-        number !== undefined && expiry !== undefined && code !== undefined,
-        'a card has three parts',
-      );
-
+      invariant(ref !== undefined, 'a card keeps one secret');
       onSeal();
 
       return {
-        number: kept.numbers.seal(number),
-        expiry: kept.expiries.seal(expiry),
-        code: kept.codes.seal(code),
+        number: kept.seal(ref, 'number'),
+        expiry: kept.seal(ref, 'expiry'),
+        code: kept.seal(ref, 'code'),
       };
     },
   };
@@ -64,24 +72,19 @@ export function buildPurse(held: HeldCards, onSeal: () => void) {
         }),
         describe: () => ({ sentence: 'Keep a card', fields: [] }),
         apply: async (tx, input) => {
-          const name = input.label;
+          const value = JSON.stringify({
+            number: '4242424242424242',
+            expiry: '04/29',
+            code: '737',
+          });
 
-          const number = await kept.numbers.put(tx, { value: '4242424242424242', label: name });
-          const expiry = await kept.expiries.put(tx, { value: '04/29', label: name });
-          const code = await kept.codes.put(tx, { value: '737', label: name });
+          const card = await kept.put(tx, { value, label: input.label });
 
-          return done({ refs: [number.ref, expiry.ref, code.ref] });
+          return done({ refs: [card.ref] });
         },
       }),
     },
   });
 
   return { feature, cards };
-}
-
-function buildPart(type: string, cardPart: 'expiry' | 'number' | 'security-code') {
-  return secrets.use({
-    type,
-    sites: { approvedByAction: true, placement: { kind: 'typed', cardPart } },
-  });
 }

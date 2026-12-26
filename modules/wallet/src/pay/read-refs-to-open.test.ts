@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startWalletHost } from '../test-utils/start-wallet-host.ts';
 
-test('it gives the three secrets of your only card, or of the one that the call names', async () => {
+test('it gives the secret of your only card, or of the one that the call names', async () => {
   const ctx = await startWalletHost();
 
   const input = {
