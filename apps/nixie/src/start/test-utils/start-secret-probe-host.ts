@@ -13,6 +13,7 @@ import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NetworkSettings } from '../pick-network-settings.ts';
 import { systemIDs } from '../system-ids.ts';
 import { startTestNixie } from './start-test-nixie.ts';
+import { stopTestNixie } from './stop-test-nixie.ts';
 
 export interface SecretProbePlan {
   readonly store: InstalledStore;
@@ -61,11 +62,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
-
-  registerTestCleanup(async () => {
-    await started.nixie.stop({ graceMs: 0 });
-    await started.nixie.host.stop({ graceMs: 0 });
-  });
+  registerTestCleanup(() => stopTestNixie(started.nixie));
 
   const tokens = readProbeTokens(probe);
   const you = started.nixie.you;

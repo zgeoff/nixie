@@ -10,12 +10,13 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { VaultOptions } from '@heynixie/vault';
 import { createTestLockClient } from '@heynixie/vault/test-utils';
 import { systemClock } from '@zgeoff/std';
-import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { createCheckoutSite } from '../computer/test-utils/create-checkout-site.ts';
 import { startComputerJourney } from '../computer/test-utils/start-computer-journey.ts';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { pickNixieSettings } from './pick-nixie-settings.ts';
@@ -25,6 +26,7 @@ import { buildMockActors } from './test-utils/build-mock-actors.ts';
 import { signInDevice } from './test-utils/sign-in-device.ts';
 import { startAccountNixie } from './test-utils/start-account-nixie.ts';
 import { startNotifiedNixie } from './test-utils/start-notified-nixie.ts';
+import { stopTestNixie } from './test-utils/stop-test-nixie.ts';
 
 async function setupTest() {
   const testHost = await startAssistantTestHost();
@@ -63,9 +65,10 @@ test('it refuses a mandate the conversation proposes past 24 hours', async () =>
 });
 
 test('it takes the longest mandate and the times a card returns from the settings of a start', async () => {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-rule-settings-'));
 
-  registerTestCleanup(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -94,10 +97,7 @@ test('it takes the longest mandate and the times a card returns from the setting
 
   const nixie = started.nixie;
 
-  registerTestCleanup(async () => {
-    await nixie.stop({ graceMs: 0 });
-    await nixie.host.stop({ graceMs: 0 });
-  });
+  stack.defer(() => stopTestNixie(nixie));
 
   const proposed = await nixie.host
     .capability(nixie.actors.assistant, ['rules.propose-mandate'], {
@@ -127,9 +127,10 @@ test('it takes the longest mandate and the times a card returns from the setting
 });
 
 test('it publishes no widget that fetches from a machine at home or from this one, and asks nobody', async () => {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-screen-sources-'));
 
-  registerTestCleanup(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -157,10 +158,7 @@ test('it publishes no widget that fetches from a machine at home or from this on
 
   const nixie = started.nixie;
 
-  registerTestCleanup(async () => {
-    await nixie.stop({ graceMs: 0 });
-    await nixie.host.stop({ graceMs: 0 });
-  });
+  stack.defer(() => stopTestNixie(nixie));
 
   const conversation = nixie.host.capability(
     nixie.actors.assistant,
@@ -338,9 +336,10 @@ test('it names the group of accounts in the words of a rule, on the card, in the
 });
 
 test('it pays with a locked card once one tap approves the payment, and not before', async () => {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-locked-card-'));
 
-  registerTestCleanup(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -351,8 +350,7 @@ test('it pays with a locked card once one tap approves the payment, and not befo
     replies: [],
   });
 
-  registerTestCleanup(() => journey.nixie.host.stop({ graceMs: 0 }));
-  registerTestCleanup(() => journey.stop());
+  stack.defer(() => stopTestNixie(journey.nixie, journey.stop));
 
   const nixie = journey.nixie;
   const site = createCheckoutSite(journey.desktop);
@@ -513,9 +511,10 @@ test('it pays with a locked card once one tap approves the payment, and not befo
 });
 
 test('it asks before a payment with no exchange rate, with the starter rules as they ship', async () => {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-no-rate-'));
 
-  registerTestCleanup(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -527,8 +526,7 @@ test('it asks before a payment with no exchange rate, with the starter rules as 
     replies: [],
   });
 
-  registerTestCleanup(() => journey.nixie.host.stop({ graceMs: 0 }));
-  registerTestCleanup(() => journey.stop());
+  stack.defer(() => stopTestNixie(journey.nixie, journey.stop));
 
   const nixie = journey.nixie;
   const site = createCheckoutSite(journey.desktop);
