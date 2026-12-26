@@ -921,6 +921,95 @@ test('it offers what sends, reads and forgets a text only while a number is conn
   });
 });
 
+test.each([
+  ['texts.list', 'before'],
+  ['texts.read', 'textID'],
+  ['texts.forget', 'textID'],
+])(
+  'it refuses %s before any card once you disconnect the number, and says why',
+  async (operation, field) => {
+    const ctx = await startTextsHost();
+
+    await ctx.connect();
+
+    ctx.deliver({ providerID: 'SM1' });
+
+    await ctx.advance(20_000);
+
+    const listed = await ctx.listTexts();
+
+    await ctx.act('texts.disconnect', {});
+
+    ctx.rules.asksFirst = true;
+
+    const refused = await ctx.act(operation, { [field]: listed.texts[0]?.textID });
+    const cards = await ctx.readCards();
+
+    expect({ refused, cards }).toMatchObject({
+      refused: {
+        kind: 'refused',
+        refusal: { kind: 'no-number' },
+        sentence: 'No phone number is connected. The Texts page is where one is connected.',
+      },
+      cards: [],
+    });
+  },
+);
+
+test.each([
+  ['texts.list', 'before'],
+  ['texts.read', 'textID'],
+  ['texts.forget', 'textID'],
+])(
+  'it refuses %s when you approve its card after you disconnect the number',
+  async (operation, field) => {
+    const ctx = await startTextsHost();
+
+    await ctx.connect();
+
+    ctx.deliver({ providerID: 'SM1' });
+
+    await ctx.advance(20_000);
+
+    const listed = await ctx.listTexts();
+
+    ctx.rules.asksFirst = true;
+
+    await ctx.act(operation, { [field]: listed.texts[0]?.textID });
+    await ctx.act('texts.disconnect', {});
+    await ctx.approveCard();
+
+    expect(ctx.listNotices()).toMatchObject([{ kind: 'refused', refusal: { kind: 'no-number' } }]);
+  },
+);
+
+test('it lets you forget a text after you disconnect the number', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.deliver({ providerID: 'SM1' });
+
+  await ctx.advance(20_000);
+
+  const listed = await ctx.listTexts();
+
+  await ctx.act('texts.disconnect', {});
+
+  const forgotten = await ctx.act('kernel.forget', {
+    subject: { type: 'texts.text', id: listed.texts[0]?.textID },
+  });
+
+  await ctx.connect();
+
+  const after = await ctx.listTexts();
+
+  expect({ forgotten: forgotten.kind, texts: after.texts }).toStrictEqual({
+    forgotten: 'done',
+    texts: [],
+  });
+});
+
 test('it keeps the texts once you disconnect the number', async () => {
   const ctx = await startTextsHost();
 

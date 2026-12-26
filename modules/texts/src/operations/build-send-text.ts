@@ -10,6 +10,7 @@ import { countCharacters } from './count-characters.ts';
 import { NO_NUMBER_WORDS, noNumber } from './no-number.ts';
 import { pickSentText } from './pick-sent-text.ts';
 import { readHasTwin } from './read-has-twin.ts';
+import { readNumberRefusal } from './read-number-refusal.ts';
 import { writeSendBegan } from './write-send-began.ts';
 import { writeSendEnded } from './write-send-ended.ts';
 
@@ -83,11 +84,7 @@ export function buildSendText(
     describeRefusal: () => NO_NUMBER_WORDS,
     content: ['body'],
     isOffered: readHasNumber,
-    check: async (_input, tx) => {
-      const hasNumber = await readHasNumber(tx);
-
-      return hasNumber ? undefined : refuse({ kind: 'no-number' as const });
-    },
+    check: (_input, tx) => readNumberRefusal(tx),
     impact: async (input, tx) => {
       const number = await readNumber(tx);
 

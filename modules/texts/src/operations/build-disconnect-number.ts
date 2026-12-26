@@ -2,10 +2,10 @@ import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { NUMBER_KINDS, NUMBER_SUBJECT_TYPE } from '../constants.ts';
-import { readHasNumber } from '../state/read-has-number.ts';
 import { readNumber } from '../state/read-number.ts';
 import type { ProviderKeys, TextsScope } from '../types.ts';
 import { NO_NUMBER_WORDS, noNumber } from './no-number.ts';
+import { readNumberRefusal } from './read-number-refusal.ts';
 
 const disconnectInput = z.strictObject({});
 
@@ -20,11 +20,7 @@ export function buildDisconnectNumber(
     output: z.null(),
     refusal: noNumber,
     describeRefusal: () => NO_NUMBER_WORDS,
-    check: async (_input, tx) => {
-      const hasNumber = await readHasNumber(tx);
-
-      return hasNumber ? undefined : refuse({ kind: 'no-number' as const });
-    },
+    check: (_input, tx) => readNumberRefusal(tx),
     impact: () => ({
       changesData: true,
       undoable: false,

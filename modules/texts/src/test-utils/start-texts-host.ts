@@ -17,7 +17,13 @@ const YOU: Actor = { id: 'you', label: 'You' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'The assistant' };
 
 // What asks while asksFirst says so.
-const ASKING: ReadonlySet<string> = new Set(['texts.send', 'threads.wait']);
+const ASKING: ReadonlySet<string> = new Set([
+  'texts.send',
+  'texts.list',
+  'texts.read',
+  'texts.forget',
+  'threads.wait',
+]);
 
 // A host with the texts feature on an in-memory provider, whose workers run on the manual clock, and
 // chores that can wait for a text.
