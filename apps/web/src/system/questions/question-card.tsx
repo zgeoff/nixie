@@ -297,6 +297,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const isHTMLCleared = areEditsShown && hasClearingEdit(fields, edits);
 
+  // Whether an answer to this card can change the action. Sending again after a lost answer can't.
+  const takesEdits = question.choices.some((choice) => choice.takesEdits === true);
+
   // The words the card drew are words that a forget erased.
   const erased =
     drawn !== null && ((isErasing && canHaveRun(outcome)) || (outcome !== null && isForgotten))
@@ -480,7 +483,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             }}
             question={question}
           />
-          {fields.some((field) => 'value' in field && isEditableField(field)) ? (
+          {takesEdits && fields.some((field) => 'value' in field && isEditableField(field)) ? (
             <button
               disabled={isCatchingUp || answer.isPending}
               name="edit"

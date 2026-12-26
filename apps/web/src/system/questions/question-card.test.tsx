@@ -428,7 +428,7 @@ test('it turns every button of the card off while the page catches up', () => {
         outcome={null}
         question={buildMockQuestion({
           choices: [
-            { choice: 'approve', label: 'Water' },
+            { choice: 'approve', label: 'Water', takesEdits: true },
             { choice: 'reject', label: 'Reject' },
             { choice: 'later', label: 'Later' },
           ],
@@ -539,6 +539,40 @@ test('it shows the HTML of a mail that you rejected after an edit', async () => 
   await rendered.findByText('Rejected. nixie did not run it.');
 
   expect(rendered.getByTitle('As HTML')).toBeInTheDocument();
+});
+
+test('it offers no edit on a card that asks whether a send happened, because sending again sends the same words', () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={{
+        ...ctx.mailQuestion,
+        reason: {
+          kind: 'unknown-send',
+          sendID: 'send-1',
+          attempts: 1,
+          why: 'refused',
+          probes: [],
+        },
+        choices: [
+          { choice: 'happened', label: 'It went' },
+          { choice: 'retry', label: 'Send it again' },
+          { choice: 'drop', label: 'Drop it' },
+        ],
+      }}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  expect(rendered.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+    'It went',
+    'Send it again',
+    'Drop it',
+  ]);
 });
 
 test('it says why nixie lost track of a send, and what each check found when', () => {
