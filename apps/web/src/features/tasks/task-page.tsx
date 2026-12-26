@@ -218,15 +218,9 @@ function StoppedBy(props: Pick<TaskPageProps, 'taskID'>): ReactNode {
   const nixie = useNixieClient();
   const actors = useActors();
   const taskID = props.taskID;
-  const notices = useQuery(buildOperationQuery(nixie, 'tasks.notices', { limit: 100 }));
-
-  const undone = notices.data?.notices.some(
-    (notice) => notice.taskID === taskID && notice.kind === 'scheduled' && notice.undo === 'undone',
-  );
 
   const activity = useQuery({
     queryKey: [...buildOperationKey('kernel.activity'), 'tasks.stop', taskID],
-    enabled: !undone,
     queryFn: async (context) => {
       let beforeSeq: number | null = null;
 
@@ -241,7 +235,7 @@ function StoppedBy(props: Pick<TaskPageProps, 'taskID'>): ReactNode {
 
         const stop = page.records.find(
           (action) =>
-            action.operation === 'tasks.stop' &&
+            (action.operation === 'tasks.stop' || action.operation === 'tasks.undo') &&
             action.result === 'done' &&
             action.reads.some((read) => read.type === TASK_SUBJECT_TYPE && read.id === taskID),
         );
@@ -257,7 +251,8 @@ function StoppedBy(props: Pick<TaskPageProps, 'taskID'>): ReactNode {
     },
   });
 
-  if (undone) {
+  // Of the changes you can undo, only undoing a new schedule leaves the task stopped.
+  if (activity.data?.operation === 'tasks.undo') {
     return <p className={pageStyles.muted}>You undid the schedule.</p>;
   }
 

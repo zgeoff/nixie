@@ -65,7 +65,7 @@ const TICKS = [
 ] as const;
 
 const REPORTS = [
-  { mode: 'wake', label: 'Start a turn of whoever started the task' },
+  { mode: 'wake', label: 'Start a conversation turn unless the starting task was forgotten' },
   { mode: 'next-turn', label: 'Wait for the next turn' },
   { mode: 'none', label: 'Stay with the task' },
 ] as const;

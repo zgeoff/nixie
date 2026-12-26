@@ -5,7 +5,7 @@ import type { WholeTask } from './types.ts';
 export function collectGivenLines(task: WholeTask): readonly string[] {
   const recipient =
     task.startedBy === null
-      ? 'whoever started it. If that task has ended, the report stays here.'
+      ? 'the conversation. If a forgotten task started this one, the report stays here.'
       : `${task.startedBy.name} while it is open. Otherwise the report stays here.`;
 
   const reports = match(task.reports)

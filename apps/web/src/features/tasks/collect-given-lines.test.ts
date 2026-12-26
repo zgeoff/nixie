@@ -11,7 +11,7 @@ test('it says what a task has when it was given nothing by name', () => {
     'Skills: none',
     'Connected accounts: none',
     'It reads the persona and the pinned memory',
-    'Its report waits for the next turn of whoever started it. If that task has ended, the report stays here.',
+    'Its report waits for the next turn of the conversation. If a forgotten task started this one, the report stays here.',
   ]);
 });
 

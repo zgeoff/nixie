@@ -5,6 +5,7 @@ import { match } from 'ts-pattern';
 import { css, cx } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { pickPause } from '../../system/shell/pick-pause.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useHoldState } from '../../system/timeline/use-hold-state.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -98,6 +99,8 @@ export function TasksPage(props: TasksPageProps): ReactNode {
 function ConversationRow(): ReactNode {
   const nixie = useNixieClient();
   const hold = useHoldState();
+  const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
+  const restored = pickPause(status.data?.holds ?? [])?.by === 'a restore';
 
   // An open turn always comes back, even when the window excludes every finished turn.
   const turns = useQuery(
@@ -109,8 +112,9 @@ function ConversationRow(): ReactNode {
 
   const working = turns.data?.some((turn) => turn.endedAtMs === null);
   const active = working ? 'running' : 'waiting';
+  const shown = restored ? 'paused-by-nixie' : hold;
 
-  const state = match(hold)
+  const state = match(shown)
     .with(null, () => null)
     .with('paused-by-nixie', () => 'paused by nixie')
     .with('paused', () => (working ? 'pause requested' : 'paused'))

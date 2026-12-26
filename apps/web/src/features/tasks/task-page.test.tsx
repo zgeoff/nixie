@@ -396,21 +396,17 @@ test('it stops looking for a missing stop on the last activity page with a curso
 test('it says when undoing the schedule stopped the task', async () => {
   const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
 
-  ctx.stub.updateValue('tasks.notices', {
-    notices: [
-      {
-        changeID: 'schedule',
-        taskID: 'task-1',
-        name: 'Water the ferns',
-        isUnreadable: false,
-        isOngoing: true,
-        atMs: 1_799_000_000_000,
-        kind: 'scheduled',
-        startsWhen: null,
-        nextAtMs: null,
-        undo: 'undone',
-      },
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        operation: 'tasks.undo',
+        reads: [{ type: 'tasks.task', id: 'task-1' }],
+      }),
     ],
+    nextAfterSeq: 5,
+    nextBeforeSeq: 5,
+    hasMore: false,
+    isStoppedEarly: false,
   });
 
   const rendered = ctx.render();

@@ -305,6 +305,12 @@ test('it offers no resume of one task while a restore holds all of nixie', async
     });
   });
 
+  const conversation = rendered.getByRole('listitem', { name: 'The conversation' });
+
+  await waitFor(() => {
+    expect(conversation).toHaveTextContent('paused by nixie');
+  });
+
   expect(
     within(row)
       .getAllByRole('button')
