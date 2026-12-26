@@ -245,6 +245,15 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
       return read.kind === 'read' ? new TextDecoder().decode(read.bytes) : read.kind;
     },
+    readMoment: async (shortID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(shortID);
+
+      invariant(subject !== null, `no imported moment ${shortID}`);
+
+      return nixie.host
+        .capability(nixie.actors.owner, ['moments.read'])
+        .actByName('moments.read', { momentID: subject.id, include: 'all' });
+    },
     readConversation: () =>
       nixie.host
         .capability(nixie.actors.owner, ['conversation.read'], {
@@ -662,6 +671,41 @@ test("it carries a v1 quiet-time task schedule over as a task that keeps the new
       startsOn: 'conversation.quiet',
     }),
   ]);
+});
+
+test('it reads a v1 moment back whole, with the tool use that v1 only pointed at in its place', async () => {
+  const ctx = await setupTest();
+
+  const kept = ctx.fixture.moment;
+
+  const read = await ctx.readMoment(kept.shortID);
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      momentID: kept.momentID,
+      title: kept.title,
+      isTitleYours: false,
+      version: 3,
+      state: 'active',
+      threadID: 'conversation',
+      note: { text: kept.note },
+      reflections: [kept.reflection],
+      recordCount: 4,
+      entries: [
+        { who: 'user', text: 'SYNTH-alpha' },
+        { who: 'user', text: null },
+        {
+          name: kept.toolUse.tool,
+          outcome: 'done',
+          input: JSON.stringify(kept.toolUse.input),
+          result: JSON.stringify(kept.toolUse.result),
+        },
+        { who: 'assistant', text: 'Here is the meter log.' },
+      ],
+      next: null,
+    },
+  });
 });
 
 test('it opens no card for a task it brings over', async () => {
@@ -1650,7 +1694,14 @@ test.each([
       'memory.remember',
       'memory.retire',
       'memory.move-topic',
+      'moments.edit',
+      'moments.keep',
+      'moments.link',
+      'moments.retire',
+      'moments.reflect',
+      'moments.restore',
       'memory.restore',
+      'moments.unlink',
     ],
   ],
   [
@@ -1731,6 +1782,8 @@ test.each([
       'threads.list-waits',
       'memory.list-unused',
       'memory.recall',
+      'moments.find',
+      'moments.read',
       'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
@@ -1769,6 +1822,8 @@ test.each([
       'mail.save-attachment',
       'memory.list-unused',
       'memory.recall',
+      'moments.find',
+      'moments.read',
       'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
@@ -2278,6 +2333,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'models.read-copy',
     'models.read-sign-in',
     'models.set-model',
+    'moments.find-items',
+    'moments.forget',
+    'moments.list-holding',
+    'moments.note',
+    'moments.remove-reflection',
     'notebook.list-linking',
     'notebook.open-private',
     'notifications.change-settings',

@@ -49,6 +49,11 @@ const owned = {
 
 const exceptions = [
   {
+    where: 'testing/distribution/src',
+    names: serviceNames,
+    reason: 'it starts every core service that a feature can use, as a distribution does',
+  },
+  {
     where: 'modules/kernel/src/authoring/collect-marked-values.ts',
     names: ['time'],
     reason: 'a time is one field mark an operation input can declare',
@@ -167,12 +172,12 @@ const exceptions = [
   },
 ];
 
-// A core package serves every feature, so its code names no feature and no service it doesn't own.
-// chex refuses an exception or an owned path that matches nothing, so only those in a checked
-// folder go in.
+// A core package and a package for tests serve every feature, so their code names no feature, and no
+// service that they don't own. chex refuses an exception or an owned path that matches nothing, so
+// only those in a checked folder go in.
 export function pickNameLeaks(packages: readonly WorkspacePackage[]): NameLeaksConfig {
   const folders = packages
-    .filter((workspacePackage) => workspacePackage.kind === 'core')
+    .filter((workspacePackage) => ['core', 'testing'].includes(workspacePackage.kind))
     .map((workspacePackage) => `${workspacePackage.folder}/src`);
 
   return {

@@ -14,6 +14,7 @@ export { mailModule } from '../features/mail/mail-module.ts';
 export { mcpModule } from '../features/mcp/mcp-module.ts';
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
+export { buildMomentsModule } from '../features/moments/build-moments-module.tsx';
 export { buildNotebookModule } from '../features/notebook/build-notebook-module.tsx';
 export { notificationsModule } from '../features/notifications/notifications-module.tsx';
 export { placesModule } from '../features/places/places-module.ts';

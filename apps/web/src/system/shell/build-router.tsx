@@ -7,9 +7,12 @@ import {
   createRouter,
   useParams,
   useRouterState,
+  useSearch,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
+import { LinkedActionPage } from '../activity/linked-action-page.tsx';
+import { readActivitySearch } from '../activity/read-activity-search.ts';
 import { FailuresPage } from '../failures/failures-page.tsx';
 import type { WebModule } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
@@ -45,7 +48,7 @@ const questionRoute = createRoute({
 const activityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/activity',
-  component: ActivityPage,
+  component: ActivityRoute,
 });
 
 const failuresRoute = createRoute({
@@ -132,4 +135,14 @@ function QuestionRoute(): ReactNode {
   const questionID = params['question'] ?? '';
 
   return <QuestionPage key={questionID} questionID={questionID} />;
+}
+
+function ActivityRoute(): ReactNode {
+  const search = readActivitySearch(useSearch({ strict: false }));
+
+  return search.action === undefined ? (
+    <ActivityPage />
+  ) : (
+    <LinkedActionPage actionID={search.action} key={search.action} />
+  );
 }

@@ -141,11 +141,13 @@ export interface TestHost<Ops extends OperationMap> {
   readonly runWorker: (name: string) => Promise<number | null>;
 
   // Stops this host and starts another over the same store, clock and ID source; pass fresh
-  // feature instances to start from nothing held in memory, and fresh services beside them, since
-  // each use binds to one running service.
+  // features, to start from nothing held in memory, and fresh services, as each use binds to one.
   readonly restart: (
     features?: readonly Feature[],
     services?: readonly Service[],
+
+    // runs between this host's stop and the next one's start
+    onStopped?: () => void,
   ) => Promise<TestHost<Ops>>;
 
   // Leaves at once what a kill leaves, then starts another host as restart does, on features and
@@ -176,9 +178,9 @@ export interface TestHost<Ops extends OperationMap> {
   ) => Promise<T>;
 }
 
-// Starts the features on the real kernel over a test's own in-memory store. No worker loop runs
-// unless the test asks for them, so a test does each worker's work with runWorker. The test's end
-// stops the host and closes the store.
+// Use it for what the kernel or one core service does; for what a feature does, use startTestDistribution.
+// Starts over an in-memory store, which the test's end closes. No worker loop runs unless the test
+// asks, so a test does each worker's work with runWorker.
 export async function startTestHost<
   const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
@@ -440,7 +442,7 @@ async function startOnStore<
       }),
     readOpenedLog: () => readOpenedLog(opened.context),
     runWorker,
-    restart: async (features, services) => {
+    restart: async (features, services, onStopped) => {
       if (handle.ended === 'crashed') {
         throw new Error('this host has crashed; restart the host that crash() returned');
       }
@@ -448,6 +450,8 @@ async function startOnStore<
       handle.ended = 'restarted';
 
       await host.stop({ graceMs: 0 });
+
+      onStopped?.();
 
       return startNext(store, features, services);
     },

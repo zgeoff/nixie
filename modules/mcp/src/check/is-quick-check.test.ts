@@ -39,6 +39,30 @@ test.each<[string, JsonObject, JsonValue, JsonValue]>([
     Array.from({ length: 100 }, (_, index) => index),
     Array.from({ length: 300 }, (_, index) => index),
   ],
+  [
+    'a few fields for each entry',
+    {
+      items: {
+        properties: {
+          id: { type: 'integer' },
+          author: { anyOf: [{ $ref: '#/$defs/person' }, { type: 'null' }] },
+          keepers: { items: { anyOf: [{ $ref: '#/$defs/person' }, { type: 'null' }] } },
+        },
+        required: ['id'],
+      },
+      $defs: { person: { properties: { name: { type: 'string' } }, required: ['name'] } },
+    },
+    Array.from({ length: 40 }, () => ({
+      id: 1,
+      author: { name: 'Rose' },
+      keepers: [{ name: 'Robin' }, null],
+    })),
+    Array.from({ length: 80 }, () => ({
+      id: 1,
+      author: { name: 'Rose' },
+      keepers: [{ name: 'Robin' }, null],
+    })),
+  ],
 ])(
   'it takes a small value and no larger one within 1,000 steps, for a form with %s',
   (_name, form, small, large) => {

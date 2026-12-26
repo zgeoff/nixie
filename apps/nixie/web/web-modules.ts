@@ -1,6 +1,7 @@
 import type { WebModule } from '@heynixie/web';
 import {
   backupsModule,
+  buildMomentsModule,
   buildNotebookModule,
   buildWalletModule,
   callsModule,
@@ -80,7 +81,7 @@ export const webModules: readonly WebModule<string>[] = [
         to: '/memory',
         buildSearch: (id) => ({ item: id }),
       },
-      { type: 'moments.moment', words: 'a moment' },
+      { type: 'moments.moment', words: 'a moment', to: '/moments' },
     ],
   }),
   remindersModule,
@@ -91,6 +92,7 @@ export const webModules: readonly WebModule<string>[] = [
   timeModule,
   computerModule,
   memoryModule,
+  buildMomentsModule({ memory: { module: 'memory', type: 'memory.item', to: '/memory' } }),
   screensModule,
   instructionsModule,
   skillsModule,

@@ -9,6 +9,7 @@
 !tsconfig.base.json
 !tsconfig.json
 !modules
+!testing
 !libs
 !adapters
 !apps

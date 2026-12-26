@@ -46,6 +46,10 @@ import type { V1PurchaseFixture } from '@heynixie/v1-wallet/test-utils';
 import { buildEarlierLock, createTestLockClient } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
 import { buildImportPlan } from '../build-import-plan.ts';
+import { buildCombinedMomentContents } from './build-combined-moment-contents.ts';
+import { buildCombinedMoment } from './build-combined-moment.ts';
+import type { CombinedV1Moment } from './build-combined-moment.ts';
+import { buildCombinedPurchases } from './build-combined-purchases.ts';
 import { freezeDeep } from './freeze-deep.ts';
 
 // The v1 data the combined source holds, which a test names when its assertion depends on it.
@@ -79,6 +83,7 @@ interface CombinedV1Fixture {
   }[];
   readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device' | 'added'>;
   readonly purchases: readonly V1PurchaseFixture[];
+  readonly moment: CombinedV1Moment;
 
   // a photo that the newest revision of the widget draws
   readonly image: V1ImageRow;
@@ -276,6 +281,7 @@ async function writeCombinedImport(
   const vault = await createLockedVault(deploymentKeyText, authenticator.credentialID, nowMs);
 
   const wallet = buildV1WalletContents(fixture.purchases, 400);
+  const moment = buildCombinedMomentContents(fixture.moment);
 
   const files = await createV1Source(folder, {
     deploymentKeyText,
@@ -301,6 +307,7 @@ async function writeCombinedImport(
         content: '{"text":"Here is the meter log."}',
       },
       ...wallet.sealed,
+      ...moment.records,
       {
         record: buildV1Record({
           sequence: fixture.image.sequence,
@@ -324,6 +331,7 @@ async function writeCombinedImport(
       ...buildV1DoNotDisturbSQL(1),
       ...buildV1SearchCallsSQL(['2026-11-02']),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
+      ...moment.extraSQL,
       ...buildV1ServerSQL(fixture.servers.map((server) => ({ serverID: server.name }))),
       ...google.extraSQL,
       ...sends,
@@ -462,17 +470,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         sentTo: null,
       },
     ],
-    purchases: [
-      {
-        purchase: 'p7k2m9x4qd',
-        item: 'Two trays of seedlings',
-        merchant: 'shop.example',
-        atMs: startsAtMs - 3_600_000,
-        card: 'print-1',
-        chargedMicros: 8_000_000,
-        status: 'unconfirmed',
-      },
-    ],
+    purchases: buildCombinedPurchases(startsAtMs),
     screens: {
       widget: {
         widgetID: 'tidewidget',
@@ -501,6 +499,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       device: { deviceID: 'halldevice', name: 'Hallway tablet', savedAs: 'Evening' },
       added: { spec: 'leaflet@1.9.4', files: { 'dist/map.js': 'L={}', 'dist/map.css': 'p{}' } },
     },
+    moment: buildCombinedMoment(),
     image: {
       imageID: 'img_heron1',
       uuid: 'd0de0000-0000-4000-8000-000000000001',
