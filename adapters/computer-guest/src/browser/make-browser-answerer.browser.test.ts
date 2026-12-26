@@ -152,12 +152,10 @@ test('it names the site of every frame, nested ones and one that the page wrote 
 
   expect(read).toMatchObject({
     kind: 'page',
-    page: {
-      text: expect.not.stringMatching(/inner|last|written/u),
-      controls: [{ name: 'middle' }],
-      fields: [],
-    },
+    page: { controls: [{ name: 'middle' }], fields: [] },
   });
+
+  expect(JSON.stringify(read)).not.toMatch(/inner|last|written/u);
 });
 
 test('it shows no value of a password or a card field', async () => {
