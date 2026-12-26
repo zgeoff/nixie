@@ -6,10 +6,12 @@ import { openThread } from '../test-utils/open-thread.ts';
 import { readSkill } from '../test-utils/read-skill.ts';
 import { writeSkill } from '../test-utils/write-skill.ts';
 
-function setupTest() {
-  return startTestDistribution(() => ({
+async function setupTest() {
+  const ctx = await startTestDistribution(() => ({
     features: [buildSkills({ lists: new Map([['task-1', ['garden']]]) }).feature] as const,
   }));
+
+  return Object.assign(ctx, { assistantIn: (threadID: string) => openThread(ctx, threadID) });
 }
 
 test('it shows a card that says what each change does, with only the new text to edit', async () => {
@@ -21,7 +23,7 @@ test('it shows a card that says what each change does, with only the new text to
 
   invariant(written.kind === 'done', 'the skill was written');
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: written.value.version,
     changes: [{ find: 'dawn', replace: 'dusk' }],
@@ -55,7 +57,7 @@ test('it names a file by its plain path on the card, and shows the text it repla
 
   invariant(written.kind === 'done', 'the skill was written');
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: written.value.version,
     path: './SKILL.md',
@@ -84,7 +86,7 @@ test('it shows the text that a new body replaces, and that your skill stays as y
 
   invariant(written.kind === 'done', 'the skill was written');
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: written.value.version,
     body: 'Water at dusk.',
@@ -113,7 +115,7 @@ test('it writes the words you put on the card, and then the assistant cannot ret
 
   invariant(written.kind === 'done', 'the skill was written');
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: written.value.version,
     changes: [{ find: 'dawn', replace: 'dusk' }],
@@ -129,7 +131,7 @@ test('it writes the words you put on the card, and then the assistant cannot ret
   });
 
   const words = await readSkill(ctx, 'conversation', 'garden');
-  const retired = await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
+  const retired = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
 
   expect({ words, retired }).toMatchObject({
     words: 'Water at noon.\n',
@@ -149,7 +151,7 @@ test('it numbers the passage of each box on a card of several', async () => {
 
   invariant(written.kind === 'done', 'the skill was written');
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: written.value.version,
     changes: [
@@ -187,7 +189,7 @@ test('it says which passage you changed on a card of several', async () => {
 
   invariant(written.kind === 'done', 'the skill was written');
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: written.value.version,
     changes: [
@@ -219,7 +221,7 @@ test('it checks the words of the card before it writes them, so a hidden charact
 
   invariant(written.kind === 'done', 'the skill was written');
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: written.value.version,
     changes: [{ find: 'dawn', replace: 'dusk' }],
@@ -257,11 +259,12 @@ test('it closes the card and hears that the version is old once you change the s
     changes: [{ find: 'dawn', replace: 'dusk' }],
   };
 
-  await openThread(ctx, 'conversation').act('skills.edit', edit);
+  await ctx.assistantIn('conversation').act('skills.edit', edit);
+
   await writeSkill(ctx, 'you', 'garden', 'Water at noon.');
 
   const open = await ctx.readOpenCards();
-  const again = await openThread(ctx, 'conversation').act('skills.edit', edit);
+  const again = await ctx.assistantIn('conversation').act('skills.edit', edit);
 
   expect({ open, again }).toMatchObject({
     open: [],
@@ -286,7 +289,7 @@ test.each([
 
   await ctx.owner.attempt('skills.switch', { name: 'garden', isOn: false });
 
-  const edited = await openThread(ctx, threadID).act('skills.edit', {
+  const edited = await ctx.assistantIn(threadID).act('skills.edit', {
     name,
     version: written.value.version,
     append: 'Weed.',
@@ -303,7 +306,7 @@ test.each([
 test('it refuses more changes than one edit holds, as a wrong input', async () => {
   const ctx = await setupTest();
 
-  const edited = await openThread(ctx, 'conversation').act('skills.edit', {
+  const edited = await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: 'v-1',
     changes: Array.from({ length: 51 }, () => ({ find: 'a', replace: 'b' })),
@@ -345,7 +348,7 @@ test('it keeps your words on a card yours when you bring the skill back, until t
 
   invariant(written.kind === 'done', 'the skill was written');
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: written.value.version,
     changes: [{ find: 'dawn', replace: 'dusk' }],
@@ -363,13 +366,13 @@ test('it keeps your words on a card yours when you bring the skill back, until t
   await ctx.owner.attempt('skills.retire', { name: 'garden' });
   await ctx.owner.attempt('skills.restore', { name: 'garden' });
 
-  const kept = await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
+  const kept = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
 
   await ctx.owner.attempt('skills.retire', { name: 'garden' });
 
   await writeSkill(ctx, 'conversation', 'garden', 'Water twice.');
 
-  const anew = await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
+  const anew = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
 
   expect({ kept, anew }).toMatchObject({
     kept: { kind: 'refused' },

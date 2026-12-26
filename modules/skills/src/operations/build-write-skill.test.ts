@@ -7,8 +7,10 @@ import { openThread } from '../test-utils/open-thread.ts';
 import { readSkill } from '../test-utils/read-skill.ts';
 import { writeSkill } from '../test-utils/write-skill.ts';
 
-function setupTest() {
-  return startTestDistribution(() => ({ features: [buildSkills().feature] as const }));
+async function setupTest() {
+  const ctx = await startTestDistribution(() => ({ features: [buildSkills().feature] as const }));
+
+  return Object.assign(ctx, { assistantIn: (threadID: string) => openThread(ctx, threadID) });
 }
 
 test('it brings back a skill that you retired when the assistant writes the same text', async () => {
@@ -103,7 +105,7 @@ test('it leaves no text or name in the record of an edit, a retirement or a rest
 
   const [skill] = await listSkills(ctx);
 
-  const assistant = openThread(ctx, 'conversation');
+  const assistant = ctx.assistantIn('conversation');
 
   const edited = await assistant.act('skills.edit', {
     name: 'koi-pond',

@@ -27,6 +27,7 @@ async function setupTest() {
   });
 
   return Object.assign(ctx, {
+    assistantIn: (threadID: string) => openThread(ctx, threadID),
     lists,
     readSkills: () => {
       invariant(current.value, 'skills started');
@@ -54,7 +55,7 @@ test("it gives the assistant the owner's skill with its version, its other files
     ],
   });
 
-  const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden' });
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   expect(read).toStrictEqual({
     kind: 'done',
@@ -81,7 +82,7 @@ test('it names the skill as the source of a read of one of its files, so a forge
     ],
   });
 
-  const read = await openThread(ctx, 'conversation').act('skills.read', {
+  const read = await ctx.assistantIn('conversation').act('skills.read', {
     name: 'garden',
     path: 'beds/raised.md',
   });
@@ -116,7 +117,7 @@ test.each([
       ],
     });
 
-    const read = await openThread(ctx, 'conversation').act('skills.read', input);
+    const read = await ctx.assistantIn('conversation').act('skills.read', input);
 
     expect(read).toMatchObject({ kind: 'done', value: { kind }, sources: [] });
   },
@@ -135,7 +136,7 @@ test.each([['./beds/raised.md'], ['beds//raised.md'], ['beds/../beds/raised.md']
       ],
     });
 
-    const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden', path });
+    const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden', path });
 
     expect(read).toMatchObject({
       kind: 'done',
@@ -148,7 +149,7 @@ test.each([['../persona.md'], ['beds/../../persona.md'], ['/etc/hosts'], ['./']]
   'it refuses a read of the path %s outside the skill folder',
   async (path) => {
     const ctx = await setupTest();
-    const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden', path });
+    const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden', path });
 
     expect(read).toStrictEqual({
       kind: 'invalid',
@@ -172,12 +173,12 @@ test("it gives everyone the assistant's skill in place of the owner's", async ()
     ],
   });
 
-  const ownerRead = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden' });
+  const ownerRead = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   const version =
     ownerRead.kind === 'done' && ownerRead.value.kind === 'skill' ? ownerRead.value.version : '';
 
-  await openThread(ctx, 'conversation').act('skills.write', {
+  await ctx.assistantIn('conversation').act('skills.write', {
     name: 'garden',
     version,
     files: [
@@ -189,7 +190,7 @@ test("it gives everyone the assistant's skill in place of the owner's", async ()
   });
 
   const reads = await Promise.all([
-    openThread(ctx, 'conversation').act('skills.read', { name: 'garden' }),
+    ctx.assistantIn('conversation').act('skills.read', { name: 'garden' }),
     ctx.owner.attempt('skills.read', { name: 'garden' }),
   ]);
 
@@ -209,12 +210,12 @@ test("it brings the owner's skill back when the owner retires the assistant's of
     ],
   });
 
-  const ownerRead = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden' });
+  const ownerRead = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   const version =
     ownerRead.kind === 'done' && ownerRead.value.kind === 'skill' ? ownerRead.value.version : '';
 
-  await openThread(ctx, 'conversation').act('skills.write', {
+  await ctx.assistantIn('conversation').act('skills.write', {
     name: 'garden',
     version,
     files: [
@@ -227,7 +228,7 @@ test("it brings the owner's skill back when the owner retires the assistant's of
 
   await ctx.owner.attempt('skills.retire', { name: 'garden' });
 
-  const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden' });
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   expect(read).toMatchObject({ kind: 'done', value: { text: 'Water.\n', version } });
 });
@@ -242,7 +243,7 @@ test("it refuses the assistant's retirement of the owner's skill", async () => {
     ],
   });
 
-  const retired = await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
+  const retired = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
 
   expect(retired).toStrictEqual({
     kind: 'refused',
@@ -262,17 +263,17 @@ test("it refuses the assistant's retirement of its own version of the owner's sk
     ],
   });
 
-  const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden' });
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   invariant(read.kind === 'done' && read.value.kind === 'skill', 'the skill was read');
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: read.value.version,
     append: 'Mulch.\n',
   });
 
-  const retired = await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
+  const retired = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
 
   expect(retired).toStrictEqual({
     kind: 'refused',
@@ -288,7 +289,7 @@ test("it refuses the assistant's retirement of its own version of the owner's sk
 test("it refuses to restore the assistant's retired skill while the owner holds its name", async () => {
   const ctx = await setupTest();
 
-  await openThread(ctx, 'conversation').act('skills.write', {
+  await ctx.assistantIn('conversation').act('skills.write', {
     name: 'compost',
     files: [
       {
@@ -298,7 +299,7 @@ test("it refuses to restore the assistant's retired skill while the owner holds 
     ],
   });
 
-  await openThread(ctx, 'conversation').act('skills.retire', { name: 'compost' });
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'compost' });
 
   await ctx.owner.attempt('skills.write', {
     name: 'compost',
@@ -310,7 +311,7 @@ test("it refuses to restore the assistant's retired skill while the owner holds 
     ],
   });
 
-  const restored = await openThread(ctx, 'conversation').act('skills.restore', { name: 'compost' });
+  const restored = await ctx.assistantIn('conversation').act('skills.restore', { name: 'compost' });
 
   expect(restored).toStrictEqual({
     kind: 'refused',
@@ -326,7 +327,7 @@ test("it refuses to restore the assistant's retired skill while the owner holds 
 test('it refuses a write against a version another write replaced, and names the current version', async () => {
   const ctx = await setupTest();
 
-  await openThread(ctx, 'conversation').act('skills.write', {
+  await ctx.assistantIn('conversation').act('skills.write', {
     name: 'compost',
     files: [
       {
@@ -336,11 +337,11 @@ test('it refuses a write against a version another write replaced, and names the
     ],
   });
 
-  const first = await openThread(ctx, 'conversation').act('skills.read', { name: 'compost' });
+  const first = await ctx.assistantIn('conversation').act('skills.read', { name: 'compost' });
 
   const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
 
-  const replaced = await openThread(ctx, 'conversation').act('skills.write', {
+  const replaced = await ctx.assistantIn('conversation').act('skills.write', {
     name: 'compost',
     version,
     files: [
@@ -351,7 +352,7 @@ test('it refuses a write against a version another write replaced, and names the
     ],
   });
 
-  const stale = await openThread(ctx, 'conversation').act('skills.write', {
+  const stale = await ctx.assistantIn('conversation').act('skills.write', {
     name: 'compost',
     version,
     files: [
@@ -382,7 +383,7 @@ test("it refuses the assistant's write as stale once the owner changed the owner
     ],
   });
 
-  const first = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden' });
+  const first = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
 
@@ -397,7 +398,7 @@ test("it refuses the assistant's write as stale once the owner changed the owner
     ],
   });
 
-  const stale = await openThread(ctx, 'conversation').act('skills.write', {
+  const stale = await ctx.assistantIn('conversation').act('skills.write', {
     name: 'garden',
     version,
     files: [
@@ -421,7 +422,7 @@ test("it refuses the assistant's write as stale once the owner changed the owner
 test('it answers unchanged for a write of the files the skill holds', async () => {
   const ctx = await setupTest();
 
-  await openThread(ctx, 'conversation').act('skills.write', {
+  await ctx.assistantIn('conversation').act('skills.write', {
     name: 'compost',
     files: [
       {
@@ -431,11 +432,11 @@ test('it answers unchanged for a write of the files the skill holds', async () =
     ],
   });
 
-  const first = await openThread(ctx, 'conversation').act('skills.read', { name: 'compost' });
+  const first = await ctx.assistantIn('conversation').act('skills.read', { name: 'compost' });
 
   const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
 
-  const again = await openThread(ctx, 'conversation').act('skills.write', {
+  const again = await ctx.assistantIn('conversation').act('skills.write', {
     name: 'compost',
     version,
     files: [
@@ -457,7 +458,7 @@ test('it answers unchanged for a write of the files the skill holds', async () =
 test('it refuses a skill whose SKILL.md has no frontmatter, and says why', async () => {
   const ctx = await setupTest();
 
-  const written = await openThread(ctx, 'conversation').act('skills.write', {
+  const written = await ctx.assistantIn('conversation').act('skills.write', {
     name: 'compost',
     files: [{ path: 'SKILL.md', text: 'Turn it.\n' }],
   });
@@ -479,7 +480,7 @@ test('it refuses a skill whose SKILL.md has no frontmatter, and says why', async
 test('it appends to the instructions of a skill and keeps its frontmatter', async () => {
   const ctx = await setupTest();
 
-  await openThread(ctx, 'conversation').act('skills.write', {
+  await ctx.assistantIn('conversation').act('skills.write', {
     name: 'compost',
     files: [
       {
@@ -489,17 +490,17 @@ test('it appends to the instructions of a skill and keeps its frontmatter', asyn
     ],
   });
 
-  const first = await openThread(ctx, 'conversation').act('skills.read', { name: 'compost' });
+  const first = await ctx.assistantIn('conversation').act('skills.read', { name: 'compost' });
 
   const version = first.kind === 'done' && first.value.kind === 'skill' ? first.value.version : '';
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'compost',
     version,
     append: 'Keep it damp.\n',
   });
 
-  const read = await openThread(ctx, 'conversation').act('skills.read', {
+  const read = await ctx.assistantIn('conversation').act('skills.read', {
     name: 'compost',
     path: 'SKILL.md',
   });
@@ -515,7 +516,7 @@ test('it appends to the instructions of a skill and keeps its frontmatter', asyn
 test('it refuses an edit that gives both body and append', async () => {
   const ctx = await setupTest();
 
-  const edited = await openThread(ctx, 'conversation').act('skills.edit', {
+  const edited = await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'compost',
     version: 'v-1',
     body: 'Turn it.',
@@ -546,7 +547,7 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
 
   const signal = new AbortController().signal;
 
-  const fileRead = await openThread(ctx, 'conversation').act('skills.read', {
+  const fileRead = await ctx.assistantIn('conversation').act('skills.read', {
     name: 'garden',
     path: 'beds/raised.md',
   });
@@ -564,7 +565,7 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
     signal,
   );
 
-  const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden' });
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   const readValue = read.kind === 'done' ? read.value : null;
   const shownItems = ctx.readSkills().listShownItems('skills.read', readValue);
@@ -637,13 +638,13 @@ test("it lets a covered call run after the assistant read the owner's skill and 
     ],
   });
 
-  const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden' });
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   invariant(read.kind === 'done' && read.value.kind === 'skill', 'the skill was read');
 
   const seenItems = ctx.readSkills().listShownItems('skills.read', read.value);
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: read.value.version,
     append: 'Mulch.\n',
@@ -673,9 +674,9 @@ test('it erases the write, and both the instructions and the file the assistant 
     ],
   });
 
-  const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden' });
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
-  await openThread(ctx, 'conversation').act('skills.read', {
+  await ctx.assistantIn('conversation').act('skills.read', {
     name: 'garden',
     path: 'beds/raised.md',
   });
@@ -687,7 +688,7 @@ test('it erases the write, and both the instructions and the file the assistant 
     tx.forget({ type: 'skills.skill', id: skill.id }),
   );
 
-  const again = await openThread(ctx, 'conversation').act('skills.read', { name: 'garden' });
+  const again = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   expect({ forgotten, again }).toMatchObject({
     // the 2 reads, and the write that gave the text
@@ -706,7 +707,7 @@ test('it gives the catalog of the skills kept before a restart', async () => {
     ],
   });
 
-  await openThread(ctx, 'conversation').act('skills.write', {
+  await ctx.assistantIn('conversation').act('skills.write', {
     name: 'compost',
     files: [
       {
@@ -752,7 +753,7 @@ test('it lists the skills of both layers for the owner, with what each one is', 
     ],
   });
 
-  await openThread(ctx, 'conversation').act('skills.write', {
+  await ctx.assistantIn('conversation').act('skills.write', {
     name: 'compost',
     files: [
       {
@@ -803,7 +804,7 @@ test('it writes one skill and answers stale for the other of two writes of a new
   const ctx = await setupTest();
 
   const results = await Promise.all([
-    openThread(ctx, 'conversation').act('skills.write', {
+    ctx.assistantIn('conversation').act('skills.write', {
       name: 'compost',
       files: [
         {
@@ -812,7 +813,7 @@ test('it writes one skill and answers stale for the other of two writes of a new
         },
       ],
     }),
-    openThread(ctx, 'conversation').act('skills.write', {
+    ctx.assistantIn('conversation').act('skills.write', {
       name: 'compost',
       files: [
         {
@@ -835,7 +836,7 @@ test("it holds the assistant's skill for the owner, and lists nothing until the 
 
   ctx.hold('skills.write');
 
-  const written = await openThread(ctx, 'conversation').act('skills.write', {
+  const written = await ctx.assistantIn('conversation').act('skills.write', {
     name: 'held-compost',
     files: [
       {
@@ -845,7 +846,7 @@ test("it holds the assistant's skill for the owner, and lists nothing until the 
     ],
   });
 
-  const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'held-compost' });
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'held-compost' });
 
   expect({ written, read }).toStrictEqual({
     written: {
@@ -869,7 +870,7 @@ test('it withdraws the older card when the assistant proposes the same skill aga
 
   ctx.hold('skills.write');
 
-  const assistant = openThread(ctx, 'morning');
+  const assistant = ctx.assistantIn('morning');
 
   for (const step of ['Turn it.', 'Turn it twice.']) {
     await assistant.act('skills.write', {
@@ -898,7 +899,7 @@ test.each([
 
     ctx.hold('skills.write');
 
-    await openThread(ctx, 'morning').act('skills.write', {
+    await ctx.assistantIn('morning').act('skills.write', {
       name: 'held-compost',
       files: [
         {
@@ -908,7 +909,7 @@ test.each([
       ],
     });
 
-    await openThread(ctx, threadID).act('skills.write', {
+    await ctx.assistantIn(threadID).act('skills.write', {
       name,
       files: [
         {
@@ -919,8 +920,12 @@ test.each([
     });
 
     const states = await ctx.readQuestionStates();
+    const cards = await ctx.readOpenCards();
 
-    expect(states).toStrictEqual(['open', 'open']);
+    expect({ states, operations: cards.map((card) => card.operation) }).toStrictEqual({
+      states: ['open', 'open'],
+      operations: ['skills.write', 'skills.write'],
+    });
   },
 );
 
@@ -934,7 +939,7 @@ test.each([
 
     ctx.hold('skills.write');
 
-    await openThread(ctx, 'conversation').act('skills.write', {
+    await ctx.assistantIn('conversation').act('skills.write', {
       name: 'held-compost',
       files: [
         {
@@ -950,7 +955,7 @@ test.each([
 
     await ctx.answerCard(card, { choice });
 
-    const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'held-compost' });
+    const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'held-compost' });
 
     const kind = read.kind === 'done' ? read.value.kind : read.kind;
 
@@ -970,7 +975,7 @@ test("it closes the assistant's held write once the owner writes a skill of that
     },
   ];
 
-  await openThread(ctx, 'conversation').act('skills.write', { name: 'held-compost', files });
+  await ctx.assistantIn('conversation').act('skills.write', { name: 'held-compost', files });
 
   ctx.release('skills.write');
 
@@ -986,7 +991,7 @@ test("it closes the assistant's held write over the owner's skill once the owner
 
   ctx.hold('skills.write');
 
-  await openThread(ctx, 'conversation').act('skills.write', {
+  await ctx.assistantIn('conversation').act('skills.write', {
     name: 'held-compost',
     files: [
       {
@@ -1001,8 +1006,7 @@ test("it closes the assistant's held write over the owner's skill once the owner
   invariant(card?.description, 'the card was drawn');
 
   await ctx.answerCard(card, { choice: 'approve' });
-
-  await openThread(ctx, 'conversation').act('skills.retire', { name: 'held-compost' });
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'held-compost' });
 
   ctx.release('skills.write');
 
@@ -1022,7 +1026,7 @@ test("it closes the assistant's held write over the owner's skill once the owner
 
   ctx.hold('skills.write');
 
-  const held = await openThread(ctx, 'conversation').act('skills.write', {
+  const held = await ctx.assistantIn('conversation').act('skills.write', {
     name: 'held-compost',
     version,
     files: [
@@ -1066,7 +1070,7 @@ test("it closes the card of a held write once the assistant's own skill of that 
     },
   ];
 
-  await openThread(ctx, 'conversation').act('skills.write', { name: 'held-compost', files });
+  await ctx.assistantIn('conversation').act('skills.write', { name: 'held-compost', files });
 
   const [card] = await ctx.readOpenCards();
 
@@ -1074,11 +1078,11 @@ test("it closes the card of a held write once the assistant's own skill of that 
 
   await ctx.answerCard(card, { choice: 'approve' });
 
-  const read = await openThread(ctx, 'conversation').act('skills.read', { name: 'held-compost' });
+  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'held-compost' });
 
   invariant(read.kind === 'done' && read.value.kind === 'skill', 'the skill was read');
 
-  const held = await openThread(ctx, 'conversation').act('skills.write', {
+  const held = await ctx.assistantIn('conversation').act('skills.write', {
     name: 'held-compost',
     version: read.value.version,
     files: [
@@ -1115,7 +1119,7 @@ test('it erases a refusal that names a skill once the skill is forgotten', async
 
   const read = await ctx.owner.attempt('skills.read', { name: 'garden' });
 
-  const refused = await openThread(ctx, 'conversation').act('skills.edit', {
+  const refused = await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: 'v-1',
     append: 'Prune.',
@@ -1141,7 +1145,7 @@ test("it writes an approved skill into the assistant's own layer", async () => {
 
   ctx.hold('skills.write');
 
-  await openThread(ctx, 'conversation').act('skills.write', {
+  await ctx.assistantIn('conversation').act('skills.write', {
     name: 'held-compost',
     files: [
       {

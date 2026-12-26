@@ -23,6 +23,7 @@ async function setupTest(included: readonly SkillToInclude[]) {
   });
 
   return Object.assign(ctx, {
+    assistantIn: (threadID: string) => openThread(ctx, threadID),
     lists,
     readSkills: () => {
       invariant(current.value, 'skills started');
@@ -69,7 +70,7 @@ test('it gives the assistant the instructions and the files of a skill that is o
 
   await ctx.owner.attempt('skills.switch', { name: 'beds:sowing', isOn: true });
 
-  const caller = openThread(ctx, 'conversation');
+  const caller = ctx.assistantIn('conversation');
 
   const read = await caller.act('skills.read', { name: 'beds:sowing' });
   const file = await caller.act('skills.read', { name: 'beds:sowing', path: 'depths.md' });
@@ -188,7 +189,7 @@ test('it lets nobody write, edit or retire it', async () => {
   const tries = [
     await writeSkill(ctx, 'you', name, 'Sow thickly.'),
     await ctx.owner.attempt('skills.edit', { name, version, append: 'More.' }),
-    await openThread(ctx, 'conversation').act('skills.edit', { name, version, append: 'More.' }),
+    await ctx.assistantIn('conversation').act('skills.edit', { name, version, append: 'More.' }),
     await ctx.owner.attempt('skills.retire', { name }),
   ];
 

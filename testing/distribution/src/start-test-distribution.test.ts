@@ -418,8 +418,16 @@ test('it reports a refused change on an approved card without watering the bed',
 
   const watered = await ctx.owner.act('garden.watered', {});
 
-  expect({ answer, watered }).toMatchObject({
-    answer: { kind: 'not-run', result: { kind: 'refused', refusal: 'covered' } },
+  expect({ answer, watered }).toStrictEqual({
+    answer: {
+      kind: 'not-run',
+      result: {
+        kind: 'refused',
+        refusal: 'covered',
+        actionID: expect.any(String),
+        sentence: 'The bed is covered.',
+      },
+    },
     watered: [],
   });
 });

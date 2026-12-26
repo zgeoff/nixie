@@ -6,8 +6,10 @@ import { openThread } from '../test-utils/open-thread.ts';
 import { readSkill } from '../test-utils/read-skill.ts';
 import { writeSkill } from '../test-utils/write-skill.ts';
 
-function setupTest() {
-  return startTestDistribution(() => ({ features: [buildSkills().feature] as const }));
+async function setupTest() {
+  const ctx = await startTestDistribution(() => ({ features: [buildSkills().feature] as const }));
+
+  return Object.assign(ctx, { assistantIn: (threadID: string) => openThread(ctx, threadID) });
 }
 
 test('it gives each write of the assistant newest first, and none of yours', async () => {
@@ -53,7 +55,7 @@ test('it gives none for a change that you approved on a card', async () => {
 
   ctx.hold('skills.edit');
 
-  await openThread(ctx, 'conversation').act('skills.edit', {
+  await ctx.assistantIn('conversation').act('skills.edit', {
     name: 'garden',
     version: written.kind === 'done' ? written.value.version : '',
     append: 'Weed.',
@@ -74,9 +76,13 @@ test('it gives one for a skill that the assistant writes again under the name it
   const ctx = await setupTest();
 
   await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
-  await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
+
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+
   await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
-  await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
+
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+
   await writeSkill(ctx, 'conversation', 'garden', 'Water at dusk.');
 
   const notices = await ctx.owner.act('skills.notices', {});
@@ -92,9 +98,9 @@ test('it gives one for a skill that the assistant restores, and none for one tha
   const ctx = await setupTest();
 
   await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
-  await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
-  await openThread(ctx, 'conversation').act('skills.restore', { name: 'garden' });
 
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+  await ctx.assistantIn('conversation').act('skills.restore', { name: 'garden' });
   await ctx.owner.attempt('skills.retire', { name: 'garden' });
   await ctx.owner.attempt('skills.restore', { name: 'garden' });
 
