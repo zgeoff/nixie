@@ -1,18 +1,23 @@
 import { expect, test } from 'bun:test';
-import { startSkillsHost } from '../test-utils/start-skills-host.ts';
+import { startTestDistribution } from '@heynixie/test-distribution';
+import invariant from 'tiny-invariant';
+import { buildSkills } from '../test-utils/build-skills.ts';
+import { openThread } from '../test-utils/open-thread.ts';
+import { readSkill } from '../test-utils/read-skill.ts';
+import { writeSkill } from '../test-utils/write-skill.ts';
 
 function setupTest() {
-  return startSkillsHost({ asks: ['skills.edit'] });
+  return startTestDistribution(() => ({ features: [buildSkills().feature] as const }));
 }
 
 test('it gives each write of the assistant newest first, and none of yours', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('you', 'garden', 'Water at dawn.');
-  await ctx.writeWords('conversation', 'garden', 'Water at dusk.');
-  await ctx.writeWords('conversation', 'cellar', 'Turn the bottles.');
+  await writeSkill(ctx, 'you', 'garden', 'Water at dawn.');
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dusk.');
+  await writeSkill(ctx, 'conversation', 'cellar', 'Turn the bottles.');
 
-  const notices = await ctx.readNotices();
+  const notices = await ctx.owner.act('skills.notices', {});
 
   expect(notices).toStrictEqual([
     {
@@ -44,17 +49,23 @@ test('it gives each write of the assistant newest first, and none of yours', asy
 
 test('it gives none for a change that you approved on a card', async () => {
   const ctx = await setupTest();
-  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+  const written = await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
 
-  await ctx.assistantIn('conversation').act('skills.edit', {
+  ctx.hold('skills.edit');
+
+  await openThread(ctx, 'conversation').act('skills.edit', {
     name: 'garden',
     version: written.kind === 'done' ? written.value.version : '',
     append: 'Weed.',
   });
 
-  await ctx.approve();
+  const [card] = await ctx.readOpenCards();
 
-  const notices = await ctx.readNotices();
+  invariant(card, 'a card opened');
+
+  await ctx.answerCard(card, { choice: 'approve' });
+
+  const notices = await ctx.owner.act('skills.notices', {});
 
   expect(notices.map((notice) => [notice.number, notice.isInForce])).toStrictEqual([[1, false]]);
 });
@@ -62,13 +73,13 @@ test('it gives none for a change that you approved on a card', async () => {
 test('it gives one for a skill that the assistant writes again under the name it retired, also with the same text', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
-  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
-  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
-  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
-  await ctx.writeWords('conversation', 'garden', 'Water at dusk.');
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
+  await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
+  await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dusk.');
 
-  const notices = await ctx.readNotices();
+  const notices = await ctx.owner.act('skills.notices', {});
 
   expect(notices.map((notice) => [notice.number, notice.isNew, notice.isInForce])).toStrictEqual([
     [2, false, true],
@@ -80,13 +91,14 @@ test('it gives one for a skill that the assistant writes again under the name it
 test('it gives one for a skill that the assistant restores, and none for one that you restore', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
-  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
-  await ctx.assistantIn('conversation').act('skills.restore', { name: 'garden' });
-  await ctx.you().act('skills.retire', { name: 'garden' });
-  await ctx.you().act('skills.restore', { name: 'garden' });
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
+  await openThread(ctx, 'conversation').act('skills.retire', { name: 'garden' });
+  await openThread(ctx, 'conversation').act('skills.restore', { name: 'garden' });
 
-  const notices = await ctx.readNotices();
+  await ctx.owner.attempt('skills.retire', { name: 'garden' });
+  await ctx.owner.attempt('skills.restore', { name: 'garden' });
+
+  const notices = await ctx.owner.act('skills.notices', {});
 
   expect(notices.map((notice) => [notice.isNew, notice.isInForce])).toStrictEqual([
     [false, true],
@@ -97,13 +109,14 @@ test('it gives one for a skill that the assistant restores, and none for one tha
 test('it says that a version is no longer in force once you retire the skill, across a restart too', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('you', 'garden', 'Water at dawn.');
-  await ctx.writeWords('conversation', 'garden', 'Water at dusk.');
-  await ctx.you().act('skills.retire', { name: 'garden' });
+  await writeSkill(ctx, 'you', 'garden', 'Water at dawn.');
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dusk.');
+
+  await ctx.owner.attempt('skills.retire', { name: 'garden' });
   await ctx.restart();
 
-  const notices = await ctx.readNotices();
-  const words = await ctx.readWords('conversation', 'garden');
+  const notices = await ctx.owner.act('skills.notices', {});
+  const words = await readSkill(ctx, 'conversation', 'garden');
 
   expect({ inForce: notices.map((notice) => notice.isInForce), words }).toStrictEqual({
     inForce: [false],

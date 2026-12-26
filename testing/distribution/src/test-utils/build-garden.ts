@@ -58,7 +58,10 @@ export function buildGarden(given: Given, options: GardenOptions = {}) {
     input: BED,
     output: z.string(),
     impact: pickImpact,
-    describe: (input) => ({ sentence: `Water the ${input.bed} bed`, fields: [] }),
+    describe: (input) => ({
+      sentence: `Water the ${input.bed} bed`,
+      fields: [{ label: 'Bed', value: input.bed, edit: { kind: 'text', path: ['bed'] } }],
+    }),
     apply: async (tx, input) => {
       await options.waitToWater?.();
 

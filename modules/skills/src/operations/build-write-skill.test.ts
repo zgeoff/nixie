@@ -1,19 +1,25 @@
 import { expect, test } from 'bun:test';
+import { startTestDistribution } from '@heynixie/test-distribution';
 import invariant from 'tiny-invariant';
-import { startSkillsHost } from '../test-utils/start-skills-host.ts';
+import { buildSkills } from '../test-utils/build-skills.ts';
+import { listSkills } from '../test-utils/list-skills.ts';
+import { openThread } from '../test-utils/open-thread.ts';
+import { readSkill } from '../test-utils/read-skill.ts';
+import { writeSkill } from '../test-utils/write-skill.ts';
 
 function setupTest() {
-  return startSkillsHost();
+  return startTestDistribution(() => ({ features: [buildSkills().feature] as const }));
 }
 
 test('it brings back a skill that you retired when the assistant writes the same text', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('conversation', 'garden', 'Water.');
-  await ctx.you().act('skills.retire', { name: 'garden' });
+  await writeSkill(ctx, 'conversation', 'garden', 'Water.');
 
-  const written = await ctx.writeWords('conversation', 'garden', 'Water.');
-  const skills = await ctx.listSkills();
+  await ctx.owner.attempt('skills.retire', { name: 'garden' });
+
+  const written = await writeSkill(ctx, 'conversation', 'garden', 'Water.');
+  const skills = await listSkills(ctx);
 
   expect({
     kind: written.kind,
@@ -24,12 +30,12 @@ test('it brings back a skill that you retired when the assistant writes the same
 test("it writes a skill of your own behind the assistant's, which stays in front as it was", async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
-  await ctx.writeWords('you', 'garden', 'Water at dusk.');
-  await ctx.writeWords('you', 'garden', 'Water at noon.');
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
+  await writeSkill(ctx, 'you', 'garden', 'Water at dusk.');
+  await writeSkill(ctx, 'you', 'garden', 'Water at noon.');
 
-  const skills = await ctx.listSkills();
-  const words = await ctx.readWords('conversation', 'garden');
+  const skills = await listSkills(ctx);
+  const words = await readSkill(ctx, 'conversation', 'garden');
 
   expect({
     skills: skills.map((skill) => [skill.layer, skill.state, skill.number]),
@@ -45,11 +51,11 @@ test("it writes a skill of your own behind the assistant's, which stays in front
 
 test("it refuses your write that names the version of the assistant's skill, because yours is another one", async () => {
   const ctx = await setupTest();
-  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+  const written = await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
 
   invariant(written.kind === 'done', 'the skill was written');
 
-  const refused = await ctx.you().act('skills.write', {
+  const refused = await ctx.owner.attempt('skills.write', {
     name: 'garden',
     version: written.value.version,
     files: [{ path: 'SKILL.md', text: '---\nname: garden\ndescription: Beds.\n---\nWater.\n' }],
@@ -61,11 +67,13 @@ test("it refuses your write that names the version of the assistant's skill, bec
 test('it brings back your retired skill when you write the same text', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('you', 'garden', 'Water.');
-  await ctx.you().act('skills.retire', { name: 'garden' });
-  await ctx.writeWords('you', 'garden', 'Water.');
+  await writeSkill(ctx, 'you', 'garden', 'Water.');
 
-  const skills = await ctx.listSkills();
+  await ctx.owner.attempt('skills.retire', { name: 'garden' });
+
+  await writeSkill(ctx, 'you', 'garden', 'Water.');
+
+  const skills = await listSkills(ctx);
 
   expect(skills.map((skill) => skill.state)).toStrictEqual(['in-force']);
 });
@@ -73,29 +81,29 @@ test('it brings back your retired skill when you write the same text', async () 
 test('it leaves no text of a write in its record once you forget the skill', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeWords('conversation', 'garden', 'Feed the koi.');
-  await ctx.writeWords('conversation', 'garden', 'Feed the goldfish.');
+  await writeSkill(ctx, 'conversation', 'garden', 'Feed the koi.');
+  await writeSkill(ctx, 'conversation', 'garden', 'Feed the goldfish.');
 
-  const [skill] = await ctx.listSkills();
+  const [skill] = await listSkills(ctx);
 
-  await ctx.you().act('kernel.forget', {
+  await ctx.kernel.capability().act('kernel.forget', {
     subject: { type: 'skills.skill', id: skill?.skillID ?? '' },
   });
 
-  const activity = await ctx.you().act('kernel.activity', { limit: 100 });
+  const activity = await ctx.kernel.capability().act('kernel.activity', { limit: 100 });
 
   expect(JSON.stringify(activity)).not.toMatch(/koi|goldfish/u);
 });
 
 test('it leaves no text or name in the record of an edit, a retirement or a restore once you forget the skill', async () => {
   const ctx = await setupTest();
-  const written = await ctx.writeWords('conversation', 'koi-pond', 'Feed them.');
+  const written = await writeSkill(ctx, 'conversation', 'koi-pond', 'Feed them.');
 
   invariant(written.kind === 'done', 'the skill was written');
 
-  const [skill] = await ctx.listSkills();
+  const [skill] = await listSkills(ctx);
 
-  const assistant = ctx.assistantIn('conversation');
+  const assistant = openThread(ctx, 'conversation');
 
   const edited = await assistant.act('skills.edit', {
     name: 'koi-pond',
@@ -106,11 +114,11 @@ test('it leaves no text or name in the record of an edit, a retirement or a rest
   const retired = await assistant.act('skills.retire', { name: 'koi-pond' });
   const restored = await assistant.act('skills.restore', { name: 'koi-pond' });
 
-  await ctx.you().act('kernel.forget', {
+  await ctx.kernel.capability().act('kernel.forget', {
     subject: { type: 'skills.skill', id: skill?.skillID ?? '' },
   });
 
-  const log = await ctx.testHost.readOpenedLog();
+  const log = await ctx.kernel.readOpenedLog();
 
   const operations = new Set<unknown>(['skills.edit', 'skills.retire', 'skills.restore']);
 
@@ -125,12 +133,14 @@ test('it leaves no text or name in the record of an edit, a retirement or a rest
 });
 
 test("it never names the skill of a card in the clear part of the card's events", async () => {
-  const ctx = await startSkillsHost({ asks: ['skills.write'] });
+  const ctx = await setupTest();
 
-  await ctx.writeWords('conversation', 'koi-pond', 'Feed them.');
-  await ctx.writeWords('conversation', 'koi-pond', 'Feed them twice.');
+  ctx.hold('skills.write');
 
-  const log = await ctx.testHost.readOpenedLog();
+  await writeSkill(ctx, 'conversation', 'koi-pond', 'Feed them.');
+  await writeSkill(ctx, 'conversation', 'koi-pond', 'Feed them twice.');
+
+  const log = await ctx.kernel.readOpenedLog();
 
   const kinds = log.map((entry) => entry.envelope.kind);
   const clear = JSON.stringify(log.map((entry) => entry.envelope.clear));

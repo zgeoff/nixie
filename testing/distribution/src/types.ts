@@ -82,6 +82,7 @@ interface CardAnswer {
   // Such as approve or reject.
   readonly choice: string;
   readonly note?: string;
+  readonly edits?: NonNullable<InputOf<OperationsOf<[]>['kernel.answer']>['edits']>;
 }
 
 export interface TestDistribution<Features extends readonly Feature[]> {
@@ -98,6 +99,7 @@ export interface TestDistribution<Features extends readonly Feature[]> {
 
   // Has the rules ask the user before each call of the operation from now on.
   readonly hold: (operation: FeatureOperationName<Features>) => void;
+  readonly release: (operation: FeatureOperationName<Features>) => void;
   readonly readOpenCards: () => Promise<readonly OpenCard[]>;
 
   // Answers a card that readOpenCards returned, as the user.

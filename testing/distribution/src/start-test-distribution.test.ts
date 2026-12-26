@@ -300,7 +300,10 @@ test('it holds an operation on a card, which the user answers', async () => {
     card: {
       operation: 'garden.water',
       expiresAtMs: null,
-      description: { sentence: 'Water the peas bed', fields: [] },
+      description: {
+        sentence: 'Water the peas bed',
+        fields: [{ label: 'Bed', value: 'peas', edit: { kind: 'text', path: ['bed'] } }],
+      },
     },
     watered: ['peas'],
     after: [],
@@ -358,4 +361,41 @@ test('it fails a test whose model is asked for more replies than were queued', a
   });
 
   await expect(replied).rejects.toThrow('queue one with model.reply');
+});
+
+test('it lets the user act after release and leaves the earlier card open', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  ctx.hold('garden.water');
+
+  await ctx.assistant.attempt('garden.water', { bed: 'beans' });
+
+  ctx.release('garden.water');
+
+  await ctx.owner.act('garden.water', { bed: 'onions' });
+
+  const cards = await ctx.readOpenCards();
+
+  expect({
+    open: cards.map((card) => card.operation),
+    watered: await ctx.owner.act('garden.watered', {}),
+  }).toStrictEqual({ open: ['garden.water'], watered: ['onions'] });
+});
+
+test('it waters the bed the user chose on the card', async () => {
+  const ctx = await startTestDistribution(buildGarden);
+
+  ctx.hold('garden.water');
+
+  await ctx.assistant.attempt('garden.water', { bed: 'beans' });
+
+  const [card] = await ctx.readOpenCards();
+
+  invariant(card, 'a card opened');
+
+  await ctx.answerCard(card, { choice: 'approve', edits: [{ path: ['bed'], value: 'onions' }] });
+
+  const watered = await ctx.owner.act('garden.watered', {});
+
+  expect(watered).toStrictEqual(['onions']);
 });
