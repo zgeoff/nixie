@@ -1,6 +1,5 @@
 export const TASK_SUBJECT_TYPE = 'tasks.task';
-
-// How the assistant messages a task from the conversation.
+export const THREAD_SUBJECT_TYPE = 'threads.thread';
 export const MESSAGE_OPERATION = 'tasks.message';
 
 // What the pages read about tasks, which any change of one makes old.

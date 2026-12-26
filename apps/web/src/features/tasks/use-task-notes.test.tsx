@@ -165,3 +165,22 @@ test('it takes a line away once its message or its task is forgotten', async () 
     expect(rendered.queryByRole('link')).toBeNull();
   });
 });
+
+test('it takes a forgotten name away while it still reads for earlier messages', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render('conversation');
+
+  await rendered.findByRole('link', { name: /Seed prices/u });
+
+  ctx.stub.hold('kernel.activity');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Show earlier messages' }));
+
+  expect(rendered.getByRole('link', { name: /Seed prices/u })).toBeVisible();
+
+  ctx.tell('events.erased');
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('link')).toBeNull();
+  });
+});

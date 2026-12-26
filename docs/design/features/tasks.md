@@ -374,9 +374,9 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 - A message that the assistant sends with **`tasks.message`** shows in the conversation as "Sent a
   message to the task “Slate prices”", at the end of the turn that sent it. The line opens the
   task's page at that message, or the page alone while the message waits for the task's next start.
-  The turn's tools still list the call. The tasks web module draws the line from `kernel.activity`,
-  back to the oldest message on the page. A message that was refused or rejected has no line, and a
-  forget of the task or of the message takes the line away.
+  The turn's tools still list the call. The tasks web module draws these lines from
+  `kernel.activity`, going back as far as the oldest message on the page. A message that was refused
+  or rejected has no line, and a forget of the task or of the message takes the line away.
 - **`tasks.undo`** takes only the latest change of a task. It stops a new task, puts back what a
   change replaced, and brings back a task that the assistant stopped, under its own ID. That task
   starts with its next time.
@@ -689,9 +689,9 @@ await parts.work.begin(tx.wired, threadID, {
   with why.
 - **`/tasks/$taskID`** shows the same facts with the whole brief, then the task's thread, drawn as
   the conversation is, with its steps and what it used. The conversation's line for a message links
-  here, through the `describeThread` of the tasks web module. So does a message of tasks itself,
-  such as one about a start that a task missed, because tasks delivers it with `about`. A message
-  box sends `tasks.post`.
+  here. A message from a task does so through the `describeThread` of the tasks web module. So does
+  a message of tasks itself, such as one about a start that a task missed, because tasks delivers it
+  with `about`. A message box sends `tasks.post`.
 - **One task run by itself.** A one-off has a new thread for each start, and the page shows the
   newest. The link of a message names its thread, as `/tasks/$taskID?thread=…`, and the page then
   shows that one, at that message. It says which start you are reading, with a link to the newest.

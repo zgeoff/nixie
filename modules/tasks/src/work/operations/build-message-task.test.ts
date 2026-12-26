@@ -88,16 +88,24 @@ test('it leaves a record that names the task, the message and when the message c
 
   const message = await ctx.readMessage(messageID);
 
-  expect({ ...record, atMs: record.rulings.at(-1)?.atMs }).toMatchObject({
-    operation: 'tasks.message',
+  expect({
+    result: record.result,
+    cause: record.cause,
+    fields: record.summary?.fields,
+    sources: record.sources,
+    ruledAtMs: record.rulings.at(-1)?.atMs,
+  }).toStrictEqual({
     result: 'done',
     cause: [{ type: 'threads.thread', id: 'talk' }],
-    summary: { fields: [{ label: 'Task', value: 'Peas' }, { label: 'Message' }] },
+    fields: [
+      { label: 'Task', value: 'Peas' },
+      { label: 'Message', value: 'Use the long bed.' },
+    ],
     sources: [
       { type: 'threads.message', id: expect.any(String) },
       { type: 'tasks.task', id: created.taskID },
     ],
-    atMs: 3_600_000,
+    ruledAtMs: 3_600_000,
   });
 
   expect(message).toMatchObject({ entries: [{ atMs: 3_600_000, text: 'Use the long bed.' }] });

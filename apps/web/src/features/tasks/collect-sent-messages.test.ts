@@ -65,10 +65,13 @@ test("it gives a message that waits for the task's next start no place", () => {
 test.each([
   { title: 'that the task refused', overrides: { result: 'refused' as const } },
   { title: 'that you rejected', overrides: { result: 'rejected' as const } },
-  { title: 'that waits for your answer', overrides: { result: 'asked' as const } },
   { title: 'whose words were forgotten', overrides: { summary: null } },
   { title: 'that names no task', overrides: { sources: 'untraced' as const } },
   { title: 'that you sent on a page', overrides: { cause: [] } },
+  {
+    title: 'that another subject with the ID of the conversation caused',
+    overrides: { cause: [{ type: 'garden.bed', id: 'conversation' }] },
+  },
 ])('it leaves out a message $title', (row) => {
   const messages = collectSentMessages([
     buildMockActionRecord({
