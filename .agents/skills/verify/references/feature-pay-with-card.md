@@ -11,8 +11,8 @@ lists what nixie bought.
 - bank-check: nixie waits for a check that the bank shows over the page, up to 5 minutes.
 - unconfirmed: a payment whose end nixie can't tell is unconfirmed, and nixie never tries it again.
   nixie asks before an equal payment, on a card that names the unconfirmed one.
-- locked: nixie waits for the user to approve a payment with a locked card, which takes one passkey
-  tap.
+- locked: nixie waits for the user to approve a payment with a locked card. One passkey tap opens
+  the number, the expiry and the code.
 - no-rate: nixie asks before a payment in a currency that it has no exchange rate for.
 - refusal: nixie types nothing when the amount isn't the page's total, or when the page has no card
   field.
@@ -66,9 +66,18 @@ the count is the same.
 For a page that shows no total, use `https://tide-shop.example/checkout?way=no-total`. A card waits,
 and says "no total found".
 
-For a locked card, set up locks and lock "Reef card" as the
-[locked-secrets map](feature-locked-secrets.md) says. Queue the payment, and a reply for the turn
-after your answer. Then approve the card, whose button is "Pay", with the passkey.
+A card is one secret with the parts number, expiry and code, so one tap shows all of it. On the
+"Vault" page, press "Reveal card". With no passkey yet, press "Add a passkey" in the sheet that
+opens, which also counts as the tap. The page then shows the 3 parts on one line. Press "Hide card".
+
+For a locked card, press "Set up locks" on the "Vault" page, then "Lock" on "Reef card". Queue the
+payment, and a reply for the turn after your answer. Then approve the card, whose button is "Pay",
+with the passkey.
+
+To check that nixie keeps no part of the card, export the log while the card is locked, as
+[the export runbook](../../../../docs/runbooks/export-the-log.md) says. nixie cuts a secret that it
+can open out of an export, and it can't open a locked one, so a number that nixie kept would show.
+Search the events for the number and the code, and delete the file.
 
 For a total that changes after you approved, pay with the locked card at
 `https://tide-shop.example/checkout?way=changing`. Press "Pay" once the page has been open for 30

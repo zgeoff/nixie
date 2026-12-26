@@ -94,13 +94,13 @@ export interface WalletOptions {
     readonly readPageCopy: (view: BrowserView, signal: AbortSignal) => Promise<Uint8Array>;
   };
 
-  // The cards, which the vault keeps.
+  // The cards, which the vault keeps, each as one secret with the parts number, expiry and code.
   readonly cards: {
     readonly entryType: string; // 'vault.entry', for the same reason
     readonly groupType: string; // 'vault.group'
     readonly readCard: WiredReadPort<[entryID: string], Card | null>;
     readonly listCards: WiredReadPort<[], readonly Card[]>;
-    readonly seal: (card: Card) => CardSecrets; // the number, the expiry and the code, still closed
+    readonly seal: (card: Card) => CardSecrets; // each part of the secret, still closed
   };
 
   readonly isOwner: (actor: Actor) => boolean; // whether you act, as memory takes it. For `month`
@@ -250,8 +250,9 @@ const pay = kit.operation({
 ```
 
 [Page fills](../core/page-fills.md) says how secrets checks the card fields, their frames and the
-expected total. The vault keeps each card and locks it, as [its locks](vault-locks.md) say, and the
-wallet locks nothing.
+expected total. The vault keeps each card as one secret with named parts, and locks it, as
+[its locks](vault-locks.md) say. The wallet locks nothing. It alone checks that the number, the
+expiry and the code each go into a field of their own kind.
 
 **The card you approve** shows the shop, each payment frame's site, the total on the page, the price
 in dollars, the item, your card's label, whether it repeats, and the picture of the checkout. For a
@@ -352,7 +353,8 @@ event and no table holds a card's number, expiry or code.
 - **Never charged** is a button on an unconfirmed purchase.
 - The page has no Forget. The wallet's module gives `describeForget` for a payment, so Forget on the
   payment in the conversation runs `wallet.forget`.
-- You add and lock cards on the [Vault](vault.md) page, and this page links there.
+- You add and lock cards on the [Vault](vault.md) page, and this page links there. One tap on the
+  Vault page shows the whole card.
 - The page watches `wallet.` events, and `events.erased` for an item that you forgot. The app also
   makes it watch `vault.` events, because it lists the cards.
 
