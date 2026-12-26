@@ -371,7 +371,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with files_send. Each call starts in an empty sandbox with no network, no credentials and no way to call your other tools, so pass what it needs in files. It reads each skill you name in skills, under /skills/. It holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. The program has 512 MiB of memory, so read a CSV over about 90 MB with duckdb and not pandas. It runs 60 s at most, and limit names a limit it reached, with the output so far. The result shows the first 32 KiB of each stream, with the rest as a file, and up to 4 images.
+    // Runs a short program, such as a calculation, a file conversion or a chart, and returns its exit code, its output and the files it wrote, each with a file ID. Use it when an answer needs exact numbers or a made file, and give the file to {{ owner.name }} with files_send. Each call starts in an empty sandbox with no network, no credentials and no way to call your other tools, so pass what it needs in files. It reads each skill you name in skills, under /skills/. It holds Python 3.13 with numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ffmpeg, polars or ImageMagick. The program has 512 MiB of memory, so read a CSV over about 90 MB with duckdb and not pandas. It runs 60 s at most, and limit names a limit it reached, with the output so far. The result includes the first 32 KiB of each stream, with the rest as a file. Direct calls show up to 4 images. Scripts get their file IDs in pictures.
     // effects: code.run
     readonly 'code.run': {
       readonly input: {
@@ -1688,7 +1688,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Shows you a picture of the library again, whole or one part of it enlarged, with its name and the prompt it was drawn from. Use it to look at a picture from earlier before you change it or talk about it. To find one, use images_list.
+    // Opens a saved picture with its name and prompt. A direct call shows the whole picture or enlarges a region. In a script, use await nixie.scripts.show({ file: result.picture.fileID }) to see the whole picture. To find one, use images_list.
     // effects: images.read
     readonly 'images.read': {
       readonly input: {

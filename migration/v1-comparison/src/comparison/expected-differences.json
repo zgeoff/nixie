@@ -73,7 +73,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool web_fetch",
-          "digest": "de1de2ccd70a",
+          "digest": "cfab7269f7f3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -103,7 +103,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool code_run",
-          "digest": "db01b38965a5",
+          "digest": "b779262929a7",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -179,14 +179,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool files_look",
-          "digest": "c50e1b1e8534",
+          "digest": "9c452265f34d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool files_look",
-          "digest": "c50e1b1e8534",
+          "digest": "9c452265f34d",
           "steps": [6]
         }
       ]
@@ -338,7 +338,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool images_read",
-          "digest": "fc49cfa0bcf2",
+          "digest": "4998d375838e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -394,7 +394,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool images_read",
-          "digest": "fc49cfa0bcf2",
+          "digest": "4998d375838e",
           "steps": [6]
         },
         {
@@ -1748,14 +1748,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool web_fetch",
-          "digest": "de1de2ccd70a",
+          "digest": "cfab7269f7f3",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool code_run",
-          "digest": "db01b38965a5",
+          "digest": "b779262929a7",
           "steps": [6]
         },
         {

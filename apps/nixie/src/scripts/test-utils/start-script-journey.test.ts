@@ -29,6 +29,35 @@ test.each([
   expect(read).toContain('Marrows');
 });
 
+test('it tells the model how to see pictures in execute and in script help', async () => {
+  const code = `return [
+    await nixie.scripts.help({}),
+    await nixie.scripts.help({ area: 'images' }),
+    await nixie.scripts.help({ area: 'files' }),
+  ]`;
+
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { text: 'OK' },
+  ]);
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.act('conversation.post', { text: 'How can you see pictures?' });
+
+  const help = await ctx.waitForRequest(2);
+
+  const show = 'await nixie.scripts.show({ file: fileID })';
+
+  expect(ctx.readTools().find((tool) => tool.name === 'execute')?.description).toContain(show);
+  expect(help).toContain(show);
+  expect(help).toContain('A direct call shows you the picture automatically');
+  expect(help).toContain('nixie.scripts.show always shows the whole picture');
+  expect(help).toContain('await nixie.scripts.show({ file: result.picture.fileID })');
+  expect(help).toContain('await nixie.scripts.show({ file: result.fileID })');
+  expect(help).toContain('await nixie.scripts.show({ file: result.picture.file })');
+  expect(help).not.toContain('You see the picture at once');
+});
+
 test('it runs the example that the description of execute shows', async () => {
   const ctx = await setupTest([
     { toolUses: [{ name: 'execute', input: { code: SCRIPT_EXAMPLE.code } }] },

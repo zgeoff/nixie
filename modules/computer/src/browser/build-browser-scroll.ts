@@ -15,7 +15,7 @@ const input = z.strictObject({
 });
 
 const DESCRIPTION =
-  'Scrolls an open tab, and shows you a picture of what the tab shows after. isAtEnd says whether it can go no further that way. The words of the page come from computer_browser_read.';
+  'Scrolls an open tab and captures the new view. isAtEnd says whether it can go no further that way. The words of the page come from computer_browser_read.';
 
 export function buildBrowserScroll(plan: ActPlan) {
   return buildPageOperation(plan, {

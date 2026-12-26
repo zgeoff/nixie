@@ -1,6 +1,7 @@
 import { collectFoundListings, fillOwnerText, renderOutsideLine } from '@heynixie/agent';
 import type { ModelWords } from '@heynixie/agent';
 import type { Listing } from '@heynixie/kernel';
+import { SHOW_HELP } from '../constants.ts';
 import { getArea } from '../functions/get-area.ts';
 import type { PickedFunctions } from '../functions/pick-functions.ts';
 import { renderToolsAsFunctions } from './render-tools-as-functions.ts';
@@ -26,6 +27,7 @@ export function renderHelp(picked: PickedFunctions, area: string | null, view: H
 
     return [
       `${missing}The areas are ${areas.join(', ')}. nixie.scripts.help({ area }) gives the functions of one.`,
+      ...(area === null ? [SHOW_HELP] : []),
       ...(found.length === 0 ? [] : ['These functions match, best first:']),
       ...renderFunctions(picked, found, view),
     ].join('\n\n');

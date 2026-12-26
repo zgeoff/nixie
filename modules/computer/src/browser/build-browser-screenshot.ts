@@ -21,7 +21,7 @@ const input = z.strictObject({
 });
 
 const DESCRIPTION =
-  'Shows you a picture of an open tab, with a view of its page. Use it when the look matters, such as for a chart. While a card or a locked password is on the page, it gives no picture and says so.';
+  'Takes a screenshot of an open tab and returns its page view. Use it when the look matters, such as for a chart. While a card or a locked password is on the page, it gives no picture and says so.';
 
 export function buildBrowserScreenshot(plan: ActPlan) {
   return buildPageOperation(plan, {
