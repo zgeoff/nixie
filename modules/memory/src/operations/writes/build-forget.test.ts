@@ -261,6 +261,17 @@ test('it forgets several items in one action, and none when one of them changed'
   });
 });
 
+test('it forgets every fact for a caller that sends only all', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' });
+  await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes snow', subject: 'owner' });
+
+  const forgotten = await ctx.owner.act('memory.forget', { all: true });
+
+  expect(readDone(forgotten).itemIDs).toHaveLength(2);
+});
+
 test('it forgets the oldest item of everything, and counts those left', async () => {
   const ctx = await setupTest();
 
@@ -274,7 +285,7 @@ test('it forgets the oldest item of everything, and counts those left', async ()
 
   await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes snow', subject: 'owner' });
 
-  const forgotten = await ctx.owner.act('memory.forget', { all: true });
+  const forgotten = await ctx.owner.act('memory.forget', { all: true, startedAtMs: null });
 
   expect(readDone(forgotten)).toStrictEqual({
     kind: 'forgotten',
@@ -287,7 +298,7 @@ test('it keeps what it remembered after a forget of everything began', async () 
   const ctx = await setupTest();
 
   await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' });
-  await ctx.owner.act('memory.forget', { all: true });
+  await ctx.owner.act('memory.forget', { all: true, startedAtMs: null });
 
   ctx.clock.advance(1);
 

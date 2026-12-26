@@ -1,5 +1,5 @@
 import type { InputOf, OperationName } from '@heynixie/contract';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { openPresses } from './open-presses.ts';
@@ -27,8 +27,20 @@ export function usePress<Name extends OperationName>(
   const nixie = useNixieClient();
   const [state, setState] = useState<Press<Name>['state']>('idle');
   const [openSheet, setOpenSheet] = useState<(() => void) | null>(null);
+  const screen = useRef(new AbortController());
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    screen.current = controller;
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
 
   const run = async (input: InputOf<Name>): Promise<PressEnd<Name>> => {
+    const signal = screen.current.signal;
     const open = ownPresses ?? openPresses.get(nixie) ?? new Map<string, OpenPress>();
     const key = JSON.stringify([name, input]);
     const kept = open.get(key);
@@ -71,9 +83,19 @@ export function usePress<Name extends OperationName>(
           setState('sending');
         },
         waitForPress: () =>
-          new Promise((resolve) => {
+          new Promise((resolve, reject) => {
+            signal.throwIfAborted();
+
+            const cancel = (): void => {
+              reject(signal.reason);
+            };
+
+            signal.addEventListener('abort', cancel, { once: true });
+
             // a function in state is called, so wrap it
             setOpenSheet(() => () => {
+              signal.removeEventListener('abort', cancel);
+
               setOpenSheet(null);
               resolve();
             });
@@ -91,6 +113,12 @@ export function usePress<Name extends OperationName>(
 
       return ended;
     } catch (error) {
+      if (signal.aborted && error === signal.reason) {
+        keep();
+
+        return { kind: 'tap-cancelled' };
+      }
+
       if (pickSessionFailure(error) === 'locked') {
         // nixie may have done it, and keeps the answer from a locked browser
         keep();

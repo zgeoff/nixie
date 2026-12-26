@@ -26,7 +26,10 @@ test('it asks again until nothing is left, each time from when the first answer 
 
   expect({ forgotten, inputs, told }).toStrictEqual({
     forgotten: 2,
-    inputs: [{ all: true }, { all: true, startedAtMs: 5 }],
+    inputs: [
+      { all: true, startedAtMs: null },
+      { all: true, startedAtMs: 5 },
+    ],
     told: [
       { forgotten: 1, left: 1 },
       { forgotten: 2, left: 0 },
@@ -72,5 +75,8 @@ test('it leaves the rest once the signal aborts, and returns how many went', asy
     { onProgress: () => {}, signal: controller.signal },
   );
 
-  expect({ forgotten, inputs }).toStrictEqual({ forgotten: 1, inputs: [{ all: true }] });
+  expect({ forgotten, inputs }).toStrictEqual({
+    forgotten: 1,
+    inputs: [{ all: true, startedAtMs: null }],
+  });
 });

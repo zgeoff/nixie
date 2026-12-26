@@ -309,9 +309,13 @@ interface Recall {
 { items: [{ itemID, version, state: 'retired' }] }
 // => { kind: 'forgotten', itemIDs, mayLeaveQuotes? }
 
+// Forget every fact in one call for older clients.
+{ all: true }
+// => { kind: 'forgotten', itemIDs, mayLeaveQuotes? }
+
 // NEW: forgets the oldest fact. The caller asks again until left.items is 0, with the startedAtMs of
-// the first answer, so a fact with a later time is kept. The first call leaves startedAtMs out
-{ all: true, startedAtMs? }
+// the first answer, so a fact with a later time is kept. The first call passes null
+{ all: true, startedAtMs }
 // => { kind: 'forgotten', itemIDs, left: { items, startedAtMs }, mayLeaveQuotes? }
 
 // memory.list-citing, NEW

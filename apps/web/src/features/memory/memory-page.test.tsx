@@ -167,7 +167,11 @@ test('it forgets everything only on a second press, which says how many items go
     after: stub.calls
       .filter((call) => call.operation === 'memory.forget')
       .map((call) => call.input),
-  }).toStrictEqual({ before: 0, status: 'nixie forgot 1 item.', after: [{ all: true }] });
+  }).toStrictEqual({
+    before: 0,
+    status: 'nixie forgot 1 item.',
+    after: [{ all: true, startedAtMs: null }],
+  });
 });
 
 test('it says how many items went and how many are left when a forget of everything stops halfway', async () => {
@@ -298,7 +302,7 @@ test('it stops a forget of everything when you leave the page', async () => {
 
   expect(
     stub.calls.filter((call) => call.operation === 'memory.forget').map((call) => call.input),
-  ).toStrictEqual([{ all: true }]);
+  ).toStrictEqual([{ all: true, startedAtMs: null }]);
 });
 
 test('it holds the ticks still while it forgets the items you ticked', async () => {
@@ -541,7 +545,8 @@ test('it goes on to the next item you ticked when one changed since', async () =
       .filter((call) => call.operation === 'memory.forget')
       .map((call) => call.input),
   }).toStrictEqual({
-    alert: 'The forget did not finish. 0 items forgotten, 2 left.m-1: It changed.m-2: It changed.',
+    alert:
+      'The forget did not finish. At least 0 items forgotten, at most 2 left.m-1: It changed.m-2: It changed.',
     forgets: [
       { items: [{ itemID: 'item-1', version: 1, state: 'active' }] },
       { items: [{ itemID: 'item-2', version: 1, state: 'active' }] },
@@ -605,7 +610,7 @@ test('it still names the item a forget left once that item is off the list', asy
     alert: rendered.queryByRole('alert')?.textContent,
     move: rendered.queryByRole('button', { name: 'Move' }),
   }).toStrictEqual({
-    alert: 'The forget did not finish. 0 items forgotten, 1 left.m-1: It changed.',
+    alert: 'The forget did not finish. At least 0 items forgotten, at most 1 left.m-1: It changed.',
     move: null,
   });
 });

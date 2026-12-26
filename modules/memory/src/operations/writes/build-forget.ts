@@ -31,7 +31,7 @@ const FORGETS_MEMORY = {
 
 // Erases every event of each item, and every event that copies it, all in one transaction or none.
 // It opens no words, so an item that can't be read can still be forgotten. nixie answers nothing
-// while the transaction runs, so a forget of everything takes one item and has its caller ask again.
+// while the transaction runs, so the page and the reset command ask for one item at a time.
 export function buildForget(): Operation<
   MemoryScope,
   ForgetInput,
@@ -40,7 +40,7 @@ export function buildForget(): Operation<
 > {
   return {
     description:
-      'Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of the items named changed since the page showed it, nothing is forgotten. Everything in memory goes one item a call, and each answer counts those left.',
+      'Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of the items named changed since the page showed it, nothing is forgotten. Supply startedAtMs to forget one item at a time and count those left.',
     input: forgetInput,
     output: forgottenOutput,
     refusal: memoryRefusal,
@@ -50,6 +50,13 @@ export function buildForget(): Operation<
     sources: () => [],
     apply: async (tx, input) => {
       if ('all' in input) {
+        if (input.startedAtMs === undefined) {
+          const every = await readHeldItems(tx, null);
+          const forgottenAll = await writeForgets(tx, [...every.keys()]);
+
+          return done(forgottenAll);
+        }
+
         const startedAtMs = input.startedAtMs ?? tx.nowMs;
 
         const oldest = await readOldestItem(tx, startedAtMs);
@@ -87,12 +94,56 @@ export function buildForget(): Operation<
 
 function formatSentence(input: ForgetInput): string {
   if ('all' in input) {
-    return 'Forget the oldest item in memory, for good';
+    return input.startedAtMs === undefined
+      ? 'Forget everything in memory, for good'
+      : 'Forget the oldest item in memory, for good';
   }
 
   return input.items.length === 1
     ? 'Forget a memory item, for good'
     : `Forget ${input.items.length} memory items, for good`;
+}
+
+async function readHeldItems(
+  tx: ReadTx<MemoryScope>,
+  itemIDs: readonly string[] | null,
+): Promise<ReadonlyMap<string, HeldItem>> {
+  let select = tx.db
+    .selectFrom('memory_item_items')
+    .select(['item_id', 'version', 'is_retired'])
+    .where('is_forgotten', '=', 0);
+
+  if (itemIDs !== null) {
+    select = select.where('item_id', 'in', itemIDs);
+  }
+
+  const rows = await select.execute();
+
+  return new Map(
+    rows.map((row) => [
+      row.item_id,
+      { version: row.version, state: row.is_retired === 1 ? 'retired' : 'active' },
+    ]),
+  );
+}
+
+async function writeForgets(
+  tx: ApplyTx<MemoryScope, NoIntent>,
+  itemIDs: readonly string[],
+): Promise<z.infer<typeof forgottenOutput>> {
+  let mayLeaveQuotes = false;
+
+  for (const itemID of itemIDs) {
+    const erased = await tx.forget({ type: MEMORY_ITEM_TYPE, id: itemID });
+
+    mayLeaveQuotes ||= erased.mayLeaveQuotes === true;
+  }
+
+  return {
+    kind: 'forgotten',
+    itemIDs: itemIDs.map((itemID) => toItemID(itemID)),
+    ...(mayLeaveQuotes ? { mayLeaveQuotes: true } : {}),
+  };
 }
 
 interface OldestItem {
@@ -116,42 +167,4 @@ async function readOldestItem(
     .executeTakeFirst();
 
   return row === undefined ? null : { itemID: row.item_id, itemsAfter: row.items - 1 };
-}
-
-async function writeForgets(
-  tx: ApplyTx<MemoryScope, NoIntent>,
-  itemIDs: readonly string[],
-): Promise<z.infer<typeof forgottenOutput>> {
-  let mayLeaveQuotes = false;
-
-  for (const itemID of itemIDs) {
-    const erased = await tx.forget({ type: MEMORY_ITEM_TYPE, id: itemID });
-
-    mayLeaveQuotes ||= erased.mayLeaveQuotes === true;
-  }
-
-  return {
-    kind: 'forgotten',
-    itemIDs: itemIDs.map((itemID) => toItemID(itemID)),
-    ...(mayLeaveQuotes ? { mayLeaveQuotes: true } : {}),
-  };
-}
-
-async function readHeldItems(
-  tx: ReadTx<MemoryScope>,
-  itemIDs: readonly string[],
-): Promise<ReadonlyMap<string, HeldItem>> {
-  const rows = await tx.db
-    .selectFrom('memory_item_items')
-    .select(['item_id', 'version', 'is_retired'])
-    .where('is_forgotten', '=', 0)
-    .where('item_id', 'in', itemIDs)
-    .execute();
-
-  return new Map(
-    rows.map((row) => [
-      row.item_id,
-      { version: row.version, state: row.is_retired === 1 ? 'retired' : 'active' },
-    ]),
-  );
 }

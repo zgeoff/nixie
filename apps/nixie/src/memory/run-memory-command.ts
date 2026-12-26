@@ -200,7 +200,7 @@ async function resolveForgetAll(command: MemoryCommand): Promise<HostOutcome> {
 
     const outcome = await actThroughHost(command, 'memory.forget', {
       all: true,
-      ...(left === null ? {} : { startedAtMs: left.startedAtMs }),
+      startedAtMs: left?.startedAtMs ?? null,
     });
 
     if (outcome.kind === 'refused') {

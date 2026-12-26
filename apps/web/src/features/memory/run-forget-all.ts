@@ -26,7 +26,7 @@ export async function runForgetAll(
   while (left?.items !== 0 && !options.signal.aborted) {
     const answer: OutputOf<'memory.forget'> = await forget({
       all: true,
-      ...(left === undefined ? {} : { startedAtMs: left.startedAtMs }),
+      startedAtMs: left?.startedAtMs ?? null,
     });
 
     invariant(answer.left !== undefined, 'a forget of everything counts what is left');

@@ -19,15 +19,13 @@ export const forgetInput = z.union([
       .describe('The items to forget, each as the page showed it.'),
   }),
   z.strictObject({
-    all: z
-      .literal(true)
-      .describe('true forgets the oldest item. Call it again until the answer has none left.'),
+    all: z.literal(true).describe('Forget everything at once unless startedAtMs is supplied.'),
     startedAtMs: z
       .int()
       .min(0)
-      .optional()
+      .nullish()
       .describe(
-        'The startedAtMs of the first answer, which keeps what was remembered since. Leave it out for the first call.',
+        'Pass null to forget one item, then pass the first answer’s startedAtMs until none are left.',
       ),
   }),
 ]);

@@ -352,3 +352,27 @@ test('it waits for a tap until you press again, when the browser opens no sheet 
     state: 'idle',
   });
 });
+
+test('it cancels a tap when the button that would open the sheet leaves the page', async () => {
+  const ctx = setupTest({
+    'reminders.cancel': { kind: 'needs-tap', level: 'recent', hasPasskey: true },
+  });
+
+  const screen = ctx.openScreen();
+
+  ctx.passkeys.tap = () => Promise.resolve({ kind: 'needs-press' });
+
+  const open = await act(() =>
+    Promise.resolve({ pressed: screen.result.current.run({ reminderID: 'reminder-1' }) }),
+  );
+
+  await waitFor(() => {
+    expect(screen.result.current.openSheet).toBeFunction();
+  });
+
+  screen.unmount();
+
+  const ended = await open.pressed;
+
+  expect(ended).toStrictEqual({ kind: 'tap-cancelled' });
+});

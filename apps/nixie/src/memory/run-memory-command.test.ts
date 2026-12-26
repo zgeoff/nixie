@@ -191,7 +191,7 @@ test('it takes a chat message and another forget between the facts of a reset', 
   await ctx.remember('Likes jazz');
   await ctx.remember('Likes blues');
 
-  const first = await ctx.nixie.you.act('memory.forget', { all: true });
+  const first = await ctx.nixie.you.act('memory.forget', { all: true, startedAtMs: null });
 
   invariant(first.kind === 'done' && first.value.left, 'the first forget counted what remains');
 
@@ -414,7 +414,10 @@ test('it says how many facts went and how many are left when a reset stops halfw
         'refused cut-off: nixie stopped answering, and may have acted already: no answer in 30 s. nixie forgot 1 fact before this, and at most 4 are left. Run nixie reset --only memories --yes again to forget the rest.',
       ],
     },
-    inputs: [{ all: true }, { all: true, startedAtMs: 5 }],
+    inputs: [
+      { all: true, startedAtMs: null },
+      { all: true, startedAtMs: 5 },
+    ],
   });
 });
 
@@ -453,7 +456,7 @@ test('it stops a reset after the fact it is on when you ask it to stop, and keep
         'refused stopped: you stopped it. nixie forgot 1 fact before this, and at most 1 are left. Run nixie reset --only memories --yes again to forget the rest. One of its records was damaged, so a message that quotes it may stay.',
       ],
     },
-    inputs: [{ all: true }],
+    inputs: [{ all: true, startedAtMs: null }],
   });
 });
 
