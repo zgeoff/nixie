@@ -128,7 +128,6 @@ test("it sends a tool result's pictures with the result", async () => {
           text: 'Here it is.',
           isError: false,
           sources: [],
-          isPrivate: false,
           pictures: [{ fileID: 'a' }],
         }),
       },

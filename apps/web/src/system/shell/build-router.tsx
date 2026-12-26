@@ -1,5 +1,6 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import {
+  CatchBoundary,
   Outlet,
   createRootRouteWithContext,
   createRoute,
@@ -15,7 +16,9 @@ import { readActivitySearch } from '../activity/read-activity-search.ts';
 import { FailuresPage } from '../failures/failures-page.tsx';
 import type { WebModule } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
+import { PopupThreadsProvider } from '../questions/popup-threads-provider.tsx';
 import { QuestionPage } from '../questions/question-page.tsx';
+import { QuestionPopup } from '../questions/question-popup.tsx';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { FINISH_PATH } from '../sign-in/constants.ts';
 import { FinishSignInPage } from '../sign-in/finish-sign-in-page.tsx';
@@ -102,14 +105,28 @@ function Root(): ReactNode {
     select: (context: RouterContext) => context.signOut,
   });
 
-  if (modules.some((module) => module.fullWindow?.includes(pathname) === true)) {
-    return <Outlet />;
-  }
+  const isFullWindow = modules.some((module) => module.fullWindow?.includes(pathname) === true);
+
+  // a pop-up that threw takes no page with it, and each page tries it again
+  const popup = (
+    <CatchBoundary errorComponent={() => null} getResetKey={() => pathname}>
+      <QuestionPopup isFullWindow={isFullWindow} />
+    </CatchBoundary>
+  );
 
   return (
-    <AppShell signOut={signOut}>
-      <Outlet />
-    </AppShell>
+    <PopupThreadsProvider>
+      {isFullWindow ? (
+        <>
+          {popup}
+          <Outlet />
+        </>
+      ) : (
+        <AppShell popup={popup} signOut={signOut}>
+          <Outlet />
+        </AppShell>
+      )}
+    </PopupThreadsProvider>
   );
 }
 

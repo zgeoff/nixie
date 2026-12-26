@@ -352,7 +352,8 @@ interface Recall {
 - `memory.edit` leaves merged facts active. The assistant retires them after it.
 - Each write reports as effects its own name and the subject of each fact it touches:
   `memory.change-owner`, `memory.change-shared` or `memory.change-self`. `impact` reads the subject
-  from the fact. A rule can then allow edits, and still ask about those of the assistant itself.
+  from the fact. A rule can then allow edits, and still ask about those of the assistant itself. The
+  undo of an edit reports the subject that the fact goes back to as well.
 - `sourceIDs` counts as content, like the text, so no rule pins it, because a rule can't pin a list.
 - A write names each source in its `uses`. So "allow from now on" on a card covers later facts from
   the same sources alone, and the card shows those sources beside the offer. To allow more, such as

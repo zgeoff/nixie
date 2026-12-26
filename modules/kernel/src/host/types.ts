@@ -67,11 +67,10 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly actionID: ActionID;
       readonly value: Output;
       readonly sources?: readonly SubjectRef[];
-      readonly isPrivate?: true;
       readonly edits?: readonly UserEdit[];
 
       // The words of what the action changed: its input's content fields, as it ran. Left out when
-      // it changed no data, when any of its words are private or forgotten, and in what kernel.answer
+      // it changed no data, when nixie kept no words of it or forgot them, and in what kernel.answer
       // and kernel.result return.
       readonly changed?: string;
     }
@@ -80,7 +79,6 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly actionID: ActionID;
       readonly refusal: Refusal;
       readonly sentence?: string;
-      readonly isPrivate?: true;
       readonly edits?: readonly UserEdit[];
     }
   | {
@@ -119,7 +117,6 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly actionID: ActionID;
       readonly sendID: SendID;
       readonly sources?: readonly SubjectRef[];
-      readonly isPrivate?: true;
 
       // What keeps it waiting as this reply is made, which no record keeps.
       readonly heldBy?: readonly Hold[];
@@ -130,7 +127,6 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly actionID: ActionID;
       readonly outcome: Outcome<Sent>;
       readonly sources?: readonly SubjectRef[];
-      readonly isPrivate?: true;
       readonly edits?: readonly UserEdit[];
     }
   | { readonly kind: 'invalid'; readonly issues: readonly Issue[] }
@@ -144,7 +140,6 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly kind: 'failed';
       readonly actionID: ActionID;
       readonly reason: string;
-      readonly isPrivate?: true;
       readonly edits?: readonly UserEdit[];
     }
 
@@ -198,22 +193,14 @@ export type KernelOperations = {
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
   readonly 'kernel.result': Operation<
     KernelScope,
-    {
-      readonly actionID: ActionID;
-
-      // The user presses to see the private words, and nixie notes when they did.
-      readonly showPrivate?: true;
-    },
+    { readonly actionID: ActionID },
     {
       readonly result: ActionResult | null;
-
-      // The card that waits, private lines and all. Null without showPrivate, or when none waits.
-      readonly card: Description | null;
 
       // What the action was given, with the user's edit when there was one.
       readonly input:
         | { readonly kind: 'present'; readonly value?: unknown }
-        | { readonly kind: 'forgotten' | 'private' | 'damaged' };
+        | { readonly kind: 'forgotten' | 'damaged' };
     },
     { readonly code: 'unknown-action' }
   >;

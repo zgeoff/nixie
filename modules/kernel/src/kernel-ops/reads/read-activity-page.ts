@@ -24,7 +24,6 @@ import { ACTIVITY_LIMIT } from '../kernel-op-schemas.ts';
 
 export interface ActivityRead {
   readonly request: ActivityRequest;
-  readonly readerID: string;
 
   // The action that reads, which never lists itself as open.
   readonly readingID: ActionID;
@@ -42,8 +41,7 @@ interface RowFilter extends ActivityRequest {
 }
 
 // Records in the order their results last changed, with a routine read only when asked for by its ID.
-// A private summary reads only to the actor who asked. No table holds an action's words, so a query
-// opens each sealed result in turn.
+// No table holds an action's words, so a query opens each sealed result in turn.
 export async function readActivityPage(
   context: KernelContext,
   ktx: KernelReadTx,
@@ -72,7 +70,6 @@ export async function readActivityPage(
           page,
           filter,
           words: parseQueryWords(request.query),
-          readerID: read.readerID,
           scanMost: read.scanMost,
           scanBatch: read.scanBatch,
         });
@@ -81,7 +78,7 @@ export async function readActivityPage(
     return buildActivityPage([], page, found.stoppedAtSeq);
   }
 
-  const parts = await readPageParts(context, ktx, found.rows, read.readerID);
+  const parts = await readPageParts(context, ktx, found.rows);
 
   const listed = found.rows.map((row) => ({
     settledSeq: toSeq(row),
@@ -176,7 +173,6 @@ interface MatchScan {
   readonly page: PageRequest;
   readonly filter: RowFilter;
   readonly words: readonly string[];
-  readonly readerID: string;
   readonly scanMost: number;
   readonly scanBatch: number;
 }
@@ -208,7 +204,7 @@ async function readMatchingRows(
 
     const batch = listed.slice(0, most);
 
-    const texts = await readActionTexts(context, ktx, batch, scan.readerID);
+    const texts = await readActionTexts(context, ktx, batch);
 
     for (const [index, row] of batch.entries()) {
       scanned += 1;
@@ -243,23 +239,19 @@ async function readMatchingRows(
   }
 }
 
-// The words of each action in the batch, under its action ID. A result the log no longer holds,
-// and a summary this reader may not see, stay unopened.
+// The words of each action in the batch, under its action ID, with the secrets known by now cut. A
+// result the log no longer holds stays unopened.
 async function readActionTexts(
   context: KernelContext,
   ktx: KernelReadTx,
   rows: readonly ActionRow[],
-  readerID: string,
 ): Promise<ReadonlyMap<string, readonly string[]>> {
   const settledIDs = rows
     .filter((row) => row.holds_result === 1)
     .map((row) => row.settled_event_id)
     .filter((id) => id !== null);
 
-  const describedIDs = rows
-    .filter((row) => row.is_summary_private === 0 || row.actor_id === readerID)
-    .map((row) => row.described_event_id)
-    .filter((id) => id !== null);
+  const describedIDs = rows.map((row) => row.described_event_id).filter((id) => id !== null);
 
   const settled = await context.log.readPayloads(ktx.tx, settledIDs);
   const described = await context.log.readPayloads(ktx.tx, describedIDs);
@@ -274,19 +266,9 @@ async function readActionTexts(
             : null,
         described:
           row.described_event_id === null ? null : (described.get(row.described_event_id) ?? null),
-        isSummaryPrivate: row.is_summary_private === 1,
-        mayBePrivate: isMaybePrivate(context, row.operation),
-        isAsker: row.actor_id === readerID,
-      }),
+      }).map((text) => context.scrubText(text)),
     ]),
   );
-}
-
-// An operation the distribution no longer installs can't say, so it counts as one that may.
-function isMaybePrivate(context: KernelContext, operation: string): boolean {
-  const installed = context.operations.get(operation);
-
-  return installed === undefined || installed.operation.isPrivate !== undefined;
 }
 
 function toSeq(row: Pick<ActionRow, 'settled_seq' | 'started_seq'>): number {
@@ -318,15 +300,10 @@ async function readPageParts(
   context: KernelContext,
   ktx: KernelReadTx,
   rows: readonly ActionRow[],
-  readerID: string,
 ): Promise<PageParts> {
   const actionIDs = rows.map((row) => row.action_id);
   const settledIDs = rows.map((row) => row.settled_event_id).filter((id) => id !== null);
-
-  const describedIDs = rows
-    .filter((row) => row.is_summary_private === 0 || row.actor_id === readerID)
-    .map((row) => row.described_event_id)
-    .filter((id) => id !== null);
+  const describedIDs = rows.map((row) => row.described_event_id).filter((id) => id !== null);
 
   const rulings = await readRulingRows(ktx, actionIDs);
 

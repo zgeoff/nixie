@@ -14,6 +14,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
@@ -22,10 +23,11 @@ import { startImageAPIs } from './test-utils/start-image-apis.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 
 async function setupTest() {
+  const stack = createTestStack();
   const apis = startImageAPIs();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-images-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -52,7 +54,9 @@ async function setupTest() {
 
   const nixie = started.nixie;
 
-  onTestFinished(() => nixie.stop({ graceMs: 0 }));
+  stack.defer(async () => {
+    await nixie.stop({ graceMs: 0 });
+  });
 
   const act = async (operation: string, input: unknown) => {
     const result = await nixie.you.actByName(operation, input);
@@ -306,6 +310,35 @@ test('it draws with the other provider when the assistant names its profile', as
       },
     ],
   ]);
+});
+
+test('it tells the assistant every profile with its model when the one it names has no provider', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+
+  const told = await ctx.runTool('images_draw', { prompt: 'a heron asleep', profile: 'google' });
+
+  expect(told).toBe(
+    "The provider of the profile google isn't connected. The profiles are openai (gpt-image-2.6-flare, the default); google (gemini-nano-banana-3, not connected).",
+  );
+
+  expect(ctx.apis.requests).toStrictEqual([]);
+});
+
+test('it opens a picture for you under the ID that the assistant reads', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+
+  const told = await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
+
+  const shortID = /"imageID":"(?<shortID>img_\w+)"/u.exec(told)?.groups?.['shortID'];
+
+  const [heron] = await ctx.readImages();
+  const read = await ctx.act('images.read', { imageID: shortID });
+
+  expect(read).toMatchObject({ imageID: heron?.imageID, shortID });
 });
 
 test('it asks before a photo of yours leaves, and draws from it once you approve', async () => {

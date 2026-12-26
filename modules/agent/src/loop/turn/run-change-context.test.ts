@@ -33,7 +33,6 @@ async function setupTest() {
           text: 'The reminder is set.',
           isError: false,
           sources: [],
-          isPrivate: false,
           changed: {
             operation: 'reminders.set',
             text: z.object({ text: z.string() }).parse(use.input).text,
@@ -192,22 +191,6 @@ test('it asks no source again after a crash, when none of them had anything', as
   expect({ asked: ctx.asked.length, log: await ctx.readLog() }).toStrictEqual({
     asked: 2,
     log: ['said: It is set.', 'turn finished'],
-  });
-});
-
-test('it asks no source about a private action', async () => {
-  const ctx = await setupTest();
-
-  ctx.script.outcome = { isPrivate: true };
-
-  ctx.scriptModel({ toolUses: [ctx.remind('Post the letter')] }, { text: 'It is set.' });
-
-  await ctx.say('Set a reminder.');
-  await ctx.settle();
-
-  expect({ asked: ctx.asked.length, count: ctx.requests.length }).toStrictEqual({
-    asked: 1,
-    count: 2,
   });
 });
 

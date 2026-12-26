@@ -188,11 +188,7 @@ export async function startTestHost<
   const stops: (() => Promise<void>)[] = [];
 
   // Registered before the store's own close, so the host stops its workers before the store closes.
-  onTestFinished(async () => {
-    for (const stop of stops) {
-      await stop();
-    }
-  });
+  onTestFinished(makeStopHosts(stops));
 
   const storeOptions =
     options.onCommitHookError === undefined ? {} : { onCommitHookError: options.onCommitHookError };
@@ -215,6 +211,16 @@ export async function startTestHost<
     stops,
     crashed: new Map(),
   });
+}
+
+// Bun 1.5 keeps each onTestFinished callback, and all it can reach, until the process ends. So the
+// cleanup empties the list, and is made out here, where it can reach nothing else of its test.
+function makeStopHosts(stops: (() => Promise<void>)[]): () => Promise<void> {
+  return async () => {
+    for (const stop of stops.splice(0)) {
+      await stop();
+    }
+  };
 }
 
 interface SharedParts {

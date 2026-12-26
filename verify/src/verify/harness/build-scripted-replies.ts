@@ -4,6 +4,7 @@ import { addToolSearches } from './add-tool-searches.ts';
 import { buildCallReplies } from './build-call-replies.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildComputerReplies } from './build-computer-replies.ts';
+import { buildGoogleReplies } from './build-google-replies.ts';
 import { buildImageReplies } from './build-image-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
@@ -13,6 +14,7 @@ import { buildPlaceReplies } from './build-place-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildRingReplies } from './build-ring-replies.ts';
+import { buildServerToolReplies } from './build-server-tool-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
@@ -48,6 +50,8 @@ export function buildScriptedReplies(
       ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
       : [];
 
+  const serverTool = reply.serverTool === undefined ? [] : buildServerToolReplies(reply.serverTool);
+
   const calls =
     reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls, forConversation);
 
@@ -56,7 +60,7 @@ export function buildScriptedReplies(
   const draw = reply.draw === undefined ? [] : buildImageReplies(reply.draw);
   const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
 
-  return addToolSearches(named, [
+  const replies = addToolSearches(named, [
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
@@ -71,9 +75,14 @@ export function buildScriptedReplies(
     ...codeRun,
     ...computer,
     ...draw,
+    ...serverTool,
     ...buildRingReplies(reply),
     ...buildWebReplies(reply),
+    ...buildGoogleReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
+    ...(reply.forget === undefined
+      ? []
+      : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
     {
       text: reply.text,
       ...forConversation,
@@ -84,6 +93,13 @@ export function buildScriptedReplies(
       : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
+
+  const firstCall = replies.findIndex((queued) => 'toolUse' in queued);
+  const call = replies[firstCall];
+
+  return reply.sayFirst === undefined || call === undefined
+    ? replies
+    : replies.with(firstCall, { ...call, sayFirst: reply.sayFirst });
 }
 
 // A reply as a task answers that task alone. One that starts a task answers the conversation, and any

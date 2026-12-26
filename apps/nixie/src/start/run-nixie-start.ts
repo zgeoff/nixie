@@ -256,6 +256,8 @@ async function openHost(
   const hosted = await openCopiedHost(opened, settings, {
     ...deps,
     networkSettings: settings.network,
+    toolServerOrigins: io.toolServerOrigins ?? [],
+    textsSettings: settings.texts,
     ...(io.openNetwork === undefined ? {} : { openNetwork: io.openNetwork }),
     readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
@@ -283,6 +285,10 @@ async function openHost(
       solver: buildSolver(settings.solverKeyPath, mounted),
       handBackAfterMs: settings.handBackAfterMs ?? null,
       handOverLapsesAfterMs: settings.handOverLapsesAfterMs ?? null,
+    },
+    vaultSettings: {
+      pendingNoticeAfterMs: settings.vaultPendingNoticeAfterMs ?? null,
+      failedPagesKept: settings.vaultDumpsKept ?? null,
     },
     ...(settings.backup === null
       ? {}

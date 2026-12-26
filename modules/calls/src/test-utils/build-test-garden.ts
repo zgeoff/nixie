@@ -1,6 +1,8 @@
-import { defineFeature, done } from '@heynixie/kernel';
+import { defineFeature, done, field, refuse } from '@heynixie/kernel';
+import type { EventID, ReadTx, SubjectRef, WriteTx } from '@heynixie/kernel';
 import type { Message, StepTx } from '@heynixie/threads';
 import { text, threads } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
 
@@ -16,7 +18,16 @@ interface HeardByThread {
   readonly isWaking: boolean;
 }
 
+interface PlantedBed {
+  readonly subject: SubjectRef;
+  readonly eventID: EventID;
+}
+
 const NOTHING = z.strictObject({});
+const LABEL = z.object({ words: z.string() });
+
+// A refusal that quotes the label of the bed that is in the way.
+const PLANTED = z.object({ bedID: field.id('garden.bed'), words: z.string() });
 
 const CHANGE = {
   changesData: true,
@@ -80,12 +91,90 @@ export function buildTestGarden() {
       },
     });
 
-  const feature = kit.feature({
-    projections: [beds],
-    operations: { 'garden.dig': buildDig('dig'), 'garden.hoe': buildDig('hoe') },
+  // The label of each bed that the test planted, the newest last.
+  const planted: PlantedBed[] = [];
+
+  const readNewest = async (tx: Pick<ReadTx<GardenScope>, 'readPayload'>) => {
+    const newest = planted.at(-1);
+
+    invariant(newest !== undefined, 'the test planted a bed');
+
+    const label = await tx.readPayload(newest.eventID);
+
+    invariant(label.kind === 'present', 'the label can still be read');
+
+    return { bedID: newest.subject.id, words: LABEL.parse(label.payload).words };
+  };
+
+  // Gives the words of the newest bed's label.
+  const look = kit.operation({
+    description: 'look at a bed.',
+    input: NOTHING,
+    output: z.string(),
+    impact: () => ({ ...CHANGE, changesData: false }),
+    describe: () => ({ sentence: 'look at a bed', fields: [] }),
+    apply: async (tx) => {
+      const newest = await readNewest(tx);
+
+      return done(newest.words);
+    },
   });
 
-  return { feature, work, messages: kit.uses.messages, told };
+  const buildSow = (refusesIn: 'check' | 'apply') =>
+    kit.operation({
+      description: 'sow a bed.',
+      input: NOTHING,
+      output: z.string(),
+      refusal: PLANTED,
+      ...(refusesIn === 'check'
+        ? {
+            check: async (_given, tx) => {
+              const newest = await readNewest(tx);
+
+              return refuse(newest);
+            },
+          }
+        : {}),
+      impact: () => CHANGE,
+      describe: () => ({ sentence: 'sow a bed', fields: [] }),
+      apply: async (tx) => {
+        const newest = await readNewest(tx);
+
+        return refuse(newest);
+      },
+    });
+
+  const feature = kit.feature({
+    projections: [beds],
+    operations: {
+      'garden.dig': buildDig('dig'),
+      'garden.hoe': buildDig('hoe'),
+      'garden.look': look,
+      'garden.sow': buildSow('check'),
+      'garden.graft': buildSow('apply'),
+    },
+  });
+
+  return {
+    feature,
+    work,
+    messages: kit.uses.messages,
+    told,
+    plant: async (tx: WriteTx<GardenScope>, words: string) => {
+      const subject = tx.newSubject('garden.bed');
+
+      const event = await tx.append({
+        kind: 'garden.bed-dug',
+        subject,
+        payload: { words },
+        copies: [],
+      });
+
+      planted.push({ subject, eventID: event.eventID });
+
+      return subject;
+    },
+  };
 }
 
 function formatTold(message: Message): string {

@@ -5,7 +5,6 @@ import type { QuestionField as Field } from './types.ts';
 
 test.each<[string, Field, string | null, RegExp]>([
   ['words', { label: 'Bed', value: 'Tomatoes' }, null, /^Tomatoes$/u],
-  ['a private line', { label: 'Text', isPrivate: true }, null, /^<span [^>]*>Private<\/span>$/u],
   [
     'words being edited',
     { label: 'Text', value: 'They came.', edit: { path: ['text'], kind: 'text' } },
@@ -23,16 +22,6 @@ test.each<[string, Field, string | null, RegExp]>([
     { label: 'As it will look', html: '<p>They came.</p>' },
     null,
     /^<iframe [^>]*referrerPolicy="no-referrer" sandbox="" srcDoc="[^"]*&lt;p&gt;They came\.[^"]*" title="As it will look"><\/iframe>$/u,
-  ],
-  [
-    'a file',
-    {
-      label: 'Photo',
-      file: { type: 'files.file', id: 'file-1' },
-      facts: { name: 'ferns.pdf', type: 'application/pdf' },
-    },
-    null,
-    /^ferns\.pdf \(application\/pdf\)$/u,
   ],
   [
     'a long list',

@@ -95,11 +95,10 @@ operation that a release removed is held by nobody.
 
 The kernel keeps the whole list of names with each such action, because the list is small. One name
 stands for every tool of every connected server, so a server's tools don't lengthen the list. The
-list was measured in the standard distribution with the MCP feature added and three servers of 40
-tools each. As JSON, a card from the conversation kept 47 names in 784 bytes, and a send from the
-user's own client kept 110 names in 1,918 bytes. The limits can grow with a server, because a task
-that is given single tools keeps the name of each. A task that is given a whole server keeps one
-name.
+list was measured in the standard distribution with three servers of 40 tools each. As JSON, a card
+from the conversation kept 47 names in 784 bytes, and a send from the user's own client kept 110
+names in 1,918 bytes. The limits can grow with a server, because a task that is given single tools
+keeps the name of each. A task that is given a whole server keeps one name.
 
 ## Reads that record their own use
 
@@ -142,9 +141,9 @@ reads them from the input each time and keeps no copy in the action's own record
 receives a late result keeps a copy, and so does the record of a model's tool use. Each copy names
 the action it came from, so a forget of the action takes every copy.
 
-The kernel leaves `changed` out when the result, the summary or any line of the card is private, and
-when it can no longer put the words together. The results of `kernel.answer` and `kernel.result`
-never have it, because a line can turn private after the action ended.
+The kernel leaves `changed` out when it kept no words of the action, such as one that took a secret,
+and when the action's input is gone. The results of `kernel.answer` and `kernel.result` never have
+it, because no caller of theirs needs it.
 
 ## What arrives in the middle
 

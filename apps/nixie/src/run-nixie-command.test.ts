@@ -35,6 +35,7 @@ import {
   readTableRows,
   recordWorkers,
   throwHookFailure,
+  writeDamagedPage,
 } from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -833,7 +834,7 @@ test('it names each command with its flags in the usage line', async () => {
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \[screen\] \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie memory-show <item ID> \| nixie memory-edit <item ID>@<version> --text <text> \| nixie memory-retire <item ID>@<version> \| nixie memory-restore <item ID>@<version> \| nixie memory-forget <item ID>@<version> \| nixie memory-pin <item ID> \| nixie memory-unpin <item ID> \| nixie reset --only memories --yes \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-pause <id> \| nixie task-resume <id> \| nixie task-stop <id>, /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \[screen\] \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie memory-show <item ID> \| nixie memory-edit <item ID>@<version> --text <text> \| nixie memory-retire <item ID>@<version> \| nixie memory-restore <item ID>@<version> \| nixie memory-forget <item ID>@<version> \| nixie memory-pin <item ID> \| nixie memory-unpin <item ID> \| nixie reset --only memories --yes \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-pause <id> \| nixie task-resume <id> \| nixie task-interrupt <id> \| nixie task-stop <id>, /u,
     ),
   ]);
 });
@@ -882,6 +883,20 @@ test('it prints the rules, the cards and the mandates of a running nixie', async
   });
 });
 
+test('it reads the task that a running nixie is told to interrupt, and says that there is none', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const code = await ctx.run(['task-interrupt', 'pea-task']);
+
+  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
+    code: 1,
+    lines: ['refused: There is no task with that ID.'],
+  });
+});
+
 test('it backs up a running nixie through its host, which says how long the copy took', async () => {
   const ctx = setupTest();
 
@@ -924,7 +939,9 @@ test('it prints what nixie spent as one JSON line, and the charges of one tool',
   expect({ codes, printed }).toStrictEqual({
     codes: [0, 0, 1],
     printed: [
-      expect.stringMatching(/^\{"day":"\d{4}-\d{2}-\d{2}","tools":\[\{"tool":"web\.search",.*\}$/u),
+      expect.stringMatching(
+        /^\{"day":"\d{4}-\d{2}-\d{2}","dayEndsInMs":\d+,"tools":\[\{"tool":"web\.search",.*\}$/u,
+      ),
       expect.stringMatching(/^\{.*"charges":\[\].*\}$/u),
       expect.stringMatching(/^refused: .*It has web\.search, images\.draw/u),
     ],
@@ -3032,7 +3049,7 @@ test('it answers health --live with 0 through a whole start that copies and upgr
   expect({ codes, copies }).toStrictEqual({ codes: [0], copies: 1 });
 });
 
-test('it answers health with each part once a start has checked it', async () => {
+test('it answers health with each part and its line within seconds of a start', async () => {
   const ctx = setupTest();
   const printed: string[] = [];
 
@@ -3050,6 +3067,7 @@ test('it answers health with each part once a start has checked it', async () =>
       },
     );
 
+    expect(printed.at(-1)).toInclude('No plan is signed in.');
     expect(exit).toBe(0);
 
     return exit;
@@ -3067,10 +3085,56 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'files', isReady: true },
         { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
         { part: 'turns', isReady: true },
-        { part: 'models', isReady: true },
+        { part: 'models', isReady: true, note: 'No plan is signed in.' },
+        { part: 'google', isReady: true },
         { part: 'work', isReady: true },
       ],
     },
+  });
+});
+
+test('it starts on a store with a damaged page, and health says so and is unready', async () => {
+  const ctx = setupTest();
+  const port = claimFreePorts(1).take();
+
+  await ctx.writeInstalledStore();
+
+  // A start reads nothing through this index.
+  writeDamagedPage(ctx.dataPath, 'notebook_links_to');
+
+  await ctx.startRunning({ NIXIE_PORT: String(port) });
+
+  await waitFor(async () => {
+    const printed: string[] = [];
+
+    await ctx.run(
+      ['health'],
+      {},
+      {
+        print: (line) => {
+          printed.push(line);
+        },
+      },
+    );
+
+    expect(JSON.parse(printed.at(-1) ?? '')).toStrictEqual({
+      status: 'unready',
+      parts: expect.arrayContaining([
+        {
+          part: 'store',
+          isReady: false,
+          reason: expect.stringMatching(/^the integrity check found \d+ problems?$/u),
+        },
+      ]),
+    });
+  });
+
+  const ready = await fetch(`http://localhost:${String(port)}/health/ready`);
+  const word = await ready.json();
+
+  expect({ status: ready.status, word }).toStrictEqual({
+    status: 503,
+    word: { status: 'unready' },
   });
 });
 
@@ -3120,6 +3184,8 @@ test('it names the sandboxes in its health when their host is away as nixie star
 
     const read: unknown = JSON.parse(printed.at(-1) ?? '');
 
+    // Health says degraded too before each part's first check.
+    expect(printed.at(-1)).not.toInclude('not checked yet');
     expect(read).toHaveProperty('status', 'degraded');
 
     return read;
@@ -3135,6 +3201,7 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
       { part: 'turns', isReady: true },
       expect.objectContaining({ part: 'models', isReady: true }),
+      { part: 'google', isReady: true },
       { part: 'work', isReady: true },
     ],
   });

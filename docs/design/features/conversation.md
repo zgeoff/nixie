@@ -249,8 +249,9 @@ if (turn !== null && !calls.some(isAtWork)) {
 - The cut turn counts as interrupted. The page says "Your message cut in" there when your message
   came within 5 seconds of the turn's end. Without that limit, the page would mislabel a turn that
   you interrupted after your message had waited for a tool.
-- A tool that the assistant asked for in that same instant, and that hadn't begun, reads as
-  interrupted. The assistant may ask for it again.
+- When your message arrives just before the assistant's request for a tool is stored, the tool
+  doesn't run and reads as interrupted. The assistant may ask for it again. Once the request is
+  stored, your message waits for the tool, even if the tool hasn't begun.
 - A message that comes during a summary makes the summary start over.
 - The [cases below](#how-its-built) prove it.
 
@@ -305,7 +306,9 @@ loaded, and "Keep it running" leaves everything as it was.
 - Stop ends the turn, cancels each queued send, and ends each timer that the assistant set to wake
   the conversation. A wait for something else, such as a mail, stays.
 - The conversation then stays stopped. Messages still arrive, from you too, and wait. **Restart**
-  starts a turn when something waits to be read. You can't close the conversation.
+  starts a turn when something waits to be read. You can't close the conversation. After a Stop in
+  the wait before a retry, v1's Restart tries the same turn again, and v2's doesn't, because Stop
+  ended that turn.
 - A send that has begun finishes, and the assistant hears how it went once you restart.
 - A cancelled send never goes. The hold keeps it waiting while the conversation is stopped. After
   Restart its next try is denied. The kernel ends the send with no reason, for a rule and a stop
@@ -370,7 +373,7 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
   of messages. When a page holds more than 200 actions, it reads on with `afterSeq`.
 - The line names each tool with what it worked on, and ends with the turn's totals, such as "Read
   the page example.com/seeds; Search the notebook for tomatoes · 2 memories · 41k / 200k · 12.3s".
-  `kernel.activity` gives the words for each tool. A tool with no words there, such as a private
+  `kernel.activity` gives the words for each tool. A tool with no words there, such as a forgotten
   one, shows its name.
 - The message under a failed turn says why it failed. A turn that ended in silence says "ended with
   no reply", one that you interrupted says "You interrupted this turn", and one that your message
@@ -393,11 +396,13 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
 - A message to or from a task is one line, such as 'Received a message from the task "Seed prices"',
   which links to it on the task's page. Such a message carries the ID of the task's thread, which
   sent it or got it, and any web module can say what page a thread has. Tasks does that for its own
-  threads:
+  threads. News that a feature tells of a thread, such as a start that a task missed, keeps its
+  words and has the link beside them:
 
   ```ts
   // conversation.read, on a message from a task. One that went to a task gives threadID in the same way
   { kind: 'sender', sender: 'tasks', threadID: 'tasks/…' } // NEW: threadID, the thread that sent it, got it or that it tells of
+  { kind: 'sender', sender: 'tasks', threadID: 'tasks/…', isAbout: true } // NEW: isAbout, on news that only tells of the thread
 
   // A web module, NEW. It gives what describeFile gives, or null for a thread that isn't its own
   describeThread({ threadID, atMs }, read) // → { label: 'the task "Seed prices"', to: '/tasks/…' }

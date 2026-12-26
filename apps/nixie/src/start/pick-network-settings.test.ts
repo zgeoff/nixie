@@ -85,7 +85,7 @@ test('it refuses a renewal to a name that resolves into the deny list, before an
       sources: [],
       value: {
         input: { kind: 'present', value: { ref: sent } },
-        card: null,
+
         result: {
           kind: 'sent',
           actionID: expect.any(String),
@@ -111,7 +111,7 @@ test("it refuses the secrets service's renewal to an address on the deny list, o
     sources: [],
     value: {
       input: { kind: 'present', value: { ref: sent } },
-      card: null,
+
       result: {
         kind: 'sent',
         actionID: expect.any(String),

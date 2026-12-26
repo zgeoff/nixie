@@ -193,4 +193,17 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await sql`ALTER TABLE threads_messages ADD COLUMN about_thread_id TEXT`.execute(db);
     },
   },
+  {
+    // The projection's new version fills it at the next start.
+    name: 'add-wake-set-times',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_waits ADD COLUMN last_wake_set_at_ms INTEGER`.execute(db);
+    },
+  },
+  {
+    name: 'drop-user-turns',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_threads DROP COLUMN is_user_turn`.execute(db);
+    },
+  },
 ];

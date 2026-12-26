@@ -154,6 +154,13 @@ interface ReadTx {
   readonly wired: WiredRead;
 }
 
+export interface RemoveOptions {
+  // Use 'dropped' only for a value that nixie made and nothing came to use, such as a new password
+  // that the site refused. It is erased in the same commit, and the action that made it keeps its
+  // result, because this counts as no forget. It throws for a sign-in.
+  readonly old: 'dropped';
+}
+
 // A feature's secrets of one type. It never sees a value.
 export interface SecretHandle {
   // Adds one, or changes the one ref names. A change of sites or signIn throws
@@ -163,7 +170,7 @@ export interface SecretHandle {
 
   // From this commit nobody can use it. The service then tells its provider and erases it, and a
   // crash in between only delays them. Returns false for one that is gone already.
-  readonly remove: (tx: WriteTx, ref: string) => Promise<boolean>;
+  readonly remove: (tx: WriteTx, ref: string, options?: RemoveOptions) => Promise<boolean>;
   readonly list: (tx: ReadTx) => Promise<SecretsList>;
 
   // Signs with a key pair by ES256, and gives the 64 raw bytes. It opens a read of its own, so a

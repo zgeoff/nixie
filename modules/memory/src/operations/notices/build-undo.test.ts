@@ -236,6 +236,97 @@ test('it keeps an undo available across a restart', async () => {
   expect(readDone(undone)).toStrictEqual(written);
 });
 
+test.each([
+  { from: 'self', to: 'owner', effects: ['memory.change-owner', 'memory.change-self'] },
+  { from: 'owner', to: 'self', effects: ['memory.change-self', 'memory.change-owner'] },
+  { from: 'owner', to: 'shared', effects: ['memory.change-shared', 'memory.change-owner'] },
+] as const)(
+  'it tells the rules of both subjects when the conversation undoes a move from $from to $to',
+  async (row) => {
+    const judged: (readonly string[])[] = [];
+
+    const ctx = await startMemoryHost({
+      onJudged: (operation, _input, effects) => {
+        if (operation === 'memory.undo') {
+          judged.push(effects);
+        }
+      },
+    });
+
+    const fact = await readDoneValue(
+      ctx.owner.act('memory.remember', {
+        ...ctx.labels,
+        text: 'Answers too long',
+        subject: row.from,
+      }),
+    );
+
+    const conversation = ctx.inThread('conversation');
+
+    await conversation.act('memory.edit', { itemID: fact.itemID, version: 1, subject: row.to });
+
+    const changeIDs = await ctx.readChangeIDs();
+
+    await readDoneValue(conversation.act('memory.undo', { notice: changeIDs.at(-1) ?? '' }));
+
+    expect(judged[0]).toStrictEqual(['memory.undo', ...row.effects]);
+  },
+);
+
+test('it tells the rules of one subject when the conversation undoes an edit that moved nothing', async () => {
+  const judged: (readonly string[])[] = [];
+
+  const ctx = await startMemoryHost({
+    onJudged: (operation, _input, effects) => {
+      if (operation === 'memory.undo') {
+        judged.push(effects);
+      }
+    },
+  });
+
+  const fact = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Cycles to work',
+      subject: 'owner',
+    }),
+  );
+
+  const conversation = ctx.inThread('conversation');
+
+  await conversation.act('memory.edit', { itemID: fact.itemID, version: 1, text: 'Walks to work' });
+
+  const changeIDs = await ctx.readChangeIDs();
+
+  await readDoneValue(conversation.act('memory.undo', { notice: changeIDs.at(-1) ?? '' }));
+
+  expect(judged[0]).toStrictEqual(['memory.undo', 'memory.change-owner']);
+});
+
+test("it moves a fact back to the assistant itself on the user's own undo", async () => {
+  const ctx = await startMemoryHost();
+
+  const fact = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Answers too long',
+      subject: 'self',
+    }),
+  );
+
+  await ctx
+    .inThread('conversation')
+    .act('memory.edit', { itemID: fact.itemID, version: 1, subject: 'owner' });
+
+  const changeIDs = await ctx.readChangeIDs();
+
+  await readDoneValue(ctx.owner.act('memory.undo', { notice: changeIDs.at(-1) ?? '' }));
+
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [fact.itemID] });
+
+  expect(readRecalled(recalled).items.map((item) => item.subject)).toStrictEqual(['self']);
+});
+
 test('it refuses an undo of a change the owner made, which has no notice', async () => {
   const ctx = await setupTest();
 

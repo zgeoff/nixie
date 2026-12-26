@@ -54,7 +54,6 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
     network: { fetch: refuse, connect: refuse },
     stopped: never,
     interrupted: never,
-    isForUser: false,
     forgotten: () => never,
   };
 
@@ -85,7 +84,6 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
         text: 'Waiting.',
         isError: false,
         sources: [],
-        isPrivate: false,
       };
     };
 

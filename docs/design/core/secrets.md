@@ -223,6 +223,10 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
   is over.
 - Secrets never removes a made value by itself. The feature that asked for the value removes it. For
   example, the vault removes the old password once the site's page has moved on.
+- `remove(tx, ref, { old: 'dropped' })` is for a value that nixie made and nothing came to use, such
+  as a new password that a site refused. It erases the value in the same commit and counts as no
+  forget, so the action that made the value keeps its result, and you still learn how it ended.
+  Secrets refuses it for a sign-in, whose provider must first hear that it is over.
 
 ### Bringing in
 
@@ -357,7 +361,6 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 
 ## Not built yet
 
-- Nothing calls `importKept` yet. The [import from v1](../features/import-from-v1.md) needs it.
 - No feature drives a browser, so what the assistant opens or types there isn't scanned yet.
 
 ## Out of scope

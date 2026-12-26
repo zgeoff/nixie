@@ -48,10 +48,6 @@ export interface ThreadsTables {
     is_interrupted: 0 | 1;
     next_at_ms: number | null;
 
-    // 1 from the step that takes a message of the user's until the turn it is in ends, so a pause
-    // can let that turn go on.
-    is_user_turn: 0 | 1;
-
     // 1 from a step that ends with its turn unfinished, such as for a retry, until one ends with it
     // finished.
     is_turn_open: 0 | 1;
@@ -180,6 +176,7 @@ export interface ThreadsTables {
     until_ms: number | null;
     window_ms: number;
     last_wake_at_ms: number | null;
+    last_wake_set_at_ms: number | null;
 
     // Since when nothing offers its trigger, or null while something does.
     gone_since_ms: number | null;

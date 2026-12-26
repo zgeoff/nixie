@@ -3,7 +3,7 @@ import { startGarden } from '../test-utils/start-garden.ts';
 
 async function setupTest() {
   const rake = { name: 'shed_rake', description: 'Rakes the leaves.', inputSchema: {} };
-  const done = { kind: 'done', isError: false, sources: [], isPrivate: false } as const;
+  const done = { kind: 'done', isError: false, sources: [] } as const;
 
   // The model's search loads the rake, in the form that rakeForm holds then.
   const rakeForm = { description: rake.description };

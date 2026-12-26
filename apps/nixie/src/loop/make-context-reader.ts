@@ -15,6 +15,9 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
   // How many moments the week has, for the conversation.
   readonly readWeekLine: (wired: WiredRead) => Promise<string>;
 
+  // The Google accounts that are broken, off or about to end.
+  readonly googleStatus: ContextSource;
+
   // A fresh random ID, for the tags around each memory's words.
   readonly newID: () => string;
 
@@ -22,8 +25,9 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
   readonly readTaskContext: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
 }
 
-// Reads the context sources of a thread: its status lines, then the skills it has, then memory, then
-// the week's count of moments. A task reads memory only when it was given it, and no count.
+// Reads the context sources of a thread: its status lines, with those of the Google accounts, then the
+// skills it has, then memory, then the week's count of moments. A task reads memory only when it was
+// given it, and no count.
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
@@ -47,6 +51,7 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
       return [
         makeStatusContext({ ...status, version: NIXIE_VERSION }),
         warnOfKey,
+        needs.googleStatus,
         needs.readSkills,
         remember,
         makeWeekSource(weekLine),
@@ -56,8 +61,9 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
     const context = await needs.readTaskContext(wired, threadID);
 
     const opening = makeStatusContext({ ...status, version: null });
+    const given = [opening, needs.googleStatus, needs.readSkills];
 
-    return context.memory ? [opening, needs.readSkills, remember] : [opening, needs.readSkills];
+    return context.memory ? [...given, remember] : given;
   };
 }
 

@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pickStartSwitches } from './pick-start-switches.ts';
 import { runControlProgram } from './run-control-program.ts';
 import { startContainerRemoval } from './start-container-removal.ts';
 import { startShop } from './start-shop.ts';
@@ -24,15 +25,11 @@ export async function runVerifyHarness(): Promise<void> {
 
   stack.defer(() => cleanup.run());
 
-  // A start with NIXIE_VERIFY_CODE=1 runs the model's code in Docker containers.
-  const hasCode = process.env['NIXIE_VERIFY_CODE'] === '1';
-
-  // A start with NIXIE_VERIFY_BACKUPS=1 turns backups on.
-  const hasBackups = process.env['NIXIE_VERIFY_BACKUPS'] === '1';
+  const switches = pickStartSwitches(process.env);
 
   // A start with NIXIE_VERIFY_COMPUTER=<image> runs the assistant's computer in a container of it.
   const computerImage = process.env['NIXIE_VERIFY_COMPUTER'] ?? '';
-  const shop = computerImage === '' ? null : startShop();
+  const shop = computerImage === '' ? null : await startShop(folder);
 
   if (shop !== null) {
     stack.defer(shop.stop);
@@ -40,14 +37,14 @@ export async function runVerifyHarness(): Promise<void> {
 
   const local = await writeLocalNixie({
     folder,
-    hasCode,
-    hasBackups,
-    computer: shop === null ? null : { image: computerImage, sitePort: shop.port },
+    ...switches,
+    computer: shop === null ? null : { image: computerImage, site: shop },
   });
 
-  const hasContainers = hasCode || shop !== null;
+  const hasContainers = switches.hasCode || switches.hasDrawing || shop !== null;
 
-  // A stop in the middle of a code run can end nixie, and this harness, before the container goes.
+  // A stop in the middle of a code run or a drawing can end nixie, and this harness, before the
+  // container goes.
   if (hasContainers) {
     cleanup.run = startContainerRemoval({
       folder,
@@ -61,6 +58,7 @@ export async function runVerifyHarness(): Promise<void> {
     env: local.env,
     nixiePort: 0,
     controlPort: 0,
+    toolServerPort: 0,
     realModelURL: null,
     commit: 'worktree',
 
@@ -79,6 +77,7 @@ export async function runVerifyHarness(): Promise<void> {
         control: serving.control,
         cli: local.cliPath,
         db: serving.dataPath,
+        googlePage: serving.googlePage,
       };
 
       process.stdout.write(`${JSON.stringify(ready)}\n`);

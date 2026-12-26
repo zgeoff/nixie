@@ -27,10 +27,11 @@ export async function requestPage(
   context: FetchContext,
 ): Promise<RequestEnd> {
   let address = start;
+  let given = start.href;
   let sentBy: string | null = null;
 
   for (let number = 0; number <= deps.settings.redirects; number += 1) {
-    const refusal = await readHopRefusal(deps, asked, { address, number, sentBy }, context);
+    const refusal = await readHopRefusal(deps, asked, { address, given, number, sentBy }, context);
 
     if (refusal !== null) {
       return refusal;
@@ -53,6 +54,7 @@ export async function requestPage(
 
     sentBy = address.host;
     address = next.address;
+    given = answer.location;
   }
 
   return {

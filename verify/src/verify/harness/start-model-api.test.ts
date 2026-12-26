@@ -79,6 +79,23 @@ test('it answers from the script after a reset to the scripted model, and asks t
   expect(ctx.asked).toStrictEqual([]);
 });
 
+test('it writes the words of a reply before the call it makes', async () => {
+  const ctx = setupTest();
+
+  ctx.model.reset('scripted');
+
+  ctx.model.addReplies({
+    sayFirst: 'Let me look at the plums.',
+    toolUse: { name: 'orchard_look', input: {} },
+  });
+
+  const answer = await ctx.ask();
+  const text = await answer.text();
+
+  expect(text.indexOf('orchard_look')).toBeGreaterThan(text.indexOf('Let me look at the plums.'));
+  expect(text).toContain('Let me look at the plums.');
+});
+
 test('it never answers a request for the working line with the reply of a turn', async () => {
   const ctx = setupTest();
 
@@ -94,6 +111,29 @@ test('it never answers a request for the working line with the reply of a turn',
   const text = await turn.text();
 
   expect(line.status).toBe(400);
+  expect(text).toContain('Pick them on Friday.');
+});
+
+test('it refuses each request as overloaded while it is down, and keeps the reply that waits', async () => {
+  const ctx = setupTest();
+
+  ctx.model.reset('scripted');
+  ctx.model.addReplies({ text: 'Pick them on Friday.' });
+  ctx.model.setDown(true);
+
+  const refused = await ctx.ask();
+  const refusal = await refused.json();
+
+  ctx.model.setDown(false);
+
+  const answer = await ctx.ask();
+  const text = await answer.text();
+
+  expect({ status: refused.status, refusal }).toStrictEqual({
+    status: 529,
+    refusal: { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } },
+  });
+
   expect(text).toContain('Pick them on Friday.');
 });
 

@@ -437,7 +437,6 @@ test.each<{
             text: 'It opened.',
             isError: false,
             sources: [],
-            isPrivate: false,
           };
         },
       },
@@ -815,11 +814,6 @@ test('it tells the model once how long a pause of nixie held its work', async ()
 test.each([
   { title: 'asks the model nothing more for a runner that a hold stops', options: {}, asked: 1 },
   {
-    title: 'goes on asking the model for a runner that answers the user in a hold',
-    options: { runsWhileHeld: 'user' },
-    asked: 2,
-  },
-  {
     title: 'goes on asking the model for a runner that no hold stops',
     options: { runsWhileHeld: true },
     asked: 2,
@@ -840,8 +834,8 @@ test.each([
   });
 });
 
-test('it tries a busy model again for the user while a restored store is held', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+test('it tries a busy model again while a restored store is held, for a runner that no hold stops', async () => {
+  const ctx = await setupTest({ runsWhileHeld: true });
 
   ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } }, { text: 'Hello.' });
 
@@ -859,8 +853,8 @@ test('it tries a busy model again for the user while a restored store is held', 
   });
 });
 
-test('it compacts a full transcript and answers the user while a restored store is held', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user', contextWindow: 1000 });
+test('it compacts a full transcript and answers while a restored store is held, for a runner that no hold stops', async () => {
+  const ctx = await setupTest({ runsWhileHeld: true, contextWindow: 1000 });
 
   ctx.script(
     {
@@ -883,8 +877,8 @@ test('it compacts a full transcript and answers the user while a restored store 
   });
 });
 
-test('it answers the user while a restored store is held, and sends nothing else outside until they resume', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true });
+test('it sends nothing but its answer while a restored store is held, for a runner that no hold stops, until the user resumes', async () => {
+  const ctx = await setupTest({ runsWhileHeld: true, hasOrdering: true });
 
   ctx.script(
     { toolUses: [{ name: 'garden_order', input: { bed: 'north' } }] },
@@ -908,7 +902,7 @@ test('it answers the user while a restored store is held, and sends nothing else
 });
 
 test('it orders nothing again for an answer whose actions a restored copy lacks, and still makes a change inside nixie', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true, hasPlanting: true });
+  const ctx = await setupTest({ hasOrdering: true, hasPlanting: true });
 
   ctx.script(
     {
@@ -1006,7 +1000,7 @@ test.each([
 );
 
 test('it tells a turn once of the restore that cut it, while nixie is still held', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest({ runsWhileHeld: true });
 
   const cut = ctx.scriptHeld({ text: 'Lost.' });
 
@@ -1031,7 +1025,7 @@ test('it tells a turn once of the restore that cut it, while nixie is still held
 });
 
 test('it orders what the model asks for after a restore', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user', hasOrdering: true });
+  const ctx = await setupTest({ hasOrdering: true });
 
   ctx.script(
     { toolUses: [{ name: 'garden_order', input: { bed: 'north' } }] },
@@ -1729,6 +1723,79 @@ test('#healthCheck is not ready from the first refused credential, a restart inc
     restarted: notReady,
     after: { isReady: true },
   });
+});
+
+test('#healthCheck is not ready from the third failure in a row of a turn that still tries again, a restart included, until the model answers', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+    { fail: { error: 'server_error', detail: 'the reply was a 500' } },
+    { text: 'Hello.' },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  const second = await ctx.checkHealth();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  const third = await ctx.checkHealth();
+
+  await ctx.restart();
+
+  const restarted = await ctx.checkHealth();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  const notReady = {
+    isReady: false,
+    reason: "The conversation's last 3 model requests failed, the last with server_error.",
+  };
+
+  expect({ second, third, restarted, after: await ctx.checkHealth() }).toStrictEqual({
+    second: { isReady: true },
+    third: notReady,
+    restarted: notReady,
+    after: { isReady: true },
+  });
+});
+
+test('#healthCheck stays ready when a task gives up after its failures', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+  );
+
+  await ctx.plant('prices');
+  await ctx.sayTo('prices', 'Read the price list.');
+  await ctx.settle();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  ctx.clock.advance(300_000);
+
+  await ctx.settle();
+
+  expect({
+    ends: ctx.turnEnds.map((end) => end.outcome),
+    health: await ctx.checkHealth(),
+  }).toStrictEqual({ ends: ['failed'], health: { isReady: true } });
 });
 
 test('it reads context for a message that joins the turn, from the words of that message alone', async () => {

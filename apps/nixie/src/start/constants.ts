@@ -1,7 +1,7 @@
 import type { Effect } from '@heynixie/kernel';
 import type { Tap } from '@heynixie/rules';
 import type { NixieFeatures, NixieOperations } from './build-nixie-features.ts';
-import type { RuleSettings } from './types.ts';
+import type { GoogleSettings, RuleSettings, WakeSettings } from './types.ts';
 
 // The name of each feature that is in. A list typed by it stops compiling when it names one that is
 // left out.
@@ -49,14 +49,21 @@ export const TASKS_FEATURE = 'tasks';
 export const CONTEXT_CALLER = 'context';
 
 // Those reads. They never ask, so a rule that asks before reads takes no memory away from a turn.
-export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
+export const CONTEXT_OPERATIONS = [
+  'memory.context',
+  'google.read-status',
+  'models.context',
+] as const;
 
 // What a task may wait for.
 export const NIXIE_TRIGGERS = [
   'time.at',
   'time.repeats',
   'conversation.quiet',
+  'texts.arrived',
+  'google.mail-arrived',
   'screens.changed',
+  'mail.arrived',
 ] as const;
 
 // What starts a task by each trigger, for a wait that has no words of its own.
@@ -64,8 +71,14 @@ export const TRIGGER_DESCRIPTIONS = {
   'time.at': 'One time comes.',
   'time.repeats': 'A time comes again and again.',
   'conversation.quiet': 'The conversation has been quiet for a while.',
+  'texts.arrived': "A text arrives at the assistant's phone number.",
+  'google.mail-arrived': 'A mail arrives in one of the Google accounts.',
   'screens.changed': 'A wall screen goes online or offline.',
+  'mail.arrived': "A mail arrives in the assistant's own mailbox.",
 } as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
+
+// Each kind of place that a task may list, for your one yes to cover what its tools change there.
+export const TASK_PLACE_KINDS = ['address', 'host', 'origin', 'payment-frame', 'server'] as const;
 
 // The memory and skill operations that a task has by a setting of its own, and what comes with the tool
 // that starts a task. A list of tools has to name those that write memory.
@@ -104,6 +117,7 @@ export const HOST_MEMORY_ACTIONS = [
 
 // What the host's commands do to a task that can't be undone, which a starter rule allows.
 export const HOST_TASK_ACTIONS = [
+  'agent.interrupt',
   'tasks.stop',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
@@ -114,6 +128,7 @@ export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
   ...HOST_MEMORY_ACTIONS,
   ...HOST_TASK_ACTIONS,
+  'tasks.read',
   'kernel.pause',
   'kernel.resume',
   'threads.read-restored',
@@ -192,6 +207,18 @@ export const RULE_SETTINGS = {
   lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
 } as const satisfies RuleSettings;
 
+// The settings of Google that a deployment leaves out: 2 minutes and 2 days.
+export const GOOGLE_SETTINGS = {
+  gmailPollIntervalMs: 2 * 60 * 1000,
+  breakNoticeMs: 2 * 24 * 60 * 60 * 1000,
+} as const satisfies GoogleSettings;
+
+// The settings of the waits for news from outside that a deployment leaves out: 15 minutes and 7 days.
+export const WAKE_SETTINGS = {
+  windowMs: 15 * 60 * 1000,
+  replyExpiryMs: 7 * 24 * 60 * 60 * 1000,
+} as const satisfies WakeSettings;
+
 // The changes to what the assistant knows or may do, by the setting that says how long each waits for
 // your answer.
 export const LONG_QUESTIONS = {
@@ -204,13 +231,18 @@ export const LONG_QUESTIONS = {
 
 export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
 
+// What the vault's operations do beside the act that each is named for, as a rule's effects.
+type VaultEffect = 'vault.end-locked' | 'vault.open-locked' | 'vault.widen-group';
+
 // What asks whatever a rule says, beside what widens access: letting a task write facts about the
-// assistant itself. Those of places widen access, so they ask anyway. Here a task's card can name each
-// among what may still ask.
+// assistant itself, a new site for an entry, and an act that opens a locked entry. Those of places
+// widen access, so they ask anyway. Here a task's card can name each among what may still ask.
 export const ALWAYS_ASK: readonly Effect[] = [
   'tasks.give-own-note',
   'places.propose',
   'places.propose-contact',
+  'vault.add-site',
+  'vault.open-locked',
 ];
 
 // Pressing a control of a page, or filling one in. A site can put anything behind a control, so a card
@@ -221,20 +253,31 @@ export const ONE_PRESS_EFFECTS = ['computer.send'] as const;
 export const WEB_TRANSPORT = 'http';
 
 // What takes another tap than the usual one, which is a tap in the last ten minutes for whatever widens
-// access. A code for one more browser takes none. Removing a passkey, and changing when a
-// browser locks itself, each take a tap of their own.
+// access. A code for one more browser takes none. Removing a passkey, changing when a browser locks
+// itself, and opening or replacing what is locked each take a tap of their own.
 export const TAP_LEVELS = {
   'devices.issue-code': 'none',
   'devices.revoke-passkey': 'every-time',
   'devices.set-auto-lock': 'every-time',
+  'vault.open-locked': 'every-time',
+  'vault.unlock': 'every-time',
+  'vault.end-locked': 'every-time',
   'vault.set-up-lock': 'every-time',
   'vault.add-lock-copy': 'every-time',
   'vault.replace-recovery-copy': 'every-time',
   'secrets.reveal': 'every-time',
+  'vault.forget': 'recent',
+  'vault.widen-group': 'recent',
 
   // You can take a mark back at once.
   'places.mark': 'none',
-} as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
+} as const satisfies Partial<Record<VaultEffect | keyof NixieOperations, Tap>>;
+
+// How long a sign-up stays unfinished before you are told.
+export const PENDING_NOTICE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
+// How many pages of failed fills nixie keeps.
+export const FAILED_PAGES_KEPT = 50;
 
 // How long nixie keeps what each action returned before it erases it.
 export const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;

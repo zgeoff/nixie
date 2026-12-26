@@ -1,18 +1,15 @@
-import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeAskedReminders } from './write-asked-reminders.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
 
-// The user opens a private note, pauses and resumes nixie and one thread, a worker fails and works again, and nixie is
+// The user pauses and resumes nixie and one thread, a worker fails and works again, and nixie is
 // restored from a backup.
 export const KERNEL_HOST_STORY: StoryPart = {
   feature: 'kernel',
   name: 'kernel-host',
   write: async (nixie) => {
     await writeAskedReminders(nixie, [{ note: 'Lift the dahlias', hours: 100 }]);
-    await writeOpened(nixie);
     await writeSubjectHolds(nixie);
     await writeFailures(nixie);
     await writeRestored(nixie);
@@ -24,27 +21,6 @@ export const KERNEL_HOST_STORY: StoryPart = {
     { operation: 'reminders.list', input: {} },
   ],
 };
-
-const listedAction = z.object({ id: z.string(), operation: z.string() });
-const listedActions = z.object({ records: z.array(listedAction) });
-
-// The user opens the private words of a note.
-async function writeOpened(nixie: StoryNixie): Promise<void> {
-  await nixie.actAs('assistant', 'notebook.write', {
-    title: 'Birthday',
-    body: 'Wrap the trowel in the shed.',
-    isPrivate: true,
-  });
-
-  const answer = await nixie.act('kernel.activity', { limit: 200 });
-
-  const listed = listedActions.parse(answer);
-  const written = listed.records.find((record) => record.operation === 'notebook.write');
-
-  invariant(written !== undefined, 'the assistant wrote a private note');
-
-  await nixie.act('kernel.result', { actionID: written.id, showPrivate: true });
-}
 
 const THREAD = { type: 'threads.thread', id: 'conversation' };
 

@@ -264,6 +264,39 @@ test('it tells a browser that the assistant asks you to take over the computer',
   ]);
 });
 
+test('it tells a browser, with no sound, of a sign-up that stayed unfinished for 7 days', async () => {
+  const notified = await startNotifiedNixie();
+  const phone = await notified.addBrowser('Potting shed phone');
+
+  await notified.leaveSignUp();
+
+  notified.clock.advance(7 * 24 * 60 * 60 * 1000);
+
+  await notified.passUntil(() => phone.listReceived().length > 0);
+
+  expect(phone.listReceived()).toStrictEqual([
+    {
+      text: 'nixie has 1 thing for you.',
+      link: 'https://nixie.example/approvals',
+      isLoud: false,
+    },
+  ]);
+});
+
+test('it tells a browser again, silently, once the ask to take over is withdrawn', async () => {
+  const notified = await startNotifiedNixie();
+  const phone = await notified.addBrowser('Potting shed phone');
+
+  await notified.askToTakeOver();
+  await notified.passUntil(() => phone.listReceived().length > 0);
+  await notified.withdrawAsk();
+  await notified.passUntil(() => phone.listReceived().length > 1);
+
+  expect(phone.listReceived().slice(1)).toStrictEqual([
+    { text: 'Nothing waits for you now.', link: 'https://nixie.example/approvals', isLoud: false },
+  ]);
+});
+
 test('it sends nothing to a browser that signed out', async () => {
   const notified = await startNotifiedNixie();
   const laptop = await notified.addBrowser('Seed ledger laptop');

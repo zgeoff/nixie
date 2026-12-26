@@ -28,7 +28,7 @@ export interface StepThreadParts {
 
 // What a use comes to when nobody waits for its action any more.
 const CUT_USE: KeyedUse = {
-  outcome: { kind: 'failed', text: CUT_ACTION_TEXT, isError: true, sources: [], isPrivate: false },
+  outcome: { kind: 'failed', text: CUT_ACTION_TEXT, isError: true, sources: [] },
   isCut: true,
   questionShortID: null,
 };
@@ -253,7 +253,6 @@ export function buildStepThread<S extends Scope>(
         return { tool: toolName, result, shortID };
       },
       isInterrupted: () => step.interrupted.aborted,
-      isForUser: step.isForUser,
       forgotten: step.forgotten,
       readUnread: async () => {
         const unread = await step.unread();

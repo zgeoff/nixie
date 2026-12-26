@@ -9,7 +9,7 @@ import { createImages } from '@heynixie/images';
 import { buildImageImportEvents } from '@heynixie/images/import';
 import type { ImageImport } from '@heynixie/images/import';
 import { allowAll, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
-import type { ScrubPayload } from '@heynixie/kernel';
+import type { ScrubPayload, ShortIDs } from '@heynixie/kernel';
 import {
   activateImport,
   buildSubjectsService,
@@ -120,6 +120,9 @@ async function setupTest(contents: V1Contents) {
   const clock = manualClock(1_000_000);
   const opening = { keyRing, clock, ids, roles: { owner: 'Owner', assistant: 'Assistant' } };
 
+  // the short IDs of the host that starts later
+  const hosted = Promise.withResolvers<ShortIDs>();
+
   const images = createImages({
     providers: [],
     defaults: {
@@ -136,6 +139,16 @@ async function setupTest(contents: V1Contents) {
     paid: {
       charge: () => Promise.resolve(),
       settle: () => Promise.resolve(),
+    },
+    readShortID: async (wired, subject) => {
+      const shortIDs = await hosted.promise;
+
+      return shortIDs.readShortID(subject, wired);
+    },
+    resolveShortID: async (wired, shortID) => {
+      const shortIDs = await hosted.promise;
+
+      return shortIDs.resolve(shortID, wired);
     },
     clock,
   });
@@ -354,6 +367,8 @@ async function setupTest(contents: V1Contents) {
       invariant(started.kind === 'started', `nixie did not start: ${JSON.stringify(started)}`);
       onTestFinished(() => started.host.stop({ graceMs: 0 }));
 
+      hosted.resolve(started.host.shortIDs);
+
       const user = started.host.capability(owner, [
         'images.list',
         'images.read',
@@ -462,7 +477,7 @@ test('it reports each image that it brought, and verify finds nothing amiss', as
   });
 });
 
-test('it brings an edit with its prompt, its newest name, its pin and the image it started from', async () => {
+test('it brings an edit under its v1 ID, with its prompt, its newest name, its pin and the image it started from', async () => {
   const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
 
   const ctx = await setupTest({
@@ -503,12 +518,13 @@ test('it brings an edit with its prompt, its newest name, its pin and the image 
   await ctx.runImport();
 
   const nixie = await ctx.startNixie();
-  const read = await nixie.read('uuid-storm');
+  const read = await nixie.read('storm00001');
 
   expect(read).toMatchObject({
     kind: 'done',
     value: {
       imageID: 'uuid-storm',
+      shortID: 'storm00001',
       fromImageID: 'uuid-heron',
       origin: 'drawn',
       size: '8x6',

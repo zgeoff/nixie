@@ -5,11 +5,20 @@
 - [sign-in](feature-sign-in.md): Enrol a browser with a code, and sign it in
 - [devices](feature-devices.md): See and sign out browsers, and add or remove a passkey
 - [lock](feature-lock.md): Lock a browser, and open it with a passkey
-- [locked-secrets](feature-locked-secrets.md): Set up locks for secrets, and make a recovery code
+
+## Vault
+
+- [locked-secrets](feature-locked-secrets.md): Lock an entry of the vault, and sign in with it once
+  you tap
+- [sign-in-to-account](feature-sign-in-to-account.md): Add an account to the vault, and have the
+  assistant sign in with it
+- [sign-up-for-account](feature-sign-up-for-account.md): Have the assistant open an account, with a
+  password that nixie makes
 
 ## Conversation
 
 - [chat](feature-chat.md): Send a message, and read the reply
+- [mail](feature-mail.md): Connect a mailbox, send a mail, and wake on its reply
 - [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
@@ -19,6 +28,7 @@
 - [screens](feature-screens.md): Sign a screen in with a code, and show something on it
 - [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
 - [moments](feature-moments.md): Keep a stretch, read it back, and forget it
+- [texts](feature-texts.md): Connect a phone number, send a text, and wake on one
 
 ## Approvals
 
@@ -30,14 +40,18 @@
 
 - [tasks](feature-tasks.md): Create a task, answer its card, and see it ask, start another and
   report
+- [coding](feature-coding.md): Connect a coding service, start or join a session, and hear what it
+  says
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
 - [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
   doing
 - [models](feature-models.md): Connect a model provider, and choose a model
+- [servers](feature-servers.md): Connect an outside tool server, and use its tools
 - [spending](feature-spending.md): Read what paid tools and models cost
 - [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
   while you look
 - [web](feature-web.md): Set the search key, search the web and read a page
+- [google](feature-google.md): Connect a Google account, and use its mail, calendar and files
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered

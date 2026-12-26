@@ -2787,40 +2787,41 @@ test('it marks your read of an action as one that changes nothing, so an open ro
   expect(marks).toStrictEqual([true]);
 });
 
-test('it reads at most 64 of the messages you sent as it answered, and the rest in the turn after', async () => {
-  const gate = Promise.withResolvers<void>();
-
+test('it drops the answer it is writing when you write again, and answers both messages', async () => {
   const ctx = await setupTest([
-    { text: 'One.', gate: gate.promise },
-    { text: 'Two.' },
-    { text: 'Three.' },
+    { text: 'On Friday.', gate: Promise.withResolvers<void>().promise },
+    { text: 'On Saturday, then.' },
   ]);
 
-  await ctx.post('Row 0.');
+  await ctx.post('When do I plant the garlic?');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
   });
 
-  for (let row = 1; row <= 66; row += 1) {
-    await ctx.post(`Row ${String(row)}.`);
-  }
+  await ctx.post('Not on Friday.');
 
-  gate.resolve();
+  await waitFor(async () => {
+    const texts = await ctx.readTexts();
 
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(3);
+    expect(texts).toHaveLength(3);
   });
 
-  const newest = ctx.requests.map((request) =>
-    Math.max(
-      ...[...JSON.stringify(request.messages).matchAll(/Row (?<row>\d+)\./gu)].map((match) =>
-        Number(match.groups?.['row']),
-      ),
-    ),
-  );
+  const texts = await ctx.readTexts();
 
-  expect(newest).toStrictEqual([0, 64, 66]);
+  const asked = JSON.stringify(ctx.requests[1]?.messages);
+
+  expect({
+    texts,
+    requests: ctx.requests.length,
+    holdsBoth: ['When do I plant the garlic?', 'Not on Friday.'].every((text) =>
+      asked.includes(text),
+    ),
+  }).toStrictEqual({
+    texts: ['When do I plant the garlic?', 'Not on Friday.', 'On Saturday, then.'],
+    requests: 2,
+    holdsBoth: true,
+  });
 });
 
 test('it lists a change that waits for you among the proposals about a prompt', async () => {

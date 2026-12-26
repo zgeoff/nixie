@@ -1,10 +1,10 @@
 import type { NixieEnvSettings } from '../types.ts';
 
-type SettingShape = 'text' | 'integer' | 'number' | 'list' | 'mappings';
+type SettingShape = 'text' | 'integer' | 'number' | 'list' | 'mapping' | 'mappings';
 
 export interface ConfigSetting {
-  // What the settings file holds for it. The variable holds a list split on commas, and mappings as
-  // JSON.
+  // What the settings file holds for it. The variable holds a list split on commas, and one mapping or
+  // a list of them as JSON.
   readonly shape: SettingShape;
 
   // What an editor shows beside the key.
@@ -157,6 +157,15 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: "The file that holds the captcha solver's key.",
   },
+  NIXIE_VAULT_PENDING_NOTICE_AFTER: {
+    shape: 'text',
+    about:
+      'How long a sign-up stays unfinished before nixie tells you, such as 48h. 7d by default.',
+  },
+  NIXIE_VAULT_DUMPS_KEPT: {
+    shape: 'integer',
+    about: 'How many pages nixie keeps of the sign-ins and other fills that failed. 50 by default.',
+  },
   NIXIE_RENDER_IMAGE: {
     shape: 'text',
     about: 'The image that draws previews of your screens. The release sets it.',
@@ -187,6 +196,14 @@ export const CONFIG_SETTINGS = {
     shape: 'list',
     about:
       'The origins of servers on the host that nixie may call, such as http://localhost:11434.',
+  },
+  NIXIE_TEXTS_POLL_INTERVAL: {
+    shape: 'text',
+    about: 'How often nixie asks the phone provider for new texts, such as 1m. 20s by default.',
+  },
+  NIXIE_TEXTS_PROVIDER_URL: {
+    shape: 'text',
+    about: 'The https address of the phone provider. https://api.twilio.com by default.',
   },
   NIXIE_MEMORY_PINNED_CORE_TOKENS: {
     shape: 'integer',
@@ -282,6 +299,32 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: 'The https address of the search service. https://kagi.com/api/v1 by default.',
   },
+  NIXIE_MAIL_HOST_POLL_INTERVAL: {
+    shape: 'text',
+    about: 'How often nixie asks the mail service for new mail, such as 1m. 30s by default.',
+  },
+  NIXIE_MAIL_SESSION_URL: {
+    shape: 'text',
+    about: "The https address where the mail service starts. Fastmail's by default.",
+  },
+  NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: {
+    shape: 'text',
+    about: 'How often nixie looks for new mail in each Google account, such as 5m. 2m by default.',
+  },
+  NIXIE_GOOGLE_BREAK_NOTICE: {
+    shape: 'text',
+    about:
+      'How long a Google account stays broken before nixie tells you once more, such as 36h. 2d by default.',
+  },
+  NIXIE_WAKE_RULES_WINDOW: {
+    shape: 'text',
+    about:
+      'How long the news that follows a first wake gathers before it wakes the assistant again, such as 5m. 15m by default.',
+  },
+  NIXIE_WAKE_RULES_REPLY_EXPIRY: {
+    shape: 'text',
+    about: 'How long nixie waits for an answer to a message it sent, such as 24h. 7d by default.',
+  },
   NIXIE_PROPOSED_RULES_APPROVALS: {
     shape: 'integer',
     about: 'How many alike approvals make nixie propose a rule. 3 by default.',
@@ -339,6 +382,21 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many minutes one passkey tap counts for. 10 by default.',
   },
+  NIXIE_CODING_TOOL_WAIT_MS: {
+    shape: 'integer',
+    about:
+      'How many milliseconds a steer or a message to a coding session waits for its outcome. 5000 by default.',
+  },
+  NIXIE_CODING_WAKE_STARTED: {
+    shape: 'list',
+    about:
+      'What wakes the assistant from a coding session that it started: waiting, idle, blocked, decision, ended or gone. All of them by default, and none on its own turns them off.',
+  },
+  NIXIE_CODING_WAKE_JOINED: {
+    shape: 'list',
+    about:
+      'What wakes the assistant from a coding session that it joined, in the same words. waiting, ended and gone by default.',
+  },
   NIXIE_NOTEBOOK_MAX_NOTES: {
     shape: 'integer',
     about: 'How many notes the notebook holds. 250 by default.',
@@ -359,6 +417,20 @@ export const CONFIG_SETTINGS = {
   NIXIE_REMINDERS_MIN_GAP_MINUTES: {
     shape: 'integer',
     about: 'The fewest minutes between two reminders of one series. 15 by default.',
+  },
+  NIXIE_MCP_LISTING_TIMEOUT_SECONDS: {
+    shape: 'integer',
+    about: 'How many seconds a tool server may take to list its tools. 10 by default.',
+  },
+  NIXIE_MCP_RESULT_TEXT_CHARS: {
+    shape: 'integer',
+    about:
+      "The most characters nixie keeps of the text a server's tool answers. 100000 by default.",
+  },
+  NIXIE_MCP_TOOL_OVERRIDES: {
+    shape: 'mapping',
+    about:
+      'What you correct of the tools of your servers, by the name of each, such as garden.water.',
   },
   NIXIE_NOTICE_PRESENCE_SECONDS: {
     shape: 'integer',

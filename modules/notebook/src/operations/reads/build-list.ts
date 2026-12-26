@@ -34,7 +34,6 @@ export function buildList(parts: NotebookParts): Operation<NotebookScope, ListIn
     output: listOutput,
     impact: () => READS_NOTES,
     describe: () => ({ sentence: 'List notes', fields: [] }),
-    isPrivate: (_input, output) => output.notes.some((note) => note.isPrivate),
     sources: (output, opened) =>
       pickNoteSources(
         opened,

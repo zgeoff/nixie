@@ -7,7 +7,9 @@ import type { JsonObject, Reference } from '@heynixie/events';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
-import { allowAll, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
+import { createStoreStorage, files } from '@heynixie/files';
+import { buildWAVBytes, encodeTestPicture, readStoredFiles } from '@heynixie/files/test-utils';
+import { allowAll, field, listOwnerSchemas, openInstallation, startHost } from '@heynixie/kernel';
 import type { ScrubPayload } from '@heynixie/kernel';
 import {
   activateImport,
@@ -28,6 +30,7 @@ import {
 } from '@heynixie/v1-import/test-utils';
 import type { V1SealedRecord } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { v1Conversation } from './v1-conversation.ts';
 
 interface HistoryRecord {
@@ -38,7 +41,11 @@ interface HistoryRecord {
   readonly thread: string;
   readonly references?: readonly Reference[];
   readonly content:
-    | { readonly kind: 'present'; readonly payload: JsonObject }
+    | {
+        readonly kind: 'present';
+        readonly payload: JsonObject;
+        readonly attachments?: readonly Uint8Array[];
+      }
     | { readonly kind: 'erased'; readonly erasedAtMs: number }
     | { readonly kind: 'gone'; readonly keyGone: 'lost' | 'discarded' };
 }
@@ -51,12 +58,20 @@ async function setupTest() {
   });
 
   const features = built.features;
-  const services = built.services;
 
   const store = await createTestStore(
-    listOwnerSchemas([...features, ...services.flatMap((service) => service.owner ?? [])]),
+    listOwnerSchemas([...features, ...built.services.flatMap((service) => service.owner ?? [])]),
   );
 
+  const filesService = files.create({
+    storage: createStoreStorage(store),
+    userID: 'owner-1',
+    threadType: 'threads.thread',
+    scrubBytes: (bytes) => bytes,
+    uploads: [],
+  });
+
+  const services = [...built.services, filesService];
   const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 7));
 
   const log = openEventLog({
@@ -116,6 +131,9 @@ async function setupTest() {
     openSealed: () => {
       throw new Error('the conversation importer opens no sealed value of its own');
     },
+    openKept: () => {
+      throw new Error('the conversation importer opens nothing of the vault');
+    },
   };
 
   const target: StagedStore = {
@@ -141,7 +159,7 @@ async function setupTest() {
         rmSync(folder, { recursive: true, force: true });
       });
 
-      const files = await createV1Source(folder, {
+      const v1Files = await createV1Source(folder, {
         deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
         withErasure: true,
         extraSealedRecords: [
@@ -169,14 +187,29 @@ async function setupTest() {
       writeFileSync(targetKeyFile, new Uint8Array(32).fill(3), { mode: 0o600 });
 
       const kernel = createKernelTestTarget({
-        build: (actors) =>
-          createTestConversation({ ownerID: actors.owner.id, assistantID: actors.assistant.id }),
+        build: (actors) => {
+          const conversation = createTestConversation({
+            ownerID: actors.owner.id,
+            assistantID: actors.assistant.id,
+          });
+
+          // The import opens the store itself, so this service reads no bytes.
+          const storeless = files.create({
+            storage: null,
+            userID: actors.owner.id,
+            threadType: 'threads.thread',
+            scrubBytes: (bytes) => bytes,
+            uploads: [],
+          });
+
+          return { ...conversation, services: [...conversation.services, storeless] };
+        },
       });
 
       const targetPath = join(folder, 'v2', 'nixie.db');
 
       const outcome = await runImport(
-        { ...files, targetPath, targetKeyFile },
+        { ...v1Files, targetPath, targetKeyFile },
         [v1Conversation()],
         kernel.target,
       );
@@ -239,10 +272,18 @@ async function setupTest() {
               ? { type: 'memory.item', id: record.thread }
               : { type: 'history.thread', id: record.thread },
             references: record.references ?? [],
-            content:
-              record.content.kind === 'gone'
-                ? { kind: 'erased' as const, erasedAtMs: null }
-                : record.content,
+            content: match(record.content)
+              .with({ kind: 'gone' }, () => ({ kind: 'erased' as const, erasedAtMs: null }))
+              .with({ kind: 'erased' }, (erased) => erased)
+              .with({ kind: 'present' }, (present) => ({
+                kind: 'present' as const,
+                payload: present.payload,
+                attachments: (present.attachments ?? []).map((bytes, position) => ({
+                  attachmentID: `${record.eventID}:${String(position)}`,
+                  bytes,
+                })),
+              }))
+              .exhaustive(),
           })),
         );
 
@@ -298,7 +339,37 @@ async function setupTest() {
           'conversation.read',
           'conversation.forget',
           'conversation.post',
+          'files.list',
+          'files.open',
+          'kernel.forget',
         ]),
+
+        // The files a message shows in the conversation.
+        readMessageFiles: async (messageID: string) => {
+          const read = await host
+            .capability(owner, ['conversation.read'])
+            .act('conversation.read', { messageID: field.id('threads.message').parse(messageID) });
+
+          invariant(read.kind === 'done', 'the owner reads the conversation');
+
+          const [message] = read.value;
+
+          return message?.state === 'present' ? (message.files ?? []) : [];
+        },
+
+        // The value a delivered message holds, with the spans that conversation.read leaves out.
+        readMessageValue: (messageID: string) =>
+          store.withReadTransaction(async (tx) => {
+            const [event] = await log.read(tx, {
+              subject: { type: 'threads.message', id: messageID },
+            });
+
+            const read = await log.readPayload(tx, event?.eventID ?? '');
+
+            return read.kind === 'present' ? read.payload['value'] : null;
+          }),
+        readFile: (fileID: string) => filesService.web.readOpened(fileID),
+        readStoredFiles: () => readStoredFiles(store),
         readPayloadStates: () =>
           store.withReadTransaction(async (tx) => {
             const events = await log.read(tx, { limit: 500 });
@@ -492,6 +563,7 @@ test('it counts a turn whose key v1 lost or discarded apart from a turn the owne
         'conversation.discarded': 1,
         'conversation.lost': 1,
         'conversation.contextRecords': 0,
+        'conversation.files': 0,
         'conversation.unseenAttachments': 0,
       },
       excluded: [],
@@ -532,6 +604,7 @@ test('it counts what it imported and verifies every message against its history'
         'conversation.discarded': 0,
         'conversation.lost': 0,
         'conversation.contextRecords': 1,
+        'conversation.files': 0,
         'conversation.unseenAttachments': 0,
       },
       excluded: [],
@@ -938,12 +1011,17 @@ test('it lets the owner read every imported turn after the first start, the forg
   });
 });
 
-test('it imports a v1 owner message that holds only images as a blank message, and lists and counts each image as unseen in the manifest', async () => {
+test('it counts the pictures of a v1 message with no words as files, and lists as unseen only an attachment v1 recorded no type for', async () => {
   const ctx = await setupTest();
 
   const imported = await ctx.importV1Source([
     {
-      record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
+      record: buildV1Record({
+        sequence: 8,
+        kind: 'owner_message',
+        contentSource: 'owner',
+        payload: '{"images":[{"mediaType":"image/png"},{"mediaType":"image/jpeg"}]}',
+      }),
       keyID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
       content: '{"text":""}',
       attachments: [
@@ -957,19 +1035,17 @@ test('it imports a v1 owner message that holds only images as a blank message, a
     outcome: {
       kind: 'imported',
       manifest: {
-        counts: { 'conversation.messages': 5, 'conversation.unseenAttachments': 3 },
+        counts: {
+          'conversation.messages': 5,
+          'conversation.files': 2,
+          'conversation.unseenAttachments': 1,
+        },
         unseen: [
           {
             importer: 'conversation',
             what: 'v1 message 2',
             detail:
-              'the conversation shows only its words, and its 1 attachment, such as an image or a recording, stay only in imported history, where no read shows them',
-          },
-          {
-            importer: 'conversation',
-            what: 'v1 message 8',
-            detail:
-              'it has no words, so the conversation shows it blank, and its 2 attachments, such as an image or a recording, stay only in imported history, where no read shows them',
+              'v1 recorded no known type for 1 attachment and never showed it, so it stays only in imported history, where no read shows it',
           },
         ],
       },
@@ -977,85 +1053,289 @@ test('it imports a v1 owner message that holds only images as a blank message, a
     read: {
       kind: 'done',
       value: expect.arrayContaining([
-        expect.objectContaining({
+        {
           messageID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
+          atMs: expect.any(Number),
+          author: { kind: 'actor', actorID: imported.ownerID },
           state: 'present',
           text: '',
-        }),
+          files: [expect.any(String), expect.any(String)],
+        },
       ]),
     },
   });
 });
 
-test('it imports a v1 owner message with words and an image as its words, and lists the image as unseen in the manifest', async () => {
+test('it shows a v1 picture in the message that brought it', async () => {
   const ctx = await setupTest();
+  const kalePicture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+  const peasPicture = await encodeTestPicture({ width: 5, height: 2 }, 'jpeg');
 
-  const imported = await ctx.importV1Source([
+  const kale = new Uint8Array(kalePicture);
+  const peas = new Uint8Array(peasPicture);
+
+  const imported = await ctx.importV1([
     {
-      record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
-      keyID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
-      content: '{"text":"Kale is up."}',
-      attachments: [new TextEncoder().encode('SYNTH-photo-bytes')],
-    },
-  ]);
-
-  expect({ outcome: imported.outcome, read: imported.read }).toMatchObject({
-    outcome: {
-      kind: 'imported',
-      manifest: {
-        counts: { 'conversation.messages': 5, 'conversation.unseenAttachments': 2 },
-        unseen: [
-          {
-            importer: 'conversation',
-            what: 'v1 message 2',
-            detail:
-              'the conversation shows only its words, and its 1 attachment, such as an image or a recording, stay only in imported history, where no read shows them',
-          },
-          {
-            importer: 'conversation',
-            what: 'v1 message 8',
-            detail:
-              'the conversation shows only its words, and its 1 attachment, such as an image or a recording, stay only in imported history, where no read shows them',
-          },
-        ],
+      eventID: '9e3c1fab-7d5a-4bc2-8cba-af06eb8d9e01',
+      atMs: 1_700_000_000_000,
+      actor: 'owner',
+      kind: 'owner_message',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: {
+          fields: { text: 'Kale and peas are up.' },
+          payload: { images: [{ mediaType: 'image/png' }, { mediaType: 'image/jpeg' }] },
+        },
+        attachments: [kale, peas],
       },
     },
-    read: {
-      kind: 'done',
-      value: expect.arrayContaining([
-        expect.objectContaining({
-          messageID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
-          state: 'present',
-          text: 'Kale is up.',
-        }),
-      ]),
-    },
-  });
-});
-
-test('it gives a blank imported message no file, so the owner reads none of its v1 image', async () => {
-  const ctx = await setupTest();
-
-  const imported = await ctx.importV1Source([
-    {
-      record: buildV1Record({ sequence: 8, kind: 'owner_message', contentSource: 'owner' }),
-      keyID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
-      content: '{"text":""}',
-      attachments: [new TextEncoder().encode('SYNTH-photo-bytes')],
-    },
   ]);
 
-  expect(imported.read).toMatchObject({
-    kind: 'done',
-    value: expect.arrayContaining([
+  const host = await ctx.startHost();
+  const read = await host.owner.act('conversation.read', {});
+  const fileIDs = await host.readMessageFiles('9e3c1fab-7d5a-4bc2-8cba-af06eb8d9e01');
+  const shown = await Promise.all(fileIDs.map((fileID) => host.readFile(fileID)));
+
+  // The list leaves out uploads, so it names each file.
+  const listed = await Promise.all(
+    fileIDs.map((id) =>
+      host.owner.act('files.list', { file: field.id('files.file').parse(id), limit: 1 }),
+    ),
+  );
+
+  expect({
+    mismatches: imported.mismatches,
+    value: read.kind === 'done' ? read.value : null,
+    files: shown,
+    listed: listed.flatMap((page) => (page.kind === 'done' ? page.value.files : [])),
+  }).toStrictEqual({
+    mismatches: [],
+    value: [
       {
-        messageID: '3c9a7e15-8b2d-4f06-a4e1-6d0b9c3f5a28',
-        atMs: expect.any(Number),
-        author: { kind: 'actor', actorID: imported.ownerID },
+        messageID: '9e3c1fab-7d5a-4bc2-8cba-af06eb8d9e01',
+        atMs: 1_700_000_000_000,
+        author: { kind: 'actor', actorID: 'owner-1' },
         state: 'present',
-        text: '',
+        text: 'Kale and peas are up.',
+        files: fileIDs,
       },
-    ]),
+    ],
+    files: [
+      {
+        kind: 'read',
+        file: {
+          id: expect.any(String),
+          name: 'image.png',
+          mediaType: 'image/png',
+          bytes: kale.byteLength,
+          durationMs: null,
+        },
+        bytes: kale,
+      },
+      {
+        kind: 'read',
+        file: {
+          id: expect.any(String),
+          name: 'image.jpg',
+          mediaType: 'image/jpeg',
+          bytes: peas.byteLength,
+          durationMs: null,
+        },
+        bytes: peas,
+      },
+    ],
+    listed: [
+      expect.objectContaining({
+        file: fileIDs[0],
+        feature: 'files',
+        threadID: 'conversation',
+        savedAtMs: 1_700_000_000_000,
+        madeWith: { type: 'threads.message', id: '9e3c1fab-7d5a-4bc2-8cba-af06eb8d9e01' },
+      }),
+      expect.objectContaining({ file: fileIDs[1] }),
+    ],
+  });
+});
+
+test('it keeps a v1 recording with its message under the name v1 had for it, behind a picture', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  const recording = buildWAVBytes(1);
+
+  await ctx.importV1([
+    {
+      eventID: '0f4d2abc-8e6b-4cd3-9dcb-b017fc9eaf01',
+      atMs: 1_700_000_000_000,
+      actor: 'owner',
+      kind: 'owner_message',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: {
+          fields: { text: 'Which bird is this?', audioNames: ['dawn.wav'] },
+          payload: {
+            images: [{ mediaType: 'image/png' }],
+            audio: [{ mediaType: 'audio/wav', bytes: recording.byteLength, durationSeconds: 1 }],
+          },
+        },
+        attachments: [picture, recording],
+      },
+    },
+  ]);
+
+  const host = await ctx.startHost();
+  const [, fileID] = await host.readMessageFiles('0f4d2abc-8e6b-4cd3-9dcb-b017fc9eaf01');
+
+  invariant(fileID !== undefined, 'the message shows the recording');
+
+  const file = await host.readFile(fileID);
+
+  expect(file).toMatchObject({
+    kind: 'read',
+    file: { name: 'dawn.wav', mediaType: 'audio/wav', durationMs: 1000 },
+    bytes: recording,
+  });
+});
+
+test('it marks the parts of a v1 message that were pasted or dropped', async () => {
+  const ctx = await setupTest();
+
+  await ctx.importV1([
+    {
+      eventID: '1a5e3bcd-9f7c-4de4-8edc-c128adafb001',
+      atMs: 1_700_000_000_000,
+      actor: 'owner',
+      kind: 'owner_message',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: {
+          fields: {
+            text: 'Read this: sow in May',
+            spans: [
+              { start: 0, end: 11, source: 'typed' },
+              { start: 11, end: 21, source: 'pasted' },
+            ],
+          },
+          payload: {},
+        },
+      },
+    },
+  ]);
+
+  const host = await ctx.startHost();
+  const value = await host.readMessageValue('1a5e3bcd-9f7c-4de4-8edc-c128adafb001');
+
+  expect(value).toStrictEqual({
+    text: 'Read this: sow in May',
+    pasted: [{ start: 11, end: 21, source: 'pasted' }],
+  });
+});
+
+test('it takes the files and the history record of an imported message when the owner forgets it, and keeps those of the others', async () => {
+  const ctx = await setupTest();
+  const gate = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+  const fern = await encodeTestPicture({ width: 5, height: 2 }, 'png');
+
+  await ctx.importV1([
+    {
+      eventID: '2b6f4cde-a08d-4ef5-9fed-d239beb0c101',
+      atMs: 1_700_000_000_000,
+      actor: 'owner',
+      kind: 'owner_message',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: {
+          fields: { text: 'The gate code.' },
+          payload: { images: [{ mediaType: 'image/png' }] },
+        },
+        attachments: [gate],
+      },
+    },
+    {
+      eventID: '2b6f4cde-a08d-4ef5-9fed-d239beb0c102',
+      atMs: 1_700_000_100_000,
+      actor: 'owner',
+      kind: 'owner_message',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: {
+          fields: { text: 'The fern.' },
+          payload: { images: [{ mediaType: 'image/png' }] },
+        },
+        attachments: [fern],
+      },
+    },
+  ]);
+
+  const host = await ctx.startHost();
+  const [gateID = ''] = await host.readMessageFiles('2b6f4cde-a08d-4ef5-9fed-d239beb0c101');
+  const [fernID = ''] = await host.readMessageFiles('2b6f4cde-a08d-4ef5-9fed-d239beb0c102');
+
+  await host.owner.act('conversation.forget', {
+    messageID: '2b6f4cde-a08d-4ef5-9fed-d239beb0c101',
+  });
+
+  await waitForQuiet();
+
+  const states = await host.readPayloadStates();
+
+  expect({
+    gate: await host.readFile(gateID),
+    stored: await host.readStoredFiles(),
+    history: [
+      states.get('2b6f4cde-a08d-4ef5-9fed-d239beb0c101'),
+      states.get('2b6f4cde-a08d-4ef5-9fed-d239beb0c102'),
+    ],
+  }).toStrictEqual({
+    gate: { kind: 'missing' },
+    stored: { files: [{ fileID: fernID, state: 'saved' }], contents: 1 },
+    history: ['erased', 'present'],
+  });
+});
+
+test('it erases the history record of an imported picture that the owner forgets by itself, and keeps the words of its message', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
+
+  await ctx.importV1([
+    {
+      eventID: '3c705def-b19e-4f06-a0fe-e34acfc1d201',
+      atMs: 1_700_000_000_000,
+      actor: 'owner',
+      kind: 'owner_message',
+      thread: 'conversation',
+      content: {
+        kind: 'present',
+        payload: {
+          fields: { text: 'My new passport.' },
+          payload: { images: [{ mediaType: 'image/png' }] },
+        },
+        attachments: [picture],
+      },
+    },
+  ]);
+
+  const host = await ctx.startHost();
+  const [fileID = ''] = await host.readMessageFiles('3c705def-b19e-4f06-a0fe-e34acfc1d201');
+
+  await host.owner.actByName('kernel.forget', { subject: { type: 'files.file', id: fileID } });
+
+  const states = await host.readPayloadStates();
+  const read = await host.owner.act('conversation.read', {});
+
+  expect({
+    file: await host.readFile(fileID),
+    history: states.get('3c705def-b19e-4f06-a0fe-e34acfc1d201'),
+    read,
+  }).toMatchObject({
+    file: { kind: 'missing' },
+    history: 'erased',
+    read: { kind: 'done', value: [{ state: 'present', text: 'My new passport.' }] },
   });
 });
 

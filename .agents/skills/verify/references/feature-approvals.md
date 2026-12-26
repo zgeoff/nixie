@@ -2,12 +2,14 @@
 
 nixie holds a call that no rule allows, or that a rule asks about, until the user answers it. Every
 card waits on the approvals page. A card that came from a conversation also pops up over that
-conversation.
+conversation. A card that a call raised pops up on every page but the approvals page, as the
+[calls map](feature-calls.md) says.
 
 ## Sub-features
 
-- parts: `/approvals` lists the cards as "Did it happen?", "Always asks", "Routine" by task, and
-  "Put off".
+- parts: `/approvals` lists the cards as "Did it happen?", "Waiting for a tap", "Always asks",
+  "Routine" by task, and "Put off". For when a card waits for a tap, read the
+  [locked-secrets map](feature-locked-secrets.md).
 - card: each card outside "Did it happen?" is one line that opens. It has "Approve", or the action's
   own name, "Reject" and "Ask me later".
 - reject: "Reject" opens a note, and a second press sends it. "Keep it" goes back.
@@ -15,6 +17,8 @@ conversation.
 - always-allow: the user saves a rule from the card, under "Remember a permission". That takes a
   passkey. The card then says "Rule added", with "Undo".
 - several: the user approves the ticked routine cards, or all of them, with one press.
+- follow: after the user approves something that nixie sends, such as a web fetch, the card changes
+  with no reload until it says how the send ended. It says when a pause holds the send.
 - pop-up: the conversation shows its cards one at a time over its page, until the user answers or
   dismisses each. A card in front stays there when a newer one comes. A dismissed card still waits
   in Approvals.
@@ -69,6 +73,16 @@ bun verify browser click --role button --name 'Create a task'
 bun verify browser click --text 'Remember a permission'
 bun verify browser click --role button --name 'Always allow'
 bun verify browser click --role button --name Undo
+```
+
+To see a card follow a send, write a rule that asks before each fetch of
+`https://tides.example/slow`, and queue that fetch, as the [web map](feature-web.md) says. The page
+takes 8 seconds to answer. Read the card's ID with the query below, press "Approve", and open
+`/approvals/<question ID>` at once. The card there says that nixie is sending the fetch, then how
+the send ended.
+
+```wringer
+bun verify db query "select question_id from kernel_questions join kernel_actions using (action_id) where kernel_questions.state = 'open' and operation = 'web.fetch' order by raised_at_ms desc limit 1"
 ```
 
 ## Gotchas

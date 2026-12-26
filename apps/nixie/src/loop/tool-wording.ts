@@ -21,7 +21,7 @@ export const TOOL_WORDING = {
     description: [
       'Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary where it has one, who asked, why it was allowed or refused, what it read and how it ended.',
       'Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember.',
-      'The summary can be null, such as for an action that was denied or stopped, only read something, was forgotten, or is private and asked for by someone else.',
+      'The summary can be null, such as for an action that was denied or stopped, only read something or was forgotten.',
       'What {{ owner.name }} only looked at is left out.',
     ].join(' '),
     fields: {
@@ -144,6 +144,21 @@ export const TOOL_WORDING = {
   'files.look': {
     alongside: {
       'code.send-file': 'To show a picture to {{ owner.name }}, use files_send.',
+    },
+  },
+  'vault.sign-in': {
+    alongside: {
+      'computer.browser-read':
+        'computer_browser_read gives the view of the page and names the control that submits its form.',
+      'computer.hand-over':
+        'When the site asks for a code or a check that only a person can pass, use computer_hand_over.',
+    },
+  },
+  'vault.sign-up': {
+    alongside: {
+      'computer.browser-fill': 'computer_browser_fill fills those other fields.',
+      'computer.hand-over':
+        'When the site asks for a check that only a person can pass, use computer_hand_over.',
     },
   },
 } as const satisfies Readonly<Record<string, ToolWording>>;

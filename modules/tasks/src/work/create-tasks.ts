@@ -15,7 +15,7 @@ import { readEventWords } from '../state/read-event-words.ts';
 import { toThreadID } from '../to-thread-id.ts';
 import type { TasksScope, TasksTables } from '../types.ts';
 import { runTranscriptCleanup } from './cleanup/run-transcript-cleanup.ts';
-import { CLEANUP_EVERY_MS, MODELS_EVERY_MS, TASK_KINDS } from './constants.ts';
+import { CLEANUP_EVERY_MS, MODELS_EVERY_MS, SPENT_RUNS_EVERY_MS, TASK_KINDS } from './constants.ts';
 import { readTaskGrant } from './grant/read-task-grant.ts';
 import { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
 import { buildChangeTask } from './operations/build-change-task.ts';
@@ -31,6 +31,7 @@ import { buildReadTask } from './operations/build-read-task.ts';
 import { buildSendTaskMessage } from './operations/build-send-task-message.ts';
 import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUndoChange } from './operations/build-undo-change.ts';
+import { runSpentRuns } from './runs/run-spent-runs.ts';
 import { writeModelsTaken } from './runs/write-models-taken.ts';
 import { writeRequestMetered } from './runs/write-request-metered.ts';
 import { writeRunOpened } from './runs/write-run-opened.ts';
@@ -146,6 +147,14 @@ export function createTasks(options: CreateTasksOptions) {
         name: 'models',
         everyMs: MODELS_EVERY_MS,
         work: (context) => context.write((tx) => writeModelsTaken(tx, parts)),
+      }),
+      kit.worker({
+        name: 'spent-runs',
+        everyMs: SPENT_RUNS_EVERY_MS,
+
+        // The end of a wait, so a stop of the last one ends the run at once.
+        wakesOn: { subjectTypes: ['threads.wait'] },
+        work: (context) => runSpentRuns(context, parts),
       }),
     ],
   });

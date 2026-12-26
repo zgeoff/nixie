@@ -28,18 +28,15 @@ export async function readWholeResult(
   tx: ReadTx<LoopScope>,
   request: WholeResultRequest,
 ): Promise<WholeResultPage> {
-  const read = await readThreadResults(tx, request.threadID);
+  const results = await readThreadResults(tx, request.threadID);
 
-  const result = read.results.find((candidate) => candidate.actionID === request.actionID);
+  const result = results.find((candidate) => candidate.actionID === request.actionID);
 
   if (result === undefined) {
     return { kind: 'unknown-result' };
   }
 
-  const [words] = await readCallWords(tx, [result.call], {
-    hidden: read.hidden,
-    scrubText: request.scrubText,
-  });
+  const [words] = await readCallWords(tx, [result.call], request.scrubText);
 
   const text = words?.result ?? null;
 

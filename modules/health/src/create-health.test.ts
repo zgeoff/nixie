@@ -10,6 +10,7 @@ import {
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';
 import { createHealth } from './create-health.ts';
+import type { PartCheck } from './types.ts';
 
 function setupTest() {
   const clock = manualClock(Date.UTC(2031, 2, 3, 9));
@@ -30,7 +31,7 @@ function setupTest() {
 
       await waitForQuiet();
     },
-    start: async (checks: readonly HealthCheck[]) => {
+    start: async (checks: readonly PartCheck[]) => {
       const health = createHealth({ checks, clock });
 
       const store = await createTestStore([]);
@@ -109,6 +110,64 @@ test('it reports a part unready before its first check ends', async () => {
   expect(health.readReport()).toStrictEqual({
     status: 'unready',
     parts: [{ part: 'pump', isReady: false, reason: 'the part is not checked yet' }],
+  });
+});
+
+test('it reports a part as not checked yet until its first look has ended, however long that takes, and logs nothing of it', async () => {
+  const ctx = setupTest();
+
+  const looked: { hasEnded: boolean; report: PartReport } = {
+    hasEnded: false,
+    report: { isReady: true },
+  };
+
+  const health = await ctx.start([
+    {
+      ...ctx.buildCheck('pump', () => Promise.resolve(looked.report)),
+      hasLooked: () => looked.hasEnded,
+    },
+  ]);
+
+  await ctx.advance(300_000);
+
+  const before = health.readReport();
+
+  looked.hasEnded = true;
+  looked.report = { isReady: true, note: 'Primed.' };
+
+  await ctx.advance(1000);
+
+  expect({ before, after: health.readReport(), logged: ctx.logged }).toStrictEqual({
+    before: {
+      status: 'degraded',
+      parts: [{ part: 'pump', isReady: false, reason: 'the part is not checked yet' }],
+    },
+    after: { status: 'ready', parts: [{ part: 'pump', isReady: true, note: 'Primed.' }] },
+    logged: [],
+  });
+});
+
+test('it reports what a check finds wrong before the first look has ended, and checks the part again soon after', async () => {
+  const ctx = setupTest();
+  const looked = { hasEnded: false, reason: 'the pump is dry' };
+
+  const health = await ctx.start([
+    {
+      ...ctx.buildCheck('pump', () => Promise.resolve({ isReady: false, reason: looked.reason })),
+      hasLooked: () => looked.hasEnded,
+    },
+  ]);
+
+  const before = health.readReport().parts;
+
+  looked.hasEnded = true;
+  looked.reason = 'the pump is dry. Last primed at noon.';
+
+  await ctx.advance(1000);
+
+  expect({ before, after: health.readReport().parts }).toStrictEqual({
+    before: [{ part: 'pump', isReady: false, reason: 'the pump is dry' }],
+    after: [{ part: 'pump', isReady: false, reason: 'the pump is dry. Last primed at noon.' }],
   });
 });
 

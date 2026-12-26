@@ -1,6 +1,7 @@
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import { z } from 'zod';
+import { holdAnswer } from './hold-answer.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ModelKind, ScriptedBody, ScriptedReply } from './types.ts';
 
@@ -12,6 +13,9 @@ export interface ModelAPI {
   readonly requests: readonly ScriptedBody[];
 
   readonly addReplies: (...replies: readonly ScriptedReply[]) => void;
+
+  // While the model is down, each request is refused as overloaded, and takes no reply.
+  readonly setDown: (isDown: boolean) => void;
 
   // Answers from the model from now on, and forgets every request and every reply that waits.
   readonly reset: (model: ModelKind) => void;
@@ -34,7 +38,7 @@ interface ModelAPIOptions {
 export function startModelAPI(options: ModelAPIOptions): ModelAPI {
   const requests: ScriptedBody[] = [];
   const script: ScriptedReply[] = [];
-  const answering = { model: options.model };
+  const answering = { model: options.model, isDown: false };
 
   const answerScripted = async (request: Request, text: string, body: ScriptedBody) => {
     // A reply with a `when` answers only a request whose body it accepts, so two threads that ask at
@@ -44,11 +48,6 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
     );
 
     const reply = index === -1 ? undefined : script.splice(index, 1)[0];
-
-    if (reply?.holdMs !== undefined) {
-      await Bun.sleep(reply.holdMs);
-    }
-
     const answer = buildAnswer(reply, body);
 
     if (typeof answer === 'string') {
@@ -65,7 +64,14 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
           } as const)
         : answer;
 
-    return buildScriptedFetch([scripted]).send(request.url, { method: 'POST', body: text });
+    const sent = await buildScriptedFetch([scripted]).send(request.url, {
+      method: 'POST',
+      body: text,
+    });
+
+    return reply !== undefined && 'text' in reply && reply.holdMs !== undefined
+      ? holdAnswer(sent, reply.holdMs)
+      : sent;
   };
 
   const answerRequest = async (request: Request): Promise<Response> => {
@@ -74,6 +80,13 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
     const body = parseBody(text);
 
     requests.push(body);
+
+    if (answering.isDown) {
+      return Response.json(
+        { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } },
+        { status: 529 },
+      );
+    }
 
     return answering.model === 'real' && options.realURL !== null
       ? sendToReal(request, text, options.realURL)
@@ -97,8 +110,12 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
     addReplies: (...replies) => {
       script.push(...replies);
     },
+    setDown: (isDown) => {
+      answering.isDown = isDown;
+    },
     reset: (model) => {
       answering.model = model;
+      answering.isDown = false;
       requests.length = 0;
       script.length = 0;
     },
@@ -128,6 +145,7 @@ function buildAnswer(
   try {
     return buildMessagesStream({
       blocks: [
+        ...(reply.sayFirst === undefined ? [] : [{ type: 'text' as const, text: reply.sayFirst }]),
         {
           type: 'tool_use',
           id: `toolu_${crypto.randomUUID().replaceAll('-', '')}`,

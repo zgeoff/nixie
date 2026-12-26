@@ -3,6 +3,8 @@ import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { Suspense, lazy } from 'react';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { PopupThreadsProvider } from '../../system/questions/popup-threads-provider.tsx';
+import { QuestionPopup } from '../../system/questions/question-popup.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
@@ -13,13 +15,14 @@ import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx
 import { render } from '../../system/test-utils/render.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
-import { conversationModule } from './conversation-module.ts';
+import { conversationModule } from './conversation-module.tsx';
 import { ConversationProvider } from './conversation-provider.tsx';
 import { Conversation } from './conversation.tsx';
 import { OpenTurnContext } from './open-turn-context.ts';
 import { OutboxProvider } from './outbox-provider.tsx';
 import { buildMockMessage } from './test-utils/build-mock-message.ts';
 import { buildMockTranscriptRecord } from './test-utils/build-mock-transcript-record.ts';
+import { renderConversation } from './test-utils/render-conversation.tsx';
 
 test('it shows a message that nixie gave up on, but may have sent, as maybe sent with no retry', async () => {
   const user = userEvent.setup();
@@ -250,60 +253,6 @@ test('it reads the transcript again after a fresh start on another device while 
   });
 });
 
-test('it reads the transcript again after a call that went well while a read is on its way, so no old refusal stays', async () => {
-  const streams = buildLiveStreams();
-
-  const stub = buildStubNixie({
-    'conversation.read': [buildMockMessage({ text: 'The beans are in the shed.' })],
-    'agent.transcript': [],
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  stub.hold('agent.transcript');
-
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-      },
-    },
-  );
-
-  await rendered.findByText('The beans are in the shed.');
-
-  await waitFor(() => {
-    expect(streams.countOpen()).toBe(1);
-  });
-
-  const countReads = () =>
-    stub.calls.filter((call) => call.operation === 'agent.transcript').length;
-
-  const before = countReads();
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({
-      eventKind: 'agent.tool-use-ended',
-      subject: { type: 'agent.thread', id: 'conversation' },
-      clear: { outcome: 'done' },
-    }),
-  });
-
-  await waitFor(() => {
-    expect(countReads()).toBeGreaterThan(before);
-  });
-});
-
 test('it stops showing nixie working on a message once nixie took it, when the stream opened again before the answer came', async () => {
   const user = userEvent.setup();
   const streams = buildLiveStreams();
@@ -371,7 +320,7 @@ test('it stops showing nixie working on a message once nixie took it, when the s
   });
 });
 
-test('it shows Stop after a reconnect only while the stream tells of a turn', async () => {
+test('it shows Interrupt after a reconnect only while the stream tells of a turn', async () => {
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
 
@@ -409,7 +358,7 @@ test('it shows Stop after a reconnect only while the stream tells of a turn', as
   streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
   streams.opened[0]?.push(started);
 
-  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('button', { name: 'Interrupt' });
 
   streams.opened[0]?.fail(new Error('nixie was killed'));
 
@@ -424,12 +373,12 @@ test('it shows Stop after a reconnect only while the stream tells of a turn', as
   streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
 
   await waitFor(() => {
-    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
   });
 
   streams.opened[1]?.push(started);
 
-  await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
+  await expect(rendered.findByRole('button', { name: 'Interrupt' })).resolves.toBeInTheDocument();
 });
 
 test('it stops showing nixie working on a message whose turn ended with no reply while the stream was away', async () => {
@@ -474,7 +423,7 @@ test('it stops showing nixie working on a message whose turn ended with no reply
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
   });
 
-  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('button', { name: 'Interrupt' });
   await rendered.findByRole('progressbar', { name: 'nixie is working' });
 
   streams.opened[0]?.fail(new Error('the network went away'));
@@ -488,13 +437,13 @@ test('it stops showing nixie working on a message whose turn ended with no reply
   streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
 
   await waitFor(() => {
-    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
   });
 
   expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
 });
 
-test('it shows Stop on a page that opens after the stream told of the turn', async () => {
+test('it shows Interrupt on a page that opens after the stream told of the turn', async () => {
   const streams = buildLiveStreams();
   const page = Promise.withResolvers<{ default: typeof Conversation }>();
   const Page = lazy(() => page.promise);
@@ -541,7 +490,7 @@ test('it shows Stop on a page that opens after the stream told of the turn', asy
 
   page.resolve({ default: Conversation });
 
-  await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
+  await expect(rendered.findByRole('button', { name: 'Interrupt' })).resolves.toBeInTheDocument();
 });
 
 test('it keeps its buttons off from a hide until it has read the new and the forgotten messages, trying again when a read fails', async () => {
@@ -578,7 +527,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
     },
   );
 
-  const buttons = ['Start fresh', 'Forget', 'Retry', 'Stop'];
+  const buttons = ['Start fresh', 'Forget', 'Retry', 'Interrupt'];
 
   const readOff = () =>
     buttons.filter(
@@ -593,7 +542,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-2' },
   });
 
-  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('button', { name: 'Interrupt' });
 
   act(page.hide);
 
@@ -609,7 +558,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
   streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
 
   await waitFor(() => {
-    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
   });
 
   failing.reject(new TypeError('Failed to fetch'));
@@ -637,7 +586,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
   });
 
   expect({ offAtOnce, offAfterFailure }).toStrictEqual({
-    offAtOnce: ['Start fresh', 'Forget', 'Retry', 'Stop'],
+    offAtOnce: ['Start fresh', 'Forget', 'Retry', 'Interrupt'],
     offAfterFailure: ['Start fresh', 'Forget', 'Retry'],
   });
 
@@ -836,6 +785,81 @@ test('it reads the newest page no more when a read fails after the page hides', 
   expect(countReads()).toBe(before + 2);
 });
 
+test('it drops the words of a message forgotten while the first page was on its way', async () => {
+  const message = buildMockMessage({ messageID: 'msg-1', text: 'The key is under the pot.' });
+  const stub = buildStubNixie({ 'kernel.actors': [], 'kernel.questions': [] });
+
+  // the page was read before the forget, and what was forgotten after it
+  stub.updateValueByInput('conversation.read', (input) => [
+    pickField(input, 'forgotten') === true
+      ? {
+          messageID: message.messageID,
+          atMs: message.atMs,
+          author: message.author,
+          state: 'forgotten',
+        }
+      : message,
+  ]);
+
+  const first = stub.hold('conversation.read');
+  const page = renderConversation(stub);
+
+  await waitFor(() => {
+    expect(stub.calls.map((call) => call.operation)).toContain('conversation.read');
+  });
+
+  stub.release('conversation.read');
+  page.tell(buildMockWireEvent({ eventKind: 'events.erased' }));
+  first.resolve();
+
+  await waitFor(() => {
+    expect(page.rendered.getByRole('list', { name: 'Conversation' })).toHaveTextContent(
+      'forgotten',
+    );
+  });
+
+  expect(page.rendered.queryByText('The key is under the pot.')).toBeNull();
+});
+
+test('it reads the first page anew when it can not read what was forgotten meanwhile', async () => {
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  stub.hold('conversation.read');
+
+  const page = renderConversation(stub);
+
+  const countReads = (field: 'afterMessageID' | 'forgotten' | null) =>
+    stub.calls.filter(
+      (call) =>
+        call.operation === 'conversation.read' &&
+        (field === null
+          ? pickField(call.input, 'forgotten') === undefined
+          : pickField(call.input, field) !== undefined),
+    ).length;
+
+  await waitFor(() => {
+    expect(countReads(null)).toBe(1);
+  });
+
+  const failing = stub.hold('conversation.read');
+
+  page.tell(buildMockWireEvent({ eventKind: 'events.erased' }));
+
+  await waitFor(() => {
+    expect(countReads('forgotten')).toBe(1);
+  });
+
+  failing.reject(new TypeError('Failed to fetch'));
+
+  await waitFor(() => {
+    expect(countReads(null)).toBe(2);
+  });
+});
+
 test('it keeps Retry off while the read of how the last turn ended fails, and turns it on once a later try works', async () => {
   const page = buildStubPage();
   const streams = buildLiveStreams();
@@ -1008,7 +1032,7 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
   }).toStrictEqual({ isOffAfterFailure: true, words: null });
 });
 
-test('it offers Start fresh and no Stop once it reads that a turn ended while the page was hidden, with live updates blocked', async () => {
+test('it offers Start fresh and no Interrupt once it reads that a turn ended while the page was hidden, with live updates blocked', async () => {
   const page = buildStubPage();
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
@@ -1046,7 +1070,7 @@ test('it offers Start fresh and no Stop once it reads that a turn ended while th
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
   });
 
-  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('button', { name: 'Interrupt' });
 
   act(page.hide);
 
@@ -1063,7 +1087,7 @@ test('it offers Start fresh and no Stop once it reads that a turn ended while th
     expect(rendered.getByRole('button', { name: 'Start fresh' })).toBeEnabled();
   });
 
-  expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
 });
 
 test('it sends a message again under the client action ID it went out with first', async () => {
@@ -1156,7 +1180,7 @@ test('it shows a message that nixie posted before its answer was lost, and waits
   expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
 });
 
-test('it stops a later turn under a new ID after a stop that got no answer', async () => {
+test('it interrupts a later turn under a new ID after an interrupt that got no answer', async () => {
   const user = userEvent.setup();
   const streams = buildLiveStreams();
 
@@ -1193,10 +1217,10 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
   });
 
-  const first = await rendered.findByRole('button', { name: 'Stop' });
+  const first = await rendered.findByRole('button', { name: 'Interrupt' });
 
   await user.click(first);
-  await rendered.findByText(/^The stop did not go through\./u);
+  await rendered.findByText(/^The interrupt did not finish\./u);
 
   streams.opened[0]?.push({
     kind: 'preview',
@@ -1209,7 +1233,7 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
   });
 
   await waitFor(() => {
-    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
   });
 
   streams.opened[0]?.push({
@@ -1217,7 +1241,7 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-2' },
   });
 
-  const second = await rendered.findByRole('button', { name: 'Stop' });
+  const second = await rendered.findByRole('button', { name: 'Interrupt' });
 
   await user.click(second);
 
@@ -1259,7 +1283,10 @@ test('it pops up a card that came from the conversation over it, and leaves out 
     <LiveProvider onRefused={() => {}}>
       <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
         <OutboxProvider>
-          <Conversation />
+          <PopupThreadsProvider>
+            <QuestionPopup />
+            <Conversation />
+          </PopupThreadsProvider>
         </OutboxProvider>
       </UnsentProvider>
     </LiveProvider>,

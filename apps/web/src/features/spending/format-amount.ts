@@ -5,9 +5,14 @@ import type { Shown } from './types.ts';
 export function formatAmount(dollars: number, shown: Shown): string {
   const figure = formatFigure(dollars, 'USD');
 
-  return shown === null || shown.rate === null
-    ? figure
-    : `${figure}, about ${formatFigure(dollars / Number(shown.rate.dollars), shown.currency)}`;
+  if (shown === null || shown.rate === null) {
+    return figure;
+  }
+
+  const amount = dollars / Number(shown.rate.dollars);
+  const second = formatFigure(amount, shown.currency);
+
+  return isUnderCent(amount) ? `${figure}, ${second}` : `${figure}, about ${second}`;
 }
 
 const CENT = 0.01;
@@ -16,5 +21,9 @@ const CENT = 0.01;
 function formatFigure(amount: number, currency: string): string {
   const format = new Intl.NumberFormat('en-US', { style: 'currency', currency });
 
-  return amount > 0 && amount < CENT ? `under ${format.format(CENT)}` : format.format(amount);
+  return isUnderCent(amount) ? `under ${format.format(CENT)}` : format.format(amount);
+}
+
+function isUnderCent(amount: number): boolean {
+  return amount > 0 && amount < CENT;
 }

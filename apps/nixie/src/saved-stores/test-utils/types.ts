@@ -1,7 +1,10 @@
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { TestStaging } from '@heynixie/backups/test-utils';
+import type { StandInService } from '@heynixie/coding/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
+import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
+import type { FinishSignIn } from '@heynixie/secrets';
 import type { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 
 // What one feature adds to the story that every saved store holds.
@@ -16,8 +19,8 @@ export interface StoryPart {
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];
 
-  // The address that a browser opens nixie at, for a part that adds a passkey. The other parts serve
-  // no browser, so none of their changes takes a tap.
+  // The address that a browser opens nixie at, for a part that adds a passkey or signs in to a site.
+  // The other parts serve no browser, so none of their changes takes a tap.
   readonly origin?: string;
 
   // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. A path in the
@@ -72,6 +75,9 @@ export interface StoryNixie {
   // signed-in browser.
   readonly devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
 
+  // Finishes a sign-in to an outside service, as the web server does when your browser comes back.
+  readonly finishSignIn: FinishSignIn;
+
   // Opens the page that shows the assistant's computer live, and returns the ID of its connection.
   readonly openLiveView: () => Promise<string>;
 
@@ -110,6 +116,18 @@ export interface StoryNixie {
   // Takes away every sandbox that the host holds, as after its disk is lost.
   readonly loseSandboxes: () => void;
 
+  // Waits for the writes that nixie makes on its own.
+  readonly finishWrites: () => Promise<void>;
+
+  // The coding service, whose sessions do what the part says.
+  readonly coding: Pick<
+    StandInService,
+    'calls' | 'addSession' | 'changeSession' | 'say' | 'setFailure'
+  >;
+
+  // The mailbox at the mail service, which outlives a restart.
+  readonly mailbox: FastmailMailbox;
+
   // Answers for the backup sets that nixie staged, and for the stored one it asked to have back, as
   // the backup job does.
   readonly backupJob: Pick<TestStaging, 'answer' | 'answerFetch'>;
@@ -130,6 +148,9 @@ export interface SavedRead extends StoryRead {
 export interface SavedReads {
   // When the story ended, where the check stops the clock.
   readonly atMs: number;
+
+  // The address that nixie was opened at, which an answer can hold.
+  readonly origin?: string | undefined;
   readonly reads: readonly SavedRead[];
 }
 

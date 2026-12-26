@@ -133,6 +133,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       },
       readDeviceName: (_wired, cause) =>
         Promise.resolve(cause.find((one) => one.type === 'devices.session')?.id ?? null),
+      readToolUses: (wired, query) => {
+        invariant(held.agent !== null, 'nixie has not started');
+
+        return held.agent.readToolUses(wired, query);
+      },
     });
 
     const time = createTime({
@@ -393,11 +398,18 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     attempt,
     settle: () => waitForQuiet(),
 
-    // Takes in a letter as a source of outside news would, now.
-    takeInLetter: async (box: string, sender: string) => {
-      await testHost.write(parts.letters.feature, (tx) =>
-        parts.letters.takeIn(tx, { box, sender, subject: 'The tiles', takenAtMs: clock.now() }),
-      );
+    // Takes in a letter from each sender as a source of outside news would, in one look, now.
+    takeInLetter: async (box: string, ...senders: readonly string[]) => {
+      await testHost.write(parts.letters.feature, async (tx) => {
+        for (const sender of senders) {
+          await parts.letters.takeIn(tx, {
+            box,
+            sender,
+            subject: 'The tiles',
+            takenAtMs: clock.now(),
+          });
+        }
+      });
 
       await waitForQuiet();
     },

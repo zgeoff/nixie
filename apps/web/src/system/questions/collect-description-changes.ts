@@ -56,5 +56,6 @@ function formatLine(field: QuestionField): string {
     .with({ html: P.string }, (page) => page.html)
     .with({ file: P.nonNullable }, (file) => formatFileLine(file))
     .with({ value: P.string }, (line) => line.value)
-    .otherwise(() => 'Private');
+    .with({ edit: P.nonNullable }, () => 'a box to fill in')
+    .exhaustive();
 }

@@ -9,7 +9,7 @@ import { parseWaitClear } from './parse-wait-clear.ts';
 // it never fires again.
 export const WAITS_PROJECTION: Projection<ThreadsTables> = {
   name: 'waits',
-  version: 3,
+  version: 4,
   kinds: Object.values(WAIT_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_heard').execute();
@@ -85,7 +85,13 @@ async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelo
 
       await db
         .insertInto('threads_waits')
-        .values({ wait_id: waitID, ...row, last_wake_at_ms: null, gone_since_ms: null })
+        .values({
+          wait_id: waitID,
+          ...row,
+          last_wake_at_ms: null,
+          last_wake_set_at_ms: null,
+          gone_since_ms: null,
+        })
         .onConflict((conflict) => conflict.column('wait_id').doUpdateSet(row))
         .execute();
     })
@@ -101,7 +107,7 @@ async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelo
       if (clear.wakeAtMs !== null) {
         await db
           .updateTable('threads_waits')
-          .set({ last_wake_at_ms: clear.wakeAtMs })
+          .set({ last_wake_at_ms: clear.wakeAtMs, last_wake_set_at_ms: event.atMs })
           .where('wait_id', '=', waitID)
           .execute();
       }

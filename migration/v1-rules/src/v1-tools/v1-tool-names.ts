@@ -62,6 +62,22 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'place.propose': { kind: 'renamed', operation: 'places.propose' },
   'contact.mark_known': { kind: 'renamed', operation: 'places.propose-contact' },
   'place.narrow': { kind: 'renamed', operation: 'places.block' },
+  'mail.save_attachment': { kind: 'renamed', operation: 'mail.save-attachment' },
+  'mail.wake_set': {
+    kind: 'gone',
+    fix: 'this release waits for a mail with threads.wait, which waits for anything else too, so name that',
+    successor: 'threads.wait',
+  },
+  'mail.wake_list': {
+    kind: 'gone',
+    fix: 'this release lists every wait with threads.list-waits, so name that',
+    successor: 'threads.list-waits',
+  },
+  'mail.wake_cancel': {
+    kind: 'gone',
+    fix: 'this release ends any wait with threads.stop-wait, so name that',
+    successor: 'threads.stop-wait',
+  },
   'device.list': { kind: 'renamed', operation: 'screens.list' },
   'device.read': { kind: 'renamed', operation: 'screens.read' },
   'device.list_layouts': { kind: 'renamed', operation: 'screens.list-layouts' },

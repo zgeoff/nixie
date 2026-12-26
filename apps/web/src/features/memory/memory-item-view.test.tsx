@@ -56,7 +56,14 @@ test('it says a message that quotes the forgotten item may stay when a record of
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 
   await user.click(forget);
-  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const confirm = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  await user.click(confirm);
 
   const status = await rendered.findByRole('status');
 
@@ -89,8 +96,13 @@ test("it shows each module's line once an item is forgotten, and not before", as
   await user.click(forget);
 
   const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const confirm = rendered.getByRole('button', { name: 'Forget for good' });
 
-  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  await user.click(confirm);
 
   const line = await rendered.findByText('The shed keeps a copy for a week.');
 

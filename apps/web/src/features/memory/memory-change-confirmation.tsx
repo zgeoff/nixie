@@ -7,11 +7,12 @@ import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import {
   BACKUPS_KEEP_FORGOTTEN_TEXT,
+  PROVIDER_KEEPS_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { MemoryForgetLines } from './memory-forget-lines.tsx';
+import { MemoryForgetButton } from './memory-forget-button.tsx';
 import type { MemoryChange, MemoryItem } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
@@ -20,7 +21,7 @@ const questions = {
   unpin: 'Unpin this item? It stays in memory, and recalls still find it.',
   retire: 'Retire this item? Recalls stop finding it, and you can restore it.',
   restore: 'Restore this item? Recalls find it again.',
-  forget: `Forget this item for good? You cannot undo it. Its text goes from every version. ${REPEATS_KEEP_FORGOTTEN_TEXT} ${BACKUPS_KEEP_FORGOTTEN_TEXT}`,
+  forget: `Forget this item for good? You cannot undo it. Its text goes from every version. ${REPEATS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_FORGOTTEN_TEXT} ${BACKUPS_KEEP_FORGOTTEN_TEXT}`,
 } as const satisfies Record<MemoryChange, string>;
 
 const confirmLabels = {
@@ -78,21 +79,29 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
     onSettled: refresh,
   });
 
+  const isOff = isCatchingUp || write.isPending;
+
+  const confirm = () => {
+    write.mutate(props.change);
+  };
+
   return (
     <div aria-label={confirmLabels[props.change]} className={pageStyles.confirmation} role="group">
       <span>
         {questions[props.change]} It applies to version {props.version}.
       </span>
-      {props.change === 'forget' ? <MemoryForgetLines itemID={props.item.itemID} /> : null}
-      <button
-        disabled={isCatchingUp || write.isPending}
-        onClick={() => {
-          write.mutate(props.change);
-        }}
-        type="button"
-      >
-        {confirmLabels[props.change]}
-      </button>
+      {props.change === 'forget' ? (
+        <MemoryForgetButton
+          isOff={isOff}
+          itemID={props.item.itemID}
+          label={confirmLabels.forget}
+          onPress={confirm}
+        />
+      ) : (
+        <button disabled={isOff} onClick={confirm} type="button">
+          {confirmLabels[props.change]}
+        </button>
+      )}
       <button disabled={write.isPending} onClick={props.onClosed} type="button">
         Keep it as it is
       </button>

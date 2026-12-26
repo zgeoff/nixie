@@ -15,31 +15,18 @@ export type Contents =
   | { readonly kind: 'sentence'; readonly text: string }
   | { readonly kind: 'parts'; readonly parts: readonly ContentsPart[] };
 
-const MAY_BE_PRIVATE = 'This may hold words that the assistant marked private.';
-
 // What an action was given and what came back, each as its text or as the reason it can't be shown.
-// isOpened says that you opened the private words the read holds.
-export function formatActionContents(
-  read: ReadAction,
-  isOpened: boolean,
-): {
+export function formatActionContents(read: ReadAction): {
   readonly input: Contents;
   readonly result: Contents;
 } {
-  return {
-    input: formatInput(read.input),
-    result:
-      read.input.kind === 'private' && canQuoteInput(read.result)
-        ? toSentence(MAY_BE_PRIVATE)
-        : formatResult(read.result, isOpened),
-  };
+  return { input: formatInput(read.input), result: formatResult(read.result) };
 }
 
 function formatInput(input: ReadAction['input']): Contents {
   return match(input)
     .with({ kind: 'present' }, (present) => formatValue(present.value))
     .with({ kind: 'forgotten' }, () => toSentence('This was forgotten.'))
-    .with({ kind: 'private' }, () => toSentence(MAY_BE_PRIVATE))
     .with({ kind: 'damaged' }, () => toSentence('This record is damaged.'))
     .exhaustive();
 }
@@ -103,23 +90,11 @@ function toSentence(text: string): Contents {
   return { kind: 'sentence', text };
 }
 
-// Whether the ending gives a reason in the operation's own words, which may quote what it was given.
-function canQuoteInput(result: ReadAction['result']): boolean {
-  return match(result)
-    .with({ kind: P.union('failed', 'refused', 'invalid') }, () => true)
-    .with({ kind: 'sent', outcome: { kind: 'failed' } }, () => true)
-    .otherwise(() => false);
-}
-
 // A result that is gone reads as failed, with the reason it is gone, so that reason stands alone and
 // never as what went wrong when the action ran.
-function formatResult(result: ReadAction['result'], isOpened: boolean): Contents {
+function formatResult(result: ReadAction['result']): Contents {
   if (result === null) {
     return toSentence('This has not finished.');
-  }
-
-  if (!isOpened && isMatching({ kind: P.union('done', 'sent'), isPrivate: true }, result)) {
-    return toSentence(MAY_BE_PRIVATE);
   }
 
   return match(result)

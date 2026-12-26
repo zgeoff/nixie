@@ -93,8 +93,12 @@ export function collectTaskPlan(source: V1TaskSource, options: PlanOptions): Tas
 
   refusals.push(...collectUnreadRefusals(source, tasks));
 
+  const codingTaskIDs = new Set(source.codingTasks.map((task) => task.task_id));
+
   for (const task of source.tasks) {
-    addExcluded(excluded, 'tasks', pickTaskReason(task, carriedTaskIDs), 1);
+    const reason = pickTaskReason(task, carriedTaskIDs, codingTaskIDs);
+
+    addExcluded(excluded, 'tasks', reason, 1);
   }
 
   addExcluded(
@@ -169,13 +173,21 @@ const ACTIVE_STATES = new Set(['ready', 'running', 'paused']);
 const ENDED_STATES = new Set(['stopped', 'failed', 'done', 'closed']);
 
 function collectActiveTaskIDs(source: V1TaskSource): string[] {
+  const openRuns = source.runs.filter((run) => run.ended_sequence === null);
+
+  // v1 keeps one run open for as long as a coding task works with its session.
+  const following = new Set(
+    source.codingTasks.filter((task) => task.is_open).map((task) => task.task_id),
+  );
+
   const busy = new Set([
-    ...source.runs.filter((run) => run.ended_sequence === null).map((run) => run.task_id),
     ...source.waits.filter((wait) => wait.wait_state === 'open').map((wait) => wait.task_id),
     ...source.timers
       .filter((timer) => timer.fired_sequence === null && timer.withdrawn_sequence === null)
       .map((timer) => timer.task_id),
   ]);
+
+  const running = new Set(openRuns.map((run) => run.task_id));
 
   return source.tasks
     .filter(
@@ -183,7 +195,9 @@ function collectActiveTaskIDs(source: V1TaskSource): string[] {
         task.is_conversation === 0 &&
         (busy.has(task.task_id) ||
           ACTIVE_STATES.has(task.state) ||
-          (task.definition_id === null && !ENDED_STATES.has(task.state))),
+          (!(task.state === 'waiting' && following.has(task.task_id)) &&
+            (running.has(task.task_id) ||
+              (task.definition_id === null && !ENDED_STATES.has(task.state))))),
     )
     .map((task) => task.task_id);
 }
@@ -451,6 +465,28 @@ function collectUnreadRefusals(source: V1TaskSource, tasks: readonly PlannedTask
   ];
 }
 
+function pickTaskReason(
+  task: V1TaskRow,
+  carriedTaskIDs: ReadonlySet<string>,
+  codingTaskIDs: ReadonlySet<string>,
+): string {
+  if (task.is_conversation === 1) {
+    return "the v1 conversation's own task row; v2's conversation needs none";
+  }
+
+  if (carriedTaskIDs.has(task.task_id)) {
+    return "a scheduled task's row; the task made from it takes its ID, and its runs stay in imported history";
+  }
+
+  if (codingTaskIDs.has(task.task_id)) {
+    return "a coding session's task, which comes in with the coding sessions or stays out with them; its records stay in imported history";
+  }
+
+  return task.definition_id === null
+    ? 'an ended task; its work and report stay in imported history'
+    : "a definition's earlier or unscheduled task; its runs stay in imported history";
+}
+
 function addExcluded(
   excluded: Map<string, Excluded>,
   table: string,
@@ -460,20 +496,6 @@ function addExcluded(
   const key = `${table}\n${reason}`;
 
   excluded.set(key, { table, reason, rows: (excluded.get(key)?.rows ?? 0) + rows });
-}
-
-function pickTaskReason(task: V1TaskRow, carriedTaskIDs: ReadonlySet<string>): string {
-  if (task.is_conversation === 1) {
-    return "the v1 conversation's own task row; v2's conversation needs none";
-  }
-
-  if (carriedTaskIDs.has(task.task_id)) {
-    return "a scheduled task's row; the task made from it takes its ID, and its runs stay in imported history";
-  }
-
-  return task.definition_id === null
-    ? 'an ended task; its work and report stay in imported history'
-    : "a definition's earlier or unscheduled task; its runs stay in imported history";
 }
 
 function pickChangeReason(change: V1DefinitionChangeRow, tasks: readonly PlannedTask[]): string {

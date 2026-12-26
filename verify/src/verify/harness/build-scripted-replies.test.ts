@@ -3,10 +3,54 @@ import { buildScriptedReplies, isConversationTurn } from './build-scripted-repli
 import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
 import { getReplyContent } from './test-utils/get-reply-content.ts';
 
+test('it finds a tool of a connected server before it calls it', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'Watered.',
+      serverTool: { server: 'greenhouse', tool: 'water_bed', input: { tree: '1' } },
+    },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'greenhouse_water_bed', limit: 1 } } },
+    { toolUse: { name: 'greenhouse_water_bed', input: { tree: '1' } } },
+    { text: 'Watered.' },
+  ]);
+});
+
 test('it queues a plain reply alone', () => {
   expect(
     buildScriptedReplies({ text: 'The heron left at dawn.' }, { nowMs: () => 0 }),
   ).toStrictEqual([{ text: 'The heron left at dawn.' }]);
+});
+
+test('it searches for the forget tool, asks to forget the tool call, and holds the reply open', () => {
+  const replies = buildScriptedReplies(
+    { text: 'It is gone.', forget: { actionID: 'act_7k2m' }, holdSeconds: 5 },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'conversation_forget' } } },
+    { toolUse: { name: 'conversation_forget', input: { actionID: 'act_7k2m' } } },
+    { text: 'It is gone.', holdMs: 5000 },
+  ]);
+});
+
+test('it writes the first words in the same answer as the first call', () => {
+  const replies = buildScriptedReplies(
+    { text: 'I read it.', sayFirst: 'Let me look.', skillRead: { names: ['bird-log'] } },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    {
+      sayFirst: 'Let me look.',
+      toolUse: { name: 'skills_read', input: { name: 'bird-log' } },
+    },
+    { text: 'I read it.' },
+  ]);
 });
 
 test('it holds the reply, and answers a request for the working line with the line', () => {

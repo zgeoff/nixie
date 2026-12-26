@@ -16,8 +16,8 @@ out. Each browser the user is signed in to is a screen too.
 - own-screen: "Screen" in the main navigation, at `/my-screen`, draws the user's own screen inside
   the app.
 - show: a text or a picture covers the screen for its minutes, then what was there comes back.
-- preview: the assistant gets a picture of a screen. Can't be driven: the test build has no image
-  that draws, so the assistant hears that there is no picture.
+- preview: the assistant gets a picture of a screen, with the errors that its pages reported. With
+  `save`, the picture goes to the Images page too.
 
 ## How a user reaches it
 
@@ -47,6 +47,24 @@ bun verify action post-message --text 'Tell the kitchen that tea is ready.'
 bun verify browser snapshot --until-text 'Tea is ready'
 bun verify action advance-clock --minutes 6
 ```
+
+To see a preview, start the test build with `NIXIE_VERIFY_DRAW=1`, which needs Docker, and sign in.
+Put a widget on the user's own screen, as the [widgets map](feature-widgets.md) says, and leave
+`/my-screen` open, because nixie draws no picture of a screen that is offline. Then queue a preview
+that the assistant saves, and look at the picture on the Images page:
+
+```wringer
+bun verify action script-reply --text 'The picture is on your page.' --tool-calls '{"calls":[{"name":"screens_list","input":{}},{"name":"screens_preview","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"save":true}}]}'
+bun verify action post-message --text 'Keep a picture of my screen.'
+bun verify browser goto '/images?all=true'
+bun verify browser snapshot --until-text 'Imported file'
+bun verify browser click --role link --name 'Open An image with no name'
+bun verify browser screenshot
+```
+
+The tile says "Imported file". To see "Imported photo", send a photo as the
+[images map](feature-images.md) says, show it with `screens_show` and its short ID as `fileID`, and
+save a second preview.
 
 To remove the wall screen, run `sign-in --reset`, open `/screens`, press the button named
 `Remove Kitchen wall`, then "Remove it".
