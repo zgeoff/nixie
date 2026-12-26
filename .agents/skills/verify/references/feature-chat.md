@@ -21,7 +21,7 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   Your next message starts a turn.
 - pause: the button "Pause" stands under "Start fresh". Press it, and your messages wait until you
   press "Resume". When all of nixie is paused, you can also press "Resume" here to let the
-  conversation through.
+  conversation through. After a restore, press "Resume nixie" on the banner.
 - stop: the button "Stop" stands beside "Pause". Press it, and read what the stop cancels and what
   runs on. Then press "Stop the conversation", or "Keep it running" to change nothing. A stopped
   conversation offers only "Restart", also after a reload, and your messages wait until you press
