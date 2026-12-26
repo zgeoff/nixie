@@ -3,6 +3,7 @@ import {
   backupsModule,
   buildMomentsModule,
   buildNotebookModule,
+  buildWalletModule,
   callsModule,
   codeModule,
   codingModule,
@@ -32,6 +33,7 @@ import {
   vaultModule,
   webPagesModule,
 } from '@heynixie/web/modules';
+import { linkPayerThread } from './link-payer-thread.ts';
 
 const WAIT_READS = ['tasks.list', 'tasks.read', 'tasks.runs'] as const;
 
@@ -56,6 +58,12 @@ const taskWaits: WebModule<string> = {
 const taskSessions: WebModule<string> = {
   name: 'task-sessions',
   watches: [{ eventKindPrefix: 'coding.', operations: ['tasks.list'] }],
+};
+
+// The Wallet page lists the cards, which only the vault adds, locks and forgets.
+const walletCards: WebModule<string> = {
+  name: 'wallet-cards',
+  watches: [{ eventKindPrefix: 'vault.', operations: ['wallet.read'] }],
 };
 
 // The pages of the standard distribution, in the order the bar lists them.
@@ -101,6 +109,8 @@ export const webModules: readonly WebModule<string>[] = [
   webPagesModule,
   mailModule,
   vaultModule,
+  buildWalletModule({ cardsPage: '/vault', linkPayer: linkPayerThread }),
+  walletCards,
   healthModule,
   backupsModule,
 ];

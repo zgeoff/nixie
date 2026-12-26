@@ -199,6 +199,9 @@ export const PAID_TOOLS = {
 // Where the rate of the second currency comes from until you name another site.
 export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
 
+// The part of a price in another currency that is added for the fee of your bank.
+export const WALLET_CONVERSION_MARGIN = 0.03;
+
 // The settings of the rules and the approvals that a deployment leaves out.
 export const RULE_SETTINGS = {
   suggest: { approvals: 3, windowDays: 30, quietDays: 30 },
@@ -234,15 +237,21 @@ export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
 // What the vault's operations do beside the act that each is named for, as a rule's effects.
 type VaultEffect = 'vault.end-locked' | 'vault.open-locked' | 'vault.widen-group';
 
-// What asks whatever a rule says, beside what widens access: letting a task write facts about the
-// assistant itself, a new site for an entry, and an act that opens a locked entry. Those of places
-// widen access, so they ask anyway. Here a task's card can name each among what may still ask.
+// The same for a payment.
+type WalletEffect = 'wallet.open-locked' | 'wallet.repeat-unconfirmed' | 'wallet.unclear-total';
+
+// What asks whatever a rule says, beside what widens access, such as an act that opens a locked entry
+// and a payment that may be the second one. Those of places widen access, so they ask anyway. Here a
+// task's card can name each among what may still ask.
 export const ALWAYS_ASK: readonly Effect[] = [
   'tasks.give-own-note',
   'places.propose',
   'places.propose-contact',
   'vault.add-site',
   'vault.open-locked',
+  'wallet.repeat-unconfirmed',
+  'wallet.unclear-total',
+  'wallet.open-locked',
 ];
 
 // Pressing a control of a page, or filling one in. A site can put anything behind a control, so a card
@@ -260,6 +269,7 @@ export const TAP_LEVELS = {
   'devices.revoke-passkey': 'every-time',
   'devices.set-auto-lock': 'every-time',
   'vault.open-locked': 'every-time',
+  'wallet.open-locked': 'every-time',
   'vault.unlock': 'every-time',
   'vault.end-locked': 'every-time',
   'vault.set-up-lock': 'every-time',
@@ -271,7 +281,7 @@ export const TAP_LEVELS = {
 
   // You can take a mark back at once.
   'places.mark': 'none',
-} as const satisfies Partial<Record<VaultEffect | keyof NixieOperations, Tap>>;
+} as const satisfies Partial<Record<VaultEffect | WalletEffect | keyof NixieOperations, Tap>>;
 
 // How long a sign-up stays unfinished before you are told.
 export const PENDING_NOTICE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;

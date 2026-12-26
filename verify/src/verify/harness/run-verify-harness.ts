@@ -6,6 +6,9 @@ import { runControlProgram } from './run-control-program.ts';
 import { startContainerRemoval } from './start-container-removal.ts';
 import { startShop } from './start-shop.ts';
 import { writeLocalNixie } from './write-local-nixie.ts';
+import { writeShopComputerImage } from './write-shop-computer-image.ts';
+
+const SHOP_COMPUTER_IMAGE = 'nixie-verify-computer:local';
 
 // The app of the verify CLI's `local` target. It prints one ready line with its endpoints, and stops
 // everything on SIGTERM.
@@ -38,7 +41,13 @@ export async function runVerifyHarness(): Promise<void> {
   const local = await writeLocalNixie({
     folder,
     ...switches,
-    computer: shop === null ? null : { image: computerImage, site: shop },
+    computer:
+      shop === null
+        ? null
+        : {
+            image: await writeShopComputerImage(computerImage, SHOP_COMPUTER_IMAGE),
+            site: shop,
+          },
   });
 
   const hasContainers = switches.hasCode || switches.hasDrawing || shop !== null;

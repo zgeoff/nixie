@@ -414,6 +414,11 @@ export const CONFIG_SETTINGS = {
     about:
       'The address that the exchange rates come from. https://api.frankfurter.dev/v1 by default.',
   },
+  NIXIE_WALLET_CONVERSION_MARGIN: {
+    shape: 'number',
+    about:
+      "The share that nixie adds to the exchange rate for the bank's fee on a payment, from 0 to 1. 0.03 by default.",
+  },
   NIXIE_REMINDERS_MIN_GAP_MINUTES: {
     shape: 'integer',
     about: 'The fewest minutes between two reminders of one series. 15 by default.',

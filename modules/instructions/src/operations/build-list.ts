@@ -11,6 +11,8 @@ import { READ_IMPACT } from './constants.ts';
 import { listReadableNames } from './list-readable-names.ts';
 import type { InstructionsParts, InstructionsScope } from './types.ts';
 
+const inputSchema = z.strictObject({});
+
 // It holds no text, so it names no prompt as a source and a forget leaves it alone.
 export function buildList(
   parts: InstructionsParts,
@@ -22,7 +24,7 @@ export function buildList(
       'Use it to find the name of a prompt before you read it with instructions_read.',
       'The persona is always there, so it is not in the list.',
     ].join(' '),
-    input: z.strictObject({}),
+    input: inputSchema,
     output: listOutputSchema,
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List the prompts', fields: [] }),

@@ -67,7 +67,7 @@ export function addToolSearches(
     }
 
     const name = reply.toolUse.name;
-    const isOnPage = name.startsWith('computer_') || name.startsWith('vault_');
+    const isOnPage = /^(?:computer|vault|wallet)_/u.test(name);
 
     if ((!waiting.has(name) && !isOnPage) || searched.has(name)) {
       return [reply];

@@ -270,6 +270,7 @@ test.each([
   ['NIXIE_VAULT_PENDING_NOTICE_AFTER', '7', 'must be a duration such as 500ms, 5s, 10m or 24h'],
   ['NIXIE_VAULT_DUMPS_KEPT', '0', 'must be a whole number from 1, such as 50'],
   ['NIXIE_VAULT_DUMPS_KEPT', '2.5', 'must be a whole number from 1, such as 50'],
+  ['NIXIE_WALLET_CONVERSION_MARGIN', '1.1', 'must be a share from 0 to 1, such as 0.03'],
   ['NIXIE_NOTEBOOK_MAX_NOTES', '0', 'must be how many notes the notebook holds, such as 250'],
   ['NIXIE_NOTEBOOK_NOTE_CHARS', '50k', 'must be the most characters one note holds, such as 50000'],
   ['NIXIE_REQUEST_COPIES', 'on', 'must be always or off'],

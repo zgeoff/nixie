@@ -1,6 +1,6 @@
-import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { HOUR_MS, STORY_SIGN_UP } from './constants.ts';
+import { openStoryPage } from './open-story-page.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
 // Accounts and a card in 2 groups, one account moved with a new password and one forgotten, a group
@@ -31,7 +31,7 @@ export const VAULT_ENTRIES_STORY: StoryPart = {
     await nixie.act('vault.set-default-group', { groupID: market });
     await nixie.act('vault.remove-group', { groupID: attic });
 
-    const viewID = await openSignUp(nixie);
+    const viewID = await openStoryPage(nixie, STORY_SIGN_UP);
 
     await nixie.act('vault.inspect', { viewID, kind: 'password', savePage: true });
 
@@ -79,33 +79,4 @@ async function writeGroup(nixie: StoryNixie, name: string): Promise<string> {
   const added = await nixie.act('vault.add-group', { name });
 
   return addedGroup.parse(added).groupID;
-}
-
-const actionRecord = z.object({ id: z.string(), operation: z.string() });
-const activity = z.object({ records: z.array(actionRecord) });
-const pageResult = z.object({ value: z.object({ viewID: z.string() }) });
-const openedPage = z.object({ result: pageResult });
-
-// The conversation opens the page, and the record of that action holds the ID of what it saw.
-async function openSignUp(nixie: StoryNixie): Promise<string> {
-  await nixie.act('conversation.post', { text: 'Join the orchard shop.' });
-
-  nixie.queueAnswers(
-    { toolUses: [{ name: 'computer_browser_open', input: { url: STORY_SIGN_UP } }] },
-    { text: 'The page is open.' },
-  );
-
-  await nixie.runWorker('threads.conversation-1');
-
-  const listed = await nixie.act('kernel.activity', { limit: 200 });
-
-  const opened = activity
-    .parse(listed)
-    .records.find((record) => record.operation === 'computer.browser-open');
-
-  invariant(opened, 'the conversation opened the page');
-
-  const shown = await nixie.act('kernel.result', { actionID: opened.id });
-
-  return openedPage.parse(shown).result.value.viewID;
 }

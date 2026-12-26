@@ -401,6 +401,7 @@
         "@heynixie/timers": "workspace:*",
         "@heynixie/tool-surface": "workspace:*",
         "@heynixie/vault": "workspace:*",
+        "@heynixie/wallet": "workspace:*",
         "@heynixie/web-pages": "workspace:*",
         "@heynixie/working-line": "workspace:*",
         "@orpc/client": "catalog:",
@@ -663,6 +664,7 @@
         "@heynixie/v1-tasks": "workspace:*",
         "@heynixie/v1-texts": "workspace:*",
         "@heynixie/v1-vault": "workspace:*",
+        "@heynixie/v1-wallet": "workspace:*",
         "@zgeoff/std": "catalog:",
       },
       "devDependencies": {
@@ -1082,6 +1084,20 @@
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "migration/v1-wallet": {
+      "name": "@heynixie/v1-wallet",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@heynixie/wallet": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/agent": {
@@ -1865,6 +1881,25 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "modules/wallet": {
+      "name": "@heynixie/wallet",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/web-pages": {
       "name": "@heynixie/web-pages",
       "version": "0.0.0",
@@ -2418,11 +2453,15 @@
 
     "@heynixie/v1-vault": ["@heynixie/v1-vault@workspace:migration/v1-vault"],
 
+    "@heynixie/v1-wallet": ["@heynixie/v1-wallet@workspace:migration/v1-wallet"],
+
     "@heynixie/vault": ["@heynixie/vault@workspace:modules/vault"],
 
     "@heynixie/verify": ["@heynixie/verify@workspace:verify"],
 
     "@heynixie/versions": ["@heynixie/versions@workspace:modules/versions"],
+
+    "@heynixie/wallet": ["@heynixie/wallet@workspace:modules/wallet"],
 
     "@heynixie/web": ["@heynixie/web@workspace:apps/web"],
 

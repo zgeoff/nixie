@@ -78,6 +78,7 @@
     "@heynixie/timers": "workspace:*",
     "@heynixie/tool-surface": "workspace:*",
     "@heynixie/vault": "workspace:*",
+    "@heynixie/wallet": "workspace:*",
     "@heynixie/web-pages": "workspace:*",
     "@heynixie/working-line": "workspace:*",
     "@orpc/client": "catalog:",

@@ -44,6 +44,7 @@ import { TIME_STORY } from './time-story.ts';
 import { TIMERS_STORY } from './timers-story.ts';
 import type { StoryPart } from './types.ts';
 import { VAULT_ENTRIES_STORY } from './vault-entries-story.ts';
+import { WALLET_STORY } from './wallet-story.ts';
 import { WEB_STORY } from './web-story.ts';
 
 // Every feature's part, each written on a store of its own.
@@ -73,6 +74,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   MCP_STORY,
   LOCKED_SECRETS_STORY,
   VAULT_ENTRIES_STORY,
+  WALLET_STORY,
   FILES_STORY,
   TIMERS_STORY,
   TIME_STORY,

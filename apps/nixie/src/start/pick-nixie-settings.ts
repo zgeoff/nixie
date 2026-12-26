@@ -64,6 +64,7 @@ type PlanSettings = Pick<
   | 'noticeBatchSeconds'
   | 'displayCurrency'
   | 'ratesURL'
+  | 'walletConversionMargin'
   | 'mcp'
   | 'screensPackageRegistry'
   | 'projectsProjectBytes'
@@ -315,6 +316,7 @@ export function pickNixieSettings(
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
       ...toExactOptional({
+        walletConversionMargin: settings.NIXIE_WALLET_CONVERSION_MARGIN,
         noticePresenceSeconds: settings.NIXIE_NOTICE_PRESENCE_SECONDS,
         noticeBatchSeconds: settings.NIXIE_NOTICE_BATCH_SECONDS,
         screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
