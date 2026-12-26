@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
 import { focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
-import { act, waitFor } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
@@ -12,6 +12,7 @@ import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../../system/test-utils/render.tsx';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { ConversationControls } from './conversation-controls.tsx';
+import { formatStopPreview } from './format-stop-preview.ts';
 
 function setupTest() {
   const stub = buildStubNixie({
@@ -50,6 +51,20 @@ function setupTest() {
         nixie: stub.nixie,
         modules: [{ name: 'garden', timerTriggers: ['garden.dawn', 'garden.dusk'] }],
       }),
+
+    waitForPreview: async (rendered: ReturnType<typeof render>, approvals: readonly string[]) => {
+      const expected = formatStopPreview([], approvals);
+
+      await waitFor(() => {
+        const group = rendered.getByRole('group', { name: 'Stop the conversation' });
+
+        const lines = within(group)
+          .getAllByRole('paragraph')
+          .map((line) => line.textContent);
+
+        expect(lines).toStrictEqual(expected);
+      });
+    },
 
     // each press that changed something, in order
     readPresses: () =>
@@ -373,7 +388,7 @@ test('it asks again when an approval came to be held after the preview', async (
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
   await ctx.user.click(stop);
-  await rendered.findByText('The stop cancels no queued action.');
+  await ctx.waitForPreview(rendered, []);
 
   ctx.stub.updateValueByInput('kernel.activity', (input) => ({
     records: [
@@ -400,7 +415,11 @@ test('it asks again when an approval came to be held after the preview', async (
   });
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
-  await rendered.findByText('The stop cancels 1 action not yet started: web.fetch.');
+  await ctx.waitForPreview(rendered, ['web.fetch']);
+
+  expect(rendered.getByRole('group', { name: 'Stop the conversation' })).toHaveTextContent(
+    'web.fetch',
+  );
 
   expect(ctx.readPresses()).toStrictEqual([]);
 });
@@ -435,7 +454,7 @@ test('it never confirms from the cached preview when live catch-up cancels the l
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
   await ctx.user.click(stop);
-  await rendered.findByText('The stop cancels no queued action.');
+  await ctx.waitForPreview(rendered, []);
 
   const read = ctx.stub.hold('kernel.activity');
 
@@ -458,7 +477,7 @@ test('it keeps the conversation running when the final read fails', async () => 
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
   await ctx.user.click(stop);
-  await rendered.findByText('The stop cancels no queued action.');
+  await ctx.waitForPreview(rendered, []);
 
   ctx.stub.updateResult('kernel.activity', {
     kind: 'failed',
@@ -481,7 +500,7 @@ test('it honours Keep it running when the final read waits for the network', asy
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
   await ctx.user.click(stop);
-  await rendered.findByText('The stop cancels no queued action.');
+  await ctx.waitForPreview(rendered, []);
 
   const read = ctx.stub.hold('kernel.activity');
 
@@ -513,7 +532,7 @@ test('it accepts a stop while the page refreshes the actions in the background',
   const stop = await rendered.findByRole('button', { name: 'Stop' });
 
   await ctx.user.click(stop);
-  await rendered.findByText('The stop cancels no queued action.');
+  await ctx.waitForPreview(rendered, []);
 
   const read = ctx.stub.hold('kernel.activity');
 
