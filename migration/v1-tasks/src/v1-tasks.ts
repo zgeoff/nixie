@@ -60,6 +60,10 @@ export interface V1TasksOptions extends PlanOptions {
   // last handled the schedule and keeps the ID of the newest v1 task it ran as.
   readonly carryTask: (task: CarriedTask | null) => void;
 
+  // The accounts that came over and are on, read in the conversion window, since a task can be given no
+  // other.
+  readonly readAccountIDs: () => ReadonlySet<string>;
+
   // Now, to count the times that came due since v1 last handled each schedule.
   readonly readNowMs: () => number;
 
@@ -250,10 +254,7 @@ async function runConversion(
   const refusals: Refusal[] = [];
   const soleTaskIDs = collectSoleTaskIDs(plan.tasks);
   const userZone = options.ownerZone ?? 'UTC';
-
-  const accountIDs = new Set(
-    (read.data?.connections ?? []).filter((row) => row.is_on).map((row) => row.connection_id),
-  );
+  const accountIDs = options.readAccountIDs();
 
   for (const setting of await writeTaskSettings(session, options.v1ConfigFile)) {
     lists[setting.list].push(setting.item);

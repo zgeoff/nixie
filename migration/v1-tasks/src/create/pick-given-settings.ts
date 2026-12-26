@@ -1,23 +1,6 @@
 import type { PlannedTask } from '../types';
 import { pickTaskAccounts } from './pick-task-accounts';
-import type { TaskAccounts } from './types';
-
-// What nixie holds that a task can be given, by name.
-export interface Givable {
-  readonly models: ReadonlySet<string>;
-  readonly skills: ReadonlySet<string>;
-
-  // The accounts that are on.
-  readonly accountIDs: ReadonlySet<string>;
-}
-
-export interface GivenSettings extends TaskAccounts {
-  readonly model: string | null;
-  readonly skills: readonly string[];
-
-  // What nixie has no match for, each as a phrase for the report.
-  readonly dropped: readonly string[];
-}
+import type { Givable, GivenSettings } from './types';
 
 // The v2 name of each v1 skill that v2 names in another way.
 const SKILL_RENAMES: Readonly<Record<string, string>> = { 'devices:widgets': 'screens:widgets' };

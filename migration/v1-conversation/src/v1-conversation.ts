@@ -9,6 +9,7 @@ import {
   MESSAGE_SHORT_ID_PREFIX,
   MESSAGE_SUBJECT_TYPE,
   THREAD_KINDS,
+  THREAD_SUBJECT_TYPE,
   parseMessagePayload,
   parseThreadClear,
 } from '@heynixie/threads/import';
@@ -279,7 +280,10 @@ async function readStaged(
     try {
       if (envelope.kind === THREAD_KINDS.opened) {
         // Each task that v1 kept open has a thread of its own beside the conversation's.
-        if (envelope.subject.id === plan.threadID) {
+        if (
+          envelope.subject.type === THREAD_SUBJECT_TYPE &&
+          envelope.subject.id === plan.threadID
+        ) {
           sessionCopies = collectCopiedFrom(envelope);
         }
       } else if (envelope.kind === THREAD_KINDS.taken) {

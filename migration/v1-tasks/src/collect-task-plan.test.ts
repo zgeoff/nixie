@@ -1107,7 +1107,7 @@ test.each([
 
     const plan = collectTaskPlan(
       buildMockV1TaskSource({
-        connections: [{ short_id: 'k7', connection_id: 'conn-work', is_on: true }],
+        connections: [{ short_id: 'k7', connection_id: 'conn-work' }],
         versions: [buildMockV1VersionRow({ form })],
         triggers: [buildMockV1TaskTriggerRow()],
       }),

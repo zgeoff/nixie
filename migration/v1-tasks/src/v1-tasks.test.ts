@@ -184,6 +184,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
       carried.task = task;
     },
+    readAccountIDs: () => new Set(['conn-work', 'conn-home']),
     readNowMs: () => nowMs,
     v1ConfigFile,
   });
@@ -336,7 +337,7 @@ test('it brings a task over with its model, skills, accounts and report', async 
 
   const ctx = await setupTest(
     buildMockV1TaskSource({
-      connections: [{ short_id: 'k7', connection_id: 'conn-work', is_on: true }],
+      connections: [{ short_id: 'k7', connection_id: 'conn-work' }],
       versions: [buildMockV1VersionRow({ form })],
       triggers: [buildMockV1TaskTriggerRow({ after })],
     }),
@@ -802,6 +803,7 @@ test('it refuses a source whose task rows lack the columns it reads, before any 
     toolRenames: {},
     onTasks: () => {},
     carryTask: () => {},
+    readAccountIDs: () => new Set(),
     readNowMs: () => 0,
     v1ConfigFile: null,
   });
@@ -1418,8 +1420,8 @@ test('it brings a task over paused when one of its accounts is off, so it starts
 
   const source = buildMockV1TaskSource({
     connections: [
-      { short_id: 'k7', connection_id: 'conn-work', is_on: true },
-      { short_id: 'q4', connection_id: 'conn-off', is_on: false },
+      { short_id: 'k7', connection_id: 'conn-work' },
+      { short_id: 'q4', connection_id: 'conn-off' },
     ],
     versions: [buildMockV1VersionRow({ form })],
     triggers: [trigger],

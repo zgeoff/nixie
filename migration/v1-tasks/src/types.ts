@@ -113,9 +113,6 @@ export interface TaskStory {
 interface V1ConnectionRow {
   readonly short_id: string;
   readonly connection_id: string;
-
-  // Whether it comes over to nixie and is on.
-  readonly is_on: boolean;
 }
 
 export interface V1TaskSource {

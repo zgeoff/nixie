@@ -1,6 +1,6 @@
 import type { TaskWait } from '../schedule/pick-wait-input';
 import type { PlannedTask } from '../types';
-import type { GivenSettings } from './pick-given-settings';
+import type { GivenSettings } from './types';
 
 export interface CreateFacts {
   readonly name: string;
