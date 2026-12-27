@@ -1,3 +1,5 @@
+import { onTestFinished } from 'bun:test';
+import { setImmediate } from 'node:timers/promises';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import type { Actor, Clock, Policy } from '@heynixie/kernel';
@@ -59,6 +61,20 @@ export interface ComputerHostOptions {
 // in memory.
 export async function startComputerHost(options: ComputerHostOptions = {}) {
   const desktop = await createFakeDesktop();
+
+  // Register before the host so the guest can release its sandbox while the store is open.
+  // Bun retains the callback, so keep only the stack after disposal.
+  const cleanup = new AsyncDisposableStack();
+
+  cleanup.defer(async () => {
+    await setImmediate();
+
+    desktop.end();
+
+    await setImmediate();
+  });
+
+  onTestFinished(cleanup.disposeAsync.bind(cleanup));
 
   const outside = createOutsideStorage();
 
