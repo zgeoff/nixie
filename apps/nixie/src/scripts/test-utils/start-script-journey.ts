@@ -6,8 +6,10 @@ import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { buildMarket } from '@heynixie/kernel/test-utils';
+import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { createScriptProcess } from '@heynixie/script-process';
 import { readScriptGuest } from '@heynixie/script-process/test-utils';
+import { openTestProcess } from '@heynixie/script-replay/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -26,12 +28,12 @@ import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { createPostOffice } from './create-post-office.ts';
 
-// The standard distribution on a model that answers from the script, with the program that replays
-// scripts in a process sandbox, a service that answers when the test says, and a market that brings
-// operations while nixie runs. It stops when the test ends.
+// Use the process sandbox for guest and lifecycle checks. In-process replay runs the same
+// scripts without starting a guest for each return value.
 export async function startScriptJourney(
   replies: readonly ScriptedReply[],
   surfaces?: PickedSurfaces,
+  replay: 'guest' | 'inline' = 'guest',
 ) {
   const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-script-'));
@@ -42,16 +44,19 @@ export async function startScriptJourney(
 
   const store = await writeInstalledStore(folder);
 
-  const runtime = setupProcessSandboxes(stack);
-
-  const guestScript = await readScriptGuest();
-
+  const runtime = replay === 'guest' ? setupProcessSandboxes(stack) : createFakeRuntime().runtime;
+  const guestScript = replay === 'guest' ? await readScriptGuest() : null;
   const scripted = buildScriptedProvider(replies);
   const clock = buildJourneyClock(Date.parse('2027-01-04T00:00:00Z'));
   const office = createPostOffice();
   const place = { zone: 'Australia/Sydney' };
 
   const start = async (): Promise<NixieHost> => {
+    const process =
+      guestScript === null
+        ? await openTestProcess()
+        : createScriptProcess({ image: 'guest:1', guestScript, clock: systemClock });
+
     const started = await startTestNixie({
       config: { ...store, homeZone: place.zone },
       deps: {
@@ -59,10 +64,7 @@ export async function startScriptJourney(
         ids: systemIDs,
         log: throwHookFailure,
         model: { ...buildScriptedModels(), harness: () => scripted.provider },
-        scripts: {
-          runtime,
-          process: createScriptProcess({ image: 'guest:1', guestScript, clock: systemClock }),
-        },
+        scripts: { runtime, process },
       },
       ...(surfaces === undefined ? {} : { surfaces }),
       add: () => ({

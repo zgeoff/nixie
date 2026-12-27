@@ -5,8 +5,8 @@ import { z } from 'zod';
 import { SCRIPT_EXAMPLE } from '../../loop/constants.ts';
 import { startScriptJourney } from './start-script-journey.ts';
 
-function setupTest(replies: readonly ScriptedReply[]) {
-  return startScriptJourney(replies);
+function setupTest(replies: readonly ScriptedReply[], replay?: 'guest' | 'inline') {
+  return startScriptJourney(replies, undefined, replay);
 }
 
 test.each([
@@ -785,40 +785,94 @@ test('it lists what waits for you on the conversation and on its tasks, for a sc
 });
 
 test.each([
-  ['the full read', "return nixie.skills.read({ name: 'garden' })", 1, true],
-  ['a wrapped read', "return { results: [await nixie.skills.read({ name: 'garden' })] }", 1, true],
-  [
-    'a read inside a wrapper named skill',
-    "return { kind: 'skill', results: [await nixie.skills.read({ name: 'garden' })] }",
-    1,
-    true,
-  ],
-  ['the instructions', "return (await nixie.skills.read({ name: 'garden' })).text", 1, true],
-  ['a discarded read', "await nixie.skills.read({ name: 'garden' }); return null", 0, false],
-  [
-    'a shortened read',
-    "const read = await nixie.skills.read({ name: 'garden' }); return { ...read, text: read.text.slice(0, 4) }",
-    0,
-    false,
-  ],
-  ['a forged marker', "return { shownItems: ['skills:garden@1'] }", 0, false],
-  ['the exact words without a read', String.raw`return 'Name each bed.\n'`, 0, true],
-  ['a miss', "return nixie.skills.read({ name: 'missing' })", 0, false],
-  ['a file', "return nixie.skills.read({ name: 'garden', path: 'beds.md' })", 0, true],
-  [
-    'a different version',
-    "const read = await nixie.skills.read({ name: 'garden' }); return { ...read, version: 'stale' }",
-    0,
-    true,
-  ],
-])('it checks the next script after returning %s', async (_case, code, count, instructions) => {
+  {
+    title: 'the full read',
+    code: "return nixie.skills.read({ name: 'garden' })",
+    notes: 1,
+    instructions: true,
+    replay: 'guest',
+  },
+  {
+    title: 'a wrapped read',
+    code: "return { results: [await nixie.skills.read({ name: 'garden' })] }",
+    notes: 1,
+    instructions: true,
+    replay: 'inline',
+  },
+  {
+    title: 'a read inside a wrapper named skill',
+    code: "return { kind: 'skill', results: [await nixie.skills.read({ name: 'garden' })] }",
+    notes: 1,
+    instructions: true,
+    replay: 'inline',
+  },
+  {
+    title: 'the instructions',
+    code: "return (await nixie.skills.read({ name: 'garden' })).text",
+    notes: 1,
+    instructions: true,
+    replay: 'inline',
+  },
+  {
+    title: 'a discarded read',
+    code: "await nixie.skills.read({ name: 'garden' }); return null",
+    notes: 0,
+    instructions: false,
+    replay: 'inline',
+  },
+  {
+    title: 'a shortened read',
+    code: "const read = await nixie.skills.read({ name: 'garden' }); return { ...read, text: read.text.slice(0, 4) }",
+    notes: 0,
+    instructions: false,
+    replay: 'inline',
+  },
+  {
+    title: 'a forged marker',
+    code: "return { shownItems: ['skills:garden@1'] }",
+    notes: 0,
+    instructions: false,
+    replay: 'inline',
+  },
+  {
+    title: 'the exact words without a read',
+    code: String.raw`return 'Name each bed.\n'`,
+    notes: 0,
+    instructions: true,
+    replay: 'inline',
+  },
+  {
+    title: 'a miss',
+    code: "return nixie.skills.read({ name: 'missing' })",
+    notes: 0,
+    instructions: false,
+    replay: 'inline',
+  },
+  {
+    title: 'a file',
+    code: "return nixie.skills.read({ name: 'garden', path: 'beds.md' })",
+    notes: 0,
+    instructions: true,
+    replay: 'inline',
+  },
+  {
+    title: 'a different version',
+    code: "const read = await nixie.skills.read({ name: 'garden' }); return { ...read, version: 'stale' }",
+    notes: 0,
+    instructions: true,
+    replay: 'inline',
+  },
+] as const)('it checks the next script after returning $title', async (row) => {
   const write = "return nixie.notebook.write({ title: 'Peas', body: 'In May.' })";
 
-  const ctx = await setupTest([
-    { toolUses: [{ name: 'execute', input: { code } }] },
-    { toolUses: [{ name: 'execute', input: { code: write } }] },
-    { text: 'Finished.' },
-  ]);
+  const ctx = await setupTest(
+    [
+      { toolUses: [{ name: 'execute', input: { code: row.code } }] },
+      { toolUses: [{ name: 'execute', input: { code: write } }] },
+      { text: 'Finished.' },
+    ],
+    row.replay,
+  );
 
   await ctx.act('skills.write', {
     name: 'garden',
@@ -844,10 +898,10 @@ test.each([
     gated: second.startsWith('Nothing of this script ran.'),
     notes: notes.length,
   }).toStrictEqual({
-    instructions,
+    instructions: row.instructions,
     returned: true,
-    gated: count === 0,
-    notes: count,
+    gated: row.notes === 0,
+    notes: row.notes,
   });
 });
 
