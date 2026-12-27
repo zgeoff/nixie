@@ -147,7 +147,7 @@ export function buildChangeRule(
         (rule) =>
           rule !== null &&
           (hasUseIDs(rule, rule.ruling === 'allow') ||
-            rule.except?.some((block) => hasUseIDs(block, rule.ruling !== 'allow'))),
+            (rule.except ?? []).some((block) => hasUseIDs(block, rule.ruling !== 'allow'))),
       );
 
       const names: UseNames = needsNames ? await deps.readUseNames(tx.wired) : new Map();
