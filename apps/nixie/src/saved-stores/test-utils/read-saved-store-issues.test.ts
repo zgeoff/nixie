@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,6 +61,39 @@ test('it finds nothing wrong with a store that the same code saved', async () =>
   const issues = await readSavedStoreIssues(ctx.saved);
 
   expect(issues).toStrictEqual([]);
+});
+
+test('it closes the copied store when changing the features throws', async () => {
+  const ctx = await setupTest();
+
+  const failure = new Error('changing features failed');
+
+  const sqlite = await import('@heynixie/store-sqlite/test-utils');
+
+  const open = sqlite.openInlineStore;
+  let closes = 0;
+
+  using opening = spyOn(sqlite, 'openInlineStore').mockImplementation(async (...args) => {
+    const store = await open(...args);
+
+    return {
+      ...store,
+      close: async () => {
+        await store.close();
+
+        closes += 1;
+      },
+    };
+  });
+
+  await expect(
+    readSavedStoreIssues(ctx.saved, () => {
+      throw failure;
+    }),
+  ).rejects.toBe(failure);
+
+  expect(opening).toHaveBeenCalledTimes(1);
+  expect(closes).toBe(1);
 });
 
 test('it opens a saved store whose reminder holds the old field name', async () => {

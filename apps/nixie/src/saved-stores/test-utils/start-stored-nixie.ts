@@ -20,13 +20,13 @@ import type {
   UntypedCapability,
 } from '@heynixie/kernel';
 import { startManualHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { toErrorFields } from '@heynixie/logger';
 import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openInlineStore } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
@@ -108,7 +108,13 @@ const liveView = z.object({ connectionID: z.string(), actionID: z.string() });
 // only what is queued, stand-ins for the network and for each copy of the store, a feature that keeps
 // secrets and saves files, and no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
+  await using cleanup = new AsyncDisposableStack();
+
   const store = await openInlineStore(plan.dataPath, { log: plan.log });
+
+  let ownsStore = true;
+
+  cleanup.defer(() => (ownsStore ? store.close() : undefined));
 
   const keyRing = openLocalKeyRing(STORY_ROOT_KEY);
 
@@ -127,9 +133,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   });
 
   if (installation.kind === 'refused') {
-    await store.close();
-
-    return installation;
+    return resolveRefusal(installation, cleanup, 'store');
   }
 
   const log = openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] });
@@ -209,6 +213,8 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     buildStoryShed,
   );
 
+  cleanup.defer(() => nixie.built.search.close());
+
   const hostPlan: HostPlan<readonly Feature[]> = {
     ...nixie.plan,
     features: plan.changeFeatures?.(nixie.plan.features) ?? nixie.plan.features,
@@ -216,13 +222,16 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   const sends = plan.purpose === 'check' ? 'held' : 'running';
 
+  // The kernel closes the store even when it refuses the plan.
+  ownsStore = false;
+
   const started = await startManualHost(installation, hostPlan, sends);
 
   if (started.kind === 'refused') {
-    await closeUnstartedSearch(nixie.built.search);
-
-    return started;
+    return resolveRefusal(started, cleanup, 'search');
   }
+
+  cleanup.move();
 
   const host = started.host;
 
@@ -358,6 +367,22 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
     },
   };
+}
+
+async function resolveRefusal(
+  refusal: Extract<StoredNixie, { kind: 'refused' }>,
+  cleanup: AsyncDisposableStack,
+  resource: string,
+): Promise<StoredNixie> {
+  try {
+    await cleanup.disposeAsync();
+
+    return refusal;
+  } catch (error) {
+    const detail = `${refusal.detail}; ${resource} failed to close: ${toErrorFields(error).error}`;
+
+    return { ...refusal, detail };
+  }
 }
 
 // Returns what the action gave, and throws unless it is done.
