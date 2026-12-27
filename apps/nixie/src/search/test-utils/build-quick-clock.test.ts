@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { getEventListeners } from 'node:events';
 import { buildQuickClock } from './build-quick-clock.ts';
 
 test('it shortens a wait between worker rounds', async () => {
@@ -35,4 +36,31 @@ test('it ends a wait at once when its signal has aborted, even once the stop beg
   await quick.clock.sleep(1000, controller.signal);
 
   expect(Date.now() - startedAtMs).toBeLessThan(500);
+});
+
+test('it releases each abort listener when sleeps finish on a shared signal', async () => {
+  const clock = buildQuickClock().clock;
+
+  const controller = new AbortController();
+
+  await clock.sleep(1000, controller.signal);
+  await clock.sleep(1000, controller.signal);
+
+  expect(getEventListeners(controller.signal, 'abort')).toBeEmpty();
+});
+
+test('it releases the listener when an abort ends a real wait', async () => {
+  const quick = buildQuickClock();
+
+  const controller = new AbortController();
+
+  quick.startRealTime();
+
+  const slept = quick.clock.sleep(60_000, controller.signal);
+
+  controller.abort();
+
+  await slept;
+
+  expect(getEventListeners(controller.signal, 'abort')).toBeEmpty();
 });

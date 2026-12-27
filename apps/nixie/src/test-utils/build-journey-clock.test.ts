@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { getEventListeners } from 'node:events';
 import { waitFor } from '@zgeoff/testing';
 import { buildJourneyClock } from './build-journey-clock.ts';
 
@@ -89,4 +90,34 @@ test('it keeps a timer longer than setTimeout allows pending after a nearer time
   await waitFor(() => {
     expect(fired).toStrictEqual(['in 50 ms']);
   });
+});
+
+test('it releases each abort listener when sleeps finish on a shared signal', async () => {
+  const clock = buildJourneyClock(0);
+
+  const controller = new AbortController();
+
+  const first = clock.sleep(86_400_000, controller.signal);
+
+  clock.advance(86_400_000);
+
+  await first;
+
+  const second = clock.sleep(86_400_000, controller.signal);
+
+  clock.advance(86_400_000);
+
+  await second;
+
+  expect(getEventListeners(controller.signal, 'abort')).toBeEmpty();
+});
+
+test('it skips a sleep when the signal has already aborted', async () => {
+  const clock = buildJourneyClock(0);
+
+  const controller = new AbortController();
+
+  controller.abort();
+
+  await expect(clock.sleep(86_400_000, controller.signal)).toResolve();
 });

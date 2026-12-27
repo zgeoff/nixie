@@ -76,18 +76,17 @@ export function buildJourneyClock(startMs: number): JourneyClock {
       }
 
       const cancel = schedule(() => {
+        signal?.removeEventListener('abort', onAbort);
         slept.resolve();
       }, delayMs);
 
-      signal?.addEventListener(
-        'abort',
-        () => {
-          cancel();
+      const onAbort = () => {
+        cancel();
 
-          slept.resolve();
-        },
-        { once: true },
-      );
+        slept.resolve();
+      };
+
+      signal?.addEventListener('abort', onAbort, { once: true });
 
       return slept.promise;
     },
