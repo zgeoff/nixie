@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
 import { buildJourneyClock } from './build-journey-clock.ts';
+import { createJourneyResponder } from './create-journey-responder.ts';
 import { createTestStack } from './create-test-stack.ts';
 import { startMemoryJourney } from './start-memory-journey.ts';
 import type { MemoryJourney } from './start-memory-journey.ts';
-import { writeJourneyModel } from './write-journey-model.ts';
 import { writeJourneyStore } from './write-journey-store.ts';
 
 async function setupTest() {
@@ -22,11 +22,9 @@ async function setupTest() {
   return {
     clock: buildJourneyClock(installedAtMs),
     store: await writeJourneyStore(folder),
-    writeModel: (texts: readonly string[]) =>
-      writeJourneyModel(
-        folder,
+    createModel: (texts: readonly string[]) =>
+      createJourneyResponder(
         texts.map((text) => () => ({ blocks: [{ type: 'text', text }], stopReason: 'end_turn' })),
-        stack,
       ),
     readTexts: async (journey: MemoryJourney) => {
       const read = await journey.you.act('conversation.read', {});
@@ -40,8 +38,13 @@ async function setupTest() {
 
 test('it stops nixie when the test ends', async () => {
   const ctx = await setupTest();
-  const model = await ctx.writeModel([]);
-  const journey = await startMemoryJourney(ctx.store, { model, clock: ctx.clock });
+
+  const model = ctx.createModel([]);
+
+  const journey = await startMemoryJourney(ctx.store, {
+    model: model.buildDirect(),
+    clock: ctx.clock,
+  });
 
   // runs after the cleanup that the start registered
   onTestFinished(async () => {
@@ -53,9 +56,15 @@ test('it stops nixie when the test ends', async () => {
 
 test('it keeps the conversation across a restart, and writes nothing to the store it copied', async () => {
   const ctx = await setupTest();
-  const model = await ctx.writeModel(['The seeds are in the shed.', 'The shed is locked.']);
+
+  const model = ctx.createModel(['The seeds are in the shed.', 'The shed is locked.']);
+
   const before = await Bun.file(ctx.store.dataPath).bytes();
-  const first = await startMemoryJourney(ctx.store, { model, clock: ctx.clock });
+
+  const first = await startMemoryJourney(ctx.store, {
+    model: model.buildDirect(),
+    clock: ctx.clock,
+  });
 
   await first.you.act('conversation.post', { text: 'Where are the seeds?' });
 

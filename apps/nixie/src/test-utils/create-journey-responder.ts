@@ -31,7 +31,7 @@ export function createJourneyResponder(turns: readonly JourneyTurn[]) {
     return scripted.send(request.url, { method: request.method, body });
   };
 
-  const buildDirect = (origin: string): NixieModelDeps => ({
+  const buildDirect = (origin = 'https://model.example.test'): NixieModelDeps => ({
     providers: [
       createDeploymentProvider({
         profile: {

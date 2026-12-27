@@ -68,7 +68,8 @@ async function setupTest() {
         ? read.value.map((message) => (message.state === 'present' ? message.text : null))
         : [];
     },
-    startInMemory: (model: JourneyModel) => startMemoryJourney(store, { model, clock }),
+    startInMemory: (model: ReturnType<typeof createJourneyResponder>) =>
+      startMemoryJourney(store, { model: model.buildDirect(), clock }),
 
     // A model whose sandbox host answers until the test silences it.
     writeModelOnSilentHost: async (turns: readonly JourneyTurn[]) => {
@@ -370,7 +371,7 @@ test('it closes the host socket when the wait for a serving address expires duri
 test("it keeps the model's held notebook_retire open across a restart, runs it once you approve on the restarted nixie, and tells the model once", async () => {
   const ctx = await setupTest();
 
-  const model = await ctx.writeModel([
+  const model = createJourneyResponder([
     buildSearchTurn(['notebook_retire']),
     () => ({
       blocks: [
@@ -592,7 +593,7 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
 test('it brings a pinned memory into the model request after a restart, and leaves it out once you forget it', async () => {
   const ctx = await setupTest();
 
-  const model = await ctx.writeModel([
+  const model = createJourneyResponder([
     (body) => ({
       blocks: [
         {
@@ -1260,7 +1261,7 @@ test('it tells the assistant once that nixie was restored, at your next message,
       expect(model.requests).toHaveLength(count);
     });
 
-  const direct = model.buildDirect('https://model.example.test');
+  const direct = model.buildDirect();
 
   const first = await ctx.startOnDisk(direct, 'Laptop');
 

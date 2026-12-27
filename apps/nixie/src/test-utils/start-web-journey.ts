@@ -7,10 +7,10 @@ import type { NixieClient } from '@heynixie/contract';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from './build-journey-clock.ts';
+import { createJourneyResponder } from './create-journey-responder.ts';
 import { openBrowserPage } from './open-browser-page.ts';
 import { startNotifiedJourney } from './start-notified-journey.ts';
 import type { NotifiedJourneyPlan } from './start-notified-journey.ts';
-import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 import { writeJourneyStore } from './write-journey-store.ts';
 import { writeWebClientBuild } from './write-web-client-build.ts';
@@ -37,18 +37,13 @@ export async function startWebJourney(plan: WebJourneyPlan) {
   registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   const clock = buildJourneyClock(STARTED_AT_MS);
-
-  const stack = new AsyncDisposableStack();
-
-  registerTestCleanup(() => stack.disposeAsync());
-
-  const model = await writeJourneyModel(folder, buildTurns(plan), stack);
+  const model = createJourneyResponder(buildTurns(plan));
 
   const served = await startNotifiedJourney({
     clock,
     store: await writeJourneyStore(folder),
     webDir: await writeWebClientBuild(folder),
-    model: model.direct,
+    model: model.buildDirect(),
     standIns: plan.standIns ?? {},
   });
 

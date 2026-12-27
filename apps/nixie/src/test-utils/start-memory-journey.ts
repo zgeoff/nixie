@@ -10,11 +10,11 @@ import type { HeldHost } from '../loop/test-utils/make-stop-host.ts';
 import { openNixieHost } from '../start/open-nixie-host.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import type { NixieModelDeps } from '../start/types.ts';
 import type { InstalledStore } from './write-installed-store.ts';
-import type { JourneyModel } from './write-journey-model.ts';
 
 export interface MemoryJourneyOptions {
-  readonly model: JourneyModel;
+  readonly model: NixieModelDeps;
   readonly clock: Clock;
 }
 
@@ -57,7 +57,7 @@ export async function startMemoryJourney(
         clock: options.clock,
         ids: systemIDs,
         log: throwHookFailure,
-        model: options.model.direct,
+        model: options.model,
       },
     );
 
