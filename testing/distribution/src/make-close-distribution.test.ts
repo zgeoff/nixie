@@ -44,5 +44,8 @@ test('it attempts every search in order and releases the model before reporting 
 
   expect(calls).toStrictEqual(['first', 'second', 'last', 'model']);
   expect(searches).toStrictEqual([]);
-  expect(() => model.queueReplies([])).toThrow('the test model has closed');
+
+  expect(() => {
+    model.queueReplies([]);
+  }).toThrow('the test model has closed');
 });
