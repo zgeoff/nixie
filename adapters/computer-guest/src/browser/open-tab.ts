@@ -61,6 +61,8 @@ export async function openTab(
 
   if ((reply.kind !== 'page' || signal.aborted) && !keep) {
     await closePage(state, page);
+
+    return reply.kind === 'page' ? interrupted : reply;
   }
 
   return keep && reply === interrupted ? buildStop('failed', { mayHaveActed: true }) : reply;
