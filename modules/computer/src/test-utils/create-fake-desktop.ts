@@ -58,6 +58,7 @@ interface FakeState {
 }
 
 export interface FakeDesktop {
+  beforeWatch?: () => Promise<void>;
   readonly runtime: SandboxRuntime;
   readonly fake: FakeRuntime;
 
@@ -496,7 +497,7 @@ export async function createFakeDesktop(
           void sendReply(from, message.id, message.ask);
         }
 
-        await Promise.resolve();
+        await (message.kind === 'watch' ? desktop.beforeWatch?.() : undefined);
       },
     };
   };

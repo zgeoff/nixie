@@ -66,4 +66,7 @@ export interface DesktopRun {
   // Whether a guest said that its disk is new, and no result told the assistant yet. The guest says it
   // once, to whoever connects first, such as the live view.
   hasNewDisk: boolean;
+
+  // A page the guest returned but the store has yet to commit. Only one act runs at a time.
+  pendingPageAtMs: number;
 }

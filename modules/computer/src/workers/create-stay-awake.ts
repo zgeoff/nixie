@@ -67,7 +67,8 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
       await endTakeOver(plan, kept, context);
       await endLapsedAsk(plan, context);
 
-      const facts = await context.read(readFacts);
+      // A page can commit and clear its pending time while this round reads the previous use.
+      const facts = await context.read((tx) => readFacts(tx, plan.desktop.run.pendingPageAtMs));
 
       noteUse(plan, kept, facts);
       noteOpening(kept, facts);
@@ -191,6 +192,7 @@ async function endLapsedAsk(plan: StayAwakePlan, context: WorkerContext): Promis
 }
 
 interface Facts {
+  readonly pendingPageAtMs: number;
   readonly control: ControlRow | null;
   readonly lastUse: LastUse | null;
 
@@ -201,7 +203,7 @@ interface Facts {
   readonly hasCard: boolean;
 }
 
-async function readFacts(tx: ReadTx<ComputerScope>): Promise<Facts> {
+async function readFacts(tx: ReadTx<ComputerScope>, pendingPageAtMs: number): Promise<Facts> {
   const control = await readControl(tx);
 
   const cards =
@@ -220,6 +222,7 @@ async function readFacts(tx: ReadTx<ComputerScope>): Promise<Facts> {
 
   return {
     control,
+    pendingPageAtMs,
     lastUse: await readLastUse(tx),
     openingSeq: opening?.seq ?? 0,
     hasCard: cards.length > 0,
@@ -259,6 +262,7 @@ function findAwakeUntilMs(
   const isNeeded =
     facts.hasCard ||
     plan.desktop.acts.open > 0 ||
+    plan.live.opening.size > 0 ||
     plan.live.watches.size > 0 ||
     (facts.control !== null &&
       (facts.control.held_by !== null || facts.control.ask_event_id !== null));
@@ -269,7 +273,8 @@ function findAwakeUntilMs(
 
   const lastUse = facts.lastUse;
   const usedAtMs = lastUse !== null && lastUse.seq > kept.endedSeq ? lastUse.atMs : NEVER;
-  const untilMs = Math.max(usedAtMs, kept.heldAtMs) + AWAKE_AFTER_USE_MS;
+  const pendingAtMs = Math.max(facts.pendingPageAtMs, plan.desktop.run.pendingPageAtMs);
+  const untilMs = Math.max(usedAtMs, kept.heldAtMs, pendingAtMs) + AWAKE_AFTER_USE_MS;
 
   return untilMs > nowMs ? untilMs : null;
 }

@@ -52,9 +52,11 @@ export async function openDesktop(
     return {
       ...desktop,
       [Symbol.asyncDispose]: async () => {
-        end();
-
-        await desktop[Symbol.asyncDispose]();
+        try {
+          await desktop[Symbol.asyncDispose]();
+        } finally {
+          end();
+        }
       },
     };
   } catch (error) {

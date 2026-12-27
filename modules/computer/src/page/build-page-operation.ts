@@ -75,6 +75,10 @@ export function buildPageOperation<Input extends object>(
         return Promise.resolve(value.view);
       }
 
+      tx.afterCommit(() => {
+        plan.desktop.run.pendingPageAtMs = -Infinity;
+      });
+
       return writePage(tx, plan.files, {
         by: written.by,
         read: value,
@@ -116,5 +120,11 @@ async function runPageAttempt<Input extends object>(
     ...(asked.picture === undefined ? {} : { picture: asked.picture }),
   });
 
-  return read.kind === 'refused' ? read : { kind: 'acted', value: read };
+  if (read.kind === 'refused') {
+    return read;
+  }
+
+  plan.desktop.run.pendingPageAtMs = plan.desktop.now();
+
+  return { kind: 'acted', value: read };
 }

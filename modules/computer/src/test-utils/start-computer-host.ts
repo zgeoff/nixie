@@ -46,6 +46,7 @@ const wakesSchema = z.object({ wakes: z.boolean() });
 
 export interface ComputerHostOptions {
   readonly policy?: Policy;
+  readonly afterBrowserOpen?: () => Promise<void>;
   readonly computer?: Partial<ComputerOptions>;
 }
 
@@ -113,6 +114,28 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
       ...changed,
     });
 
+    const operations = { ...computer.feature.operations };
+    const open = operations['computer.browser-open'];
+    const after = options.afterBrowserOpen;
+
+    if (after !== undefined && open.send !== undefined) {
+      const attempt = open.send.attempt;
+
+      operations['computer.browser-open'] = {
+        ...open,
+        send: {
+          ...open.send,
+          attempt: async (intent, context) => {
+            const result = await attempt(intent, context);
+
+            await after();
+
+            return result;
+          },
+        },
+      };
+    }
+
     const sandboxesService = sandboxes.create({
       runtime: desktop.runtime,
       guestProxies: createFakeProxies().guestProxies,
@@ -123,7 +146,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     return {
       bench,
       computer,
-      features: [computer.feature, bench.feature] as const,
+      features: [{ ...computer.feature, operations }, bench.feature] as const,
       services: [service, sandboxesService, threading] as const,
     };
   };

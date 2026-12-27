@@ -47,6 +47,91 @@ test('it keeps the desktop open for 30 minutes after an act, and then ends its g
   ]);
 });
 
+test('it keeps the new tab when the last viewer leaves before the opening commits', async () => {
+  const disposed = Promise.withResolvers<void>();
+  const commit = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({
+    afterBrowserOpen: () => {
+      disposed.resolve();
+
+      return commit.promise;
+    },
+  });
+
+  await ctx.assistant.act('computer.run', { command: 'ls' });
+
+  ctx.clock.advance(30 * 60_000);
+
+  const page = await ctx.openPage();
+
+  await ctx.runWorker('computer.stay-awake');
+
+  ctx.desktop.reply = (ask) => {
+    if (ask.kind === 'end') {
+      ctx.desktop.end();
+    }
+
+    return null;
+  };
+
+  const opening = ctx.open();
+
+  await disposed.promise;
+
+  page.close();
+
+  await ctx.runWorker('computer.stay-awake');
+
+  commit.resolve();
+
+  const opened = await opening;
+
+  await ctx.runWorker('computer.stay-awake');
+
+  const screenshot = await ctx.assistant.act('computer.screenshot', {});
+
+  expect(opened).toMatchObject({ kind: 'done', value: { tabID: 't1' } });
+  expect(screenshot).toMatchObject({ kind: 'done', value: { front: { tabID: 't1' } } });
+  expect(ctx.readAsked()).toStrictEqual(['run', 'open', 'screen']);
+});
+
+test('it keeps the guest while a viewer connects and ends it after the viewer leaves', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+  await ctx.runWorker('computer.stay-awake');
+
+  ctx.clock.advance(30 * 60_000);
+
+  const connecting = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+
+  ctx.desktop.beforeWatch = () => {
+    connecting.resolve();
+
+    return resume.promise;
+  };
+
+  const opening = ctx.openPage();
+
+  await connecting.promise;
+
+  await ctx.runWorker('computer.stay-awake');
+
+  const during = ctx.readAsked();
+
+  resume.resolve();
+
+  const page = await opening;
+
+  page.close();
+
+  await ctx.runWorker('computer.stay-awake');
+
+  expect([during, ctx.readAsked()]).toStrictEqual([['open'], ['open', 'end']]);
+});
+
 test('it keeps the desktop open while a card waits for an act on what it shows', async () => {
   const ctx = await setupTest({ policy: askAbout('computer.run') });
 
