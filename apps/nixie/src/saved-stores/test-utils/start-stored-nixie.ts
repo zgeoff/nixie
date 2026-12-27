@@ -230,7 +230,20 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   const sends = plan.purpose === 'check' ? 'held' : 'running';
 
-  const started = await startManualHost(installation, hostPlan, sends);
+  const started = await startManualHost(installation, hostPlan, sends).catch(
+    async (startError: unknown) => {
+      try {
+        await cleanup.disposeAsync();
+      } catch (error) {
+        // A failed close can itself be what the kernel threw.
+        if (error !== startError) {
+          throw new SuppressedError(error, startError, 'saved store startup and cleanup failed');
+        }
+      }
+
+      throw startError;
+    },
+  );
 
   // A result means the kernel has closed the store or the running host owns it.
   cleanup.move();
