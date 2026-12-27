@@ -77,7 +77,7 @@ pre-push:
     # rig itself, because with none diet allows the whole host.
     - name: test
       files:
-        unset $(git rev-parse --local-env-vars); bun
+        unset $(git rev-parse --local-env-vars); GITHUB_BASE_REF="${GITHUB_BASE_REF:-main}" bun
         node_modules/@zgeoff/chex/src/branch/read-branch-files.ts
       glob: '*.{ts,tsx,toml}'
       run: '{clear-git-env} bun x --no-install diet --budget 2G -- bun run test:related {files}'

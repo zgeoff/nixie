@@ -14,9 +14,11 @@ on:
         required: false
         default: ''
 
+# chex-allow main-run-concurrency: keep main pushes in the same queue as pending release commits
 concurrency:
   group:
-    ${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}
+    ${{ github.event_name == 'push' && format('main-run-push-{0}', github.ref) ||
+    format('main-run-{0}', github.run_id) }}
   cancel-in-progress: false
   # A later push must never displace the build of a release commit.
   queue: max
