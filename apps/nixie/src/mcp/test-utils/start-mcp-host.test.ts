@@ -138,14 +138,25 @@ test('it answers a question from a turn on the restarted host', async () => {
 
   const previous = ctx.you;
 
+  ctx.server.setTools([
+    {
+      listing: {
+        name: 'pick_apple',
+        description: 'Picks an apple.',
+        inputSchema: { type: 'object' },
+      },
+      answer: () => ({ content: [{ type: 'text', text: 'picked' }] }),
+    },
+  ]);
+
   const current = await ctx.restart();
 
   // The tools from the store are visible before the restarted host lists them again.
   await waitFor(() => {
-    expect(ctx.server.requests).toHaveLength(2);
+    expect(ctx.listTools()).toStrictEqual(['orchard.pick_apple']);
   });
 
-  await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'pear' } }]);
+  await ctx.runTurn([{ name: 'orchard_pick_apple', input: {} }]);
 
   const stopped = await previous.act('kernel.questions', { state: 'open' });
   const questions = await ctx.readQuestions();
@@ -161,13 +172,13 @@ test('it answers a question from a turn on the restarted host', async () => {
 
   expect(ctx.you).toBe(current);
   expect(stopped).toStrictEqual({ kind: 'stopped', hasBegun: false });
-  expect(questions.map((question) => question.operation)).toStrictEqual(['orchard.prune_tree']);
+  expect(questions.map((question) => question.operation)).toStrictEqual(['orchard.pick_apple']);
   expect(remaining).toStrictEqual([]);
 
   expect(ctx.server.requests).toStrictEqual([
     { method: 'tools/list', tool: null },
     { method: 'tools/list', tool: null },
-    { method: 'tools/call', tool: 'prune_tree' },
+    { method: 'tools/call', tool: 'pick_apple' },
   ]);
 });
 
