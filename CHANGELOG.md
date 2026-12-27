@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.185.1](https://github.com/zgeoff/nixie/compare/v0.185.0...v0.185.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* fit the code and screen rendering images on sandbox disks ([#2791](https://github.com/zgeoff/nixie/issues/2791)) ([f00836b](https://github.com/zgeoff/nixie/commit/f00836bc252d4332f0e1a5c44a7def7fd0aaef77))
+* **scripts:** explain how to attach pictures to execute results ([#2792](https://github.com/zgeoff/nixie/issues/2792)) ([8f227b9](https://github.com/zgeoff/nixie/commit/8f227b996e548a71e3dbb1b4fb50025c664f5d82))
+* **secrets:** keep activity on verified same-account sign-in ([#2793](https://github.com/zgeoff/nixie/issues/2793)) ([181117c](https://github.com/zgeoff/nixie/commit/181117c6bbcc30c2112b16bcce83894bd8c94304))
+* **skills:** count instructions a script returns to the model ([#2794](https://github.com/zgeoff/nixie/issues/2794)) ([22b346d](https://github.com/zgeoff/nixie/commit/22b346d690e46efbc15559789964bc7d44557bcd))
+
 ## [0.185.0](https://github.com/zgeoff/nixie/compare/v0.184.1...v0.185.0) (2026-12-26)
 
 
