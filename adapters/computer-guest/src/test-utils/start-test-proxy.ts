@@ -7,6 +7,8 @@ const scannedSchema = z.object({ url: z.string(), headers: z.string(), body: z.s
 
 export type ScannedRequest = z.infer<typeof scannedSchema>;
 
+export type ScanAnswer = string | null | { readonly drop: 'headers' | 'body' };
+
 export interface TestProxy {
   readonly port: number;
 
@@ -20,9 +22,7 @@ export interface TestProxy {
 // The proxy that the browser leaves by: a tunnel to any name reaches the port it names on this
 // machine, and a scan answers what the test decides.
 export async function startTestProxy(
-  readRule: (
-    request: ScannedRequest,
-  ) => string | null | undefined | Promise<string | null> = readNoRule,
+  readRule: (request: ScannedRequest) => ScanAnswer | Promise<ScanAnswer> = readNoRule,
 ): Promise<TestProxy> {
   const scanned: ScannedRequest[] = [];
   const opened: string[] = [];
@@ -36,8 +36,12 @@ export async function startTestProxy(
 
     const rule = await readRule(request);
 
-    if (rule === undefined) {
-      socket.destroy();
+    if (rule !== null && typeof rule === 'object') {
+      if (rule.drop === 'body') {
+        socket.end('HTTP/1.1 200 OK\r\nContent-Length: 13\r\n\r\n{"rule":');
+      } else {
+        socket.destroy();
+      }
 
       return;
     }

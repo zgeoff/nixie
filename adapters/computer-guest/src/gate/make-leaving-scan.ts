@@ -54,48 +54,54 @@ export function makeLeavingScan(port: number, clock: Clock = systemClock): ScanL
   };
 }
 
-const answerSchema = z.object({ rule: z.string().nullable() });
-const RETRY_DELAYS_MS = [25, 50, 100, 200, 400, 800];
+const MAX_BACKOFF_MS = 1000;
 
 async function readScan(port: number, request: LeavingRequest, clock: Clock, signal: AbortSignal) {
   const body = JSON.stringify(request);
+  let delayMs = 25;
 
-  for (let attempt = 0; !signal.aborted; attempt += 1) {
-    const result = await toSettledResult(
-      fetch(`http://127.0.0.1:${String(port)}/scan`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-        redirect: 'error',
-        keepalive: false,
-        signal,
-      }),
-    );
+  while (!signal.aborted) {
+    const result = await toSettledResult(readVerdict(port, body, signal));
 
     if (result.status === 'fulfilled') {
-      const response = result.value;
-
-      if (response.status !== 200) {
-        await response.body?.cancel();
-
-        return `the scan answered ${String(response.status)}`;
-      }
-
-      const answer: unknown = await response.json();
-
-      return signal.aborted ? NO_ANSWER : answerSchema.parse(answer).rule;
+      return signal.aborted ? NO_ANSWER : result.value;
     }
 
-    const delayMs = RETRY_DELAYS_MS[attempt];
-
-    if (delayMs === undefined || !isDroppedConnection(result.reason)) {
+    if (!isDroppedConnection(result.reason)) {
       return NO_ANSWER;
     }
 
     await clock.sleep(delayMs, signal);
+
+    delayMs = Math.min(MAX_BACKOFF_MS, delayMs * 2);
   }
 
   return NO_ANSWER;
+}
+
+const answerSchema = z.object({ rule: z.string().nullable() });
+
+async function readVerdict(port: number, body: string, signal: AbortSignal) {
+  const response = await fetch(`http://127.0.0.1:${String(port)}/scan`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    redirect: 'error',
+    keepalive: false,
+    signal,
+  });
+
+  if (response.status !== 200) {
+    if (response.body !== null) {
+      await toSettledResult(response.body.cancel());
+    }
+
+    return `the scan answered ${String(response.status)}`;
+  }
+
+  const answer: unknown = await response.json();
+
+  return answerSchema.parse(answer).rule;
 }
 
 function isDroppedConnection(error: unknown): boolean {
