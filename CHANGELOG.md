@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.185.2](https://github.com/zgeoff/nixie/compare/v0.185.1...v0.185.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **nixie:** release abort listeners in test clocks ([#2797](https://github.com/zgeoff/nixie/issues/2797)) ([6541e35](https://github.com/zgeoff/nixie/commit/6541e359497b503c59e7d48888707e4f346f9eca))
+
 ## [0.185.1](https://github.com/zgeoff/nixie/compare/v0.185.0...v0.185.1) (2026-12-27)
 
 
