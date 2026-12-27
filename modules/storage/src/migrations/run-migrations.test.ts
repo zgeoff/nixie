@@ -65,66 +65,77 @@ function setupTest() {
 test('it compares each migration with the last schema', async () => {
   const store = await createTestStore([]);
 
-  const owners = setupTest().owners;
+  const ctx = setupTest();
   const first = store.recordStatements();
 
-  const installed = await store.runMigrations(owners, 1000);
+  const installed = await store.runMigrations(ctx.owners, 1000);
 
   expect({
-    applied: installed.kind === 'migrated' && installed.applied,
+    installed,
     checks: first.filter((query) => query.sql.includes('tbl_name')).length,
   }).toStrictEqual({
-    applied: [
-      { owner: 'orchard', name: 'create-items' },
-      { owner: 'shed', name: 'create-items' },
-    ],
+    installed: {
+      kind: 'migrated',
+      dormant: [],
+      applied: [
+        { owner: 'orchard', name: 'create-items' },
+        { owner: 'shed', name: 'create-items' },
+      ],
+    },
     checks: 3,
   });
 });
 
-test.each(['readMigrations', 'runMigrations'] as const)(
-  'it skips schema scans in %s for two recorded owners',
-  async (method) => {
-    const owners = setupTest().owners;
+test.each([
+  { method: 'readMigrations', expected: { ran: 2, pending: 0, refusal: null } },
+  { method: 'runMigrations', expected: { kind: 'migrated', applied: [], dormant: [] } },
+] as const)('it skips schema scans in $method for two recorded owners', async (row) => {
+  const ctx = setupTest();
 
-    const store = await createTestStore(owners);
+  const store = await createTestStore(ctx.owners);
 
-    const queries = store.recordStatements();
+  const queries = store.recordStatements();
 
-    const result = await store[method](owners, 2000);
+  const result = await store[row.method](ctx.owners, 2000);
 
-    expect({
-      result,
-      scans: queries.filter(
-        (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
-      ),
-    }).toStrictEqual({
-      result:
-        method === 'readMigrations'
-          ? { ran: 2, pending: 0, refusal: null }
-          : { kind: 'migrated', applied: [], dormant: [] },
-      scans: [],
-    });
-  },
-);
+  expect({
+    result,
+    scans: queries.filter(
+      (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
+    ),
+  }).toStrictEqual({
+    result: row.expected,
+    scans: [],
+  });
+});
 
-test.each(['readMigrations', 'runMigrations'] as const)(
-  'it refuses a reserved owner in %s without scanning schema names',
-  async (method) => {
-    const store = await createTestStore([demoOwner]);
-
-    const queries = store.recordStatements();
-
-    const result = await store[method]([{ name: 'sqlite', migrations: [] }], 2000);
-
-    expect({
-      refusal: 'refusal' in result ? result.refusal : result,
-      scans: queries.filter(
-        (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
-      ),
-    }).toStrictEqual({
+test.each([
+  {
+    method: 'readMigrations',
+    expected: {
+      ran: 1,
+      pending: 0,
       refusal: expect.objectContaining({ kind: 'refused', reason: 'reserved-owner' }),
-      scans: [],
-    });
+    },
   },
-);
+  {
+    method: 'runMigrations',
+    expected: expect.objectContaining({ kind: 'refused', reason: 'reserved-owner' }),
+  },
+] as const)('it refuses a reserved owner in $method without scanning schema names', async (row) => {
+  const store = await createTestStore([demoOwner]);
+
+  const queries = store.recordStatements();
+
+  const result = await store[row.method]([{ name: 'sqlite', migrations: [] }], 2000);
+
+  expect({
+    result,
+    scans: queries.filter(
+      (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
+    ),
+  }).toStrictEqual({
+    result: row.expected,
+    scans: [],
+  });
+});

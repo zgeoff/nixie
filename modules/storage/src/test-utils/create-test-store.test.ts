@@ -241,9 +241,32 @@ test('#crash refuses a store that has crashed', async () => {
   expect(() => ctx.store.crash()).toThrow('this store has crashed');
 });
 
-test.each(['readMigrations', 'runMigrations'] as const)(
-  'it refuses an untracked table in %s even for an owner with no migrations',
-  async (method) => {
+test.each([
+  {
+    method: 'readMigrations',
+    expected: {
+      ran: 1,
+      pending: 0,
+      refusal: {
+        kind: 'refused',
+        reason: 'untracked-schema',
+        owner: 'shed',
+        detail: expect.any(String),
+      },
+    },
+  },
+  {
+    method: 'runMigrations',
+    expected: {
+      kind: 'refused',
+      reason: 'untracked-schema',
+      owner: 'shed',
+      detail: expect.any(String),
+    },
+  },
+] as const)(
+  'it refuses an untracked table in $method even for an owner with no migrations',
+  async (row) => {
     const installed = await createTestStore([demoOwner]);
 
     using damaged = Database.deserialize(installed.readBytes());
@@ -254,17 +277,8 @@ test.each(['readMigrations', 'runMigrations'] as const)(
 
     const declared = [demoOwner, { name: 'shed', migrations: [] }];
 
-    const result = await store[method](declared, 2000);
+    const result = await store[row.method](declared, 2000);
 
-    const refusal = {
-      kind: 'refused',
-      reason: 'untracked-schema',
-      owner: 'shed',
-      detail: expect.any(String),
-    };
-
-    const expected = method === 'readMigrations' ? { ran: 1, pending: 0, refusal } : refusal;
-
-    expect(result).toStrictEqual(expected);
+    expect(result).toStrictEqual(row.expected);
   },
 );
