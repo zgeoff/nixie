@@ -20,6 +20,7 @@ import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import type { NixieModelDeps } from '../start/types.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
@@ -248,7 +249,7 @@ async function setupTest() {
       });
     },
 
-    startOnDisk: async (model: JourneyModel['direct'], deviceName: string) => {
+    startOnDisk: async (model: NixieModelDeps, deviceName: string) => {
       const started = await startNixieHost(
         { ...store, homeZone: 'UTC' },
         { clock, ids: systemIDs, log: () => {}, model },

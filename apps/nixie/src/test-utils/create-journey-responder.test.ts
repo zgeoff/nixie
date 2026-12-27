@@ -17,3 +17,10 @@ test('it records the request that the scripted turn answers', async () => {
     text: expect.stringContaining('Counted five'),
   });
 });
+
+test('it gives the in-process model a fixed origin', () => {
+  const responder = createJourneyResponder([]);
+  const direct = responder.buildDirect();
+
+  expect(direct.providers?.[0]?.reaches.origin).toBe('https://model.example.test');
+});
