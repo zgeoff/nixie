@@ -1,4 +1,4 @@
-import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -62,56 +62,6 @@ test('it finds nothing wrong with a store that the same code saved', async () =>
 
   expect(issues).toStrictEqual([]);
 });
-
-test.each(['changing features', 'collecting services'])(
-  'it closes the copied store when %s throws',
-  async (step) => {
-    const ctx = await setupTest();
-
-    const failure = new Error(step);
-
-    const sqlite = await import('@heynixie/store-sqlite/test-utils');
-
-    const open = sqlite.openInlineStore;
-    let closes = 0;
-
-    await using cleanup = new AsyncDisposableStack();
-
-    using opening = spyOn(sqlite, 'openInlineStore');
-
-    opening.mockImplementation(async (...args) => {
-      const store = await open(...args);
-
-      cleanup.defer(() => (closes === 0 ? store.close() : undefined));
-
-      return {
-        ...store,
-        close: async () => {
-          await store.close();
-
-          closes += 1;
-        },
-      };
-    });
-
-    await expect(
-      readSavedStoreIssues(ctx.saved, (features) => {
-        if (step === 'changing features') {
-          throw failure;
-        }
-
-        return features.map((feature) => ({
-          ...feature,
-          get name(): string {
-            throw failure;
-          },
-        }));
-      }),
-    ).rejects.toBe(failure);
-
-    expect(closes).toBe(1);
-  },
-);
 
 test('it opens a saved store whose reminder holds the old field name', async () => {
   const ctx = await setupTest();

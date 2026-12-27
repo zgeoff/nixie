@@ -27,6 +27,7 @@ import type { Store } from '@heynixie/storage';
 import { openInlineStore } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
@@ -110,21 +111,10 @@ const liveView = z.object({ connectionID: z.string(), actionID: z.string() });
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   await using cleanup = new AsyncDisposableStack();
 
-  const opened = await openInlineStore(plan.dataPath, { log: plan.log });
+  const store = await openInlineStore(plan.dataPath, { log: plan.log });
 
-  // The kernel closes the store on refusal, but can throw while collecting services before that.
-  let closing = false;
-
-  cleanup.defer(() => (closing ? undefined : opened.close()));
-
-  const store = {
-    ...opened,
-    close: () => {
-      closing = true;
-
-      return opened.close();
-    },
-  };
+  // The kernel can throw before or after closing the store. Both callers share its close promise.
+  cleanup.defer(store.close);
 
   const keyRing = openLocalKeyRing(STORY_ROOT_KEY);
 
@@ -143,7 +133,15 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   });
 
   if (installation.kind === 'refused') {
-    return resolveRefusal(installation, cleanup, 'store');
+    try {
+      await cleanup.disposeAsync();
+
+      return installation;
+    } catch (error) {
+      const detail = `${installation.detail}; store failed to close: ${toErrorFields(error).error}`;
+
+      return { ...installation, detail };
+    }
   }
 
   const log = openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] });
@@ -234,11 +232,14 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   const started = await startManualHost(installation, hostPlan, sends);
 
-  if (started.kind === 'refused') {
-    return resolveRefusal(started, cleanup, 'search');
-  }
-
+  // A result means the kernel has closed the store or the running host owns it.
   cleanup.move();
+
+  if (started.kind === 'refused') {
+    const closing = await closeUnstartedSearch(nixie.built.search);
+
+    return { ...started, detail: [started.detail, ...closing].join('; ') };
+  }
 
   const host = started.host;
 
@@ -374,22 +375,6 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
     },
   };
-}
-
-async function resolveRefusal(
-  refusal: Extract<StoredNixie, { kind: 'refused' }>,
-  cleanup: AsyncDisposableStack,
-  resource: string,
-): Promise<StoredNixie> {
-  try {
-    await cleanup.disposeAsync();
-
-    return refusal;
-  } catch (error) {
-    const detail = `${refusal.detail}; ${resource} failed to close: ${toErrorFields(error).error}`;
-
-    return { ...refusal, detail };
-  }
 }
 
 // Returns what the action gave, and throws unless it is done.
