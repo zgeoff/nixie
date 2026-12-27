@@ -2,9 +2,8 @@ import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { toTypedTables } from '../to-typed-tables.ts';
 import type { MigrationsRead, OwnerSchema } from '../types.ts';
-import { pickMigrationSteps } from './pick-migration-steps.ts';
-import { readCatalog } from './read-catalog.ts';
 import { readDeclaredOwners } from './read-declared-owners.ts';
+import { readMigrationPlan } from './read-migration-plan.ts';
 import type { LedgerTables } from './run-migrations.ts';
 
 // Reads the ledger once, for how many migrations the store ran across every owner, and how many of
@@ -36,13 +35,7 @@ export async function readMigrations(
       return { ran: ledger.length, pending: 0, refusal: declared };
     }
 
-    const catalog = await readCatalog(transaction);
-
-    const plan = pickMigrationSteps(
-      ledger,
-      declared.owners,
-      catalog.map((entry) => entry.name),
-    );
+    const plan = await readMigrationPlan(transaction, ledger, declared.owners);
 
     return plan.kind === 'refused'
       ? { ran: ledger.length, pending: 0, refusal: plan }

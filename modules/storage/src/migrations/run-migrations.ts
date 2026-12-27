@@ -2,11 +2,18 @@ import type { Kysely, Transaction } from 'kysely';
 import { sql } from 'kysely';
 import { readRowString } from '../rows/read-row-string.ts';
 import { toTypedTables } from '../to-typed-tables.ts';
-import type { LedgerRow, MigrationResult, MigrationStep, OwnerSchema, Refused } from '../types.ts';
+import type {
+  CatalogEntry,
+  LedgerRow,
+  MigrationResult,
+  MigrationStep,
+  OwnerSchema,
+  Refused,
+} from '../types.ts';
 import { collectForeignChanges } from './collect-foreign-changes.ts';
-import { pickMigrationSteps } from './pick-migration-steps.ts';
 import { readCatalog } from './read-catalog.ts';
 import { readDeclaredOwners } from './read-declared-owners.ts';
+import { readMigrationPlan } from './read-migration-plan.ts';
 
 export interface LedgerTables {
   readonly storage_revisions: LedgerRow & { readonly applied_at_ms: number };
@@ -45,20 +52,18 @@ export async function runMigrations(
         .select(['owner', 'position', 'name', 'checksum'])
         .execute();
 
-      const catalog = await readCatalog(transaction);
-
-      const plan = pickMigrationSteps(
-        ledger,
-        declared.owners,
-        catalog.map((entry) => entry.name),
-      );
+      const plan = await readMigrationPlan(transaction, ledger, declared.owners);
 
       if (plan.kind === 'refused') {
         throw new MigrationRefusedError(plan);
       }
 
+      // The steps share a transaction. Between them only the ledger changes, outside the catalog.
+      let catalog: readonly CatalogEntry[] | undefined;
+
       for (const step of plan.steps) {
-        await runStep(transaction, step, atMs);
+        catalog ??= await readCatalog(transaction);
+        catalog = await runStep(transaction, step, atMs, catalog);
       }
 
       await ensureForeignKeys(transaction, plan.steps);
@@ -96,9 +101,8 @@ async function runStep(
   transaction: Transaction<unknown>,
   step: MigrationStep,
   atMs: number,
-): Promise<void> {
-  const before = await readCatalog(transaction);
-
+  before: readonly CatalogEntry[],
+): Promise<readonly CatalogEntry[]> {
   try {
     await step.migration.up(transaction);
   } catch (error) {
@@ -133,6 +137,8 @@ async function runStep(
       applied_at_ms: atMs,
     })
     .execute();
+
+  return after;
 }
 
 // With foreign keys off, the engine checks no reference, deferred or not, so the runner checks
