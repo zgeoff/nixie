@@ -47,6 +47,7 @@ interface ConnectionState {
   // by its page, each fill that may still have news after the reply
   readonly fills: Map<string, OpenAsk>;
   nextID: number;
+  interruptsOpen: boolean;
   screen: ScreenListener | null;
 }
 
@@ -67,6 +68,7 @@ export async function connectGuest(
     asks: new Map(),
     fills: new Map(),
     nextID: 1,
+    interruptsOpen: false,
     screen: null,
   };
 
@@ -83,6 +85,8 @@ export async function connectGuest(
     await sendMessage(state, { kind: 'hello', ...options.hello });
 
     const ready = await Promise.race([state.ready.promise, abort.promise]);
+
+    state.interruptsOpen = ready.interruptsOpen === true;
 
     return {
       guest: ready.guest,
@@ -289,9 +293,25 @@ async function sendAsk(
   };
 
   const onAbort = (): void => {
+    // A bridge can be stopped as soon as this ask ends. Wait for the guest to
+    // receive the interruption and finish the tab before letting that happen.
+    if (ask.kind === 'open' && state.interruptsOpen && options.signal.reason === 'take-over') {
+      void interruptOpen();
+
+      return;
+    }
+
     open.reply.reject(options.signal.reason);
 
     ignoreRejection(sendMessage(state, { kind: 'give-up', id }), 'a lost connection asks nothing');
+  };
+
+  const interruptOpen = async (): Promise<void> => {
+    try {
+      await sendMessage(state, { kind: 'give-up', id, reason: 'take-over' });
+    } catch (error) {
+      open.reply.reject(error);
+    }
   };
 
   state.asks.set(id, open);
@@ -300,7 +320,13 @@ async function sendAsk(
   try {
     await sendMessage(state, { kind: 'ask', id, ask });
 
-    return await open.reply.promise;
+    const reply = await open.reply.promise;
+
+    if (reply.kind === 'stopped') {
+      options.signal.throwIfAborted();
+    }
+
+    return reply;
   } finally {
     options.signal.removeEventListener('abort', onAbort);
     state.asks.delete(id);

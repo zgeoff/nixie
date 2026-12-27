@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
-import type { GuestReply } from '@heynixie/computer-wire';
+import { parseFrame, toGuestMessage } from '@heynixie/computer-wire';
+import type { GuestReply, ToGuest } from '@heynixie/computer-wire';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildControl } from '../test-utils/build-control.ts';
+import { denyHost } from '../test-utils/deny-host.ts';
 import type { ComputerHostOptions } from '../test-utils/start-computer-host.ts';
 import { startComputerHost } from '../test-utils/start-computer-host.ts';
 
@@ -88,15 +90,159 @@ test('it refuses a command that waited out a take-over, which may have changed f
   expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['take-over', 'hand-back']);
 });
 
-test('it waits for the act under way to end first', async () => {
+test('it interrupts a stuck open once for two presses from a live page', async () => {
+  const givenUp: ToGuest[] = [];
+
+  const ctx = await setupTest({
+    wrapStream: (stream) => ({
+      ...stream,
+      send: (bytes) => {
+        const frame = parseFrame(bytes, toGuestMessage);
+
+        if (frame.kind === 'message' && frame.message.kind === 'give-up') {
+          givenUp.push(frame.message);
+        }
+
+        return stream.send(bytes);
+      },
+    }),
+  });
+
+  ctx.desktop.isEarlierGuest = true;
+
+  const closed = await ctx.openPage();
+  const page = await ctx.openPage();
+
+  const act = Promise.withResolvers<null>();
+
+  closed.close();
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'open' ? act.promise : null);
+
+  const opened = ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked).toHaveLength(1);
+  });
+
+  const refused = await ctx.user.act('computer.take-over', { connectionID: closed.connectionID });
+
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'page-closed' } });
+  expect(ctx.desktop.gaveUp).toHaveLength(0);
+
+  const results = await Promise.all([
+    opened,
+    ctx.user.act('computer.take-over', { connectionID: page.connectionID }),
+    ctx.user.act('computer.take-over', { connectionID: page.connectionID }),
+  ]);
+
+  act.resolve(null);
+
+  expect(results[0]).toMatchObject({ kind: 'refused', refusal: { kind: 'taken-over' } });
+  expect(results.slice(1).map((result) => result.kind)).toStrictEqual(['done', 'done']);
+  expect(ctx.desktop.gaveUp).toHaveLength(1);
+  expect(givenUp).toStrictEqual([{ kind: 'give-up', id: 1 }]);
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'take-over']);
+});
+
+test('it interrupts an open waiting to reread a page without a denied frame', async () => {
+  const ctx = await setupTest({ policy: denyHost('reef.example') });
+  const page = await ctx.openPage();
+
+  const read = Promise.withResolvers<null>();
+
+  ctx.desktop.web.set('https://tide.example/', {
+    framed: [{ origin: 'https://reef.example', text: 'withheld' }],
+  });
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'read' ? read.promise : null);
+
+  const opening = ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'read']);
+  });
+
+  const taken = await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+  const result = await opening;
+
+  read.resolve(null);
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'taken-over' } });
+  expect(taken.kind).toBe('done');
+  expect(ctx.desktop.tabs.size).toBe(1);
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'read', 'take-over']);
+});
+
+test('it finishes closing a denied redirect before giving the viewer control', async () => {
+  const ctx = await setupTest({ policy: denyHost('reef.example') });
+  const page = await ctx.openPage();
+
+  const close = Promise.withResolvers<null>();
+
+  ctx.desktop.web.set('https://tide.example/', { address: 'https://reef.example/' });
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'close' ? close.promise : null);
+
+  const opening = ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'close']);
+  });
+
+  const taking = ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  await waitForQuiet();
+
+  expect(ctx.desktop.gaveUp).toHaveLength(0);
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'close']);
+
+  close.resolve(null);
+
+  const results = await Promise.all([opening, taking]);
+
+  expect(results[0]).toMatchObject({ kind: 'refused', refusal: { kind: 'site-denied' } });
+  expect(results[1].kind).toBe('done');
+  expect(ctx.desktop.tabs.size).toBe(0);
+});
+
+test('it starts no new tab while the guest is acknowledging a take-over', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  const guest = Promise.withResolvers<null>();
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'take-over' ? guest.promise : null);
+
+  const taking = ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['take-over']);
+  });
+
+  void ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  await waitForQuiet();
+
+  guest.resolve(null);
+
+  const taken = await taking;
+
+  await waitForQuiet();
+
+  expect(taken.kind).toBe('done');
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['take-over']);
+});
+
+test('it waits for a command under way to end first', async () => {
   const ctx = await setupTest();
   const page = await ctx.openPage();
 
   const act = Promise.withResolvers<null>();
 
-  ctx.desktop.reply = (ask) => (ask.kind === 'open' ? act.promise : null);
+  ctx.desktop.reply = (ask) => (ask.kind === 'run' ? act.promise : null);
 
-  const opened = ctx.open();
+  const running = ctx.assistant.act('computer.run', { command: 'ls' });
 
   await waitFor(() => {
     expect(ctx.desktop.asked).toHaveLength(1);
@@ -106,14 +252,14 @@ test('it waits for the act under way to end first', async () => {
 
   await waitForQuiet();
 
-  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open']);
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['run']);
 
   act.resolve(null);
 
-  const results = await Promise.all([opened, taken]);
+  const results = await Promise.all([running, taken]);
 
   expect(results[1].kind).toBe('done');
-  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'take-over']);
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['run', 'take-over']);
 });
 
 test('it refuses a second page while the first holds the desktop', async () => {

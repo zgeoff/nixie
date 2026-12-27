@@ -16,9 +16,18 @@ export interface TabTrip {
   readonly withPicture: boolean;
 }
 
+interface Opening {
+  readonly signal: AbortSignal;
+  readonly stop: TabReply;
+}
+
 // Sends a tab to an address and reads the page it brings. A page that is slow to finish is read as
 // it stands.
-export async function goTab(tab: Tab, trip: TabTrip): Promise<TabReply> {
+export async function goTab(tab: Tab, trip: TabTrip, opening?: Opening): Promise<TabReply> {
+  if (opening?.signal.aborted) {
+    return opening.stop;
+  }
+
   tab.response = null;
 
   // an earlier refusal says nothing about this load
@@ -30,7 +39,11 @@ export async function goTab(tab: Tab, trip: TabTrip): Promise<TabReply> {
     return stopTrip(tab, went.reason);
   }
 
-  await awaitSettledPage(tab, QUIET_LIMIT_MS);
+  await awaitSettledPage(tab, QUIET_LIMIT_MS, opening?.signal);
+
+  if (opening?.signal.aborted) {
+    return opening.stop;
+  }
 
   return readTabReply(tab, { withPicture: trip.withPicture, hasActed: false });
 }

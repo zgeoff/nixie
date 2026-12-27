@@ -20,6 +20,7 @@ export interface PageAskPlan {
 
 export interface PageAsk {
   readonly desktop: Desktop;
+  readonly cleanupSignal: AbortSignal;
   readonly isOwn: boolean;
   readonly ask: GuestAsk;
   readonly picture?: GuestAsk;
@@ -148,10 +149,12 @@ async function finishPage(
   });
 
   if (judged.kind === 'refused') {
-    await closeOpened(context, request, reply.page);
+    await closeOpened(request, reply.page);
 
     return judged;
   }
+
+  context.signal.throwIfAborted();
 
   const solved = await solveChallenge({
     solver: plan.solver,
@@ -167,10 +170,12 @@ async function finishPage(
       : await judgePage(context, guest, { page: solved.page, mayHaveActed: true });
 
   if (next.kind === 'refused') {
-    await closeOpened(context, request, solved.page);
+    await closeOpened(request, solved.page);
 
     return next;
   }
+
+  context.signal.throwIfAborted();
 
   return {
     kind: 'page',
@@ -185,13 +190,12 @@ async function finishPage(
 }
 
 // Closes the tab that the ask opened, because the assistant never hears its name.
-async function closeOpened(
-  context: AttemptContext<ComputerScope>,
-  request: PageAsk,
-  page: GuestPage,
-): Promise<void> {
+async function closeOpened(request: PageAsk, page: GuestPage): Promise<void> {
   if (request.ask.kind === 'open') {
-    await request.desktop.guest.ask({ kind: 'close', tab: page.tab }, { signal: context.signal });
+    await request.desktop.guest.ask(
+      { kind: 'close', tab: page.tab },
+      { signal: request.cleanupSignal },
+    );
   }
 }
 

@@ -36,8 +36,12 @@ export const toGuestMessage = z.discriminatedUnion('kind', [
   helloSchema,
   z.strictObject({ kind: z.literal('ask'), id, ask: guestAsk }),
 
-  // Nobody waits for the reply any more.
-  z.strictObject({ kind: z.literal('give-up'), id }),
+  // Only a take-over waits for the guest to finish interrupting the open.
+  z.strictObject({
+    kind: z.literal('give-up'),
+    id,
+    reason: z.literal('take-over').exactOptional(),
+  }),
   z.strictObject({ kind: z.literal('answer'), id, answer: answerSchema }),
 
   // The connection's own look at the screen, at most one.

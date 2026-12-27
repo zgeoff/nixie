@@ -38,7 +38,7 @@ export interface ComputerWiring extends Omit<ComputerOptions, OwnOption> {
   readonly settings: NixieComputerSettings | undefined;
 }
 
-const LIMITS = { vcpus: 2, memoryMiB: 1536, diskMiB: 24_576 };
+const LIMITS = { vcpus: 2, memoryMiB: 2560, diskMiB: 24_576 };
 const DEFAULT_HAND_BACK_AFTER_MS = 30 * 60_000;
 const DEFAULT_HAND_OVER_LAPSES_AFTER_MS = 60 * 60_000;
 

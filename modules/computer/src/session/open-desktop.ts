@@ -22,6 +22,7 @@ export interface DesktopPlan {
   // The acts that have the desktop open, and when the last one let go.
   readonly acts: {
     open: number;
+    opening?: AbortController;
     lastEndedAtMs: number;
     pendingPageActionID: string | null;
   };

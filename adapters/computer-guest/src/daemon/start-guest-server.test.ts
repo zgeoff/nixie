@@ -92,6 +92,7 @@ test('it says that the disk is new in its first answer alone', async () => {
       isNewDisk: true,
       checksDownloads: true,
       readsReceipts: true,
+      interruptsOpen: true,
     },
     {
       kind: 'ready',
@@ -99,6 +100,7 @@ test('it says that the disk is new in its first answer alone', async () => {
       isNewDisk: false,
       checksDownloads: true,
       readsReceipts: true,
+      interruptsOpen: true,
     },
   ]);
 });
