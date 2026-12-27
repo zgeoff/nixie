@@ -309,8 +309,7 @@ off, "Always allow", taps and "Approve all routine" are built. These are left:
 Each card in the last three parts is one line that opens. It folds again once you have answered it.
 
 **An answered card** stays on the page while the page is open. It folds to what became of it, and
-stands after the cards that wait. When you forget what it quotes, it loses its words and keeps how
-it ended.
+stands after the cards that wait.
 
 **A card** gets back these touches of v1:
 

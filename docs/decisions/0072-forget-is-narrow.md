@@ -15,8 +15,9 @@ item's own work. Forgetting a reminder cancels its schedule. A message it delive
 in the conversation.
 
 Other records keep their own contents. The assistant can still read the same words in a transcript,
-a tool result or a saved request. A queued send can still deliver them. Forgetting an item leaves
-backups and exports alone. You control the store and its keys and can remove other copies yourself.
+a tool result or a saved request. A queued send can still deliver them. You may still have copies in
+manual backups and exports. nixie refreshes managed backups after a forget. You control the store
+and its keys and can remove other copies yourself.
 
 Don't track reads or writes just to find other records when you forget an item. See
 [how the event log erases data](../architecture/event-log.md#erasing).

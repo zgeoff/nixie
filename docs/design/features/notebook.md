@@ -339,7 +339,6 @@ clear: { characters, model, threadID }, // NEW, on a written or edited note. The
 subject: { type: 'notebook.note', id: fromNoteID },
 payload: { reason }, // sealed
 clear: { item, to, type },
-copies: [], // forgetting the target leaves the link, as gone
 references: [{ role: 'links-to', target: to }],
 
 // notebook.private-opened and notebook.note-read, NEW. Neither holds a word of the note
@@ -484,7 +483,6 @@ const forgotten = threads.messages.type({
 await kit.uses.messages.deliver(tx.wired, options.threadID, 'forgotten', {
   key: `forgotten/${note.id}`,
   value: { shortID, ownerName: toSentenceStart(options.ownerName) },
-  copies: [], // naming the note here would erase the line with it
   wake: false,
 });
 ```

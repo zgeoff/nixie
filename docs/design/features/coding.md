@@ -278,7 +278,7 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
 ```ts
 apply: async (tx, input) => {
   const session = tx.newSubject('coding.session');
-  await tx.append({ kind: 'coding.start-began', subject: session, copies: [], payload: { … } });
+  await tx.append({ kind: 'coding.start-began', subject: session, payload: { … } });
   return tx.send({ codingID: session.id, wordsID, … }); // the action's own key is the service's key
 },
 send: {

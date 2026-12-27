@@ -156,7 +156,7 @@ test('it answers diverged, naming the operation and the key, for a key repeated 
   });
 });
 
-test('it answers a repeated read the owner forgot since as failed, without reading again', async () => {
+test('it replays the saved result without reading the forgotten note again', async () => {
   const ctx = setupTest();
   const once = 'use-1/0';
 
@@ -184,13 +184,7 @@ test('it answers a repeated read the owner forgot since as failed, without readi
       .length,
   }).toStrictEqual({
     readRecorded: ['post.note'],
-    replayed: [
-      {
-        kind: 'failed',
-        actionID: read.results[0]?.actionID,
-        reason: 'the record of this action was forgotten',
-      },
-    ],
+    replayed: [read.results[0]],
     prepared: [],
     readActions: 1,
   });

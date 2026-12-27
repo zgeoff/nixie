@@ -39,17 +39,12 @@ await you.act('images.disconnect', { provider: 'openai' });
 - **An import names one file ID.** v1 takes a code run's file, or a message and the photo's number
   in it. Every photo is a file with an ID in v2, and so is a picture from a mail or from the
   computer. [Drawing](#drawing) says which pictures count as your photo.
-- **An import goes a moment after what it came from,** when you forget the message or the code run
-  that brought the file. In v1 both go at once. In v2 each feature follows a forget by itself.
-- **A forget leaves the words of the request that drew the picture,** by the
-  [decision on forgetting](../../decisions/0072-forget-is-narrow.md). It still takes the picture,
-  its prompt in the library, its name and each result that showed them.
+- **You keep an imported picture when you forget the original.** When you forget the picture, you
+  lose its file, library prompt and name. Earlier requests and results stay. See the
+  [decision on forgetting](../../decisions/0072-forget-is-narrow.md).
 - **The short ID of a forgotten picture reads as "not found",** by the
   [decision on short IDs](../../decisions/0074-short-ids-are-global.md). v1 says that the picture
   was forgotten.
-- **You can forget a picture that a waiting action uses.** v1 refuses until you cancel the action.
-  In v2 the forget withdraws the question itself, as it does for every other item, and a draw that
-  hasn't left fails with no charge.
 - **A task opens only a photo or a recording that it was given.** The
   [files service](../core/files.md) opens a file to the thread that it belongs to. So the
   conversation gives the task the file, or imports the photo and gives the task the picture's ID,
@@ -103,7 +98,6 @@ export function createImages(options: ImagesOptions) {
       'images.disconnect': buildDisconnect(kit, options),
     },
     projections: [buildImagesProjection(kit), imagesSettings.projection],
-    workers: [buildSourcesWorker(kit)], // forgets an import whose source is gone
   });
 
   // For another feature that keeps a picture in the library, such as a wall screen's preview.
@@ -112,7 +106,6 @@ export function createImages(options: ImagesOptions) {
     stage: makeStage(kit),
     save: kit.port(writeKept),
     isPhoto: makeIsPhoto(kit),
-    readLineage: kit.readPort(readLineage), // the picture that holds a file, and its sources
   };
 
   return { feature, library };
@@ -365,11 +358,6 @@ transaction of the caller's own check or `apply`, which says who asks. A feature
 asks as it copies, and keeps the answer with the copy, so the answer still stands once the original
 is forgotten.
 
-`library.readLineage(tx, fileID)` gives the picture that holds a file and what that picture was
-imported from, or an empty list when no picture holds it. A feature that copies a file names them
-all in the copy's `copies` beside the file, so forgetting the picture, or the photo it came from,
-takes the copy too.
-
 `isCodeFile` is a read port that `modules/code` returns beside its feature, over its built table
 `code_outputs`. The table has a row for each file that a code run wrote, the imported ones included.
 `isPhoto` calls the port with `tx.wired`, so it reads in the caller's own transaction.
@@ -387,9 +375,8 @@ takes the copy too.
 | `images.disconnected`              | provider                                       | none       |
 
 `images_images` holds the clear facts, the pin, and the IDs of the events that hold the prompt and
-the name. `images_sources` holds the source of each import, usually a file, and the sources of a
-picture that another feature kept. `images_keys` holds each provider's ref. None of them holds your
-words. You keep profiles and a default with `settingsFor`.
+the name. `images_keys` holds each provider's ref. None of them holds your words. You keep profiles
+and a default with `settingsFor`.
 
 When you connect a provider and once a day, nixie checks for models. You can still browse the last
 successful list in `images_catalogues` while offline. Disconnecting or replacing the key removes
@@ -397,32 +384,6 @@ that copy. Until the first successful refresh, you can choose from the models th
 
 nixie saves each picture's file with `isShared: true` and `isListed: false`, and names the picture
 in `copies`. Every thread can then show it, and the [Files page](files.md) leaves it out.
-
-### Forgetting what an import came from
-
-An import goes when you forget the photo, the message that brought it or the code run that wrote it.
-An import of a library picture's own file goes in the same moment as that picture. The library finds
-this out with what is built:
-
-```ts
-// Each event of the import, and its file, copies them all. Forgetting the file takes them at once. A
-// forget follows one step, so the file of a library picture brings that picture and its sources too.
-const file = { type: 'files.file', id: input.fileID };
-const copies = [image, file, ...(await readLineage(tx, input.fileID))];
-
-// Forgetting the message or the code run takes the file, and this takes the import after it.
-kit.worker({
-  name: 'follow-sources',
-  everyMs: HOUR_MS,
-  runsWhileHeld: true,
-  wakesOn: { forgets: true },
-  work: forgetOrphans, // each row of images_sources whose source reads as erased: tx.forget(image)
-});
-```
-
-The worker reads `tx.readIsErased` for each source in `images_sources`. It works through what is
-left after a restart, and a picture that has already gone is skipped. A drawing made from a
-forgotten picture always stays.
 
 ### The page
 
@@ -463,16 +424,12 @@ nixie adds nothing to a turn for images. With no provider connected, the assista
 - **nixie restarts during a draw.** The send fails and says that the picture may have been drawn.
   The charge stands, and nothing draws again until the assistant asks.
 - **The provider goes silent.** After 2 minutes the draw ends the same way.
-- **You forget the conversation or the request during a draw.** nixie keeps no picture and settles
-  the charge.
-- **You forget the source while the draw waits.** A card that shows the source is withdrawn. A
-  queued draw finds no file, fails before it reaches the provider, and gets its charge back. When
-  the draw is already out, its picture stays, as any edit does.
+- **You forget a source picture.** An edit already in your library stays. A draw that still needs to
+  open the picture will fail.
 - **You pause nixie.** The assistant hears that the draw waits. The picture comes once you resume.
 - **The same request arrives twice.** It is one action, one charge and one picture.
 - **You replace a key or disconnect while a draw waits.** The draw uses the new key, because
   `images.connect` keeps the ref. After a disconnect, it fails and its charge goes back.
-- **You forget the source of an import as nixie stops.** The import goes once nixie is back.
 
 ## How it's built
 
@@ -480,8 +437,7 @@ The feature is built. It uses the web client's [thumbnails](../core/web-client.m
 `paid` from [spending](spending.md), and `isCodeFile` from [code runs](scripts.md). Its parts are:
 
 1. The library, with v1's `convert-to-png.ts` and its few lines for padding: `pad-png.ts`,
-   `encode-png.ts` and `read-png-pixels.ts`. Import, list, read, name, pin, unpin and forget, with
-   the tables and the `follow-sources` worker.
+   `encode-png.ts` and `read-png-pixels.ts`. Import, list, read, name, pin, unpin and forget.
 2. The two adapters, `adapters/image-openai` and `adapters/image-gemini`, then draw, the settings,
    connecting and the starter rule.
 3. The page.
@@ -505,8 +461,7 @@ takes the place of `model.list`.
 
 The tests cover the rule on photos. A draw that sends a picture which counts as your photo asks,
 whether the picture is the source or a reference. A draw from words alone doesn't ask, and neither
-does an edit of a picture that nixie drew, even from your photo, or that a code run wrote. The test
-of `follow-sources` forgets a message and a code run, and sees each import go and the edits stay.
+does an edit of a picture that nixie drew, even from your photo, or that a code run wrote.
 
 `bun verify` proves it on the local build, with a stub provider and v1's `script-reply --draw`
 brought over:
@@ -516,6 +471,6 @@ brought over:
 2. Send a photo, once the conversation takes uploads, then import it and edit it. See the card with
    the photo on it, approve it, and see the edit arrive.
 3. Import a code run's picture and edit it, with no card. Then forget the code run, and see the
-   import go and the edit stay.
+   import and edit stay.
 4. Start with no provider connected. See that the page asks for a key, connect one, and draw. Change
    the default profile and draw again, then disconnect and see the pictures stay.

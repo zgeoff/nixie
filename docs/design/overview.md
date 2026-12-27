@@ -95,7 +95,7 @@ export function createReminders(options: ReminderOptions) {
 
       const reminder = tx.newSubject('reminders.reminder');
 
-      await tx.append({ kind: 'reminders.set', subject: reminder, copies: [], payload: input });
+      await tx.append({ kind: 'reminders.set', subject: reminder, payload: input });
       await writeReminderTimer(tx, reminder.id, input.when); // kit.uses.due.at, or .repeat
 
       return done(await readChanged(tx, reminder.id, input.when)); // its ID and its next times

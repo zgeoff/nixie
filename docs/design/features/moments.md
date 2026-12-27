@@ -80,7 +80,7 @@ export function createMoments(options: MomentOptions) {
   const kit = defineFeature<MomentTables>()({
     name: 'moments',
     subjects: {
-      moment: { shortIDPrefix: 'mom', forget: 'plain' },
+      moment: { shortIDPrefix: 'mom', forget: 'never' },
       'tool-use': { shortIDPrefix: 'mtu', forget: 'plain' },
     },
     migrations: [...MOMENTS.migrations, ...MOMENT_MIGRATIONS],
@@ -207,11 +207,8 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
   newest forget of anything, which the export compares.
 - Changes name the moment in `uses` and call `tx.withdrawQuestions`, as the notebook's do. Each card
   shows the title and the words that change. A link and its removal withdraw them too.
-- `note`, `reflect` and `edit` name the moment as their source. A forget of the moment then erases
-  the words from the records of those actions. What a model typed into the call stays stored in its
-  transcript, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md). nixie never
-  sends that call to a model again, because the forget erases the end of the tool use. A summary
-  that the model wrote earlier can still repeat the words.
+- When you forget a moment, you erase its saved tool uses. Earlier actions, messages and summaries
+  can still repeat those words.
 
 ### What a read returns
 
@@ -275,10 +272,8 @@ await tx.append({
   subject: tx.newSubject('moments.tool-use'),
   clear: { momentID, seq, position, atMs, actionID, name, outcome }, // stays after a forget of the words
   payload: { input, result },
-  copies: [moment, ...(actionID === null ? [] : [{ type: 'kernel.action', id: actionID }])],
 });
 
-// moments.linked and moments.unlinked, each with copies: [item].
 ```
 
 Beside the four tables that `versioned` makes, the feature has `moments_stretches` (the thread, both
@@ -358,7 +353,6 @@ Both messages set `isForThread: true`, so your own chat never shows them.
 | A message in it                                  | Shows a gap there. The note and the reflections stay                                        |
 | A tool use in it                                 | Keeps the tool's name and outcome, and loses the words                                      |
 | The task whose thread it is from                 | Shows gaps for that thread's messages, loses the task's name, and stays until you forget it |
-| A memory that a kept `memory_recall` returned    | Keeps the memory's ID and version, and loses its words                                      |
 | Anything else that a kept tool use read or wrote | Can still hold the kept words. Forget that tool use, or the moment                          |
 | What an imported tool use read or wrote          | Can still hold the kept words. Forget the moment, because that tool use names no action     |
 | A linked memory                                  | Loses the link                                                                              |
@@ -389,8 +383,7 @@ These v1 tests say what it must do:
   `moment-kept-notice.test.tsx` and `moment-forget-control.test.tsx`.
 - `apps/server/e2e/runtime-moment-images.test.ts` and `runtime-moment-reflection-example.test.ts`.
 
-New tests prove that a kept tool use outlives the expiry of its result, that a forget of the action
-erases the copy, and that a task's report in a moment reaches the assistant as text from outside.
+Check that you can still read a saved tool use after its result expires or you forget the action.
 
 With `bun verify`, let the scripted model keep a stretch that holds a tool use. Open it from the
 line under the turn, add a note, forget one of its messages and see the gap, then forget the moment

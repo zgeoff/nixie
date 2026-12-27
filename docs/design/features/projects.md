@@ -66,8 +66,7 @@ revision 3 brings it back as the newest one.
   a single read.
 - **An edit that changes nothing adds no revision,** and returns the current one. v1 saves another.
   In v2, [versions](../../architecture/settings-and-versions.md) keep only a real change.
-- **Forgetting an original takes its copy in a widget too.** v1 keeps the copy. In v2 a forget takes
-  what copies the thing it erases.
+- **You keep the widget’s copy when you forget the original.**
 
 Everything else stays. Three parts are easy to miss: an unchanged file is stored once across all
 revisions, both limits count every revision that is kept, and at a limit the edit is refused while
@@ -118,12 +117,9 @@ type EditRefusal =
   each stored file. `writeEdit` puts those facts in the clear part of the version's event as
   `added`, and the projection fills the table from there. The body stays sealed.
 - `stageEdit` looks each new file up there, and stages only the bytes that the project doesn't hold.
-- Each new file is saved with `isListed: false` and the widget in `copies`. A file copied in by
-  `fileID` also has its original there. When a picture of the images library holds the original,
-  that picture is there too, with what it was imported from. So is the message that you sent the
-  original in. The copy is always stored on its own, so a forget of any of them takes that copy and
-  leaves the project's other files. Its digest covers the original's ID too, so it never stands in
-  for a text with the same bytes.
+- Each new file is saved with `isListed: false` and the widget in `copies`. When you forget the
+  original, the widget keeps its own file. Its digest covers the original's ID too, so it never
+  stands in for a text with the same bytes.
 - `is_photo` says whether a file was copied from a photo of yours. `writeEdit` asks
   `library.isPhoto` of [images](images.md) about the original. It is false for text, and in an app
   without images.
