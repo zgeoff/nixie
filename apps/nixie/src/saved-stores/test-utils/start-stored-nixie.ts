@@ -20,6 +20,7 @@ import type {
   UntypedCapability,
 } from '@heynixie/kernel';
 import { startManualHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { toErrorFields } from '@heynixie/logger';
 import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import type { Store } from '@heynixie/storage';
@@ -108,7 +109,22 @@ const liveView = z.object({ connectionID: z.string(), actionID: z.string() });
 // only what is queued, stand-ins for the network and for each copy of the store, a feature that keeps
 // secrets and saves files, and no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
+  await using cleanup = new AsyncDisposableStack();
+
   const store = await openInlineStore(plan.dataPath, { log: plan.log });
+
+  // The kernel can throw before or after closing the store. Both callers share its close promise.
+  let kernelFailure: { readonly error: unknown } | undefined;
+
+  cleanup.defer(async () => {
+    try {
+      await store.close();
+    } catch (error) {
+      if (kernelFailure === undefined || error !== kernelFailure.error) {
+        throw error;
+      }
+    }
+  });
 
   const keyRing = openLocalKeyRing(STORY_ROOT_KEY);
 
@@ -127,9 +143,15 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   });
 
   if (installation.kind === 'refused') {
-    await store.close();
+    try {
+      await cleanup.disposeAsync();
 
-    return installation;
+      return installation;
+    } catch (error) {
+      const detail = `${installation.detail}; store failed to close: ${toErrorFields(error).error}`;
+
+      return { ...installation, detail };
+    }
   }
 
   const log = openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] });
@@ -209,6 +231,8 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     buildStoryShed,
   );
 
+  cleanup.defer(() => nixie.built.search.close());
+
   const hostPlan: HostPlan<readonly Feature[]> = {
     ...nixie.plan,
     features: plan.changeFeatures?.(nixie.plan.features) ?? nixie.plan.features,
@@ -216,12 +240,18 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   const sends = plan.purpose === 'check' ? 'held' : 'running';
 
-  const started = await startManualHost(installation, hostPlan, sends);
+  const started = await startManualHost(installation, hostPlan, sends).catch((error: unknown) => {
+    kernelFailure = { error };
+    throw error;
+  });
+
+  // A result means the kernel has closed the store or the running host owns it.
+  cleanup.move();
 
   if (started.kind === 'refused') {
-    await closeUnstartedSearch(nixie.built.search);
+    const closing = await closeUnstartedSearch(nixie.built.search);
 
-    return started;
+    return { ...started, detail: [started.detail, ...closing].join('; ') };
   }
 
   const host = started.host;
@@ -230,8 +260,6 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const stopping = new AbortController();
   const rounds = new Set<Promise<number | null>>();
 
-  await nixie.built.assistant.openConversation(host);
-
   const makeYours = (cause: readonly SubjectRef[]) =>
     host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
       transport: 'http',
@@ -239,7 +267,31 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       cause,
     });
 
-  const you = makeYours([]);
+  const stop = async () => {
+    stopping.abort();
+
+    await Promise.allSettled(rounds);
+
+    const report = await host.stop({ graceMs: 0 });
+
+    invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
+  };
+
+  let you: ReturnType<typeof makeYours>;
+
+  try {
+    await nixie.built.assistant.openConversation(host);
+
+    you = makeYours([]);
+  } catch (error) {
+    await stop().catch((stopError: unknown) => {
+      throw new AggregateError([error, stopError], 'stored host startup and stop failed', {
+        cause: error,
+      });
+    });
+
+    throw error;
+  }
 
   return {
     kind: 'started',
@@ -348,15 +400,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       await host.writePorts(() => Promise.resolve());
     },
     source: { store, log },
-    stop: async () => {
-      stopping.abort();
-
-      await Promise.allSettled(rounds);
-
-      const report = await host.stop({ graceMs: 0 });
-
-      invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
-    },
+    stop,
   };
 }
 
