@@ -260,8 +260,6 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const stopping = new AbortController();
   const rounds = new Set<Promise<number | null>>();
 
-  await nixie.built.assistant.openConversation(host);
-
   const makeYours = (cause: readonly SubjectRef[]) =>
     host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
       transport: 'http',
@@ -269,7 +267,31 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       cause,
     });
 
-  const you = makeYours([]);
+  const stop = async () => {
+    stopping.abort();
+
+    await Promise.allSettled(rounds);
+
+    const report = await host.stop({ graceMs: 0 });
+
+    invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
+  };
+
+  let you: ReturnType<typeof makeYours>;
+
+  try {
+    await nixie.built.assistant.openConversation(host);
+
+    you = makeYours([]);
+  } catch (error) {
+    await stop().catch((stopError: unknown) => {
+      throw new AggregateError([error, stopError], 'stored host startup and stop failed', {
+        cause: error,
+      });
+    });
+
+    throw error;
+  }
 
   return {
     kind: 'started',
@@ -378,15 +400,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       await host.writePorts(() => Promise.resolve());
     },
     source: { store, log },
-    stop: async () => {
-      stopping.abort();
-
-      await Promise.allSettled(rounds);
-
-      const report = await host.stop({ graceMs: 0 });
-
-      invariant(report.errors.length === 0, () => `a stop failed: ${JSON.stringify(report)}`);
-    },
+    stop,
   };
 }
 

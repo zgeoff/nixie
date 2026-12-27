@@ -73,3 +73,27 @@ test('it releases the writer lock when collecting services throws', async () => 
 
   await expect(ctx.openStore()).resolves.toBeUndefined();
 });
+
+test('it releases the writer lock when two operations share a tool name', async () => {
+  const ctx = await setupTest();
+
+  await expect(
+    ctx.start((features) =>
+      features.map((feature) =>
+        feature.name === 'reminders'
+          ? {
+              ...feature,
+              operations: Object.fromEntries(
+                Object.entries(feature.operations).map(([name, operation]) => [
+                  name,
+                  { ...operation, toolName: 'reminders_list' },
+                ]),
+              ),
+            }
+          : feature,
+      ),
+    ),
+  ).rejects.toThrow('this capability cannot be made');
+
+  await expect(ctx.openStore()).resolves.toBeUndefined();
+});
