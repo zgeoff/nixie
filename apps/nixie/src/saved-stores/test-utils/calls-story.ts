@@ -1,10 +1,10 @@
-import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { addStoryPasskey } from './add-story-passkey.ts';
 import { STORY_MARK } from './constants.ts';
+import { createStoryPushWaiter } from './create-story-push-waiter.ts';
 import { signInStoryDevice } from './sign-in-story-device.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeStoryTap } from './write-story-tap.ts';
@@ -183,7 +183,7 @@ const RING = { name: 'calls_ring', input: { reason: `The frost ${STORY_MARK} com
 
 // The assistant rings, and the push of the ring gets to the phone.
 async function writeRing(nixie: StoryNixie): Promise<void> {
-  const pushes = await countPushes(nixie);
+  const waitForPushes = await createStoryPushWaiter(nixie);
 
   await nixie.act('conversation.post', { text: 'Ring me about the frost.' });
 
@@ -192,26 +192,7 @@ async function writeRing(nixie: StoryNixie): Promise<void> {
   await nixie.runWorker(CONVERSATION);
   await nixie.runWorker(NOTIFY);
 
-  await waitFor(async () => {
-    await waitForQuiet();
-
-    const now = await countPushes(nixie);
-
-    invariant(now === pushes + 1, 'the ring has no outcome yet');
-  });
-}
-
-const sendSchema = z.object({ outcome: z.string() });
-const recordSchema = z.object({ operation: z.string(), sends: z.array(sendSchema) });
-const activity = z.object({ records: z.array(recordSchema) });
-
-async function countPushes(nixie: StoryNixie): Promise<number> {
-  const read = await nixie.act('kernel.activity', { newestFirst: true });
-
-  return activity
-    .parse(read)
-    .records.filter((record) => record.operation === 'notifications.push')
-    .filter((record) => record.sends.some((send) => send.outcome === 'done')).length;
+  await waitForPushes(1);
 }
 
 const callsRead = z.object({ call: openedCall.nullable() });
