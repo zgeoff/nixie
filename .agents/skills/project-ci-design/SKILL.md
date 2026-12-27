@@ -38,19 +38,12 @@ metadata:
 - Keep the step in `test-docker` and `test-e2e` that pulls the tests' image before the tests start,
   because a cold pull would count against the first test's limit.
 - Keep `test-imp` at `daily`, because it boots a VM per test and depends on two outside registries.
-  To test `v2/standard`, run `gh workflow run main.yml --ref v2/standard -f tests=test-imp`. The
-  daily run never tests it, because GitHub starts a schedule only from the default branch.
 - Give `test-imp` no secret. It installs a throwaway impd on its own runner, at the version of the
   `@impz/client` pin, and reads the token that impd made.
 - Keep `check-kvm.sh` in `scripts/test-imp/` a shell script, though under `ci-design` you'd write it
   in TypeScript. It is impz's own check, and it runs before Bun is installed.
 - When a test needs an image that nixie builds, run it in the `images` job, on the digest that job
   built, and skip the test when no image is set. `test-docker` builds no image.
-- Keep `v2/standard` in the push trigger of `main.yml`, because the v2 pull requests merge there.
-  Under the `ci-design` skill you'd name only `main`. Keep the branch in the push concurrency group,
-  though under `ci-design` you'd give every push the same one. GitHub keeps one waiting run per
-  group in the whole repo, so in a shared group a push to `v2/standard` would replace a waiting
-  release run of `main`. Mark this with the `chex-allow main-run-concurrency` line in `main.yml`.
 - Keep the `name-leaks` job in [`pr.yml`](../../../.github/workflows/pr.yml), which makes `pr.yml`
   the repo's own file and not a repo-sync copy (principle 7). `chex ci-plan` refuses
   `check:name-leaks` in `ci.yml` as a shared check, but the shared `checks.yml` never runs it.
