@@ -67,17 +67,27 @@ export function buildPageOperation<Input extends object>(
     ...(plan.solver === null ? {} : { price: null }),
     ...spec,
     output: pageView,
-    attempt: (context, input) => runPageAttempt(plan, spec, context, input),
+    attempt: async (context, input, by) => {
+      const result = await runPageAttempt(plan, spec, context, input);
+
+      if (!context.signal.aborted && result.kind === 'acted' && result.value.kind === 'page') {
+        plan.desktop.acts.pendingPageActionID = by.actionID;
+      }
+
+      return result;
+    },
+    onRecord: (by) => {
+      // A worker read waits for this transaction to commit or roll back.
+      if (plan.desktop.acts.pendingPageActionID === by.actionID) {
+        plan.desktop.acts.pendingPageActionID = null;
+      }
+    },
     write: (tx, written) => {
       const value = written.value;
 
       if (value.kind === 'saved') {
         return Promise.resolve(value.view);
       }
-
-      tx.afterCommit(() => {
-        plan.desktop.run.pendingPageAtMs = -Infinity;
-      });
 
       return writePage(tx, plan.files, {
         by: written.by,
@@ -120,11 +130,5 @@ async function runPageAttempt<Input extends object>(
     ...(asked.picture === undefined ? {} : { picture: asked.picture }),
   });
 
-  if (read.kind === 'refused') {
-    return read;
-  }
-
-  plan.desktop.run.pendingPageAtMs = plan.desktop.now();
-
-  return { kind: 'acted', value: read };
+  return read.kind === 'refused' ? read : { kind: 'acted', value: read };
 }

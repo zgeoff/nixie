@@ -20,7 +20,11 @@ export interface DesktopPlan {
   readonly run: DesktopRun;
 
   // The acts that have the desktop open, and when the last one let go.
-  readonly acts: { open: number; lastEndedAtMs: number };
+  readonly acts: {
+    open: number;
+    lastEndedAtMs: number;
+    pendingPageActionID: string | null;
+  };
   readonly now: () => number;
   readonly sleep: Clock['sleep'];
 }
@@ -40,29 +44,14 @@ export async function openDesktop(
   by: 'last' | 'own',
   signal: AbortSignal = context.signal,
 ): Promise<Desktop> {
-  const end = startAct(plan);
+  context.signal.throwIfAborted();
+  context.signal.addEventListener('abort', startAct(plan), { once: true });
 
-  try {
-    const sandbox = await (by === 'own'
-      ? openOwn(plan, context, signal)
-      : openLast(plan, context, signal));
+  const sandbox = await (by === 'own'
+    ? openOwn(plan, context, signal)
+    : openLast(plan, context, signal));
 
-    const desktop = await connectWith(plan, sandbox, { write: context.write, signal });
-
-    return {
-      ...desktop,
-      [Symbol.asyncDispose]: async () => {
-        try {
-          await desktop[Symbol.asyncDispose]();
-        } finally {
-          end();
-        }
-      },
-    };
-  } catch (error) {
-    end();
-    throw error;
-  }
+  return connectWith(plan, sandbox, { write: context.write, signal });
 }
 
 // Counts an act on the desktop until the caller ends it.

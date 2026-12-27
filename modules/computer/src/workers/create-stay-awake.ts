@@ -67,15 +67,14 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
       await endTakeOver(plan, kept, context);
       await endLapsedAsk(plan, context);
 
-      // A page can commit and clear its pending time while this round reads the previous use.
-      const facts = await context.read((tx) => readFacts(tx, plan.desktop.run.pendingPageAtMs));
+      const facts = await context.read((tx) => readFacts(tx, plan.desktop));
 
       noteUse(plan, kept, facts);
       noteOpening(kept, facts);
 
       const untilMs = findAwakeUntilMs(plan, kept, facts, context.atMs);
 
-      await (untilMs === null ? endDesktop(plan, kept) : keepDesktop(plan, kept, context));
+      await (untilMs === null ? endDesktop(plan, kept) : keepDesktop(plan, kept, context, facts));
 
       return { nextAtMs: pickNextAtMs(plan, facts, untilMs) };
     },
@@ -192,7 +191,6 @@ async function endLapsedAsk(plan: StayAwakePlan, context: WorkerContext): Promis
 }
 
 interface Facts {
-  readonly pendingPageAtMs: number;
   readonly control: ControlRow | null;
   readonly lastUse: LastUse | null;
 
@@ -201,9 +199,10 @@ interface Facts {
 
   // whether a card waits for the user with an act on what the desktop shows
   readonly hasCard: boolean;
+  readonly hasPendingPage: boolean;
 }
 
-async function readFacts(tx: ReadTx<ComputerScope>, pendingPageAtMs: number): Promise<Facts> {
+async function readFacts(tx: ReadTx<ComputerScope>, desktop: DesktopPlan): Promise<Facts> {
   const control = await readControl(tx);
 
   const cards =
@@ -220,10 +219,20 @@ async function readFacts(tx: ReadTx<ComputerScope>, pendingPageAtMs: number): Pr
     .limit(1)
     .executeTakeFirst();
 
+  const lastUse = await readLastUse(tx);
+
+  // Forgetting an action can erase its intent, so the kernel skips its record.
+  const id = desktop.acts.pendingPageActionID;
+  const isErased = id === null ? false : await tx.readIsErased({ type: 'kernel.action', id });
+
+  if (isErased && desktop.acts.pendingPageActionID === id) {
+    desktop.acts.pendingPageActionID = null;
+  }
+
   return {
+    hasPendingPage: desktop.acts.pendingPageActionID !== null,
     control,
-    pendingPageAtMs,
-    lastUse: await readLastUse(tx),
+    lastUse,
     openingSeq: opening?.seq ?? 0,
     hasCard: cards.length > 0,
   };
@@ -261,6 +270,8 @@ function findAwakeUntilMs(
 ): number | null {
   const isNeeded =
     facts.hasCard ||
+    facts.hasPendingPage ||
+    plan.desktop.acts.pendingPageActionID !== null ||
     plan.desktop.acts.open > 0 ||
     plan.live.opening.size > 0 ||
     plan.live.watches.size > 0 ||
@@ -273,8 +284,7 @@ function findAwakeUntilMs(
 
   const lastUse = facts.lastUse;
   const usedAtMs = lastUse !== null && lastUse.seq > kept.endedSeq ? lastUse.atMs : NEVER;
-  const pendingAtMs = Math.max(facts.pendingPageAtMs, plan.desktop.run.pendingPageAtMs);
-  const untilMs = Math.max(usedAtMs, kept.heldAtMs, pendingAtMs) + AWAKE_AFTER_USE_MS;
+  const untilMs = Math.max(usedAtMs, kept.heldAtMs) + AWAKE_AFTER_USE_MS;
 
   return untilMs > nowMs ? untilMs : null;
 }
@@ -300,9 +310,15 @@ async function endDesktop(plan: StayAwakePlan, kept: Kept): Promise<void> {
   }
 }
 
-async function keepDesktop(plan: StayAwakePlan, kept: Kept, context: WorkerContext): Promise<void> {
+async function keepDesktop(
+  plan: StayAwakePlan,
+  kept: Kept,
+  context: WorkerContext,
+  facts: Facts,
+): Promise<void> {
   // An open live view runs a guest already, so joining it starts none.
-  const isRunning = kept.usedSeq > kept.endedSeq || plan.live.watches.size > 0;
+  const isRunning =
+    facts.hasPendingPage || kept.usedSeq > kept.endedSeq || plan.live.watches.size > 0;
 
   if (kept.desktop !== null || !isRunning) {
     return;

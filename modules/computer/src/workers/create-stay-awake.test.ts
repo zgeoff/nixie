@@ -2,11 +2,27 @@ import { expect, test } from 'bun:test';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { askAbout } from '../test-utils/ask-about.ts';
+import { denyHost } from '../test-utils/deny-host.ts';
 import type { ComputerHostOptions } from '../test-utils/start-computer-host.ts';
 import { USER, startComputerHost } from '../test-utils/start-computer-host.ts';
 
 async function setupTest(options: ComputerHostOptions = {}) {
-  const host = await startComputerHost(options);
+  let isPaused = false;
+  const disposed = Promise.withResolvers<string>();
+  const commit = Promise.withResolvers<void>();
+
+  const host = await startComputerHost({
+    ...options,
+    afterBrowserOpen: (actionID) => {
+      if (!isPaused) {
+        return Promise.resolve();
+      }
+
+      disposed.resolve(actionID);
+
+      return commit.promise;
+    },
+  });
 
   host.desktop.web.set('https://tide.example/', { title: 'Tides' });
 
@@ -18,7 +34,19 @@ async function setupTest(options: ComputerHostOptions = {}) {
       .capability(USER, ['kernel.forget'])
       .act('kernel.forget', { subject: { type: 'threads.thread', id: 'conversation' } });
 
-  return { ...host, open, readAsked, forgetConversation };
+  const pauseAfterOpen = () => {
+    isPaused = true;
+
+    return { disposed: disposed.promise, commit: commit.resolve };
+  };
+
+  const advance = async (durationMs: number) => {
+    host.clock.advance(durationMs);
+
+    await waitForQuiet();
+  };
+
+  return { ...host, open, readAsked, forgetConversation, pauseAfterOpen, advance };
 }
 
 test('it keeps the desktop open for 30 minutes after an act, and then ends its guest', async () => {
@@ -48,24 +76,19 @@ test('it keeps the desktop open for 30 minutes after an act, and then ends its g
 });
 
 test('it keeps the new tab when the last viewer leaves before the opening commits', async () => {
-  const disposed = Promise.withResolvers<void>();
-  const commit = Promise.withResolvers<void>();
+  const ctx = await setupTest({ workers: 'running' });
 
-  const ctx = await setupTest({
-    afterBrowserOpen: () => {
-      disposed.resolve();
-
-      return commit.promise;
-    },
-  });
+  const gate = ctx.pauseAfterOpen();
 
   await ctx.assistant.act('computer.run', { command: 'ls' });
 
-  ctx.clock.advance(30 * 60_000);
+  await waitForQuiet();
+
+  await ctx.advance(30 * 60_000 - 1000);
 
   const page = await ctx.openPage();
 
-  await ctx.runWorker('computer.stay-awake');
+  await waitForQuiet();
 
   ctx.desktop.reply = (ask) => {
     if (ask.kind === 'end') {
@@ -77,17 +100,17 @@ test('it keeps the new tab when the last viewer leaves before the opening commit
 
   const opening = ctx.open();
 
-  await disposed.promise;
+  await gate.disposed;
 
   page.close();
 
-  await ctx.runWorker('computer.stay-awake');
+  await ctx.advance(1000);
 
-  commit.resolve();
+  gate.commit();
 
   const opened = await opening;
 
-  await ctx.runWorker('computer.stay-awake');
+  await waitForQuiet();
 
   const screenshot = await ctx.assistant.act('computer.screenshot', {});
 
@@ -97,27 +120,41 @@ test('it keeps the new tab when the last viewer leaves before the opening commit
 });
 
 test('it keeps the guest while a viewer connects and ends it after the viewer leaves', async () => {
-  const ctx = await setupTest();
-
-  await ctx.open();
-  await ctx.runWorker('computer.stay-awake');
-
-  ctx.clock.advance(30 * 60_000);
-
   const connecting = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
+  let isConnecting = false;
 
-  ctx.desktop.beforeWatch = () => {
-    connecting.resolve();
+  const ctx = await setupTest({
+    workers: 'running',
+    wrapStream: (stream) => ({
+      ...stream,
+      send: async (bytes) => {
+        if (isConnecting) {
+          connecting.resolve();
 
-    return resume.promise;
-  };
+          await resume.promise;
+        }
+
+        await stream.send(bytes);
+      },
+    }),
+  });
+
+  await ctx.open();
+
+  await waitForQuiet();
+
+  await ctx.advance(30 * 60_000 - 1000);
+
+  isConnecting = true;
 
   const opening = ctx.openPage();
 
   await connecting.promise;
 
-  await ctx.runWorker('computer.stay-awake');
+  isConnecting = false;
+
+  await ctx.advance(1000);
 
   const during = ctx.readAsked();
 
@@ -127,9 +164,133 @@ test('it keeps the guest while a viewer connects and ends it after the viewer le
 
   page.close();
 
-  await ctx.runWorker('computer.stay-awake');
+  await ctx.advance(60_000);
 
   expect([during, ctx.readAsked()]).toStrictEqual([['open'], ['open', 'end']]);
+});
+
+test('it releases a forgotten page once its answer is discarded', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  const gate = ctx.pauseAfterOpen();
+
+  await ctx.assistant.act('computer.run', { command: 'ls' });
+
+  await waitForQuiet();
+
+  const opening = ctx.open();
+
+  const actionID = await gate.disposed;
+
+  await ctx.host
+    .capability(USER, ['kernel.forget'])
+    .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+
+  await ctx.forgetConversation();
+
+  gate.commit();
+
+  await opening;
+  await waitForQuiet();
+
+  await ctx.advance(60_000);
+
+  expect(ctx.readAsked()).toStrictEqual(['run', 'open', 'end']);
+});
+
+test('it joins the guest after restart while the new opening waits to commit', async () => {
+  const ctx = await setupTest({ workers: 'running', policy: denyHost('reef.example') });
+
+  const gate = ctx.pauseAfterOpen();
+
+  await ctx.assistant.act('computer.run', { command: 'ls' });
+
+  await waitForQuiet();
+
+  ctx.desktop.end();
+
+  const next = await ctx.restartComputer();
+
+  await waitForQuiet();
+
+  next.clock.advance(59_000);
+
+  const page = await next.openPage();
+
+  const opening = next.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  await gate.disposed;
+
+  const denied = await next.elsewhere.act('computer.browser-open', {
+    url: 'https://reef.example/',
+  });
+
+  page.close();
+  next.clock.advance(1000);
+
+  await waitForQuiet();
+
+  const joined = ctx.desktop.connections.size;
+
+  gate.commit();
+
+  await opening;
+
+  expect([denied.kind, joined]).toStrictEqual(['denied', 1]);
+});
+
+test('it keeps an act through disposal and releases a stalled one at the attempt limit', async () => {
+  const stopping = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  let shouldWait = false;
+
+  const ctx = await setupTest({
+    workers: 'running',
+    wrapStream: (stream) => ({
+      ...stream,
+      stop: async () => {
+        if (shouldWait) {
+          shouldWait = false;
+
+          stopping.resolve();
+
+          await resume.promise;
+        }
+
+        return stream.stop();
+      },
+    }),
+  });
+
+  await ctx.open();
+
+  await waitForQuiet();
+
+  await ctx.advance(30 * 60_000 - 6000);
+
+  shouldWait = true;
+
+  const reading = ctx.assistant.act('computer.browser-read', { tabID: 't1' });
+
+  await stopping.promise;
+
+  await ctx.advance(6000);
+
+  const during = ctx.readAsked();
+
+  await ctx.advance(54_000);
+  await ctx.advance(6000);
+
+  const after = ctx.readAsked();
+
+  resume.resolve();
+
+  await reading;
+
+  expect([during, after]).toStrictEqual([
+    ['open', 'read'],
+    ['open', 'read', 'end'],
+  ]);
 });
 
 test('it keeps the desktop open while a card waits for an act on what it shows', async () => {
