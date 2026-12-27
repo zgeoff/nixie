@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.187.1](https://github.com/zgeoff/nixie/compare/v0.187.0...v0.187.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* isolate timer retries and bound context and page reads ([#2826](https://github.com/zgeoff/nixie/issues/2826)) ([0b288fa](https://github.com/zgeoff/nixie/commit/0b288fae0daedd2c85e273b9834c867370ec8730))
+
 ## [0.187.0](https://github.com/zgeoff/nixie/compare/v0.186.1...v0.187.0) (2026-12-27)
 
 
