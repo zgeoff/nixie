@@ -89,6 +89,16 @@ test.skipIf(process.env['NIXIE_COMPUTER_IMAGE'] === undefined)(
     const opened = await opening;
     const returned = await ctx.user.act('computer.hand-back', { connectionID: page.connectionID });
     const heard = await ctx.readHeard();
+    const read = await ctx.assistant.act('computer.browser-read', { tabID: 't1' });
+
+    // Hand-back names the tab but cannot give a failed first open a right to use the desktop.
+    expect(read).toMatchObject({
+      kind: 'sent',
+      outcome: {
+        kind: 'failed',
+        reason: 'no page is open, so open one with computer_browser_open first',
+      },
+    });
 
     expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'taken-over' } });
     expect(taken.kind).toBe('done');

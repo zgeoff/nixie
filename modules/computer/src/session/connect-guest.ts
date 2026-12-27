@@ -306,8 +306,18 @@ async function sendAsk(
     ignoreRejection(sendMessage(state, { kind: 'give-up', id }), 'a lost connection asks nothing');
   };
 
+  // The ask signal has already fired. The connection still has its original attempt deadline.
+  const deadline = state.options.signal;
+
+  const stopWaiting = (): void => {
+    open.reply.reject(deadline?.reason);
+  };
+
   const interruptOpen = async (): Promise<void> => {
     try {
+      deadline?.throwIfAborted();
+      deadline?.addEventListener('abort', stopWaiting, { once: true });
+
       await sendMessage(state, { kind: 'give-up', id, reason: 'take-over' });
     } catch (error) {
       open.reply.reject(error);
@@ -328,6 +338,7 @@ async function sendAsk(
 
     return reply;
   } finally {
+    deadline?.removeEventListener('abort', stopWaiting);
     options.signal.removeEventListener('abort', onAbort);
     state.asks.delete(id);
   }

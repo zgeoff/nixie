@@ -4,6 +4,7 @@ import { readPage } from '../page/read-page.ts';
 import { awaitSettledPage } from './await-settled-page.ts';
 import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
+import type { RunAct } from './settle-by-abort.ts';
 import { settleErrorPage } from './settle-error-page.ts';
 import type { Tab } from './types.ts';
 
@@ -17,6 +18,7 @@ export interface TabTrip {
 }
 
 interface Opening {
+  readonly runAct: RunAct;
   readonly signal: AbortSignal;
   readonly stop: TabReply;
 }
@@ -41,11 +43,16 @@ export async function goTab(tab: Tab, trip: TabTrip, opening?: Opening): Promise
 
   await awaitSettledPage(tab, QUIET_LIMIT_MS, opening?.signal);
 
-  if (opening?.signal.aborted) {
-    return opening.stop;
+  // Reading assigns control names in the document. Keep the guest turn until it finishes.
+  const read = () => readTabReply(tab, { withPicture: trip.withPicture, hasActed: false });
+
+  if (opening === undefined) {
+    return read();
   }
 
-  return readTabReply(tab, { withPicture: trip.withPicture, hasActed: false });
+  const reply = await opening.runAct(read);
+
+  return reply === 'given-up' ? opening.stop : reply;
 }
 
 const LOAD_OPTIONS = { timeout: 30_000, waitUntil: 'commit' } as const;

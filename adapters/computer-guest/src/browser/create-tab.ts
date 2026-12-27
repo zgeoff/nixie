@@ -34,6 +34,7 @@ async function startTab(state: BrowserState, page: Page): Promise<Tab> {
     response: null,
     pendingFetches: 0,
     pendingLoads: 0,
+    loadsStarted: 0,
     typedOn: null,
     onLeft: null,
     holdsCard: false,
@@ -67,6 +68,8 @@ async function startTab(state: BrowserState, page: Page): Promise<Tab> {
   page.on('request', (request) => {
     if (isPageLoad(request, page)) {
       loads.add(request);
+
+      tab.loadsStarted += 1;
     } else if (['fetch', 'xhr'].includes(request.resourceType())) {
       fetches.add(request);
     }

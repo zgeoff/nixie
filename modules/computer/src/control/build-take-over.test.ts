@@ -145,7 +145,7 @@ test('it interrupts a stuck open once for two presses from a live page', async (
   expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'take-over']);
 });
 
-test('it interrupts an open waiting to reread a page without a denied frame', async () => {
+test('it checks a redirect during a filtered reread before giving control to the viewer', async () => {
   const ctx = await setupTest({ policy: denyHost('reef.example') });
   const page = await ctx.openPage();
 
@@ -163,15 +163,118 @@ test('it interrupts an open waiting to reread a page without a denied frame', as
     expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'read']);
   });
 
-  const taken = await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
-  const result = await opening;
+  const taking = ctx.user.act('computer.take-over', { connectionID: page.connectionID });
 
+  await waitForQuiet();
+
+  ctx.desktop.web.set('https://tide.example/', { address: 'https://reef.example/' });
   read.resolve(null);
 
-  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'taken-over' } });
+  const result = await opening;
+  const taken = await taking;
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'site-denied' } });
   expect(taken.kind).toBe('done');
-  expect(ctx.desktop.tabs.size).toBe(1);
-  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'read', 'take-over']);
+  expect(ctx.desktop.tabs.size).toBe(0);
+
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual([
+    'open',
+    'read',
+    'close',
+    'take-over',
+  ]);
+});
+
+test('it refuses an open interrupted during staging and keeps the prior opening usable', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+
+  const page = await ctx.openPage();
+
+  const storing = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+
+  ctx.outside.at = async (moment) => {
+    if (moment === 'put') {
+      storing.resolve();
+
+      await finish.promise;
+    }
+  };
+
+  const opening = ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  await storing.promise;
+
+  const taking = ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  await waitForQuiet();
+
+  finish.resolve();
+
+  const opened = await opening;
+  const taken = await taking;
+
+  await ctx.user.act('computer.hand-back', { connectionID: page.connectionID });
+
+  const read = await ctx.assistant.act('computer.browser-read', { tabID: 't2' });
+  const events = await ctx.readOpenedLog();
+
+  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'taken-over' } });
+  expect(taken.kind).toBe('done');
+  expect(events.filter((event) => event.envelope.kind === 'computer.opened')).toHaveLength(1);
+  expect(read).toMatchObject({ kind: 'done', value: { tabID: 't2' } });
+});
+
+test.each([
+  { closes: true, result: 'done', asks: ['open'] },
+  { closes: false, result: 'refused', asks: ['take-over'] },
+])('it checks the viewer at commit during connection when closes is $closes', async (row) => {
+  const connecting = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const viewer = { close: () => {}, isOpening: false };
+
+  const ctx = await setupTest({
+    beforeTakeOverCommit: () => viewer.close(),
+    wrapStream: (stream) => ({
+      ...stream,
+      send: async (bytes) => {
+        const frame = parseFrame(bytes, toGuestMessage);
+
+        if (viewer.isOpening && frame.kind === 'message' && frame.message.kind === 'hello') {
+          connecting.resolve();
+
+          await finish.promise;
+        }
+
+        await stream.send(bytes);
+      },
+    }),
+  });
+
+  const page = await ctx.openPage();
+
+  viewer.close = row.closes ? page.close : () => {};
+  viewer.isOpening = true;
+
+  const opening = ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  await connecting.promise;
+
+  const taking = ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  await waitForQuiet();
+
+  finish.resolve();
+
+  const opened = await opening;
+  const taken = await taking;
+
+  expect(page.readIsClosed()).toBe(row.closes);
+  expect(opened.kind).toBe(row.result);
+  expect(taken.kind === 'done').toBe(!row.closes);
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual([...row.asks]);
 });
 
 test('it finishes closing a denied redirect before giving the viewer control', async () => {

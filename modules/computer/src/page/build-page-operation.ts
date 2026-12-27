@@ -7,7 +7,7 @@ import { buildRefused } from '../act/refuse-act.ts';
 import { toActRefused } from '../act/to-act-refused.ts';
 import type { ActRefused } from '../act/types.ts';
 import { SOLVE_LIMIT_MS } from '../challenge/types.ts';
-import { ACT_LIMIT_MS, TAKEN_OVER } from '../constants.ts';
+import { ACT_LIMIT_MS } from '../constants.ts';
 import { openDesktop } from '../session/open-desktop.ts';
 import type { DesktopPlan } from '../session/open-desktop.ts';
 import type { SavedPage } from '../state/read-view.ts';
@@ -15,7 +15,7 @@ import type { ComputerScope } from '../types.ts';
 import { pageView } from './page-view.ts';
 import type { PageView } from './page-view.ts';
 import { runPageAsk } from './run-page-ask.ts';
-import type { PageAsk, PageAskPlan } from './run-page-ask.ts';
+import type { PageAskPlan } from './run-page-ask.ts';
 import type { PageRead } from './types.ts';
 import { writePage } from './write-page.ts';
 import type { LeftOut } from './write-page.ts';
@@ -118,56 +118,41 @@ async function runPageAttempt<Input extends object>(
     return { kind: 'acted', value: { kind: 'saved', view: asked.saved } };
   }
 
-  // The connection must outlive an interrupted read to close a denied page.
-  await using desktop = await openDesktop(plan.desktop, context, spec.opens);
-
-  if (asked.view !== null && asked.view.guest !== desktop.guest.guest) {
-    return toActRefused({ reason: 'gone', mayHaveActed: false });
-  }
-
-  const request = {
-    desktop,
-    cleanupSignal: context.signal,
-    isOwn: spec.opens === 'own',
-    ask: asked.ask,
-    ...(asked.picture === undefined ? {} : { picture: asked.picture }),
-  };
-
-  const read = await runOnDesktop(plan, context, request);
-
-  return read.kind === 'refused' ? read : { kind: 'acted', value: read };
-}
-
-async function runOnDesktop(
-  plan: ActPlan,
-  context: AttemptContext<ComputerScope>,
-  request: PageAsk,
-): Promise<ActRefused | PageRead> {
-  if (request.ask.kind !== 'open') {
-    return runPageAsk(plan, context, request);
-  }
-
   const acts = plan.desktop.acts;
+  const opening = asked.ask.kind === 'open' ? new AbortController() : null;
 
-  const opening = new AbortController();
-
-  acts.opening = opening;
+  // Only a live viewer at commit can interrupt this open, even during connection.
+  if (opening !== null) {
+    acts.opening = opening;
+  }
 
   try {
-    const signal = AbortSignal.any([context.signal, opening.signal]);
+    await using desktop = await openDesktop(plan.desktop, context, spec.opens);
 
-    // The hold may have committed between claiming the lane and registering the open.
-    const holds = await context.read((tx) => tx.readHolds());
+    if (asked.view !== null && asked.view.guest !== desktop.guest.guest) {
+      return toActRefused({ reason: 'gone', mayHaveActed: false });
+    }
 
-    if (holds.some((hold) => hold.reason.kind === 'feature' && hold.reason.reason === TAKEN_OVER)) {
-      opening.abort('take-over');
+    const signal =
+      opening === null ? context.signal : AbortSignal.any([context.signal, opening.signal]);
+
+    const read = await runPageAsk(plan, context, {
+      desktop,
+      signal,
+      isOwn: spec.opens === 'own',
+      ask: asked.ask,
+      ...(asked.picture === undefined ? {} : { picture: asked.picture }),
+    });
+
+    if (read.kind === 'refused') {
+      return read;
     }
 
     signal.throwIfAborted();
 
-    return await runPageAsk(plan, { ...context, signal }, request);
+    return { kind: 'acted', value: read };
   } catch (error) {
-    if (!opening.signal.aborted || context.signal.aborted || error !== opening.signal.reason) {
+    if (!opening?.signal.aborted || context.signal.aborted || error !== opening.signal.reason) {
       throw error;
     }
 

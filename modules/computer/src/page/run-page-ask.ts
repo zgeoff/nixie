@@ -20,7 +20,9 @@ export interface PageAskPlan {
 
 export interface PageAsk {
   readonly desktop: Desktop;
-  readonly cleanupSignal: AbortSignal;
+
+  // Interrupt the initial ask. Finish any ruling and its cleanup under the attempt deadline.
+  readonly signal: AbortSignal;
   readonly isOwn: boolean;
   readonly ask: GuestAsk;
   readonly picture?: GuestAsk;
@@ -57,7 +59,7 @@ export async function runPageAsk(
   const download: { origin: string | null; reason: string | null } = { origin: null, reason: null };
 
   const reply = await guest.ask(request.ask, {
-    signal: context.signal,
+    signal: request.signal,
     checkDownload: async (origin) => {
       download.reason = await readDenied(context, origin);
 
@@ -149,12 +151,12 @@ async function finishPage(
   });
 
   if (judged.kind === 'refused') {
-    await closeOpened(request, reply.page);
+    await closeOpened(context, request, reply.page);
 
     return judged;
   }
 
-  context.signal.throwIfAborted();
+  request.signal.throwIfAborted();
 
   const solved = await solveChallenge({
     solver: plan.solver,
@@ -170,12 +172,12 @@ async function finishPage(
       : await judgePage(context, guest, { page: solved.page, mayHaveActed: true });
 
   if (next.kind === 'refused') {
-    await closeOpened(request, solved.page);
+    await closeOpened(context, request, solved.page);
 
     return next;
   }
 
-  context.signal.throwIfAborted();
+  request.signal.throwIfAborted();
 
   return {
     kind: 'page',
@@ -190,12 +192,13 @@ async function finishPage(
 }
 
 // Closes the tab that the ask opened, because the assistant never hears its name.
-async function closeOpened(request: PageAsk, page: GuestPage): Promise<void> {
+async function closeOpened(
+  context: AttemptContext<ComputerScope>,
+  request: PageAsk,
+  page: GuestPage,
+): Promise<void> {
   if (request.ask.kind === 'open') {
-    await request.desktop.guest.ask(
-      { kind: 'close', tab: page.tab },
-      { signal: request.cleanupSignal },
-    );
+    await request.desktop.guest.ask({ kind: 'close', tab: page.tab }, { signal: context.signal });
   }
 }
 

@@ -38,7 +38,12 @@ export async function openTab(
   const interrupted = buildStop('failed', { mayHaveActed: true });
 
   const reply = await settleByAbort(
-    () => goTab(tab, { address, withPicture: request.withPicture }, { signal, stop: interrupted }),
+    (runAct) =>
+      goTab(
+        tab,
+        { address, withPicture: request.withPicture },
+        { signal, stop: interrupted, runAct },
+      ),
     signal,
     interrupted,
   );
@@ -50,7 +55,8 @@ export async function openTab(
     signal.reason === 'take-over' &&
     tab.response !== null &&
     page.url() === address &&
-    tab.pendingLoads === 0 &&
+    tab.documents === 1 &&
+    tab.loadsStarted === 1 &&
     tab.gate.takeRefusal(tab.frameID) === null;
 
   if ((reply.kind !== 'page' || signal.aborted) && !keep) {

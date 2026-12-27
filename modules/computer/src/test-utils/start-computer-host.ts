@@ -50,6 +50,7 @@ export interface ComputerHostOptions {
   readonly workers?: 'running';
   readonly wrapStream?: (stream: ExecStream) => ExecStream;
   readonly afterBrowserOpen?: (actionID: string) => Promise<void>;
+  readonly beforeTakeOverCommit?: () => void;
   readonly computer?: Partial<ComputerOptions>;
 }
 
@@ -118,6 +119,22 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     });
 
     const operations = { ...computer.feature.operations };
+    const take = operations['computer.take-over'];
+    const beforeCommit = options.beforeTakeOverCommit;
+
+    if (beforeCommit !== undefined) {
+      operations['computer.take-over'] = {
+        ...take,
+        apply: async (tx, input, prepared) => {
+          const result = await take.apply(tx, input, prepared);
+
+          beforeCommit();
+
+          return result;
+        },
+      };
+    }
+
     const open = operations['computer.browser-open'];
     const after = options.afterBrowserOpen;
 
@@ -263,6 +280,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
   return {
     ...buildRunning(testHost, parts),
     desktop,
+    outside,
 
     // Starts nixie again on the same store and the same desktop, with the options that changed. A new
     // image makes the desktop move.
