@@ -480,7 +480,9 @@ export function createRules(options: RulesOptions) {
     const zone = hasCondition ? await readConditionZone(readZone, tx.wired) : null;
     const action = toRuledAction(input, zone, { places, contacts, uses });
     const condition = toConditionInput(action);
-    const listed = readListed(tx.wired, input.operation);
+
+    // Only an offered rule needs the operation's pins and arguments. Your own action never offers one.
+    const listed = isRuled ? readListed(tx.wired, input.operation) : undefined;
 
     const named =
       isRuled && subjects.length > 0 ? await options.readNamedUses?.(tx.wired, subjects) : [];

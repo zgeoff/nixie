@@ -10,7 +10,7 @@ import type { ChangeInput } from '../schema/constants.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readNoteWriters } from '../tables/read-note-writers.ts';
 import { readRuleRef } from '../tables/read-rule-ref.ts';
-import type { UseNames } from '../types.ts';
+import type { MatchFields, UseNames } from '../types.ts';
 import type { RuleItems } from './create-rule-items.ts';
 import { isWidening } from './is-widening.ts';
 import type { RuleChange } from './is-widening.ts';
@@ -129,17 +129,25 @@ export function buildChangeRule(
     },
     describe: async (input, tx) => {
       const change = await readChange(tx, input);
-      const zone = await readWordsZone(deps.readZone, tx.wired);
 
       const item = input.kind === 'write' ? null : await readRuleRef(tx, input.rule);
       const held = change === null || change.kind === 'write' ? null : change.before;
+
+      // An edit shows both versions, including names and times that the edit removes.
+      const shown = [held, 'body' in input ? input.body : null];
+      const hasExpiry = shown.some((rule) => rule?.expiresAtMs !== undefined);
+      const zone = hasExpiry ? await readWordsZone(deps.readZone, tx.wired) : 'UTC';
 
       const writers =
         item === null ? null : await readNoteWriters(tx, [{ item, body: held }], deps);
 
       const heldNoteBy = item === null ? undefined : writers?.get(item.id);
 
-      const names = await deps.readUseNames(tx.wired);
+      const needsNames = shown.some(
+        (rule) => rule !== null && (hasUseIDs(rule) || rule.except?.some(hasUseIDs)),
+      );
+
+      const names: UseNames = needsNames ? await deps.readUseNames(tx.wired) : new Map();
 
       return renderChange(input, change, { zone, heldNoteBy: heldNoteBy ?? 'nixie', names });
     },
@@ -191,4 +199,8 @@ function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {
   const checked = checkCondition({ cel: condition, note: input.body.note });
 
   return checked.ok ? [] : [invalid(['body', 'condition'], `${checked.fault}: ${checked.detail}`)];
+}
+
+function hasUseIDs(fields: MatchFields): boolean {
+  return fields.uses?.some((use) => use.in !== undefined) ?? false;
 }
