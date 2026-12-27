@@ -45,3 +45,46 @@ test.each([
     detail: row.detail,
   });
 });
+
+test('it compares each migration with the last schema and skips definitions on a warm start', async () => {
+  const store = await createTestStore([]);
+
+  const owners = ['orchard', 'shed'].map((name) => ({
+    name,
+    migrations: [
+      {
+        name: 'create-items',
+        up: (db: Kysely<unknown>) =>
+          db.schema.createTable(`${name}_items`).addColumn('id', 'text').execute(),
+      },
+    ],
+  }));
+
+  const first = store.recordStatements();
+
+  const installed = await store.runMigrations(owners, 1000);
+
+  const warm = store.recordStatements();
+
+  const checked = await store.readMigrations(owners);
+  const reopened = await store.runMigrations(owners, 2000);
+
+  expect({
+    applied: installed.kind === 'migrated' && installed.applied,
+    checks: first.filter((query) => query.sql.includes('tbl_name')).length,
+    checked,
+    reopened,
+    catalog: warm.filter(
+      (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
+    ),
+  }).toStrictEqual({
+    applied: [
+      { owner: 'orchard', name: 'create-items' },
+      { owner: 'shed', name: 'create-items' },
+    ],
+    checks: 3,
+    checked: { ran: 2, pending: 0, refusal: null },
+    reopened: { kind: 'migrated', applied: [], dormant: [] },
+    catalog: [],
+  });
+});

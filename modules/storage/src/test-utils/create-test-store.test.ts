@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { createTestStore } from './create-test-store.ts';
 import type { TestStore } from './create-test-store.ts';
@@ -238,4 +239,31 @@ test('#crash refuses a store that has crashed', async () => {
   ctx.store.crash();
 
   expect(() => ctx.store.crash()).toThrow('this store has crashed');
+});
+
+test('#createTestStore refuses untracked tables in supplied bytes even for an owner with no migrations', async () => {
+  const installed = await createTestStore([demoOwner]);
+
+  using damaged = Database.deserialize(installed.readBytes());
+
+  damaged.run('create table shed_items (id text)');
+
+  const store = await createTestStore([], { bytes: damaged.serialize() });
+
+  const declared = [demoOwner, { name: 'shed', migrations: [] }];
+
+  const checked = await store.readMigrations(declared);
+  const applied = await store.runMigrations(declared, 2000);
+
+  const refusal = {
+    kind: 'refused',
+    reason: 'untracked-schema',
+    owner: 'shed',
+    detail: expect.any(String),
+  } as const;
+
+  expect({ checked, applied }).toStrictEqual({
+    checked: { ran: 1, pending: 0, refusal },
+    applied: refusal,
+  });
 });
