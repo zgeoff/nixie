@@ -85,6 +85,27 @@ test('it drops a committed document with a second navigation in flight', async (
   expect(ctx.state.tabs.size).toBe(0);
 });
 
+test('it reports a stop when an ordinary abort closes the tab during a screenshot', async () => {
+  const ctx = await setupTest();
+
+  const [page] = ctx.state.context.pages();
+
+  invariant(page, 'the browser starts on a blank page');
+
+  const screenshot = page.screenshot.bind(page);
+
+  spyOn(page, 'screenshot').mockImplementationOnce((options) => {
+    ctx.controller.abort();
+
+    return screenshot(options);
+  });
+
+  const answer = await ctx.open('/ready');
+
+  expect(ctx.state.tabs.size).toBe(0);
+  expect(answer).toStrictEqual({ kind: 'stopped', reason: 'failed', mayHaveActed: false });
+});
+
 test('it holds the guest turn past the abort grace period for a screenshot in progress', async () => {
   const ctx = await setupTest();
 
@@ -163,7 +184,7 @@ test('it closes a redirect that the host has not checked on take-over', async ()
 
   ctx.response.resolve(new Response('late'));
 
-  expect(answer.kind).toBe('stopped');
+  expect(answer).toMatchObject({ kind: 'stopped', mayHaveActed: false });
   expect(ctx.state.tabs.size).toBe(0);
 });
 
@@ -182,7 +203,7 @@ test('it leaves the shop open for a take-over while waiting for the page to sett
 
   const title = await ctx.state.tabs.get('t1')?.page.title();
 
-  expect(answer.kind).toBe('stopped');
+  expect(answer).toMatchObject({ kind: 'stopped', mayHaveActed: true });
   expect(title).toBe('Shop');
   expect(ctx.site.readLines()).toHaveLength(2);
 });

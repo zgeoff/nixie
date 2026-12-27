@@ -35,7 +35,7 @@ export async function openTab(
   const page = await openPage(state);
   const tab = await createTab(state, page);
 
-  const interrupted = buildStop('failed', { mayHaveActed: true });
+  const interrupted = buildStop('failed');
 
   const reply = await settleByAbort(
     (runAct) =>
@@ -61,9 +61,11 @@ export async function openTab(
 
   if ((reply.kind !== 'page' || signal.aborted) && !keep) {
     await closePage(state, page);
+
+    return reply.kind === 'page' ? interrupted : reply;
   }
 
-  return reply;
+  return keep && reply === interrupted ? buildStop('failed', { mayHaveActed: true }) : reply;
 }
 
 // A browser starts with one blank page, which the first tab takes, so that no person finds an empty
