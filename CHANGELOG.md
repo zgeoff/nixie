@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.187.0](https://github.com/zgeoff/nixie/compare/v0.186.1...v0.187.0) (2026-12-27)
+
+
+### Features
+
+* **images:** add venice and a searchable model picker ([#2817](https://github.com/zgeoff/nixie/issues/2817)) ([00bf715](https://github.com/zgeoff/nixie/commit/00bf715a96cef95a1a4e1ca48e88716127b6e891))
+
+
+### Bug Fixes
+
+* **chat:** keep streamed replies visible until saved ([#2820](https://github.com/zgeoff/nixie/issues/2820)) ([e977255](https://github.com/zgeoff/nixie/commit/e977255e608195bd9a27e675d9127a8a73389942))
+* **computer:** interrupt browser opens on takeover ([#2819](https://github.com/zgeoff/nixie/issues/2819)) ([0890c1a](https://github.com/zgeoff/nixie/commit/0890c1aad5a0fc4020c6fe0e1b289778e7c48853))
+* **computer:** report a stop when an aborted open closes its tab ([#2822](https://github.com/zgeoff/nixie/issues/2822)) ([f7313d1](https://github.com/zgeoff/nixie/commit/f7313d15737bb0ea9487168d37d5a9d243ab01d8))
+* **web:** keep background tabs live ([#2818](https://github.com/zgeoff/nixie/issues/2818)) ([ef897f7](https://github.com/zgeoff/nixie/commit/ef897f7f8008db43275828e17439860342a59df8))
+
 ## [0.186.1](https://github.com/zgeoff/nixie/compare/v0.186.0...v0.186.1) (2026-12-27)
 
 
