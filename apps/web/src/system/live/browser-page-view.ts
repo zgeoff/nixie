@@ -52,5 +52,7 @@ function subscribeToPage(onChange: (isShown: boolean, isSuspended: boolean) => v
   globalThis.document.addEventListener('resume', update, options);
   globalThis.document.addEventListener('visibilitychange', update, options);
 
-  return () => listening.abort();
+  return () => {
+    listening.abort();
+  };
 }

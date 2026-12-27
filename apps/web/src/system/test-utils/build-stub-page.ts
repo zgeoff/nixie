@@ -42,7 +42,9 @@ export function buildStubPage(isShownFirst = true): StubPage {
         };
       },
     },
-    minimize: () => update(false),
+    minimize: () => {
+      update(false);
+    },
     hide: () => {
       state.isSuspended = true;
 
