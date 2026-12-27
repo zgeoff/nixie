@@ -5,6 +5,7 @@ import { IMAGE_KINDS, IMAGE_SUBJECT_TYPE } from '../constants.ts';
 import type { drawnImage } from '../operations/constants.ts';
 import { toImageID } from '../state/to-image-id.ts';
 import type { ImagesParts, ImagesScope } from '../types.ts';
+import { alternatives } from './constants.ts';
 import type { DrawRefusal } from './constants.ts';
 import type { DrawIntent } from './draw-intent.ts';
 import { readProfiles } from './read-profiles.ts';
@@ -31,9 +32,14 @@ export async function writeDrawEnd(
   intent: DrawIntent,
   outcome: DrawOutcome,
 ): Promise<DrawEnd | undefined> {
-  await deps.parts.options.paid.settle(tx.wired, intent.chargeKey, canBeBilled(outcome));
-
   const sent = outcome.kind === 'done' ? outcome.sent : null;
+
+  await deps.parts.options.paid.settle(
+    tx.wired,
+    intent.chargeKey,
+    canBeBilled(outcome),
+    sent?.reportedDollars,
+  );
 
   // The user forgot the request while the draw was out, so nixie keeps no picture of it.
   const isForgotten = await tx.readIsErased({ type: 'kernel.action', id: intent.chargeKey });
@@ -43,10 +49,12 @@ export async function writeDrawEnd(
   }
 
   if (sent.kind !== 'drawn') {
+    const listed = await readProfiles(tx, deps.profiles);
+
     return refuse({
       kind: sent.kind === 'refused' ? 'provider-refused' : 'failed',
       said: sent.message,
-      profiles: [...(await readProfiles(tx, deps.profiles))],
+      profiles: alternatives.parse(listed),
     });
   }
 

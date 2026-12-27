@@ -59,3 +59,50 @@ test('it reads an answer that is no JSON as a failure that may be billed', () =>
 
   expect(reply).toMatchObject({ kind: 'failed', isBilled: true });
 });
+
+test('it accounts for image and thinking tokens separately', () => {
+  const response = new Response();
+
+  const body = {
+    steps: [{ type: 'model_output', content: [{ type: 'image', data: 'AQID' }] }],
+    usage: {
+      total_input_tokens: 100,
+      total_thought_tokens: 200,
+      output_tokens_by_modality: [{ modality: 'image', tokens: 1120 }],
+    },
+  };
+
+  const reply = parseGeminiReply(response, JSON.stringify(body), 'gemini-nano-banana-3');
+
+  expect(reply).toMatchObject({ kind: 'image', reportedDollars: 0.03525 });
+});
+
+test('it prices a billed text-only response from its usage', () => {
+  const body = {
+    steps: [{ type: 'model_output', content: [{ type: 'text', text: 'No picture' }] }],
+    usage: {
+      total_input_tokens: 100,
+      output_tokens_by_modality: [{ modality: 'text', tokens: 100 }],
+    },
+  };
+
+  const reply = parseGeminiReply(new Response(), JSON.stringify(body), 'gemini-nano-banana-3');
+
+  expect(reply).toMatchObject({ kind: 'refused', reportedDollars: 0.0009 });
+});
+
+test('it charges input and thinking when the provider reports no output tokens', () => {
+  const body = {
+    steps: [],
+    usage: {
+      total_input_tokens: 100,
+      total_thought_tokens: 20,
+      total_output_tokens: 0,
+      output_tokens_by_modality: [],
+    },
+  };
+
+  const answer = parseGeminiReply(new Response(), JSON.stringify(body), 'gemini-nano-banana-3');
+
+  expect(answer).toMatchObject({ kind: 'refused', reportedDollars: 0.0003 });
+});

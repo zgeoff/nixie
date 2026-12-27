@@ -31,7 +31,7 @@ export function buildChangeSettings(
   z.infer<typeof changeSettingsRefusal>
 > {
   return {
-    description: 'Changes the profiles that draw pictures, their prices and the default.',
+    description: 'Changes the models the assistant can draw with and selects the default profile.',
     input: changeSettingsInput,
     output: z.null(),
     refusal: changeSettingsRefusal,
@@ -46,7 +46,7 @@ export function buildChangeSettings(
 
       const next = {
         defaultProfile: input.defaultProfile ?? current.values.defaultProfile,
-        profiles: input.profiles ?? current.values.profiles,
+        profiles: { ...(input.profiles ?? current.values.profiles) },
       };
 
       const known = new Set(deps.providers.map((provider) => provider.id));
@@ -59,6 +59,22 @@ export function buildChangeSettings(
 
       if (!Object.hasOwn(next.profiles, next.defaultProfile)) {
         return refuse({ kind: 'no-profile', profile: next.defaultProfile });
+      }
+
+      // Older clients echo prices. Keep a saved fallback only while the model stays the same.
+      for (const [name, profile] of Object.entries(next.profiles)) {
+        const saved = current.values.profiles[name];
+        const { dollars: _price, ...model } = profile;
+
+        if (
+          saved?.provider === profile.provider &&
+          saved.model === profile.model &&
+          saved.dollars !== undefined
+        ) {
+          next.profiles[name] = { ...model, dollars: saved.dollars };
+        } else {
+          next.profiles[name] = model;
+        }
       }
 
       const changed = await deps.settings.change(tx, next);

@@ -10,15 +10,47 @@ const DRAWN_PIXEL =
 const EDITED_PIXEL =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPj/HwADBwIAMCbHYQAAAABJRU5ErkJggg==';
 
-// A stand-in for the image APIs of OpenAI and Google. It draws a plain picture for each request that
+// A stand-in for the image APIs of OpenAI, Google and Venice. It draws a plain picture for each request that
 // brings a key, and costs nothing.
 export function startImageAPI(): ImageAPI {
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     routes: {
+      '/v1/models': () =>
+        Response.json({ data: [{ id: 'gpt-image-2.6-flare' }, { id: 'gpt-image-orchard' }] }),
+      '/v1beta/models': () => Response.json({ models: [{ name: 'models/gemini-nano-banana-3' }] }),
+      '/api/v1/models': () =>
+        Response.json({
+          data: [
+            {
+              id: 'z-image-turbo',
+              type: 'image',
+              model_spec: { constraints: {}, pricing: { generation: { usd: 0.01 } } },
+            },
+            {
+              id: 'firered-image-edit',
+              type: 'inpaint',
+              model_spec: {
+                constraints: { aspectRatios: ['1:1', '16:9'] },
+                pricing: { inpaint: { usd: 0.04 } },
+              },
+            },
+            {
+              id: 'meadow',
+              type: 'image',
+              model_spec: {
+                constraints: { aspectRatios: ['1:1', '16:9'], resolutions: ['1K', '2K'] },
+                pricing: { resolutions: { '1K': { usd: 0.025 }, '2K': { usd: 0.055 } } },
+              },
+            },
+          ],
+        }),
       '/v1/images/generations': (request) => answerOpenAI(request, DRAWN_PIXEL),
       '/v1/images/edits': (request) => answerOpenAI(request, EDITED_PIXEL),
+      '/api/v1/image/generate': (request) => answerVenice(request, DRAWN_PIXEL),
+      '/api/v1/image/edit': (request) => answerVenice(request, EDITED_PIXEL),
+      '/api/v1/image/multi-edit': (request) => answerVenice(request, EDITED_PIXEL),
       '/v1beta/interactions': answerGoogle,
     },
 
@@ -36,7 +68,10 @@ async function answerOpenAI(request: Request, pixel: string): Promise<Response> 
 
   const data = await encodePicture(pixel, 'png');
 
-  return Response.json({ data: [{ b64_json: data }] });
+  return Response.json({
+    data: [{ b64_json: data }],
+    usage: { input_tokens_details: { text_tokens: 100, image_tokens: 0 }, output_tokens: 1000 },
+  });
 }
 
 async function encodePicture(pixel: string, format: 'png' | 'jpeg'): Promise<string> {
@@ -47,6 +82,16 @@ async function encodePicture(pixel: string, format: 'png' | 'jpeg'): Promise<str
   const bytes = await encoded.bytes();
 
   return bytes.toBase64();
+}
+
+async function answerVenice(request: Request, pixel: string): Promise<Response> {
+  if (request.headers.get('authorization') === null) {
+    return new Response(null, { status: 401 });
+  }
+
+  const data = await encodePicture(pixel, 'png');
+
+  return new Response(Uint8Array.fromBase64(data), { headers: { 'content-type': 'image/png' } });
 }
 
 async function answerGoogle(request: Request): Promise<Response> {

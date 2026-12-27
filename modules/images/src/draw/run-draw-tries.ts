@@ -8,6 +8,7 @@ interface EndedReply {
   readonly kind: 'refused' | 'failed';
   readonly message: string;
   readonly isBilled: boolean;
+  readonly reportedDollars?: number;
 }
 
 // A picture, or an answer that nothing tries again: a refusal, or a failure that may cost money.

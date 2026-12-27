@@ -9,13 +9,32 @@ interface ImageRequest {
   readonly body: string;
 }
 
-// OpenAI's and Google's image APIs on loopback, which draw a picture for each request. The test's end
+// OpenAI's, Venice's and Google's image APIs on loopback, which draw a picture for each request. The test's end
 // stops them.
 export function startImageAPIs() {
   const requests: ImageRequest[] = [];
 
   const answerRequest = async (request: Request): Promise<Response> => {
     const path = new URL(request.url).pathname;
+
+    if (request.method === 'GET') {
+      if (path === '/v1/models') {
+        return Response.json({
+          data: [{ id: 'gpt-image-2.6-flare' }, { id: 'gpt-image-orchard' }, { id: 'other' }],
+        });
+      }
+
+      if (path === '/v1beta/models') {
+        return Response.json({
+          models: [
+            { name: 'models/gemini-nano-banana-3' },
+            { name: 'models/gemini-nano-banana-orchard' },
+          ],
+        });
+      }
+
+      return Response.json({ data: [], models: [] });
+    }
 
     const body = await request.text();
 
@@ -27,6 +46,10 @@ export function startImageAPIs() {
     const format = isGemini ? 'jpeg' : 'png';
 
     const picture = await encodeTestPicture({ width: 48, height: 32 }, format);
+
+    if (path.startsWith('/api/v1/image/')) {
+      return new Response(new Uint8Array(picture), { headers: { 'content-type': 'image/png' } });
+    }
 
     const data = picture.toBase64();
 
@@ -47,6 +70,7 @@ export function startImageAPIs() {
     // The stand-in for each provider's origin.
     standIns: {
       'https://api.openai.com': url,
+      'https://api.venice.ai': url,
       'https://generativelanguage.googleapis.com': url,
     },
   };

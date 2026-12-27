@@ -767,8 +767,9 @@ test('it saves a changed profile with the others as they were', async () => {
   await user.selectOptions(form.getByLabelText('Provider'), 'Orchard');
   await user.clear(form.getByLabelText('Model'));
   await user.type(form.getByLabelText('Model'), 'orchard-ink');
-  await user.clear(form.getByLabelText('Tall, dollars'));
-  await user.type(form.getByLabelText('Tall, dollars'), '0.09');
+
+  expect(form.queryByLabelText(/dollars/u)).toBeNull();
+
   await user.click(form.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
@@ -779,7 +780,6 @@ test('it saves a changed profile with the others as they were', async () => {
           second: {
             provider: 'orchard',
             model: 'orchard-ink',
-            dollars: { '1024x1024': 0.06, '1536x1024': 0.05, '1024x1536': 0.09 },
           },
         },
       },
@@ -787,7 +787,7 @@ test('it saves a changed profile with the others as they were', async () => {
   });
 });
 
-test('it sends nothing for a text that is no price, and says what to write', async () => {
+test('it refuses an empty model identifier', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
   const rendered = ctx.show('/images');
@@ -798,51 +798,34 @@ test('it sends nothing for a text that is no price, and says what to write', asy
 
   const form = within(rendered.getByRole('form', { name: 'Profile first' }));
 
-  await user.clear(form.getByLabelText('Square, dollars'));
-  await user.type(form.getByLabelText('Square, dollars'), 'cheap');
+  await user.clear(form.getByLabelText('Model'));
   await user.click(form.getByRole('button', { name: 'Save' }));
 
-  expect(form.getByRole('alert')).toHaveTextContent(
-    "Write a model, and a price in dollars for each size, such as 0.04. Leave a price empty when you don't know it.",
-  );
-
+  expect(form.getByRole('alert')).toHaveTextContent('Enter a model identifier and a profile name.');
   expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
 });
 
-test('it saves an empty price as an unknown one, and shows it as an empty field', async () => {
-  const user = userEvent.setup();
+test('it keeps a saved estimate without asking you to enter any prices', async () => {
   const ctx = setupTest();
+  const user = userEvent.setup();
   const rendered = ctx.show('/images');
 
   const summary = await rendered.findByText('Drawing settings');
 
   await user.click(summary);
 
-  const first = ctx.settings.profiles['first'];
-  const dollars = { '1024x1024': null, '1536x1024': 0.05, '1024x1536': 0.05 };
-  const changed = { provider: 'orchard', model: 'orchard-paint', dollars };
   const form = within(rendered.getByRole('form', { name: 'Profile first' }));
 
-  ctx.updateValue('images.read-settings', {
-    ...ctx.settings,
-    profiles: { ...ctx.settings.profiles, first: changed },
-  });
+  expect(form.getByText(/Orchard · \$0.05–\$0.06/u)).toBeVisible();
+  expect(form.queryByLabelText(/dollars/u)).toBeNull();
 
-  await user.clear(form.getByLabelText('Square, dollars'));
   await user.click(form.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => {
-    const shown = within(rendered.getByRole('form', { name: 'Profile first' }));
-
-    expect(shown.getByLabelText('Square, dollars')).toHaveValue('');
-    expect(shown.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+      { profiles: ctx.settings.profiles },
+    ]);
   });
-
-  expect(first?.dollars['1024x1024']).toBe(0.06);
-
-  expect(ctx.readInputs('images.change-settings')).toStrictEqual([
-    { profiles: { ...ctx.settings.profiles, first: changed } },
-  ]);
 });
 
 test('it makes another profile the default on a press', async () => {
@@ -991,4 +974,130 @@ test('it saves no setting while the read after a change waits or is under way', 
   });
 
   expect({ whileOffline, whileReading }).toStrictEqual({ whileOffline: true, whileReading: true });
+});
+
+test('it filters the catalogue and adds the chosen model without copying prices into the saved profiles', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const dollars = { '1024x1024': 0.02, '1536x1024': 0.03, '1024x1536': 0.04 };
+
+  const ink = {
+    model: 'ink',
+    name: 'Ink',
+    description: 'Line drawings',
+    generate: true,
+    edit: false,
+    maxReferences: 0,
+    dollars,
+  };
+
+  ctx.updateValue('images.read-settings', {
+    ...ctx.settings,
+    providers: [
+      {
+        id: 'orchard',
+        name: 'Orchard',
+        isConnected: true,
+        models: [
+          ink,
+          { ...ink, model: 'wash', name: 'Wash', description: 'Watercolour', edit: true },
+        ],
+      },
+    ],
+  });
+
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+  await user.click(rendered.getByRole('button', { name: 'Add model' }));
+  await user.selectOptions(rendered.getByLabelText('Filter by capability'), 'Edit');
+
+  expect(rendered.queryByText('Ink')).toBeNull();
+
+  await user.type(rendered.getByLabelText('Search models'), 'graphite');
+
+  expect(rendered.getByText('No matching models.')).toBeVisible();
+
+  await user.clear(rendered.getByLabelText('Search models'));
+  await user.click(rendered.getByRole('button', { name: 'Add' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+      {
+        profiles: {
+          ...ctx.settings.profiles,
+          'orchard-wash': { provider: 'orchard', model: 'wash' },
+        },
+      },
+    ]);
+  });
+});
+
+test('it removes only the confirmed profile and keeps the default', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const form = within(rendered.getByRole('form', { name: 'Profile second' }));
+
+  await user.click(form.getByText('Edit settings'));
+  await user.click(form.getByRole('button', { name: 'Remove' }));
+  await user.click(form.getByRole('button', { name: 'Cancel' }));
+
+  expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
+
+  await user.click(form.getByRole('button', { name: 'Remove' }));
+  await user.click(form.getByRole('button', { name: 'Confirm removal' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+      { profiles: { first: ctx.settings.profiles['first'] } },
+    ]);
+  });
+});
+
+test('it refuses a duplicate manual name and adds a new profile with unknown prices', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+  await user.click(rendered.getByRole('button', { name: 'Add model' }));
+  await user.click(rendered.getByRole('button', { name: 'Add a model manually' }));
+
+  const form = within(rendered.getByRole('form', { name: 'Profile' }));
+
+  await user.type(form.getByLabelText('Profile name'), 'first');
+  await user.type(form.getByLabelText('Model'), 'graphite');
+  await user.selectOptions(form.getByLabelText('Picture inputs'), 'Edit only, up to 2 references');
+  await user.click(form.getByRole('button', { name: 'Save' }));
+
+  expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
+
+  await user.clear(form.getByLabelText('Profile name'));
+  await user.type(form.getByLabelText('Profile name'), 'third');
+  await user.click(form.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+      {
+        profiles: {
+          ...ctx.settings.profiles,
+          third: {
+            provider: 'orchard',
+            model: 'graphite',
+            editReferences: 2,
+          },
+        },
+      },
+    ]);
+  });
 });

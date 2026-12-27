@@ -2,8 +2,6 @@ import { STORY_MARK } from './constants.ts';
 import { makePictureTools } from './make-picture-tools.ts';
 import type { StoryPart } from './types.ts';
 
-const DOLLARS = { '1024x1024': 0.07, '1536x1024': 0.06, '1024x1536': 0.06 };
-
 // Connects a provider twice and disconnects another. The assistant draws, because you have no
 // operation for it.
 export const IMAGES_STORY: StoryPart = {
@@ -14,12 +12,13 @@ export const IMAGES_STORY: StoryPart = {
     await nixie.act('images.connect', { provider: 'openai', key: 'the-first-orchard-key' });
     await nixie.act('images.connect', { provider: 'openai', key: 'the-second-orchard-key' });
     await nixie.act('images.connect', { provider: 'gemini', key: 'the-meadow-key' });
+    await nixie.runWorker('images.catalogues');
 
     await nixie.act('images.change-settings', {
       defaultProfile: 'orchard',
       profiles: {
-        orchard: { provider: 'openai', model: 'orchard-paint', dollars: DOLLARS },
-        meadow: { provider: 'gemini', model: 'meadow-paint', dollars: DOLLARS },
+        orchard: { provider: 'openai', model: 'gpt-image-2.6-flare' },
+        meadow: { provider: 'gemini', model: 'meadow-paint' },
       },
     });
 

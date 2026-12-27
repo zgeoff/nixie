@@ -5,6 +5,13 @@ import type { Sites } from '@heynixie/secrets';
 type ImageSize = '1024x1024' | '1536x1024' | '1024x1536';
 
 export interface DrawRequest {
+  readonly format?:
+    | {
+        readonly aspectRatio: string;
+        readonly resolution?: string | undefined;
+        readonly canvas: boolean;
+      }
+    | undefined;
   readonly model: string;
   readonly prompt: string;
   readonly size: ImageSize;
@@ -21,7 +28,7 @@ interface DrawContext {
 }
 
 export type DrawReply =
-  | { readonly kind: 'image'; readonly bytes: Uint8Array }
+  | { readonly kind: 'image'; readonly bytes: Uint8Array; readonly reportedDollars?: number }
   | {
       readonly kind: 'rate-limited';
       readonly retryAfterMs: number | null;
@@ -31,6 +38,7 @@ export type DrawReply =
       readonly kind: 'refused' | 'failed';
       readonly message: string;
       readonly isBilled: boolean;
+      readonly reportedDollars?: number;
     };
 
 export interface ImageProvider {
@@ -38,6 +46,8 @@ export interface ImageProvider {
   readonly name: string;
   readonly host: string;
   readonly keySites: Sites;
+  readonly models: readonly unknown[];
+  readonly listModels?: (context: DrawContext) => Promise<readonly unknown[]>;
   readonly takes: { readonly source: boolean; readonly references: boolean };
 
   // Makes one request, and throws what the network throws.

@@ -113,6 +113,7 @@ test('it passes on a refusal in the words of the provider with the profiles, and
     },
   });
 
+  expect(JSON.stringify(refused)).not.toContain('dollars');
   expect([ctx.main.requests.length, ctx.spending.listCharges()]).toStrictEqual([1, []]);
 });
 
@@ -492,7 +493,7 @@ test('it draws at a price that nobody has set, and tells the rules and the charg
   const dollars = { '1024x1024': null, '1536x1024': 0.06, '1024x1536': 0.06 };
 
   await ctx.you('images.change-settings', {
-    profiles: { main: { provider: 'main', model: 'model-a', dollars } },
+    profiles: { main: { provider: 'main', model: 'unlisted', dollars } },
   });
 
   const drawn = await ctx.assistant('images.draw', { prompt: 'a cove' });
@@ -500,7 +501,7 @@ test('it draws at a price that nobody has set, and tells the rules and the charg
   expect([drawn.kind, prices[0], ctx.spending.listCharges()]).toStrictEqual(['done', null, [null]]);
 });
 
-test('it tells the price to the rules, and never to the assistant', async () => {
+test('it shows the price to the rules and in the profile list, and leaves it out of the picture', async () => {
   const prices: unknown[] = [];
 
   const ctx = await startImagesHost({
@@ -517,7 +518,22 @@ test('it tells the price to the rules, and never to the assistant', async () => 
   const profiles = await ctx.assistant('images.profiles', {});
 
   expect(prices[0]).toStrictEqual([0.04, [{ kind: 'host', id: 'main.example' }]]);
-  expect(JSON.stringify([drawn, profiles])).not.toContain('0.04');
+  expect(JSON.stringify(drawn)).not.toContain('0.04');
+
+  expect(profiles).toMatchObject({
+    kind: 'done',
+    value: [
+      {
+        profile: 'main',
+        provider: 'main',
+        generate: true,
+        edit: true,
+        maxReferences: 4,
+        dollars: { '1024x1024': 0.04 },
+      },
+      { profile: 'second', provider: 'second' },
+    ],
+  });
 });
 
 test('it asks before a photo of yours goes to a provider, as the source or a reference', async () => {
@@ -588,4 +604,39 @@ test('it is offered only while a provider is connected, and the library stays', 
 
   expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'not-connected' } });
   expect(listed).toMatchObject({ kind: 'done', value: { images: [{ prompt: 'a cove' }] } });
+});
+
+test('it uses the reported cost even when the picture cannot be kept', async () => {
+  const ctx = await setupTest();
+
+  ctx.main.replyWith(() => ({ kind: 'image', bytes: new Uint8Array([2]), reportedDollars: 0.013 }));
+
+  await ctx.assistant('images.draw', { prompt: 'cove' });
+
+  expect(ctx.spending.listCharges()).toStrictEqual([0.013]);
+});
+
+test('it only charges for references beyond the ones included in the base price', async () => {
+  const entry = {
+    model: 'model-a',
+    name: 'Ink',
+    description: 'Ink',
+    generate: true,
+    edit: true,
+    maxReferences: 3,
+    extraReference: 0.01,
+    includedReferences: 1,
+    dollars: { '1024x1024': 0.05, '1536x1024': 0.05, '1024x1536': 0.05 },
+  };
+
+  const ctx = await startImagesHost({ models: [entry] });
+  const image = await ctx.draw({ prompt: 'A lantern' });
+
+  await ctx.draw({
+    prompt: 'Two lanterns',
+    fromImageID: image.imageID,
+    referenceImageIDs: [image.imageID],
+  });
+
+  expect(ctx.spending.listCharges()).toStrictEqual([0.05, 0.05]);
 });

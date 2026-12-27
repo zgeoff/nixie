@@ -88,7 +88,7 @@ interface PaidPort {
   // For apply, in the commit that queues the send. It records the cost, and refuses nothing
   charge: WiredPort<[charge: Charge], void>;
   // For record, in the commit that ends the send. false takes the cost back out of the figures
-  settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
+  settle: WiredPort<[key: string, mayBeBilled: boolean, reportedDollars?: number], void>;
 }
 
 interface Charge {
@@ -157,6 +157,9 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
   one doesn't match, and an ask or a deny rule that names one does.
 - The day is the date in your zone when the charge is made. A week starts on Monday.
 - A key that was charged already charges nothing more. So a send that tries again has one charge.
+- When a provider reports usage after a call, a paid feature can pass the cost to `settle`. You see
+  the corrected amount against the original day and key, even when the price was unknown before the
+  call.
 - A key belongs to its tool, so one paid feature never rides on the charge of another.
 - A credit lowers the day, the week and the month that the charge was made in. A second credit does
   nothing. A credit for an unknown price lowers the count of unknown prices.
@@ -193,6 +196,7 @@ count model requests alone.
 | Event                | Clear                                                 |
 | -------------------- | ----------------------------------------------------- |
 | `spending.charged`   | key, tool, date, millionths of a dollar or null       |
+| `spending.priced`    | key, tool, revised millionths of a dollar             |
 | `spending.credited`  | key, tool                                             |
 | `spending.requested` | date, provider, model, millionths of a dollar or null |
 | `spending.rate-read` | the currency, its rate and the date                   |

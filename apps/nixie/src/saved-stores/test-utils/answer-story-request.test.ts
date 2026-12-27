@@ -47,3 +47,10 @@ test.each([
 
   expect(answer.status).toBe(status);
 });
+
+test('it names the image model in the catalogue for the picture story', async () => {
+  const reply = await answerStoryRequest(new Request('https://orchard.test/v1/models'));
+  const body: unknown = await reply.json();
+
+  expect(body).toStrictEqual({ data: [{ id: 'gpt-image-2.6-flare' }] });
+});

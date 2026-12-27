@@ -8,7 +8,7 @@ import { parseSpendingClear } from './parse-spending-clear.ts';
 export const CHARGES_PROJECTION: Projection<SpendingTables> = {
   name: 'charges',
   version: 2,
-  kinds: [SPENDING_KINDS.charged, SPENDING_KINDS.credited],
+  kinds: [SPENDING_KINDS.charged, SPENDING_KINDS.credited, SPENDING_KINDS.priced],
   reset: async (db) => {
     await db.deleteFrom('spending_charges').execute();
   },
@@ -29,6 +29,14 @@ export const CHARGES_PROJECTION: Projection<SpendingTables> = {
           .insertInto('spending_charges')
           .values({ tool: charged.clear.tool, key: charged.clear.key, ...row })
           .onConflict((conflict) => conflict.columns(['tool', 'key']).doUpdateSet(row))
+          .execute();
+      })
+      .with({ kind: SPENDING_KINDS.priced }, async (priced) => {
+        await db
+          .updateTable('spending_charges')
+          .set({ micros: priced.clear.micros })
+          .where('tool', '=', priced.clear.tool)
+          .where('key', '=', priced.clear.key)
           .execute();
       })
       .with({ kind: SPENDING_KINDS.credited }, async (credited) => {

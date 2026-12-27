@@ -1,0 +1,123 @@
+import { expect, test } from 'bun:test';
+import { startImagesHost } from '../test-utils/start-images-host.ts';
+
+test('it keeps the last catalogue after a restart and a failed refresh, then clears it on disconnect', async () => {
+  const entry = {
+    model: 'model-a',
+    name: 'Ink',
+    description: 'Ink',
+    edit: false,
+    generate: true,
+    maxReferences: 0,
+    aspectRatios: ['1:1', '16:9'],
+    resolutions: { '2K': 0.13 },
+    dollars: { '1024x1024': 0.1, '1536x1024': 0.1, '1024x1536': 0.1 },
+  };
+
+  const catalogue: { rows: unknown[] } = { rows: [entry] };
+
+  const ctx = await startImagesHost({ listModels: () => Promise.resolve(catalogue.rows) });
+
+  await ctx.refreshModels();
+
+  catalogue.rows = [];
+
+  await ctx.restart();
+  await ctx.refreshModels();
+
+  const saved = await ctx.you('images.read-settings', {});
+
+  expect(ctx.readValue(saved)).toMatchObject({
+    providers: [{ models: [entry] }, { id: 'second' }],
+  });
+
+  await ctx.draw({ prompt: 'river', aspectRatio: '16:9', resolution: '2K' });
+
+  expect(ctx.main.requests[0]?.format).toStrictEqual({
+    aspectRatio: '16:9',
+    resolution: '2K',
+    canvas: false,
+  });
+
+  expect(ctx.spending.listCharges()).toStrictEqual([0.13]);
+
+  await ctx.you('images.disconnect', { provider: 'main' });
+
+  const disconnected = await ctx.you('images.read-settings', {});
+
+  expect(ctx.readValue(disconnected)).toMatchObject({
+    providers: [{ id: 'main', isConnected: false }, { id: 'second' }],
+  });
+
+  expect(JSON.stringify(ctx.readValue(disconnected))).not.toContain('Ink');
+});
+
+test('it refuses an unsupported aspect ratio before charging or submitting a drawing', async () => {
+  const ctx = await startImagesHost();
+  const result = await ctx.assistant('images.draw', { prompt: 'river', aspectRatio: '16:9' });
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'unsupported-input' } });
+  expect(ctx.spending.listCharges()).toStrictEqual([]);
+  expect(ctx.main.requests).toStrictEqual([]);
+});
+
+test('it preserves an enabled model’s bundled formats when the account list omits it', async () => {
+  const entry = {
+    model: 'model-a',
+    name: 'Ink',
+    description: 'Ink',
+    edit: false,
+    generate: true,
+    maxReferences: 0,
+    aspectRatios: ['16:9'],
+    resolutions: { '2K': 0.13 },
+    dollars: { '1024x1024': 0.1, '1536x1024': 0.1, '1024x1536': 0.1 },
+  };
+
+  const ctx = await startImagesHost({
+    models: [entry],
+    listModels: () => Promise.resolve([{ ...entry, model: 'other' }]),
+  });
+
+  await ctx.refreshModels();
+  await ctx.draw({ prompt: 'A footbridge', aspectRatio: '16:9', resolution: '2K' });
+
+  expect(ctx.main.requests[0]?.format?.aspectRatio).toBe('16:9');
+});
+
+test('it ignores an old catalogue response when the key changed during the request', async () => {
+  const entered = Promise.withResolvers<void>();
+  const response = Promise.withResolvers<unknown[]>();
+
+  const ctx = await startImagesHost({
+    listModels: () => {
+      entered.resolve();
+
+      return response.promise;
+    },
+  });
+
+  const refresh = ctx.refreshModels();
+
+  await entered.promise;
+
+  await ctx.connect('main', 'another-picture-key');
+
+  response.resolve([
+    {
+      model: 'old',
+      name: 'Before',
+      description: '',
+      generate: true,
+      edit: false,
+      maxReferences: 0,
+      dollars: { '1024x1024': 0.01, '1536x1024': 0.01, '1024x1536': 0.01 },
+    },
+  ]);
+
+  await refresh;
+
+  const settings = await ctx.you('images.read-settings', {});
+
+  expect(JSON.stringify(ctx.readValue(settings))).not.toContain('Before');
+});

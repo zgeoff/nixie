@@ -2,13 +2,21 @@ import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_IMAGES } from '../constants.ts';
+import { imageModel } from '../draw/constants.ts';
+import { readCatalogues } from '../draw/read-catalogues.ts';
 import { readConnected } from '../draw/read-connected.ts';
 import type { ProfileDeps } from '../draw/read-profiles.ts';
 import { defaultProfileField, profilesField } from '../settings/constants.ts';
 import type { ImagesScope } from '../types.ts';
 
 const readSettingsInput = z.strictObject({});
-const listedProvider = z.object({ id: z.string(), name: z.string(), isConnected: z.boolean() });
+
+const listedProvider = z.object({
+  id: z.string(),
+  name: z.string(),
+  isConnected: z.boolean(),
+  models: z.array(imageModel).optional(),
+});
 
 const readSettingsOutput = z.object({
   defaultProfile: defaultProfileField,
@@ -29,12 +37,16 @@ export function buildReadSettings(
     apply: async (tx) => {
       const settings = await deps.settings.read(tx);
       const connected = await readConnected(tx, deps.providers);
+      const catalogues = await readCatalogues(tx, deps.providers);
 
       return done({
         ...settings.values,
         providers: deps.providers.map((provider) => ({
           id: provider.id,
           name: provider.name,
+          ...(catalogues.get(provider.id) === undefined
+            ? {}
+            : { models: catalogues.get(provider.id) }),
           isConnected: connected.has(provider.id),
         })),
       });

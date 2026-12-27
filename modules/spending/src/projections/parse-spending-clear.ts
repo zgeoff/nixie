@@ -15,6 +15,7 @@ const charged = z.object({
 });
 
 const credited = z.object({ tool: z.string(), key: z.string() });
+const priced = credited.extend({ micros: z.int().nonnegative() });
 
 const requested = z.object({
   date: z.iso.date(),
@@ -34,6 +35,7 @@ const rateRead = z.object({
 });
 
 type SpendingClear =
+  | { readonly kind: typeof SPENDING_KINDS.priced; readonly clear: z.infer<typeof priced> }
   | { readonly kind: typeof SPENDING_KINDS.rateRead; readonly clear: z.infer<typeof rateRead> }
   | { readonly kind: typeof SPENDING_KINDS.charged; readonly clear: z.infer<typeof charged> }
   | { readonly kind: typeof SPENDING_KINDS.credited; readonly clear: z.infer<typeof credited> }
@@ -46,6 +48,10 @@ export function parseSpendingClear(kind: string, clear: unknown): SpendingClear 
     .with(SPENDING_KINDS.charged, (named) => ({
       kind: named,
       clear: parseStored(named, charged, clear),
+    }))
+    .with(SPENDING_KINDS.priced, (named) => ({
+      kind: named,
+      clear: parseStored(named, priced, clear),
     }))
     .with(SPENDING_KINDS.credited, (named) => ({
       kind: named,

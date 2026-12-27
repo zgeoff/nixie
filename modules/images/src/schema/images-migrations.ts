@@ -5,6 +5,7 @@ import { sql } from 'kysely';
 // The tables hold no words: a prompt and a name stay in sealed events.
 export const IMAGES_MIGRATIONS: readonly Migration[] = [
   { name: 'create-images', up: createImagesTables },
+  { name: 'cache-image-catalogues', up: createCatalogues },
 ];
 
 async function createImagesTables(db: Kysely<unknown>): Promise<void> {
@@ -34,4 +35,10 @@ async function createImagesTables(db: Kysely<unknown>): Promise<void> {
     provider TEXT PRIMARY KEY,
     subject_id TEXT NOT NULL,
     ref TEXT NOT NULL) STRICT`.execute(db);
+}
+
+async function createCatalogues(db: Kysely<unknown>): Promise<void> {
+  await sql`CREATE TABLE images_catalogues (provider TEXT PRIMARY KEY, models TEXT, connected_event TEXT) STRICT`.execute(
+    db,
+  );
 }

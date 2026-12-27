@@ -6,6 +6,7 @@ import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { ModelPicker } from './model-picker.tsx';
 import { ProfileForm } from './profile-form.tsx';
 import { ProviderForm } from './provider-form.tsx';
 import type { ImagesSettings } from './types.ts';
@@ -75,11 +76,10 @@ function SettingsDetails(props: SettingsDetailsProps): ReactNode {
         {settings.providers.map((provider) => (
           <ProviderForm key={provider.id} provider={provider} />
         ))}
-        <h3 className={pageStyles.subheading}>Profiles</h3>
+        <h3 className={pageStyles.subheading}>Models</h3>
         <p className={pageStyles.muted}>
-          The assistant draws with the default profile, or with another when you ask it to. nixie
-          shows each picture's cost at the price here, so keep the prices as your provider lists
-          them. Leave a price empty when you don't know it. No price stops a drawing.
+          Choose which models the assistant can use. Star one for the default. Prices are estimates
+          per picture in US dollars. Pictures over 8 MiB are reduced to fit the library.
         </p>
         {Object.entries(settings.profiles).map(([name, profile]) => (
           <ProfileForm
@@ -89,6 +89,7 @@ function SettingsDetails(props: SettingsDetailsProps): ReactNode {
             settings={settings}
           />
         ))}
+        <ModelPicker settings={settings} />
       </div>
     </details>
   );

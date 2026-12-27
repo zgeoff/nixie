@@ -88,3 +88,12 @@ test('it throws what the network throws, so nixie can tell whether the request l
 
   await expect(drawing).rejects.toBe(broken);
 });
+
+test('it keeps the identifier and formats of a dated model', async () => {
+  const model = 'gpt-image-2.5-sunburst-2026-09-08';
+  const api = startStandInAPI(() => Response.json({ data: [{ id: model }] }));
+
+  const models = await createOpenAIImages().listModels(api.context);
+
+  expect(models[0]).toMatchObject({ model, resolutions: { '2K': 0.12 } });
+});

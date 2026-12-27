@@ -81,8 +81,10 @@ async function setupTest() {
       ctx.kernel.host.writePorts((wired) => readParts().search.charge(wired, charge)),
     draw: (charge: Charge) =>
       ctx.kernel.host.writePorts((wired) => readParts().drawing.charge(wired, charge)),
-    settle: (key: string, mayBeBilled: boolean) =>
-      ctx.kernel.host.writePorts((wired) => readParts().search.settle(wired, key, mayBeBilled)),
+    settle: (key: string, mayBeBilled: boolean, reportedDollars?: number) =>
+      ctx.kernel.host.writePorts((wired) =>
+        readParts().search.settle(wired, key, mayBeBilled, reportedDollars),
+      ),
     record: (end: Partial<PricedRequest>) =>
       ctx.kernel.host.writePorts((wired) =>
         readParts().spending.recordRequest(wired, {
@@ -465,3 +467,21 @@ test('it says that the models may have cost more while it misses a request', asy
 
   expect(read.issues).toStrictEqual([expect.stringContaining('may have cost more')]);
 });
+
+test.each([null, 0.09])(
+  'it replaces a provisional charge of %s with the reported cost once',
+  async (dollars) => {
+    const ctx = await setupTest();
+
+    await ctx.charge({ key: 'print-1', dollars });
+    await ctx.settle('print-1', true, 0.035);
+    await ctx.settle('print-1', true, 0.035);
+
+    const read = await ctx.read();
+
+    expect(read.tools[0]).toMatchObject({
+      used: { day: 0.035, week: 0.035, month: 0.035 },
+      unpriced: { day: 0 },
+    });
+  },
+);

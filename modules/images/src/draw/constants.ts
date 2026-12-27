@@ -2,16 +2,30 @@ import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { IMAGE_LIMITS, IMAGE_SIZES, IMAGE_SUBJECT_TYPE } from '../constants.ts';
 import { forgottenImage, noImage, promptField } from '../operations/constants.ts';
+import { profileSchema } from '../settings/constants.ts';
 
+const ratio = z.string().regex(/^[1-9]\d?(?:\.\d)?:[1-9]\d?(?:\.\d)?$/u);
 const imageID = field.id(IMAGE_SUBJECT_TYPE);
 
 export const drawInput = z.strictObject({
   prompt: promptField,
+  aspectRatio: ratio
+    .optional()
+    .describe(
+      "A shape from the profile's aspectRatios, such as 16:9. Leave it out for a square or the nearest shape to the source. Use this instead of size.",
+    ),
+  resolution: z
+    .string()
+    .max(12)
+    .optional()
+    .describe(
+      "A resolution from the profile's resolutions, such as 2K. Leave it out for the usual resolution.",
+    ),
   size: z
     .enum(IMAGE_SIZES)
     .optional()
     .describe(
-      "The new picture's size in pixels. Leave it out for 1024x1024, and always with fromImageID, because an edit takes the size nearest its source's.",
+      'A standard size for a new picture. Leave it out for edits or when specifying aspectRatio or resolution.',
     ),
   fromImageID: imageID
     .optional()
@@ -34,9 +48,28 @@ export const drawInput = z.strictObject({
 
 export type DrawInput = z.infer<typeof drawInput>;
 
+export const imageModel = z.object({
+  model: z.string(),
+  name: z.string(),
+  description: z.string(),
+  generate: z.boolean(),
+  edit: z.boolean(),
+  maxReferences: z.number(),
+  dollars: profileSchema.shape.dollars.unwrap(),
+  includedReferences: z.int().nonnegative().optional(),
+  extraReference: z.number().nonnegative().max(100).optional(),
+  aspectRatios: z.array(ratio).max(50).optional(),
+  resolutions: z
+    .record(z.string().regex(/^\d(?:\.\d)?K$/u), z.number().nonnegative().max(100).nullable())
+    .optional(),
+  promptLimit: z.int().positive().optional(),
+  canvas: z.boolean().optional(),
+});
+
 const listedProfile = z.object({
   profile: z.string(),
-  model: z.string(),
+  provider: z.string(),
+  ...imageModel.shape,
   isConnected: z.boolean(),
   isDefault: z.boolean(),
 });
@@ -44,6 +77,11 @@ const listedProfile = z.object({
 export const listedProfiles = z.array(listedProfile);
 
 export type ListedProfile = z.infer<typeof listedProfile>;
+
+// A failed draw keeps the original short list. Prices and capabilities belong to the profile query.
+export const alternatives = z.array(
+  listedProfile.pick({ profile: true, model: true, isConnected: true, isDefault: true }),
+);
 
 export const drawRefusal = z.discriminatedUnion('kind', [
   noImage,
@@ -53,18 +91,25 @@ export const drawRefusal = z.discriminatedUnion('kind', [
   z.object({
     kind: z.enum(['no-profile', 'not-connected', 'takes-no-picture']),
     profile: z.string(),
-    profiles: listedProfiles,
+    profiles: alternatives,
+  }),
+
+  z.object({
+    kind: z.literal('unsupported-input'),
+    profile: z.string(),
+    reason: z.string(),
+    profiles: alternatives,
   }),
 
   // The provider said no, in its own words.
   z.object({
     kind: z.literal('provider-refused'),
     said: field.outsideText(),
-    profiles: listedProfiles,
+    profiles: alternatives,
   }),
 
   // The provider may charge for it, and nixie has no picture.
-  z.object({ kind: z.literal('failed'), said: field.outsideText(), profiles: listedProfiles }),
+  z.object({ kind: z.literal('failed'), said: field.outsideText(), profiles: alternatives }),
 ]);
 
 export type DrawRefusal = z.infer<typeof drawRefusal>;

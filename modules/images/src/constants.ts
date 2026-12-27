@@ -6,6 +6,7 @@ export const IMAGE_SUBJECT_TYPE = 'images.image' as const;
 export const CONNECTION_SUBJECT_TYPE = 'images.connection';
 
 export const IMAGE_KINDS = {
+  catalogue: 'images.catalogue',
   drawn: 'images.drawn',
   imported: 'images.imported',
   named: 'images.named',

@@ -226,6 +226,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
         ? {}
         : {
             'https://api.openai.com': images.url,
+            'https://api.venice.ai': images.url,
             [GEMINI_ORIGIN]: gemini.url,
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
