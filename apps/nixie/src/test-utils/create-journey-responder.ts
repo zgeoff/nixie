@@ -31,13 +31,13 @@ export function createJourneyResponder(turns: readonly JourneyTurn[]) {
     return scripted.send(request.url, { method: request.method, body });
   };
 
-  const buildDirect = (origin: string): NixieModelDeps => ({
+  const buildDirect = (): NixieModelDeps => ({
     providers: [
       createDeploymentProvider({
         profile: {
           api: 'anthropic-messages',
           model: MODEL,
-          baseURL: origin,
+          baseURL: 'https://model.example.test',
           credential: { kind: 'api_key' },
           effort: 'medium',
           cacheLifetime: 'short',

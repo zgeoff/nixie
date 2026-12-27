@@ -14,6 +14,7 @@ import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { copyImportedJourneyStore } from './copy-imported-journey-store.ts';
+import { createJourneyResponder } from './create-journey-responder.ts';
 import { createTestStack } from './create-test-stack.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
@@ -26,7 +27,7 @@ import type { ServedJourney, ServedJourneyOptions } from './start-served-journey
 import { writeImportedJourneyStore } from './write-imported-journey-store.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
-import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
+import type { JourneyTurn } from './write-journey-model.ts';
 import { writeV1JourneySource } from './write-v1-journey-source.ts';
 import type { V1JourneyVariant } from './write-v1-journey-source.ts';
 
@@ -89,8 +90,8 @@ async function setupTest() {
         ? read.value.map((message) => (message.state === 'present' ? message.text : null))
         : [];
     },
-    startInMemory: (store: InstalledStore, model: JourneyModel) =>
-      startMemoryJourney(store, { clock, model }),
+    startInMemory: (store: InstalledStore, model: ReturnType<typeof createJourneyResponder>) =>
+      startMemoryJourney(store, { clock, model: model.buildDirect() }),
     start: async (store: InstalledStore, port: number, options: ServedJourneyOptions = {}) => {
       const served = await startServedJourney(store, port, { clock, ...options });
 
@@ -316,7 +317,8 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
     return { blocks: [{ type: 'text', text }], stopReason: 'end_turn' };
   };
 
-  const model = await ctx.writeModel(Array.from({ length: 12 }, () => answer));
+  const model = createJourneyResponder(Array.from({ length: 12 }, () => answer));
+
   const first = await ctx.startInMemory(imported.store, model);
 
   // the model's answer to the reminders the start delivers, before you ask anything
@@ -497,7 +499,8 @@ test("it gives the model v1's public note, its own v1 reminders and v1's job thr
     return { blocks: [{ type: 'text', text }], stopReason: 'end_turn' };
   };
 
-  const model = await ctx.writeModel(Array.from({ length: 16 }, () => answer));
+  const model = createJourneyResponder(Array.from({ length: 16 }, () => answer));
+
   const journey = await ctx.startInMemory(imported.store, model);
 
   const you = journey.you;
@@ -710,7 +713,7 @@ test('it holds a v1 task to one of the two accounts on the imported store, and w
 
   const question = 'How many seed jars are left?';
 
-  const model = await ctx.writeModel(
+  const model = createJourneyResponder(
     Array.from({ length: 8 }, (): JourneyTurn => (body) => ({
       blocks: [{ type: 'text', text: body.includes(question) ? 'Nine jars.' : 'Noted.' }],
       stopReason: 'end_turn',
@@ -825,7 +828,8 @@ test("it keeps the memory the model cites your message and v1's imported note fo
     return { blocks: [{ type: 'text', text }], stopReason: 'end_turn' };
   };
 
-  const model = await ctx.writeModel(Array.from({ length: 12 }, () => answer));
+  const model = createJourneyResponder(Array.from({ length: 12 }, () => answer));
+
   const journey = await ctx.startInMemory(imported.store, model);
 
   const you = journey.you;

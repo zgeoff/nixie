@@ -5,7 +5,6 @@ import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import invariant from 'tiny-invariant';
 import type { CommandIO } from '../run-nixie-command.ts';
-import type { NixieModelDeps } from '../start/types.ts';
 import { buildSplitRuntime } from './build-split-runtime.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
 import { readGuestProgram } from './read-guest-program.ts';
@@ -31,10 +30,6 @@ export interface JourneyModel {
   // Process sandboxes for the model's requests and the given runtime for its code, in place of
   // impd, and the guest the release build writes.
   readonly ports: Pick<CommandIO, 'openRuntime' | 'readGuestScript'>;
-
-  // The same model for a host that the test opens itself. The guest's code sends each request from
-  // this process, so no sandbox, broker or key stands between.
-  readonly direct: NixieModelDeps;
 
   // The body of each request the model got, in order.
   readonly requests: readonly string[];
@@ -109,7 +104,6 @@ export async function writeJourneyModel(
       },
       readGuestScript: readGuestProgram,
     },
-    direct: responder.buildDirect(origin),
     requests: responder.requests,
   };
 }
