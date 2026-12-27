@@ -27,6 +27,7 @@ export interface ConversationListProps {
     readonly turnID: string;
     readonly text: string;
     readonly afterCalls?: number;
+    readonly messageID?: string | null;
   }[];
   readonly entries: readonly UnsentEntry[];
   readonly isWorking: boolean;
@@ -115,7 +116,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
         ))}
         {props.previews.map((reply) => (
           <li
-            key={`${reply.turnID}-${reply.afterCalls ?? 'current'}`}
+            key={reply.messageID ?? `${reply.turnID}-${reply.afterCalls ?? 'current'}`}
             aria-label="nixie is writing"
             className={preview}
           >

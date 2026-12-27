@@ -177,21 +177,65 @@ test('it notes each message nixie reports forgotten once', () => {
   expect(state.forgottenIDs).toStrictEqual(['msg-1', 'msg-3']);
 });
 
-test.each([{ kind: 'opened' }, { kind: 'forgotten', messageIDs: ['msg-2'] }] as const)(
-  'it drops the waiting reply on $kind',
-  (change) => {
-    const state = applyConversationChange(
-      {
-        ...emptyLiveConversation,
-        replies: [{ turnID: 'turn-1', afterCalls: 0, messageID: 'msg-2', text: 'Checking.' }],
-      },
-      change,
-      null,
-    );
+test('it keeps a saved reply across reconnect until the read or a forget removes it', () => {
+  const reply = { turnID: 'turn-1', afterCalls: 0, messageID: 'msg-2', text: 'Checking.' };
 
-    expect(state.replies).toStrictEqual([]);
-  },
-);
+  const reopened = applyConversationChange(
+    { ...emptyLiveConversation, replies: [reply] },
+    { kind: 'opened' },
+    null,
+  );
+
+  expect(reopened.replies).toStrictEqual([reply]);
+
+  const forgotten = applyConversationChange(
+    reopened,
+    { kind: 'forgotten', messageIDs: ['msg-2'] },
+    null,
+  );
+
+  expect(forgotten.replies).toStrictEqual([]);
+});
+
+test.each([
+  { outcome: 'finished', text: 'Watered.', expected: ['Watered.'] },
+  { outcome: 'failed', text: '', expected: [] },
+] as const)('it skips a blank tool answer when the turn $outcome', (example) => {
+  const turn = { turnID: 'turn-1', threadID: 'conversation' };
+
+  const previews = [
+    { kind: 'text-delta', ...turn, text: ' \n' },
+    { kind: 'tool-use', ...turn, name: 'garden_water' },
+    { kind: 'text-delta', ...turn, text: example.text },
+    { kind: 'turn-ended', ...turn, outcome: example.outcome },
+  ] as const;
+
+  const state = previews.reduce(
+    (current, preview) => applyConversationChange(current, { kind: 'preview', preview }, null),
+    emptyLiveConversation,
+  );
+
+  expect(state.replies.map((reply) => reply.text)).toStrictEqual([...example.expected]);
+});
+
+test('it drops failed words before the next attempt streams in the same turn', () => {
+  const turn = { turnID: 'turn-1', threadID: 'conversation' };
+
+  const previews = [
+    { kind: 'text-delta', ...turn, text: 'Discarded. ' },
+    { kind: 'retry-wait', threadID: turn.threadID, reason: 'overloaded', nextAtMs: 100 },
+    { kind: 'retry-wait-ended', threadID: turn.threadID },
+    { kind: 'text-delta', ...turn, text: 'Final' },
+    { kind: 'turn-ended', ...turn, outcome: 'finished' },
+  ] as const;
+
+  const state = previews.reduce(
+    (current, preview) => applyConversationChange(current, { kind: 'preview', preview }, null),
+    emptyLiveConversation,
+  );
+
+  expect(state.replies.map((reply) => reply.text)).toStrictEqual(['Final']);
+});
 
 test('it drops the finished preview when the answer saved no message', () => {
   const turn = { turnID: 'turn-1', threadID: 'conversation' };

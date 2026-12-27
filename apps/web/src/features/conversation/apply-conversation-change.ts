@@ -42,7 +42,11 @@ export function applyConversationChange(
   newestMessageID: string | null,
 ): LiveConversation {
   return match(change)
-    .with({ kind: 'opened' }, () => ({ ...state, turn: null, replies: [] }))
+    .with({ kind: 'opened' }, () => ({
+      ...state,
+      turn: null,
+      replies: state.replies.filter((reply) => reply.messageID !== null),
+    }))
     .with({ kind: 'read' }, (read) => ({
       ...state,
       messages: [...state.messages, ...read.messages],
@@ -94,7 +98,7 @@ export function applyConversationChange(
 }
 
 function queueReply(state: LiveConversation, turn: TurnPreview | null): readonly PendingReply[] {
-  return turn === null || turn.text === ''
+  return turn === null || turn.text.trim() === ''
     ? state.replies
     : [
         ...state.replies,
@@ -132,7 +136,11 @@ function applyPreview(
 
       return { ...state, turn: { ...turn, calls: endCall(turn.calls, ended) } };
     })
-    .with({ kind: P.union('retry-wait', 'model-wait', 'retry-wait-ended', 'feature') }, () => state)
+    .with({ kind: P.union('retry-wait', 'model-wait') }, () => ({
+      ...state,
+      turn: state.turn === null ? null : { ...state.turn, text: '' },
+    }))
+    .with({ kind: P.union('retry-wait-ended', 'feature') }, () => state)
     .with({ kind: 'turn-ended' }, (ended) => ({
       ...state,
       turn: state.turn?.turnID === ended.turnID ? null : state.turn,

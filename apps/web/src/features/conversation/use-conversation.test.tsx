@@ -379,3 +379,61 @@ test('it keeps the final words when a tool reply arrives during the next answer'
 
   expect(page.rendered.getAllByText('Checking.')).toHaveLength(1);
 });
+
+test('it replaces both saved replies once when a forget restarts the same turn', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+  const turn = { threadID: 'conversation', turnID: 'turn-1' };
+  const author = { kind: 'actor', actorID: 'actor-assistant' } as const;
+  const tool = buildMockMessage({ messageID: 'msg-1', text: 'Checking.', author });
+  const final = buildMockMessage({ messageID: 'msg-2', text: 'Watered.', author });
+
+  await page.rendered.findByText(/^No messages yet/u);
+
+  page.open();
+  page.preview({ kind: 'text-delta', ...turn, text: 'Checking.' });
+
+  await page.rendered.findByText('Checking.');
+
+  const gate = ctx.stub.hold('conversation.read');
+
+  ctx.stub.updateValue('conversation.read', [tool, final]);
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: { type: 'threads.message', id: tool.messageID },
+      clear: { threadID: turn.threadID },
+    }),
+  );
+
+  page.preview({ kind: 'tool-use', ...turn, name: 'garden_water' });
+  page.preview({ kind: 'text-delta', ...turn, text: 'Discarded.' });
+  page.preview({ kind: 'turn-started', ...turn });
+  page.preview({ kind: 'text-delta', ...turn, text: 'Watered.' });
+  page.preview({ kind: 'turn-ended', ...turn, outcome: 'finished' });
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: { type: 'threads.message', id: final.messageID },
+      clear: { threadID: turn.threadID },
+    }),
+  );
+
+  page.preview({ kind: 'text-delta', threadID: turn.threadID, turnID: 'turn-2', text: 'Next.' });
+
+  await page.rendered.findByText('Next.');
+
+  expect(page.rendered.queryByText('Discarded.')).toBeNull();
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.rendered.getAllByLabelText('nixie is writing')).toHaveLength(1);
+  });
+
+  expect(page.rendered.getAllByText('Checking.')).toHaveLength(1);
+  expect(page.rendered.getAllByText('Watered.')).toHaveLength(1);
+  expect(page.rendered.getByLabelText('nixie is writing')).toHaveTextContent('Next.');
+});

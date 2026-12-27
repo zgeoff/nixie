@@ -253,7 +253,7 @@ export function Conversation(props: ConversationProps): ReactNode {
           onForgotten={conversation.onForgotten}
           onSend={outbox.send}
           renderNotesAfter={notes.renderAfter}
-          previews={turn?.text ? [...conversation.replies, turn] : conversation.replies}
+          previews={turn?.text.trim() ? [...conversation.replies, turn] : conversation.replies}
         />
       </ConversationScroller>
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
