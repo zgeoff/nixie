@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import type { LockState } from '../lock/types.ts';
 import { buildStubLock } from '../test-utils/build-stub-lock.ts';
+import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import type { ShownPage } from './create-show-sender.ts';
 import { createShowSender } from './create-show-sender.ts';
@@ -32,6 +33,7 @@ function setupTest() {
 
       return timer.startTimer(onTimeout, delayMs);
     },
+    page: buildStubPage().view,
     lock: lock.lock,
   });
 

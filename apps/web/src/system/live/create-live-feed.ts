@@ -34,8 +34,7 @@ interface LiveReader {
   readonly dropOld?: () => void;
 }
 
-// The operations whose reads may still show an old state, or 'all' from when the page leaves the
-// screen until it begins to read again.
+// Reads that may still show old data. A suspended page waits for all reads until the next round.
 export type LateOperations = 'all' | readonly OperationName[];
 
 export interface LiveFeed {
@@ -80,14 +79,14 @@ interface FeedState {
   stopFallback: (() => void) | null;
   stopSender: () => void;
 
-  // whether the page left the screen and has not begun to read again since
+  // whether the page suspended and has not begun to read again since
   isBehind: boolean;
 
-  // aborts as the page leaves the screen
+  // aborts as the page suspends
   reading: AbortController;
 }
 
-// The one stream of a tab, open while any page retains it and the tab is on screen. A first open or a
+// The one stream of a tab, open while any page retains it and the browser can run it. A first open or a
 // reconnect reads every watched read again, because a change committed while the stream was away
 // reached no listener.
 export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
@@ -97,7 +96,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     isAvailable: true,
     stopFallback: null,
     stopSender: () => {},
-    isBehind: !options.page.isShown(),
+    isBehind: false,
     reading: new AbortController(),
   };
 
@@ -255,14 +254,14 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       signal: controller.signal,
       startTimer: options.startTimer,
       page: options.page,
-      onHidden: () => {
+      onSuspended: () => {
         sender.updateFeed(null);
 
         stopReads();
 
         state.isBehind = true;
 
-        // The fallback reads stop with the page off screen. The next failed attempt after its return
+        // The fallback reads stop when the page suspends. The next failed attempt after its return
         // starts them again.
         setAvailable(true);
         notifyLate();

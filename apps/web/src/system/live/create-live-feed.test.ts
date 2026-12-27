@@ -23,6 +23,7 @@ function setupTest(isShownFirst = true) {
   const page = buildStubPage(isShownFirst);
   const onRefused = mock<() => void>();
   const onLocked = mock<() => void>();
+  const lock = buildStubLock();
   const shows: ShownPage[] = [];
   const wake = { listeners: new Set<() => void>() };
 
@@ -33,7 +34,7 @@ function setupTest(isShownFirst = true) {
 
       return Promise.resolve({});
     },
-    lock: buildStubLock().lock,
+    lock: lock.lock,
     startTimer: timer.startTimer,
     readers: [
       {
@@ -60,6 +61,7 @@ function setupTest(isShownFirst = true) {
     onRefused,
     onLocked,
     page,
+    lock,
     shows,
     streams,
     timer,
@@ -417,7 +419,7 @@ test('it says that the browser is locked, reads nothing, and follows again later
   });
 });
 
-test('it opens no stream for a page that opened in the background until it is shown', async () => {
+test('it opens no stream for a suspended page until it resumes', async () => {
   const ctx = setupTest(false);
 
   ctx.holdOpen();
@@ -973,4 +975,81 @@ test('it reads nothing for an erase once the page left the screen', async () => 
   ctx.timer.advance(burstQuietMs);
 
   expect(read).not.toHaveBeenCalled();
+});
+
+test('it keeps reading in a minimized tab and reports the current thread on return without catching up', async () => {
+  const ctx = setupTest();
+  const signals: AbortSignal[] = [];
+
+  ctx.feed.addReader({
+    operation: 'files.list',
+    shouldRead: () => true,
+    read: (_event, signal) => {
+      signals.push(signal);
+
+      return Promise.resolve(true);
+    },
+  });
+
+  ctx.holdOpen();
+
+  const [stream] = ctx.streams.opened;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(1);
+    expect(ctx.shows).toHaveLength(1);
+  });
+
+  ctx.page.minimize();
+  ctx.timer.advance(180_000);
+  ctx.feed.showThread('beds');
+
+  stream?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.question-raised' }),
+  });
+
+  await waitFor(() => {
+    expect(ctx.invalidate).toHaveBeenLastCalledWith('kernel.question-raised');
+  });
+
+  const hidden = { shows: ctx.shows.length, late: ctx.feed.collectLateOperations() };
+
+  ctx.page.show();
+
+  expect({
+    hidden,
+    streams: ctx.streams.opened.length,
+    aborted: signals.map((signal) => signal.aborted),
+    shows: ctx.shows,
+    late: ctx.feed.collectLateOperations(),
+  }).toStrictEqual({
+    hidden: { shows: 1, late: [] },
+    streams: 1,
+    aborted: [false, false],
+    shows: [
+      { feedID: 'feed-1', threadID: null },
+      { feedID: 'feed-1', threadID: 'beds' },
+    ],
+    late: [],
+  });
+});
+
+test('it reports no presence for a feed opened in the background when the browser locks before return', async () => {
+  const ctx = setupTest();
+
+  ctx.page.minimize();
+  ctx.holdOpen();
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
+
+  await waitFor(() => {
+    expect(ctx.invalidate).toHaveBeenCalledOnce();
+  });
+
+  ctx.lock.update({ kind: 'locked', isOnItsWay: false });
+  ctx.page.show();
+
+  expect(ctx.shows).toStrictEqual([]);
 });

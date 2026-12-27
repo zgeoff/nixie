@@ -272,7 +272,7 @@ test('it pauses nixie from the banner, says who paused it, and resumes it', asyn
   }).toStrictEqual({ paused: true, offersPause: false, isBannerGone: true });
 });
 
-test('it shows a pause and a resume that another device makes while the page is open, with no reload', async () => {
+test('it shows a pause and a resume that another device makes while the window is minimized, with no reload', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
@@ -285,6 +285,7 @@ test('it shows a pause and a resume that another device makes while the page is 
 
   const laptop = served.client(enrolled.token);
 
+  await page.hide();
   await laptop.act('kernel.pause', {});
 
   const paused = await page.waitForText('No task takes a new step until you resume it.');
@@ -292,6 +293,8 @@ test('it shows a pause and a resume that another device makes while the page is 
   await laptop.act('kernel.resume', {});
 
   const resumed = await page.waitForText('Pause nixie');
+
+  await page.show();
 
   expect({
     isPaused: paused.includes('nixie is paused by you'),
@@ -1616,8 +1619,8 @@ test('it lets you press an old approval or forget old words only after a tab you
     "document.querySelector('button[name=approve]').textContent",
   );
 
-  await chat.hide();
-  await approvals.hide();
+  await chat.suspend();
+  await approvals.suspend();
   await chat.holdReplies('conversation.read');
   await approvals.holdReplies('kernel.questions');
   await chat.watchPressable('Forget');
@@ -1641,8 +1644,8 @@ test('it lets you press an old approval or forget old words only after a tab you
     seenDescriptionVersion: question.description.version,
   });
 
-  await chat.show();
-  await approvals.show();
+  await chat.resume();
+  await approvals.resume();
   await chat.waitForPaint();
   await approvals.waitForPaint();
 
@@ -1676,7 +1679,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   });
 });
 
-test('it never lets you press Interrupt for a turn that ended while the tab was hidden, and sends what you write while it catches up', async () => {
+test('it never lets you press Interrupt for a turn that ended while the page was suspended, and sends what you write while it catches up', async () => {
   const ctx = await setupTest();
 
   const answer = Promise.withResolvers<void>();
@@ -1696,7 +1699,7 @@ test('it never lets you press Interrupt for a turn that ended while the tab was 
   await page.signIn();
   await page.send('How do the beans look?');
   await page.waitForText('Interrupt');
-  await page.hide();
+  await page.suspend();
   await page.watchPressable('Interrupt');
   await page.holdReplies('conversation.read');
 
@@ -1712,7 +1715,7 @@ test('it never lets you press Interrupt for a turn that ended while the tab was 
     expect(JSON.stringify(read)).toInclude('The beans need water.');
   });
 
-  await page.show();
+  await page.resume();
   await page.waitForText('Catching up…');
   await page.send('And the ferns?');
 
@@ -1760,8 +1763,8 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   await page.send('How do the beans look?');
   await page.waitForText('The beans need water.');
   await page.blockLiveUpdates();
-  await page.hide();
-  await page.show();
+  await page.suspend();
+  await page.resume();
   await page.send('And the ferns?');
 
   const sent = await page.waitForText('Sent');
@@ -1797,9 +1800,9 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   await page.signIn();
   await page.send('How do the beans look?');
   await page.waitForText('The beans need water.');
-  await page.hide();
+  await page.suspend();
   await page.failRequests('kernel.status');
-  await page.show();
+  await page.resume();
   await page.waitForButton('Start fresh');
   await page.waitForButton('Forget');
   await page.send('And the ferns?');
@@ -2277,12 +2280,14 @@ test('it closes the live updates of an idle browser on time, and keeps it locked
   await page.writeField('input[type=number]', '1');
   await page.clickButton('Save');
   await page.waitForText('It locks once nobody has touched it for 1 minute.');
+  await page.hide();
 
   // The page's own clock has a minute to go, so it can hear of the lock from nixie alone.
   ctx.clock.advance(60_000);
 
   const locked = await page.waitForText('Open with your passkey');
 
+  await page.show();
   await ctx.restart(served);
   await page.view.reload();
 
@@ -2490,7 +2495,7 @@ test('it answers the message that waited once you connect the first model on the
   });
 });
 
-test('it counts a tab as watching the conversation only while the conversation is open and on screen', async () => {
+test('it expires a minimized tab after 90 seconds and counts it again on return', async () => {
   const ctx = await setupTest();
   const fresh = await ctx.startNew('Sow the peas in March.');
   const first = await openBrowserPage(fresh.url, fresh.issueCode);
@@ -2526,6 +2531,10 @@ test('it counts a tab as watching the conversation only while the conversation i
 
   await first.hide();
 
+  const beforeExpiry = fresh.live?.watchers.read('conversation');
+
+  fresh.clock.advance(90_001);
+
   await waitForWatchers(0);
 
   await first.show();
@@ -2536,7 +2545,12 @@ test('it counts a tab as watching the conversation only while the conversation i
 
   await waitForWatchers(0);
 
-  expect({ lastShownAtMs, afterSignOut: fresh.live?.readLastShownAtMs() }).toStrictEqual({
+  expect({
+    beforeExpiry,
+    lastShownAtMs,
+    afterSignOut: fresh.live?.readLastShownAtMs(),
+  }).toStrictEqual({
+    beforeExpiry: 1,
     lastShownAtMs: expect.any(Number),
     afterSignOut: null,
   });

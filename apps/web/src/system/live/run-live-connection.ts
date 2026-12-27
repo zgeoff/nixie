@@ -22,11 +22,10 @@ export interface LiveConnectionOptions {
   readonly signal: AbortSignal;
   readonly startTimer: StartTimer;
 
-  // the stream is open only while the page is on screen
   readonly page: PageView;
 
-  // runs as the page leaves the screen, before the stream has ended
-  readonly onHidden: () => void;
+  // runs as the page suspends, before the stream has ended
+  readonly onSuspended: () => void;
 
   // runs on each `opened` event, a reconnect included, with the feed's ID
   readonly onOpened: (feedID: string) => void;
@@ -73,7 +72,7 @@ export async function runLiveConnection(options: LiveConnectionOptions): Promise
   const watch = startConnectionWatch(options);
 
   while (!options.signal.aborted && !state.isRefused) {
-    if (!watch.isShown()) {
+    if (watch.isSuspended()) {
       await watch.waitForChange();
 
       continue;
@@ -109,32 +108,32 @@ export async function runLiveConnection(options: LiveConnectionOptions): Promise
 }
 
 interface ConnectionWatch {
-  readonly isShown: () => boolean;
+  readonly isSuspended: () => boolean;
 
-  // resolves on the next hide, show, wake or outer abort
+  // resolves on the next suspension, return, wake or outer abort
   readonly waitForChange: () => Promise<void>;
 
-  // aborts on the next hide, show, wake or outer abort, so the loop looks again at once
+  // aborts on the next suspension, return, wake or outer abort, so the loop looks again at once
   readonly startAttempt: () => AbortSignal;
   readonly stop: () => void;
 }
 
 function startConnectionWatch(options: LiveConnectionOptions): ConnectionWatch {
-  const state = { isShown: options.page.isShown(), onChange: (): void => {} };
+  const state = { isSuspended: false, onChange: (): void => {} };
 
   const handleChange = (): void => {
     state.onChange();
   };
 
-  const stopPage = options.page.subscribe((isShown) => {
-    if (isShown === state.isShown) {
+  const stopPage = options.page.subscribeToSuspension((isSuspended) => {
+    if (isSuspended === state.isSuspended) {
       return;
     }
 
-    state.isShown = isShown;
+    state.isSuspended = isSuspended;
 
-    if (!isShown) {
-      options.onHidden();
+    if (isSuspended) {
+      options.onSuspended();
     }
 
     handleChange();
@@ -145,7 +144,7 @@ function startConnectionWatch(options: LiveConnectionOptions): ConnectionWatch {
   options.signal.addEventListener('abort', handleChange, { once: true });
 
   return {
-    isShown: () => state.isShown,
+    isSuspended: () => state.isSuspended,
     waitForChange: () =>
       new Promise((resolve) => {
         state.onChange = resolve;

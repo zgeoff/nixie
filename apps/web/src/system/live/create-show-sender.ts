@@ -1,6 +1,7 @@
 import { runWithinLimit } from '../act/run-within-limit.ts';
 import type { BrowserLock } from '../lock/types.ts';
 import { pickRetryDelay } from '../session/pick-retry-delay.ts';
+import type { PageView } from '../types.ts';
 import type { StartTimer } from '../utils/start-platform-timer.ts';
 import { waitForDelay } from './wait-for-delay.ts';
 
@@ -12,6 +13,7 @@ export interface ShownPage {
 }
 
 export interface ShowSenderOptions {
+  readonly page: PageView;
   readonly show: (page: ShownPage, signal: AbortSignal) => Promise<unknown>;
   readonly startTimer: StartTimer;
 
@@ -26,7 +28,7 @@ export interface ShowSender {
   // Names the thread that the page shows, until the returned function runs. The newest one counts.
   readonly addThread: (threadID: string) => () => void;
 
-  // Watches the lock until the returned function runs.
+  // Watches visibility and the lock until the returned function runs.
   readonly start: () => () => void;
 }
 
@@ -35,6 +37,7 @@ const showEveryMs = 60_000;
 const answerLimitMs = 10_000;
 
 interface SenderState {
+  isShown: boolean;
   feedID: string | null;
 
   // aborts once the page is off screen or covered, or holds another feed
@@ -47,7 +50,12 @@ interface SenderState {
 // Tells nixie that the page is on screen: at once with each new feed and thread, and every minute. Each
 // call waits for the one before it, so an old thread never arrives after a new one.
 export function createShowSender(options: ShowSenderOptions): ShowSender {
-  const state: SenderState = { feedID: null, sending: null, waiting: new AbortController() };
+  const state: SenderState = {
+    isShown: false,
+    feedID: null,
+    sending: null,
+    waiting: new AbortController(),
+  };
 
   const threads = new Set<{ readonly threadID: string }>();
 
@@ -94,7 +102,7 @@ export function createShowSender(options: ShowSenderOptions): ShowSender {
   const look = (): void => {
     const isCovered = options.lock.readState().kind !== 'open';
 
-    if (state.feedID === null || isCovered) {
+    if (state.feedID === null || isCovered || !state.isShown) {
       stopSending();
     } else if (state.sending === null) {
       const controller = new AbortController();
@@ -129,6 +137,21 @@ export function createShowSender(options: ShowSenderOptions): ShowSender {
         state.waiting.abort();
       };
     },
-    start: () => options.lock.subscribe(look),
+    start: () => {
+      state.isShown = options.page.isShown();
+
+      const stopLock = options.lock.subscribe(look);
+
+      const stopPage = options.page.subscribe((isShown) => {
+        state.isShown = isShown;
+
+        look();
+      });
+
+      return () => {
+        stopPage();
+        stopLock();
+      };
+    },
   };
 }

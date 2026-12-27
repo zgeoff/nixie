@@ -374,6 +374,14 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     },
 
     // Takes the page off screen, as another tab or a minimized window does.
+    suspend: () =>
+      view.evaluate(
+        "window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))",
+      ),
+    resume: () =>
+      view.evaluate(
+        "window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))",
+      ),
     hide: () => updateWindow('minimized', 'hidden'),
     show: () => updateWindow('normal', 'visible'),
     blockLiveUpdates: async () => {
