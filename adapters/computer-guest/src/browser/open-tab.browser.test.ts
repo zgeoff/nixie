@@ -163,7 +163,7 @@ test('it closes a redirect that the host has not checked on take-over', async ()
 
   ctx.response.resolve(new Response('late'));
 
-  expect(answer.kind).toBe('stopped');
+  expect(answer).toMatchObject({ kind: 'stopped', mayHaveActed: false });
   expect(ctx.state.tabs.size).toBe(0);
 });
 
@@ -182,7 +182,7 @@ test('it leaves the shop open for a take-over while waiting for the page to sett
 
   const title = await ctx.state.tabs.get('t1')?.page.title();
 
-  expect(answer.kind).toBe('stopped');
+  expect(answer).toMatchObject({ kind: 'stopped', mayHaveActed: true });
   expect(title).toBe('Shop');
   expect(ctx.site.readLines()).toHaveLength(2);
 });
