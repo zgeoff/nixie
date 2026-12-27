@@ -88,3 +88,19 @@ test('it lists each past run once across its pages', async () => {
     },
   ]);
 });
+
+test.each([
+  { options: {}, says: 'newest first, 50 at a time,' },
+  { options: { runsPerPage: 3 }, says: 'newest first, 3 at a time,' },
+])('it tells the model the page size of past runs with $options', (row) => {
+  const tasks = createTasks(buildMockTasksOptions(row.options));
+
+  expect(tasks.feature.operations['tasks.runs'].description).toInclude(row.says);
+});
+
+test.each([0, -1, 1.5, 1e20])('it refuses a page of %p past runs', (runsPerPage) => {
+  expect(() => createTasks(buildMockTasksOptions({ runsPerPage }))).toThrowWithMessage(
+    Error,
+    /a page of past runs holds at least one run/u,
+  );
+});
