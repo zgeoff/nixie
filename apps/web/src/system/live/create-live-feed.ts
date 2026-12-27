@@ -131,6 +131,10 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     for (let failures = 0; !isCurrent && !signal.aborted; failures += 1) {
       await waitForDelay(pickRetryDelay(failures), options.startTimer, signal);
 
+      if (!signal.aborted && !options.page.isShown()) {
+        await waitForReturn(options.page, signal);
+      }
+
       if (!signal.aborted) {
         isCurrent = await reader.read(event, signal);
       }
@@ -165,6 +169,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   const handleEvent = (reader: LiveReader, event: WireEvent): void => {
     const isErase = event.eventKind === ERASED_EVENT_KIND;
     const isLate = lateReaders.has(reader);
+    const needsGuard = isLate || !options.page.isShown();
 
     const shouldBatch =
       (isErase && reader.dropErased !== undefined) || reader.shouldBatch?.(event) === true;
@@ -172,7 +177,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     if (!shouldBatch) {
       gatherer.remove(reader);
 
-      startRead(reader, event, isLate);
+      startRead(reader, event, needsGuard);
 
       return;
     }
@@ -181,7 +186,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       reader.dropErased?.();
     }
 
-    if (isErase || isLate) {
+    if (isErase || needsGuard) {
       lateReaders.get(reader)?.abort();
       lateReaders.set(reader, null);
     }
@@ -283,7 +288,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
             }
           }
 
-          if (event.event.eventKind === ERASED_EVENT_KIND) {
+          if (event.event.eventKind === ERASED_EVENT_KIND || !options.page.isShown()) {
             notifyLate();
           }
         }
@@ -381,6 +386,26 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       };
     },
   };
+}
+
+function waitForReturn(page: PageView, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = (): void => {
+      stop();
+
+      signal.removeEventListener('abort', finish);
+
+      resolve();
+    };
+
+    const stop = page.subscribe((isShown) => {
+      if (isShown) {
+        finish();
+      }
+    });
+
+    signal.addEventListener('abort', finish, { once: true });
+  });
 }
 
 // While live updates are unavailable, the client reads everything again on this period.

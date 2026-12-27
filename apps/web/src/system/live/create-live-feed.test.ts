@@ -1053,3 +1053,167 @@ test('it reports no presence for a feed opened in the background when the browse
 
   expect(ctx.shows).toStrictEqual([]);
 });
+
+test('it holds the affected operation until its background read finishes after return', async () => {
+  const ctx = setupTest();
+
+  ctx.holdOpen();
+
+  const [stream] = ctx.streams.opened;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'feed' });
+
+  await waitFor(() => {
+    expect(ctx.invalidate).toHaveBeenCalledOnce();
+  });
+
+  const read = Promise.withResolvers<boolean>();
+
+  ctx.invalidate.mockImplementation(() => read.promise);
+  ctx.page.minimize();
+
+  stream?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.question-answered' }),
+  });
+
+  await waitFor(() => {
+    expect(ctx.invalidate).toHaveBeenCalledTimes(2);
+  });
+
+  ctx.page.show();
+
+  const pending = ctx.feed.collectLateOperations();
+
+  read.resolve(true);
+
+  await waitFor(() => {
+    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
+  });
+
+  expect(pending).toStrictEqual(['kernel.questions']);
+});
+
+test('it stops reconnecting and polling when a minimized stream breaks and resumes from its cursor on return', async () => {
+  const ctx = setupTest();
+
+  ctx.holdOpen();
+
+  const [stream] = ctx.streams.opened;
+
+  stream?.push({ kind: 'opened', headSeq: 12, feedID: 'feed' });
+
+  await waitFor(() => {
+    expect(ctx.shows).toHaveLength(1);
+  });
+
+  ctx.page.minimize();
+  stream?.fail(new Error('offline'));
+
+  await waitFor(() => {
+    expect(ctx.streams.countOpen()).toBe(0);
+  });
+
+  ctx.timer.advance(12 * liveFallbackMs);
+
+  const hidden = {
+    timers: ctx.timer.countPending(),
+    streams: ctx.streams.opened.length,
+    late: ctx.feed.collectLateOperations(),
+  };
+
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(2);
+  });
+
+  expect({ hidden, input: ctx.streams.opened[1]?.input }).toStrictEqual({
+    hidden: { timers: 0, streams: 1, late: 'all' },
+    input: { afterSeq: 12, previews: true },
+  });
+});
+
+test('it stops fallback traffic on minimize and retries immediately on return during backoff', async () => {
+  const ctx = setupTest();
+
+  ctx.streams.refuseNext(new Error('offline'), 3);
+  ctx.holdOpen();
+
+  await ctx.timer.advanceToNext();
+  await ctx.timer.advanceToNext();
+
+  await waitFor(() => {
+    expect(ctx.feed.isAvailable()).toBeFalse();
+  });
+
+  ctx.page.minimize();
+
+  const timers = ctx.timer.countPending();
+
+  ctx.page.show();
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  expect({ timers, open: ctx.streams.countOpen() }).toStrictEqual({ timers: 0, open: 1 });
+});
+
+test('it stops a silent background connection without starting fallback reads', async () => {
+  const ctx = setupTest();
+
+  ctx.page.minimize();
+  ctx.holdOpen();
+  ctx.timer.advance(streamOpenLimitMs);
+
+  await waitFor(() => {
+    expect(ctx.streams.countOpen()).toBe(0);
+  });
+
+  expect({ timers: ctx.timer.countPending(), reads: ctx.invalidate.mock.calls }).toStrictEqual({
+    timers: 0,
+    reads: [],
+  });
+});
+
+test('it retries a failed background update only after the user returns', async () => {
+  const ctx = setupTest();
+
+  ctx.holdOpen();
+
+  const [stream] = ctx.streams.opened;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'feed' });
+
+  await waitFor(() => {
+    expect(ctx.shows).toHaveLength(1);
+  });
+
+  ctx.page.minimize();
+  ctx.invalidate.mockImplementationOnce(() => Promise.resolve(false));
+
+  stream?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.question-answered' }),
+  });
+
+  await ctx.timer.advanceToNext();
+
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  const hidden = { reads: ctx.invalidate.mock.calls.length, timers: ctx.timer.countPending() };
+
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
+  });
+
+  expect({ hidden, reads: ctx.invalidate.mock.calls.length }).toStrictEqual({
+    hidden: { reads: 2, timers: 0 },
+    reads: 3,
+  });
+});

@@ -1620,11 +1620,10 @@ test('it lets you press an old approval or forget old words only after a tab you
   );
 
   await chat.suspend();
-  await approvals.suspend();
+  await approvals.hide();
   await chat.holdReplies('conversation.read');
   await approvals.holdReplies('kernel.questions');
   await chat.watchPressable('Forget');
-  await approvals.watchPressable(label);
 
   const messages = await laptop.act('conversation.read', { newest: true, limit: 10 });
   const questions = await laptop.act('kernel.questions', { state: 'open' });
@@ -1636,16 +1635,17 @@ test('it lets you press an old approval or forget old words only after a tab you
 
   invariant(message !== undefined && question?.description.kind === 'drawn', 'nothing waits');
 
-  await laptop.act('conversation.forget', { messageID: message.messageID });
-
   await laptop.act('kernel.answer', {
     questionID: question.id,
     choice: 'approve',
     seenDescriptionVersion: question.description.version,
   });
 
+  await approvals.waitForSelector('button[name=approve]:disabled');
+  await approvals.watchPressable(label);
+  await laptop.act('conversation.forget', { messageID: message.messageID });
   await chat.resume();
-  await approvals.resume();
+  await approvals.show();
   await chat.waitForPaint();
   await approvals.waitForPaint();
 
@@ -2554,4 +2554,78 @@ test('it expires a minimized tab after 90 seconds and counts it again on return'
     lastShownAtMs: expect.any(Number),
     afterSignOut: null,
   });
+});
+
+test('it hands a closed window’s HTTP/1 connection to a waiting minimized window', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+
+  const counter = ctx.countStreams(served);
+
+  const first = await openBrowserPage(counter.url, served.issueCode);
+
+  await first.signIn();
+  await first.hide();
+
+  const second = await openBrowserPage(counter.url, served.issueCode);
+
+  await second.view.navigate(`${counter.url}/failures`);
+  await second.waitForText('Nothing keeps failing.');
+
+  await waitFor(() => {
+    expect(counter.countOpen()).toBe(2);
+  });
+
+  await second.hide();
+
+  await waitFor(() => {
+    expect(counter.countOpen()).toBe(1);
+  });
+
+  first.view.close();
+
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  await laptop.act('kernel.pause', {});
+
+  const paused = await second.waitForText('No task takes a new step until you resume it.');
+
+  expect(paused).toInclude('nixie is paused by you');
+});
+
+test('it leaves room for four visible windows and a send beside three minimized windows on HTTP/1', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const first = await openBrowserPage(served.url, served.issueCode);
+
+  await first.signIn();
+
+  const openWindow = async () => {
+    const page = await openBrowserPage(served.url, served.issueCode);
+
+    await page.view.navigate(`${served.url}/failures`);
+    await page.waitForText('Nothing keeps failing.');
+
+    return page;
+  };
+
+  for (let tab = 0; tab < 3; tab += 1) {
+    const page = await openWindow();
+
+    await page.hide();
+  }
+
+  for (let tab = 0; tab < 3; tab += 1) {
+    await openWindow();
+  }
+
+  await first.clickButton('Pause nixie');
+
+  const paused = await first.waitForText('No task takes a new step until you resume it.');
+
+  expect(paused).toInclude('nixie is paused by you');
 });

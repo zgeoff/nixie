@@ -38,12 +38,13 @@ const answerLimitMs = 10_000;
 
 interface SenderState {
   isShown: boolean;
+  isReporting: boolean;
   feedID: string | null;
 
-  // aborts once the page is off screen or covered, or holds another feed
+  // A cover or a different feed ends even a report in flight.
   sending: AbortController | null;
 
-  // aborts once the page shows another thread
+  // Hiding the tab or changing threads ends the wait between reports.
   waiting: AbortController;
 }
 
@@ -52,6 +53,7 @@ interface SenderState {
 export function createShowSender(options: ShowSenderOptions): ShowSender {
   const state: SenderState = {
     isShown: false,
+    isReporting: false,
     feedID: null,
     sending: null,
     waiting: new AbortController(),
@@ -84,7 +86,21 @@ export function createShowSender(options: ShowSenderOptions): ShowSender {
 
       const waitSignal = state.waiting.signal;
 
+      state.isReporting = true;
+
       const isSent = await sendShown(feedID, signal);
+
+      if (signal.aborted) {
+        return;
+      }
+
+      state.isReporting = false;
+
+      if (!state.isShown) {
+        state.sending = null;
+
+        return;
+      }
 
       const delayMs = isSent ? showEveryMs : pickRetryDelay(failures);
 
@@ -95,6 +111,7 @@ export function createShowSender(options: ShowSenderOptions): ShowSender {
   };
 
   const stopSending = (): void => {
+    state.isReporting = false;
     state.sending?.abort();
     state.sending = null;
   };
@@ -102,7 +119,10 @@ export function createShowSender(options: ShowSenderOptions): ShowSender {
   const look = (): void => {
     const isCovered = options.lock.readState().kind !== 'open';
 
-    if (state.feedID === null || isCovered || !state.isShown) {
+    // An intermediary may deliver an aborted report after the next report on this same feed.
+    if (!state.isShown && state.isReporting && !isCovered) {
+      state.waiting.abort();
+    } else if (state.feedID === null || isCovered || !state.isShown) {
       stopSending();
     } else if (state.sending === null) {
       const controller = new AbortController();

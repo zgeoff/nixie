@@ -80,7 +80,7 @@ export async function runLiveConnection(options: LiveConnectionOptions): Promise
 
     const attempt = watch.startAttempt();
 
-    const connected = await readLiveStream(options, state, attempt);
+    const connected = await readLiveStream(options, state, attempt, watch);
 
     options.onEnded();
 
@@ -93,7 +93,15 @@ export async function runLiveConnection(options: LiveConnectionOptions): Promise
     // the page's own reads would find the browser locked too
     if (state.isLocked) {
       options.onLocked();
-    } else {
+    }
+
+    watch.setDisconnected(true);
+
+    if (attempt.aborted) {
+      continue;
+    }
+
+    if (!state.isLocked) {
       options.onAttempt(state.failures);
     }
 
@@ -108,6 +116,7 @@ export async function runLiveConnection(options: LiveConnectionOptions): Promise
 }
 
 interface ConnectionWatch {
+  readonly setDisconnected: (isDisconnected: boolean) => void;
   readonly isSuspended: () => boolean;
 
   // resolves on the next suspension, return, wake or outer abort
@@ -119,13 +128,20 @@ interface ConnectionWatch {
 }
 
 function startConnectionWatch(options: LiveConnectionOptions): ConnectionWatch {
-  const state = { isSuspended: false, onChange: (): void => {} };
+  const state = {
+    isSuspended: false,
+    isDisconnected: false,
+    pageSuspended: false,
+    onChange: (): void => {},
+  };
 
   const handleChange = (): void => {
     state.onChange();
   };
 
-  const stopPage = options.page.subscribeToSuspension((isSuspended) => {
+  const update = (): void => {
+    const isSuspended = state.pageSuspended || (state.isDisconnected && !options.page.isShown());
+
     if (isSuspended === state.isSuspended) {
       return;
     }
@@ -137,14 +153,26 @@ function startConnectionWatch(options: LiveConnectionOptions): ConnectionWatch {
     }
 
     handleChange();
+  };
+
+  const stopPage = options.page.subscribeToSuspension((isSuspended) => {
+    state.pageSuspended = isSuspended;
+
+    update();
   });
 
+  const stopVisibility = options.page.subscribe(update);
   const stopWake = options.subscribeToWake(handleChange);
 
   options.signal.addEventListener('abort', handleChange, { once: true });
 
   return {
     isSuspended: () => state.isSuspended,
+    setDisconnected: (isDisconnected) => {
+      state.isDisconnected = isDisconnected;
+
+      update();
+    },
     waitForChange: () =>
       new Promise((resolve) => {
         state.onChange = resolve;
@@ -161,6 +189,7 @@ function startConnectionWatch(options: LiveConnectionOptions): ConnectionWatch {
     stop: () => {
       options.signal.removeEventListener('abort', handleChange);
 
+      stopVisibility();
       stopPage();
       stopWake();
     },
@@ -173,6 +202,7 @@ async function readLiveStream(
   options: LiveConnectionOptions,
   state: StreamState,
   signal: AbortSignal,
+  watch: ConnectionWatch,
 ): Promise<boolean> {
   const input: LiveFollowInput =
     state.afterSeq === undefined
@@ -185,7 +215,11 @@ async function readLiveStream(
 
   const stopLimit = options.startTimer(() => {
     if (!signal.aborted) {
-      options.onSilent();
+      watch.setDisconnected(true);
+
+      if (!signal.aborted) {
+        options.onSilent();
+      }
     }
   }, streamOpenLimitMs);
 
@@ -199,6 +233,8 @@ async function readLiveStream(
 
       if (event.kind === 'opened') {
         reading.isConnected = true;
+
+        watch.setDisconnected(false);
 
         stopLimit();
 
