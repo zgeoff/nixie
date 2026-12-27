@@ -10,6 +10,9 @@ export const drawIntent = z.object({
   chargeKey: z.string(),
   prompt: z.string(),
   size: z.enum(IMAGE_SIZES),
+  format: z
+    .object({ aspectRatio: z.string(), resolution: z.string().optional(), canvas: z.boolean() })
+    .optional(),
   profile: z.string(),
   provider: z.string(),
   model: z.string(),

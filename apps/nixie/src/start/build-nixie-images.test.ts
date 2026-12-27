@@ -408,8 +408,14 @@ test('it edits a picture that a code run wrote without asking, whatever the code
 });
 
 test.each([
-  { price: 'of 90 dollars', dollars: 90, used: 90, unpriced: 0 },
-  { price: 'that nobody has set', dollars: null, used: 0, unpriced: 1 },
+  {
+    price: 'from the catalogue',
+    model: 'gpt-image-2.6-flare',
+    dollars: 90,
+    used: 0.06,
+    unpriced: 0,
+  },
+  { price: 'that nobody has set', model: 'orchard-paint', dollars: 90, used: 0, unpriced: 1 },
 ])('it draws at a price $price without asking, and shows it with the costs', async (row) => {
   const ctx = await setupTest();
 
@@ -418,7 +424,7 @@ test.each([
   await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
 
   await ctx.act('images.change-settings', {
-    profiles: { openai: { provider: 'openai', model: 'orchard-paint', dollars } },
+    profiles: { openai: { provider: 'openai', model: row.model, dollars } },
   });
 
   await ctx.runTool('images_draw', { prompt: 'a heron' });
@@ -796,7 +802,7 @@ test('it counts an extra Venice reference in the price and sends it with the sou
   const cost = z.object({ tool: z.string(), used: z.object({ day: z.number() }) });
   const tools = z.object({ tools: z.array(cost) }).parse(spending).tools;
 
-  expect(tools.find((item) => item.tool === 'images.draw')?.used.day).toBeCloseTo(0.0645, 6);
+  expect(tools.find((item) => item.tool === 'images.draw')?.used.day).toBeCloseTo(0.1745, 6);
   expect(ctx.apis.requests.at(-1)?.path).toBe('/api/v1/image/multi-edit');
 });
 
@@ -826,4 +832,31 @@ test('it edits with a manually configured Venice editor outside the catalogue', 
   });
 
   expect(ctx.apis.requests.at(-1)?.path).toBe('/api/v1/image/edit');
+});
+
+test('it discovers image models at connected providers and sends each its own shape and resolution', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'drawing-green-key' });
+  await ctx.act('images.connect', { provider: 'gemini', key: 'drawing-brown-key' });
+
+  await waitFor(async () => {
+    const settings = await ctx.act('images.read-settings', {});
+
+    expect(JSON.stringify(settings)).toContain('gpt-image-orchard');
+    expect(JSON.stringify(settings)).toContain('gemini-nano-banana-orchard');
+  });
+
+  await ctx.runTool('images_draw', { prompt: 'a reef', aspectRatio: '16:9', resolution: '2K' });
+
+  await ctx.runTool('images_draw', {
+    profile: 'google',
+    prompt: 'a shelf',
+    aspectRatio: '9:16',
+    resolution: '2K',
+  });
+
+  expect(ctx.apis.requests[0]?.body).toContain('2048x1152');
+  expect(ctx.apis.requests[1]?.body).toContain('"aspect_ratio":"9:16"');
+  expect(ctx.apis.requests[1]?.body).toContain('"image_size":"2K"');
 });

@@ -4,9 +4,7 @@ import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { SIZES } from './constants.ts';
 import { ModelFacts } from './model-facts.tsx';
-import { parsePrice } from './parse-price.ts';
 import type { ImagesSettings } from './types.ts';
 import { useImagesChange } from './use-images-change.ts';
 
@@ -30,7 +28,6 @@ const styles = {
     minHeight: '9',
     padding: '1',
   }),
-  price: css({ width: '6rem' }),
 };
 
 // One profile: whom it draws with, which model, and what a picture of each size costs.
@@ -52,28 +49,15 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
       .find((item) => item.id === provider)
       ?.models?.some((item) => item.model === model.trim()) !== true;
 
-  const [prices, setPrices] = useState<Readonly<Record<(typeof SIZES)[number]['size'], string>>>({
-    '1024x1024': String(profile.dollars['1024x1024'] ?? ''),
-    '1536x1024': String(profile.dollars['1536x1024'] ?? ''),
-    '1024x1536': String(profile.dollars['1024x1536'] ?? ''),
-  });
-
   const [isRefused, setRefused] = useState(false);
   const saving = useImagesChange('images.change-settings', props.settings);
 
   const runSave = () => {
-    const square = parsePrice(prices['1024x1024']);
-    const wide = parsePrice(prices['1536x1024']);
-    const tall = parsePrice(prices['1024x1536']);
-    const isPriced = square !== undefined && wide !== undefined && tall !== undefined;
-
-    if (!isPriced || model.trim() === '' || duplicate || name.trim() === '') {
+    if (model.trim() === '' || duplicate || name.trim() === '') {
       setRefused(true);
 
       return;
     }
-
-    const dollars = { '1024x1024': square, '1536x1024': wide, '1024x1536': tall };
 
     saving.run({
       profiles: {
@@ -81,7 +65,11 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
         [name.trim()]: {
           provider,
           model: model.trim(),
-          dollars,
+          ...(provider === profile.provider &&
+          model.trim() === profile.model &&
+          profile.dollars !== undefined
+            ? { dollars: profile.dollars }
+            : {}),
           ...(unlisted && references !== '' ? { editReferences: Number(references) } : {}),
         },
       },
@@ -133,7 +121,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
               model={spec}
               editReferences={profile.editReferences}
               provider={currentProvider?.name ?? profile.provider}
-              dollars={profile.dollars}
+              dollars={spec?.dollars ?? profile.dollars}
             />
             <p className={pageStyles.muted}>
               {props.name}
@@ -194,20 +182,6 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
               </select>
             </label>
           ) : null}
-          {SIZES.map((row) => (
-            <label className={styles.label} key={row.size}>
-              {row.label}, dollars
-              <input
-                autoComplete="off"
-                className={`${styles.field} ${styles.price}`}
-                inputMode="decimal"
-                onChange={(event) => {
-                  setPrices({ ...prices, [row.size]: event.target.value });
-                }}
-                value={prices[row.size]}
-              />
-            </label>
-          ))}
         </div>
         <div className={pageStyles.actions}>
           <button className={pageStyles.button} disabled={saving.isPending} type="submit">
@@ -254,10 +228,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
       </details>
       {duplicate ? <p role="alert">Choose a different profile name.</p> : null}
       {!duplicate && isRefused ? (
-        <p role="alert">
-          Write a model, and a price in dollars for each size, such as 0.04. Leave a price empty
-          when you don't know it.
-        </p>
+        <p role="alert">Enter a model identifier and a profile name.</p>
       ) : null}
       {adding && saving.isDone ? <p role="status">Model added.</p> : null}
       <PressWait press={saving.press} />

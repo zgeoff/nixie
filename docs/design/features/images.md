@@ -27,8 +27,8 @@ await you.act('images.disconnect', { provider: 'openai' });
 
 ## What changes from v1, and why
 
-- **You connect the providers, and set the profiles, their prices and the default, on the Images
-  page.** v1 reads them from the deployment's files. nixie keeps
+- **You connect the providers, and choose the profiles and the default, on the Images page.** v1
+  reads them from the deployment's files. nixie keeps
   [settings and secrets in the app](../../decisions/0076-settings-and-secrets-are-two-stores.md), so
   you can change one with no restart.
 - **You turn drawing off by disconnecting every provider.** v1 also hides the library when images
@@ -145,7 +145,7 @@ interface ImageProfile {
   readonly editReferences?: number; // for an unlisted editor, besides the source
   readonly provider: string; // a provider's ID
   readonly model: string;
-  readonly dollars: Readonly<Record<ImageSize, number | null>>; // null is an unknown price
+  readonly dollars?: Readonly<Record<ImageSize, number | null>>; // fallback for older profiles
 }
 
 // One adapter package fills this for each provider. An adapter imports no feature, so it writes the
@@ -156,12 +156,13 @@ interface ImageProvider {
   readonly host: string;
   readonly keySites: Sites; // where its key may go, and in which header
   readonly models?: readonly ImageModel[];
+  readonly listModels?: (context: DrawContext) => Promise<readonly unknown[]>;
   readonly takes: { readonly source: boolean; readonly references: boolean };
   readonly draw: (request: DrawRequest, context: DrawContext) => Promise<DrawReply>;
 }
 
 type DrawReply =
-  | { readonly kind: 'image'; readonly bytes: Uint8Array }
+  | { readonly kind: 'image'; readonly bytes: Uint8Array; readonly reportedDollars?: number }
   | {
       readonly kind: 'rate-limited';
       readonly retryAfterMs: number | null;
@@ -177,8 +178,8 @@ const images = createImages({
   defaults: {
     defaultProfile: 'openai',
     profiles: {
-      openai: { provider: 'openai', model: 'gpt-image-2.6-flare', dollars: OPENAI_PRICES },
-      google: { provider: 'gemini', model: 'gemini-nano-banana-3', dollars: GEMINI_PRICES },
+      openai: { provider: 'openai', model: 'gpt-image-2.6-flare' },
+      google: { provider: 'gemini', model: 'gemini-nano-banana-3' },
     },
   },
   isOwner,
@@ -278,13 +279,15 @@ const draw = kit.operation({
 });
 ```
 
-| Field               | Rule                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------ |
-| `prompt`            | 1 to 4,000 characters                                                                      |
-| `size`              | `1024x1024`, `1536x1024` or `1024x1536`. Left out, the first. Refused beside `fromImageID` |
-| `fromImageID`       | The picture to edit                                                                        |
-| `profile`           | A profile from `images.profiles`. Left out, the default                                    |
-| `referenceImageIDs` | Up to 4 pictures that the provider sees beside the prompt                                  |
+| Field               | Rule                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `prompt`            | 1 to 4,000 characters                                                                        |
+| `size`              | A standard canvas for a new picture. Leave it out with an aspect ratio, resolution or source |
+| `aspectRatio`       | A shape the model lists, such as `16:9`                                                      |
+| `resolution`        | A resolution the model lists, such as `2K`                                                   |
+| `fromImageID`       | The picture to edit                                                                          |
+| `profile`           | A profile from `images.profiles`. Left out, the default                                      |
+| `referenceImageIDs` | Up to 4 pictures that the provider sees beside the prompt                                    |
 
 - **Refused before any charge,** by `kind`: `no-image`, with the picture's ID; and `no-profile`,
   `not-connected`, `unsupported-input` and `takes-no-picture`, each with the profiles and their
@@ -307,23 +310,23 @@ const draw = kit.operation({
   too, because each picture arrives as a file, and only the mark of a code run says that no photo is
   in it. `has_photo` keeps the answer with the import.
 - **A drawn picture never counts as your photo.** So an edit of an edit doesn't ask.
-- **An edit's size** is its source's own when the provider draws that size. Otherwise it is the size
-  with the nearest ratio, and the source is centred on transparent pixels.
-- **What the provider returns** is stored as a PNG in its own size. One that doesn't decode, or that
-  passes 8 MiB, fails, and its charge stands.
-- **The price is the profile's, and is fixed before the draw.** As in v1, the adapter sends OpenAI
-  no quality, and asks Gemini for the 1K size. The defaults round the provider's price up, because a
-  prompt and a picture that goes with it cost a little too. You can leave a price empty. The draw
-  then goes as any other, and [spending](spending.md) shows its price as unknown.
-- **The assistant can compare price estimates in the profile list.** For a model that charges for
-  each reference, add that amount to the saved price for the size before asking the rules.
+- For an edit, the assistant can choose a supported shape or let nixie pick the closest one. When
+  the provider gives no shapes, nixie fits the source to the nearest standard canvas.
+- You keep a PNG at the returned dimensions when it fits. For larger pictures, nixie scales the PNG
+  down to fit 8 MiB. An unreadable picture can still cost money.
+- **The assistant can compare price estimates in the profile list.** Before drawing, nixie checks
+  the shape and resolution and includes any extra reference charges in the estimate it gives the
+  rules. The queued request keeps those choices even if you change your settings.
+- When OpenAI or Google returns enough usage data for a model with known rates, nixie calculates the
+  cost from that usage. Otherwise you see the estimate in [spending](spending.md), or an unknown
+  price when neither the catalogue nor an older profile gives one.
 
 ### The charge
 
-`settle` gets `true`, which keeps the charge, for a picture, for a refusal or a failure that the
-provider billed, and for an outcome that says `mayHaveGone`. It gets `false`, which gives the money
-back, for everything else, such as a draw that never went. The port belongs to
-[spending](spending.md).
+`settle` gets `true`, which keeps the charge or replaces the estimate with the cost from usage, for
+a picture, for a refusal or a failure that the provider billed, and for an outcome that says
+`mayHaveGone`. It gets `false`, which gives the money back, for everything else, such as a draw that
+never went. The port belongs to [spending](spending.md).
 
 ### The other operations
 
@@ -379,13 +382,18 @@ takes the copy too.
 | `images.imported`                  | file, size, whether it counts as a photo       | none       |
 | `images.named`                     | none                                           | the name   |
 | `images.pinned`, `images.unpinned` | none                                           | none       |
+| `images.catalogue`                 | provider, models and rates                     | none       |
 | `images.connected`                 | provider, the secret's ref                     | none       |
 | `images.disconnected`              | provider                                       | none       |
 
 `images_images` holds the clear facts, the pin, and the IDs of the events that hold the prompt and
 the name. `images_sources` holds the source of each import, usually a file, and the sources of a
 picture that another feature kept. `images_keys` holds each provider's ref. None of them holds your
-words. The profiles, their prices and the default are kept with `settingsFor`.
+words. You keep profiles and a default with `settingsFor`.
+
+When you connect a provider and once a day, nixie checks for models. You can still browse the last
+successful list in `images_catalogues` while offline. Disconnecting or replacing the key removes
+that copy. Until the first successful refresh, you can choose from the models that ship with nixie.
 
 nixie saves each picture's file with `isShared: true` and `isListed: false`, and names the picture
 in `copies`. Every thread can then show it, and the [Files page](files.md) leaves it out.
@@ -433,12 +441,12 @@ forgotten picture always stays.
   Show all to see every image." With no pictures: "No images yet. Images appear here when the
   assistant draws or imports one."
 - A closed part holds the settings: each provider with a field for its key, **Save** and
-  **Disconnect**, and each profile with its provider, its model, a price for each size and whether
-  it is the default. It opens by itself while no provider is connected, and your first key leaves it
+  **Disconnect**, and each profile with its provider, its model, its estimated cost and whether it
+  is the default. It opens by itself while no provider is connected, and your first key leaves it
   open for a second one.
-- Under **Add model**, search the catalogue that ships with each provider, or enter a model by hand.
-  For an unlisted editor, choose its reference limit under **Picture inputs**. Star a profile to
-  make it the default. Choose another default before you remove that profile.
+- Under **Add model**, search the catalogue, or enter a model by hand. For an unlisted editor,
+  choose its reference limit under **Picture inputs**. Star a profile to make it the default. Choose
+  another default before you remove that profile.
 - Venice lists separate models for drawing and editing. For an edit, supply the source and at most
   the listed number of references.
 - A picture that the assistant draws, names or pins shows by itself. The web module, `imagesModule`,

@@ -32,9 +32,14 @@ export async function writeDrawEnd(
   intent: DrawIntent,
   outcome: DrawOutcome,
 ): Promise<DrawEnd | undefined> {
-  await deps.parts.options.paid.settle(tx.wired, intent.chargeKey, canBeBilled(outcome));
-
   const sent = outcome.kind === 'done' ? outcome.sent : null;
+
+  await deps.parts.options.paid.settle(
+    tx.wired,
+    intent.chargeKey,
+    canBeBilled(outcome),
+    sent?.reportedDollars,
+  );
 
   // The user forgot the request while the draw was out, so nixie keeps no picture of it.
   const isForgotten = await tx.readIsErased({ type: 'kernel.action', id: intent.chargeKey });

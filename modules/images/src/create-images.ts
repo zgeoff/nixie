@@ -20,6 +20,7 @@ import { buildReadSettings } from './operations/build-read-settings.ts';
 import { buildRead } from './operations/build-read.ts';
 import { IMAGES_MIGRATIONS } from './schema/images-migrations.ts';
 import { buildImagesSettings } from './settings/build-images-settings.ts';
+import { CATALOGUES_PROJECTION } from './state/catalogues-projection.ts';
 import { IMAGES_PROJECTION } from './state/images-projection.ts';
 import { makeIsPhoto } from './state/make-is-photo.ts';
 import type {
@@ -30,6 +31,7 @@ import type {
   KeptPicture,
   StagedPicture,
 } from './types.ts';
+import { buildCatalogueWorker } from './workers/build-catalogue-worker.ts';
 import { buildSourcesWorker } from './workers/build-sources-worker.ts';
 
 // Draws pictures and keeps them in one library that every thread shares. Each call builds its own kit, so
@@ -83,8 +85,12 @@ export function createImages(options: ImagesOptions) {
       'images.connect': kit.operation(buildConnect(parts)),
       'images.disconnect': kit.operation(buildDisconnect(parts)),
     },
-    projections: [kit.projection(settings.projection), kit.projection(IMAGES_PROJECTION)],
-    workers: [kit.worker(buildSourcesWorker())],
+    projections: [
+      kit.projection(settings.projection),
+      kit.projection(IMAGES_PROJECTION),
+      kit.projection(CATALOGUES_PROJECTION),
+    ],
+    workers: [kit.worker(buildSourcesWorker()), kit.worker(buildCatalogueWorker(parts))],
   });
 
   const save = kit.port(

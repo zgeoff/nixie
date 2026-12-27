@@ -46,6 +46,17 @@ export function buildDraw(
     effects: [DRAW, SEND_PHOTO],
     isOffered: makeReadHasConnection(parts.options.providers),
     check: async (input, tx) => {
+      if (
+        input.size !== undefined &&
+        (input.aspectRatio !== undefined || input.resolution !== undefined)
+      ) {
+        return {
+          kind: 'invalid',
+          path: ['size'],
+          message: 'leave size out when choosing an aspect ratio or resolution',
+        };
+      }
+
       if (input.fromImageID !== undefined && input.size !== undefined) {
         return {
           kind: 'invalid',
@@ -78,7 +89,14 @@ export function buildDraw(
 
     // "Always allow" then holds to the provider, and to the price when it's known, and not to one
     // picture.
-    pins: { size: 'any', profile: 'any', fromImageID: 'any', referenceImageIDs: 'any' },
+    pins: {
+      aspectRatio: 'any',
+      resolution: 'any',
+      size: 'any',
+      profile: 'any',
+      fromImageID: 'any',
+      referenceImageIDs: 'any',
+    },
     describe: async (input, tx) => {
       const plan = await readDrawPlan(tx, profiles, input);
 
@@ -98,14 +116,20 @@ export function buildDraw(
         fields: [
           { label: 'Provider', value: plan.provider.name },
           { label: 'Prompt', value: input.prompt },
-          { label: 'Size', value: plan.size },
+          {
+            label: 'Size',
+            value:
+              plan.format === undefined
+                ? plan.size
+                : [plan.format.aspectRatio, plan.format.resolution].filter(Boolean).join(' '),
+          },
           ...(plan.source === null ? [] : [toField('Picture to change', plan.source)]),
           ...plan.references.map((row) => toField('Picture to look at', row)),
         ],
         approveLabel: 'Draw',
 
         // An answer to a card drawn before the profile changed is out of date.
-        basis: JSON.stringify([plan.provider.id, plan.model, plan.dollars]),
+        basis: JSON.stringify([plan.provider.id, plan.model, plan.dollars, plan.format]),
       };
     },
     apply: async (tx, input) => {
@@ -121,6 +145,7 @@ export function buildDraw(
         chargeKey: tx.action.id,
         prompt: input.prompt,
         size: plan.size,
+        ...(plan.format === undefined ? {} : { format: plan.format }),
         profile: plan.profile,
         provider: plan.provider.id,
         model: plan.model,
@@ -128,7 +153,10 @@ export function buildDraw(
         source:
           plan.source === null
             ? null
-            : { ...toSent(plan.source), needsPadding: !isImageSize(plan.source.size) },
+            : {
+                ...toSent(plan.source),
+                needsPadding: plan.format === undefined && !isImageSize(plan.source.size),
+              },
         references: plan.references.map((row) => toSent(row)),
       });
     },

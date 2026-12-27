@@ -24,6 +24,13 @@ export interface PixelSize {
 // What a provider's adapter fills.
 
 export interface DrawRequest {
+  readonly format?:
+    | {
+        readonly aspectRatio: string;
+        readonly resolution?: string | undefined;
+        readonly canvas: boolean;
+      }
+    | undefined;
   readonly model: string;
   readonly prompt: string;
   readonly size: ImageSize;
@@ -45,7 +52,7 @@ export interface DrawContext {
 
 // message holds the provider's own words. isBilled says that the provider may charge for the call.
 export type DrawReply =
-  | { readonly kind: 'image'; readonly bytes: Uint8Array }
+  | { readonly kind: 'image'; readonly bytes: Uint8Array; readonly reportedDollars?: number }
 
   // retryAfterMs is null when the provider names no time
   | {
@@ -57,22 +64,28 @@ export type DrawReply =
       readonly kind: 'refused' | 'failed';
       readonly message: string;
       readonly isBilled: boolean;
+      readonly reportedDollars?: number;
     };
 
 interface ImageModel {
+  readonly aspectRatios?: readonly string[] | undefined;
+  readonly resolutions?: Readonly<Record<string, number | null>> | undefined;
+  readonly canvas?: boolean | undefined;
   readonly model: string;
   readonly name: string;
   readonly description: string;
   readonly generate: boolean;
   readonly edit: boolean;
   readonly maxReferences: number;
-  readonly dollars: ImageProfile['dollars'];
+  readonly dollars: NonNullable<ImageProfile['dollars']>;
   readonly extraReference?: number;
+  readonly includedReferences?: number;
   readonly promptLimit?: number;
 }
 
 export interface ImageProvider {
   readonly models?: readonly ImageModel[];
+  readonly listModels?: (context: DrawContext) => Promise<readonly unknown[]>;
   readonly id: string;
   readonly name: string;
 
@@ -100,7 +113,7 @@ export interface ImageProfile {
   readonly model: string;
 
   // what one picture of each size costs, or null for a price that nobody has set
-  readonly dollars: Readonly<Record<ImageSize, number | null>>;
+  readonly dollars?: Readonly<Record<ImageSize, number | null>> | undefined;
 }
 
 export interface ImagesSettings {
@@ -122,7 +135,10 @@ export interface PaidPort {
   readonly charge: WiredPort<[charge: Charge], void>;
 
   // false takes the cost back.
-  readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
+  readonly settle: WiredPort<
+    [key: string, mayBeBilled: boolean, reportedDollars?: number | undefined],
+    void
+  >;
 }
 
 export interface ImagesOptions {
@@ -199,6 +215,11 @@ export interface ImageRow {
 }
 
 export type ImagesTables = SettingsTables<'images', 'settings'> & {
+  readonly images_catalogues: {
+    provider: string;
+    models: string | null;
+    connected_event: string | null;
+  };
   readonly images_images: ImageRow;
 
   // each file that a kept picture came from

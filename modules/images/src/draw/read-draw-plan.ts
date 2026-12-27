@@ -1,9 +1,11 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { parseImageSize } from '../pictures/parse-image-size.ts';
 import { pickEditSize } from '../pictures/pick-edit-size.ts';
 import { readKeptImage } from '../state/read-kept-image.ts';
 import type { ImageProvider, ImageRow, ImageSize, ImagesScope } from '../types.ts';
 import { alternatives } from './constants.ts';
 import type { DrawInput, DrawRefusal } from './constants.ts';
+import type { DrawIntent } from './draw-intent.ts';
 import { readProfiles } from './read-profiles.ts';
 import type { ProfileDeps } from './read-profiles.ts';
 
@@ -17,6 +19,7 @@ export type DrawPlan =
       readonly keyRef: string;
 
       // the size the provider draws at
+      readonly format?: DrawIntent['format'];
       readonly size: ImageSize;
 
       // null is an unknown price
@@ -115,7 +118,7 @@ export async function readDrawPlan(
     };
   }
 
-  const limit = provider.models?.find((candidate) => candidate.model === facts.model)?.promptLimit;
+  const limit = selected.promptLimit;
 
   if (limit !== undefined && input.prompt.length > limit) {
     return {
@@ -130,16 +133,76 @@ export async function readDrawPlan(
   }
 
   const size = source === null ? (input.size ?? '1024x1024') : pickEditSize(source.size);
-  const price = facts.dollars[size];
+  const ratios = selected.aspectRatios ?? [];
+  const requested = input.aspectRatio;
+
+  if (
+    (requested !== undefined && !ratios.includes(requested)) ||
+    (input.resolution !== undefined && !Object.hasOwn(selected.resolutions ?? {}, input.resolution))
+  ) {
+    return {
+      kind: 'refused',
+      refusal: {
+        kind: 'unsupported-input',
+        profile,
+        reason: 'does not support that shape or resolution. Check images_profiles',
+        profiles,
+      },
+    };
+  }
+
+  const pixels = parseImageSize(source?.size ?? size);
+  const target = pixels.width / pixels.height;
+
+  const distance = (ratio: string) => {
+    const [width, height] = ratio.split(':');
+
+    return Math.abs(Math.log(Number(width) / Number(height) / target));
+  };
+
+  const aspectRatio =
+    requested ?? ratios.toSorted((left, right) => distance(left) - distance(right))[0];
+
+  const resolution = input.resolution;
+
+  const format =
+    aspectRatio === undefined && resolution === undefined
+      ? undefined
+      : {
+          aspectRatio: aspectRatio ?? 'auto',
+          canvas: selected.canvas === true,
+          ...(resolution === undefined ? {} : { resolution }),
+        };
+
+  const priceSize =
+    aspectRatio === undefined
+      ? size
+      : pickEditSize(
+          aspectRatio
+            .split(':')
+            .map((value) => String(Number(value) * 10))
+            .join('x'),
+        );
+
+  const price =
+    resolution === undefined
+      ? selected.dollars[priceSize]
+      : (selected.resolutions?.[resolution] ?? null);
 
   return {
     kind: 'ready',
+    format,
     profile,
     provider,
     model: facts.model,
     keyRef: key.ref,
     size,
-    dollars: price === null ? null : price + references.length * (selected.extraReference ?? 0),
+    dollars:
+      price === null
+        ? null
+        : price +
+          Math.max(0, references.length - (selected.includedReferences ?? 0)) *
+            (selected.extraReference ?? 0),
     source,
     references,
     hasPhoto: rows.some((row) => row.has_photo === 1),

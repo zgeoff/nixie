@@ -19,12 +19,20 @@ const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
     '/keeps',
     () => Promise.resolve(Response.json({ access_token: `${STORY_MARK}-meadow-access-clover` })),
   ],
+  ['/v1/models', () => Promise.resolve(Response.json({ data: [{ id: 'gpt-image-2.6-flare' }] }))],
+  [
+    '/v1beta/models',
+    () => Promise.resolve(Response.json({ models: [{ name: 'models/gemini-nano-banana-3' }] })),
+  ],
   [
     '/v1/images/generations',
     async () => {
       const picture = await encodeTestPicture({ width: 12, height: 8 }, 'png');
 
-      return Response.json({ data: [{ b64_json: picture.toBase64() }] });
+      return Response.json({
+        data: [{ b64_json: picture.toBase64() }],
+        usage: { input_tokens_details: { image_tokens: 0, text_tokens: 100 }, output_tokens: 1000 },
+      });
     },
   ],
   [

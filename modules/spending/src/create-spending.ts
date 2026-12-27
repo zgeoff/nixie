@@ -19,6 +19,7 @@ import type {
   PaidTool,
   ReadZone,
   SecondCurrency,
+  Settlement,
   SpendingTables,
 } from './types.ts';
 
@@ -82,9 +83,9 @@ export function createSpending<const Tool extends string>(options: SpendingOptio
   );
 
   const settle = kit.port(
-    (tx, tool: PaidTool, key: string, mayBeBilled: boolean) =>
-      writeSettled(tx, tool.tool, key, mayBeBilled),
-    { recordsUse: [SPENDING_KINDS.credited] },
+    (tx, tool: PaidTool, key: string, result: Settlement) =>
+      writeSettled(tx, tool.tool, key, result),
+    { recordsUse: [SPENDING_KINDS.credited, SPENDING_KINDS.priced] },
   );
 
   return {
@@ -98,7 +99,8 @@ export function createSpending<const Tool extends string>(options: SpendingOptio
 
       return {
         charge: (wired, asked) => charge(wired, tool, asked),
-        settle: (wired, key, mayBeBilled) => settle(wired, tool, key, mayBeBilled),
+        settle: (wired, key, mayBeBilled, reportedDollars) =>
+          settle(wired, tool, key, { mayBeBilled, reportedDollars }),
       };
     },
 

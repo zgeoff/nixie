@@ -17,6 +17,35 @@ export function startImageAPI(): ImageAPI {
     hostname: '127.0.0.1',
     port: 0,
     routes: {
+      '/v1/models': () =>
+        Response.json({ data: [{ id: 'gpt-image-2.6-flare' }, { id: 'gpt-image-orchard' }] }),
+      '/v1beta/models': () => Response.json({ models: [{ name: 'models/gemini-nano-banana-3' }] }),
+      '/api/v1/models': () =>
+        Response.json({
+          data: [
+            {
+              id: 'z-image-turbo',
+              type: 'image',
+              model_spec: { constraints: {}, pricing: { generation: { usd: 0.01 } } },
+            },
+            {
+              id: 'firered-image-edit',
+              type: 'inpaint',
+              model_spec: {
+                constraints: { aspectRatios: ['1:1', '16:9'] },
+                pricing: { inpaint: { usd: 0.04 } },
+              },
+            },
+            {
+              id: 'meadow',
+              type: 'image',
+              model_spec: {
+                constraints: { aspectRatios: ['1:1', '16:9'], resolutions: ['1K', '2K'] },
+                pricing: { resolutions: { '1K': { usd: 0.025 }, '2K': { usd: 0.055 } } },
+              },
+            },
+          ],
+        }),
       '/v1/images/generations': (request) => answerOpenAI(request, DRAWN_PIXEL),
       '/v1/images/edits': (request) => answerOpenAI(request, EDITED_PIXEL),
       '/api/v1/image/generate': (request) => answerVenice(request, DRAWN_PIXEL),
@@ -39,7 +68,10 @@ async function answerOpenAI(request: Request, pixel: string): Promise<Response> 
 
   const data = await encodePicture(pixel, 'png');
 
-  return Response.json({ data: [{ b64_json: data }] });
+  return Response.json({
+    data: [{ b64_json: data }],
+    usage: { input_tokens_details: { text_tokens: 100, image_tokens: 0 }, output_tokens: 1000 },
+  });
 }
 
 async function encodePicture(pixel: string, format: 'png' | 'jpeg'): Promise<string> {

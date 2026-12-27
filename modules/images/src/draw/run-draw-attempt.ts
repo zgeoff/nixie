@@ -1,7 +1,6 @@
 import type { AttemptContext, ReadTx } from '@heynixie/kernel';
 import { SendRefusedError } from '@heynixie/kernel';
 import { z } from 'zod';
-import { IMAGE_LIMITS } from '../constants.ts';
 import { convertToPNG } from '../pictures/convert-to-png.ts';
 import { formatImageSize } from '../pictures/format-image-size.ts';
 import { padPNG } from '../pictures/pad-png.ts';
@@ -13,13 +12,14 @@ import type { FinalReply } from './run-draw-tries.ts';
 
 const drawnPicture = z.object({ kind: z.literal('drawn'), staged: z.string(), size: z.string() });
 
-export type SentDraw =
+export type SentDraw = { readonly reportedDollars?: number } & (
   | z.infer<typeof drawnPicture>
   | {
       readonly kind: 'refused' | 'failed';
       readonly message: string;
       readonly isBilled: boolean;
-    };
+    }
+);
 
 // Sends the draw to its provider and stages the picture that comes back.
 export async function runDrawAttempt(
@@ -56,6 +56,7 @@ export async function runDrawAttempt(
     model: intent.model,
     prompt: intent.prompt,
     size: intent.size,
+    ...(intent.format === undefined ? {} : { format: intent.format }),
     source: isSourceReady ? source : await padPNG(source, parseImageSize(intent.size)),
     references,
   };
@@ -71,7 +72,15 @@ export async function runDrawAttempt(
     context.signal,
   );
 
-  return reply.kind === 'image' ? stageDrawn(parts, reply, context) : reply;
+  if (reply.kind !== 'image') {
+    return reply;
+  }
+
+  const staged = await stageDrawn(parts, reply, context);
+
+  return reply.reportedDollars === undefined
+    ? staged
+    : { ...staged, reportedDollars: reply.reportedDollars };
 }
 
 async function readKeyRef(
@@ -109,11 +118,7 @@ async function stageDrawn(
   reply: Extract<FinalReply, { kind: 'image' }>,
   context: AttemptContext<ImagesScope>,
 ): Promise<SentDraw> {
-  if (reply.bytes.byteLength > IMAGE_LIMITS.storedBytes) {
-    return buildUnkept('it is past the 8 MiB that nixie keeps');
-  }
-
-  const png = await convertToPNG(reply.bytes, { longEdge: null });
+  const png = await convertToPNG(reply.bytes, { longEdge: Infinity });
 
   if (png.kind === 'unreadable') {
     return buildUnkept(png.reason);

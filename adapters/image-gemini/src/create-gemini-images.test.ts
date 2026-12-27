@@ -68,3 +68,19 @@ test('it throws what the network throws, so nixie can tell whether the request l
 
   await expect(drawing).rejects.toBe(broken);
 });
+
+test('it follows every page and keeps the supported Flash image models', async () => {
+  const replies = [
+    { models: [{ name: 'models/gemini-3.1-flash-image' }], nextPageToken: 'more' },
+    { models: [{ name: 'models/gemini-3.1-flash-lite-image' }, { name: 'models/unrelated' }] },
+  ];
+
+  const api = startStandInAPI(() => Response.json(replies.shift()));
+
+  const models = await createGeminiImages().listModels(api.context);
+
+  expect(models.map((item) => item.model)).toStrictEqual([
+    'gemini-3.1-flash-image',
+    'gemini-3.1-flash-lite-image',
+  ]);
+});

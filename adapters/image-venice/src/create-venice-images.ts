@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { listVeniceModels } from './list-venice-models.ts';
 import { parseJSON } from './parse-json.ts';
 import { parseRetryAfterMs } from './parse-retry-after-ms.ts';
 import type { DrawRequest, ImageProvider } from './types.ts';
@@ -19,11 +20,12 @@ export function createVeniceImages() {
     name: 'Venice',
     host: HOST,
     models: VENICE_MODELS,
+    listModels: listVeniceModels,
     takes: { source: false, references: false },
     keySites: {
       origins: [`https://${HOST}`],
-      paths: [PATH],
-      methods: ['POST'],
+      paths: [PATH, '/api/v1/models'],
+      methods: ['POST', 'GET'],
       placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
     },
     draw: async (request, context) => {
@@ -31,6 +33,9 @@ export function createVeniceImages() {
 
       const response = await context.network.fetch(`https://${HOST}${PATH}/${route}`, {
         method: 'POST',
+
+        // A 4K RGBA PNG can exceed the network default before the library fits it to 8 MiB.
+        maxBytes: 96 * 1024 * 1024,
         ...sent,
         secret: context.secret,
         signal: context.signal,
@@ -68,10 +73,14 @@ export function createVeniceImages() {
 
 const RATIOS = { '1024x1024': '1:1', '1536x1024': '3:2', '1024x1536': '2:3' } as const;
 
-const CANVASES = {
-  '1024x1024': { width: 1024, height: 1024 },
-  '1536x1024': { width: 1152, height: 768 },
-  '1024x1536': { width: 768, height: 1152 },
+const CANVASES: Readonly<Record<string, { width: number; height: number }>> = {
+  '1:1': { width: 1024, height: 1024 },
+  '3:2': { width: 1152, height: 768 },
+  '2:3': { width: 768, height: 1152 },
+  '16:9': { width: 1280, height: 720 },
+  '9:16': { width: 720, height: 1280 },
+  '4:3': { width: 1152, height: 864 },
+  '3:4': { width: 864, height: 1152 },
 };
 
 // https://docs.venice.ai/guides/media/image-editing
@@ -80,9 +89,10 @@ function buildRequest(request: DrawRequest) {
 
   if (pictures.length === 0) {
     const spec = VENICE_MODELS.find((candidate) => candidate.model === request.model);
-
-    const dimensions =
-      spec?.ratios === true ? { aspect_ratio: RATIOS[request.size] } : CANVASES[request.size];
+    const ratio = request.format?.aspectRatio ?? RATIOS[request.size];
+    const canvas = request.format?.canvas ?? spec?.ratios !== true;
+    const dimensions = canvas ? CANVASES[ratio] : { aspect_ratio: ratio };
+    const resolution = request.format?.resolution;
 
     return {
       route: 'generate',
@@ -91,6 +101,7 @@ function buildRequest(request: DrawRequest) {
         model: request.model,
         prompt: request.prompt,
         ...dimensions,
+        ...(resolution === undefined ? {} : { resolution }),
         format: 'png',
         return_binary: true,
       }),
@@ -107,6 +118,14 @@ function buildRequest(request: DrawRequest) {
   form.set(modelField, request.model);
   form.set('prompt', request.prompt);
   form.set('output_format', 'png');
+
+  if (request.format !== undefined) {
+    form.set('aspect_ratio', request.format.aspectRatio);
+
+    if (request.format.resolution !== undefined) {
+      form.set('resolution', request.format.resolution);
+    }
+  }
 
   for (const [index, picture] of pictures.entries()) {
     form.append(

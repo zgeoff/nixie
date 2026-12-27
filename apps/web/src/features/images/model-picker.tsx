@@ -154,7 +154,6 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
                           [name]: {
                             provider: provider.id,
                             model: model.model,
-                            dollars: model.dollars,
                           },
                         },
                       });
@@ -190,7 +189,6 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
               profile={{
                 provider: filter === '' ? (settings.providers[0]?.id ?? '') : filter,
                 model: '',
-                dollars: { '1024x1024': null, '1536x1024': null, '1024x1536': null },
               }}
             />
           ) : null}

@@ -1558,7 +1558,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Changes the profiles that draw pictures, their prices and the default.
+    // Changes the models the assistant can draw with and selects the default profile.
     // effects: images.change-settings
     readonly 'images.change-settings': {
       readonly input: {
@@ -1570,7 +1570,7 @@ declare module '@heynixie/contract' {
               readonly provider: string;
               readonly model: string;
               readonly editReferences?: number;
-              readonly dollars: {
+              readonly dollars?: {
                 readonly '1024x1024': number | null;
                 readonly '1536x1024': number | null;
                 readonly '1024x1536': number | null;
@@ -1755,7 +1755,7 @@ declare module '@heynixie/contract' {
               readonly provider: string;
               readonly model: string;
               readonly editReferences?: number;
-              readonly dollars: {
+              readonly dollars?: {
                 readonly '1024x1024': number | null;
                 readonly '1536x1024': number | null;
                 readonly '1024x1536': number | null;
@@ -1779,7 +1779,12 @@ declare module '@heynixie/contract' {
               readonly '1536x1024': number | null;
               readonly '1024x1536': number | null;
             };
+            readonly includedReferences?: number;
             readonly extraReference?: number;
+            readonly aspectRatios?: readonly string[];
+            readonly resolutions?: Readonly<Record<string, number | null>>;
+            readonly promptLimit?: number;
+            readonly canvas?: boolean;
           }[];
         }[];
       };

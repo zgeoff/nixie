@@ -3,6 +3,7 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { READS_IMAGES } from '../constants.ts';
 import { imageModel } from '../draw/constants.ts';
+import { readCatalogues } from '../draw/read-catalogues.ts';
 import { readConnected } from '../draw/read-connected.ts';
 import type { ProfileDeps } from '../draw/read-profiles.ts';
 import { defaultProfileField, profilesField } from '../settings/constants.ts';
@@ -36,21 +37,16 @@ export function buildReadSettings(
     apply: async (tx) => {
       const settings = await deps.settings.read(tx);
       const connected = await readConnected(tx, deps.providers);
+      const catalogues = await readCatalogues(tx, deps.providers);
 
       return done({
         ...settings.values,
         providers: deps.providers.map((provider) => ({
           id: provider.id,
           name: provider.name,
-          ...(provider.models === undefined
+          ...(catalogues.get(provider.id) === undefined
             ? {}
-            : {
-                models: provider.models.flatMap((candidate) => {
-                  const parsed = imageModel.safeParse(candidate);
-
-                  return parsed.success ? [parsed.data] : [];
-                }),
-              }),
+            : { models: catalogues.get(provider.id) }),
           isConnected: connected.has(provider.id),
         })),
       });

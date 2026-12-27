@@ -19,7 +19,11 @@ export function createStubPaid(): StubPaid {
 
         return Promise.resolve();
       },
-      settle: (_wired, key, mayBeBilled) => {
+      settle: (_wired, key, mayBeBilled, reportedDollars) => {
+        if (reportedDollars !== undefined) {
+          charges.set(key, reportedDollars);
+        }
+
         if (!mayBeBilled) {
           charges.delete(key);
         }

@@ -4,15 +4,28 @@ import { IMAGE_LIMITS, IMAGE_SIZES, IMAGE_SUBJECT_TYPE } from '../constants.ts';
 import { forgottenImage, noImage, promptField } from '../operations/constants.ts';
 import { profileSchema } from '../settings/constants.ts';
 
+const ratio = z.string().regex(/^[1-9]\d?(?:\.\d)?:[1-9]\d?(?:\.\d)?$/u);
 const imageID = field.id(IMAGE_SUBJECT_TYPE);
 
 export const drawInput = z.strictObject({
   prompt: promptField,
+  aspectRatio: ratio
+    .optional()
+    .describe(
+      "A shape from the profile's aspectRatios, such as 16:9. Leave it out for a square or the nearest shape to the source. Use this instead of size.",
+    ),
+  resolution: z
+    .string()
+    .max(12)
+    .optional()
+    .describe(
+      "A resolution from the profile's resolutions, such as 2K. Leave it out for the usual resolution.",
+    ),
   size: z
     .enum(IMAGE_SIZES)
     .optional()
     .describe(
-      "The new picture's size in pixels. Leave it out for 1024x1024, and always with fromImageID, because an edit takes the size nearest its source's.",
+      'A standard size for a new picture. Leave it out for edits or when specifying aspectRatio or resolution.',
     ),
   fromImageID: imageID
     .optional()
@@ -42,8 +55,15 @@ export const imageModel = z.object({
   generate: z.boolean(),
   edit: z.boolean(),
   maxReferences: z.number(),
-  dollars: profileSchema.shape.dollars,
-  extraReference: z.number().optional(),
+  dollars: profileSchema.shape.dollars.unwrap(),
+  includedReferences: z.int().nonnegative().optional(),
+  extraReference: z.number().nonnegative().max(100).optional(),
+  aspectRatios: z.array(ratio).max(50).optional(),
+  resolutions: z
+    .record(z.string().regex(/^\d(?:\.\d)?K$/u), z.number().nonnegative().max(100).nullable())
+    .optional(),
+  promptLimit: z.int().positive().optional(),
+  canvas: z.boolean().optional(),
 });
 
 const listedProfile = z.object({

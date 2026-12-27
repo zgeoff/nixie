@@ -79,7 +79,7 @@ function SettingsDetails(props: SettingsDetailsProps): ReactNode {
         <h3 className={pageStyles.subheading}>Models</h3>
         <p className={pageStyles.muted}>
           Choose which models the assistant can use. Star one for the default. Prices are estimates
-          per picture in US dollars.
+          per picture in US dollars. Pictures over 8 MiB are reduced to fit the library.
         </p>
         {Object.entries(settings.profiles).map(([name, profile]) => (
           <ProfileForm

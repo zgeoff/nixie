@@ -27,7 +27,9 @@ export const profileSchema = z.strictObject({
     .describe(
       "For an unlisted editor, how many references it takes beside the source. Leave out for the provider's usual inputs.",
     ),
-  dollars: z.strictObject({ '1024x1024': dollars, '1536x1024': dollars, '1024x1536': dollars }),
+  dollars: z
+    .strictObject({ '1024x1024': dollars, '1536x1024': dollars, '1024x1536': dollars })
+    .optional(),
 });
 
 export const defaultProfileField = z.string().trim().min(1).max(64);

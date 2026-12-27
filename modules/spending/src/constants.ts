@@ -6,6 +6,7 @@ export const RATE_SUBJECT_TYPE = 'spending.rate';
 
 export const SPENDING_KINDS = {
   charged: 'spending.charged',
+  priced: 'spending.priced',
   credited: 'spending.credited',
   requested: 'spending.requested',
   rateRead: 'spending.rate-read',

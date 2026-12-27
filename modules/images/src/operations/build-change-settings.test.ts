@@ -14,7 +14,7 @@ test('it draws with a changed default at once', async () => {
   expect([ctx.main.requests.length, ctx.second.requests.length]).toStrictEqual([0, 1]);
 });
 
-test('it replaces every profile, and shows the prices to you', async () => {
+test('it replaces every profile without taking a new price from an older client', async () => {
   const ctx = await setupTest();
 
   await ctx.you('images.change-settings', {
@@ -36,7 +36,6 @@ test('it replaces every profile, and shows the prices to you', async () => {
       sketch: {
         provider: 'second',
         model: 'model-s',
-        dollars: { '1024x1024': 0.1, '1536x1024': 0.2, '1024x1536': 0.2 },
       },
     },
     providers: [

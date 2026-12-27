@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { parseGeminiReply } from './parse-gemini-reply.ts';
 import type { DrawRequest, ImageProvider, ImageSize } from './types.ts';
 
@@ -6,6 +7,60 @@ const PATH = '/v1beta/interactions';
 
 // The revision of the API that the request and the reply here follow.
 const API_REVISION = '2026-05-20';
+const modelEntry = z.object({ name: z.string() });
+
+const catalogue = z.object({
+  models: z.array(modelEntry),
+  nextPageToken: z.string().optional(),
+});
+
+// https://ai.google.dev/gemini-api/docs/pricing, rounded up for the prompt.
+const MODELS = [
+  {
+    model: 'gemini-3.1-flash-image',
+    name: 'Nano Banana 2',
+    description: 'Illustration and editing',
+    generate: true,
+    edit: true,
+    maxReferences: 4,
+    aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
+    resolutions: { '1K': 0.07, '2K': 0.11, '4K': 0.16 },
+    dollars: { '1024x1024': 0.07, '1536x1024': 0.07, '1024x1536': 0.07 },
+  },
+  {
+    model: 'gemini-3.1-flash-lite-image',
+    name: 'Nano Banana 2 Lite',
+    description: 'Simple illustrations',
+    generate: true,
+    edit: true,
+    maxReferences: 4,
+    aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
+    resolutions: { '1K': 0.04 },
+    dollars: { '1024x1024': 0.04, '1536x1024': 0.04, '1024x1536': 0.04 },
+  },
+  {
+    model: 'gemini-nano-banana-3',
+    name: 'Nano Banana 3',
+    description: 'Keep a subject consistent across scenes',
+    generate: true,
+    edit: true,
+    maxReferences: 4,
+    aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '4:5', '5:4', '16:9', '9:16', '21:9'],
+    resolutions: { '1K': 0.04, '2K': 0.06, '4K': 0.12 },
+    dollars: { '1024x1024': 0.04, '1536x1024': 0.04, '1024x1536': 0.04 },
+  },
+  {
+    model: 'gemini-nano-banana-2.1',
+    name: 'Nano Banana 2.1',
+    description: 'Illustration and photo editing',
+    generate: true,
+    edit: true,
+    maxReferences: 4,
+    aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '4:5', '5:4', '16:9', '9:16', '21:9'],
+    resolutions: { '1K': 0.04, '2K': 0.06, '4K': 0.12 },
+    dollars: { '1024x1024': 0.04, '1536x1024': 0.04, '1024x1536': 0.04 },
+  },
+];
 
 // See https://ai.google.dev/gemini-api/docs/image-generation.
 export function createGeminiImages() {
@@ -13,31 +68,74 @@ export function createGeminiImages() {
     id: 'gemini',
     name: 'Google Gemini',
     host: HOST,
-    models: [
-      {
-        model: 'gemini-nano-banana-3',
-        name: 'Nano Banana 3',
-        description: 'Keep a subject consistent across scenes',
-        generate: true,
-        edit: true,
-        maxReferences: 4,
-        dollars: { '1024x1024': 0.04, '1536x1024': 0.04, '1024x1536': 0.04 },
-      },
-      {
-        model: 'gemini-nano-banana-2.1',
-        name: 'Nano Banana 2.1',
-        description: 'Illustration and photo editing',
-        generate: true,
-        edit: true,
-        maxReferences: 4,
-        dollars: { '1024x1024': null, '1536x1024': null, '1024x1536': null },
-      },
-    ],
+    models: MODELS,
+    listModels: async (context) => {
+      const names = new Set<string>();
+      const seen = new Set<string>();
+
+      let page = '';
+
+      while (!seen.has(page)) {
+        seen.add(page);
+
+        const url = new URL(`https://${HOST}/v1beta/models?pageSize=1000`);
+
+        if (page !== '') {
+          url.searchParams.set('pageToken', page);
+        }
+
+        const response = await context.network.fetch(url.href, {
+          secret: context.secret,
+          signal: context.signal,
+        });
+
+        if (!response.ok) {
+          return [];
+        }
+
+        const body: unknown = await response.json();
+
+        const listed = catalogue.parse(body);
+
+        for (const entry of listed.models) {
+          names.add(entry.name.replace(/^models\//u, ''));
+        }
+
+        page = listed.nextPageToken ?? '';
+
+        if (page === '') {
+          break;
+        }
+
+        if (seen.size >= 20 || seen.has(page)) {
+          return [];
+        }
+      }
+
+      return [...names]
+        .filter(
+          (name) =>
+            MODELS.some((item) => item.model === name) ||
+            /^gemini-nano-banana-[a-z0-9.-]{1,64}$/u.test(name),
+        )
+        .map(
+          (name) =>
+            MODELS.find((entry) => entry.model === name) ?? {
+              model: name,
+              name,
+              description: '',
+              generate: true,
+              edit: true,
+              maxReferences: 4,
+              dollars: { '1024x1024': null, '1536x1024': null, '1024x1536': null },
+            },
+        );
+    },
     takes: { source: true, references: true },
     keySites: {
       origins: [`https://${HOST}`],
-      paths: [PATH],
-      methods: ['POST'],
+      paths: [PATH, '/v1beta/models'],
+      methods: ['POST', 'GET'],
       placement: { kind: 'header', header: 'x-goog-api-key' },
     },
     draw: async (request, context) => {
@@ -51,7 +149,7 @@ export function createGeminiImages() {
 
       const text = await response.text();
 
-      return parseGeminiReply(response, text);
+      return parseGeminiReply(response, text, request.model);
     },
   } satisfies ImageProvider;
 }
@@ -79,10 +177,9 @@ function buildInteraction(request: DrawRequest) {
     response_format: {
       type: 'image',
       mime_type: 'image/jpeg',
-      aspect_ratio: ASPECT_RATIOS[request.size],
+      aspect_ratio: request.format?.aspectRatio ?? ASPECT_RATIOS[request.size],
 
-      // the price of a picture is fixed by its size
-      image_size: '1K',
+      image_size: request.format?.resolution ?? '1K',
     },
   };
 }

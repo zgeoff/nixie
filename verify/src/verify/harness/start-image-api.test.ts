@@ -7,6 +7,7 @@ function setupTest() {
   onTestFinished(api.stop);
 
   return {
+    list: () => fetch(new URL('/api/v1/models', api.url)),
     ask: (path: string, headers: Record<string, string>, body: string) =>
       fetch(new URL(path, api.url), { method: 'POST', headers, body }),
   };
@@ -76,4 +77,14 @@ test('it returns a binary picture for Venice', async () => {
   const bytes = await reply.bytes();
 
   expect(bytes.slice(0, 4)).toStrictEqual(Uint8Array.of(137, 80, 78, 71));
+});
+
+test('it lists the resolutions and prices of a stand-in model', async () => {
+  const ctx = setupTest();
+
+  const reply = await ctx.list();
+  const models = await reply.text();
+
+  expect(models).toContain('meadow');
+  expect(models).toContain('0.055');
 });

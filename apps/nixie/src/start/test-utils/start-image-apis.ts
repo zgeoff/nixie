@@ -17,6 +17,25 @@ export function startImageAPIs() {
   const answerRequest = async (request: Request): Promise<Response> => {
     const path = new URL(request.url).pathname;
 
+    if (request.method === 'GET') {
+      if (path === '/v1/models') {
+        return Response.json({
+          data: [{ id: 'gpt-image-2.6-flare' }, { id: 'gpt-image-orchard' }, { id: 'other' }],
+        });
+      }
+
+      if (path === '/v1beta/models') {
+        return Response.json({
+          models: [
+            { name: 'models/gemini-nano-banana-3' },
+            { name: 'models/gemini-nano-banana-orchard' },
+          ],
+        });
+      }
+
+      return Response.json({ data: [], models: [] });
+    }
+
     const body = await request.text();
 
     const key = request.headers.get('x-goog-api-key') ?? request.headers.get('authorization');

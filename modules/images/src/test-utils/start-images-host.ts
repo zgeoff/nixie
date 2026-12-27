@@ -62,6 +62,7 @@ export async function startImagesHost(
     readonly policy?: Policy;
     readonly connect?: readonly string[];
     readonly models?: ImageProvider['models'];
+    readonly listModels?: NonNullable<ImageProvider['listModels']>;
   } = {},
 ) {
   const main = createScriptedProvider('main', 'Main Pictures');
@@ -87,7 +88,11 @@ export async function startImagesHost(
 
     const images = createImages({
       providers: [
-        options.models === undefined ? main.provider : { ...main.provider, models: options.models },
+        {
+          ...main.provider,
+          ...(options.models === undefined ? {} : { models: options.models }),
+          ...(options.listModels === undefined ? {} : { listModels: options.listModels }),
+        },
         second.provider,
       ],
       defaults: {
@@ -270,6 +275,7 @@ export async function startImagesHost(
         choice: 'approve',
         seenDescriptionVersion: card.description.version,
       }),
+    refreshModels: () => running.host.runWorker('images.catalogues'),
     followSources: () => running.host.runWorker('images.follow-sources'),
     restart: async () => {
       current.parts = createParts();

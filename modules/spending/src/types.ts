@@ -4,6 +4,11 @@ import type { PERIODS } from './constants.ts';
 
 export type Period = (typeof PERIODS)[number];
 
+export interface Settlement {
+  readonly mayBeBilled: boolean;
+  readonly reportedDollars: number | undefined;
+}
+
 export interface Charge {
   // The action's ID, or a call and its minute. A tool charges one key once.
   readonly key: string;
@@ -18,7 +23,10 @@ export interface PaidPort {
   readonly charge: WiredPort<[charge: Charge], void>;
 
   // For record, in the commit that ends the send. false takes the cost back out of the figures.
-  readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
+  readonly settle: WiredPort<
+    [key: string, mayBeBilled: boolean, reportedDollars?: number | undefined],
+    void
+  >;
 }
 
 // What one unit of a currency costs in dollars, and the day it did.

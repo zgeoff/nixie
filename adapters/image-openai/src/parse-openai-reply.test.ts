@@ -61,3 +61,31 @@ test.each(['{"data":[]}', '{"data":[{"b64_json":"no base64"}]}', 'no JSON'])(
     expect(reply).toMatchObject({ kind: 'failed', isBilled: true });
   },
 );
+
+test('it charges text, input images and output images at their respective token rates', () => {
+  const response = new Response();
+
+  const body = {
+    data: [{ b64_json: 'AQID' }],
+    usage: { input_tokens_details: { text_tokens: 100, image_tokens: 1000 }, output_tokens: 2000 },
+  };
+
+  const reply = parseOpenAIReply(response, JSON.stringify(body), 'gpt-image-2.6-flare');
+
+  expect(reply).toMatchObject({ kind: 'image', reportedDollars: 0.0685 });
+});
+
+test('it prices a billed image 2.5 reply even if its picture is unreadable', () => {
+  const body = {
+    data: [],
+    usage: { input_tokens_details: { text_tokens: 100, image_tokens: 0 }, output_tokens: 1000 },
+  };
+
+  const reply = parseOpenAIReply(
+    new Response(),
+    JSON.stringify(body),
+    'gpt-image-2.5-flare-2026-09-08',
+  );
+
+  expect(reply).toMatchObject({ kind: 'failed', reportedDollars: 0.0305 });
+});

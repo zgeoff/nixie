@@ -493,7 +493,7 @@ test('it draws at a price that nobody has set, and tells the rules and the charg
   const dollars = { '1024x1024': null, '1536x1024': 0.06, '1024x1536': 0.06 };
 
   await ctx.you('images.change-settings', {
-    profiles: { main: { provider: 'main', model: 'model-a', dollars } },
+    profiles: { main: { provider: 'main', model: 'unlisted', dollars } },
   });
 
   const drawn = await ctx.assistant('images.draw', { prompt: 'a cove' });
@@ -604,4 +604,39 @@ test('it is offered only while a provider is connected, and the library stays', 
 
   expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'not-connected' } });
   expect(listed).toMatchObject({ kind: 'done', value: { images: [{ prompt: 'a cove' }] } });
+});
+
+test('it uses the reported cost even when the picture cannot be kept', async () => {
+  const ctx = await setupTest();
+
+  ctx.main.replyWith(() => ({ kind: 'image', bytes: new Uint8Array([2]), reportedDollars: 0.013 }));
+
+  await ctx.assistant('images.draw', { prompt: 'cove' });
+
+  expect(ctx.spending.listCharges()).toStrictEqual([0.013]);
+});
+
+test('it only charges for references beyond the ones included in the base price', async () => {
+  const entry = {
+    model: 'model-a',
+    name: 'Ink',
+    description: 'Ink',
+    generate: true,
+    edit: true,
+    maxReferences: 3,
+    extraReference: 0.01,
+    includedReferences: 1,
+    dollars: { '1024x1024': 0.05, '1536x1024': 0.05, '1024x1536': 0.05 },
+  };
+
+  const ctx = await startImagesHost({ models: [entry] });
+  const image = await ctx.draw({ prompt: 'A lantern' });
+
+  await ctx.draw({
+    prompt: 'Two lanterns',
+    fromImageID: image.imageID,
+    referenceImageIDs: [image.imageID],
+  });
+
+  expect(ctx.spending.listCharges()).toStrictEqual([0.05, 0.05]);
 });

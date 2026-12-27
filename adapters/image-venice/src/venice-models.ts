@@ -1,3 +1,5 @@
+import { VENICE_FORMATS } from './venice-formats.ts';
+
 // https://api.venice.ai/api/v1/models?type=all, 27 December 2026. The default tier includes the
 // source price here. Each extra picture can cost more. Venice lists editors under inpaint.
 type Row = readonly [
@@ -147,6 +149,9 @@ function buildModel(row: Row) {
     edit: references !== null,
     maxReferences: references ?? 0,
     ratios,
+    canvas: !ratios,
+    aspectRatios: VENICE_FORMATS[model]?.[0] ?? [],
+    resolutions: VENICE_FORMATS[model]?.[1] ?? {},
     promptLimit,
     dollars: { '1024x1024': price, '1536x1024': price, '1024x1536': price },
     ...(extra > 0 ? { extraReference: extra } : {}),

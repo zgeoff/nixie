@@ -95,6 +95,17 @@ test('it keeps the model and the price it was asked with when the profile change
 
 test('it draws a card again when the profile changes while it waits, so no approval holds to an old price', async () => {
   const ctx = await startImagesHost({
+    models: [
+      {
+        model: 'model-z',
+        name: 'Ink',
+        description: '',
+        generate: true,
+        edit: true,
+        maxReferences: 4,
+        dollars: { '1024x1024': 0.5, '1536x1024': 0.5, '1024x1536': 0.5 },
+      },
+    ],
     policy: (_wired, input) =>
       Promise.resolve({
         kind: input.operation === 'images.draw' ? 'ask' : 'allow',

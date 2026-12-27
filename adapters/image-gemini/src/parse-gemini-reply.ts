@@ -12,11 +12,15 @@ const BLOCKED_WORDS = /safety|blocked|prohibited|policy/iu;
 export function parseGeminiReply(
   response: Pick<Response, 'headers' | 'status'>,
   text: string,
+  model?: string,
 ): DrawReply {
   const body = parseJSON(text);
 
   if (response.status === 200) {
-    return parseInteraction(body);
+    const reply = parseInteraction(body);
+    const reportedDollars = calculateCost(body, model);
+
+    return reportedDollars === null ? reply : { ...reply, reportedDollars };
   }
 
   const said = errorReply.safeParse(body).data?.error.message ?? 'it gave no reason';
@@ -43,7 +47,7 @@ const step = z.object({ type: z.string(), content: z.array(block).optional() });
 const interaction = z.object({ steps: z.array(step) });
 
 // The call was answered, so it may be billed whatever it holds.
-function parseInteraction(body: unknown): DrawReply {
+function parseInteraction(body: unknown): Exclude<DrawReply, { kind: 'rate-limited' }> {
   const parsed = interaction.safeParse(body);
 
   if (!parsed.success) {
@@ -61,7 +65,10 @@ function parseInteraction(body: unknown): DrawReply {
   const picture = blocks.find((made) => made.type === 'image')?.data;
 
   if (picture !== undefined) {
-    return { kind: 'image', bytes: Uint8Array.fromBase64(picture) };
+    return {
+      kind: 'image',
+      bytes: Uint8Array.fromBase64(picture),
+    };
   }
 
   // The model answered in words and drew nothing.
@@ -72,4 +79,58 @@ function parseInteraction(body: unknown): DrawReply {
     message: said ?? 'Gemini drew no picture for this prompt.',
     isBilled: true,
   };
+}
+
+const count = z.int().min(0).max(10_000_000);
+const modality = z.object({ modality: z.string(), tokens: count });
+
+const usage = z.object({
+  usage: z.object({
+    total_input_tokens: count,
+    total_output_tokens: count.optional(),
+    total_thought_tokens: count.optional(),
+    total_cached_tokens: z.literal(0).optional(),
+    output_tokens_by_modality: z.array(modality).default([]),
+  }),
+});
+
+// https://ai.google.dev/gemini-api/docs/pricing
+const RATES: Readonly<Record<string, { input: number; text: number; image: number }>> = {
+  'gemini-nano-banana-3': { input: 1.5, text: 7.5, image: 30 },
+  'gemini-nano-banana-2.1': { input: 1.5, text: 7.5, image: 30 },
+  'gemini-3.1-flash-image': { input: 0.5, text: 3, image: 60 },
+  'gemini-3.1-flash-lite-image': { input: 0.25, text: 1.5, image: 30 },
+};
+
+function calculateCost(body: unknown, model: string | undefined) {
+  const rates = model === undefined || !Object.hasOwn(RATES, model) ? undefined : RATES[model];
+
+  if (rates === undefined) {
+    return null;
+  }
+
+  const used = usage.safeParse(body).data?.usage;
+
+  if (used === undefined) {
+    return null;
+  }
+
+  const images = used.output_tokens_by_modality.find(
+    (item) => item.modality.toLowerCase() === 'image',
+  );
+
+  const words = used.output_tokens_by_modality.find(
+    (item) => item.modality.toLowerCase() === 'text',
+  );
+
+  if (images === undefined && words === undefined && used.total_output_tokens !== 0) {
+    return null;
+  }
+
+  return (
+    (used.total_input_tokens * rates.input +
+      ((words?.tokens ?? 0) + (used.total_thought_tokens ?? 0)) * rates.text +
+      (images?.tokens ?? 0) * rates.image) /
+    1_000_000
+  );
 }
