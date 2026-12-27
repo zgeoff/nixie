@@ -2,6 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { pickEditSize } from '../pictures/pick-edit-size.ts';
 import { readKeptImage } from '../state/read-kept-image.ts';
 import type { ImageProvider, ImageRow, ImageSize, ImagesScope } from '../types.ts';
+import { alternatives } from './constants.ts';
 import type { DrawInput, DrawRefusal } from './constants.ts';
 import { readProfiles } from './read-profiles.ts';
 import type { ProfileDeps } from './read-profiles.ts';
@@ -58,7 +59,9 @@ export async function readDrawPlan(
 
   const facts = new Map(Object.entries(settings.values.profiles)).get(profile);
 
-  const profiles = [...(await readProfiles(tx, deps))];
+  const listed = await readProfiles(tx, deps);
+
+  const profiles = alternatives.parse(listed);
 
   if (facts === undefined) {
     return { kind: 'refused', refusal: { kind: 'no-profile', profile, profiles } };
@@ -78,7 +81,7 @@ export async function readDrawPlan(
 
   const source = input.fromImageID === undefined ? null : (rows[0] ?? null);
   const references = source === null ? rows : rows.slice(1);
-  const selected = profiles.find((candidate) => candidate.profile === profile);
+  const selected = listed.find((candidate) => candidate.profile === profile);
 
   if (
     selected === undefined ||

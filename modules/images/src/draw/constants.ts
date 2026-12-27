@@ -58,6 +58,11 @@ export const listedProfiles = z.array(listedProfile);
 
 export type ListedProfile = z.infer<typeof listedProfile>;
 
+// A failed draw keeps the original short list. Prices and capabilities belong to the profile query.
+export const alternatives = z.array(
+  listedProfile.pick({ profile: true, model: true, isConnected: true, isDefault: true }),
+);
+
 export const drawRefusal = z.discriminatedUnion('kind', [
   noImage,
   forgottenImage,
@@ -66,25 +71,25 @@ export const drawRefusal = z.discriminatedUnion('kind', [
   z.object({
     kind: z.enum(['no-profile', 'not-connected', 'takes-no-picture']),
     profile: z.string(),
-    profiles: listedProfiles,
+    profiles: alternatives,
   }),
 
   z.object({
     kind: z.literal('unsupported-input'),
     profile: z.string(),
     reason: z.string(),
-    profiles: listedProfiles,
+    profiles: alternatives,
   }),
 
   // The provider said no, in its own words.
   z.object({
     kind: z.literal('provider-refused'),
     said: field.outsideText(),
-    profiles: listedProfiles,
+    profiles: alternatives,
   }),
 
   // The provider may charge for it, and nixie has no picture.
-  z.object({ kind: z.literal('failed'), said: field.outsideText(), profiles: listedProfiles }),
+  z.object({ kind: z.literal('failed'), said: field.outsideText(), profiles: alternatives }),
 ]);
 
 export type DrawRefusal = z.infer<typeof drawRefusal>;

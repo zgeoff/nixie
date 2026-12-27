@@ -113,6 +113,7 @@ test('it passes on a refusal in the words of the provider with the profiles, and
     },
   });
 
+  expect(JSON.stringify(refused)).not.toContain('dollars');
   expect([ctx.main.requests.length, ctx.spending.listCharges()]).toStrictEqual([1, []]);
 });
 

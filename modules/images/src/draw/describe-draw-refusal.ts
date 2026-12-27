@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
 import { describeImageRefusal } from '../operations/describe-image-refusal.ts';
-import type { DrawRefusal, ListedProfile } from './constants.ts';
+import type { DrawRefusal } from './constants.ts';
 
 // The model reads this sentence and no other part of a refusal, so a refusal that another profile could
 // get past names them all.
@@ -32,7 +32,7 @@ export function describeDrawRefusal(refusal: DrawRefusal): string {
     .exhaustive();
 }
 
-function formatProfiles(profiles: readonly ListedProfile[]): string {
+function formatProfiles(profiles: Extract<DrawRefusal, { profiles: unknown }>['profiles']): string {
   const listed = profiles.map((profile) => {
     const facts = [
       profile.model,
