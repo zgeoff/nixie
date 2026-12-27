@@ -3,11 +3,16 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRecalled } from '@heynixie/memory/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
 import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
 import { LISTED_ACTORS } from '../start/constants.ts';
+import type { NixieHost } from '../start/open-nixie-host.ts';
+import { systemIDs } from '../start/system-ids.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
 import type { JourneyVariant } from './copy-imported-journey-store.ts';
@@ -18,8 +23,6 @@ import { readJourneyReachable } from './read-journey-reachable.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { readModelToolResult } from './read-model-tool-result.ts';
-import { startMemoryJourney } from './start-memory-journey.ts';
-import type { MemoryJourney } from './start-memory-journey.ts';
 import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
 import type { InstalledStore } from './write-installed-store.ts';
@@ -41,15 +44,30 @@ async function setupTest() {
     readOrigin: readJourneyStoreOrigin,
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, stack),
     readTexts: readModelRequestTexts,
-    readConversation: async (you: MemoryJourney['you']) => {
+    readConversation: async (you: NixieHost['you']) => {
       const read = await you.act('conversation.read', {});
 
       return read.kind === 'done'
         ? read.value.map((message) => (message.state === 'present' ? message.text : null))
         : [];
     },
-    startInMemory: (store: InstalledStore, model: ReturnType<typeof createJourneyResponder>) =>
-      startMemoryJourney(store, { clock, model: model.buildDirect() }),
+    startDirect: async (
+      store: InstalledStore,
+      model: ReturnType<typeof createJourneyResponder>,
+    ) => {
+      const started = await startInlineNixie(
+        { ...store, homeZone: 'UTC' },
+        { clock, ids: systemIDs, log: throwHookFailure, model: model.buildDirect() },
+      );
+
+      invariant(started.kind === 'started', 'the imported store did not start');
+
+      const stop = makeStopHost({ nixie: started.nixie });
+
+      stack.defer(stop);
+
+      return { you: started.nixie.you, stop };
+    },
     start: async (store: InstalledStore, port: number, options: ServedJourneyOptions = {}) => {
       const served = await startServedJourney(store, port, { clock, ...options });
 
@@ -219,7 +237,7 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
 
   const model = createJourneyResponder(Array.from({ length: 12 }, () => answer));
 
-  const first = await ctx.startInMemory(imported, model);
+  const first = await ctx.startDirect(imported, model);
 
   // the model's answer to the reminders the start delivers, before you ask anything
   await waitFor(async () => {
@@ -243,7 +261,9 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
 
   const requestsBeforeRestart = model.requests.length;
 
-  const second = await first.restart();
+  await first.stop();
+
+  const second = await ctx.startDirect(imported, model);
 
   await second.you.act('conversation.post', { text: 'Thanks.' });
 
@@ -401,7 +421,7 @@ test("it gives the model v1's public note, its own v1 reminders and v1's job thr
 
   const model = createJourneyResponder(Array.from({ length: 16 }, () => answer));
 
-  const journey = await ctx.startInMemory(imported, model);
+  const journey = await ctx.startDirect(imported, model);
 
   const you = journey.you;
 
@@ -620,7 +640,7 @@ test('it holds a v1 task to one of the two accounts on the imported store, and w
     })),
   );
 
-  const journey = await ctx.startInMemory(imported, model);
+  const journey = await ctx.startDirect(imported, model);
 
   const you = journey.you;
 
@@ -730,7 +750,7 @@ test("it keeps the memory the model cites your message and v1's imported note fo
 
   const model = createJourneyResponder(Array.from({ length: 12 }, () => answer));
 
-  const journey = await ctx.startInMemory(imported, model);
+  const journey = await ctx.startDirect(imported, model);
 
   const you = journey.you;
 
