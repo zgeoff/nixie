@@ -18,15 +18,20 @@ interface LiveReader {
   // whether the event may change what it reads
   readonly shouldRead: (event: WireEvent) => boolean;
 
+  readonly shouldBatch?: (event: WireEvent) => boolean;
+  readonly isReading?: (event: WireEvent | null) => boolean;
+
   // Reads again after the event, or for null after changes that no event told of, and answers once the
   // read ends whether the page now shows what nixie holds. It starts no further request once the signal
   // aborts.
   readonly read: (event: WireEvent | null, signal: AbortSignal) => Promise<boolean>;
 
-  // Runs at once on each erase, to drop words that the erase may have taken. One forget can erase a
-  // hundred records, so a reader with this reads once after the last of them. One without it reads on
-  // each erase.
+  // Drops erased words immediately. The read follows the burst, as it does for a reader
+  // that batches erases but leaves the drop to the operation's watcher.
   readonly dropErased?: () => void;
+
+  // The page may have missed an erase while the stream was away.
+  readonly dropOld?: () => void;
 }
 
 // The operations whose reads may still show an old state, or 'all' from when the page leaves the
@@ -147,40 +152,56 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     }
   };
 
-  const eraseGatherer = createBurstGatherer<LiveReader, WireEvent>({
+  const gatherer = createBurstGatherer<LiveReader, WireEvent | null>({
     startTimer: options.startTimer,
     read: (reader, event) => {
-      if (readers.has(reader)) {
+      if (reader.isReading?.(event) === true) {
+        gatherer.add(reader, event);
+      } else {
         startRead(reader, event, lateReaders.has(reader));
       }
     },
   });
 
   const handleEvent = (reader: LiveReader, event: WireEvent): void => {
-    if (event.eventKind !== ERASED_EVENT_KIND || reader.dropErased === undefined) {
-      // This read follows each erase so far, so none of them needs one of its own.
-      eraseGatherer.remove(reader);
+    const isErase = event.eventKind === ERASED_EVENT_KIND;
+    const isLate = lateReaders.has(reader);
 
-      startRead(reader, event, lateReaders.has(reader));
+    const shouldBatch =
+      (isErase && reader.dropErased !== undefined) || reader.shouldBatch?.(event) === true;
+
+    if (!shouldBatch) {
+      gatherer.remove(reader);
+
+      startRead(reader, event, isLate);
 
       return;
     }
 
-    reader.dropErased();
+    if (isErase) {
+      reader.dropErased?.();
+    }
 
-    // The read on its way may hold the state from before the erase, so it no longer counts, and the
-    // reader stays late until the read that follows the burst.
-    lateReaders.get(reader)?.abort();
-    lateReaders.set(reader, null);
-    eraseGatherer.add(reader, event);
+    if (isErase || isLate) {
+      lateReaders.get(reader)?.abort();
+      lateReaders.set(reader, null);
+    }
+
+    // A change while catching up still needs the full read, including earlier pages.
+    const pending = isLate && !isErase ? null : event;
+
+    gatherer.add(reader, pending);
   };
 
   const startRound = (): void => {
+    gatherer.stop();
+
     const wasBehind = state.isBehind;
 
     state.isBehind = false;
 
     for (const reader of readers) {
+      reader.dropOld?.();
       startRead(reader, null, wasBehind || lateReaders.has(reader));
     }
 
@@ -190,7 +211,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   };
 
   const stopReads = (): void => {
-    eraseGatherer.stop();
+    gatherer.stop();
     state.reading.abort();
 
     state.reading = new AbortController();
@@ -333,6 +354,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       readers.add(reader);
 
       return () => {
+        gatherer.remove(reader);
         readers.delete(reader);
         lateReaders.get(reader)?.abort();
 

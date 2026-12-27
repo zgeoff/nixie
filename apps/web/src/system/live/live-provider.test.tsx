@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
-import { notifyManager, useQueries } from '@tanstack/react-query';
+import { notifyManager, useQueries, useQuery } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { buildOperationQuery } from '../act/build-operation-query.ts';
+import { useState } from 'react';
+import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { CatchUpNotice } from '../shell/catch-up-notice.tsx';
 import { PauseBanner } from '../shell/pause-banner.tsx';
@@ -16,6 +17,7 @@ import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { burstQuietMs } from './create-burst-gatherer.ts';
 import { LiveProvider } from './live-provider.tsx';
+import { useCatchingUp } from './use-catching-up.ts';
 
 test('it still catches up when the end of your last answer replaces the read it waits for, until the new read ends', async () => {
   const user = userEvent.setup();
@@ -284,4 +286,137 @@ test('it reads each watched list, and each name that comes from one, once for a 
     afterBurst: ['files.list'],
     names: 2,
   });
+});
+
+test('it drops a page’s own live read when another page takes it over during an erase', async () => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+  const stub = buildStubNixie({});
+  const operation = 'files.list';
+  const next = Promise.withResolvers<string>();
+  let answer = Promise.resolve('Old words');
+
+  const Page = () => {
+    const read = useQuery({
+      queryKey: [...buildOperationKey(operation), 'page'],
+      queryFn: () => answer,
+      meta: { hasLiveReader: true },
+      staleTime: Number.POSITIVE_INFINITY,
+      gcTime: 0,
+    });
+
+    return <p>{read.data ?? 'Waiting for files'}</p>;
+  };
+
+  const Pages = () => {
+    const catchingUp = useCatchingUp(operation);
+
+    return <Page key={String(catchingUp)} />;
+  };
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <Pages />
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+      modules: [
+        {
+          name: 'garden',
+          watches: [{ eventKindPrefix: 'events.erased', operations: ['files.list'] }],
+        },
+      ],
+    },
+  );
+
+  await rendered.findByText('Old words');
+
+  answer = next.promise;
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  const waiting = await rendered.findByText('Waiting for files');
+
+  expect(waiting).toBeVisible();
+});
+
+test('it refreshes the visible thread while a read of the previous thread is still pending', async () => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+  const stub = buildStubNixie({ 'agent.turns': [] });
+  const user = userEvent.setup();
+  const held = stub.hold('agent.turns');
+
+  const Thread = () => {
+    const [threadID, setThreadID] = useState('first');
+
+    const turns = useQuery(
+      buildOperationQuery(stub.nixie, 'agent.turns', { threadID, sinceMs: 0 }),
+    );
+
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setThreadID('second');
+        }}
+      >
+        {turns.isSuccess ? 'Current' : 'Next'}
+      </button>
+    );
+  };
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <Thread />
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+      modules: [
+        {
+          name: 'garden',
+          watches: [{ eventKindPrefix: 'agent.', operations: ['agent.turns'], batch: true }],
+        },
+      ],
+    },
+  );
+
+  const next = await rendered.findByRole('button', { name: 'Next' });
+
+  await waitFor(() => {
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  stub.release('agent.turns');
+
+  await user.click(next);
+  await rendered.findByRole('button', { name: 'Current' });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'agent.turn-ended' }),
+  });
+
+  await waitFor(() => {
+    timer.advance(burstQuietMs);
+
+    expect(stub.calls.map((call) => call.input)).toStrictEqual([
+      { threadID: 'first', sinceMs: 0 },
+      { threadID: 'second', sinceMs: 0 },
+      { threadID: 'second', sinceMs: 0 },
+    ]);
+  });
+
+  held.resolve();
 });

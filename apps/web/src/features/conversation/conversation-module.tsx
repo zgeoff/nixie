@@ -17,6 +17,7 @@ export const conversationModule: WebModule<'conversation'> = {
   name: 'conversation',
   nav: [{ label: 'Conversation', to: '/', exact: true }],
   needs: ['conversation.read'],
+  watches: [{ eventKindPrefix: 'events.erased', operations: ['agent.turns'] }],
   routes: (root: AnyRoute) => [
     createRoute({
       getParentRoute: () => root,

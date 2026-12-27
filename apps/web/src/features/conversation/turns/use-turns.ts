@@ -11,11 +11,10 @@ import { ERASED_EVENT_KIND } from '../../../system/live/constants.ts';
 import { createReadBatcher } from '../../../system/live/create-read-batcher.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
-import type { NixieClient } from '../../../system/types.ts';
+import type { NixieClient, WireEvent } from '../../../system/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { isConversationAction } from '../controls/is-conversation-action.ts';
-import { isTurnEvent } from './is-turn-event.ts';
 import { pickActionRange } from './pick-action-range.ts';
 import { readThreadActions } from './read-thread-actions.ts';
 import { readTurns } from './read-turns.ts';
@@ -39,8 +38,9 @@ export interface TurnsView {
 
 const stopsKey = [...buildOperationKey('kernel.activity'), 'stops'];
 const turnsKey = [...buildOperationKey('agent.turns'), 'windows'];
-const newestActionsKey = [...HELD_ACTIONS_KEY, 'newest-turns'];
-const earlierActionsKey = [...HELD_ACTIONS_KEY, 'earlier-turns'];
+const turnActionsKey = [...HELD_ACTIONS_KEY, 'turns'];
+const newestActionsKey = [...turnActionsKey, 'newest'];
+const earlierActionsKey = [...turnActionsKey, 'earlier'];
 
 // A busy turn reads the records at most this often.
 const batchDelayMs = 1000;
@@ -61,6 +61,7 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
   const history = useQuery({
     queryKey: [...stopsKey, sinceMs],
     queryFn: () => readStops(nixie, sinceMs),
+    meta: { hasLiveReader: true },
     gcTime: 0,
     enabled: isReady,
     refetchOnWindowFocus: false,
@@ -69,7 +70,17 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
   const turnReads = useQueries({
     queries: windows.map((window) => ({
       queryKey: [...turnsKey, window],
-      queryFn: () => readTurns(nixie, window),
+      queryFn: async (context) => {
+        const signal = context.signal;
+
+        const turns = await readTurns(nixie, window);
+
+        signal.throwIfAborted();
+
+        return turns;
+      },
+      meta: { hasLiveReader: true },
+      gcTime: 0,
       enabled: isReady,
       refetchOnWindowFocus: false,
       staleTime: Number.POSITIVE_INFINITY,
@@ -111,25 +122,39 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
       read: () => readChangedWhenIdle(queryClient),
     });
 
+    const pickTurnKey = (event: WireEvent | null) =>
+      event === null || event.eventKind === ERASED_EVENT_KIND
+        ? turnsKey
+        : [...turnsKey, newest.current];
+
     const stops = [
       batcher.stop,
       feed.addReader({
         operation: 'kernel.activity',
         shouldRead: (event) =>
-          event.eventKind === 'conversation.stopped' || event.eventKind === ERASED_EVENT_KIND,
+          event.eventKind === 'conversation.stopped' ||
+          event.eventKind === 'kernel.question-answered' ||
+          event.eventKind === ERASED_EVENT_KIND,
+        shouldBatch: (event) => event.eventKind !== 'conversation.stopped',
+        isReading: () => queryClient.isFetching({ queryKey: stopsKey, type: 'active' }) > 0,
         read: () => readAgain(queryClient, stopsKey),
       }),
       feed.addReader({
         operation: 'agent.turns',
-        shouldRead: isTurnEvent,
-        read: () => readAgain(queryClient, [...turnsKey, newest.current]),
+        shouldRead: (event) =>
+          event.eventKind === ERASED_EVENT_KIND ||
+          (event.subject.id === CONVERSATION_THREAD_ID && event.eventKind.startsWith('agent.')),
+        shouldBatch: () => true,
+        isReading: (event) =>
+          queryClient.isFetching({ queryKey: pickTurnKey(event), type: 'active' }) > 0,
+        read: (event) => readAgain(queryClient, pickTurnKey(event)),
       }),
       feed.addReader({
         operation: 'kernel.activity',
         shouldRead: () => true,
         read: (event) => {
           if (event === null) {
-            return readAgain(queryClient, HELD_ACTIONS_KEY);
+            return readAgain(queryClient, turnActionsKey);
           }
 
           if (event.eventKind === ERASED_EVENT_KIND) {
@@ -329,7 +354,7 @@ const unfinishedResults: ReadonlySet<ActionRecord['result']> = new Set([
 // to its card, or where none loaded. It waits for a read in flight to end, so a burst of events never
 // cancels one.
 function readChangedWhenIdle(queryClient: QueryClient): boolean {
-  if (queryClient.isFetching({ queryKey: HELD_ACTIONS_KEY }) > 0) {
+  if (queryClient.isFetching({ queryKey: turnActionsKey }) > 0) {
     return false;
   }
 

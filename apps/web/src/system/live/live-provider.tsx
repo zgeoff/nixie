@@ -1,4 +1,4 @@
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { QueryClient, QueryFilters, QueryKey } from '@tanstack/react-query';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
@@ -57,6 +57,10 @@ const batchedOperations: ReadonlySet<OperationName> = new Set(['kernel.activity'
 
 const batchDelayMs = 1000;
 
+const sharedReads: Pick<QueryFilters, 'predicate'> = {
+  predicate: (query) => query.meta?.['hasLiveReader'] !== true,
+};
+
 // The reads that show words a forget may have just erased. Each drops them as the erase arrives, so
 // none stays on the page until the new read, which comes after the last erase of the forget.
 const erasableOperations: ReadonlySet<OperationName> = new Set(['kernel.result']);
@@ -80,6 +84,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
 
   const [feed] = useState(() => {
     const watches = [...systemWatches, ...modules.flatMap((module) => module.watches ?? [])];
+    const batchedWatches = watches.filter((watch) => watch.batch === true);
 
     // Answers whether the page now shows what nixie holds.
     const readOperation = (operation: OperationName, event: WireEvent | null): Promise<boolean> => {
@@ -89,7 +94,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         return Promise.resolve(true);
       }
 
-      return readAgain(queryClient, buildOperationKey(operation));
+      return readAgain(queryClient, buildOperationKey(operation), sharedReads);
     };
 
     // Drops the old reads of the operation, and of the names that come from it.
@@ -122,6 +127,17 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         operation,
         shouldRead: (event) =>
           collectWatchedOperations(watches, event.eventKind).includes(operation),
+        shouldBatch: (event) =>
+          collectWatchedOperations(batchedWatches, event.eventKind).includes(operation),
+        isReading: () =>
+          queryClient.isFetching({
+            queryKey: buildOperationKey(operation),
+            type: 'active',
+            ...sharedReads,
+          }) > 0,
+        dropOld: () => {
+          dropOld(operation);
+        },
         dropErased: () => {
           dropOld(operation);
 
@@ -130,11 +146,6 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
           }
         },
         read: async (event) => {
-          // The page may have missed an erase.
-          if (event === null) {
-            dropOld(operation);
-          }
-
           const isCurrent = await readOperation(operation, event);
 
           // A subject's name reads its module's shared reads, so it reads again only after them. A
@@ -178,11 +189,11 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
 // A batched read waits for a read in flight to end, so it never cancels one; the batch then tries
 // again, and the next read holds the change.
 function readWhenIdle(queryClient: QueryClient, queryKey: QueryKey): boolean {
-  if (queryClient.isFetching({ queryKey }) > 0) {
+  if (queryClient.isFetching({ queryKey, type: 'active', ...sharedReads }) > 0) {
     return false;
   }
 
-  void queryClient.invalidateQueries({ queryKey });
+  void queryClient.invalidateQueries({ queryKey, ...sharedReads });
 
   return true;
 }

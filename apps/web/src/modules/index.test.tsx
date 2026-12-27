@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { isRecord } from '@zgeoff/std';
 import type { ReactElement } from 'react';
 import { Conversation } from '../features/conversation/conversation.tsx';
 import { OutboxProvider } from '../features/conversation/outbox-provider.tsx';
 import { buildMockMessage } from '../features/conversation/test-utils/build-mock-message.ts';
+import { renderConversation } from '../features/conversation/test-utils/render-conversation.tsx';
 import { FilesPage } from '../features/files/files-page.tsx';
 import { InstructionsPage } from '../features/instructions/instructions-page.tsx';
 import { RemindersPage } from '../features/reminders/reminders-page.tsx';
@@ -660,4 +662,111 @@ test('it takes no approval of a card until it knows how the place it offers to m
   });
 
   expect(isOffBefore).toBeTrue();
+});
+
+test('it reads only the newest turns and the notices once after a burst during a read', async () => {
+  const startMs = 1_800_000_000_000;
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'tasks.notices': { notices: [] },
+    'agent.turns': [],
+    'agent.transcript': [],
+    'kernel.questions': [],
+    'kernel.actors': [],
+    'kernel.activity': {
+      records: [],
+      nextAfterSeq: 0,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
+  });
+
+  stub.updateValueByInput('conversation.read', (input) =>
+    isRecord(input) && input['newest'] === true
+      ? Array.from({ length: 100 }, (_, index) =>
+          buildMockMessage({ messageID: `new-${index}`, atMs: startMs + index }),
+        )
+      : [buildMockMessage({ messageID: 'old-0', atMs: startMs - 5000, text: 'The first word' })],
+  );
+
+  const page = renderConversation(
+    { ...stub, nixie: { ...stub.nixie, startTimer: timer.startTimer } },
+    {
+      linkedMessageID: 'old-0',
+      modules: [tasksModule],
+    },
+  );
+
+  await page.rendered.findByText('The first word');
+
+  const reads = () =>
+    stub.calls
+      .filter((call) => call.operation === 'agent.turns' || call.operation === 'tasks.notices')
+      .map((call) => call.input);
+
+  await waitFor(() => {
+    expect(reads()).toHaveLength(3);
+  });
+
+  const activity = () => stub.calls.filter((call) => call.operation === 'kernel.activity');
+  const before = activity().length;
+  const turns = stub.hold('agent.turns');
+  const notices = stub.hold('tasks.notices');
+
+  page.open();
+
+  await waitFor(() => {
+    expect(reads()).toHaveLength(6);
+  });
+
+  for (let seq = 2; seq < 12; seq += 1) {
+    page.tell(
+      buildMockWireEvent({
+        seq,
+        eventKind: 'agent.tool-use-ended',
+        subject: { type: 'agent.thread', id: 'conversation' },
+      }),
+    );
+  }
+
+  page.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-2' });
+
+  page.preview({
+    kind: 'text-delta',
+    threadID: 'conversation',
+    turnID: 'turn-2',
+    text: 'Checking the soil',
+  });
+
+  await page.rendered.findByText('Checking the soil');
+
+  timer.advance(2000);
+
+  const held = reads().length;
+
+  turns.resolve();
+  notices.resolve();
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(reads()).toHaveLength(8);
+  });
+
+  const refreshed = activity()
+    .slice(before)
+    .map((call) => call.input);
+
+  expect(refreshed.filter((input) => isRecord(input) && 'query' in input)).toHaveLength(1);
+  expect(refreshed.filter((input) => isRecord(input) && 'about' in input)).toHaveLength(1);
+
+  expect({ held, trailing: reads().slice(6) }).toStrictEqual({
+    held: 6,
+    trailing: expect.toIncludeSameMembers([
+      { threadID: 'conversation', sinceMs: startMs },
+      { limit: 100 },
+    ]),
+  });
 });
