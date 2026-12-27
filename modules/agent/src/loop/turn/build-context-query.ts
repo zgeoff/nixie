@@ -5,7 +5,7 @@ import type { StepRun } from './types.ts';
 
 type Asked = Pick<ContextQuery, 'text' | 'changed' | 'opening'>;
 
-export function buildContextQuery(run: StepRun, asked: Asked): ContextQuery {
+export function buildContextQuery(run: StepRun, asked: Asked, signal: AbortSignal): ContextQuery {
   const start = run.records.findLast(
     (record) => record.kind === 'compacted' || record.kind === 'renewed',
   );
@@ -20,6 +20,6 @@ export function buildContextQuery(run: StepRun, asked: Asked): ContextQuery {
     contextWindow: run.runtime.model?.contextWindow ?? 0,
     model: run.runtime.model?.model ?? null,
     opening: asked.opening,
-    act: run.runtime.actForContext,
+    act: run.runtime.actForContext(signal),
   };
 }

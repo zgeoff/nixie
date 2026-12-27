@@ -1,7 +1,7 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { PricedRequest } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
-import { readThreadRecords } from '../state/read-thread-records.ts';
+import { readRecordsSince } from '../state/read-records-since.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { pickOpenRequest } from './pick-open-request.ts';
@@ -15,7 +15,7 @@ export async function writeStoppedRequest(
   tx: WriteTx<LoopScope>,
   threadID: string,
 ): Promise<StoppedRequest | null> {
-  const records = await readThreadRecords(tx, threadID);
+  const records = await readRecordsSince(tx, threadID, LOOP_KINDS.turnEnded);
 
   const turn = collectOpenTurn(records);
   const open = turn === null ? null : pickOpenRequest(turn.records);

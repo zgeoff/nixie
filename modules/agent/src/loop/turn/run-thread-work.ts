@@ -112,6 +112,10 @@ export async function runThreadWork(
       nowMs: tx.nowMs,
     }));
 
+    if (ctx.signal.aborted) {
+      break;
+    }
+
     if (threadStep.isLasting) {
       threadStep.knownRecords.set(thread.threadID, read.records);
     }
@@ -205,6 +209,11 @@ export async function runThreadWork(
 
     // A thread with no model may get one with no commit, even while its turn waits to retry.
     const isModelMissing = model === null && (step.kind === 'wait' || MODEL_STEPS.has(step.kind));
+
+    // The thread may have ended while choosing the model or joining unread messages.
+    if (ctx.signal.aborted) {
+      break;
+    }
 
     if (turn !== null) {
       const known = resolveKnownTurn(thread, turn);

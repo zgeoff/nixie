@@ -23,7 +23,10 @@ interface ArmInput {
 }
 
 async function setupTest(answers: Readonly<Record<string, Answer>>) {
-  const faults = { isForgetBroken: false };
+  const faults = {
+    isForgetBroken: false,
+    afterRollback: (): Promise<unknown> => Promise.resolve(),
+  };
 
   // Each start builds fresh features, as a restarted process would, over the same answers.
   const createFeatures = () => {
@@ -40,6 +43,22 @@ async function setupTest(answers: Readonly<Record<string, Answer>>) {
 
     const timers = {
       ...scheduled.feature,
+      workers: scheduled.feature.workers.map((worker) => ({
+        ...worker,
+        work: (context: Parameters<typeof worker.work>[0]) =>
+          worker.work({
+            ...context,
+            write: async (work) => {
+              try {
+                return await context.write(work);
+              } catch (error) {
+                await faults.afterRollback();
+
+                throw error;
+              }
+            },
+          }),
+      })),
       projections: scheduled.feature.projections.map((projection) => ({
         ...projection,
         forget: (...given: Parameters<typeof projection.forget>) =>
@@ -480,6 +499,36 @@ test('it appends no fired event when a handler cancels its own timer', async () 
   const kinds = await ctx.readKinds();
 
   expect(kinds).toStrictEqual(['timers.set', 'timers.cancelled']);
+});
+
+test('it leaves a replacement alone when the old delivery rolls back before the retry is recorded', async () => {
+  const ctx = await setupTest({ garden: recordDelivery });
+
+  const timer = { key: 'garden/fern', topic: 'garden', dueAtMs: ctx.clock.now() };
+
+  await ctx.arm(timer);
+
+  const [set] = await ctx.readEvents('timers.set');
+
+  invariant(set !== undefined);
+
+  await ctx.damage(set.eventID);
+
+  const dueAtMs = timer.dueAtMs + 3_600_000;
+
+  ctx.faults.afterRollback = () => ctx.arm({ ...timer, dueAtMs });
+
+  await expect(ctx.runWork()).toReject();
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runWork();
+
+  const deliveries = await ctx.readDeliveries();
+  const replacement = await ctx.readTimer(timer.key);
+
+  expect(deliveries).toStrictEqual([]);
+  expect(replacement).toMatchObject({ attempts: 0, nextTryAtMs: dueAtMs });
 });
 
 test('it goes on with the next time after a round that failed', async () => {

@@ -1,6 +1,6 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { LOOP_KINDS } from '../constants.ts';
-import { readThreadRecords } from '../state/read-thread-records.ts';
+import { readRecordsSince } from '../state/read-records-since.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectOpenTurn } from './pick-step.ts';
@@ -13,7 +13,7 @@ export async function writeInterrupt(
   active: ReadonlyMap<string, AbortController>,
   threadID: string,
 ): Promise<boolean> {
-  const records = await readThreadRecords(tx, threadID);
+  const records = await readRecordsSince(tx, threadID, LOOP_KINDS.turnEnded);
 
   const turn = collectOpenTurn(records);
 

@@ -1,12 +1,12 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
-import { RECORD_PAGE_BYTES, pickPageEntries } from '@heynixie/threads';
+import { RECORD_PAGE_BYTES } from '@heynixie/threads';
 import { formatTiming } from '@heynixie/timers';
 import { z } from 'zod';
 import { READS_REMINDERS } from '../constants.ts';
 import { listRemindersInput } from '../inputs/list-reminders-input.ts';
 import { parseRecentTimes } from '../state/parse-recent-times.ts';
-import { parseReminderContent } from '../state/parse-reminder-content.ts';
+import { readReminderContent } from '../state/read-reminder-content.ts';
 import type { ReminderContent, ReminderPorts, ReminderRow, RemindersScope } from '../types.ts';
 import { toReminderID } from './to-reminder-id.ts';
 
@@ -45,27 +45,33 @@ export function buildListReminders(
     impact: () => READS_REMINDERS,
     describe: () => ({ sentence: 'List reminders', fields: [] }),
     apply: async (tx, input) => {
-      const readable = await readReadableReminders(tx, input.after ?? null);
       const zone = await ports.readZone(tx.wired);
 
-      const listed: ListedReminder[] = [];
+      const reminders: ListedReminder[] = [];
+      let used = 0;
+      let next: number | null = null;
 
-      for (const reminder of readable) {
+      for await (const reminder of readReadableReminders(tx, input.after ?? null)) {
         const [nextAtMs = null] =
           reminder.row.state === 'scheduled'
             ? await ports.timers.readNext(tx.wired, reminder.row.reminder_id, 1)
             : [];
 
-        listed.push(buildListedReminder(reminder, { nextAtMs, zone }));
+        const listed = buildListedReminder(reminder, { nextAtMs, zone });
+
+        used += Buffer.byteLength(JSON.stringify(listed)) + (reminders.length > 0 ? 1 : 0);
+
+        // Always give the first item, so even an oversized reminder advances the cursor.
+        if (reminders.length > 0 && used > RECORD_PAGE_BYTES) {
+          return done({ reminders, next });
+        }
+
+        reminders.push(listed);
+
+        next = reminder.row.set_seq;
       }
 
-      const page = pickPageEntries(listed, RECORD_PAGE_BYTES);
-
-      return done({
-        reminders: [...page],
-        next:
-          page.length < readable.length ? (readable[page.length - 1]?.row.set_seq ?? null) : null,
-      });
+      return done({ reminders, next: null });
     },
   };
 }
@@ -76,32 +82,45 @@ interface ReadableReminder {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const BATCH_SIZE = 8;
 
-// One whose words can't be read is left out, because it has no text to show.
-async function readReadableReminders(
+// Scan metadata in batches, but open only through the first reminder that won't fit.
+// An unreadable row still advances the scan, even across batches.
+async function* readReadableReminders(
   tx: ReadTx<RemindersScope>,
   after: number | null,
-): Promise<readonly ReadableReminder[]> {
-  const rows = await tx.db
-    .selectFrom('reminders_items')
-    .selectAll()
-    .where((eb) =>
-      eb.or([
-        eb('state', '=', 'scheduled'),
-        eb.and([eb('state', '=', 'delivered'), eb('delivered_at_ms', '>=', tx.nowMs - DAY_MS)]),
-      ]),
-    )
-    .where('set_seq', '<', after ?? Number.MAX_SAFE_INTEGER)
-    .orderBy('set_seq', 'desc')
-    .execute();
+): AsyncGenerator<ReadableReminder> {
+  let before = after ?? Number.MAX_SAFE_INTEGER;
 
-  const payloads = await tx.readPayloads(rows.map((row) => row.content_event_id));
+  for (;;) {
+    const rows = await tx.db
+      .selectFrom('reminders_items')
+      .selectAll()
+      .where((eb) =>
+        eb.or([
+          eb('state', '=', 'scheduled'),
+          eb.and([eb('state', '=', 'delivered'), eb('delivered_at_ms', '>=', tx.nowMs - DAY_MS)]),
+        ]),
+      )
+      .where('set_seq', '<', before)
+      .orderBy('set_seq', 'desc')
+      .limit(BATCH_SIZE)
+      .execute();
 
-  return rows.flatMap((row) => {
-    const content = parseReminderContent(payloads.get(row.content_event_id));
+    for (const row of rows) {
+      before = row.set_seq;
 
-    return content === null ? [] : [{ row, content }];
-  });
+      const content = await readReminderContent(tx, row);
+
+      if (content !== null) {
+        yield { row, content };
+      }
+    }
+
+    if (rows.length < BATCH_SIZE) {
+      return;
+    }
+  }
 }
 
 interface ListedFacts {

@@ -1,7 +1,8 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { StepOverError } from '@heynixie/threads';
+import { toSettledResult } from '@zgeoff/std';
 import type { ContextBlock, ContextQuery, ContextSource } from '../../types.ts';
-import { LOOP_KINDS } from '../constants.ts';
+import { CONTEXT_WAIT_MS, LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { buildContextQuery } from './build-context-query.ts';
@@ -27,11 +28,11 @@ export async function readTurnContext(
 
   const read = await run.ctx.read((tx) => readInputs(tx, inputs));
 
-  const query = buildContextQuery(run, { text: read.text, changed: read.changed, opening });
+  const asked = { text: read.text, changed: read.changed, opening };
 
   const blocks = await runUntilInterrupted(run, turnID, (interrupted) =>
     Promise.race([
-      readAllBlocks(run, query, AbortSignal.any([run.ctx.signal, interrupted])),
+      readAllBlocks(run, asked, AbortSignal.any([run.ctx.signal, interrupted])),
       waitForAbort(interrupted).then(() => null),
     ]),
   );
@@ -78,16 +79,38 @@ function collectRepeated(record: LoopRecord): readonly Reference[] {
 
 async function readAllBlocks(
   run: StepRun,
-  query: ContextQuery,
+  asked: Pick<ContextQuery, 'text' | 'changed' | 'opening'>,
   signal: AbortSignal,
 ): Promise<readonly ReadBlock[]> {
   const all: ReadBlock[] = [];
 
-  for (const readContext of run.runtime.context) {
-    const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
-    const blocks = await readBlocks(readContext, query, signal);
+  // Each reader sees the commits of the ones before it. A forget during an earlier read
+  // must not discard a later reader's fresh context.
+  for (const reader of run.runtime.context) {
+    if (signal.aborted) {
+      break;
+    }
 
-    all.push(...blocks.map((block) => ({ block, startSeq })));
+    const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
+
+    const over = new AbortController();
+
+    const combined = AbortSignal.any([signal, over.signal]);
+    const query = buildContextQuery(run, asked, combined);
+
+    const waitForLimit = async () => {
+      await toSettledResult(run.runtime.sleep(CONTEXT_WAIT_MS, combined));
+
+      return buildFailedBlocks('a context reader took too long');
+    };
+
+    try {
+      const blocks = await Promise.race([readBlocks(reader, query, combined), waitForLimit()]);
+
+      all.push(...blocks.map((block) => ({ block, startSeq })));
+    } finally {
+      over.abort();
+    }
   }
 
   return all;

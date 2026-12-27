@@ -80,7 +80,7 @@ export interface LoopRuntime {
   readonly threadPictureLimit: PictureLimit | null;
 
   // How a context source acts for the thread, through a capability of its own.
-  readonly actForContext: ContextQuery['act'];
+  readonly actForContext: (signal: AbortSignal) => ContextQuery['act'];
   readonly onUpdate: WriteUpdate;
 
   // Hears each request's end in the transaction that records it, whatever the thread itself does.

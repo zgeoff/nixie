@@ -1,5 +1,8 @@
 import { TOOL_SEARCH_NAME } from '../constants.ts';
 
+// Each turn reader has this long. After a change the readers run together and share the limit.
+export const CONTEXT_WAIT_MS = 3000;
+
 export const LOOP_KINDS = {
   opened: 'agent.opened',
   input: 'agent.input',

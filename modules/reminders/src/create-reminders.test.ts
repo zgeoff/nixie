@@ -239,6 +239,31 @@ test('it leaves a reminder whose words cannot be read off the list, and shows th
   });
 });
 
+test('it leaves distant reminder payloads unopened on the first page', async () => {
+  const ctx = await setupTest();
+
+  const ids: string[] = [];
+
+  for (let day = 1; day <= 12; day += 1) {
+    const id = await ctx.setReminder({
+      name: `Tray ${String(day)}`,
+      note: 'x'.repeat(9000),
+      when: { at: ctx.kernel.clock.now() + day * 86_400_000 },
+    });
+
+    ids.push(id);
+  }
+
+  const result = await ctx.owner.attempt('reminders.list', {});
+
+  invariant(result.kind === 'done');
+
+  const opened = result.sources?.map((source) => source.id) ?? [];
+
+  expect(opened).toContain(ids.at(-1) ?? '');
+  expect(opened.filter((id) => ids.includes(id))).toHaveLength(3);
+});
+
 test('it gives every reminder once over the pages of a long list, the one set last first', async () => {
   const ctx = await setupTest();
 
