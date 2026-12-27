@@ -208,7 +208,10 @@ export function openLiveWatch(
         state.abort.abort();
       }
 
-      ignoreRejection(endWatch(state, filter.collectReleases()), 'the desktop is gone already');
+      ignoreRejection(
+        endWatch(plan, state, filter.collectReleases()),
+        'the desktop is gone already',
+      );
     },
   };
 }
@@ -254,7 +257,11 @@ async function readWatchedDesktop(
 }
 
 // Lifts what the page still presses, so no key stays down on a desktop that nobody holds.
-async function endWatch(state: WatchState, releases: readonly Uint8Array[]): Promise<void> {
+async function endWatch(
+  plan: LiveWatchPlan,
+  state: WatchState,
+  releases: readonly Uint8Array[],
+): Promise<void> {
   const stream = state.stream;
 
   try {
@@ -262,6 +269,18 @@ async function endWatch(state: WatchState, releases: readonly Uint8Array[]): Pro
       await sendAfter(state.sending, { stream, messages: releases, onFailed: () => {} });
 
       stream.stop();
+
+      const live = plan.live;
+      const acts = plan.desktop.acts;
+
+      if (
+        live.watches.size === 0 &&
+        live.pendingConnection === null &&
+        (acts.open > 0 || acts.pendingPageActionID !== null)
+      ) {
+        live.pendingConnection = state.desktop;
+        state.desktop = null;
+      }
     }
   } finally {
     await state.desktop?.[Symbol.asyncDispose]();

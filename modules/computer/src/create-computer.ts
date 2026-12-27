@@ -95,7 +95,7 @@ export function createComputer(options: ComputerOptions) {
     sandboxes: kit.uses.desktop ?? null,
     ...guest,
     run: { id: null, lastTab: 0, hasNewDisk: false },
-    acts: { open: 0, lastEndedAtMs: -Infinity },
+    acts: { open: 0, lastEndedAtMs: -Infinity, pendingPageActionID: null },
     now: () => options.clock.now(),
   };
 

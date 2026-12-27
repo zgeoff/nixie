@@ -67,7 +67,21 @@ export function buildPageOperation<Input extends object>(
     ...(plan.solver === null ? {} : { price: null }),
     ...spec,
     output: pageView,
-    attempt: (context, input) => runPageAttempt(plan, spec, context, input),
+    attempt: async (context, input, by) => {
+      const result = await runPageAttempt(plan, spec, context, input);
+
+      if (!context.signal.aborted && result.kind === 'acted' && result.value.kind === 'page') {
+        plan.desktop.acts.pendingPageActionID = by.actionID;
+      }
+
+      return result;
+    },
+    onRecord: (by) => {
+      // A worker read waits for this transaction to commit or roll back.
+      if (plan.desktop.acts.pendingPageActionID === by.actionID) {
+        plan.desktop.acts.pendingPageActionID = null;
+      }
+    },
     write: (tx, written) => {
       const value = written.value;
 

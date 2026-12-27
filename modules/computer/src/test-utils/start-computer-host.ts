@@ -2,6 +2,7 @@ import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import type { Actor, Clock, Policy } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import type { ExecStream, Guest } from '@heynixie/sandbox';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import { threads } from '@heynixie/threads';
@@ -46,6 +47,9 @@ const wakesSchema = z.object({ wakes: z.boolean() });
 
 export interface ComputerHostOptions {
   readonly policy?: Policy;
+  readonly workers?: 'running';
+  readonly wrapStream?: (stream: ExecStream) => ExecStream;
+  readonly afterBrowserOpen?: (actionID: string) => Promise<void>;
   readonly computer?: Partial<ComputerOptions>;
 }
 
@@ -113,8 +117,54 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
       ...changed,
     });
 
+    const operations = { ...computer.feature.operations };
+    const open = operations['computer.browser-open'];
+    const after = options.afterBrowserOpen;
+
+    if (after !== undefined && open.send !== undefined) {
+      const attempt = open.send.attempt;
+
+      operations['computer.browser-open'] = {
+        ...open,
+        send: {
+          ...open.send,
+          attempt: async (intent, context) => {
+            const result = await attempt(intent, context);
+
+            await after(intent.actionID);
+
+            return result;
+          },
+        },
+      };
+    }
+
+    const runtime = desktop.runtime;
+    const wrap = options.wrapStream;
+
+    const withStream = (guest: Guest): Guest => ({
+      ...guest,
+      spawn: async (command) => {
+        const stream = await guest.spawn(command);
+
+        return wrap?.(stream) ?? stream;
+      },
+    });
+
     const sandboxesService = sandboxes.create({
-      runtime: desktop.runtime,
+      runtime: {
+        ...runtime,
+        create: async (...args) => {
+          const guest = await runtime.create(...args);
+
+          return withStream(guest);
+        },
+        open: async (...args) => {
+          const guest = await runtime.open(...args);
+
+          return guest === null ? null : withStream(guest);
+        },
+      },
       guestProxies: createFakeProxies().guestProxies,
       scan: () => null,
       onFailure: () => {},
@@ -123,7 +173,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     return {
       bench,
       computer,
-      features: [computer.feature, bench.feature] as const,
+      features: [{ ...computer.feature, operations }, bench.feature] as const,
       services: [service, sandboxesService, threading] as const,
     };
   };
@@ -134,6 +184,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     services: parts.services,
     features: parts.features,
     actors: [USER, ASSISTANT],
+    workers: options.workers ?? 'manual',
     ...(options.policy === undefined ? {} : { policy: options.policy }),
   });
 

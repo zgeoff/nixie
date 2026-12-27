@@ -93,6 +93,7 @@ export interface ActSpec<Input extends object, Output, Value> extends ActFields<
 
   // Refuses an act once files changed after it was asked for.
   readonly checksFiles?: true;
+  readonly onRecord?: (by: ActIntent) => void;
 }
 
 type InputIntent<Input> = ActIntent & { readonly desktopID: string; readonly input: Input };
@@ -179,6 +180,7 @@ export function buildActOperation<Input extends object, Output, Value>(
           : spec.attempt(context, intent.input, intent);
       },
       record: async (tx, intent, outcome) => {
+        spec.onRecord?.(intent);
         const sent = outcome.kind === 'done' ? outcome.sent : null;
 
         // One that nixie left out for changed files never ran.
