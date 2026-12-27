@@ -228,7 +228,11 @@ test.each([
 
   ctx.script(
     ...Array.from({ length: 60 }, (_, index) => ({
-      toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }],
+      toolUses: [
+        index === 59
+          ? { name: 'yard_plant', input: { seed: 'peas' } }
+          : { name: 'time_now', input: {} },
+      ],
       usage,
       when: (index + 1) % 20 === 0 ? acceptsTurn : isForTask,
     })),
@@ -239,6 +243,16 @@ test.each([
   const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
   const task = await readTask(ctx, taskID);
   const listed = await readTaskRuns(ctx, { taskID });
+
+  const requests = ctx.requests.filter(isForTask);
+  const results = requests.at(-1)?.messages.filter((message) => message.role === 'result');
+
+  expect(requests).toHaveLength(61);
+
+  expect(results?.map((result) => ({ name: result.name, isError: result.isError }))).toStrictEqual([
+    ...Array.from({ length: 59 }, () => ({ name: 'time_now', isError: false })),
+    { name: 'yard_plant', isError: false },
+  ]);
 
   expect({ state: task.state, problem: task.problem, runs: listed.runs }).toStrictEqual({
     state: 'done',
