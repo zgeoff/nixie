@@ -26,9 +26,10 @@ import { buildMockActors } from './test-utils/build-mock-actors.ts';
 import { signInDevice } from './test-utils/sign-in-device.ts';
 import { startAccountNixie } from './test-utils/start-account-nixie.ts';
 import { startNotifiedNixie } from './test-utils/start-notified-nixie.ts';
+import { startTestNixie } from './test-utils/start-test-nixie.ts';
 import { stopTestNixie } from './test-utils/stop-test-nixie.ts';
 
-async function setupTest(localOrigin: string) {
+async function setupTest() {
   const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-local-origins-'));
 
@@ -38,31 +39,38 @@ async function setupTest(localOrigin: string) {
 
   const store = await writeInstalledStore(folder);
 
-  const picked = pickNixieSettings(
-    readNixieSettings({
-      NIXIE_DATA_PATH: store.dataPath,
-      NIXIE_ROOT_KEY_PATH: store.rootKeyPath,
-      NIXIE_LOCAL_ORIGINS: localOrigin,
-    }).settings,
-    'start',
-  );
+  const startWithLocalOrigin = async (localOrigin: string) => {
+    const picked = pickNixieSettings(
+      readNixieSettings({
+        NIXIE_DATA_PATH: store.dataPath,
+        NIXIE_ROOT_KEY_PATH: store.rootKeyPath,
+        NIXIE_LOCAL_ORIGINS: localOrigin,
+      }).settings,
+      'start',
+    );
 
-  invariant(picked.kind === 'picked', 'the settings are complete');
+    invariant(picked.kind === 'picked', 'the settings are complete');
 
-  const started = await startNixieHost(picked.settings, {
-    clock: systemClock,
-    ids: systemIDs,
-    log: throwHookFailure,
-    networkSettings: picked.settings.network,
-  });
+    const started = await startTestNixie({
+      config: picked.settings,
+      deps: {
+        clock: systemClock,
+        ids: systemIDs,
+        log: throwHookFailure,
+        networkSettings: picked.settings.network,
+      },
+    });
 
-  invariant(started.kind === 'started', 'the host did not start');
+    invariant(started.kind === 'started', 'the host did not start');
 
-  const nixie = started.nixie;
+    const nixie = started.nixie;
 
-  stack.defer(() => stopTestNixie(nixie));
+    stack.defer(() => stopTestNixie(nixie));
 
-  return nixie;
+    return nixie;
+  };
+
+  return { startWithLocalOrigin };
 }
 
 test('it refuses a mandate the conversation proposes past 24 hours', async () => {
@@ -200,9 +208,10 @@ test.each([
     },
   ],
 ] as const)('it refuses %s when connecting a tool server', async (_name, wrong, refused) => {
-  const ctx = await setupTest('https://model.example');
+  const ctx = await setupTest();
+  const nixie = await ctx.startWithLocalOrigin('https://model.example');
 
-  const connected = await ctx.you.actByName('mcp.connect', {
+  const connected = await nixie.you.actByName('mcp.connect', {
     server: 'meadow',
     url: 'https://meadow.example/mcp',
     signIn: { clientID: 'nixie-meadow', scopes: [] },
@@ -213,10 +222,11 @@ test.each([
 });
 
 test('it publishes no widget that fetches from a machine at home or from this one, and asks nobody', async () => {
-  const ctx = await setupTest('https://shed.example.test');
+  const ctx = await setupTest();
+  const nixie = await ctx.startWithLocalOrigin('https://shed.example.test');
 
-  const conversation = ctx.host.capability(
-    ctx.actors.assistant,
+  const conversation = nixie.host.capability(
+    nixie.actors.assistant,
     ['screens.write-widget', 'screens.publish-widget'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
@@ -244,7 +254,7 @@ test('it publishes no widget that fetches from a machine at home or from this on
     publish('https://shed.example.test/status'),
   ]);
 
-  const cards = await ctx.you.act('kernel.questions', { state: 'open' });
+  const cards = await nixie.you.act('kernel.questions', { state: 'open' });
 
   expect({ published, cards }).toMatchObject({
     published: [
