@@ -1054,45 +1054,55 @@ test('it reports no presence for a feed opened in the background when the browse
   expect(ctx.shows).toStrictEqual([]);
 });
 
-test('it holds the affected operation until its background read finishes after return', async () => {
-  const ctx = setupTest();
+test.each(['before', 'after'])(
+  'it guards a read started %s minimize until it finishes after return',
+  async (when) => {
+    const ctx = setupTest();
 
-  ctx.holdOpen();
+    ctx.holdOpen();
 
-  const [stream] = ctx.streams.opened;
+    const [stream] = ctx.streams.opened;
 
-  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'feed' });
+    stream?.push({ kind: 'opened', headSeq: 0, feedID: 'feed' });
 
-  await waitFor(() => {
-    expect(ctx.invalidate).toHaveBeenCalledOnce();
-  });
+    await waitFor(() => {
+      expect(ctx.invalidate).toHaveBeenCalledOnce();
+    });
 
-  const read = Promise.withResolvers<boolean>();
+    const read = Promise.withResolvers<boolean>();
 
-  ctx.invalidate.mockImplementation(() => read.promise);
-  ctx.page.minimize();
+    ctx.invalidate.mockImplementation(() => read.promise);
 
-  stream?.push({
-    kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'kernel.question-answered' }),
-  });
+    if (when === 'after') {
+      ctx.page.minimize();
+    }
 
-  await waitFor(() => {
-    expect(ctx.invalidate).toHaveBeenCalledTimes(2);
-  });
+    stream?.push({
+      kind: 'event',
+      event: buildMockWireEvent({ eventKind: 'kernel.question-answered' }),
+    });
 
-  ctx.page.show();
+    await waitFor(() => {
+      expect(ctx.invalidate).toHaveBeenCalledTimes(2);
+    });
 
-  const pending = ctx.feed.collectLateOperations();
+    if (when === 'before') {
+      ctx.page.minimize();
+    }
 
-  read.resolve(true);
+    ctx.page.show();
 
-  await waitFor(() => {
-    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
-  });
+    const pending = ctx.feed.collectLateOperations();
 
-  expect(pending).toStrictEqual(['kernel.questions']);
-});
+    read.resolve(true);
+
+    await waitFor(() => {
+      expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
+    });
+
+    expect(pending).toStrictEqual(['kernel.questions']);
+  },
+);
 
 test('it stops reconnecting and polling when a minimized stream breaks and resumes from its cursor on return', async () => {
   const ctx = setupTest();

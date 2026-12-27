@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
+import { createTestCertificate } from '@heynixie/network/test-utils';
 import {
   COPY_FILES,
   openSqliteStore,
@@ -118,6 +119,32 @@ async function setupTest() {
     },
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
     readTexts: readModelRequestTexts,
+
+    openHTTP2Page: async (served: Pick<ServedJourney, 'url' | 'issueCode'>, path = '/') => {
+      const certificate = await createTestCertificate(['localhost']);
+
+      const counter = startStreamCounter(served.url, certificate);
+
+      registerTestCleanup(counter.stop);
+
+      const page = await openBrowserPage(counter.url, served.issueCode);
+
+      await page.view.cdp('Security.setIgnoreCertificateErrors', { ignore: true });
+
+      registerTestCleanup(async () => {
+        await page.view.cdp('Security.setIgnoreCertificateErrors', { ignore: false });
+      });
+
+      await page.view.navigate(counter.url + path);
+
+      const protocol = await page.view.evaluate(
+        "performance.getEntriesByType('navigation')[0].nextHopProtocol",
+      );
+
+      expect(protocol).toBe('h2');
+
+      return page;
+    },
 
     // Puts a server in front of nixie that counts the live streams a browser holds.
     countStreams: (served: ServedJourney): StreamCounter => {
@@ -276,7 +303,7 @@ test('it shows a pause and a resume that another device makes while the window i
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.url, served.issueCode);
+  const page = await ctx.openHTTP2Page(served);
 
   await page.signIn();
   await page.waitForText('Pause nixie');
@@ -1609,9 +1636,8 @@ test('it lets you press an old approval or forget old words only after a tab you
   await chat.signIn();
   await chat.waitForText('One note waits.');
 
-  const approvals = await openBrowserPage(served.url, served.issueCode);
+  const approvals = await ctx.openHTTP2Page(served, '/approvals');
 
-  await approvals.view.navigate(`${served.url}/approvals`);
   await approvals.openCards();
   await approvals.waitForSelector('button[name=approve]:enabled');
 
@@ -1619,8 +1645,7 @@ test('it lets you press an old approval or forget old words only after a tab you
     "document.querySelector('button[name=approve]').textContent",
   );
 
-  await chat.suspend();
-  await approvals.hide();
+  await chat.hide();
   await chat.holdReplies('conversation.read');
   await approvals.holdReplies('kernel.questions');
   await chat.watchPressable('Forget');
@@ -1641,13 +1666,15 @@ test('it lets you press an old approval or forget old words only after a tab you
     seenDescriptionVersion: question.description.version,
   });
 
-  await approvals.waitForSelector('button[name=approve]:disabled');
+  await approvals.waitForHeldReply();
+  await approvals.hide();
   await approvals.watchPressable(label);
-  await laptop.act('conversation.forget', { messageID: message.messageID });
-  await chat.resume();
   await approvals.show();
-  await chat.waitForPaint();
   await approvals.waitForPaint();
+  await approvals.waitForSelector('button[name=approve]:disabled');
+  await laptop.act('conversation.forget', { messageID: message.messageID });
+  await chat.show();
+  await chat.waitForPaint();
 
   const early = {
     chat: await chat.waitForText('Catching up…'),
@@ -1679,7 +1706,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   });
 });
 
-test('it never lets you press Interrupt for a turn that ended while the page was suspended, and sends what you write while it catches up', async () => {
+test('it never lets you press Interrupt for a turn that ended while the tab was hidden, and sends what you write while it catches up', async () => {
   const ctx = await setupTest();
 
   const answer = Promise.withResolvers<void>();
@@ -1699,7 +1726,7 @@ test('it never lets you press Interrupt for a turn that ended while the page was
   await page.signIn();
   await page.send('How do the beans look?');
   await page.waitForText('Interrupt');
-  await page.suspend();
+  await page.hide();
   await page.watchPressable('Interrupt');
   await page.holdReplies('conversation.read');
 
@@ -1715,7 +1742,7 @@ test('it never lets you press Interrupt for a turn that ended while the page was
     expect(JSON.stringify(read)).toInclude('The beans need water.');
   });
 
-  await page.resume();
+  await page.show();
   await page.waitForText('Catching up…');
   await page.send('And the ferns?');
 
@@ -1763,8 +1790,8 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   await page.send('How do the beans look?');
   await page.waitForText('The beans need water.');
   await page.blockLiveUpdates();
-  await page.suspend();
-  await page.resume();
+  await page.hide();
+  await page.show();
   await page.send('And the ferns?');
 
   const sent = await page.waitForText('Sent');
@@ -1800,9 +1827,9 @@ test('it sends what you write, and turns its buttons on, in a tab you come back 
   await page.signIn();
   await page.send('How do the beans look?');
   await page.waitForText('The beans need water.');
-  await page.suspend();
+  await page.hide();
   await page.failRequests('kernel.status');
-  await page.resume();
+  await page.show();
   await page.waitForButton('Start fresh');
   await page.waitForButton('Forget');
   await page.send('And the ferns?');
@@ -2280,14 +2307,12 @@ test('it closes the live updates of an idle browser on time, and keeps it locked
   await page.writeField('input[type=number]', '1');
   await page.clickButton('Save');
   await page.waitForText('It locks once nobody has touched it for 1 minute.');
-  await page.hide();
 
   // The page's own clock has a minute to go, so it can hear of the lock from nixie alone.
   ctx.clock.advance(60_000);
 
   const locked = await page.waitForText('Open with your passkey');
 
-  await page.show();
   await ctx.restart(served);
   await page.view.reload();
 
@@ -2498,7 +2523,7 @@ test('it answers the message that waited once you connect the first model on the
 test('it expires a minimized tab after 90 seconds and counts it again on return', async () => {
   const ctx = await setupTest();
   const fresh = await ctx.startNew('Sow the peas in March.');
-  const first = await openBrowserPage(fresh.url, fresh.issueCode);
+  const first = await ctx.openHTTP2Page(fresh);
   const second = await openBrowserPage(fresh.url, fresh.issueCode);
 
   const waitForWatchers = (count: number) =>
@@ -2556,7 +2581,7 @@ test('it expires a minimized tab after 90 seconds and counts it again on return'
   });
 });
 
-test('it hands a closed window’s HTTP/1 connection to a waiting minimized window', async () => {
+test('it sends from five visible windows beside one minimized window on HTTP/1', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
@@ -2566,66 +2591,42 @@ test('it hands a closed window’s HTTP/1 connection to a waiting minimized wind
   const first = await openBrowserPage(counter.url, served.issueCode);
 
   await first.signIn();
-  await first.hide();
 
-  const second = await openBrowserPage(counter.url, served.issueCode);
+  const visible = [first];
 
-  await second.view.navigate(`${counter.url}/failures`);
-  await second.waitForText('Nothing keeps failing.');
+  for (let tab = 1; tab < 5; tab += 1) {
+    const page = await openBrowserPage(counter.url, served.issueCode);
 
-  await waitFor(() => {
-    expect(counter.countOpen()).toBe(2);
-  });
-
-  await second.hide();
-
-  await waitFor(() => {
-    expect(counter.countOpen()).toBe(1);
-  });
-
-  first.view.close();
-
-  const enrolled = await served.enrol('Laptop');
-
-  const laptop = served.client(enrolled.token);
-
-  await laptop.act('kernel.pause', {});
-
-  const paused = await second.waitForText('No task takes a new step until you resume it.');
-
-  expect(paused).toInclude('nixie is paused by you');
-});
-
-test('it leaves room for four visible windows and a send beside three minimized windows on HTTP/1', async () => {
-  const ctx = await setupTest();
-  const model = await ctx.writeModel([]);
-  const served = await ctx.start(model);
-  const first = await openBrowserPage(served.url, served.issueCode);
-
-  await first.signIn();
-
-  const openWindow = async () => {
-    const page = await openBrowserPage(served.url, served.issueCode);
-
-    await page.view.navigate(`${served.url}/failures`);
+    await page.view.navigate(`${counter.url}/failures`);
     await page.waitForText('Nothing keeps failing.');
 
-    return page;
-  };
-
-  for (let tab = 0; tab < 3; tab += 1) {
-    const page = await openWindow();
-
-    await page.hide();
+    visible.push(page);
   }
 
-  for (let tab = 0; tab < 3; tab += 1) {
-    await openWindow();
-  }
+  await waitFor(() => {
+    expect(counter.countOpen()).toBe(5);
+  });
+
+  const hidden = await openBrowserPage(counter.url, served.issueCode);
+
+  await hidden.view.navigate(`${counter.url}/failures`);
+
+  await waitFor(() => {
+    expect(counter.countOpen()).toBe(6);
+  });
+
+  await hidden.hide();
+
+  await waitFor(() => {
+    expect(counter.countOpen()).toBe(5);
+  });
+
+  const states = await Promise.all(
+    [...visible, hidden].map((page) => page.view.evaluate('document.visibilityState')),
+  );
+
+  expect(states).toStrictEqual(['visible', 'visible', 'visible', 'visible', 'visible', 'hidden']);
 
   await first.clickButton('Pause nixie');
-
-  const paused = await first.waitForText('No task takes a new step until you resume it.');
-
-  expect(paused).toInclude('nixie is paused by you');
+  await first.waitForText('No task takes a new step until you resume it.');
 });

@@ -10,38 +10,13 @@ export const browserPageView: PageView = {
       navigation !== undefined && 'nextHopProtocol' in navigation ? navigation.nextHopProtocol : '';
 
     const multiplexed = protocol === 'h2' || protocol === 'h3';
-    let hidden: AbortController | null = null;
 
-    const release = (): void => {
-      hidden?.abort();
-      hidden = null;
-    };
+    // A background HTTP/1 stream can take the last connection a visible window needs.
+    onChange(!multiplexed && !isDocumentVisible());
 
-    const update = (isShown: boolean, isSuspended: boolean): void => {
-      if (isSuspended || isShown || multiplexed) {
-        release();
-        onChange(isSuspended);
-      } else if (hidden === null) {
-        const slot = new AbortController();
-
-        hidden = slot;
-
-        void runHiddenFeed(slot.signal, (hasSlot) => {
-          if (hidden === slot) {
-            onChange(!hasSlot);
-          }
-        });
-      }
-    };
-
-    update(isDocumentVisible(), false);
-
-    const stop = subscribeToPage(update);
-
-    return () => {
-      stop();
-      release();
-    };
+    return subscribeToPage((isShown, isSuspended) => {
+      onChange(isSuspended || (!multiplexed && !isShown));
+    });
   },
 };
 
@@ -78,50 +53,4 @@ function subscribeToPage(onChange: (isShown: boolean, isSuspended: boolean) => v
   globalThis.document.addEventListener('visibilitychange', update, options);
 
   return () => listening.abort();
-}
-
-// One hidden feed leaves room for four visible windows and a request on HTTP/1.
-// Queue only after a miss so an uncontested hide keeps the current stream and its reads.
-async function runHiddenFeed(
-  signal: AbortSignal,
-  onSlot: (hasSlot: boolean) => void,
-): Promise<void> {
-  const name = 'nixie-hidden-feed';
-
-  const hold = async (): Promise<void> => {
-    if (!signal.aborted) {
-      onSlot(true);
-
-      await new Promise<void>((resolve) => {
-        signal.addEventListener('abort', () => resolve(), { once: true });
-      });
-    }
-  };
-
-  try {
-    const held = await globalThis.navigator.locks.request(
-      name,
-      { ifAvailable: true },
-      async (lock) => {
-        if (lock === null) {
-          return false;
-        }
-
-        await hold();
-
-        return true;
-      },
-    );
-
-    if (!held && !signal.aborted) {
-      onSlot(false);
-
-      await globalThis.navigator.locks.request(name, { signal }, hold);
-    }
-  } catch {
-    // A browser that denies access to Web Locks cannot reserve a connection.
-    if (!signal.aborted) {
-      onSlot(false);
-    }
-  }
 }
