@@ -17,6 +17,7 @@ function setupTest() {
   const open = new Set<object>();
 
   const counts = { opened: 0 };
+  const failures: Error[] = [];
 
   const spy = spyOn(search, 'create').mockImplementation((options) =>
     create({
@@ -33,6 +34,12 @@ function setupTest() {
           close: () => {
             open.delete(index);
             index.close();
+
+            const failure = failures.shift();
+
+            if (failure) {
+              throw failure;
+            }
           },
         };
       },
@@ -43,7 +50,7 @@ function setupTest() {
     spy.mockRestore();
   });
 
-  return { readIndexes: () => ({ hasOpened: counts.opened > 0, open: open.size }) };
+  return { failures, readIndexes: () => ({ hasOpened: counts.opened > 0, open: open.size }) };
 }
 
 test('it keeps a message and waits while no reply was queued', async () => {
@@ -578,3 +585,21 @@ test.each(['restart', 'crash'] as const)(
     });
   },
 );
+
+test('it preserves the refused start and the index close failure', async () => {
+  const indexes = setupTest();
+
+  const failure = new Error('index close failed');
+
+  indexes.failures.push(failure);
+
+  const reserved = defineFeature<object>()({ name: 'system', subjects: {}, migrations: [] });
+
+  const started = startTestDistribution((given) => ({
+    features: [...buildGarden(given).features, reserved.feature({ operations: {} })],
+  }));
+
+  await expect(started).rejects.toMatchObject({
+    errors: [expect.objectContaining({ message: expect.stringContaining('system') }), failure],
+  });
+});

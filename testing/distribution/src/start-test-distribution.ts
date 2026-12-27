@@ -18,6 +18,7 @@ import invariant from 'tiny-invariant';
 import { buildTalkFeature } from './build-talk-feature.ts';
 import { buildTestServices } from './build-test-services.ts';
 import { createTestModel } from './create-test-model.ts';
+import { makeCloseDistribution } from './make-close-distribution.ts';
 import type { BuildFeatures, Caller, TestDistribution, TestDistributionOptions } from './types.ts';
 
 const THREAD_ID = 'talk';
@@ -95,7 +96,7 @@ export async function startTestDistribution<const Features extends readonly Feat
     },
   );
 
-  const closeSearches = makeCloseSearches(searches);
+  const close = makeCloseDistribution(searches, outside.model.close);
 
   // A refused start has opened the search indexes, and no cleanup is registered for them yet.
   const startFirstHost = async () => {
@@ -115,7 +116,13 @@ export async function startTestDistribution<const Features extends readonly Feat
         readFileFacts: (wired, file) => current.parts.services.files.readFileFacts(wired, file),
       });
     } catch (error) {
-      await closeSearches();
+      try {
+        await close();
+      } catch (error_) {
+        throw new AggregateError([error, error_], 'test distribution start and cleanup failed', {
+          cause: error_,
+        });
+      }
 
       throw error;
     }
@@ -123,9 +130,8 @@ export async function startTestDistribution<const Features extends readonly Feat
 
   const running = { host: await startFirstHost() };
 
-  // Registered after the host, so the host has stopped when these run.
-  onTestFinished(closeSearches);
-  onTestFinished(outside.model.close);
+  // Registered after the host, so the host has stopped when this runs.
+  onTestFinished(close);
 
   const settle = async (): Promise<void> => {
     await waitForQuiet();
@@ -277,18 +283,6 @@ export async function startTestDistribution<const Features extends readonly Feat
     get kernel() {
       return readHost();
     },
-  };
-}
-
-// Bun 1.5 keeps each onTestFinished callback, and all it can reach, until the process ends. So the
-// cleanup empties the list, and is made out here, where it can reach nothing else of its test.
-function makeCloseSearches(
-  searches: { readonly close: () => Promise<void> }[],
-): () => Promise<void> {
-  return async () => {
-    for (const search of searches.splice(0)) {
-      await search.close();
-    }
   };
 }
 
