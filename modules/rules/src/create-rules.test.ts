@@ -59,8 +59,15 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     apply: () => Promise.resolve(done({ ok: true })),
   });
 
+  // Listing every operation reads even this unrelated description.
+  const shareDescription = { reads: 0 };
+
   const share = kit.operation({
-    description: 'Shares a note.',
+    get description() {
+      shareDescription.reads += 1;
+
+      return 'Shares a note.';
+    },
     input: z.object({ title: z.string() }),
     output: z.object({ ok: z.boolean() }),
     effects: ['notebook.publish'],
@@ -257,6 +264,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
 
   return {
     zone,
+    shareDescription,
     cards,
     shippedNotes,
     knownHosts,
@@ -1330,6 +1338,28 @@ test("it closes the assistant's card about a rule once you change that rule, and
     'Retire this rule: Ask before notebook.write.',
     'Write the note groceries.',
   ]);
+});
+
+test('it writes your rule without listing other operations', async () => {
+  const ctx = await setupTest();
+
+  const before = ctx.shareDescription.reads;
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'note review', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  expect({ written, reads: ctx.shareDescription.reads - before }).toStrictEqual({
+    written: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [{ type: 'rules.rule', id: expect.any(String) }],
+      value: { rule: expect.stringMatching(/^rul_/u), version: 1 },
+      changed: 'write\nnote review\nask\nnotebook.write',
+    },
+    reads: 0,
+  });
 });
 
 test('it describes a plain rule without reading the time zone or names', async () => {
