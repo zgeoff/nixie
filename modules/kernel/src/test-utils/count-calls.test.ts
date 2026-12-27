@@ -66,14 +66,14 @@ test('it counts each call that reads a file', () => {
   expect({ calls, runs }).toStrictEqual({ calls: 2, runs: 100 });
 });
 
-test('it stops repeating the work once the minimum reaches zero', () => {
+test('it keeps one repeat for the resource check when the first run has no calls', () => {
   let runs = 0;
 
   const calls = countCalls(() => {
     runs += 1;
   });
 
-  expect({ calls, runs }).toStrictEqual({ calls: 0, runs: 1 });
+  expect({ calls, runs }).toStrictEqual({ calls: 0, runs: 2 });
 });
 
 test('it leaves out a call that only some runs of the work make, as the engine does', () => {
