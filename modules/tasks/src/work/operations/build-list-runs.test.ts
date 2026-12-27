@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { startTestDistribution } from '@heynixie/test-distribution';
+import invariant from 'tiny-invariant';
 import { createTasks } from '../create-tasks.ts';
 import { buildMockTasksOptions } from '../test-utils/build-mock-tasks-options.ts';
 
@@ -35,20 +37,24 @@ test('it lists each past run once across its pages', async () => {
 
   const names = Array.from({ length: 52 }, (_, index) => `Bed ${index}`);
 
-  // With no model selected, each run waits until the user stops it.
-  const batchSize = 10;
+  // Stopping ends the run in the same transaction. Let workers settle once before reading the pages.
+  const owner = ctx.kernel.capability();
 
-  for (let index = 0; index < names.length; index += batchSize) {
-    const batch = names.slice(index, index + batchSize);
+  for (const name of names) {
+    const created = await owner.act('tasks.create', { name, brief: 'Dig it.', report: 'none' });
 
-    const tasks = await Promise.all(
-      batch.map((name) =>
-        ctx.owner.act('tasks.create', { name, brief: 'Dig it.', report: 'none' }),
-      ),
+    invariant(created.kind === 'done' && created.value.kind === 'created', () =>
+      JSON.stringify(created),
     );
 
-    await Promise.all(tasks.map((task) => ctx.owner.act('tasks.stop', { taskID: task.taskID })));
+    const stopped = await owner.act('tasks.stop', { taskID: created.value.taskID });
+
+    invariant(stopped.kind === 'done' && stopped.value.kind === 'stopped', () =>
+      JSON.stringify(stopped),
+    );
   }
+
+  await waitForQuiet();
 
   const first = await ctx.owner.act('tasks.runs', {});
   const second = await ctx.owner.act('tasks.runs', { cursor: first.cursor ?? '' });
