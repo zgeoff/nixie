@@ -248,9 +248,134 @@ test('it shows the words of a reply as nixie writes them, and the reply in their
     }),
   ]);
 
-  page.tell(buildMockWireEvent({ eventKind: 'threads.said', clear: { threadID: 'conversation' } }));
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: { type: 'threads.message', id: 'msg-1' },
+      clear: { threadID: 'conversation' },
+    }),
+  );
 
   await page.rendered.findByText('The ferns are dry.');
 
   expect(writing).not.toBeInTheDocument();
+});
+
+test.each(['before', 'after'] as const)(
+  'it keeps one reply without a spinner when the turn finishes %s the reply event and the read waits',
+  async (order) => {
+    const ctx = setupTest();
+    const page = renderConversation(ctx.stub);
+    const turn = { threadID: 'conversation', turnID: 'turn-1' };
+
+    await page.rendered.findByText(/^No messages yet/u);
+
+    page.open();
+    page.preview({ kind: 'text-delta', ...turn, text: 'The ferns are dry.' });
+
+    await page.rendered.findByRole('progressbar', { name: 'nixie is working' });
+    await page.rendered.findByText('The ferns are dry.');
+
+    const gate = ctx.stub.hold('conversation.read');
+    const reply = { type: 'threads.message', id: 'msg-2' };
+
+    ctx.stub.updateValue('conversation.read', [
+      {
+        messageID: reply.id,
+        atMs: 1_800_000_000_000,
+        state: 'present',
+        author: { kind: 'sender', sender: 'assistant' },
+        text: 'The ferns are dry.',
+      },
+    ]);
+
+    const said = buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: reply,
+      clear: { threadID: turn.threadID },
+    });
+
+    const finish = { kind: 'turn-ended', ...turn, outcome: 'finished' } as const;
+
+    const steps = {
+      before: () => {
+        page.preview(finish);
+        page.tell(said);
+      },
+      after: () => {
+        page.tell(said);
+        page.preview(finish);
+      },
+    };
+
+    steps[order]();
+
+    await waitFor(() => {
+      expect(page.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+    });
+
+    expect(page.rendered.getAllByText('The ferns are dry.')).toHaveLength(1);
+
+    gate.resolve();
+
+    await waitFor(() => {
+      expect(page.rendered.queryByLabelText('nixie is writing')).toBeNull();
+    });
+
+    expect(page.rendered.getAllByText('The ferns are dry.')).toHaveLength(1);
+  },
+);
+
+test('it keeps the final words when a tool reply arrives during the next answer', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+  const turn = { threadID: 'conversation', turnID: 'turn-1' };
+  const reply = { type: 'threads.message', id: 'msg-1' };
+
+  await page.rendered.findByText(/^No messages yet/u);
+
+  page.open();
+  page.preview({ kind: 'text-delta', ...turn, text: 'Checking.' });
+
+  await page.rendered.findByText('Checking.');
+
+  const gate = ctx.stub.hold('conversation.read');
+
+  ctx.stub.updateValue('conversation.read', [
+    buildMockMessage({ text: 'Checking.', author: { kind: 'actor', actorID: 'actor-assistant' } }),
+  ]);
+
+  page.preview({ kind: 'tool-use', ...turn, name: 'garden_water' });
+  page.preview({ kind: 'text-delta', ...turn, text: 'Watered.' });
+
+  await page.rendered.findByText('Watered.');
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: reply,
+      clear: { threadID: turn.threadID },
+    }),
+  );
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.rendered.getAllByLabelText('nixie is writing')).toHaveLength(1);
+  });
+
+  expect(page.rendered.getAllByText('Checking.')).toHaveLength(1);
+  expect(page.rendered.getByLabelText('nixie is writing')).toHaveTextContent('Watered.');
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'agent.message',
+      subject: { type: 'agent.thread', id: 'conversation' },
+      clear: { turnID: turn.turnID, stop: 'tool_uses', reply },
+    }),
+  );
+
+  await page.rendered.findByText('Watered.');
+
+  expect(page.rendered.getAllByText('Checking.')).toHaveLength(1);
 });

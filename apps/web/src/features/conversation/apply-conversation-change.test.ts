@@ -5,7 +5,7 @@ import { buildMockMessage } from './test-utils/build-mock-message.ts';
 test('it adds the messages a catch-up read after the ones it holds', () => {
   const state = applyConversationChange(
     emptyLiveConversation,
-    { kind: 'read', messages: [buildMockMessage()], youID: 'actor-owner' },
+    { kind: 'read', messages: [buildMockMessage()] },
     null,
   );
 
@@ -32,9 +32,13 @@ test('it builds the preview of a turn from its text and tool uses', () => {
     emptyLiveConversation,
   );
 
+  expect(state.replies).toStrictEqual([
+    { turnID: 'turn-1', afterCalls: 0, messageID: null, text: 'Let me ' },
+  ]);
+
   expect(state.turn).toStrictEqual({
     turnID: 'turn-1',
-    text: 'Let me check.',
+    text: 'check.',
     calls: [{ name: 'garden_water', outcome: 'asked' }],
   });
 });
@@ -70,7 +74,7 @@ test('it clears the preview text once a reply arrives as a message, and keeps th
   );
 
   const state = applyConversationChange(
-    before,
+    applyConversationChange(before, { kind: 'said', erased: false, messageID: 'msg-2' }, null),
     {
       kind: 'read',
       messages: [
@@ -80,7 +84,6 @@ test('it clears the preview text once a reply arrives as a message, and keeps th
           text: 'Your fern is a Boston fern.',
         }),
       ],
-      youID: 'actor-owner',
     },
     null,
   );
@@ -104,7 +107,7 @@ test("it keeps the preview text when only the owner's own message arrives", () =
 
   const state = applyConversationChange(
     before,
-    { kind: 'read', messages: [buildMockMessage()], youID: 'actor-owner' },
+    { kind: 'read', messages: [buildMockMessage()] },
     null,
   );
 
@@ -172,4 +175,40 @@ test('it notes each message nixie reports forgotten once', () => {
   );
 
   expect(state.forgottenIDs).toStrictEqual(['msg-1', 'msg-3']);
+});
+
+test.each([{ kind: 'opened' }, { kind: 'forgotten', messageIDs: ['msg-2'] }] as const)(
+  'it drops the waiting reply on $kind',
+  (change) => {
+    const state = applyConversationChange(
+      {
+        ...emptyLiveConversation,
+        replies: [{ turnID: 'turn-1', afterCalls: 0, messageID: 'msg-2', text: 'Checking.' }],
+      },
+      change,
+      null,
+    );
+
+    expect(state.replies).toStrictEqual([]);
+  },
+);
+
+test('it drops the finished preview when the answer saved no message', () => {
+  const turn = { turnID: 'turn-1', threadID: 'conversation' };
+
+  const writing = applyConversationChange(
+    emptyLiveConversation,
+    { kind: 'preview', preview: { kind: 'text-delta', ...turn, text: 'Checking.' } },
+    null,
+  );
+
+  const finished = applyConversationChange(
+    writing,
+    { kind: 'preview', preview: { kind: 'turn-ended', ...turn, outcome: 'finished' } },
+    null,
+  );
+
+  const state = applyConversationChange(finished, { kind: 'closed', turnID: turn.turnID }, null);
+
+  expect(state.replies).toStrictEqual([]);
 });

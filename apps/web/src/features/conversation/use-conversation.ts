@@ -3,11 +3,11 @@ import { use, useEffect, useRef, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { readAgain } from '../../system/act/read-again.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { useActors } from '../../system/actors/use-actors.ts';
 import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useLiveUnavailable } from '../../system/live/use-live-unavailable.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ConversationChange, LiveConversation } from './apply-conversation-change.ts';
 import { applyConversationChange, emptyLiveConversation } from './apply-conversation-change.ts';
@@ -21,6 +21,7 @@ import type { EndedTurn, Message, TurnPreview } from './types.ts';
 export interface ConversationView {
   readonly status: 'pending' | 'failed' | 'ready';
   readonly messages: readonly Message[];
+  readonly replies: LiveConversation['replies'];
   readonly turn: TurnPreview | null;
   readonly endedTurns: readonly EndedTurn[];
   readonly isLiveUnavailable: boolean;
@@ -61,7 +62,6 @@ export function useConversation(
   const queryClient = useQueryClient();
   const feed = useLiveFeed();
   const isLiveUnavailable = useLiveUnavailable();
-  const youID = useActors().youID;
   const openTurnID = use(OpenTurnContext);
 
   const newestPage = buildOperationQuery(nixie, 'conversation.read', {
@@ -131,7 +131,7 @@ export function useConversation(
         isWanted,
       );
 
-      apply({ kind: 'read', messages: read, youID });
+      apply({ kind: 'read', messages: read });
     };
 
     const readForgotten = async (isWanted: () => boolean): Promise<void> => {
@@ -193,6 +193,25 @@ export function useConversation(
       feed.subscribe((event) => {
         if (event.kind === 'opened') {
           apply({ kind: 'opened' });
+        } else if (event.kind === 'event') {
+          const record = event.event;
+
+          if (record.eventKind === 'threads.said' && isConversationMessage(record)) {
+            apply({ kind: 'said', messageID: record.subject.id, erased: record.erased });
+          } else if (
+            record.subject.id === CONVERSATION_THREAD_ID &&
+            ((record.eventKind === 'agent.turn-ended' &&
+              pickField(record.clear, 'outcome') === 'finished') ||
+              (record.eventKind === 'agent.message' &&
+                pickField(record.clear, 'reply') === undefined &&
+                pickField(record.clear, 'stop') !== 'tool_uses'))
+          ) {
+            const turnID = pickField(record.clear, 'turnID');
+
+            if (typeof turnID === 'string') {
+              apply({ kind: 'closed', turnID });
+            }
+          }
         } else if (event.kind === 'preview' && event.preview.threadID === CONVERSATION_THREAD_ID) {
           apply({ kind: 'preview', preview: event.preview });
         }
@@ -206,7 +225,7 @@ export function useConversation(
         stop();
       }
     };
-  }, [feed, nixie, youID]);
+  }, [feed, nixie]);
 
   const hasEarlier = earlier.hasEarlier ?? (page.data?.length ?? 0) >= pageSize;
   const oldest = messages[0]?.messageID;
@@ -263,6 +282,9 @@ export function useConversation(
   return {
     status: pickStatus(page),
     messages,
+    replies: live.replies.filter(
+      (reply) => !messages.some((message) => message.messageID === reply.messageID),
+    ),
     turn: live.turn,
     endedTurns: live.endedTurns,
     isLiveUnavailable,
