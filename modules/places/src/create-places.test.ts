@@ -322,7 +322,7 @@ test.each(['known', 'blocked'])(
   },
 );
 
-test('it leaves no word of a place once you forget it', async () => {
+test('it forgets a place and keeps the action record', async () => {
   const ctx = await startPlacesHost();
   const placeID = await ctx.mark('sam@orchard.example', 'Samwise Reed');
 

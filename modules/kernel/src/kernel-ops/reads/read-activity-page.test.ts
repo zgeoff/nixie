@@ -456,7 +456,7 @@ test('it never finds a word of a result that expired, and still finds its summar
   });
 });
 
-test('it never finds a word of a result a forget erased', async () => {
+test('it finds the earlier result after the book is forgotten', async () => {
   const ctx = await setupTest();
   const lent = await ctx.lend('Dune', 'Okafor');
 

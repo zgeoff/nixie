@@ -29,8 +29,8 @@ export interface ForgetConfirmationProps {
 }
 
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
-  const owner = useWebModules().find((module) =>
-    module.subjects?.types.includes(props.subject.type),
+  const owner = useWebModules().find(
+    (module) => module.subjects?.types.includes(props.subject.type) === true,
   );
 
   const call: ForgetCall = props.call ??

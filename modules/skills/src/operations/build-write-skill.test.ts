@@ -80,7 +80,7 @@ test('it brings back your retired skill when you write the same text', async () 
   expect(skills.map((skill) => skill.state)).toStrictEqual(['in-force']);
 });
 
-test('it leaves no text of a write in its record once you forget the skill', async () => {
+test('it keeps the earlier write in activity after the skill is forgotten', async () => {
   const ctx = await setupTest();
 
   await writeSkill(ctx, 'conversation', 'garden', 'Feed the koi.');
@@ -97,7 +97,7 @@ test('it leaves no text of a write in its record once you forget the skill', asy
   expect(JSON.stringify(activity)).toMatch(/koi|goldfish/u);
 });
 
-test('it leaves no text or name in the record of an edit, a retirement or a restore once you forget the skill', async () => {
+test('it keeps the edit history in activity after the skill is forgotten', async () => {
   const ctx = await setupTest();
   const written = await writeSkill(ctx, 'conversation', 'koi-pond', 'Feed them.');
 

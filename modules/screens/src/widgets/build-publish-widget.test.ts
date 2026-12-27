@@ -178,7 +178,7 @@ test('it takes a page that names a declared picture by its address', async () =>
   expect(result.kind).toBe('done');
 });
 
-test('it names a file that is gone since its original was forgotten', async () => {
+test('it publishes a copied file after its original is forgotten', async () => {
   const ctx = await setupTest();
   const tides = await ctx.addWidget();
   const fileID = await ctx.paint();

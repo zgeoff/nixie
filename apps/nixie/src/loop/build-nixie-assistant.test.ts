@@ -1010,7 +1010,7 @@ test('it tells the conversation once that the owner rejected a held call, across
   expect(told).toHaveLength(1);
 });
 
-test('it tells the conversation what the owner decided after a forget renews the transcript', async () => {
+test('it tells the conversation what the owner decided without clearing the transcript', async () => {
   const ctx = await setupTest([
     { text: 'I will water the ferns.' },
     { text: 'Good, the skill is saved.' },
@@ -2705,7 +2705,7 @@ test.each([
   expect(set).toMatchObject(row.expected);
 });
 
-test("it leaves a forgotten reminder's words out of the conversation's next request", async () => {
+test('it keeps earlier words about a forgotten reminder in the next request', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Nothing else is due.' }]);
   const reminderID = await ctx.setReminder('Call the plumber', ctx.readNowMs() + 60_000);
 

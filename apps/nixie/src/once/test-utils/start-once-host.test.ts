@@ -184,7 +184,7 @@ test('it replays the saved result without reading the forgotten note again', asy
       .length,
   }).toStrictEqual({
     readRecorded: ['post.note'],
-    replayed: [read.results[0]],
+    replayed: read.results.slice(0, 1),
     prepared: [],
     readActions: 1,
   });

@@ -237,7 +237,7 @@ test('it pages on from a cursor taken before its own message was forgotten', asy
   ]);
 });
 
-test('it finds a message by neither words nor meaning once a subject it copies is forgotten', async () => {
+test('it lists the delivered message under others after its source is forgotten', async () => {
   const ctx = await setupTest();
   const id = await ctx.startJob('move', 'find a flat near the park');
 
@@ -432,7 +432,7 @@ test.each([
   },
 );
 
-test('it finds no message whose source was forgotten, as the activity search finds no action drawn on it', async () => {
+test('it still finds the message and the action after their source is forgotten', async () => {
   const ctx = await setupTest();
   const id = await ctx.startJob('move', 'find a flat near the park');
 

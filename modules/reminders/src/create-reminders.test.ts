@@ -172,7 +172,7 @@ test.each([
   });
 });
 
-test('it leaves no timer and no message of a repeat forgotten between two of its times', async () => {
+test('it stops the repeat and keeps the message that already arrived', async () => {
   const ctx = await setupTest();
 
   const reminderID = await ctx.setReminder({

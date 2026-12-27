@@ -386,7 +386,7 @@ test('it takes a send off the list once the rules are checked, and leaves anothe
   expect(failing.map((entry) => entry.send?.actionID)).toStrictEqual([waiting]);
 });
 
-test('it takes a send off the list once its action is forgotten, and erases the reason from the log', async () => {
+test('it takes the send off the list but keeps its log when the action is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.faults.unruled.add('fern@example.test');

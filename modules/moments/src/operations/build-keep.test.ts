@@ -129,7 +129,7 @@ test('it tells the conversation, and only it, of a moment that a task kept', asy
   ]);
 });
 
-test("it takes back what it told of a task's moment once the task is forgotten", async () => {
+test('it keeps the notice about a moment after the task is forgotten', async () => {
   const ctx = await startMomentHost();
   const task = await ctx.nameTask('plan', 'Quince plan');
   const message = await ctx.post('Draw the plan.', 'plan');

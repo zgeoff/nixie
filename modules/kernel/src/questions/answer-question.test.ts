@@ -448,7 +448,7 @@ test('#kernel.answer records the edited input on the answer and keeps the held i
   });
 });
 
-test('#kernel.answer leaves no copy of the action in its question once the action is forgotten', async () => {
+test('#kernel.answer keeps the question record after the action is forgotten', async () => {
   const ctx = await setupTest();
   const asked = await ctx.ask('north');
   const version = await ctx.readVersion(asked.questionID);

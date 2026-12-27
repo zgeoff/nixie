@@ -225,7 +225,7 @@ test('it asks nobody about an edit from a version that is no longer current', as
   });
 });
 
-test('it closes the card of a held edit once a source it cites is forgotten', async () => {
+test('it leaves an edit open after a cited source is forgotten', async () => {
   const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
   const letter = await ctx.writeLetter();
 

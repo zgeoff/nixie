@@ -660,7 +660,7 @@ test("it lets a covered call run after the assistant read the owner's skill and 
   expect(decision).toStrictEqual({ kind: 'run' });
 });
 
-test('it erases the write, and both the instructions and the file the assistant read, when the owner forgets the skill', async () => {
+test('it erases the skill itself after the assistant read its instructions and file', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.attempt('skills.write', {

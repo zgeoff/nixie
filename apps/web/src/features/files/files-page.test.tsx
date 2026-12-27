@@ -251,7 +251,7 @@ test.each([
   expect(ctx.onKind).toHaveBeenCalledExactlyOnceWith(kind);
 });
 
-test("it shows each module's line once a file is forgotten, and not before", async () => {
+test('it explains what stays before you forget a file', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
 
@@ -896,7 +896,7 @@ test('it keeps a forgotten file away when the list cannot be read again', async 
   expect(ctx.listTiles(rendered)).toStrictEqual(['beds.csv']);
 });
 
-test('it takes the forgotten file alone away when no module forgets more with it', async () => {
+test('it takes only the forgotten file away', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
   const madeWith = { type: 'garden.order', id: 'order-1' };

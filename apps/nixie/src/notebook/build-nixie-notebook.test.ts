@@ -611,7 +611,7 @@ test.each([
   expect(opened).not.toContain('orchard');
 });
 
-test("it erases a message's words from a walk that showed them, once the user forgets the message", async () => {
+test('it keeps the result of an earlier walk after the message is forgotten', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
   await ctx.post('The quokka sleeps by the kiln.');

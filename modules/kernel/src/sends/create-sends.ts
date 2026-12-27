@@ -280,9 +280,12 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
     },
 
     abandonForForget: async (ktx, actionID) => {
-      const rows = await readSends(ktx, ['queued', 'waiting-answer', 'unknown', 'working']);
-
-      const ended = rows.filter((row) => row.action_id === actionID);
+      const ended = await ktx.db
+        .selectFrom('kernel_sends')
+        .selectAll()
+        .where('action_id', '=', actionID)
+        .where('state', 'in', ['queued', 'waiting-answer', 'unknown', 'working'])
+        .execute();
 
       ktx.afterCommit(() => {
         context.failures.clearSend(actionID);
