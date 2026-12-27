@@ -242,10 +242,13 @@ test('it shows the words of a reply as nixie writes them, and the reply in their
   });
 
   ctx.stub.updateValue('conversation.read', [
-    buildMockMessage({
-      author: { kind: 'actor', actorID: 'actor-assistant' },
+    {
+      messageID: 'msg-1',
+      atMs: 1_800_000_000_000,
+      state: 'present',
+      author: { kind: 'sender', sender: 'assistant' },
       text: 'The ferns are dry.',
-    }),
+    },
   ]);
 
   page.tell(
@@ -261,7 +264,7 @@ test('it shows the words of a reply as nixie writes them, and the reply in their
   expect(writing).not.toBeInTheDocument();
 });
 
-test.each(['before', 'after'] as const)(
+test.each(['before', 'after', 'on reconnect before'] as const)(
   'it keeps one reply without a spinner when the turn finishes %s the reply event and the read waits',
   async (order) => {
     const ctx = setupTest();
@@ -303,6 +306,9 @@ test.each(['before', 'after'] as const)(
     const finish = { kind: 'turn-ended', ...turn, outcome: 'finished' } as const;
 
     const steps = {
+      'on reconnect before': () => {
+        page.open();
+      },
       before: () => {
         page.preview(finish);
         page.tell(said);

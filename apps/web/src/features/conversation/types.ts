@@ -12,6 +12,7 @@ export interface TurnCall {
 }
 
 export interface ReplyPreview {
+  readonly untilRead?: true;
   readonly messageID: string;
   readonly text: string;
 }
@@ -25,6 +26,7 @@ export interface TurnPreview {
 
 // A turn that ended while this page watched, placed after the newest message at its end.
 export interface EndedTurn {
+  readonly messageID?: string;
   readonly turnID: string;
   readonly outcome: TurnEnded['outcome'];
 

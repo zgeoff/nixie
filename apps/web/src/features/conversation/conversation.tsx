@@ -254,7 +254,8 @@ export function Conversation(props: ConversationProps): ReactNode {
           onSend={outbox.send}
           renderNotesAfter={notes.renderAfter}
           previews={
-            conversation.turn?.text.trim() &&
+            conversation.turn !== null &&
+            conversation.turn.text.trim() !== '' &&
             (!hasTurnEnded || conversation.turn.messageID !== undefined)
               ? [...conversation.replies, conversation.turn]
               : conversation.replies

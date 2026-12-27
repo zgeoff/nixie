@@ -681,6 +681,19 @@ test('it tries a hook that throws again with the same answer, and asks the model
 
   await ctx.settle();
 
+  const records = await ctx.readRecords();
+
+  const replies = records.flatMap((record) =>
+    record.kind === 'message' ? [record.reply?.id] : [],
+  );
+
+  const streamed = ctx.updates.flatMap((update) =>
+    update.kind === 'text-delta' ? [update.messageID] : [],
+  );
+
+  expect(replies).toStrictEqual([expect.any(String)]);
+  expect(replies).toStrictEqual(streamed);
+
   expect({
     count: ctx.requests.length,
     ended,

@@ -150,6 +150,7 @@ test('it ends the turn after the newest message, with the words of the reply it 
       {
         turnID: 'turn-1',
         outcome: 'interrupted',
+        messageID: 'unfinished',
         text: 'The ferns need',
         afterMessageID: 'msg-2',
       },
@@ -241,6 +242,7 @@ test('it drops failed words before the next attempt streams in the same turn', (
 
   const previews = [
     { kind: 'text-delta', ...turn, messageID: 'msg-1', text: 'Discarded. ' },
+    { kind: 'turn-started', ...turn },
     { kind: 'retry-wait', threadID: turn.threadID, reason: 'overloaded', nextAtMs: 100 },
     { kind: 'retry-wait-ended', threadID: turn.threadID },
     { kind: 'text-delta', ...turn, messageID: 'msg-2', text: 'Final' },
@@ -328,4 +330,126 @@ test('it drops forgotten words even when the save event has not arrived', () => 
   );
 
   expect(state.replies).toStrictEqual([]);
+});
+
+test('it removes interrupted tool text when the saved message arrives or is forgotten first', () => {
+  const turn = { turnID: 'turn', threadID: 'conversation' };
+
+  const writing = applyConversationChange(
+    emptyLiveConversation,
+    {
+      kind: 'preview',
+      preview: { kind: 'text-delta', ...turn, messageID: 'msg-1', text: 'Checking.' },
+    },
+    null,
+  );
+
+  const interrupted = applyConversationChange(
+    writing,
+    { kind: 'preview', preview: { kind: 'turn-ended', ...turn, outcome: 'interrupted' } },
+    null,
+  );
+
+  const read = applyConversationChange(
+    interrupted,
+    { kind: 'read', messages: [buildMockMessage({ text: 'Checking.' })] },
+    null,
+  );
+
+  const forget = { kind: 'forgotten', messageIDs: ['msg-1'] } as const;
+
+  expect(interrupted.endedTurns[0]?.text).toBe('Checking.');
+  expect(read.endedTurns[0]?.text).toBe('');
+  expect(applyConversationChange(read, forget, null).endedTurns[0]?.text).toBe('');
+  expect(applyConversationChange(interrupted, forget, null).endedTurns[0]?.text).toBe('');
+});
+
+test.each([
+  { kind: 'retry-wait', reason: 'overloaded', nextAtMs: 100, threadID: 'conversation' },
+  { kind: 'model-wait', waitsFor: { kind: 'sandbox-host' }, threadID: 'conversation' },
+] as const)('it keeps the same reply through $kind without further deltas', (preview) => {
+  const turn = { turnID: 'turn', threadID: 'conversation' };
+  const reply = { messageID: 'msg-1', text: 'Checking.' };
+
+  const writing = applyConversationChange(
+    emptyLiveConversation,
+    { kind: 'preview', preview: { kind: 'text-delta', ...turn, ...reply } },
+    null,
+  );
+
+  const waiting = applyConversationChange(writing, { kind: 'preview', preview }, null);
+
+  const saved = applyConversationChange(
+    waiting,
+    { kind: 'said', messageID: reply.messageID, erased: false },
+    null,
+  );
+
+  expect(waiting.turn?.text).toBe(reply.text);
+  expect(saved.replies).toStrictEqual([reply]);
+});
+
+test('it leaves legacy text alone on replay and clears it on an assistant read', () => {
+  const writing = applyConversationChange(
+    emptyLiveConversation,
+    {
+      kind: 'preview',
+      preview: { kind: 'text-delta', threadID: 'conversation', turnID: 'turn', text: 'New' },
+    },
+    null,
+  );
+
+  const replay = applyConversationChange(
+    writing,
+    { kind: 'said', messageID: 'old', erased: false },
+    null,
+  );
+
+  const read = applyConversationChange(
+    writing,
+    {
+      kind: 'read',
+      messages: [
+        {
+          author: { kind: 'sender', sender: 'assistant' },
+          messageID: 'new',
+          state: 'present',
+          atMs: 1,
+          text: 'New',
+        },
+      ],
+    },
+    null,
+  );
+
+  expect(replay.turn?.text).toBe('New');
+  expect(read.turn?.text).toBe('');
+});
+
+test('it releases only unconfirmed words after the reconnect read', () => {
+  const reply = { messageID: 'msg-1', text: 'Checking.' };
+
+  const writing = applyConversationChange(
+    emptyLiveConversation,
+    {
+      kind: 'preview',
+      preview: { kind: 'text-delta', threadID: 'conversation', turnID: 'turn', ...reply },
+    },
+    null,
+  );
+
+  const opened = applyConversationChange(writing, { kind: 'opened' }, null);
+  const stale = applyConversationChange(opened, { kind: 'read', messages: [] }, null);
+
+  const confirmed = applyConversationChange(
+    stale,
+    { kind: 'said', messageID: reply.messageID, erased: false },
+    null,
+  );
+
+  const caughtUp = { kind: 'read', messages: [], reopened: true } as const;
+
+  expect(stale.replies[0]?.text).toBe(reply.text);
+  expect(applyConversationChange(stale, caughtUp, null).replies).toStrictEqual([]);
+  expect(applyConversationChange(confirmed, caughtUp, null).replies).toStrictEqual([reply]);
 });
