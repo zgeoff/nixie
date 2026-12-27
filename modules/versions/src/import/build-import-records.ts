@@ -8,13 +8,13 @@ import type { ChangeDraft } from '../tx/types.ts';
 import type { ChangeKind, Reference, TableShape, VersionedCore } from '../types.ts';
 
 // Who made a change at the source, and when, under the event ID the source gave it.
-export interface ImportedStamp {
+interface ImportedStamp {
   readonly eventID: string;
   readonly atMs: number;
   readonly actorID: string;
 }
 
-export interface ImportedVersion<Body> extends ImportedStamp {
+interface ImportedVersion<Body> extends ImportedStamp {
   readonly content:
     | { readonly kind: 'present'; readonly body: Body }
     | { readonly kind: 'erased'; readonly erasedAtMs: number | null };
@@ -22,7 +22,7 @@ export interface ImportedVersion<Body> extends ImportedStamp {
   readonly clear?: JsonObject;
 }
 
-export interface ImportedFlag<Flag extends string> extends ImportedStamp {
+interface ImportedFlag<Flag extends string> extends ImportedStamp {
   readonly name: Flag;
 }
 

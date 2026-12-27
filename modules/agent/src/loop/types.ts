@@ -11,7 +11,7 @@ import type { ReadResultsInput } from './operations/read-results-input.ts';
 import type { ResultPage } from './reads/read-result-page.ts';
 import type { TurnsRequest } from './reads/read-turns.ts';
 import type { TranscriptRef, TurnView } from './reads/types.ts';
-import type { ClearReason, LoopTables } from './state/types.ts';
+import type { LoopTables } from './state/types.ts';
 
 export type LoopFeature = Feature<LoopScope, LoopOperations>;
 
@@ -226,31 +226,8 @@ export type LoopOperations = {
   >;
 };
 
-// A historical cursor belongs to the thread whose messages it tracks.
-export interface CursorClear {
-  readonly messageID: string;
-}
-
-// Marks a thread for renewal, so its next request opens with its recent messages read again, or for a
-// fresh start, which opens with none.
-export interface ClearedClear {
-  readonly reason: ClearReason;
-}
-
 interface ReadResultsRefusal {
   readonly kind: 'no-thread' | 'unknown-result' | 'inside-character' | 'past-end';
-}
-
-export interface CompactedClear {
-  readonly turnID: string | null;
-  readonly requestID: string | null;
-
-  // null shows the summary's time in the zone that each transcript opened in.
-  readonly zone: string | null;
-}
-
-export interface CompactedPayload {
-  readonly summary: string;
 }
 
 // A thread began another transcript, or lost the one it had.

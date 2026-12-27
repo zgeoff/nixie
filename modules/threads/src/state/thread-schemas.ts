@@ -101,15 +101,7 @@ export const THREAD_SCHEMAS = {
   restored: z.object({ copiedAtMs: z.int(), threads: restoredThreads }),
 };
 
-export type OpenedClear = z.infer<typeof THREAD_SCHEMAS.opened>;
-
-export type SaidClear = z.infer<typeof THREAD_SCHEMAS.said>;
-
 export type DeliveredClear = z.infer<typeof THREAD_SCHEMAS.delivered>;
-
-export type TakenClear = z.infer<typeof THREAD_SCHEMAS.taken>;
-
-export type StepEndedClear = z.infer<typeof THREAD_SCHEMAS.stepEnded>;
 
 export const SUBJECT_LIST = z.array(subjectRef);
 export const OPERATION_LIST = z.array(z.string());
