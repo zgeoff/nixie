@@ -185,6 +185,11 @@ export function buildGarden(parts: GardenParts) {
     output: z.string(),
     impact: pickImpact,
     describe: () => ({ sentence: 'Look over the garden', fields: [] }),
+    prepare: async (_input, context) => {
+      await hooks.looking?.(context.signal);
+
+      return null;
+    },
     apply: () => {
       parts.looks.count += 1;
 

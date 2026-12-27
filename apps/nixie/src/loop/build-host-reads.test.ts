@@ -3,6 +3,38 @@ import { defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { buildHostReads } from './build-host-reads.ts';
 
+test('it frees the store when a context reader ignores cancellation', async () => {
+  const host = await startTestHost({ features: [] });
+
+  const reads = buildHostReads();
+
+  reads.bind(host.host);
+
+  const started = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+
+  const stop = new AbortController();
+
+  const reading = reads.read(() => {
+    started.resolve();
+
+    return held.promise;
+  }, stop.signal);
+
+  await started.promise;
+
+  stop.abort();
+
+  const next = host.host.readPorts(() => Promise.resolve('free'));
+
+  try {
+    await expect(reading).toReject();
+    await expect(next).resolves.toBe('free');
+  } finally {
+    held.resolve();
+  }
+});
+
 test('it holds a read asked before the host started, and answers it from the host', async () => {
   const kit = defineFeature<object>()({
     name: 'garden',

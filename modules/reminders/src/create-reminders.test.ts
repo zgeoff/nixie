@@ -261,7 +261,7 @@ test('it leaves distant reminder payloads unopened on the first page', async () 
   const opened = result.sources?.map((source) => source.id) ?? [];
 
   expect(opened).toContain(ids.at(-1) ?? '');
-  expect(opened).not.toContain(ids[0] ?? '');
+  expect(opened.filter((id) => ids.includes(id))).toHaveLength(3);
 });
 
 test('it gives every reminder once over the pages of a long list, the one set last first', async () => {

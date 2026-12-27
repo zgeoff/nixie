@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { READS_REMINDERS } from '../constants.ts';
 import { listRemindersInput } from '../inputs/list-reminders-input.ts';
 import { parseRecentTimes } from '../state/parse-recent-times.ts';
-import { parseReminderContent } from '../state/parse-reminder-content.ts';
+import { readReminderContent } from '../state/read-reminder-content.ts';
 import type { ReminderContent, ReminderPorts, ReminderRow, RemindersScope } from '../types.ts';
 import { toReminderID } from './to-reminder-id.ts';
 
@@ -84,7 +84,8 @@ interface ReadableReminder {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BATCH_SIZE = 8;
 
-// Open a few payloads together. An unreadable row still advances the scan, even across batches.
+// Scan metadata in batches, but open only through the first reminder that won't fit.
+// An unreadable row still advances the scan, even across batches.
 async function* readReadableReminders(
   tx: ReadTx<RemindersScope>,
   after: number | null,
@@ -106,12 +107,10 @@ async function* readReadableReminders(
       .limit(BATCH_SIZE)
       .execute();
 
-    const payloads = await tx.readPayloads(rows.map((row) => row.content_event_id));
-
     for (const row of rows) {
       before = row.set_seq;
 
-      const content = parseReminderContent(payloads.get(row.content_event_id));
+      const content = await readReminderContent(tx, row);
 
       if (content !== null) {
         yield { row, content };

@@ -413,14 +413,18 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           threadPictureLimit: options.pictureLimits?.[feature] ?? null,
 
           // Each read acts under a key of its own, so a rebuilt transcript never gets an old answer.
-          actForContext: async (operation, input) => {
+          actForContext: (signal) => async (operation, input) => {
+            if (signal.aborted) {
+              return { kind: 'stopped', hasBegun: false };
+            }
+
             if (!listContextOperations().includes(operation)) {
               return { kind: 'unreachable', operation };
             }
 
             const readID = await step.commit((tx) => Promise.resolve(tx.newID()));
 
-            return step.act(`context/${readID}`, operation, input);
+            return step.act(`context/${readID}`, operation, input, { signal });
           },
           onUpdate: options.onUpdate ?? (() => {}),
           settings,

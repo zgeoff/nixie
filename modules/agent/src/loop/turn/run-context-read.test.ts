@@ -39,6 +39,55 @@ test('it continues with the other context when a reader stalls', async () => {
   }
 });
 
+test('it calls off the context action when the source runs out of time', async () => {
+  const held = Promise.withResolvers<void>();
+  const entered = Promise.withResolvers<AbortSignal>();
+  const results: string[] = [];
+
+  const ctx = await startGarden({
+    readContext: () => [
+      async (query) => {
+        const result = await query.act('garden.look', {});
+
+        results.push(result.kind);
+
+        return [];
+      },
+    ],
+  });
+
+  ctx.hooks.looking = (signal) => {
+    entered.resolve(signal);
+
+    return held.promise;
+  };
+
+  const answer = ctx.scriptHeld({ text: 'It is sunny.' });
+
+  try {
+    await ctx.say('What is the weather?');
+
+    const signal = await entered.promise;
+
+    ctx.clock.advance(3000);
+
+    await answer.entered;
+
+    held.resolve();
+
+    await ctx.settle();
+
+    expect(signal.aborted).toBe(true);
+    expect(results).toHaveLength(1);
+    expect(results).not.toContain('done');
+  } finally {
+    held.resolve();
+    answer.release();
+
+    await ctx.settle();
+  }
+});
+
 async function setupTest() {
   // Runs as the source is asked about a change, before it answers.
   const asking: { next: () => Promise<unknown> } = { next: () => Promise.resolve() };

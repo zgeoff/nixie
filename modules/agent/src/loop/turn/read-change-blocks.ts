@@ -16,12 +16,10 @@ export async function readChangeBlocks(
   turnID: string,
   changed: readonly Changed[],
 ): Promise<readonly ReadBlock[] | null> {
-  const query = buildContextQuery(run, { text: '', changed, opening: null });
-
   const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
 
   const blocks = await runUntilInterrupted(run, turnID, (interrupted) =>
-    Promise.race([readInTime(run, query, interrupted), readNothingOnAbort(interrupted)]),
+    Promise.race([readInTime(run, changed, interrupted), readNothingOnAbort(interrupted)]),
   );
 
   return blocks === null ? null : blocks.map((block) => ({ block, startSeq }));
@@ -29,12 +27,13 @@ export async function readChangeBlocks(
 
 async function readInTime(
   run: StepRun,
-  query: ContextQuery,
+  changed: readonly Changed[],
   interrupted: AbortSignal,
 ): Promise<readonly ContextBlock[]> {
   const over = new AbortController();
 
   const signal = AbortSignal.any([run.ctx.signal, interrupted, over.signal]);
+  const query = buildContextQuery(run, { text: '', changed, opening: null }, signal);
 
   const waitUntilLate = async () => {
     await toSettledResult(run.runtime.sleep(CONTEXT_WAIT_MS, signal));

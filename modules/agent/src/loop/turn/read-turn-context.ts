@@ -28,11 +28,11 @@ export async function readTurnContext(
 
   const read = await run.ctx.read((tx) => readInputs(tx, inputs));
 
-  const query = buildContextQuery(run, { text: read.text, changed: read.changed, opening });
+  const asked = { text: read.text, changed: read.changed, opening };
 
   const blocks = await runUntilInterrupted(run, turnID, (interrupted) =>
     Promise.race([
-      readAllBlocks(run, query, AbortSignal.any([run.ctx.signal, interrupted])),
+      readAllBlocks(run, asked, AbortSignal.any([run.ctx.signal, interrupted])),
       waitForAbort(interrupted).then(() => null),
     ]),
   );
@@ -79,7 +79,7 @@ function collectRepeated(record: LoopRecord): readonly Reference[] {
 
 async function readAllBlocks(
   run: StepRun,
-  query: ContextQuery,
+  asked: Pick<ContextQuery, 'text' | 'changed' | 'opening'>,
   signal: AbortSignal,
 ): Promise<readonly ReadBlock[]> {
   if (run.runtime.context.length === 0) {
@@ -91,6 +91,7 @@ async function readAllBlocks(
   const over = new AbortController();
 
   const combined = AbortSignal.any([signal, over.signal]);
+  const query = buildContextQuery(run, asked, combined);
 
   const waitForLimit = async () => {
     await toSettledResult(run.runtime.sleep(CONTEXT_WAIT_MS, combined));

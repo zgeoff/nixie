@@ -7,7 +7,7 @@ interface ReadingHost {
 
 export interface HostReads {
   // Reads through the host, and waits for it when it hasn't started yet.
-  readonly read: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
+  readonly read: <T>(work: (wired: WiredRead) => Promise<T>, signal?: AbortSignal) => Promise<T>;
 
   // The short ID that the assistant reads for a thing, or null.
   readonly readShortID: (wired: WiredRead, subject: SubjectRef) => Promise<string | null>;
@@ -23,10 +23,31 @@ export function buildHostReads(): HostReads {
   const bound = Promise.withResolvers<ReadingHost>();
 
   return {
-    read: async (work) => {
+    read: async (work, signal) => {
       const host = await bound.promise;
 
-      return host.readPorts(work);
+      if (signal === undefined) {
+        return host.readPorts(work);
+      }
+
+      // End the transaction itself so a stalled reader releases the shared connection.
+      return host.readPorts(async (wired) => {
+        signal.throwIfAborted();
+
+        const stopped = Promise.withResolvers<never>();
+
+        const onAbort = () => {
+          stopped.reject(new Error('the context read ended'));
+        };
+
+        signal.addEventListener('abort', onAbort, { once: true });
+
+        try {
+          return await Promise.race([work(wired), stopped.promise]);
+        } finally {
+          signal.removeEventListener('abort', onAbort);
+        }
+      });
     },
     readShortID: async (wired, subject) => {
       const host = await bound.promise;

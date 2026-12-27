@@ -3,8 +3,6 @@ import { text } from '@heynixie/threads';
 import { buildMessage } from '@heynixie/threads/test-utils';
 import type { MessageReader } from '../../surfaces/types.ts';
 import type { ModelRequest } from '../../types.ts';
-import { LOOP_KINDS } from '../constants.ts';
-import { readRecordsSince } from '../state/read-records-since.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
 
@@ -1666,13 +1664,25 @@ test('it reads only the unfinished turn for live status', async () => {
   await ctx.say('How was yesterday?');
   await ctx.settle();
 
-  const readSinceTurnEnd = () =>
-    ctx.readAgent((tx) => readRecordsSince(tx, 'bed', LOOP_KINDS.turnEnded));
+  const finished = await ctx.readRecords();
 
-  const idle = await readSinceTurnEnd();
+  const boundary = finished.at(-1)?.seq;
+  const statements = ctx.recordStatements();
+
   const closed = await ctx.readOpenTurnID();
+  const retry = await ctx.readRetry();
 
-  expect(idle).toStrictEqual([]);
+  const reads = statements.filter(
+    (statement) =>
+      statement.sql.includes('from "agent_records"') && statement.sql.startsWith('select *'),
+  );
+
+  expect(reads.map((statement) => statement.parameters)).toStrictEqual([
+    ['bed', boundary],
+    ['bed', boundary],
+  ]);
+
+  expect(retry).toBeNull();
   expect(closed).toBeNull();
 
   ctx.model.isSet = false;
@@ -1680,15 +1690,13 @@ test('it reads only the unfinished turn for live status', async () => {
   await ctx.say('How about today?');
   await ctx.settle();
 
-  const records = await readSinceTurnEnd();
+  const records = await ctx.readRecords();
 
-  const inputs = records.filter((record) => record.kind === 'input');
-
-  expect(inputs).toHaveLength(1);
+  const input = records.findLast((record) => record.kind === 'input');
 
   const opened = await ctx.readOpenTurnID();
 
-  expect(opened).toBe(inputs[0]?.turnID ?? '');
+  expect(opened).toBe(input?.turnID ?? '');
 });
 
 test('#readRetry gives why a turn waits for its model and when it tries again, after a restart too', async () => {
@@ -1737,6 +1745,37 @@ test('it keeps what you say and waits for a model, on a nixie that runs none', a
     waitsFor: { kind: 'model', provider: null, text: 'This nixie runs no model.' },
     requests: [],
   });
+});
+
+test('it keeps no model wait when the thread ends during model selection', async () => {
+  const ctx = await setupTest();
+
+  const entered = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+
+  await ctx.plant('orchard');
+
+  ctx.model.waitsFor = { kind: 'sandbox-host' };
+
+  ctx.hooks.choosing = () => {
+    entered.resolve();
+
+    return held.promise;
+  };
+
+  await ctx.sayTo('orchard', 'Check the harvest.');
+
+  await entered.promise;
+
+  const stopping = ctx.stopRun('orchard');
+
+  held.resolve();
+
+  await stopping;
+
+  await ctx.settle();
+
+  expect(ctx.readModelWait('orchard')).toBeNull();
 });
 
 test('it releases a model wait when the one-off thread ends', async () => {
