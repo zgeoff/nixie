@@ -20,7 +20,7 @@ import { toStartedByView } from '../view/to-started-by-view.ts';
 import { toUsedView } from '../view/to-used-view.ts';
 import { notFoundRefusal } from './change-refusal.ts';
 
-const PAGE_RUNS = 50;
+const DEFAULT_RUNS_PER_PAGE = 50;
 const runOutcome = z.enum(['done', 'failed', 'stopped']);
 
 const listRunsInput = z.strictObject({
@@ -78,9 +78,10 @@ export function buildListRuns(
   z.infer<typeof listRunsOutput>,
   z.infer<typeof notFoundRefusal>
 > {
+  const perPage = parts.options.runsPerPage ?? DEFAULT_RUNS_PER_PAGE;
+
   return {
-    description:
-      "Lists the past runs of the tasks, newest first, 50 at a time, each with how it ended, what it used, what started it and the first line of its report. passed lists the times that came late or were skipped, and why, from since on, or from the last 7 days. Use it to answer what a task did, or why it didn't run. Give a runID to read that run's whole report.",
+    description: `Lists the past runs of the tasks, newest first, ${perPage} at a time, each with how it ended, what it used, what started it and the first line of its report. passed lists the times that came late or were skipped, and why, from since on, or from the last 7 days. Use it to answer what a task did, or why it didn't run. Give a runID to read that run's whole report.`,
     toolName: 'tasks_runs',
     input: listRunsInput,
     content: [],
@@ -109,9 +110,9 @@ export function buildListRuns(
         return done({ runs: await readRunViews(tx, rows, true), passed: [], cursor: null });
       }
 
-      const rows = await readRunRows(tx, input);
+      const rows = await readRunRows(tx, input, perPage);
 
-      const page = rows.slice(0, PAGE_RUNS);
+      const page = rows.slice(0, perPage);
       const last = page.at(-1);
 
       return done({
@@ -191,13 +192,17 @@ async function readNames(
   return names;
 }
 
-function readRunRows(tx: ReadTx<TasksScope>, input: ListRunsInput): Promise<TaskRunRow[]> {
+function readRunRows(
+  tx: ReadTx<TasksScope>,
+  input: ListRunsInput,
+  perPage: number,
+): Promise<TaskRunRow[]> {
   let query = tx.db
     .selectFrom('tasks_runs')
     .selectAll()
     .where('state', '!=', 'open')
     .orderBy('opened_seq', 'desc')
-    .limit(PAGE_RUNS + 1);
+    .limit(perPage + 1);
 
   if (input.taskID !== undefined) {
     query = query.where('task_id', '=', input.taskID);
