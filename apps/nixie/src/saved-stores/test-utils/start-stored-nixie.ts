@@ -114,7 +114,17 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const store = await openInlineStore(plan.dataPath, { log: plan.log });
 
   // The kernel can throw before or after closing the store. Both callers share its close promise.
-  cleanup.defer(store.close);
+  let kernelFailure: { readonly error: unknown } | undefined;
+
+  cleanup.defer(async () => {
+    try {
+      await store.close();
+    } catch (error) {
+      if (kernelFailure === undefined || error !== kernelFailure.error) {
+        throw error;
+      }
+    }
+  });
 
   const keyRing = openLocalKeyRing(STORY_ROOT_KEY);
 
@@ -230,20 +240,10 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   const sends = plan.purpose === 'check' ? 'held' : 'running';
 
-  const started = await startManualHost(installation, hostPlan, sends).catch(
-    async (startError: unknown) => {
-      try {
-        await cleanup.disposeAsync();
-      } catch (error) {
-        // A failed close can itself be what the kernel threw.
-        if (error !== startError) {
-          throw new SuppressedError(error, startError, 'saved store startup and cleanup failed');
-        }
-      }
-
-      throw startError;
-    },
-  );
+  const started = await startManualHost(installation, hostPlan, sends).catch((error: unknown) => {
+    kernelFailure = { error };
+    throw error;
+  });
 
   // A result means the kernel has closed the store or the running host owns it.
   cleanup.move();
