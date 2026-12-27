@@ -43,9 +43,8 @@ async function setupTest() {
 
   stack.defer(() => google.stop());
 
-  const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
-
-  stack.defer(() => speech.stop());
+  const speechServers = stack.use(new AsyncDisposableStack());
+  const standIns: Record<string, string> = {};
 
   // The token site, Gmail, and Calendar with Drive.
   const origins = new Set([
@@ -54,14 +53,12 @@ async function setupTest() {
     'https://www.googleapis.com',
   ]);
 
-  const network: Network = {
-    ...google.network,
-    fetch: (pass, url, init) =>
-      origins.has(new URL(url).origin)
-        ? google.network.fetch(pass, url, init)
-        : Promise.reject(new Error(`a request went to ${url}`)),
-  };
+  const answerRequest: Network['fetch'] = (pass, url, init) =>
+    origins.has(new URL(url).origin)
+      ? google.network.fetch(pass, url, init)
+      : Promise.reject(new Error(`a request went to ${url}`));
 
+  const network: Network = { ...google.network, fetch: answerRequest };
   const scripted = buildScriptedProvider([]);
   const clock = buildJourneyClock(Date.parse('2027-03-01T09:00:00Z'));
 
@@ -76,7 +73,7 @@ async function setupTest() {
       origin: 'https://nixie.example',
       model: { ...buildScriptedModels(), harness: () => scripted.provider },
     },
-    network: buildStandInNetwork(network, { 'https://api.grok.com': speech.url }),
+    network: buildStandInNetwork(network, standIns),
   });
 
   invariant(started.kind === 'started', `nixie did not start: ${JSON.stringify(started)}`);
@@ -198,7 +195,15 @@ async function setupTest() {
 
       return listed.map((one) => one.operation).filter((name) => name.startsWith('google.'));
     },
-    speech,
+    startSpeech: () => {
+      const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
+
+      speechServers.defer(() => speech.stop());
+
+      standIns['https://api.grok.com'] = speech.url;
+
+      return speech;
+    },
 
     // Gives nixie the key of the speech service, and starts a call from your browser.
     startCall: async () => {
@@ -236,7 +241,7 @@ async function setupTest() {
 
       invariant(read.kind === 'done', `the health read ended ${read.kind}`);
 
-      return JSON.stringify(read.value);
+      return read.value.parts.map((part) => part.part);
     },
     post: (text: string) => nixie.you.act('conversation.post', { text }),
     createTask: async (name: string) => {
@@ -378,9 +383,12 @@ test('it gives a call the tools that read a calendar, and no other tool of Googl
   const ctx = await setupTest();
 
   await ctx.connect();
+
+  const speech = ctx.startSpeech();
+
   await ctx.startCall();
 
-  const offered = ctx.speech.sessions[0]?.tools ?? [];
+  const offered = speech.sessions[0]?.tools ?? [];
 
   expect(offered.filter((name) => /^(?:calendar|gmail|drive|google)_/u.test(name))).toStrictEqual([
     'calendar_list_calendars',
@@ -402,7 +410,9 @@ test('it reads an event on a call with its words fenced, because somebody else m
     end: '2027-03-02T10:00:00Z',
   });
 
-  ctx.speech.script(
+  const speech = ctx.startSpeech();
+
+  speech.script(
     {
       use: [
         {
@@ -416,13 +426,13 @@ test('it reads an event on a call with its words fenced, because somebody else m
 
   await ctx.startCall();
 
-  ctx.speech.hear('What is on tomorrow?');
+  speech.hear('What is on tomorrow?');
 
   await waitFor(() => {
-    expect(ctx.speech.sessions[0]?.results).toHaveLength(1);
+    expect(speech.sessions[0]?.results).toHaveLength(1);
   });
 
-  expect(ctx.speech.sessions[0]?.results[0]).toMatch(
+  expect(speech.sessions[0]?.results[0]).toMatch(
     /<tool-result source="untrusted" field="events\.0\.title" fence="[\w-]+">\nPrune the pears\n/u,
   );
 });
@@ -431,57 +441,7 @@ test('it names Google in the health of nixie', async () => {
   const ctx = await setupTest();
   const health = await ctx.readHealth();
 
-  expect(health).toInclude('"google"');
-});
-
-test('it wakes the conversation on a mail that it waits for', async () => {
-  const ctx = await setupTest();
-  const connected = await ctx.connect();
-
-  ctx.script(
-    {
-      toolUses: [
-        {
-          name: 'triggers_set',
-          input: {
-            when: {
-              on: 'google.mail-arrived',
-              match: { accountID: connected.accountID, from: ['seeds@orchard.example'] },
-            },
-          },
-        },
-      ],
-    },
-    { text: 'I will watch for it.' },
-    { text: 'The seeds are on their way.' },
-  );
-
-  await ctx.post('Tell me when the seed shop writes.');
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
-  });
-
-  // The first look takes its place in the mailbox, and a later one finds what came since.
-  await waitFor(() => {
-    expect(ctx.google.requests.some((request) => request.address.endsWith('/profile'))).toBeTrue();
-  });
-
-  await ctx.google.waitForAnswers();
-
-  ctx.google.gmail
-    .open('wren@example.org')
-    .deliver({ from: 'seeds@orchard.example', subject: 'Your marrows' });
-
-  ctx.advance(3 * 60_000);
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(3);
-  });
-
-  const woken = JSON.stringify(ctx.requests[2]?.messages);
-
-  expect(woken).toInclude('Your marrows');
+  expect(health).toContain('google');
 });
 
 test('it keeps a mail trigger while the account is off and tells the conversation when it is forgotten', async () => {
@@ -603,7 +563,7 @@ test.each(['task', 'account'])(
   },
 );
 
-test('it shows the model no word of a mail once you forgot its account', async () => {
+test('it wakes the conversation on matching mail and removes its words after you forget the account', async () => {
   const ctx = await setupTest();
   const connected = await ctx.connect();
 
@@ -645,6 +605,10 @@ test('it shows the model no word of a mail once you forgot its account', async (
     expect(ctx.requests).toHaveLength(3);
   });
 
+  const woken = JSON.stringify(ctx.requests[2]?.messages);
+
+  expect(woken).toInclude('Your marrows');
+
   const forgotten = await ctx.browser.act('google.forget-account', {
     accountID: connected.accountID,
   });
@@ -655,11 +619,9 @@ test('it shows the model no word of a mail once you forgot its account', async (
     expect(ctx.requests).toHaveLength(4);
   });
 
-  const woken = JSON.stringify(ctx.requests[2]?.messages);
   const after = JSON.stringify(ctx.requests[3]);
 
   expect(forgotten.kind).toBe('done');
-  expect(woken).toInclude('Your marrows');
   expect(after).not.toInclude('Your marrows');
   expect(after).not.toInclude('orchard.example');
 });
