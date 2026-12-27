@@ -67,6 +67,8 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
       await endTakeOver(plan, kept, context);
       await endLapsedAsk(plan, context);
 
+      const pending = plan.live.pendingConnection;
+
       const facts = await context.read((tx) => readFacts(tx, plan.desktop));
 
       noteUse(plan, kept, facts);
@@ -75,6 +77,15 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
       const untilMs = findAwakeUntilMs(plan, kept, facts, context.atMs);
 
       await (untilMs === null ? endDesktop(plan, kept) : keepDesktop(plan, kept, context, facts));
+
+      if (
+        pending !== null &&
+        (kept.desktop !== null || (!facts.hasPendingPage && plan.desktop.acts.open === 0))
+      ) {
+        plan.live.pendingConnection = null;
+
+        await pending[Symbol.asyncDispose]();
+      }
 
       return { nextAtMs: pickNextAtMs(plan, facts, untilMs) };
     },

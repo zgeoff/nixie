@@ -41,6 +41,9 @@ export interface LiveDesk {
   readonly opening: Set<string>;
   readonly watches: Map<string, LiveWatch>;
 
+  // The last viewer's connection, without its screen, until the worker can join the first opening.
+  pendingConnection: AsyncDisposable | null;
+
   // The page that holds the desktop, or null. Its input stops a moment before the take-over ends.
   holder: LiveHolder | null;
 

@@ -198,6 +198,65 @@ test('it releases a forgotten page once its answer is discarded', async () => {
   expect(ctx.readAsked()).toStrictEqual(['run', 'open', 'end']);
 });
 
+test('it keeps the first tab when the last viewer leaves and the opening commits after idle expiry', async () => {
+  const ctx = await setupTest({ workers: 'running' });
+
+  const gate = ctx.pauseAfterOpen();
+
+  const page = await ctx.openPage();
+
+  ctx.desktop.fake.at = (moment) => {
+    if (moment === 'sleep') {
+      ctx.desktop.end();
+    }
+
+    return Promise.resolve();
+  };
+
+  const opening = ctx.open();
+
+  await gate.disposed;
+
+  page.close();
+
+  await waitForQuiet();
+
+  const reading = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+
+  const blocking = ctx.read(ctx.computer.feature, async () => {
+    reading.resolve();
+
+    await release.promise;
+  });
+
+  await reading.promise;
+
+  gate.commit();
+
+  await waitForQuiet();
+
+  await ctx.advance(181_000);
+
+  release.resolve();
+
+  await blocking;
+  await opening;
+  await waitForQuiet();
+
+  const screenshot = await ctx.assistant.act('computer.screenshot', {});
+
+  await ctx.advance(30 * 60_000);
+
+  expect(screenshot).toMatchObject({
+    kind: 'done',
+    value: { isWatched: false, front: { tabID: 't1' } },
+  });
+
+  expect(ctx.readAsked()).toStrictEqual(['open', 'screen', 'end']);
+  expect(ctx.desktop.connections.size).toBe(0);
+});
+
 test('it joins the guest after restart while the new opening waits to commit', async () => {
   const ctx = await setupTest({ workers: 'running', policy: denyHost('reef.example') });
 

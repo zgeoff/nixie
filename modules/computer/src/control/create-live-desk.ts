@@ -5,6 +5,7 @@ export function createLiveDesk(): LiveDesk {
     expected: new Map(),
     opening: new Set(),
     watches: new Map(),
+    pendingConnection: null,
     holder: null,
     isToldWatched: false,
     handedBackAtMs: null,
