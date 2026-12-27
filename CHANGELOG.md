@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.186.1](https://github.com/zgeoff/nixie/compare/v0.186.0...v0.186.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **computer:** keep tabs when the last viewer leaves ([#2811](https://github.com/zgeoff/nixie/issues/2811)) ([d8d1f6d](https://github.com/zgeoff/nixie/commit/d8d1f6df4e6f172c541ed53e22f274786697c8b7))
+* **computer:** limit parallel scans and retry dropped verdicts ([#2809](https://github.com/zgeoff/nixie/issues/2809)) ([01d1383](https://github.com/zgeoff/nixie/commit/01d13834447efbda28d9d9a0eed8e3c22cd7b572))
+* **web:** batch live refreshes for conversations and tasks ([#2810](https://github.com/zgeoff/nixie/issues/2810)) ([e7cf9c7](https://github.com/zgeoff/nixie/commit/e7cf9c7cb1af5e1bb1726b06ba7deceae5d48316))
+
 ## [0.186.0](https://github.com/zgeoff/nixie/compare/v0.185.2...v0.186.0) (2026-12-27)
 
 
