@@ -34,9 +34,7 @@ function setupTest() {
         },
         {
           uses: [],
-          pins: {},
-          argumentNames: [],
-          isBrought: false,
+          resolveArguments: () => null,
           names: new Map(),
           ruleRuling: () => ({ kind: 'ask', text: 'no rule allows it', credits: [] }),
           ...facts,
@@ -49,7 +47,14 @@ test('it allows your own action that widens nothing, without asking the rules', 
   const ctx = setupTest();
   const input = buildMockPolicyInput({ actor: { id: 'owner', label: 'you' } });
 
-  expect(ctx.pick({ input })).toStrictEqual({
+  const result = ctx.pick({
+    input,
+    resolveArguments: () => {
+      throw new Error('an owner action needs no operation listing');
+    },
+  });
+
+  expect(result).toStrictEqual({
     kind: 'allow',
     reason: { text: 'you acted', credits: [] },
   });
