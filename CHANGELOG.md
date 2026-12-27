@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.186.0](https://github.com/zgeoff/nixie/compare/v0.185.2...v0.186.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* **migration:** retire the one-time v1 importer ([#2807](https://github.com/zgeoff/nixie/issues/2807))
+
+### Code Refactoring
+
+* **migration:** retire the one-time v1 importer ([#2807](https://github.com/zgeoff/nixie/issues/2807)) ([fff4884](https://github.com/zgeoff/nixie/commit/fff488486611fd26345f4a66408abcc8d6a5cf15))
+
 ## [0.185.2](https://github.com/zgeoff/nixie/compare/v0.185.1...v0.185.2) (2026-12-27)
 
 
