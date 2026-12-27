@@ -99,7 +99,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
 
     // Drops the old reads of the operation, and of the names that come from it.
     const dropOld = (operation: OperationName): void => {
-      dropper.dropOldReads(buildOperationKey(operation), sharedReads);
+      dropper.dropOldReads(buildOperationKey(operation));
 
       for (const type of collectWatchedSubjectTypes(modules, operation)) {
         dropper.dropOldReads(buildSubjectNameKey(type));
@@ -131,6 +131,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
           collectWatchedOperations(batchedWatches, event.eventKind).includes(operation),
         isReading: () =>
           queryClient.isFetching({ queryKey: buildOperationKey(operation), ...sharedReads }) > 0,
+        dropOld: () => dropOld(operation),
         dropErased: () => {
           dropOld(operation);
 
@@ -139,11 +140,6 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
           }
         },
         read: async (event) => {
-          // The page may have missed an erase.
-          if (event === null) {
-            dropOld(operation);
-          }
-
           const isCurrent = await readOperation(operation, event);
 
           // A subject's name reads its module's shared reads, so it reads again only after them. A

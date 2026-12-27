@@ -30,6 +30,9 @@ interface LiveReader {
   // hundred records, so a reader with this reads once after the last of them. One without it reads on
   // each erase.
   readonly dropErased?: () => void;
+
+  // The page may have missed an erase while the stream was away.
+  readonly dropOld?: () => void;
 }
 
 // The operations whose reads may still show an old state, or 'all' from when the page leaves the
@@ -201,6 +204,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     state.isBehind = false;
 
     for (const reader of readers) {
+      reader.dropOld?.();
       startRead(reader, null, wasBehind || lateReaders.has(reader));
     }
 
