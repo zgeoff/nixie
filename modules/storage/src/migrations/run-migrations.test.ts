@@ -47,9 +47,7 @@ test.each([
   });
 });
 
-test('it compares each migration with the last schema', async () => {
-  const store = await createTestStore([]);
-
+function setupTest() {
   const owners = ['orchard', 'shed'].map((name) => ({
     name,
     migrations: [
@@ -61,6 +59,13 @@ test('it compares each migration with the last schema', async () => {
     ],
   }));
 
+  return { owners };
+}
+
+test('it compares each migration with the last schema', async () => {
+  const store = await createTestStore([]);
+
+  const owners = setupTest().owners;
   const first = store.recordStatements();
 
   const installed = await store.runMigrations(owners, 1000);
@@ -78,19 +83,28 @@ test('it compares each migration with the last schema', async () => {
 });
 
 test.each(['readMigrations', 'runMigrations'] as const)(
-  'it skips schema scans in %s for a recorded owner',
+  'it skips schema scans in %s for two recorded owners',
   async (method) => {
-    const store = await createTestStore([demoOwner]);
+    const owners = setupTest().owners;
+
+    const store = await createTestStore(owners);
 
     const queries = store.recordStatements();
 
-    await store[method]([demoOwner], 2000);
+    const result = await store[method](owners, 2000);
 
-    expect(
-      queries.filter(
+    expect({
+      result,
+      scans: queries.filter(
         (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
       ),
-    ).toStrictEqual([]);
+    }).toStrictEqual({
+      result:
+        method === 'readMigrations'
+          ? { ran: 2, pending: 0, refusal: null }
+          : { kind: 'migrated', applied: [], dormant: [] },
+      scans: [],
+    });
   },
 );
 

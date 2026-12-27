@@ -256,13 +256,15 @@ test.each(['readMigrations', 'runMigrations'] as const)(
 
     const result = await store[method](declared, 2000);
 
-    const refusal = 'refusal' in result ? result.refusal : result;
-
-    expect(refusal).toStrictEqual({
+    const refusal = {
       kind: 'refused',
       reason: 'untracked-schema',
       owner: 'shed',
       detail: expect.any(String),
-    });
+    };
+
+    const expected = method === 'readMigrations' ? { ran: 1, pending: 0, refusal } : refusal;
+
+    expect(result).toStrictEqual(expected);
   },
 );
