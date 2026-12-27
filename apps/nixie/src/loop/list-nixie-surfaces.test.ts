@@ -286,6 +286,7 @@ test('it shows the assistant when a new task starts as a date, in the list of wh
           input: {
             name: 'Beans',
             brief: 'Plan the bean rows.',
+            actions: ['time.now'],
             when: { on: 'time.at', match: { at: '2027-01-09T09:00' } },
           },
         },
