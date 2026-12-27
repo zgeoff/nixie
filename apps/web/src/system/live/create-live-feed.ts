@@ -155,7 +155,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   const gatherer = createBurstGatherer<LiveReader, WireEvent | null>({
     startTimer: options.startTimer,
     read: (reader, event) => {
-      if (reader.isReading?.(event)) {
+      if (reader.isReading?.(event) === true) {
         gatherer.add(reader, event);
       } else {
         startRead(reader, event, lateReaders.has(reader));
@@ -166,7 +166,9 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   const handleEvent = (reader: LiveReader, event: WireEvent): void => {
     const isErase = event.eventKind === ERASED_EVENT_KIND;
     const isLate = lateReaders.has(reader);
-    const shouldBatch = (isErase && reader.dropErased !== undefined) || reader.shouldBatch?.(event);
+
+    const shouldBatch =
+      (isErase && reader.dropErased !== undefined) || reader.shouldBatch?.(event) === true;
 
     if (!shouldBatch) {
       gatherer.remove(reader);

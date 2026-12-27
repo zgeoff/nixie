@@ -706,7 +706,9 @@ test('it reads only the newest turns and the notices once after a burst during a
       .filter((call) => call.operation === 'agent.turns' || call.operation === 'tasks.notices')
       .map((call) => call.input);
 
-  await waitFor(() => expect(reads()).toHaveLength(3));
+  await waitFor(() => {
+    expect(reads()).toHaveLength(3);
+  });
 
   const activity = () => stub.calls.filter((call) => call.operation === 'kernel.activity');
   const before = activity().length;
@@ -715,7 +717,9 @@ test('it reads only the newest turns and the notices once after a burst during a
 
   page.open();
 
-  await waitFor(() => expect(reads()).toHaveLength(6));
+  await waitFor(() => {
+    expect(reads()).toHaveLength(6);
+  });
 
   for (let seq = 2; seq < 12; seq += 1) {
     page.tell(

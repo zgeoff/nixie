@@ -362,7 +362,12 @@ test('it refreshes the visible thread while a read of the previous thread is sti
     );
 
     return (
-      <button type="button" onClick={() => setThreadID('second')}>
+      <button
+        type="button"
+        onClick={() => {
+          setThreadID('second');
+        }}
+      >
         {turns.isSuccess ? 'Current' : 'Next'}
       </button>
     );
@@ -389,7 +394,9 @@ test('it refreshes the visible thread while a read of the previous thread is sti
 
   const next = await rendered.findByRole('button', { name: 'Next' });
 
-  await waitFor(() => expect(stub.calls).toHaveLength(1));
+  await waitFor(() => {
+    expect(stub.calls).toHaveLength(1);
+  });
 
   stub.release('agent.turns');
 

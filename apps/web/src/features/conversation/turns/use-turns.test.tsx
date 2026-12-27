@@ -544,11 +544,15 @@ test('it reads both pages after an erase followed by a new message', async () =>
 
   await page.rendered.findByText('The first word');
 
-  await waitFor(() => expect(reads()).toHaveLength(2));
+  await waitFor(() => {
+    expect(reads()).toHaveLength(2);
+  });
 
   page.open();
 
-  await waitFor(() => expect(reads()).toHaveLength(4));
+  await waitFor(() => {
+    expect(reads()).toHaveLength(4);
+  });
 
   page.tell(buildMockWireEvent({ seq: 2, eventKind: 'events.erased' }));
 
@@ -823,17 +827,25 @@ test('it lets the earlier turns finish catching up before reading both pages aga
   const earlier = Promise.withResolvers<[]>();
   const reads = () => ctx.stub.calls.filter((call) => call.operation === 'agent.turns').length;
 
-  await waitFor(() => expect(reads()).toBe(2));
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
 
   ctx.stub.updateValueByInput('agent.turns', (input) =>
     isRecord(input) && 'untilMs' in input ? earlier.promise : [],
   );
 
-  await act(browser.show);
+  await act(() => {
+    browser.show();
+
+    return Promise.resolve();
+  });
 
   page.open();
 
-  await waitFor(() => expect(reads()).toBe(4));
+  await waitFor(() => {
+    expect(reads()).toBe(4);
+  });
 
   await act(() => {
     page.tell(
@@ -843,10 +855,14 @@ test('it lets the earlier turns finish catching up before reading both pages aga
         subject: { type: 'agent.thread', id: 'conversation' },
       }),
     );
+
+    return Promise.resolve();
   });
 
   await act(() => {
     ctx.timer.advance(1000);
+
+    return Promise.resolve();
   });
 
   const whileHeld = reads();
@@ -876,7 +892,9 @@ test('it reads stop history once for a stop that answers ten approvals', async (
 
   page.open();
 
-  await waitFor(() => expect(reads()).toBe(2));
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
 
   await act(() => {
     for (let seq = 2; seq < 12; seq += 1) {
@@ -884,10 +902,14 @@ test('it reads stop history once for a stop that answers ten approvals', async (
     }
 
     page.tell(buildMockWireEvent({ seq: 12, eventKind: 'conversation.stopped' }));
+
+    return Promise.resolve();
   });
 
   await act(() => {
     ctx.timer.advance(1000);
+
+    return Promise.resolve();
   });
 
   expect(reads()).toBe(3);
