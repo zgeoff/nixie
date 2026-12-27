@@ -641,7 +641,7 @@ test.each([
   ['a one-off', {}],
   ['an ongoing task', { ongoing: true }],
 ])(
-  'it leaves no event with the name or the brief of %s you forgot while it worked',
+  'it leaves the name and brief of %s only in prior actions and conversation records',
   async (_case, kind) => {
     const ctx = await setupTest();
 
@@ -672,8 +672,19 @@ test.each([
       briefed,
     }).toStrictEqual({
       state: 'running',
-      named: [],
-      briefed: [],
+      named: [
+        'agent.opened',
+        'kernel.action-described',
+        'kernel.action-settled',
+        'kernel.action-started',
+      ],
+      briefed: [
+        'agent.input',
+        'kernel.action-described',
+        'kernel.action-settled',
+        'kernel.action-started',
+        'threads.delivered',
+      ],
     });
   },
 );

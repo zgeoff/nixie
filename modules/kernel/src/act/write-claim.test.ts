@@ -814,7 +814,10 @@ test('it keeps the original place when a forget of the action comes between a de
         'settled withdrawn',
         'ruled 1 answer before-prepare deny',
       ],
-      row: ['new ask: The reason for this ruling was forgotten.', 'answer deny: the tide rule'],
+      row: [
+        'new ask: The reason for this ruling was forgotten.',
+        'answer deny: The reason for this ruling was forgotten.',
+      ],
     },
   });
 });

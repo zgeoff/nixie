@@ -1,12 +1,14 @@
 import { expect, test } from 'bun:test';
-import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import invariant from 'tiny-invariant';
+import { TASK_KINDS } from '../constants.ts';
 import { createTasks } from '../create-tasks.ts';
 import { buildMockTasksOptions } from '../test-utils/build-mock-tasks-options.ts';
 
-function setupTest() {
-  return startTestDistribution((given) => {
+async function setupTest() {
+  const current: { feature?: ReturnType<typeof createTasks>['feature'] } = {};
+
+  const ctx = await startTestDistribution((given) => {
     const options = buildMockTasksOptions({
       threadID: given.threadID,
       isOwner: (actor) => actor.id === given.owner.id,
@@ -17,53 +19,64 @@ function setupTest() {
     // The three ways to send a message share a tool name and cannot share one capability.
     const operations = tasks.feature.operations;
 
+    current.feature = tasks.feature;
+
     return {
       features: [
         {
           ...tasks.feature,
           operations: {
             'tasks.create': operations['tasks.create'],
-            'tasks.stop': operations['tasks.stop'],
             'tasks.runs': operations['tasks.runs'],
           },
         },
       ],
     };
   });
+
+  invariant(current.feature, 'the task feature started');
+
+  return Object.assign(ctx, { feature: current.feature });
 }
 
 test('it lists each past run once across its pages', async () => {
   const ctx = await setupTest();
 
-  const names = Array.from({ length: 52 }, (_, index) => `Bed ${index}`);
+  const created = await ctx.owner.act('tasks.create', {
+    name: 'Beds',
+    brief: 'Dig beds.',
+    ongoing: true,
+  });
 
-  // Stopping ends the run in the same transaction. Let workers settle once before reading the pages.
-  const owner = ctx.kernel.capability();
+  // Fill two pages of history without starting a worker for every run.
+  const ids = await ctx.kernel.write(ctx.feature, async (tx) => {
+    const runs: string[] = [];
 
-  for (const name of names) {
-    const created = await owner.act('tasks.create', { name, brief: 'Dig it.', report: 'none' });
+    for (let index = 0; index < 52; index += 1) {
+      const subject = tx.newSubject('tasks.run');
 
-    invariant(created.kind === 'done' && created.value.kind === 'created', () =>
-      JSON.stringify(created),
-    );
+      await tx.append({
+        kind: TASK_KINDS.runOpened,
+        subject,
+        clear: { taskID: created.taskID, threadID: 'beds', startedBy: null },
+      });
 
-    const stopped = await owner.act('tasks.stop', { taskID: created.value.taskID });
+      await tx.append({ kind: TASK_KINDS.runEnded, subject, clear: { outcome: 'done' } });
 
-    invariant(stopped.kind === 'done' && stopped.value.kind === 'stopped', () =>
-      JSON.stringify(stopped),
-    );
-  }
+      runs.push(subject.id);
+    }
 
-  await waitForQuiet();
+    return runs;
+  });
 
   const first = await ctx.owner.act('tasks.runs', {});
   const second = await ctx.owner.act('tasks.runs', { cursor: first.cursor ?? '' });
 
-  const listed = [...first.runs, ...second.runs].map((run) => run.name);
+  const listed: string[] = [...first.runs, ...second.runs].map((run) => run.runID);
 
   expect({
     sizes: [first.runs.length, second.runs.length],
     end: second.cursor,
-    listed: listed.toSorted(),
-  }).toStrictEqual({ sizes: [50, 2], end: null, listed: names.toSorted() });
+    listed,
+  }).toStrictEqual({ sizes: [50, 2], end: null, listed: ids.toReversed() });
 });

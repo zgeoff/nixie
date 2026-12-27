@@ -298,7 +298,7 @@ test('it delivers the notice of a forgotten action whose record was damaged, and
   expect(
     ctx.notices.map((notice) => ({ actionID: notice.actionID, result: notice.result?.kind })),
   ).toIncludeSameMembers([
-    { actionID: damagedID, result: 'withdrawn' },
+    { actionID: damagedID, result: 'failed' },
     { actionID: rejectedID, result: 'rejected' },
   ]);
 });
