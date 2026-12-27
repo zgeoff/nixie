@@ -265,7 +265,7 @@ test('#startFresh brings nothing back when a forget reaches the old transcript, 
     rebuilt: old.filter((word) => ctx.readRequest(4).includes(word)),
     isRebuilt: ctx.readRequest(4).includes('These are the recent messages of this thread'),
     kept: ctx.readRequest(4).includes('cellar'),
-  }).toStrictEqual({ fresh: [], rebuilt: [], isRebuilt: true, kept: true });
+  }).toStrictEqual({ fresh: [], rebuilt: [], isRebuilt: false, kept: true });
 });
 
 test('#startFresh gives the new transcript a late result of the work before with its own words alone', async () => {

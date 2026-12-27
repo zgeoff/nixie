@@ -41,7 +41,6 @@ async function writeAskerTold(
     return null;
   }
 
-  // A forget would take a copy of the name with it, and the news.
   const isForgotten = ending.state === 'forgotten';
   const name = isForgotten ? null : await readTaskName(tx, asked);
 

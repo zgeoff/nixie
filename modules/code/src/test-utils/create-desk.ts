@@ -40,7 +40,7 @@ export function createDesk() {
       const event = await tx.append({
         kind: 'desk.written',
         subject,
-        copies: [],
+
         payload: { text },
       });
 
@@ -54,7 +54,7 @@ export function createDesk() {
     const event = await tx.append({
       kind: 'desk.written',
       subject: { type: 'desk.note', id: noteID },
-      copies: [],
+
       payload: { text },
     });
 

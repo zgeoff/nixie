@@ -169,8 +169,6 @@ export function buildRead(
         return done({ kind: 'not-begun' as const, state: await readStartState(tx, session) });
       }
 
-      // What this reads repeats the session's words, so a forget of the session erases the result too.
-      // nixie knows that a result holds them once the call opens them.
       await readSessionWords(tx, [session]);
 
       return tx.send({

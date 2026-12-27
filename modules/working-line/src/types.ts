@@ -52,8 +52,6 @@ export interface OpenTurn {
   changes: number;
   askedChanges: number;
 
-  // Something was forgotten in this turn, so it shows no more lines.
-  isQuiet: boolean;
   line: string | null;
 
   // A page came since the line was sent.

@@ -160,7 +160,7 @@ function setupTest() {
   const weedBed = kit.port(async (tx) => {
     const bed = tx.newSubject('garden.bed');
 
-    await tx.append({ kind: 'garden.weeded', subject: bed, copies: [], payload: {} });
+    await tx.append({ kind: 'garden.weeded', subject: bed, payload: {} });
 
     return bed;
   });
@@ -375,7 +375,7 @@ test("#stop waits for a running worker's work and lets it write before it closes
       tx.append({
         kind: 'garden.weeded',
         subject: tx.newSubject('garden.bed'),
-        copies: [],
+
         payload: {},
       }),
     );
@@ -412,7 +412,7 @@ test("#stop lets a worker's round under way commit within the grace, and starts 
       tx.append({
         kind: 'garden.weeded',
         subject: tx.newSubject('garden.bed'),
-        copies: [],
+
         payload: {},
       }),
     );
@@ -739,7 +739,7 @@ test("#stop refuses a write from a worker's work that outlived the stop timeout,
         tx.append({
           kind: 'garden.weeded',
           subject: tx.newSubject('garden.bed'),
-          copies: [],
+
           payload: {},
         }),
       );
@@ -952,7 +952,7 @@ test('#stop closes the store once an abandoned worker lets go, and refuses the w
           tx.append({
             kind: 'garden.weeded',
             subject: tx.newSubject('garden.bed'),
-            copies: [],
+
             payload: {},
           }),
         ),

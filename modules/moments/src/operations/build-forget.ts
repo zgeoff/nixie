@@ -2,7 +2,7 @@ import { toSentenceStart } from '@heynixie/agent';
 import { done, refuse } from '@heynixie/kernel';
 import type { ApplyTx, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import { ERASES_MOMENT, MOMENT_TYPE } from '../constants.ts';
+import { ERASES_MOMENT, MOMENT_TYPE, TOOL_USE_TYPE } from '../constants.ts';
 import { momentTarget } from '../inputs/constants.ts';
 import { MOMENT_MESSAGE_TYPES } from '../messages/moment-message-types.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
@@ -12,14 +12,8 @@ import type { MomentRefusal } from './moment-refusal.ts';
 import { readShownTitle } from './read-shown-title.ts';
 
 const forgetInput = z.strictObject(momentTarget);
+const forgetOutput = z.strictObject({});
 
-const forgetOutput = z.strictObject({
-  // A damaged record hid what it links to, so something that quotes the moment may stay.
-  mayLeaveQuotes: z.literal(true).exactOptional(),
-});
-
-// Erases every version of the moment, its copies of the tool uses, its links and the message that
-// told of it. The conversation it is from stays.
 export function buildForget(parts: MomentParts) {
   return parts.kit.operation({
     description:
@@ -52,13 +46,23 @@ export function buildForget(parts: MomentParts) {
         return refuse(refusal);
       }
 
-      const erased = await tx.forget({ type: MOMENT_TYPE, id: input.momentID });
+      const uses = await tx.db
+        .selectFrom('moments_tool_uses')
+        .select('subject_id')
+        .where('moment_id', '=', input.momentID)
+        .execute();
+
+      for (const use of uses) {
+        if (use.subject_id !== null) {
+          await tx.forget({ type: TOOL_USE_TYPE, id: use.subject_id });
+        }
+      }
+
+      await tx.forget({ type: MOMENT_TYPE, id: input.momentID });
 
       await tellConversation(tx, parts, input.momentID);
 
-      const left = erased.mayLeaveQuotes === true ? ({ mayLeaveQuotes: true } as const) : {};
-
-      return done(left);
+      return done({});
     },
   });
 }

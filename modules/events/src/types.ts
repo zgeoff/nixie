@@ -18,8 +18,7 @@ export interface SubjectRef {
 export type SubjectState = 'present' | 'erased' | 'unknown';
 
 // An explicit link from one event to something else, kept as its own row. Its target need not
-// exist in the log. A forget of the target takes a 'copies'. A 'quotes' repeats the target to a model
-// or a thread, and goes with it on an expiry too.
+// exist in the log. Expiry follows quotes of a result.
 export interface Reference {
   readonly role: string;
   readonly target: SubjectRef;
@@ -82,7 +81,7 @@ export interface EventEnvelope {
 
 export type PayloadState = { readonly kind: 'present' } | ErasedPayload;
 
-// forget: you forgot it, or something it copies. expiry: an old result went, with what quotes it.
+// forget: you forgot it. expiry: an old result went, with what quotes it.
 // dropped: its feature removed the words for room.
 export type WhyErased = 'forget' | 'expiry' | 'dropped';
 
@@ -198,8 +197,7 @@ export interface KeyRing {
   fingerprint: (purpose: string, value: Uint8Array) => Uint8Array;
 }
 
-// subject alone names its events and those that copy it. With eventIDs, it names only those events,
-// erased on account of the subject.
+// A list of event IDs narrows the selection within the named subject.
 export type EraseTarget =
   | { readonly eventID: string }
   | { readonly subject: SubjectRef; readonly eventIDs?: readonly string[] };
@@ -212,34 +210,11 @@ export interface Eraser {
   readonly why?: WhyErased;
 }
 
-export interface TracedEvent {
-  readonly eventID: string;
-  readonly kind: string;
-  readonly subject: SubjectRef;
-}
-
-// What a forget of a subject reaches by recorded links.
-export interface CopyTrace {
-  // In seq order, those whose words are already gone among them.
-  readonly events: readonly TracedEvent[];
-
-  // The subject given, and each whose every event is reached or already erased.
-  readonly subjects: readonly SubjectRef[];
-
-  // Those of the subjects that no quote led to. A subject that only quotes the item is no copy of it,
-  // such as a code run that read a file.
-  readonly copied: readonly SubjectRef[];
-}
-
 export interface EraseResult {
   readonly erasedEventIDs: readonly string[];
 
-  // Each erased event's subject type once, a copy's among them.
+  // Each erased event's subject type once.
   readonly erasedSubjectTypes: readonly string[];
-
-  // The clear fields of an erased event no longer opened, so an event that quotes or copies it may
-  // be left.
-  readonly mayLeaveQuotes?: true;
 }
 
 export interface EraseQuotesResult extends EraseResult {
@@ -304,7 +279,7 @@ export interface EventLog {
   // commits. Throws on a malformed draft or a kind no projection lists, writing nothing.
   append: (tx: WriteTransaction, draft: AppendDraft) => Promise<EventEnvelope>;
 
-  // Destroys the content and key of each matching event, and of each that copies a matching subject,
+  // Destroys the content and key of each matching event, including
   // damaged ones too, and appends one events.erased when it erased any. Only an erase for expiry
   // throws when a projection's forget does. Call the store's scrub after tx commits.
   erase: (tx: WriteTransaction, target: EraseTarget, by: Eraser) => Promise<EraseResult>;
@@ -315,13 +290,6 @@ export interface EventLog {
     subject: SubjectRef,
     by: Omit<Eraser, 'why'>,
   ) => Promise<EraseResult>;
-
-  // The subject's events, each copy of the subject, the imported history they were copied from or to,
-  // and what quotes any of those. It never goes on to a copy of a copy.
-  traceCopies: (tx: ReadTransaction, subject: SubjectRef) => Promise<CopyTrace>;
-
-  // What quotes the subject, then what quotes each subject all of whose events do.
-  traceQuotes: (tx: ReadTransaction, subject: SubjectRef) => Promise<CopyTrace>;
 
   // The seq of the log's record of the last forget, or 0 when nothing was ever forgotten.
   readLastForgetSeq: (tx: ReadTransaction) => Promise<number>;
@@ -364,7 +332,7 @@ export interface EventLog {
   // payload.
   readSubjectState: (tx: ReadTransaction, subject: SubjectRef) => Promise<SubjectState>;
 
-  // Whether any event is about the subject, copies it or quotes it, also one whose words are gone.
+  // Whether any event belongs to the subject, also one whose words are gone.
   // Opens no payload.
   probeHeld: (tx: ReadTransaction, subject: SubjectRef) => Promise<boolean>;
 

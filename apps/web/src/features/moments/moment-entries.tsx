@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { ActivityLink } from '../../system/activity/activity-link.tsx';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
@@ -52,7 +51,6 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
   const FileView = useWebModules().find((module) => module.FileView !== undefined)?.FileView;
 
   // kept past the forget that drops its words
-  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
 
   return (
     <li>
@@ -77,21 +75,16 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
               <FileView file={file} key={file} />
             ),
           )}
-          <EntryForget messageID={entry.messageID} onForgotten={setMayLeaveQuotes} />
+          <EntryForget messageID={entry.messageID} onForgotten={() => {}} />
         </>
       )}
-      {mayLeaveQuotes ? (
-        <p className={pageStyles.muted} role="status">
-          {DAMAGED_MAY_LEAVE_QUOTES_TEXT}
-        </p>
-      ) : null}
     </li>
   );
 }
 
 interface EntryForgetProps {
   readonly messageID: string;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 function EntryForget(props: EntryForgetProps): ReactNode {
@@ -126,8 +119,8 @@ function EntryForget(props: EntryForgetProps): ReactNode {
       onClosed={() => {
         setOpen(false);
       }}
-      onForgotten={(mayLeaveQuotes) => {
-        props.onForgotten(mayLeaveQuotes);
+      onForgotten={() => {
+        props.onForgotten();
         void queryClient.invalidateQueries({ queryKey: buildOperationKey('moments.read') });
       }}
       question="Forget this message for good? nixie erases its text."

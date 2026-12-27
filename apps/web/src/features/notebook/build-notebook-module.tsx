@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
 import { NOTEBOOK_READS, NOTE_SUBJECT_TYPE } from './constants.ts';
-import { describeNoteLinks } from './describe-note-links.ts';
 import { nameNoteSubject } from './name-note-subject.ts';
 import { NotePage } from './note-page.tsx';
 import { NotebookCheckPage } from './notebook-check-page.tsx';
@@ -31,7 +30,6 @@ export function buildNotebookModule(options: NotebookModuleOptions): WebModule<'
     ],
     subjects: { types: [NOTE_SUBJECT_TYPE], name: nameNoteSubject },
     forgets: (subject) => ({ operation: 'notebook.forget', input: { noteID: subject.id } }),
-    describeForget: describeNoteLinks,
     erasingOperations: ['notebook.forget'],
   };
 }

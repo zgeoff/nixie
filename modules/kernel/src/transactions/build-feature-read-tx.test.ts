@@ -52,7 +52,7 @@ async function setupTest() {
       await tx.append({
         kind: 'garden.sown',
         subject: bed,
-        copies: [],
+
         payload: { crop: input.crop },
       });
 
@@ -143,7 +143,7 @@ async function setupTest() {
         const envelope = await tx.append({
           kind: 'garden.sown',
           subject,
-          copies: [],
+
           payload: { crop },
           attachments: [
             {
@@ -164,7 +164,7 @@ async function setupTest() {
         const envelope = await tx.append({
           kind: 'shed.stored',
           subject: tx.newSubject('shed.tool'),
-          copies: [],
+
           payload: { tool },
         });
 
@@ -180,7 +180,7 @@ async function setupTest() {
           kind: 'garden.sown',
           subject,
           payload: { crop },
-          copies: [source],
+          references: [source].map((target) => ({ role: 'copies', target })),
         });
 
         return { bedID: subject.id, eventID: envelope.eventID };
@@ -219,7 +219,7 @@ async function setupTest() {
       testHost.write(shed, async (tx) => {
         const subject = tx.newSubject('shed.tool');
 
-        await tx.append({ kind: 'shed.stored', subject, copies: [], payload: { tool } });
+        await tx.append({ kind: 'shed.stored', subject, payload: { tool } });
 
         return subject;
       }),
@@ -563,7 +563,7 @@ test('#readPayloads refuses a batch that holds an event the log does not hold', 
   );
 });
 
-test('#readPayloads counts each subject and what it copies as a source, in the order of the events given', async () => {
+test('#readPayloads counts the subjects read directly, in the order of the events given', async () => {
   const ctx = await setupTest();
   const bean = await ctx.sow('bean');
   const dill = await ctx.sowFrom('dill', { type: 'garden.bed', id: 'seed-tray' });
@@ -575,7 +575,6 @@ test('#readPayloads counts each subject and what it copies as a source, in the o
     value: 2,
     sources: [
       { type: 'garden.bed', id: dill.bedID },
-      { type: 'garden.bed', id: 'seed-tray' },
       { type: 'garden.bed', id: bean.bedID },
     ],
   });
@@ -746,7 +745,7 @@ test('#readOwnActions gives a mark in place of a secret field, never its value',
   });
 });
 
-test("#readOwnActions reads a forgotten action's input as erased, never its old input", async () => {
+test('#readOwnActions preserves the redacted input after forgetting the bed', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plant('bean', '1111');
 
@@ -764,11 +763,14 @@ test("#readOwnActions reads a forgotten action's input as erased, never its old 
     actorID: expect.any(String),
     askedAtMs: expect.any(Number),
     state: 'done',
-    input: { kind: 'erased' },
+    input: {
+      kind: 'present',
+      value: { crop: 'bean', code: expect.stringMatching(/^nixie-keeps-no-copy/u) },
+    },
   });
 });
 
-test('#readOwnActions lets a forget that erases an input erase the result read from it too', async () => {
+test('#readOwnActions leaves the census intact when a bed is forgotten', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plant('bean', '1111');
 
@@ -777,9 +779,9 @@ test('#readOwnActions lets a forget that erases an input erase the result read f
   const taken = await ctx.takeCensus();
   const forgotten = await ctx.forgetBed(planted.value);
 
-  expect({ taken: taken.kind, erasedResults: forgotten.erasedResults }).toStrictEqual({
+  expect({ taken: taken.kind, erasedEvents: forgotten.erasedEvents }).toStrictEqual({
     taken: 'done',
-    erasedResults: 2,
+    erasedEvents: 1,
   });
 });
 

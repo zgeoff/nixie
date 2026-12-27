@@ -29,7 +29,6 @@ async function setupTest(options: { readonly returnURL?: null } = {}) {
             endsAtMs: null,
           },
           payload: { address: account.address },
-          copies: [],
         });
       }),
   };

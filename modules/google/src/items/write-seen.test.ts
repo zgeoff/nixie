@@ -125,7 +125,7 @@ test('it gives an item that you forgot a new ID when it shows again', async () =
   expect(again).not.toBe(itemID);
 });
 
-test('it loses every trace of an item with its account', async () => {
+test('it keeps a seen item when its account is forgotten', async () => {
   const ctx = await setupTest();
   const itemID = await ctx.see();
 
@@ -139,6 +139,6 @@ test('it loses every trace of an item with its account', async () => {
 
   const item = await ctx.read(itemID);
 
-  expect(traces.after).toStrictEqual([]);
-  expect(item).toBeNull();
+  expect(traces.after).toStrictEqual(['log: google.seen']);
+  expect(item).toMatchObject({ googleID: '18c2' });
 });

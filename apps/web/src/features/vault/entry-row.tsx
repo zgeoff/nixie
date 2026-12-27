@@ -14,7 +14,7 @@ import type { VaultEntry, VaultGroup } from './types.ts';
 export interface EntryRowProps {
   readonly entry: VaultEntry;
   readonly groups: readonly VaultGroup[];
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 
   // False while the wallet is off. A card is then listed and has no buttons.
   readonly takesCards: boolean;
@@ -82,10 +82,10 @@ export function EntryRow(props: EntryRowProps): ReactNode {
           onClosed={() => {
             setForgetting(false);
           }}
-          onForgotten={(mayLeaveQuotes) => {
+          onForgotten={() => {
             hide();
 
-            props.onForgotten(mayLeaveQuotes);
+            props.onForgotten();
 
             void queryClient.invalidateQueries({
               queryKey: buildOperationKey('vault.read-entries'),

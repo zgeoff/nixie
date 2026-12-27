@@ -72,12 +72,6 @@ interface WebModule<Feature extends string> {
   // runs kernel.forget.
   forgets?: (subject: SubjectRef) => ForgetCall<Feature>;
 
-  // What this module's feature keeps that quotes, links to or holds the subject. null for nothing.
-  describeForget?: (
-    subject: SubjectRef,
-    read: ReadAct,
-  ) => Promise<ForgetDescription<Feature> | null>;
-
   // What this module can say of where a file came from. The page asks every module, and shows each
   // line. So one names the task whose thread the file is in, and another says that a code run sent it.
   // forgetNote says what a forget of the file takes with it, which the page shows before you press.
@@ -140,18 +134,6 @@ interface WebModule<Feature extends string> {
 
   // What you may do next, once this browser added a passkey. null for nothing.
   readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
-}
-
-interface ForgetDescription<Feature extends string> {
-  lines: readonly { sentence: string; items: readonly string[] }[]; // "2 notes quote it, and stay:"
-
-  // The action to run in place of a plain forget, when what you forget was made together with more: the
-  // code run, for a file it sent. The page takes it from the module that owns the subject, or else from
-  // the one that owns madeWith. For an action, which no module owns, it takes it from any module.
-  forget?: ForgetCall<Feature>;
-
-  // What the subject was made with, from the module that owns the subject.
-  madeWith?: SubjectRef;
 }
 
 // One operation with its own input, so a wrong pair fails the type check.
@@ -408,18 +390,17 @@ The vault's module does all of this. The system half of the client knows nothing
 
 ## Shared with other pieces
 
-| Contract                                             | Owner                                             | Who relies on it                    |
-| ---------------------------------------------------- | ------------------------------------------------- | ----------------------------------- |
-| `WebModule`, `startWeb` and the two `describe` hooks | the web client                                    | each feature's module               |
-| The list of modules, and the generated types         | the distribution                                  | the web client                      |
-| `act`, `find`, `live` and the file route             | [the web server](web-server.md)                   | the web client                      |
-| `madeWith` on a listed file                          | [files](files.md)                                 | `describeFile` and `describeForget` |
-| What a forget erases                                 | [events and forgetting](events-and-forgetting.md) | the confirmation's words            |
+| Contract                                             | Owner                                             | Who relies on it         |
+| ---------------------------------------------------- | ------------------------------------------------- | ------------------------ |
+| `WebModule`, `startWeb` and the two `describe` hooks | the web client                                    | each feature's module    |
+| The list of modules, and the generated types         | the distribution                                  | the web client           |
+| `act`, `find`, `live` and the file route             | [the web server](web-server.md)                   | the web client           |
+| `madeWith` on a listed file                          | [files](files.md)                                 | `describeFile`           |
+| What a forget erases                                 | [events and forgetting](events-and-forgetting.md) | the confirmation's words |
 
 ## Designer's calls and assumptions
 
-- **`describeForget` gives an action and not only a subject.** Every forget is an operation, and the
-  page can't know which one removes a code run.
+- Use the item's own operation for Forget. A file's origin never changes what you forget.
 - **An old message is looked up before it is sent.** Sending again with the same ID is safe too, but
   it would post an old message before you could discard it.
 - **Unsent messages stay on the device you typed them on.** A signed-out device keeps none.

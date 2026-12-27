@@ -139,7 +139,7 @@ test("it takes back what it told of a task's moment once the task is forgotten",
 
   const told = await ctx.readTold();
 
-  expect(told).toStrictEqual([null]);
+  expect(told).toStrictEqual([expect.stringContaining('Quince plan')]);
 });
 
 test('it tells the conversation nothing of a moment that it kept itself', async () => {

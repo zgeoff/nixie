@@ -15,7 +15,7 @@ export function buildForgetAccount(
 ): Operation<GoogleScope, z.infer<typeof accountInput>, null, z.infer<typeof noAccount>> {
   return {
     description:
-      "Forgets a Google account: ends nixie's sign-in at Google, and erases the account and what nixie saved of its mail, events and files.",
+      "Forgets a Google account: ends nixie's sign-in at Google, and erases the account. Previously saved items and messages stay.",
     input: accountInput,
     output: z.null(),
     refusal: noAccount,

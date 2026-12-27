@@ -114,7 +114,6 @@ interface EndedUse {
   readonly questionShortID: string | null;
 }
 
-// The result copies its sources, so forgetting one erases it and the next request renews.
 function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse, kept: KeptFiles) {
   const outcome = used.outcome;
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
@@ -144,7 +143,6 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse, kept
       ...(changed === undefined ? {} : { changed: { ...changed } }),
       ...(loads.length > 0 ? { loads: loads.map((tool) => toStoredTool(tool)) } : {}),
     },
-    copies: sources,
     references: [
       ...sources.map((target) => ({ role: 'quotes', target })),
       ...(outcome.actionID === undefined

@@ -163,7 +163,7 @@ test.each([
       },
     },
   ],
-])('it closes the card of %s when you forget what the assistant did', async (_way, asked) => {
+])('it closes only the card of the named action for %s', async (_way, asked) => {
   const ctx = await setupTest([
     { toolUses: [asked.toolUse] },
     { text: 'I asked you.' },
@@ -182,7 +182,10 @@ test.each([
   await waitFor(async () => {
     const open = await ctx.listQuestions();
 
-    expect({ before: before.length, open }).toStrictEqual({ before: 1, open: [] });
+    expect({ before: before.length, open: open.length }).toStrictEqual({
+      before: 1,
+      open: asked.operation === 'scripts.run' ? 1 : 0,
+    });
   });
 });
 
@@ -612,7 +615,7 @@ test('it tells the model the whole value that a script returned after the turn w
   expect(read).toContain(String.raw`{\"beds\":[\"pond\",\"wall\"]}`);
 });
 
-test('it shows the model no word of a note that a script read once you forget the note', async () => {
+test('it keeps the earlier result of a note that a script read once you forget the note', async () => {
   const ctx = await setupTest([
     {
       toolUses: [
@@ -639,7 +642,7 @@ test('it shows the model no word of a note that a script read once you forget th
 
   expect({ before: before.includes('Marrows'), after: after.includes('Marrows') }).toStrictEqual({
     before: true,
-    after: false,
+    after: true,
   });
 });
 

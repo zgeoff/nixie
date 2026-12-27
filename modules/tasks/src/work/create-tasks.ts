@@ -87,7 +87,7 @@ export function createTasks(options: CreateTasksOptions) {
   const kit = defineFeature<TasksTables>()({
     name: 'tasks',
     subjects: {
-      task: { shortIDPrefix: 'tsk', forget: 'plain' },
+      task: { shortIDPrefix: 'tsk', forget: 'never' },
       run: { shortIDPrefix: 'trn', forget: 'plain' },
       settings: { shortIDPrefix: 'tse', forget: 'plain' },
     },
@@ -246,7 +246,6 @@ async function writeReplied(tx: WriteTx<TasksScope>, reply: ModelReply): Promise
     kind: TASK_KINDS.replied,
     subject: { type: TASK_SUBJECT_TYPE, id: toTaskID(reply.threadID) },
     clear: { runID: reply.run.id },
-    copies: [],
     payload: { text: reply.text },
   });
 }

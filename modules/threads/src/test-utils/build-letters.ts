@@ -140,7 +140,7 @@ export function buildLetters(options: LettersOptions) {
               await tx.append({
                 kind: 'letters.kept',
                 subject,
-                copies: [],
+
                 payload: { ...letter },
               });
 

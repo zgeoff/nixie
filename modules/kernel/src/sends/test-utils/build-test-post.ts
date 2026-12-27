@@ -105,7 +105,7 @@ export function buildTestPost(outside: Outside) {
             kind: 'post.fetched',
             subject: page,
             clear: { url: intent.url },
-            copies: [],
+
             payload: { text: sent.text },
           });
 
@@ -178,7 +178,7 @@ export function buildTestPost(outside: Outside) {
             kind: 'post.sent',
             subject: receipt,
             clear: {},
-            copies: [],
+
             payload: {},
           });
 

@@ -1,11 +1,10 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ImageDialog } from './image-dialog.tsx';
@@ -43,7 +42,6 @@ const grid = css({
 // The pinned images, the newest first, or every image.
 export function ImagesPage(props: ImagesPageProps): ReactNode {
   const nixie = useNixieClient();
-  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
   const isAll = props.search.all === true;
   const openID = props.search.image;
   const closed: ImagesSearch = isAll ? { all: true } : {};
@@ -86,7 +84,6 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
         />
         Show all
       </label>
-      {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the images…</p> : null}
       {isListFailed ? (
         <p role="alert">
@@ -129,7 +126,7 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
           onClose={() => {
             props.onSearch(closed);
           }}
-          onForgotten={setMayLeaveQuotes}
+          onForgotten={() => {}}
           search={props.search}
         />
       )}

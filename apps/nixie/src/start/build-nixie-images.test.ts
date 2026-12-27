@@ -480,7 +480,7 @@ test('it shows a drawn picture on a page whose script names it by the ID that th
   expect(picture?.mediaType).toBe('image/png');
 });
 
-test('it loads an open page again without a picture that you forget on the Images page', async () => {
+test('it loads an open page again with a picture that you forget on the Images page', async () => {
   const ctx = await setupTest();
 
   await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
@@ -507,10 +507,13 @@ test('it loads an open page again without a picture that you forget on the Image
   const page = await ctx.readFrame(after);
   const picture = await ctx.readFrame(`${folder}/pictures/${heron?.fileID ?? ''}`);
 
-  expect([page?.mediaType, picture]).toStrictEqual(['text/html; charset=utf-8', null]);
+  expect([page?.mediaType, picture]).toStrictEqual([
+    'text/html; charset=utf-8',
+    expect.objectContaining({ mediaType: 'image/png' }),
+  ]);
 });
 
-test("it takes a widget's copy of a drawn picture with the picture that you forget", async () => {
+test("it keeps a widget's copy of a drawn picture with the picture that you forget", async () => {
   const ctx = await setupTest();
 
   await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
@@ -530,16 +533,10 @@ test("it takes a widget's copy of a drawn picture with the picture that you forg
 
   const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
 
-  expect(published).toMatchObject({
-    kind: 'refused',
-    refusal: {
-      kind: 'bad-widget',
-      problems: ['A picture of the widget is gone. Take it out of images.'],
-    },
-  });
+  expect(published.kind).toBe('done');
 });
 
-test("it takes a widget's copy of an imported picture with the photo that you forget", async () => {
+test("it keeps a widget's copy of an imported picture with the photo that you forget", async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhoto();
 
@@ -559,16 +556,10 @@ test("it takes a widget's copy of an imported picture with the photo that you fo
 
   const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
 
-  expect(published).toMatchObject({
-    kind: 'refused',
-    refusal: {
-      kind: 'bad-widget',
-      problems: ['A picture of the widget is gone. Take it out of images.'],
-    },
-  });
+  expect(published.kind).toBe('done');
 });
 
-test("it takes a widget's copy of an imported picture with the message that brought its photo", async () => {
+test("it keeps a widget's copy of an imported picture with the message that brought its photo", async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhoto();
 
@@ -584,27 +575,18 @@ test("it takes a widget's copy of an imported picture with the message that brou
 
   await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: photo.messageID } });
 
-  // The library drops the picture once what it was imported from is gone.
-  await waitFor(async () => {
-    const images = await ctx.readImages();
+  const remaining = await ctx.readImages();
 
-    expect(images).toStrictEqual([]);
-  });
+  expect(remaining).toHaveLength(1);
 
   const widgetID = z.object({ widgetID: z.string() }).parse(written).widgetID;
 
   const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
 
-  expect(published).toMatchObject({
-    kind: 'refused',
-    refusal: {
-      kind: 'bad-widget',
-      problems: ['A picture of the widget is gone. Take it out of images.'],
-    },
-  });
+  expect(published.kind).toBe('done');
 });
 
-test("it takes a widget's copy of a photo that you sent with the message that you forget", async () => {
+test("it keeps a widget's copy of a photo that you sent with the message that you forget", async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhoto();
 
@@ -620,16 +602,10 @@ test("it takes a widget's copy of a photo that you sent with the message that yo
 
   const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
 
-  expect(published).toMatchObject({
-    kind: 'refused',
-    refusal: {
-      kind: 'bad-widget',
-      problems: ['A picture of the widget is gone. Take it out of images.'],
-    },
-  });
+  expect(published.kind).toBe('done');
 });
 
-test('it blanks a photo that you sent on a screen with the message that you forget', async () => {
+test('it keeps a photo that you sent on a screen with the message that you forget', async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhoto();
   const screen = await ctx.openScreen();
@@ -652,10 +628,7 @@ test('it blanks a photo that you sent on a screen with the message that you forg
 
   await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: photo.messageID } });
 
-  await waitFor(() => {
-    expect(readIdle()).toStrictEqual([]);
-  });
-
+  expect(readIdle()).toStrictEqual(before);
   expect(before).toStrictEqual([expect.objectContaining({ kind: 'picture' })]);
 });
 

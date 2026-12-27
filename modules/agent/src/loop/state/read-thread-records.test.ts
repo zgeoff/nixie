@@ -22,7 +22,7 @@ test('it gives the same records from what an earlier read gave, with what came a
 
   expect(read).toStrictEqual(whole);
 
-  expect(read.slice(0, known.length).map((record) => record.erased)).not.toStrictEqual(
+  expect(read.slice(0, known.length).map((record) => record.erased)).toStrictEqual(
     known.map((record) => record.erased),
   );
 });

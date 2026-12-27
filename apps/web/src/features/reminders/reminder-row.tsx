@@ -18,7 +18,7 @@ type Reminder = OutputOf<'reminders.list'>['reminders'][number];
 
 export interface ReminderRowProps {
   readonly reminder: Reminder;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 const nameStyle = css({ fontWeight: 'semibold', overflowWrap: 'anywhere' });
@@ -50,8 +50,8 @@ export function ReminderRow(props: ReminderRowProps): ReactNode {
           onClosed={() => {
             setForgetOpen(false);
           }}
-          onForgotten={(mayLeaveQuotes) => {
-            props.onForgotten(mayLeaveQuotes);
+          onForgotten={() => {
+            props.onForgotten();
             void queryClient.invalidateQueries({ queryKey: buildOperationKey('reminders.list') });
           }}
           question="Forget this reminder for good? nixie erases its name and its note, and it never comes again."

@@ -28,10 +28,10 @@ export async function writeFirstGroup(tx: VaultWriteTx): Promise<Group> {
   const payload = { name: FIRST_GROUP_NAME };
 
   if (named === undefined) {
-    await tx.append({ kind: GROUP_KINDS.added, subject, copies: [], payload });
+    await tx.append({ kind: GROUP_KINDS.added, subject, payload });
   }
 
-  await tx.append({ kind: GROUP_KINDS.defaultSet, subject, copies: [], payload });
+  await tx.append({ kind: GROUP_KINDS.defaultSet, subject, payload });
 
   return { groupID, name: FIRST_GROUP_NAME, isDefault: true };
 }

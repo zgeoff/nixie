@@ -181,7 +181,7 @@ async function writeNewsKept(
   await tx.append({
     kind: TASK_KINDS.messageKept,
     subject: { type: TASK_SUBJECT_TYPE, id: starter.task_id },
-    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+
     clear: {
       from: task.task_id,
       by: 'task',

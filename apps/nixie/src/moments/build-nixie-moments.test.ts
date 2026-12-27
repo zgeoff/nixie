@@ -398,7 +398,7 @@ test('it reflects each night with the tools that the guide gives the task, under
   ).toIncludeSameMembers(['moments_find', 'moments_read', 'moments_reflect', 'log_read']);
 });
 
-test('it leaves what a model typed for a reflection in its stored transcript alone once you forget the moment, and sends it to no model again', async () => {
+test('it leaves what a model typed for a reflection in its stored transcript alone once you forget the moment, and keeps it in context', async () => {
   const ctx = await setupTest();
 
   await ctx.turn('The beans want shade.', { name: 'log_read', input: {} }, 'By the wall.');
@@ -437,8 +437,8 @@ test('it leaves what a model typed for a reflection in its stored transcript alo
 
   expect({ before, after: ctx.isInNewestRequest('They burn by noon.'), stored }).toStrictEqual({
     before: true,
-    after: false,
-    stored: ['agent.tool-use-input'],
+    after: true,
+    stored: expect.arrayContaining(['agent.tool-use-input']),
   });
 });
 
@@ -506,11 +506,11 @@ test('it keeps the IDs and versions of a recall, shows you the words beside them
     yours: { items: [{ ...item, textNow: words }], missing: [], after: null },
     isWordy: false,
     after: { items: [item], missing: [], after: null },
-    stored: [],
+    stored: expect.arrayContaining(['agent.tool-use-ended']),
   });
 });
 
-test("it leaves a forgotten task's name in no list of moments, and in no message about one", async () => {
+test('it keeps the old task name in activity after the task goes', async () => {
   const ctx = await setupTest();
 
   const keep: Record<string, string> = { title: 'The plan' };
@@ -559,7 +559,7 @@ test("it leaves a forgotten task's name in no list of moments, and in no message
 
   expect({ isListed: JSON.stringify(listed).includes('Garden plan'), stored }).toStrictEqual({
     isListed: true,
-    stored: [],
+    stored: expect.arrayContaining(['kernel.action-started']),
   });
 });
 

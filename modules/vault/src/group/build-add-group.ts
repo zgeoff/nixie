@@ -37,7 +37,6 @@ export function buildAddGroup(kit: VaultKit) {
       await tx.append({
         kind: GROUP_KINDS.added,
         subject,
-        copies: [],
         payload: { name: input.name },
       });
 

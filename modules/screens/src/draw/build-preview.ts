@@ -1,6 +1,5 @@
-import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, field, refuse } from '@heynixie/kernel';
-import type { PrepareContext, SubjectRef } from '@heynixie/kernel';
+import type { PrepareContext } from '@heynixie/kernel';
 import type { ScenePage } from '@heynixie/screen-page';
 import { z } from 'zod';
 import { PAGE_MEMORY, REVISION_IMPACT, SCREEN_TYPE } from '../constants.ts';
@@ -8,7 +7,6 @@ import type { ScreensKit } from '../define-screens-kit.ts';
 import { refusals, screenIDField } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
 import { readScreen } from '../operations/read-screen.ts';
-import { readOriginals } from '../pictures/read-originals.ts';
 import { readFileAnswer } from '../serve/read-file-answer.ts';
 import { readScene } from '../serve/read-scene.ts';
 import type { Ticket, TicketTarget } from '../serve/types.ts';
@@ -19,7 +17,6 @@ import { previewOutput } from './constants.ts';
 import type { DrawnError } from './constants.ts';
 import { readHasPhoto } from './read-has-photo.ts';
 import { readPageFiles } from './read-page-files.ts';
-import { readWidgetCopies } from './read-widget-copies.ts';
 import { stagePreview } from './stage-preview.ts';
 import type { StagedPreview } from './stage-preview.ts';
 import type { SceneFile } from './types.ts';
@@ -95,7 +92,6 @@ export function buildPreview(kit: ScreensKit, parts: ScreensParts) {
 
       const kept = await library.save(tx.wired, preview.saved, {
         hasPhoto: preview.hasPhoto,
-        copies: preview.copies,
       });
 
       return done({ ...written, picture: kept.fileID, imageID: kept.imageID });
@@ -179,9 +175,6 @@ async function stageScreen(
   }
 
   const files: SceneFile[] = [];
-
-  const copies = new Map<string, SubjectRef>();
-
   let hasPhoto = false;
 
   for (const [index, target] of targets.entries()) {
@@ -194,10 +187,6 @@ async function stageScreen(
       files.push(...made.files);
 
       hasPhoto ||= made.hasPhoto;
-
-      for (const copied of made.copied) {
-        copies.set(`${copied.type}/${copied.id}`, copied);
-      }
     }
   }
 
@@ -213,7 +202,7 @@ async function stageScreen(
       ),
     ),
     nowMs: read.nowMs,
-    copies: copies.size === 0 ? [{ type: SCREEN_TYPE, id: screenID }] : [...copies.values()],
+    copies: [{ type: SCREEN_TYPE, id: screenID }],
     library: given.save === true ? parts.options.library : null,
   });
 
@@ -222,7 +211,6 @@ async function stageScreen(
 
 interface ReadTarget {
   readonly files: readonly SceneFile[];
-  readonly copied: readonly SubjectRef[];
   readonly hasPhoto: boolean;
 }
 
@@ -233,18 +221,12 @@ async function readTarget(
   folder: string,
 ): Promise<ReadTarget> {
   const reading = { screens: parts, read: context.read };
-  const originalParts = { files: parts.files, library: parts.options.library };
 
   if (target.kind === 'picture') {
     const answer = await readFileAnswer(reading, target.fileID);
 
-    const originals = await context.read((tx) =>
-      readOriginals(tx, originalParts, target.originalID),
-    );
-
     return {
       files: answer === null ? [] : [{ path: folder, answer }],
-      copied: [{ type: FILE_SUBJECT_TYPE, id: target.fileID }, ...originals],
       hasPhoto: target.isPhoto,
     };
   }
@@ -253,9 +235,8 @@ async function readTarget(
     const revision = await readRevision(tx, parts.versions, target.widgetID, target.revision);
 
     return revision === null
-      ? { copied: [], hasPhoto: false }
+      ? { hasPhoto: false }
       : {
-          copied: await readWidgetCopies(tx, originalParts, revision),
           hasPhoto: await readHasPhoto(tx, revision),
         };
   });

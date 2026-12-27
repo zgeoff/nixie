@@ -685,7 +685,7 @@ test('it stops when it is cancelled', async () => {
   expect(fired).toStrictEqual([]);
 });
 
-test('it stops when what it is for is forgotten', async () => {
+test('it continues when an independent item is forgotten', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
   await ctx.repeat();
@@ -693,8 +693,8 @@ test('it stops when what it is for is forgotten', async () => {
   await ctx.runAt('2027-06-01T07:00Z');
 
   expect({ fired: await ctx.readFired(), next: await ctx.readNext(1) }).toStrictEqual({
-    fired: [],
-    next: [],
+    fired: ['2027-06-01T07:00'],
+    next: ['2027-06-02T07:00'],
   });
 });
 

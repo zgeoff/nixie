@@ -174,7 +174,6 @@ export function createComputer(options: ComputerOptions) {
     await tx.append({
       kind: COMPUTER_KINDS.siteNoted,
       subject: tx.newSubject(CLEARING_SUBJECT_TYPE),
-      copies: [],
       payload: { origins: [...origins] },
     });
   });

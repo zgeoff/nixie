@@ -70,7 +70,7 @@ async function writeKept(
   const kept = await tx.append({
     kind: TASK_KINDS.messageKept,
     subject: { type: TASK_SUBJECT_TYPE, id: task.task_id },
-    copies: toTaskRefs(message.from),
+
     clear: {
       from: message.from?.task_id ?? null,
       by: message.from === null ? pickSenderKind(threadID === null) : 'task',
@@ -89,10 +89,6 @@ async function writeKept(
     woke: false,
     note: 'This task starts fresh each time, and it is not working now. Its next start reads the message.',
   };
-}
-
-function toTaskRefs(task: TaskItem | null): readonly SubjectRef[] {
-  return task === null ? [] : [{ type: TASK_SUBJECT_TYPE, id: task.task_id }];
 }
 
 function pickSenderKind(isFromUser: boolean): 'thread' | 'user' {
@@ -179,6 +175,10 @@ async function writeDelivered(
     woke: delivered.wakes,
     note: isWaking && !delivered.wakes ? await readHeldNote(tx, parts, task) : null,
   };
+}
+
+function toTaskRefs(task: TaskItem | null): readonly SubjectRef[] {
+  return task === null ? [] : [{ type: TASK_SUBJECT_TYPE, id: task.task_id }];
 }
 
 async function readHeldNote(

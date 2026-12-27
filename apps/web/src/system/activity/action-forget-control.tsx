@@ -7,11 +7,10 @@ import { ForgetConfirmation } from '../forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { dropActionWords } from './drop-action-words.ts';
-import { useLeftBehind } from './use-left-behind.ts';
 
 export interface ActionForgetControlProps {
   readonly actionID: string;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 export function ActionForgetControl(props: ActionForgetControlProps): ReactNode {
@@ -35,48 +34,22 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
   }
 
   return (
-    <ActionForgetConfirmation
-      actionID={props.actionID}
+    <ForgetConfirmation
+      subject={{ type: 'kernel.action', id: props.actionID }}
+      label="Forget this action"
+      question="Forget this action for good?"
+      shownBy="kernel.result"
       onClosed={() => {
         setOpen(false);
       }}
-      onForgotten={(mayLeaveQuotes) => {
-        props.onForgotten(mayLeaveQuotes);
+      onForgotten={() => {
+        props.onForgotten();
 
         // The page drops the words itself, because the live updates may be away.
         void queryClient.resetQueries({ queryKey: buildOperationKey('kernel.result') });
         void dropActionWords(queryClient);
         void readAgain(queryClient, buildOperationKey('kernel.activity'));
       }}
-    />
-  );
-}
-
-interface ActionForgetConfirmationProps extends ActionForgetControlProps {
-  readonly onClosed: () => void;
-}
-
-const ACTION_SUBJECT_TYPE = 'kernel.action';
-
-// Waits for what stays, so you read it before you can forget.
-function ActionForgetConfirmation(props: ActionForgetConfirmationProps): ReactNode {
-  const left = useLeftBehind(props.actionID).data;
-
-  if (left === undefined) {
-    return <p className={pageStyles.muted}>Loading…</p>;
-  }
-
-  return (
-    <ForgetConfirmation
-      label="Forget this action"
-      needsEveryAnswer
-      onClosed={props.onClosed}
-      onForgotten={props.onForgotten}
-      question="Forget this action for good? nixie erases its record of what the action was given and what came back. An action that has not happened yet never will."
-      ranBy={left.ranBy}
-      shownBy="kernel.result"
-      stays={left.stays}
-      subject={{ type: ACTION_SUBJECT_TYPE, id: props.actionID }}
     />
   );
 }

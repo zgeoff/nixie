@@ -1,7 +1,6 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
-import { describePaymentForget } from './describe-payment-forget.ts';
 import type { WalletModuleOptions } from './types.ts';
 import { WalletPage } from './wallet-page.tsx';
 
@@ -24,7 +23,6 @@ export function buildWalletModule(options: WalletModuleOptions): WebModule<'wall
       // a forget erases what you bought, and writes no event of the wallet
       { eventKindPrefix: 'events.erased', operations: ['wallet.read'] },
     ],
-    describeForget: describePaymentForget,
     erasingOperations: ['wallet.forget'],
   };
 }

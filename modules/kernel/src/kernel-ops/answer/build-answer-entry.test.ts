@@ -348,11 +348,7 @@ test.each([
 
   const kept = await ctx.host.readActionPayloads(answered.actionID);
 
-  expect(kept.settled).toStrictEqual({
-    kind: 'erased',
-    erasedAtMs: expect.any(Number),
-    why: 'forget',
-  });
+  expect(kept.settled?.kind).toBe('present');
 });
 
 test.each([
@@ -391,7 +387,7 @@ test.each([
 
     expect({ reason: answered.reason, settled: kept.settled }).toStrictEqual({
       reason: expect.stringMatching(/^the impact of kernel\.answer failed: .*no room for herbs$/u),
-      settled: { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+      settled: expect.objectContaining({ kind: 'present' }),
     });
   },
 );

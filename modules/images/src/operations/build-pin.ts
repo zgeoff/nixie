@@ -3,7 +3,6 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_IMAGES, IMAGE_KINDS, IMAGE_SUBJECT_TYPE } from '../constants.ts';
 import { readKeptImage } from '../state/read-kept-image.ts';
-import { readSourceRefs } from '../state/read-source-refs.ts';
 import type { ImagesScope } from '../types.ts';
 import { imageIDField, imageRefusal, keptImage } from './constants.ts';
 import type { ImageRefusal } from './constants.ts';
@@ -49,7 +48,6 @@ export function buildPin(
       await tx.append({
         kind: words.kind,
         subject: { type: IMAGE_SUBJECT_TYPE, id: input.imageID },
-        copies: await readSourceRefs(tx, input.imageID),
       });
 
       return done({ imageID: input.imageID });

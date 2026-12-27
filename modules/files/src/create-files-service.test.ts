@@ -70,19 +70,19 @@ async function setupTest() {
       invariant(painted.kind === 'done', `painting ended ${JSON.stringify(painted)}`);
     },
     forgetPainted: async () => {
-      const sittings = await testHost.store.withReadTransaction((tx) =>
+      const savedFiles = await testHost.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx)
           .selectFrom('events_log')
           .select('subject_id')
-          .where('kind', '=', 'shed.sat')
+          .where('kind', '=', 'files.saved')
           .execute(),
       );
 
-      await testHost.host.writePorts(async (wired) => {
-        for (const sitting of sittings) {
-          await first.shed.forget(wired, sitting.subject_id);
-        }
-      });
+      for (const file of savedFiles) {
+        await testHost
+          .capability()
+          .act('kernel.forget', { subject: { type: 'files.file', id: file.subject_id } });
+      }
     },
 
     // Keeps each remove waiting until released.
@@ -136,7 +136,7 @@ test('it removes the bytes of a forgotten file as soon as the forget commits', a
   expect(ctx.outside.held.size).toBe(0);
 });
 
-test('it keeps the name of an upload in the record of the file alone, and a forget leaves it nowhere', async () => {
+test('it keeps the name of an upload in the record of the file alone, even after forgetting the message', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
   const sent = await host.sendUpload('home', 'secret-garden.png', picture);
@@ -150,7 +150,7 @@ test('it keeps the name of an upload in the record of the file alone, and a forg
 
   const after = await host.readKindsHolding('secret-garden');
 
-  expect({ before, after }).toStrictEqual({ before: ['files.saved'], after: [] });
+  expect({ before, after }).toStrictEqual({ before: ['files.saved'], after: ['files.saved'] });
 });
 
 test('it keeps an upload under its bare name', async () => {
@@ -162,7 +162,7 @@ test('it keeps an upload under its bare name', async () => {
   expect(opened).toMatchObject({ kind: 'done', value: { name: 'north .png' } });
 });
 
-test("it leaves nothing of an upload's file once the message that brought it is forgotten", async () => {
+test('it keeps the upload once the message that brought it is forgotten', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
   const sent = await host.sendUpload('home', 'fence.png', picture);
@@ -178,13 +178,13 @@ test("it leaves nothing of an upload's file once the message that brought it is 
   const listed = await host.act('files.list', { limit: 30 });
 
   expect({ read, listed, held: host.outside.held.size }).toMatchObject({
-    read: { kind: 'missing' },
+    read: { kind: 'picture' },
     listed: { kind: 'done', value: { files: [], next: null } },
-    held: 0,
+    held: 1,
   });
 });
 
-test('#readMadeWith gives the message that brought an upload, and null once it is forgotten', async () => {
+test('#readMadeWith gives the message that brought an upload, even once it is forgotten', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
   const sent = await host.sendUpload('home', 'fence.png', picture);
@@ -194,7 +194,7 @@ test('#readMadeWith gives the message that brought an upload, and null once it i
 
   const after = await host.readMadeWith(sent.file);
 
-  expect([before, after]).toStrictEqual([{ type: 'shed.sitting', id: sent.message }, null]);
+  expect([before, after]).toStrictEqual([{ type: 'shed.sitting', id: sent.message }, before]);
 });
 
 test('it cuts a secret from a file that a feature stages, and records the size that is left', async () => {

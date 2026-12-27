@@ -427,7 +427,10 @@ test('it tells the end of a mandate with no title once you forget its proposal',
 
   const news = await ctx.readNews();
 
-  expect(news.map((one) => [one.event, one.title])).toStrictEqual([['ended', null]]);
+  expect(news.map((one) => [one.event, one.title])).toStrictEqual([
+    ['started', 'Evening notes'],
+    ['ended', null],
+  ]);
 });
 
 test('it refuses a mandate that names no end while the zone can not be read, and takes one that does', async () => {

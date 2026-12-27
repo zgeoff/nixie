@@ -48,8 +48,6 @@ export const DRAW_TIMES = {
   retryWaitsMs: [1000, 2000],
 } as const;
 
-export const SOURCES_EVERY_MS = 60 * 60 * 1000;
-
 export const CHANGES_IMAGES: Impact = {
   changesData: true,
   undoable: true,

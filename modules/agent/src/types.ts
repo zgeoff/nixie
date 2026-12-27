@@ -74,7 +74,6 @@ export interface ThreadMessage {
   // For a late result, what its action changed. Left out when it changed nothing.
   readonly changed?: Changed;
 
-  // The subject a transcript copy of the text copies, so forgetting the message erases the copy.
   readonly source: SubjectRef;
 
   // The items the text shows the model, such as a skill's version, which the loop counts as
@@ -324,7 +323,6 @@ export interface ToolOutcome {
   readonly text: string;
   readonly isError: boolean;
 
-  // The subjects the text copies words from, so forgetting one erases the result.
   readonly sources: readonly SubjectRef[] | 'untraced';
 
   // The action the text is the result of, so the copy expires with it. Left out when nothing acted.

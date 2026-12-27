@@ -61,7 +61,6 @@ export function createOpenTurns(
       start: null,
       changes: 0,
       askedChanges: 0,
-      isQuiet: false,
       line: null,
       isDueAgain: false,
       asking: null,
@@ -104,7 +103,7 @@ export function createOpenTurns(
     },
     listWatched: () =>
       [...turns.values()].filter(
-        (turn) => turn.changes > 0 && !turn.isQuiet && options.watchers.read(turn.threadID) > 0,
+        (turn) => turn.changes > 0 && options.watchers.read(turn.threadID) > 0,
       ),
     isOpen: (turn) => turns.get(turn.threadID) === turn,
     updateLine,

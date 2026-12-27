@@ -97,7 +97,7 @@ export function buildTap(kit: ScreensKit, parts: ScreensParts) {
       const event = await tx.append({
         kind: SCREEN_KINDS.tapped,
         subject: { type: SCREEN_TYPE, id: row.screen_id },
-        copies,
+
         clear: {
           regionID: region.regionID,
           shownID: given.shownID,

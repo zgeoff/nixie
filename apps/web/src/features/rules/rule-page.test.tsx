@@ -13,9 +13,6 @@ function setupTest() {
     'kernel.actors': [],
     'kernel.forget': {
       erasedEvents: 1,
-      erasedResults: 0,
-      withdrawnQuestions: 0,
-      abandonedSends: 0,
     },
     'rules.list': [buildMockListedRule()],
     'rules.history': [],

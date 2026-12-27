@@ -691,8 +691,7 @@ test('it erases the write, and both the instructions and the file the assistant 
   const again = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
 
   expect({ forgotten, again }).toMatchObject({
-    // the 2 reads, and the write that gave the text
-    forgotten: { erasedResults: 3 },
+    forgotten: { erasedEvents: 1 },
     again: { kind: 'done', value: { kind: 'not-listed', skill: 'garden' } },
   });
 });
@@ -1058,7 +1057,7 @@ test("it closes the assistant's held write over the owner's skill once the owner
   });
 });
 
-test("it closes the card of a held write once the assistant's own skill of that name is forgotten", async () => {
+test("it leaves open the card of a held write once the assistant's own skill of that name is forgotten", async () => {
   const ctx = await setupTest();
 
   ctx.hold('skills.write');
@@ -1101,11 +1100,11 @@ test("it closes the card of a held write once the assistant's own skill of that 
 
   expect({ held: held.kind, states }).toStrictEqual({
     held: 'asked',
-    states: expect.toIncludeSameMembers(['answered', 'withdrawn']),
+    states: expect.toIncludeSameMembers(['answered', 'open']),
   });
 });
 
-test('it erases a refusal that names a skill once the skill is forgotten', async () => {
+test('it keeps a refusal that names a skill once the skill is forgotten', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.owner.attempt('skills.write', {
@@ -1133,11 +1132,7 @@ test('it erases a refusal that names a skill once the skill is forgotten', async
 
   const payloads = await ctx.kernel.readActionPayloads(refused.actionID);
 
-  expect(payloads.settled).toStrictEqual({
-    kind: 'erased',
-    erasedAtMs: expect.any(Number),
-    why: 'forget',
-  });
+  expect(payloads.settled?.kind).toBe('present');
 });
 
 test("it writes an approved skill into the assistant's own layer", async () => {

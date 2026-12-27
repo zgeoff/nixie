@@ -729,7 +729,7 @@ test('it looks back a day behind the newest text, and never before the number wa
   ]);
 });
 
-test('it erases a text from the message that woke for it and the results that opened it, and never reads it in again', async () => {
+test('it keeps a text in the earlier message that woke for it and the results that opened it, and never reads it in again', async () => {
   const ctx = await startTextsHost();
 
   await ctx.connect();
@@ -757,7 +757,12 @@ test('it erases a text from the message that woke for it and the results that op
     read: 'refused',
 
     // What the test's own chore wrote in the clear as it worked.
-    left: ['log: chores.heard', 'store'],
+    left: expect.arrayContaining([
+      'log: threads.delivered',
+      'log: kernel.action-settled',
+      'log: chores.heard',
+      'store',
+    ]),
   });
 });
 

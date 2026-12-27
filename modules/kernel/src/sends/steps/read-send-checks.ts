@@ -62,12 +62,7 @@ async function readSendEvents(
   }
 
   // The stored rows name the events, because one that is damaged fails a page of envelopes.
-  const traced = await log.traceCopies(ktx.tx, send);
-
-  const own = traced.events
-    .filter((event) => event.subject.type === send.type && event.subject.id === send.id)
-    .map((event) => event.eventID);
-
+  const own = await log.readPresent(ktx.tx, send);
   const read = await readIntactEnvelopes(log, ktx.tx, own);
 
   return read.envelopes.toSorted((left, right) => left.seq - right.seq);

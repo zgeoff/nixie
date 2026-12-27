@@ -101,7 +101,7 @@ test('it refuses a link to nothing, also when the target was forgotten while the
     left: left.length,
     again,
     links: read.kind === 'note' ? read.linkCount : null,
-  }).toStrictEqual({ waiting: 1, left: 0, again: { kind: 'no-target' }, links: 0 });
+  }).toStrictEqual({ waiting: 1, left: 1, again: { kind: 'no-target' }, links: 0 });
 });
 
 test('it refuses a new link to a retired note, and keeps the ones it had', async () => {

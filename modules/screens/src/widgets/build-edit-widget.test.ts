@@ -144,7 +144,7 @@ test('it refuses a move onto a file that is there', async () => {
   });
 });
 
-test('it copies a file that you can open, and loses the copy when you forget the original', async () => {
+test('it copies a file that you can open, and keeps the copy when you forget the original', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint();
   const added = await ctx.edit(1, { put: { path: 'pond.png', fileID } });
@@ -157,7 +157,7 @@ test('it copies a file that you can open, and loses the copy when you forget the
   expect([added, page, picture]).toMatchObject([
     { kind: 'done' },
     { kind: 'done', value: { text: '<p>High tide</p>' } },
-    { kind: 'refused', refusal: { kind: 'missing' } },
+    { kind: 'done', value: { kind: 'file' } },
   ]);
 });
 

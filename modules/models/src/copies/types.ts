@@ -17,7 +17,7 @@ export interface CopyRow {
 }
 
 // What a copy says of its request.
-export type CopyFacts = Pick<SentCopy, 'requestID' | 'threadID' | 'sources'>;
+export type CopyFacts = Pick<SentCopy, 'requestID' | 'threadID'>;
 
 export type CopyRead =
   | {

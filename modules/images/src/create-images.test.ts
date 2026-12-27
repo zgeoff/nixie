@@ -21,7 +21,6 @@ test('it keeps a picture of another feature, which can be named and drawn from l
   const kept = await ctx.host.host.writePorts((wired) =>
     library.save(wired, staged, {
       hasPhoto: false,
-      copies: [{ type: 'files.file', id: source.fileID }],
     }),
   );
 
@@ -30,17 +29,16 @@ test('it keeps a picture of another feature, which can be named and drawn from l
   const read = await ctx.assistant('images.read', { imageID: kept.imageID });
 
   await ctx.forget(source.parcel);
-  await ctx.followSources();
 
   const after = await ctx.assistant('images.read', { imageID: kept.imageID });
 
   expect([read, after]).toMatchObject([
     { kind: 'done', value: { name: 'the wall', origin: 'file', size: '80x60' } },
-    { kind: 'refused', refusal: { kind: 'forgotten' } },
+    { kind: 'done', value: { name: 'the wall', origin: 'file', size: '80x60' } },
   ]);
 });
 
-test('it takes the name with a picture whose source is no file, once you forget the source', async () => {
+test('it keeps the name of a picture whose source is no file, once you forget the source', async () => {
   const ctx = await setupTest();
   const source = await ctx.writePicture('photo');
 
@@ -52,7 +50,7 @@ test('it takes the name with a picture whose source is no file, once you forget 
   invariant(staged.kind === 'staged', staged.kind);
 
   const kept = await ctx.host.host.writePorts((wired) =>
-    library.save(wired, staged, { hasPhoto: true, copies: [source.parcel] }),
+    library.save(wired, staged, { hasPhoto: true }),
   );
 
   await ctx.assistant('images.name', { imageID: kept.imageID, name: 'the wall' });
@@ -62,7 +60,7 @@ test('it takes the name with a picture whose source is no file, once you forget 
 
   expect(listed).toMatchObject({
     kind: 'done',
-    value: { images: [{ imageID: kept.imageID, isForgotten: true, name: null }] },
+    value: { images: [{ imageID: kept.imageID, isForgotten: false, name: 'the wall' }] },
   });
 });
 

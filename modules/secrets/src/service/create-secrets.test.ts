@@ -259,7 +259,7 @@ test('it keeps a card from an action whose record never holds it, then forgets t
   });
 });
 
-test('it leaves the name of a forgotten card nowhere, also in a list of the cards', async () => {
+test('it leaves a forgotten card name only in earlier activity', async () => {
   const ctx = await setupTest();
 
   const you = ctx.host.capability();
@@ -285,7 +285,7 @@ test('it leaves the name of a forgotten card nowhere, also in a list of the card
       'log: secrets.secret-stored',
       'log: kernel.action-settled',
     ],
-    after: [],
+    after: ['log: kernel.action-started', 'log: kernel.action-settled'],
   });
 });
 

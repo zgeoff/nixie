@@ -93,9 +93,6 @@ export interface LoopRuntime {
     opened: Pick<OpenedTranscript, 'opened' | 'endedID'>,
   ) => Promise<void>;
 
-  // Whether somebody hears what each request quotes.
-  readonly readsQuoted: boolean;
-
   // The feature's own words that ask for a summary of about so many words, or null for the loop's.
   readonly readCompactionBody: (words: number) => Promise<string | null>;
   readonly sleep: Clock['sleep'];

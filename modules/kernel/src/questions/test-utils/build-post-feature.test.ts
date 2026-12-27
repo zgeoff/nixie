@@ -335,7 +335,7 @@ test('it withdraws only the questions whose action uses the thing that changed',
   });
 });
 
-test('it withdraws a question when the picture on its card is forgotten', async () => {
+test('it keeps a question when the picture on its card is forgotten', async () => {
   const ctx = await setupTest();
   const kept = await ctx.user().act('post.keep', {});
 
@@ -356,5 +356,5 @@ test('it withdraws a question when the picture on its card is forgotten', async 
     open,
     description: closed.kind === 'done' ? closed.value[0]?.description : null,
     posted: ctx.posted,
-  }).toStrictEqual({ open: [], description: { kind: 'failed' }, posted: [] });
+  }).toStrictEqual({ open: [expect.anything()], description: undefined, posted: [] });
 });

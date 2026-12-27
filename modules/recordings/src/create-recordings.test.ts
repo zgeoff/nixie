@@ -632,7 +632,7 @@ test('it charges and asks once for the same action twice', async () => {
   ]);
 });
 
-test('it erases the answer with the recording, and keeps the question', async () => {
+test('it keeps the answer after forgetting the recording, and keeps the question', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -671,8 +671,8 @@ test('it erases the answer with the recording, and keeps the question', async ()
     },
     heard: 1,
     charges: 1,
-    answer: [],
-    asking: ['kernel.action-started', 'kernel.send-queued'],
+    answer: ['log: kernel.action-settled'],
+    asking: ['kernel.action-started', 'kernel.action-described', 'kernel.send-queued'],
   });
 });
 
@@ -773,7 +773,7 @@ test('it asks nobody and gives the money back when the recording is forgotten be
   expect(ctx.scripted.asked).toStrictEqual([]);
 });
 
-test('it keeps no answer when the recording is forgotten while the listener works, and settles the charge', async () => {
+test('it keeps the answer when the recording is forgotten while the listener works, and settles the charge', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -804,7 +804,7 @@ test('it keeps no answer when the recording is forgotten while the listener work
   expect([
     log.filter((event) => event.texts.some((text) => text.includes('rusty wheelbarrow'))),
     Buffer.from(ctx.testHost.store.readBytes()).includes('rusty wheelbarrow'),
-  ]).toStrictEqual([[], false]);
+  ]).toStrictEqual([[expect.anything()], false]);
 
   expect(ctx.paid.listCharges()).toMatchObject([{ isGivenBack: false }]);
 });

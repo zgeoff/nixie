@@ -36,9 +36,6 @@ const sourceSchema = z.object({ sender: z.string(), type: z.string(), id: z.stri
 export const forgetOutput = z.object({
   kind: z.literal('forgotten'),
   sources: z.array(sourceSchema),
-
-  // a damaged record hid what it links to, so something that quotes the message may stay
-  mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
 export type Forgotten = z.infer<typeof forgetOutput>;

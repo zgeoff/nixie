@@ -466,10 +466,6 @@ export const KERNEL_OP_SCHEMAS = {
   ]) satisfies z.ZodType<ForgetRefusal>,
   forgetResult: z.object({
     erasedEvents: z.int(),
-    erasedResults: z.int(),
-    withdrawnQuestions: z.int(),
-    abandonedSends: z.int(),
-    mayLeaveQuotes: z.literal(true).exactOptional(),
   }) satisfies z.ZodType<ForgetResult>,
 };
 

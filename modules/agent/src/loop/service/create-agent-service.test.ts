@@ -500,7 +500,7 @@ test('it sends the request again after a crash that came before the final answer
   expect(log).toStrictEqual(['said: Kept.', 'turn finished']);
 });
 
-test('it drops an answer that a hook refused once a message it read is forgotten', async () => {
+test('it reuses an answer that a hook refused once a message it read is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'The spare key is under the oak.' }, { text: 'Hello.' });
@@ -526,7 +526,11 @@ test('it drops an answer that a hook refused once a message it read is forgotten
     count: ctx.requests.length,
     log,
     copies: texts.filter((one) => one.includes('oak')),
-  }).toStrictEqual({ count: 2, log: ['said: Hello.', 'turn finished'], copies: [] });
+  }).toStrictEqual({
+    count: 1,
+    log: ['said: The spare key is under the oak.', 'turn finished'],
+    copies: [expect.any(String), expect.any(String)],
+  });
 });
 
 test('it drops an answer that a hook refused when the user interrupts as it is tried again', async () => {
@@ -570,7 +574,7 @@ test('it drops an answer that a hook refused when the user interrupts as it is t
   }).toStrictEqual({ count: 1, log: ['turn interrupted'], ends: ['interrupted'] });
 });
 
-test('it drops an answer that a hook refused when a message it read is forgotten as it is tried again', async () => {
+test('it reuses an answer that a hook refused when a message it read is forgotten as it is tried again', async () => {
   const ctx = await setupTest();
 
   const reached = Promise.withResolvers<void>();
@@ -608,12 +612,12 @@ test('it drops an answer that a hook refused when a message it read is forgotten
   await ctx.settle();
 
   expect({ count: ctx.requests.length, log: await ctx.readLog() }).toStrictEqual({
-    count: 2,
-    log: ['said: Hello.', 'turn finished'],
+    count: 1,
+    log: ['said: The spare key is under the oak.', 'turn finished'],
   });
 });
 
-test('it drops an answer that a hook refused once a message from before the summary, which it read, is forgotten', async () => {
+test('it reuses an answer that a hook refused once a message from before the summary, which it read, is forgotten', async () => {
   const ctx = await setupTest({ contextWindow: 1000 });
 
   ctx.script(
@@ -645,7 +649,12 @@ test('it drops an answer that a hook refused once a message from before the summ
 
   const log = await ctx.readLog();
 
-  expect(log).toStrictEqual(['said: Noted.', 'turn finished', 'said: Hello.', 'turn finished']);
+  expect(log).toStrictEqual([
+    'said: Noted.',
+    'turn finished',
+    'said: The spare key is under the oak.',
+    'turn finished',
+  ]);
 });
 
 test('it tries a hook that throws again with the same answer, and asks the model for no other', async () => {
@@ -1117,7 +1126,7 @@ test('it ends an interrupted turn at once while an action is stuck, and the mode
   });
 });
 
-test('it names the action of a tool use that the user interrupted, whose words go when the action is forgotten', async () => {
+test('it names the action of a tool use that the user interrupted, whose words stay when the action is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] });
@@ -1160,7 +1169,7 @@ test('it names the action of a tool use that the user interrupted, whose words g
 
     // The words above are nixie's own, so there is no result to read back.
     results: expect.toContainEntry(['value', { results: [], next: null }]),
-    forgotten: [[null, null]],
+    forgotten: [[before.calls[0]?.input ?? null, before.calls[0]?.result ?? null]],
   });
 });
 
@@ -1619,7 +1628,7 @@ test('it wakes an idle thread, which may end the turn with nothing said', async 
   });
 });
 
-test('it tells no turn where its actions stand that only waited to retry, or that a rebuilt transcript opens', async () => {
+test('it keeps task state when a message goes during a retry', async () => {
   const ctx = await setupTest();
 
   const dig = { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] };
@@ -1653,7 +1662,7 @@ test('it tells no turn where its actions stand that only waited to retry, or tha
   expect({
     count: ctx.requests.length,
     hasState: words.includes('where the task stands'),
-  }).toStrictEqual({ count: 6, hasState: false });
+  }).toStrictEqual({ count: 6, hasState: true });
 });
 
 test('it reads only the unfinished turn for live status', async () => {

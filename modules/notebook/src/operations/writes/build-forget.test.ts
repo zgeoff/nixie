@@ -11,7 +11,7 @@ async function setupTest() {
   return { ...ctx, note };
 }
 
-test('it erases every version of a note and the results that read it', async () => {
+test('it erases every version of a note and keeps the results that read it', async () => {
   const ctx = await setupTest();
 
   const noteID = ctx.note.noteID;
@@ -31,7 +31,11 @@ test('it erases every version of a note and the results that read it', async () 
     after: traces.after,
     read,
     found: found.notes,
-  }).toStrictEqual({ after: [], read: { kind: 'not-found' }, found: [] });
+  }).toStrictEqual({
+    after: expect.arrayContaining(['log: kernel.action-settled']),
+    read: { kind: 'not-found' },
+    found: [],
+  });
 });
 
 test('it leaves a result that opened another note only to filter it', async () => {

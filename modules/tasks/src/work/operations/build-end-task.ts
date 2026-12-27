@@ -69,7 +69,6 @@ export function buildEndTask(): Operation<
       await tx.append({
         kind: TASK_KINDS.ending,
         subject: { type: TASK_SUBJECT_TYPE, id: task.task_id },
-        copies: [],
         payload: { reason: input.reason },
       });
 

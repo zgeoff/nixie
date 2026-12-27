@@ -6,7 +6,6 @@ import { match } from 'ts-pattern';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { NoteForgetControl } from './note-forget-control.tsx';
@@ -28,7 +27,7 @@ export interface NotePageProps {
 // One note, which you can read and forget. With "Show private" off, a private note says only that it
 // is one.
 export function NotePage(props: NotePageProps): ReactNode {
-  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const [forgotten, setForgotten] = useState<true | null>(null);
   const search = props.search;
   const isPrivateShown = search.private === true;
 
@@ -59,10 +58,7 @@ export function NotePage(props: NotePageProps): ReactNode {
     return (
       <main className={pageStyles.page}>
         {back}
-        <p role="status">
-          The note is forgotten.
-          {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
-        </p>
+        <p role="status">The note is forgotten.</p>
         <AfterForgetLines />
       </main>
     );
@@ -76,8 +72,8 @@ export function NotePage(props: NotePageProps): ReactNode {
     <NoteForgetControl
       noteID={props.noteID}
       note={found?.kind === 'note' ? found : null}
-      onForgotten={(mayLeaveQuotes) => {
-        setForgotten({ mayLeaveQuotes });
+      onForgotten={() => {
+        setForgotten(true);
       }}
     />
   );

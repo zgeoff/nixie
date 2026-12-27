@@ -104,7 +104,7 @@ test('it has no model while the rules refuse the place it is at', async () => {
   expect(answered).toStrictEqual({ kind: 'none', reason: 'no-model' });
 });
 
-test('it gives forgotten when something is forgotten in the last instant of the ask', async () => {
+test('it answers when an item is forgotten in the last instant of the ask', async () => {
   const held: { forget: () => Promise<unknown> } = { forget: () => Promise.resolve() };
 
   const provider: ModelProvider = {
@@ -131,12 +131,12 @@ test('it gives forgotten when something is forgotten in the last instant of the 
   const answered = await ctx.ask({ prompt: 'What is the code in "My locker code is 4417."?' });
 
   expect({ answered, ends: ctx.priced.map((end) => end.purpose) }).toStrictEqual({
-    answered: { kind: 'none', reason: 'forgotten' },
+    answered: { kind: 'answered', text: 'The locker code is 4417.' },
     ends: ['ask'],
   });
 });
 
-test('it gives forgotten when something is forgotten while the sandbox of the ask closes', async () => {
+test('it answers when an item is forgotten while the sandbox of the ask closes', async () => {
   const guests = createFakeGuests();
 
   const ctx = await setupTest({ guests });
@@ -150,7 +150,7 @@ test('it gives forgotten when something is forgotten while the sandbox of the as
 
   const answered = await ctx.ask();
 
-  expect(answered).toStrictEqual({ kind: 'none', reason: 'forgotten' });
+  expect(answered).toStrictEqual({ kind: 'answered', text: 'The code is 4417.' });
 });
 
 test('it keeps an answer that came in time when the sandbox takes a minute to close', async () => {
@@ -206,7 +206,7 @@ test('it counts what a stopped ask used when its provider tells it 5 seconds lat
   expect(ctx.priced.map((end) => [end.cutBy, end.usage])).toStrictEqual([['asker', usage]]);
 });
 
-test('it cuts an ask that is still out when something is forgotten', async () => {
+test('it continues an ask that is still out when something is forgotten', async () => {
   const ctx = await setupTest();
   const messageID = await ctx.say('My locker code is 4417.', false);
 
@@ -217,9 +217,11 @@ test('it cuts an ask that is still out when something is forgotten', async () =>
 
   await ctx.forget(messageID);
 
+  reply.release();
+
   const answered = await asking;
 
-  expect(answered).toStrictEqual({ kind: 'none', reason: 'forgotten' });
+  expect(answered).toStrictEqual({ kind: 'answered', text: 'The code is 4417.' });
 });
 
 test('it stops with the work that asks', async () => {

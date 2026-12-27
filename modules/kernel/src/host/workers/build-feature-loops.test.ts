@@ -375,7 +375,7 @@ test('it keeps the key of an action out of the clear part of the store', async (
   expect(keys).toStrictEqual([expect.stringMatching(/^system\/mail\/[\da-f]+$/u)]);
 });
 
-test('it erases the place from the record of a ruling with what the round read it from', async () => {
+test('it keeps the place in a ruling after the source is forgotten', async () => {
   const ctx = await setupTest();
 
   const written = await ctx.write(ctx.mail, async (tx) => {
@@ -385,7 +385,7 @@ test('it erases the place from the record of a ruling with what the round read i
       kind: 'mail.moved',
       subject,
       clear: {},
-      copies: [],
+
       payload: { origin: 'https://mail.example' },
     });
 
@@ -403,7 +403,7 @@ test('it erases the place from the record of a ruling with what the round read i
 
   const payloads = await ctx.readKindPayloads('kernel.reach-ruled');
 
-  expect(payloads).toMatchObject([{ kind: 'erased' }]);
+  expect(payloads).toMatchObject([{ kind: 'present' }]);
 });
 
 test('it counts no failure for a place that the rules refuse, when a round names its failures', async () => {

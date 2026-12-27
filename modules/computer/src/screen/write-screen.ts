@@ -20,7 +20,6 @@ export async function writeScreen(
   await tx.append({
     kind: COMPUTER_KINDS.viewed,
     subject: view,
-    copies: [],
     clear: {
       kind: 'screen',
       guest: read.guest,

@@ -53,7 +53,7 @@ export interface FileAsker {
 }
 
 export interface SaveOptions {
-  // What forgetting the file follows. The first is what the file was made with.
+  // The first item names what the file was made with.
   readonly copies: readonly SubjectRef[];
 
   // Every thread may open it, such as a picture of a library. A worker still reads it with readOwn.
@@ -81,6 +81,9 @@ export interface FileAskerTx extends FileAsker {
 
 // What a feature does with files.
 export interface Files {
+  // A feature can erase the private bytes it saved for one of its items.
+  readonly forgetOwn: (wired: WiredTx, fileID: string) => Promise<void>;
+
   // Outside a transaction, as in prepare or a send's attempt. The thread that asked may open the
   // file once it is saved. A worker, which nobody asked, leaves asker out.
   readonly stage: (file: NewFile, asker?: FileAsker) => Promise<StagedFile>;
@@ -108,9 +111,8 @@ export interface Files {
     fileID: string,
   ) => Promise<FileRead>;
 
-  // What the file was made with, which for an upload is the message that brought it. A copy of the file
-  // names it, because a forget takes one step along the copies. Null for a file made with nothing, and
-  // for one that is unknown or forgotten.
+  // What the file was made with, which for an upload is the message that brought it. Null for an unknown or
+  // forgotten file and for a file made with nothing.
   readonly readMadeWith: WiredReadPort<[fileID: string], SubjectRef | null>;
 }
 

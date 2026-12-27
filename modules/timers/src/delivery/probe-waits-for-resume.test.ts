@@ -3,6 +3,7 @@ import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createTimerParts } from '../create-timer-parts.ts';
 import { buildGardenFeature, recordDelivery } from '../test-utils/build-garden-feature.ts';
+import { buildTimerReferences } from '../timers/build-timer-references.ts';
 
 async function setupTest() {
   const bed = { type: 'garden.delivery', id: 'bed-1' } as const;
@@ -35,7 +36,7 @@ async function setupTest() {
       await tx.append({
         kind: 'garden.delivered',
         subject,
-        copies: [],
+        references: buildTimerReferences([]),
         payload: { key: subject.id, attempt: 0, dueAtMs: 0, payload: {} },
       });
     }

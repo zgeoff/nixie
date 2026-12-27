@@ -20,7 +20,7 @@ export function buildForgetMail(): Operation<
 > {
   return {
     description:
-      "Erases one mail of the assistant's mailbox for good: its people, its words and its files, with each message that told of it. The mail service keeps its own copy.",
+      "Erases one mail of the assistant's mailbox for good: its people and its words. Files and messages already saved stay. The mail service keeps its own copy.",
     input: forgetInput,
     output: z.null(),
     refusal: mailRefusal,

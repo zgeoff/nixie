@@ -340,6 +340,19 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return { staged: fileID };
     },
+    forgetOwn: kit.port(async (tx, feature, fileID) => {
+      const own = await tx.db
+        .selectFrom('files_files')
+        .select('file_id')
+        .where('feature', '=', feature)
+        .where('file_id', '=', fileID)
+        .where('is_listed', '=', 0)
+        .executeTakeFirst();
+
+      if (own !== undefined) {
+        await tx.forget({ type: FILE_SUBJECT_TYPE, id: fileID });
+      }
+    }),
     save: kit.port(async (tx, feature, staged, saveOptions) => {
       const held = heldFiles.get(staged.staged);
       const owner = findOwningThread(held?.action?.cause ?? [], options.threadType);

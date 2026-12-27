@@ -167,7 +167,6 @@ export function buildTestGarden() {
         kind: 'garden.bed-dug',
         subject,
         payload: { words },
-        copies: [],
       });
 
       planted.push({ subject, eventID: event.eventID });

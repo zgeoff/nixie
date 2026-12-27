@@ -86,7 +86,6 @@ export function createMCP(options: MCPOptions) {
     await tx.append({
       kind: MCP_KINDS.callAsked,
       subject: { type: SERVER_SUBJECT_TYPE, id: asked.serverID },
-      copies: [],
       payload: { actionID: asked.actionID, ask: asked.ask === null ? null : { ...asked.ask } },
     });
   });

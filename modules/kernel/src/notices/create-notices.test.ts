@@ -65,7 +65,7 @@ async function setupTest() {
     await tx.append({
       kind: 'mail.notice-received',
       subject: tx.newSubject('mail.letter'),
-      copies: [],
+
       payload: { actionID: notice.actionID },
     });
 
@@ -298,7 +298,7 @@ test('it delivers the notice of a forgotten action whose record was damaged, and
   expect(
     ctx.notices.map((notice) => ({ actionID: notice.actionID, result: notice.result?.kind })),
   ).toIncludeSameMembers([
-    { actionID: damagedID, result: 'failed' },
+    { actionID: damagedID, result: 'withdrawn' },
     { actionID: rejectedID, result: 'rejected' },
   ]);
 });

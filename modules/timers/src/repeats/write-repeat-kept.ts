@@ -41,7 +41,7 @@ export async function writeRepeatKept(
   await tx.append({
     kind: repeatEventKinds.set,
     subject,
-    copies,
+    references: buildTimerReferences(copies),
     clear: { topic: draft.topic, afterMs: existing.after_ms },
     payload: { schedule: z.json().parse(kept.schedule), payload: draft.payload },
   });
@@ -59,7 +59,7 @@ export async function writeRepeatKept(
   await tx.append({
     kind: repeatEventKinds.armed,
     subject,
-    copies,
+    references: buildTimerReferences(copies),
     clear: {
       afterMs: existing.after_ms,
       handledKey: existing.handled_key,

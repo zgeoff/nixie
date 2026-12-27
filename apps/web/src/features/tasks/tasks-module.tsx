@@ -6,7 +6,6 @@ import type { WebModule } from '../../system/modules/types.ts';
 import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
 import { TASK_READS, TASK_SUBJECT_TYPE, THREAD_READS } from './constants.ts';
 import { describeTaskFile } from './describe-task-file.ts';
-import { describeTaskForget } from './describe-task-forget.ts';
 import { describeTaskThread } from './describe-task-thread.ts';
 import { EndedRunsPage } from './ended-runs-page.tsx';
 import { nameTaskSubject } from './name-task-subject.ts';
@@ -78,7 +77,6 @@ export const tasksModule: WebModule<'tasks'> = {
   subjects: { types: [TASK_SUBJECT_TYPE], name: nameTaskSubject },
   ruleSubject: TASK_SUBJECT_TYPE,
   forgets: (subject) => ({ operation: 'tasks.forget', input: { taskID: subject.id } }),
-  describeForget: describeTaskForget,
   useTimelineNotes: useTaskNotes,
   Notice: RestoredTasks,
 };

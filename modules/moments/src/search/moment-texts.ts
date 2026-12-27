@@ -14,8 +14,6 @@ export const MOMENT_TEXTS: SearchUseOptions = {
   })),
 };
 
-// Keep the current text in memory. Opening every body during a search would make even a
-// nonmatch a source of the result, so forgetting it could erase the result too.
 export function createMomentTexts() {
   const held = new Map<string, { eventID: string; seq: number; text: string }>();
 

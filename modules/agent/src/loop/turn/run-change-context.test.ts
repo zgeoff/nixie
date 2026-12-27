@@ -100,7 +100,7 @@ test('it asks each source once for all that one answer changed, and brings the b
   });
 });
 
-test('#addRelatedMemory keeps the text of a related item out of the stored result, so a forget leaves no copy', async () => {
+test('#addRelatedMemory keeps the earlier context after forgetting the memory', async () => {
   const ctx = await setupTest();
   const hi = await ctx.say('Hi.', false);
 
@@ -129,7 +129,7 @@ test('#addRelatedMemory keeps the text of a related item out of the stored resul
     before: before.filter((text) => text.includes('Sundays')).length,
     after: after.filter((text) => text.includes('Sundays')).length,
     hasResult: after.some((text) => text.includes('The reminder is set.')),
-  }).toStrictEqual({ before: 1, after: 0, hasResult: true });
+  }).toStrictEqual({ before: 1, after: 1, hasResult: true });
 });
 
 test.each([
@@ -351,7 +351,7 @@ test('it keeps the shown items as they were checked, whatever the source does wi
   ).toStrictEqual(['memory:k3f9@4']);
 });
 
-test('it erases a block that quotes the change once what the change came from is forgotten', async () => {
+test('it keeps a block that quotes the change once what the change came from is forgotten', async () => {
   const ctx = await setupTest();
   const hi = await ctx.say('Hi.', false);
 
@@ -382,5 +382,5 @@ test('it erases a block that quotes the change once what the change came from is
   expect({
     before: before.filter((text) => text.includes('on Sunday too')).length,
     after: after.filter((text) => text.includes('on Sunday too')).length,
-  }).toStrictEqual({ before: 1, after: 0 });
+  }).toStrictEqual({ before: 1, after: 1 });
 });

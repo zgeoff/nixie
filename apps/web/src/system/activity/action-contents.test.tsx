@@ -100,10 +100,6 @@ test('it forgets an action, and drops its words with no live updates', async () 
 
   ctx.stub.updateValue('kernel.forget', {
     erasedEvents: 2,
-    erasedResults: 1,
-    withdrawnQuestions: 0,
-    abandonedSends: 0,
-    mayLeaveQuotes: true,
   });
 
   ctx.stub.updateValue('kernel.result', {
@@ -123,12 +119,10 @@ test('it forgets an action, and drops its words with no live updates', async () 
       .filter((call) => call.operation === 'kernel.forget')
       .map((call) => call.input),
     words: rendered.queryByText('nine', { exact: false }),
-    notice: rendered.getByRole('status').textContent,
     forget: rendered.queryByRole('button', { name: 'Forget' }),
   }).toStrictEqual({
     forgets: [{ subject: { type: 'kernel.action', id: 'action-1' } }],
     words: null,
-    notice: 'One of its records was damaged, so a message that quotes it may stay.',
     forget: null,
   });
 });
@@ -143,107 +137,6 @@ test('it forgets nothing when you press Keep', async () => {
   await rendered.findByRole('button', { name: 'Forget' });
 
   expect(ctx.stub.calls.map((call) => call.operation)).not.toContain('kernel.forget');
-});
-
-test.each([
-  {
-    name: 'a tool call',
-    record: {
-      operation: 'garden.water',
-      cause: [{ type: 'threads.thread', id: 'conversation' }],
-    },
-    stays: 'What nixie wrote to make this call stays in its own record. ',
-  },
-  {
-    name: 'a program',
-    record: {
-      operation: 'code.run',
-      cause: [{ type: 'threads.thread', id: 'conversation' }],
-    },
-    stays:
-      "The program stays in nixie's own record, and the caption of each file it sent stays too. ",
-  },
-  {
-    name: 'your own action, which no call began',
-    record: {
-      operation: 'garden.water',
-      actorID: 'actor-you',
-      cause: [{ type: 'threads.thread', id: 'conversation' }],
-    },
-    stays: '',
-  },
-])('it says what stays of $name ahead of what may repeat it', async (row) => {
-  const ctx = setupTest(row.record);
-
-  const rendered = await ctx.openForget([{ name: 'shed', programOperations: ['code.run'] }]);
-  const dialog = await rendered.findByRole('group', { name: 'Forget this action' });
-
-  await waitFor(() => {
-    expect(dialog).toHaveTextContent(
-      `An action that has not happened yet never will. ${row.stays}Other text that repeats it stays`,
-    );
-  });
-});
-
-test('it leaves what stays to the module that gives its own forget', async () => {
-  const ctx = setupTest({ cause: [{ type: 'threads.thread', id: 'conversation' }] });
-
-  const rendered = await ctx.openForget([
-    {
-      name: 'shed',
-      describeForget: () =>
-        Promise.resolve({
-          lines: [{ sentence: 'The whole job goes.', items: [] }],
-          forget: { operation: 'code.forget', input: { run: 'run-1' } },
-        }),
-    },
-  ]);
-
-  await rendered.findByText('The whole job goes.');
-
-  expect(rendered.getByRole('group', { name: 'Forget this action' })).toHaveTextContent(
-    'never will. Other text that repeats it stays',
-  );
-});
-
-test('it offers no forget of a tool call when a feature could not say what goes', async () => {
-  const ctx = setupTest();
-
-  const rendered = await ctx.openForget([
-    { name: 'shed', describeForget: () => Promise.reject(new Error('the shed is locked')) },
-  ]);
-
-  const alert = await rendered.findByRole('alert');
-
-  expect(alert).toHaveTextContent(
-    'The forget could not read what it removes. Reload the page to try again.',
-  );
-
-  expect(rendered.queryByRole('button', { name: 'Forget for good' })).toBeNull();
-});
-
-test('it says that the files of a program may stay when nixie cannot check them or read the action again', async () => {
-  const ctx = setupTest({ operation: 'code.run' });
-
-  ctx.stub.updateValue('kernel.activity', {
-    records: [],
-    nextAfterSeq: 1,
-    nextBeforeSeq: null,
-    hasMore: false,
-    isStoppedEarly: false,
-  });
-
-  const rendered = await ctx.openForget([
-    {
-      name: 'shed',
-      programOperations: ['code.run'],
-      describeForget: () => Promise.reject(new Error('the shed is locked')),
-    },
-  ]);
-
-  await expect(
-    rendered.findByText(/nixie couldn't check what this run wrote/u),
-  ).resolves.toBeInTheDocument();
 });
 
 test.each([

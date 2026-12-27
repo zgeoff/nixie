@@ -720,8 +720,8 @@ await parts.work.begin(tx.wired, threadID, {
   cost is unknown.
 - At its foot, `/tasks` has a field for how many times in a row threads may wake each other. When
   nixie can't read what you set, the page says that 20 holds until you set it again.
-- `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
-  goes, through `describeForget`: its brief, its transcripts and its reports.
+- `describeTaskFile` links to the task's page in place of the list. When you forget a task, nixie
+  stops it. Messages it sent stay.
 - A task's page says "At work…" while the task works. Once a [working line](./activity.md) comes,
   the page draws it there instead, with `useWorkingLine(threadID)`.
 - The pages, the card and the notices show a trigger in words.

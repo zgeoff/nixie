@@ -224,7 +224,7 @@ test('it forgets an upload with the message that brought it, and keeps a file ma
 
   const names = [await ctx.readName('home', painted), await ctx.readName('home', uploaded)];
 
-  expect(names).toStrictEqual(['beans.png', null]);
+  expect(names).toStrictEqual(['beans.png', 'wren.png']);
 });
 
 test('it opens nothing for a firing whose file the source may not hand on, marks the wait, and lets the source go on', async () => {

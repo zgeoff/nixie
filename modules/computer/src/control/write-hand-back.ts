@@ -1,6 +1,5 @@
 import type { GuestReply } from '@heynixie/computer-wire';
 import type { WriteTx } from '@heynixie/kernel';
-import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
 import { COMPUTER_KINDS, DESKTOP_SUBJECT_TYPE, TAKEN_OVER } from '../constants.ts';
 import { findSiteHost } from '../page/find-site-host.ts';
 import { readControl } from '../state/read-control.ts';
@@ -47,7 +46,7 @@ export async function writeHandBack(
   const ended = await tx.append({
     kind: COMPUTER_KINDS.handedBack,
     subject: desktop,
-    copies: [{ type: THREAD_SUBJECT_TYPE, id: threadID }],
+
     clear: { how: handBack.how },
     payload: { tabs: read?.tabs ?? [], origins: read?.origins ?? [] },
   });

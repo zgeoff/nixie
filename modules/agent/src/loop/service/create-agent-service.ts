@@ -368,7 +368,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
             });
           },
           hearOpened: (wired, opened) => hooks.tellOpened(wired, { ...opened, feature, threadID }),
-          readsQuoted: hooks.tellSent !== null,
           readCompactionBody: (wordCount) =>
             read(async (wired) => {
               const render = running.options.renderCompaction;

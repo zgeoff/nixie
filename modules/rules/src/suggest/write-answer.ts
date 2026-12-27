@@ -61,7 +61,7 @@ export async function writeAnswer(
   await tx.append({
     kind: ANSWER_KEPT_KIND,
     subject: tx.newSubject('rules.answer'),
-    copies: [{ type: 'kernel.action', id: answered.actionID }],
+
     clear: { choice: answered.choice, answeredAtMs: answered.atMs },
     payload: kept,
   });

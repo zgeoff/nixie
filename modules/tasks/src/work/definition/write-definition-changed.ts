@@ -47,7 +47,6 @@ export async function writeDefinitionChanged(
       definition: storedDefinition.parse(change.definition),
       covered: change.covered === null ? null : storedDefinition.parse(change.covered),
     },
-    copies: [],
     payload: {
       ...change.words,
       places: [...change.definition.places],

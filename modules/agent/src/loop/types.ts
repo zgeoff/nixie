@@ -1,4 +1,4 @@
-import type { Feature, Operation, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { Feature, Operation, WiredRead, WiredTx } from '@heynixie/kernel';
 import type {
   FailureKind,
   ModelChoice,
@@ -153,10 +153,9 @@ interface OpenedProvider {
   readonly close: () => void;
 }
 
-// A request as the record of its start names it, with what its body quotes.
+// A request as the record of its start names it.
 export interface LoopRequest {
   readonly requestID: string;
-  readonly sources: readonly SubjectRef[];
 }
 
 // The model one thread's requests go to, with the context window the loop compacts by.
@@ -253,12 +252,8 @@ export interface HookTransactions {
 export interface SentCopy {
   readonly feature: string;
 
-  // A forget of the thread's words removes the copy too.
   readonly threadID: string;
   readonly requestID: string;
   readonly url: string;
   readonly body: Uint8Array;
-
-  // What the body quotes. A kept copy names each under copies, so a forget of any of them finds it.
-  readonly sources: readonly SubjectRef[];
 }

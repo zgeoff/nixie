@@ -13,7 +13,7 @@ import type { ListedRule } from './types.ts';
 
 export interface RuleStateControlsProps {
   readonly rule: ListedRule;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 // Retires a rule in force, restores a retired one, and forgets either.
@@ -47,8 +47,8 @@ export function RuleStateControls(props: RuleStateControlsProps): ReactNode {
         onClosed={() => {
           setForgetting(false);
         }}
-        onForgotten={(mayLeaveQuotes) => {
-          props.onForgotten(mayLeaveQuotes);
+        onForgotten={() => {
+          props.onForgotten();
           void readAgain();
         }}
         question="Forget this rule for good? It stops at once, and nixie erases every version of it."

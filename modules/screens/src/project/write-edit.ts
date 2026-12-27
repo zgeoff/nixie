@@ -2,7 +2,6 @@ import type { Files } from '@heynixie/files';
 import type { SubjectRef } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { AddedFile } from '../events/constants.ts';
-import { readOriginals } from '../pictures/read-originals.ts';
 import type { PictureLibrary, ScreensApply, ScreensLimits, ScreensWrite } from '../types.ts';
 import type { WidgetVersions } from '../widgets/create-widget-versions.ts';
 import { readWidgetNames } from '../widgets/read-widget-names.ts';
@@ -161,18 +160,15 @@ function toEditRefusal(result: NotApplied): EditRefusal {
 
 async function writeFiles(
   tx: ScreensWrite,
-  parts: Pick<EditWriteParts, 'files' | 'library'>,
+  parts: Pick<EditWriteParts, 'files'>,
   widget: SubjectRef,
   added: readonly StagedCopy[],
 ): Promise<void> {
   for (const copy of added) {
-    const originals =
-      copy.originalID === null ? [] : await readOriginals(tx, parts, copy.originalID);
-
     await parts.files.save(
       tx.wired,
       { staged: copy.fileID },
-      { copies: [widget, ...originals], isListed: false },
+      { copies: [widget], isListed: false },
     );
   }
 }

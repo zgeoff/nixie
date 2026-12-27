@@ -157,8 +157,6 @@ async function writeFound(tx: WriteTx<CodingScope>, found: ReachableSession): Pr
     return { sessionID, isFollowed: false, threadID: null };
   }
 
-  // The list repeats the session's name, so a forget of the session erases this result too. nixie knows
-  // that a result holds a session's words once the call opens them.
   await readSessionWords(tx, [row]);
 
   return {

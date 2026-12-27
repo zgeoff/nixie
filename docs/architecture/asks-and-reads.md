@@ -36,10 +36,8 @@ that was cut short, is blank or holds a secret that nixie knows is dropped whole
 gets the reason and no words. The question loses every known secret before it leaves. A caller that
 shortens text for its question must scrub that text first, because half a secret matches nothing.
 
-The agent doesn't know what a question quotes, so any forget ends every ask that is out. An ask
-notes the log's last forget before it waits for its place, and compares it again in the transaction
-that records its end. A forget in the last instant therefore still drops the answer. Moving that
-second check out of the transaction would leave a gap that a forget fits in.
+Forgetting an item leaves pending asks alone. An ask can still return words it read before the user
+forgot the item.
 
 The log holds that an ask began and ended, and never its words. The sandbox it used goes in the
 transaction that records the end, so a crash leaves both or neither. A sandbox that is still being
@@ -68,9 +66,6 @@ These rules hold for each read that returns words:
   search.
 - A thread whose transcript was erased has no calls and no turns.
 
-An open turn comes with its place in the log. A reader compares that place with the log's last
-forget, so it knows after a restart too whether something was forgotten in this turn.
-
 `readTranscript` names the transcript that asked for an action. A feature that gives the model short
 IDs keys them by that name, so an ID from a transcript that ended opens nothing.
 
@@ -90,8 +85,7 @@ transaction that records it.
 
 `onRequestSent` hears of a thread's request before the bytes leave, outside every transaction,
 because it may write a large body somewhere slow. The agent hands it transactions of the host's own
-for what it must record. The hook never hears of an ask: the agent can't say what an ask quotes, so
-a forget could never find a copy of one.
+for what it must record. The hook receives only thread requests.
 
 A feature can word the instruction that asks for a summary, with `renderCompaction`. Its words take
 the place of the agent's own, and the agent still frames them as a message from nixie, so the model

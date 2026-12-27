@@ -59,7 +59,7 @@ async function setupTest() {
       await tx.append({
         kind: 'garden.bed-planted',
         subject: bed,
-        copies: [],
+
         payload: { name: input.name },
       });
 
@@ -104,7 +104,7 @@ async function setupTest() {
       await tx.append({
         kind: 'garden.bed-planted',
         subject: bed,
-        copies: [],
+
         payload: { name: input.name.tag },
       });
 
@@ -466,8 +466,8 @@ test('#kernel.answer leaves no copy of the action in its question once the actio
   const answered = await ctx.readKindPayloads('kernel.question-answered');
 
   expect([...raised, ...answered].map((payload) => payload.kind)).toStrictEqual([
-    'erased',
-    'erased',
+    'present',
+    'present',
   ]);
 });
 

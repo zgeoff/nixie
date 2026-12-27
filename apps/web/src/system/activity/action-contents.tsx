@@ -7,7 +7,6 @@ import { buildOperationKey, buildOperationQuery } from '../act/build-operation-q
 import { runRead } from '../act/run-read.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { AfterForgetLines } from '../forget/after-forget-lines.tsx';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../forget/constants.ts';
 import { CardFieldList } from '../questions/card-field-list.tsx';
 import { ClippedText } from '../text/clipped-text.tsx';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -46,7 +45,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   const input = { actionID: props.actionID };
 
   // It stays here because the read starts over on a forget, which takes the control away.
-  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const [forgotten, setForgotten] = useState<true | null>(null);
 
   // Taking the signal before the read starts lets a part that closes cancel it. Without that, the
   // cache keeps the words it held until the read ends, and the next opening would show them.
@@ -120,14 +119,12 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
       {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (
         <ActionForgetControl
           actionID={props.actionID}
-          onForgotten={(mayLeaveQuotes) => {
-            setForgotten({ mayLeaveQuotes });
+          onForgotten={() => {
+            setForgotten(true);
           }}
         />
       ) : null}
-      {forgotten?.mayLeaveQuotes === true ? (
-        <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p>
-      ) : null}
+
       {forgotten === null ? null : <AfterForgetLines />}
     </div>
   );

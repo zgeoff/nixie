@@ -104,8 +104,6 @@ export type AskedRecent<Offers extends TriggerMap> = AskedWait<Offers> & {
   readonly onlyUses: readonly UseLimit[];
 };
 
-// One thing a new wait just missed, by the trigger's name without the feature's. Read its words with
-// readPayload or readPayloads, so that forgetting them erases them from the action's result too.
 export type RecentOf<Offers extends TriggerMap> = {
   readonly [Name in keyof Offers & string]: {
     readonly atMs: number;
@@ -154,9 +152,6 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // When a wait may next fire, where the feature knows that ahead, or null.
   readonly readNextAtMs?: (tx: ReadTx<S>, wait: Wait) => Promise<number | null>;
 
-  // Nothing hears under the wait any more: it was stopped or forgotten, heard its last firing, or
-  // ended 7 days ago, until which it still hears late news. Runs in the stopper's commit, as the
-  // feature.
   readonly onWaitStopped?: (tx: WriteTx<S>, wait: StoppedWait) => Promise<void>;
 }
 

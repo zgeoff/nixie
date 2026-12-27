@@ -68,7 +68,7 @@ export async function writeToolUse(
       copies: [...copies, ...action],
     },
     payload: { text: used.text },
-    copies,
+
     references: [...copies, ...action].map((target) => ({ role: 'quotes', target })),
   });
 

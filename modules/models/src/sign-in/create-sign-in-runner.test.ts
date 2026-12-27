@@ -442,7 +442,7 @@ test('it ends a sign-in under way when the provider is disconnected', async () =
   expect([provider?.state, provider?.signIn]).toStrictEqual(['not-connected', null]);
 });
 
-test('it stops the sign-in when the action that asked is forgotten', async () => {
+test('it continues the sign-in when the action that asked is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.press();
@@ -457,7 +457,7 @@ test('it stops the sign-in when the action that asked is forgotten', async () =>
 
   const provider = await ctx.readProvider();
 
-  expect([provider?.state, provider?.signIn]).toStrictEqual(['not-connected', null]);
+  expect([provider?.state, provider?.signIn]).toStrictEqual(['connected', null]);
 });
 
 test('it ends a sign-in that came back with a restored copy', async () => {

@@ -618,7 +618,7 @@ test('it answers the message that waited once you connect the first model and ch
   expect(texts).toStrictEqual(['When should I sow the peas?', 'Sow the peas in March.']);
 });
 
-test('it keeps a copy of what it sent to the model until the message it quotes is forgotten', async () => {
+test('it keeps a copy of what it sent to the model even after the message it quotes is forgotten', async () => {
   const ctx = await setupTest(['Sow the peas in March.']);
 
   await ctx.you.act('models.keep-copies', { forHours: 'always' });
@@ -636,7 +636,7 @@ test('it keeps a copy of what it sent to the model until the message it quotes i
   await ctx.you.act('conversation.forget', { messageID });
 
   await waitFor(() => {
-    expect(ctx.copies.size).toBe(0);
+    expect(ctx.copies.size).toBe(1);
   });
 
   expect({ count: listed.value.length, body }).toStrictEqual({
@@ -645,7 +645,7 @@ test('it keeps a copy of what it sent to the model until the message it quotes i
   });
 });
 
-test('it removes the copy that quotes a reply once the reply is forgotten', async () => {
+test('it keeps the copy that quotes a reply once the reply is forgotten', async () => {
   const ctx = await setupTest(['Sow the peas in March.', 'Plant the onions in April.']);
 
   await ctx.post('When should I sow the peas?');
@@ -663,6 +663,6 @@ test('it removes the copy that quotes a reply once the reply is forgotten', asyn
   await ctx.you.act('conversation.forget', { messageID: read.value[1]?.messageID ?? '' });
 
   await waitFor(() => {
-    expect({ kept, left: ctx.copies.size }).toStrictEqual({ kept: 1, left: 0 });
+    expect({ kept, left: ctx.copies.size }).toStrictEqual({ kept: 1, left: 1 });
   });
 });

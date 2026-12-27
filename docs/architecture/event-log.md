@@ -67,28 +67,21 @@ references each erased event. Its `clear` part holds `count`, the number erased,
 
 The reason that words leave the log decides what else goes with them:
 
-| Reason    | When                                                     | What goes with the words                                                                   |
-| --------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `forget`  | The user asks nixie to forget an item                    | Each event that copies the item, each quote, and the results of the actions that opened it |
-| `expiry`  | The result of an action is a year old                    | Each quote of the result, and the outcome of its send                                      |
-| `dropped` | A feature calls `tx.dropWords` on its own item, for room | Nothing. The item still reads as present, and its short ID still resolves                  |
+| Reason    | When                                                     | What goes with the words                                                  |
+| --------- | -------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `forget`  | The user asks nixie to forget an item                    | Only the named item's own contents                                        |
+| `expiry`  | The result of an action is a year old                    | Each quote of the result, and the outcome of its send                     |
+| `dropped` | A feature calls `tx.dropWords` on its own item, for room | Nothing. The item still reads as present, and its short ID still resolves |
 
 When a forget reaches words that an expiry or a drop already took, it changes their reason to
 `forget`, so they read as forgotten. A second forget of the same item writes nothing.
 `log.readLastForgetSeq(tx)` gives the place of the last forget in the log, which an expiry or a drop
 never moves. A worker with `wakesOn.forgets` wakes on that forget.
 
-The kernel finds what a forget reaches with `log.traceCopies`. The trace reads only the stored
-references, so it passes through a link whose own words are gone or damaged. It follows `copies` one
-step, so a copy of a copy stays, and follows `quotes` to their end. It goes on from a subject only
-when it reached every event of that subject, because the words that a quote repeats can come from an
-event that stays.
-
-An action that wrote the item loses its whole record, because its input holds the item's own words.
-An action that opened the item or a copy loses its result, its card and the outcome of its send, and
-keeps its input. An action that only read such a result loses nothing. An answer that approved an
-action goes the way of that action, because it holds a copy of the result. What a send was to say
-always stays.
+When the user forgets an item, the kernel selects events by subject type and ID. The feature removes
+the item's private files and cancels the item's own work. Other records, including action inputs,
+results and transcripts, keep their words. See
+[what belongs to an item](../decisions/0072-forget-is-narrow.md).
 
 A broken feature never blocks a forget. When a table projection's `forget` throws, the log rebuilds
 that projection, without each event it can't replay. A projection that is not installed is only
@@ -97,30 +90,23 @@ start that can replay every event rebuilds it whole. An in-memory projection who
 is emptied with its `clear`, and gets no event until the next start. A forget still fails when one
 of the kernel's own projections throws, unless the event's `clear` part is lost.
 
-`kernel.forget` refuses a subject that no event is about, copies or quotes and that no action worked
-for. It refuses a subject of the kernel's or the log's own, unless it is an action. It also refuses
-a subject whose feature declares it with `forget: 'never'`, such as a session, and names the feature
-that ends it. A start that leaves that feature out has no such declaration, so the user can then
-forget the subject. A feature declares a subject with `forget: 'widens'` when forgetting it lets
-nixie do more, and the forget then counts as widening access. The rules feature declares each rule
-so, because a rule may be a deny, which a forget takes out of force.
+`kernel.forget` refuses a subject that no event belongs to and that no action worked for. It refuses
+a subject of the kernel's or the log's own, unless it is an action. It also refuses a subject whose
+feature declares it with `forget: 'never'`, such as a session, and names the feature that ends it. A
+start that leaves that feature out has no such declaration, so the user can then forget the subject.
+A feature declares a subject with `forget: 'widens'` when forgetting it lets nixie do more, and the
+forget then counts as widening access. The rules feature declares each rule so, because a rule may
+be a deny, which a forget takes out of force.
 
 `erase` also erases a [damaged record](#what-the-root-key-protects), because it works from the
 stored rows and never opens the payload. The key goes, so nothing can read the record again. When a
-record's `clear` part does not parse, `erase` marks that part as lost and sets `mayLeaveQuotes` in
-its result, because an event that quotes the record may be left. When the store fails, or the key
-ring is missing or is not the log's own, the erase still fails and changes nothing.
+record's `clear` part does not parse, `erase` marks that part as lost. When the store fails, or the
+key ring is missing or is not the log's own, the erase still fails and changes nothing.
 
 The kernel calls `log.eraseQuotes` when it removes old results, to erase what quotes a subject.
 `log.eraseQuotes` skips each damaged event and returns its ID, because only a forget may destroy a
 damaged record. It does the same for an event whose erase throws, such as one whose `clear` part a
 projection refuses. When the store fails, `log.eraseQuotes` throws.
-
-An erase that names a subject alone also erases every event with a reference
-`{ role: 'copies', target: <subject> }`. A feature names those subjects in `copies` when it calls
-`tx.append`, as it must for every event with a payload, and the kernel writes the references. Name
-the subject that the words came from, and not only another copy of it. `erase` follows `copies` one
-level only, so a forget passes it every event that its trace found.
 
 After the erasing transaction commits, call the store's `scrub`. Deleted pages are overwritten as
 they are freed, and `scrub` clears the write-ahead log, so no erased key or ciphertext stays on
@@ -296,11 +282,7 @@ system, so deleting the importer leaves nothing behind except the events, which 
   `out-of-order` and `reserved-kind`.
 - `importEvents` refuses once the log holds any event that a running host wrote.
 
-A record imported as erased stays erased. When the user forgets a note, a reminder or a message, the
-kernel also erases each imported record that the forgotten events were copied from. An importer
-gives an imported copy a `copied-from` reference to `{ type: 'event', id }` of each record it
-copies. A forget of an imported copy follows its `copied-from` references back to the records it
-came from, and leaves the other copies of those records. A forget of the original record erases
-every imported copy of it. The types each call takes and returns are in
+A record imported as erased stays erased. Forgetting an imported item leaves the original record and
+any other imports alone. The types each call takes and returns are in
 [`types.ts`](../../modules/events/src/types.ts), and the import types are in
 [`import-events.ts`](../../modules/events/src/import/import-events.ts).

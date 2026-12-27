@@ -50,7 +50,7 @@ async function setupTest(policy: Policy = allowAll, services: readonly Service[]
       await tx.append({
         kind: 'garden.bed-planted',
         subject: bed,
-        copies: [],
+
         payload: { name: input.name },
       });
 

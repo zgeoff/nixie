@@ -392,7 +392,7 @@ test('it keeps nothing from a code run whose note the user forgot while the prog
   });
 });
 
-test('it loses what a program printed of a note once the user forgets the note, and keeps the files it wrote', async () => {
+test('it keeps what a program printed of a note once the user forgets the note, and keeps the files it wrote', async () => {
   const ctx = await setupTest();
   const noteID = await ctx.write('desk.note', 'frost-marker-7712', {});
 
@@ -415,10 +415,13 @@ test('it loses what a program printed of a note once the user forgets the note, 
 
   const opened = await ctx.openFile(chart.fileID);
 
-  expect({ after: traces.after, opened: opened.kind }).toStrictEqual({ after: [], opened: 'done' });
+  expect({ after: traces.after, opened: opened.kind }).toStrictEqual({
+    after: expect.arrayContaining(['log: kernel.action-settled']),
+    opened: 'done',
+  });
 });
 
-test('it loses a stream kept whole once the user forgets the note it repeats, and keeps the program and its files', async () => {
+test('it keeps a stream kept whole once the user forgets the note it repeats, and keeps the program and its files', async () => {
   const ctx = await setupTest();
   const noteID = await ctx.write('desk.note', 'frost-marker-7712', {});
 
@@ -443,7 +446,7 @@ test('it loses a stream kept whole once the user forgets the note it repeats, an
     file: file.kind,
     program: payloads.started?.kind,
     result: payloads.settled?.kind,
-  }).toStrictEqual({ stream: 'refused', file: 'done', program: 'present', result: 'erased' });
+  }).toStrictEqual({ stream: 'done', file: 'done', program: 'present', result: 'present' });
 });
 
 test('it shows you why it refused a code run', async () => {

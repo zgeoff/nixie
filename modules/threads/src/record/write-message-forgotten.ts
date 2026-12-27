@@ -35,12 +35,11 @@ export async function writeMessageForgotten(
     return { kind: 'already-forgotten' };
   }
 
-  const erased = await tx.forget({ type: MESSAGE_SUBJECT_TYPE, id: forgetting.messageID });
+  await tx.forget({ type: MESSAGE_SUBJECT_TYPE, id: forgetting.messageID });
 
   return {
     kind: 'forgotten',
     sender: row.sender,
     copies: SUBJECT_LIST.parse(JSON.parse(row.copies)),
-    ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
   };
 }

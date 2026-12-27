@@ -50,7 +50,6 @@ export async function writeAskEnd(
       ...(ended.error === null ? {} : { error: ended.error }),
       ...(ended.usage === null ? {} : { usage: { ...ended.usage } }),
     },
-    copies: [],
     payload: {},
   });
 

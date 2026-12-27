@@ -210,7 +210,7 @@ test('it refuses more than 2 KiB of data, counted as bytes', async () => {
   ]).toMatchObject([{ kind: 'invalid' }, { kind: 'done' }]);
 });
 
-test('it forgets what a page sent when you forget its widget', async () => {
+test('it keeps what a page sent when you forget its widget', async () => {
   const ctx = await setupTest();
   const shown = await ctx.showWidget('ses-hall');
 
@@ -237,5 +237,8 @@ test('it forgets what a page sent when you forget its widget', async () => {
   expect({
     kinds: [...taps, ...instances].map((read) => read.kind),
     messages: messages.map((message) => message.value),
-  }).toStrictEqual({ kinds: ['erased', 'erased'], messages: [null] });
+  }).toStrictEqual({
+    kinds: ['present', 'erased'],
+    messages: [expect.objectContaining({ instance: 'Tides one' })],
+  });
 });

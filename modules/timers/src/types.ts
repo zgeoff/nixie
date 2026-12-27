@@ -11,9 +11,6 @@ export interface TimerDraft {
   // IDs only. The service keeps it until the timer fires and hands it back in Due.
   readonly payload: JsonObject;
 
-  // The subjects that this timer serves. Each timer event names them as copies, so forgetting one
-  // erases the timer's events too. In a pause of all of nixie the timer comes only when the user let
-  // one of them through.
   readonly copies?: readonly SubjectRef[];
 }
 

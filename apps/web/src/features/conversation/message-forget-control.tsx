@@ -10,7 +10,7 @@ export interface MessageForgetControlProps {
 
   // what the question calls it
   readonly noun: 'message' | 'reply';
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 const control = css({
@@ -43,7 +43,6 @@ export function MessageForgetControl(props: MessageForgetControlProps): ReactNod
   return (
     <ForgetConfirmation
       label={`Forget this ${props.noun}`}
-      needsEveryAnswer
       onClosed={() => {
         setOpen(false);
       }}

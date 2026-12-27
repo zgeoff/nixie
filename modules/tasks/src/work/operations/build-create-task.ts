@@ -250,7 +250,6 @@ async function writeCreated(
       definition: storedDefinition.parse(plan.definition),
       startedBy: plan.starter?.task_id ?? null,
     },
-    copies: [],
     payload: {
       name: input.name,
       brief: input.brief,

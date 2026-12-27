@@ -27,7 +27,7 @@ test('it shows a gap for a message that you forgot, and keeps your note and each
   });
 });
 
-test('it loses the words of a kept tool use once its action is forgotten, live and after a rebuild, and keeps its name', async () => {
+test('it keeps the words of a tool use once its action is forgotten, live and after a rebuild, and keeps its name', async () => {
   const ctx = await startMomentHost();
   const look = await ctx.look('the bean bed');
   const kept = await ctx.keep(look, look);
@@ -43,10 +43,15 @@ test('it loses the words of a kept tool use once its action is forgotten, live a
 
   const rebuilt = await ctx.read(kept.momentID);
 
-  expect(traces.after).toStrictEqual([]);
+  expect(traces.after).toStrictEqual(['log: moments.tool-use-kept']);
 
   expect(live.entries).toMatchObject([
-    { name: 'garden_look', outcome: 'done', input: null, result: null },
+    {
+      name: 'garden_look',
+      outcome: 'done',
+      input: expect.stringContaining('bean bed'),
+      result: 'the bean bed is dry',
+    },
   ]);
 
   expect(rebuilt).toStrictEqual(live);

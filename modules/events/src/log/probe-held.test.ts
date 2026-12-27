@@ -28,7 +28,7 @@ async function setupTest() {
   };
 }
 
-test('it finds a subject by its own event or a quote of it, also once they are forgotten', async () => {
+test('it counts only the subject of an erased event', async () => {
   const ctx = await setupTest();
 
   await ctx.store.withWriteTransaction(async (tx) => {
@@ -55,5 +55,5 @@ test('it finds a subject by its own event or a quote of it, also once they are f
     unknown: await ctx.probe('n-4'),
   };
 
-  expect(held).toStrictEqual({ own: true, quoted: true, cited: false, unknown: false });
+  expect(held).toStrictEqual({ own: true, quoted: false, cited: false, unknown: false });
 });

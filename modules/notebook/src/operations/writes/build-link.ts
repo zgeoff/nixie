@@ -70,7 +70,6 @@ export function buildLink(
         payload: { reason },
 
         // Forgetting what the note links to leaves the link, which then reads as gone.
-        copies: [],
         references: [{ role: LINKS_TO_ROLE, target: input.to }],
       });
 

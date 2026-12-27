@@ -195,9 +195,9 @@ test('it leaves no timer and no message of a repeat forgotten between two of its
   const listed = await ctx.owner.act('reminders.list', {});
 
   expect({ after: traces.after, timers, messages, listed }).toStrictEqual({
-    after: [],
+    after: expect.arrayContaining(['log: kernel.action-started']),
     timers: [],
-    messages: [],
+    messages: [expect.objectContaining({ value: expect.objectContaining({ name: 'Ladder' }) })],
     listed: { reminders: [], next: null },
   });
 });
@@ -1407,7 +1407,7 @@ test('it erases a reminder and its timer when the user forgets it, and keeps the
   expect(listed.reminders.map((reminder) => reminder.reminderID)).toStrictEqual([kept]);
 });
 
-test('it says something that quotes a forgotten reminder may stay when its record is damaged', async () => {
+test('it forgets a damaged reminder', async () => {
   const ctx = await setupTest();
 
   const reminderID = await ctx.setReminder({
@@ -1424,7 +1424,7 @@ test('it says something that quotes a forgotten reminder may stay when its recor
 
   expect(forgotten).toMatchObject({
     kind: 'done',
-    value: { kind: 'forgotten', mayLeaveQuotes: true },
+    value: { kind: 'forgotten' },
   });
 });
 

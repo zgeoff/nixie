@@ -138,8 +138,8 @@ reads a clock would therefore give an action other than the one the user approve
 A finished action that changed data can give its caller `changed`, the words of the input that the
 operation counts as content. An assistant uses them to recall what bears on the change. The kernel
 reads them from the input each time and keeps no copy in the action's own record. A thread that
-receives a late result keeps a copy, and so does the record of a model's tool use. Each copy names
-the action it came from, so a forget of the action takes every copy.
+receives a late result keeps a copy, and so does the record of a model's tool use. Forgetting the
+action leaves both records intact.
 
 The kernel leaves `changed` out when it kept no words of the action, such as one that took a secret,
 and when the action's input is gone. The results of `kernel.answer` and `kernel.result` never have

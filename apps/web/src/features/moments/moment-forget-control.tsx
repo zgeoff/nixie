@@ -8,22 +8,23 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MOMENT_SUBJECT_TYPE } from './constants.ts';
 
 export interface MomentForgetControlProps {
+  readonly version: number;
   readonly momentID: string;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 export function MomentForgetControl(props: MomentForgetControlProps): ReactNode {
   const isCatchingUp = useCatchingUp('moments.read');
   const queryClient = useQueryClient();
-  const [isOpen, setOpen] = useState(false);
+  const [version, setVersion] = useState<number | null>(null);
 
-  if (!isOpen) {
+  if (version === null) {
     return (
       <button
         className={pageStyles.button}
         disabled={isCatchingUp}
         onClick={() => {
-          setOpen(true);
+          setVersion(props.version);
         }}
         type="button"
       >
@@ -34,12 +35,13 @@ export function MomentForgetControl(props: MomentForgetControlProps): ReactNode 
 
   return (
     <ForgetConfirmation
+      call={{ operation: 'moments.forget', input: { momentID: props.momentID, version } }}
       label="Forget this moment"
       onClosed={() => {
-        setOpen(false);
+        setVersion(null);
       }}
-      onForgotten={(mayLeaveQuotes) => {
-        props.onForgotten(mayLeaveQuotes);
+      onForgotten={() => {
+        props.onForgotten();
         void queryClient.invalidateQueries({ queryKey: buildOperationKey('moments.find') });
       }}
       question="Forget this moment for good? You cannot undo it."

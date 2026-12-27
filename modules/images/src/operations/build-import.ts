@@ -4,7 +4,6 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_IMAGES } from '../constants.ts';
 import { makeStage } from '../library/make-stage.ts';
-import { readLineage } from '../library/read-lineage.ts';
 import { writeKept } from '../library/write-kept.ts';
 import { formatImageSize } from '../pictures/format-image-size.ts';
 import type { ImagesParts, ImagesScope, StagedPicture } from '../types.ts';
@@ -68,13 +67,6 @@ export function buildImport(
 
       const kept = await writeKept(parts.files, tx, prepared, {
         hasPhoto: await parts.isPhoto(tx, input.fileID),
-
-        // A forget takes one step along the copies, so a picture of the library that comes in again
-        // names all that the first one came from.
-        copies: [
-          { type: FILE_SUBJECT_TYPE, id: input.fileID },
-          ...(await readLineage(tx, input.fileID)),
-        ],
       });
 
       return done({ ...kept, size: formatImageSize(prepared.size) });

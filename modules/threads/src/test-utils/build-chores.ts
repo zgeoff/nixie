@@ -257,7 +257,7 @@ export function buildChores(options: ChoresOptions) {
             kind: 'chores.created',
             subject: chore,
             clear: { isOngoing },
-            copies: [],
+
             payload: { brief: input.brief },
           });
 

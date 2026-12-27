@@ -94,7 +94,7 @@ export function buildKeyring(fill: StandInFill) {
               await tx.append({
                 kind: 'keyring.leaked',
                 subject: tx.newSubject('keyring.leak'),
-                copies: [],
+
                 payload: toPayload(sealed),
               });
             }

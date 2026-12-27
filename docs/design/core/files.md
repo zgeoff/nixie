@@ -46,7 +46,7 @@ under its own titles.
 | Serves a 512-pixel WebP thumbnail, made on each read and kept nowhere                       | kept          | `#images.readBytes serves a WebP thumbnail with a long edge of at most 512 pixels`                                                                                                        |
 | Serves anything but a picture as plain bytes, so a browser never runs it                    | kept          | `#files.read serves a type that is not an image as application/octet-stream`                                                                                                              |
 | Says that a file was forgotten, apart from one that never existed                           | changed       | Both read as gone, so an ID tells a thread nothing                                                                                                                                        |
-| Deletes a file that a tool made after 365 days                                              | changed       | A file stays until you forget it, or what it came from                                                                                                                                    |
+| Deletes a file that a tool made after 365 days                                              | changed       | A saved file stays until you forget it                                                                                                                                                    |
 
 ## Contracts
 
@@ -247,8 +247,7 @@ interface FilesWeb {
 **You ask about a small detail in a photo you sent a task last week.** The conversation finds the
 message and calls `files.look` with the file and a region. `opensUploads` lets it, because you
 uploaded the file. The result is stored with a file ID and four numbers. Each request that shows it
-makes the part again. You forget the message, and the file goes with it. The next request finds no
-file and shows the line that names it.
+makes the part again. When you forget a message, you can still open the saved file.
 
 **A thread edits a picture that another thread drew.** The library saved it with `isShared`, so this
 thread's request can show it. The draw's attempt reads the source at full size with `readOwn`, so an
@@ -324,7 +323,7 @@ holds the photo, so it uploads again and sends the same message.
 - `stage` scrubs every secret nixie knows from a file's bytes before it seals them. A picture and an
   upload of yours stay whole. A file counts as a picture only when its bytes decode as the type it
   claims, so text sent as a picture is scrubbed. Past 25 million pixels, its header alone decides.
-- No expiry removes a file. A file goes when you forget it or what it copies.
+- No expiry removes a file. You can forget a file separately.
 - `listKept` gives the ID of every file saved before that moment and still kept, so a file saved
   after a backup was staged doesn't fail its check.
 
@@ -332,7 +331,7 @@ holds the photo, so it uploads again and sends the same message.
 
 | Arrives                | An upload                                                                              | A stage and save                                                               | A read, a look or a copy for the model                            | The clean-up                                             |
 | ---------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------- |
-| a forget               | The upload has no record yet. Its message forgotten, the file goes                     | The action is cut off when it read what was forgotten, and the staged bytes go | gives `missing`, also when the bytes were on their way            | wakes at once and removes the bytes                      |
+| a forget               | The upload has no record yet. A saved file outlives its message                        | The action is cut off when it read what was forgotten, and the staged bytes go | gives `missing`, also when the bytes were on their way            | wakes at once and removes the bytes                      |
 | a pause                | goes on, because nothing leaves nixie                                                  | goes on. A send that would stage waits                                         | goes on                                                           | goes on                                                  |
 | a crash or restart     | The key is gone, so the bytes open to nobody and are removed. The client uploads again | the same. The action runs again under its key                                  | nothing was kept                                                  | carries on from nixie's own notes                        |
 | a full or failing disk | The upload answers an error, and the client can send the same bytes again              | `stage` throws, and the action fails                                           | `missing` when the bytes are gone, `damaged` when they don't open | tries again after 10 seconds, and reports it             |
@@ -349,10 +348,10 @@ No part of this service calls an outside service.
 | `ThreadFiles`                                              | [agent](./agent.md), which plans the pictures of a request | files fits it                                                                          |
 | `isShown`, and the walk of a value beside its schema       | [kernel](../../architecture/actions.md)                    | files, the agent, and the tool package, which passes `{ fileID, region? }` on          |
 | `writeUpload`, `readOpened`, `readThumbnail`, `operations` | files                                                      | [web server](./web-server.md), which owns the routes and puts the session in the cause |
-| `describeFile`, and `describeForget` for a `madeWith`      | [web client](./web-client.md)                              | the files page, and each module whose records make files                               |
+| `describeFile` for a `madeWith`                            | [web client](./web-client.md)                              | the files page, and each module whose records make files                               |
 | `listKept`                                                 | files                                                      | [backup](./backup-and-health.md)                                                       |
 | `scrubBytes`, for a staged file                            | [secrets](./secrets.md)                                    | files, passed by the distribution                                                      |
-| `copies`, and what a forget follows                        | [events and forgetting](./events-and-forgetting.md)        | files                                                                                  |
+| What a forget removes                                      | [events and forgetting](./events-and-forgetting.md)        | files                                                                                  |
 
 ## Decisions
 

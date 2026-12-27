@@ -87,7 +87,6 @@ export function buildSetClient(
         subject,
         clear: { secretRef: kept.ref },
         payload: { clientID: input.clientID },
-        copies: [],
       });
 
       return done({ clientID: input.clientID });

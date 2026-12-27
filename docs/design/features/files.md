@@ -13,7 +13,7 @@ await act('files.list', { kind: 'image', limit: 30 }); // kind: 'image', 'other'
 //   files: [{
 //     file: 'fle_8d1c', name: 'chart.png', mediaType: 'image/png', bytes: 48210, durationMs: null,
 //     savedAtMs: 1767052800000, feature: 'code', threadID: 'tasks/tsk_4f2a',
-//     madeWith: { type: 'code.run', id: 'exe_22af' }, // what a forget starts from
+//     madeWith: { type: 'code.run', id: 'exe_22af' }, // what made the file
 //   }],
 //   next: 41822, // pass it as after for the next page, or null at the end
 // }
@@ -43,9 +43,7 @@ await act('code.read-sent', { fileIDs: ['fle_8d1c', 'fle_2m5n'] }); // → { sen
 - **The page lists the files of every feature.** v1 lists what code runs wrote, files copied off the
   computer and saved mail attachments. v2 keeps all files in one service, so the page shows what any
   feature saves. As in v1, your own uploads stay off it.
-- **A forget depends on what made the file.** A file from a code run still takes the whole code run,
-  as in v1. Any other file goes alone, because nothing else was made with it. In v2 each file has an
-  ID of its own and names what made it.
+- You forget one file at a time. Other files from the same code run stay.
 - **A tile goes when its file is forgotten anywhere.** v1 reads the list again only after a forget
   on this page. Every page of v2 follows the same feed of changes.
 - **Pictures that the assistant drew stay on the [Images](images.md) page,** as in v1. The images
@@ -58,7 +56,6 @@ Everything else stays as in v1. These behaviours are easy to miss:
   files.
 - A thumbnail loads only once its tile scrolls into view, and a press on it opens the full size.
 - A tile says "Sent to you" when the assistant sent you the file.
-- A tile from a code run says, before you press anything, that a forget takes the whole code run.
 - The files of one code run stand in the order of their paths, and the newest code run is first.
 - The page never navigates to a file's bytes.
 
@@ -89,9 +86,8 @@ The page is wired by `filesModule`, which `apps/web/src/modules/index.ts` alread
 
 Where a file came from is a line from each web module's `describeFile`, and its mark comes from
 `markFiles`, both in the [web client](../core/web-client.md#the-list-of-pages). So the files module
-names no other feature. The code module gives the mark, the forget of a whole code run, and the
-tile's line about that forget. Tasks says "From the task “Seed order”". Its link goes to that task's
-page in [tasks](tasks.md), `/tasks/$taskID`.
+names no other feature. The code module gives the mark. Tasks says "From the task “Seed order”". Its
+link goes to that task's page in [tasks](tasks.md), `/tasks/$taskID`.
 
 `files.list` leaves out a file whose record is damaged, as in v1, so a page can hold fewer than 30
 files and still have a next one. It leaves out what you uploaded. An image that doesn't decode shows
@@ -114,8 +110,6 @@ their paths. The result that the assistant reads keeps them in path order.
   at once, and stay gone even if reading the list again fails. The page also watches
   `events.erased`, so after a forget anywhere else it reads the list again once, and the tile goes.
   An open that was on its way says "The file is gone."
-- **A forget of a code run takes files on other pages of the list.** Each loaded page is read again,
-  so every tile of the code run goes.
 - **You change the filter while a page loads.** Each filter has its own query, so a late answer
   never lands in the other list.
 

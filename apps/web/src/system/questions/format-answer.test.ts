@@ -10,9 +10,9 @@ test.each<[AnswerResult, string]>([
   [
     {
       kind: 'answered',
-      result: { kind: 'done', actionID: 'a-1', value: { kind: 'forgotten', mayLeaveQuotes: true } },
+      result: { kind: 'done', actionID: 'a-1', value: { kind: 'forgotten' } },
     },
-    'Approved. nixie ran it. One of its records was damaged, so a message that quotes it may stay.',
+    'Approved. nixie ran it.',
   ],
   [
     { kind: 'answered', result: { kind: 'rejected', actionID: 'a-1', byActorID: 'actor-owner' } },

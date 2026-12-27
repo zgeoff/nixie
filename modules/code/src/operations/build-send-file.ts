@@ -45,9 +45,6 @@ type ReadSent =
     >)
   | z.infer<typeof codeRefused>;
 
-// Hands the user a message that holds a file the caller may open, once its bytes read whole. A
-// file a code run wrote is sent as a copy of that run, so forgetting the run erases the message; any
-// other file is the message's own source.
 export function buildSendFile(
   plan: SendFilePlan,
 ): Operation<
@@ -136,12 +133,10 @@ export function buildSendFile(
         } as const);
       }
 
-      // It copies what the message copies, so a forget of the code run or the file takes the mark on
-      // the Files page too.
       await tx.append({
         kind: CODE_KINDS.fileSent,
         subject: tx.newSubject(SEND_SUBJECT_TYPE),
-        copies: [source],
+
         clear: { file: input.fileID },
         payload: {},
       });

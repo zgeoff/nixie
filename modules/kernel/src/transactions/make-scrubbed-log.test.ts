@@ -31,7 +31,7 @@ async function setupTest() {
           await tx.append({
             kind: 'shed.kept',
             subject: tx.newSubject('shed.note'),
-            copies: [],
+
             payload: { text: input.text },
           });
 

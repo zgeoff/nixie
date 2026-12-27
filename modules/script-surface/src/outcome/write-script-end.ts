@@ -59,7 +59,7 @@ export async function writeScriptEnd(
   await tx.append({
     kind: SCRIPT_KINDS.reported,
     subject: outcome,
-    copies,
+
     references,
     clear: { scriptID, state: end.state, isTold },
 

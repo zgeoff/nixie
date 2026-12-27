@@ -185,7 +185,6 @@ async function writeSite(
     kind: MCP_KINDS.signInFound,
     subject: { type: SERVER_SUBJECT_TYPE, id: intent.id },
     payload: { site: { ...site } },
-    copies: [],
   });
 
   return done({ site: new URL(site.authorizeURL).host });

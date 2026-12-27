@@ -1,4 +1,4 @@
-import { FILE_SUBJECT_TYPE } from '@heynixie/files';
+import type { Files } from '@heynixie/files';
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
@@ -10,17 +10,12 @@ import { notFound } from './code-refused.ts';
 const forgetRunOutput = z.object({
   kind: z.literal('forgotten'),
 
-  // what the forget erased: the run's files, and every event and action result that held them
-  files: z.int(),
   erasedEvents: z.int(),
-  erasedResults: z.int(),
-
-  // a damaged record hid what it links to, so a message that quotes the run may stay
-  mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
-// Erases a run's output, its files and every message that sent one.
-export function buildForgetRun(): Operation<
+export function buildForgetRun(
+  files: Pick<Files, 'forgetOwn'>,
+): Operation<
   CodeScope,
   z.infer<typeof forgetRunInput>,
   z.infer<typeof forgetRunOutput>,
@@ -28,7 +23,7 @@ export function buildForgetRun(): Operation<
 > {
   return {
     description:
-      'Forgets a code run: erases what it printed, every file it wrote and each message that sent one. Nothing can bring it back.',
+      'Forgets the record of a code run and what it printed. Files it wrote and messages that sent them stay.',
     input: forgetRunInput,
     output: forgetRunOutput,
     refusal: notFound,
@@ -48,36 +43,28 @@ export function buildForgetRun(): Operation<
         return refuse({ kind: 'not-found' } as const);
       }
 
-      const outputs = await tx.db
+      const isForgotten = await tx.readIsErased({ type: RUN_SUBJECT_TYPE, id: input.run });
+
+      if (isForgotten) {
+        return refuse({ kind: 'not-found' } as const);
+      }
+
+      const streams = await tx.db
         .selectFrom('code_outputs')
         .select('file_id')
         .where('run_id', '=', input.run)
+        .where('is_stream', '=', 1)
         .execute();
 
-      // A file can be forgotten on its own, which leaves the run's row of it in place.
-      const kept = [];
-
-      for (const output of outputs) {
-        if (!(await tx.readIsErased({ type: FILE_SUBJECT_TYPE, id: output.file_id }))) {
-          kept.push(output.file_id);
-        }
-      }
-
-      // A forget of a file the run read takes its output alone, so the files it wrote can still go.
-      const hasOutput = !(await tx.readIsErased({ type: RUN_SUBJECT_TYPE, id: input.run }));
-
-      if (!hasOutput && kept.length === 0) {
-        return refuse({ kind: 'not-found' } as const);
+      for (const stream of streams) {
+        await files.forgetOwn(tx.wired, stream.file_id);
       }
 
       const erased = await tx.forget({ type: RUN_SUBJECT_TYPE, id: input.run });
 
       return done({
         kind: 'forgotten',
-        files: kept.length,
         erasedEvents: erased.erasedEvents,
-        erasedResults: erased.erasedResults,
-        ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
       } as const);
     },
   };

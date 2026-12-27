@@ -140,23 +140,8 @@ No rule or grant names the working line, because nobody calls it.
 - The conversation opens a tool with the same part of the page that shows a row's contents here. In
   the conversation alone, a forget sits below the result. An approval card shows the input alone,
   and offers no forget.
-- The confirmation is the web client's own, and asks each module what goes along.
-- Forgetting a code run there takes the whole code run, with each file it wrote, as it does on the
-  [Files page](./files.md). The confirmation names each file before you press, because no file comes
-  back. The code module reads the code run from the action's result, and its `describeForget` gives
-  `code.forget` as the action to run. Each module reads the result by itself, through
-  `describeForget(subject, read)`, which is built. No module owns the actions, so the page takes the
-  `forget` that the code module gives for one.
-- Once the result of a code run is gone, the page can't tell which code run it was. The forget then
-  takes the action alone. The confirmation says "The result of this run is gone already, so nixie
-  forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a
-  long output. If the run wrote a file, forget that file on the Files page to take those too."
-- While a code run is still going, nothing says yet which files it writes. The confirmation says
-  "This code run is still going. If it finishes before you forget it, any file it wrote and any full
-  copy of a long output stay. To take them too, choose Keep, and forget it once it has finished."
-- When the code module fails or takes over 5 seconds, the forget takes the action alone too. The
-  confirmation says "nixie couldn't check what this run wrote, so its files may stay. You can forget
-  them on the Files page."
+- When you forget an action, you keep its effects and the files it produced. You can forget each
+  file separately on the [Files page](./files.md).
 
 ### What nixie knows is on screen
 

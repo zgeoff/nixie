@@ -462,10 +462,6 @@ type DescribeRecord = WiredReadPort<
   changes while the question is open, the question asks you to press "Keep" and read it again. You
   can forget a private note without opening it, and with "Show private" off the question gives no
   title and no counts.
-- When you forget something that notes link to, `describeForget` lists them through
-  `notebook.list-linking`, and says "a private note" in place of a private title, also with "Show
-  private" off. For a private note it lists nothing, because a list would show which notes link to
-  it.
 - The module names notes for other pages through `subjects`, which is NEW for the notebook. A
   private note is called "a private note" there too. It also sets `forgets` to `notebook.forget`, so
   a forget from another page tells the assistant as well.

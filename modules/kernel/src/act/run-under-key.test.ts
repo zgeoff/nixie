@@ -28,7 +28,7 @@ async function setupTest() {
           kind: 'shed.job-noted',
           subject: tx.newSubject('shed.job'),
           references: [],
-          copies: [],
+
           payload: { note: 'oil the hinges' },
         }),
       ),
@@ -148,7 +148,7 @@ test('it answers stopped to a repeat whose caller gives up while it waits, and t
   });
 });
 
-test('it answers failed to a repeat that waited while a forget erased the record of the first', async () => {
+test('it replays the first result despite a forget of the item', async () => {
   const ctx = await setupTest();
   const noted = await ctx.noteJob();
 
@@ -194,11 +194,7 @@ test('it answers failed to a repeat that waited while a forget erased the record
       value: 'present',
       sources: [{ type: 'shed.job', id: noted.subject.id }],
     },
-    repeatResult: {
-      kind: 'failed',
-      actionID: expect.any(String),
-      reason: 'the record of this action was forgotten',
-    },
+    repeatResult: firstResult,
   });
 });
 

@@ -26,7 +26,7 @@ export interface FileTileProps {
   readonly mark: string | null;
 
   // The second argument is true when every file made with this one went too.
-  readonly onForgotten: (mayLeaveQuotes: boolean, takesAllMadeWith: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 const tile = css({
@@ -72,10 +72,7 @@ export function FileTile(props: FileTileProps): ReactNode {
           onClosed={() => {
             setForgetting(false);
           }}
-          onForgotten={(mayLeaveQuotes, ran) => {
-            // the plain forget takes one subject, and a module's own takes what made the file
-            props.onForgotten(mayLeaveQuotes, ran.operation !== 'kernel.forget');
-          }}
+          onForgotten={props.onForgotten}
           question="Forget this file for good? nixie erases its name and its bytes."
           shownBy="files.list"
           subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}

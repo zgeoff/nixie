@@ -163,7 +163,7 @@ test('it tells the assistant why the ID of a page opens nothing', async () => {
   });
 });
 
-test('it says to fetch a page again once you forget a message of its conversation', async () => {
+test('it keeps an open page once you forget a message of its conversation', async () => {
   const ctx = await startWebJourney();
 
   ctx.script(
@@ -180,16 +180,14 @@ test('it says to fetch a page again once you forget a message of its conversatio
 
   ctx.script(
     { toolUses: [{ name: 'web_fetch', input: { pageID, part: 1 } }] },
-    { text: 'I have to fetch it again.' },
+    { text: 'High water at 6.' },
   );
 
   await ctx.ask('Read that page again.');
 
-  const result = await ctx.waitForResultWith('that is no page of this session');
+  const result = await ctx.waitForResultWith('High water at 6.');
 
-  expect(result).toInclude(
-    'that is no page of this session. A page ID works only in the session that fetched the page, so fetch the page again by its URL',
-  );
+  expect(result).toInclude('High water at 6.');
 });
 
 test('it opens no address with the saved search key as its login, asked for or redirected to', async () => {

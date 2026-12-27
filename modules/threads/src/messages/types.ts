@@ -22,7 +22,6 @@ export interface Text {
   readonly zone?: string;
 }
 
-// What a thread said, and the sender's own copies of it: forgetting one erases both.
 export interface Said {
   readonly text: string;
   readonly copies?: readonly SubjectRef[];

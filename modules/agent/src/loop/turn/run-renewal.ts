@@ -75,7 +75,6 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
         messages: items,
         ...(news.length === 0 ? {} : { news: news.map((item) => toNewsWords(item)) }),
       },
-      copies: [...sources, ...newsSources],
       references: [...sources, ...newsSources].map((target) => ({ role: 'quotes', target })),
     });
   });

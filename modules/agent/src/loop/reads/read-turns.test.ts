@@ -235,7 +235,7 @@ test('it counts the summaries that failed in a row by each turn', async () => {
   });
 });
 
-test('it counts failed summaries from 1 again once a forget made the thread open another transcript', async () => {
+test('it keeps the same transcript after a forget', async () => {
   const ctx = await setupTest({ contextWindow: 100_000 });
 
   const full = { inputTokens: 95_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
@@ -268,7 +268,7 @@ test('it counts failed summaries from 1 again once a forget made the thread open
       { failedSummaries: 0 },
       { failedSummaries: 1 },
       { failedSummaries: 0 },
-      { failedSummaries: 1 },
+      { failedSummaries: 0 },
     ],
   });
 });

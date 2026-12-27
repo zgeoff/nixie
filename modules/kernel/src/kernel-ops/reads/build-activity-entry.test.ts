@@ -44,7 +44,7 @@ async function setupTest() {
       await tx.append({
         kind: 'shelf.book-lent',
         subject: book,
-        copies: [],
+
         payload: { title: input.title },
       });
 
@@ -62,7 +62,7 @@ async function setupTest() {
       await tx.append({
         kind: 'shelf.book-returned',
         subject: { type: 'shelf.book', id: input.bookID },
-        copies: [],
+
         payload: {},
       });
 

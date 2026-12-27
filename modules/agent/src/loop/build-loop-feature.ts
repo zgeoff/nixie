@@ -121,6 +121,12 @@ function defineLoopKit(guest: GuestUse | null) {
       { name: 'add-record-references', up: addRecordReferences },
       { name: 'create-asks', up: createAsksTable },
       { name: 'add-erased-index', up: addErasedIndex },
+      {
+        name: 'drop-record-references',
+        up: async (db) => {
+          await db.schema.alterTable('agent_records').dropColumn('references_json').execute();
+        },
+      },
     ],
     uses: guest === null ? {} : { guest },
   });

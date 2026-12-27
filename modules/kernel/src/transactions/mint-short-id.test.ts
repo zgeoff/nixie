@@ -58,7 +58,7 @@ async function setupTest() {
         tx.append({
           kind: 'shed.rake-hung',
           subject: tx.newSubject('shed.rake'),
-          copies: [],
+
           payload: {},
         }),
       ),

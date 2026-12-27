@@ -226,7 +226,7 @@ test('it keeps the same rows of a file that was given on and forgotten, live and
   expect(rebuilt).toStrictEqual(live);
 });
 
-test('it erases the list that named a file when the file is forgotten', async () => {
+test('it keeps the list that named a file when the file is forgotten', async () => {
   const host = await startFilesHost();
   const file = await host.writeFile('home', { name: 'harvest.csv' });
 
@@ -234,5 +234,5 @@ test('it erases the list that named a file when the file is forgotten', async ()
 
   const forgot = await host.forgetFile(file);
 
-  expect(forgot).toMatchObject({ kind: 'done', value: { erasedResults: 1 } });
+  expect(forgot).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
 });

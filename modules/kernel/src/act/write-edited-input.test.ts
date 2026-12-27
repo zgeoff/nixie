@@ -214,7 +214,7 @@ test('it cuts off the prepare of an approved action that is forgotten, and keeps
     },
   });
 
-  expect(JSON.stringify(kept)).not.toInclude('peas');
+  expect(JSON.stringify(kept)).toInclude('peas');
 });
 
 test('it says why an edited action failed in the reply, the result and the search', async () => {

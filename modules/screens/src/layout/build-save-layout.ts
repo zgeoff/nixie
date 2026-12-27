@@ -65,7 +65,6 @@ export function buildSaveLayout(kit: ScreensKit, parts: ScreensParts) {
         subject,
 
         // the grid on the screen, which is nobody's words but its own
-        copies: [],
         clear: {
           screenID: found.row.screen_id,
           regions: layout.regions.map((region) => ({

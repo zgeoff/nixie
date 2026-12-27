@@ -1,6 +1,5 @@
 import type { ReservedReply } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
-import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type {
   FailureKind,
   ModelEvent,
@@ -11,7 +10,6 @@ import type {
   SentTo,
 } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
-import { readQuotedSubjects } from '../state/read-quoted-subjects.ts';
 import type { RequestCut, RequestPurpose } from '../state/types.ts';
 import type { LoopModel, LoopRequest, ModelWait } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -171,21 +169,10 @@ async function runOpenedRequest(
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
         ...(run.isTurnFull ? { isFull: true } : {}),
       },
-      copies: [],
       payload: {},
     });
 
-    const quoted = run.runtime.readsQuoted
-      ? await readQuotedSubjects(
-          tx,
-          threadID,
-          sending.built.sentIDs,
-          run.runtime.files?.subjectType ?? null,
-        )
-      : [];
-
     return {
-      quoted,
       reservation: start.purpose === 'turn' ? await run.thread.reserveReply(tx.wired) : null,
       requestID: id,
       startedAtMs: tx.nowMs,
@@ -198,13 +185,9 @@ async function runOpenedRequest(
     return { kind: 'ended' };
   }
 
-  const { quoted, reservation, ...started } = recorded;
+  const { reservation, ...started } = recorded;
 
-  // Erasing the thread's transcript takes its copies too.
-  route.noteRequest({
-    requestID: started.requestID,
-    sources: [{ type: AGENT_THREAD_TYPE, id: threadID }, ...quoted],
-  });
+  route.noteRequest({ requestID: started.requestID });
 
   const key = {
     ...started,
@@ -391,7 +374,6 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
         ...(end.retryAtMs === undefined ? {} : { retryAtMs: end.retryAtMs }),
         ...(end.usage === null ? {} : { usage: { ...end.usage } }),
       },
-      copies: [],
       payload: { detail: end.detail },
     });
 

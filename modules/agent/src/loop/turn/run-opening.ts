@@ -52,12 +52,6 @@ export async function runOpening(
     const status = blocks.filter((block) => block.isStatus === true);
     const given = blocks.filter((block) => block.isStatus !== true);
 
-    // The prompt may name what the thread works for, such as by its name, so forgetting that erases the
-    // prompt too.
-    const named = run.thread.cause.filter(
-      (subject) => subject.id !== threadID && subject.id !== run.thread.scopeID,
-    );
-
     const ended = await readNewestOpening(tx, threadID);
 
     const opened = await appendLoopEvent(tx, threadID, LOOP_KINDS.opened, {
@@ -82,7 +76,6 @@ export async function runOpening(
           waiting: [...group.waiting],
         })),
       },
-      copies: [...named, ...status.flatMap((block) => block.sources)],
       references: status.length === 0 ? [] : context.repeated,
     });
 

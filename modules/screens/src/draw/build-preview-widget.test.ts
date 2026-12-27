@@ -67,7 +67,7 @@ test('it lists what is wrong with the page beside its picture', async () => {
   });
 });
 
-test('it forgets the drawing of a widget with the original of a picture in it', async () => {
+test('it keeps the drawing of a widget with the original of a picture in it', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint();
   const widgetID = await ctx.addDraft({ manifest: { images: [fileID] } });
@@ -79,7 +79,7 @@ test('it forgets the drawing of a widget with the original of a picture in it', 
     file: z.object({ picture: z.string() }).parse(drawn).picture,
   });
 
-  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
+  expect(opened).toMatchObject({ kind: 'done' });
 });
 
 test('it refuses inputs that the widget does not take', async () => {

@@ -62,7 +62,7 @@ test('it lists what no search brought up in the days asked, and leaves out pinne
   });
 });
 
-test('it leaves no gist of a forgotten item in the lists that the assistant read', async () => {
+test('it keeps the historical gist in the lists that the assistant read', async () => {
   const ctx = await setupTest();
   const kettle = await ctx.remember('copper kettle');
 
@@ -86,5 +86,5 @@ test('it leaves no gist of a forgotten item in the lists that the assistant read
       }),
   });
 
-  expect(traces.after).toStrictEqual([]);
+  expect(traces.after).toContain('log: kernel.action-settled');
 });

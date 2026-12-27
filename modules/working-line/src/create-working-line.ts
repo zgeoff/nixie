@@ -41,9 +41,8 @@ export function createWorkingLine(options: WorkingLineOptions) {
     const seen = await context.read(async (tx) => {
       const start = await (turn.start ?? readStart(tx, options, turn));
       const questions = await options.readWaitingQuestions(tx.wired);
-      const lastForgetSeq = await tx.readLastForgetSeq();
 
-      return { start, lastForgetSeq, hasCard: questions.some((card) => isAbout(card.cause, turn)) };
+      return { start, hasCard: questions.some((card) => isAbout(card.cause, turn)) };
     });
 
     if (seen.start === null) {
@@ -55,7 +54,6 @@ export function createWorkingLine(options: WorkingLineOptions) {
     return pickLineStep({
       nowMs: options.clock.now(),
       start: seen.start,
-      lastForgetSeq: seen.lastForgetSeq,
       hasCard: seen.hasCard,
       turn: { ...turn, isAsking: turn.asking !== null },
       askedAtMs: turns.readAskedAtMs(turn.threadID),
@@ -73,19 +71,13 @@ export function createWorkingLine(options: WorkingLineOptions) {
 
       const read = await options.readToolUses(tx.wired, query);
       const persona = await options.readPersona(tx.wired);
-      const lastForgetSeq = await tx.readLastForgetSeq();
 
-      return { read, persona, lastForgetSeq };
+      return { read, persona };
     });
 
     const read = seen.read;
 
     if (read.turn?.turnID !== turn.turnID || read.calls.length === 0) {
-      return null;
-    }
-
-    // Something may have been forgotten since the round looked, and other calls may still quote it.
-    if (seen.lastForgetSeq > read.turn.startedSeq) {
       return null;
     }
 
@@ -100,7 +92,7 @@ export function createWorkingLine(options: WorkingLineOptions) {
     return answered.kind === 'answered' ? pickLine(answered.text) : null;
   };
 
-  // Runs beside the rounds, so a card or a forget still takes a line away while a model is slow.
+  // Runs beside the rounds, so a card still takes a line away while a model is slow.
   const runAsk = async (
     context: LineContext,
     turn: OpenTurn,
@@ -124,7 +116,7 @@ export function createWorkingLine(options: WorkingLineOptions) {
         AbortSignal.any([asking.signal, late.signal, context.closing]),
       );
 
-      // A card may have come since, or a forget.
+      // A card may have come since.
       const step = line === null ? null : await readStep(context, turn);
 
       if (turn.asking === asking && (step === null || step.kind === 'wait')) {
@@ -167,13 +159,6 @@ export function createWorkingLine(options: WorkingLineOptions) {
     }
 
     return match(step)
-      .with({ kind: 'stay-quiet' }, () => {
-        turn.isQuiet = true;
-
-        turns.clear(turn);
-
-        return null;
-      })
       .with({ kind: 'clear' }, () => {
         turns.clear(turn);
 
@@ -205,7 +190,6 @@ export function createWorkingLine(options: WorkingLineOptions) {
 
         // The user's own turn goes on in a pause.
         runsWhileHeld: true,
-        wakesOn: { forgets: true },
         work: async (context) => {
           const dueAtMs: number[] = [];
 

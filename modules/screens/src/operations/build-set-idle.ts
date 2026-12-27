@@ -121,7 +121,6 @@ export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
         subject: screen,
 
         // each picture is in an event of its own, which copies its original
-        copies: [],
         payload: { blocks },
       });
 

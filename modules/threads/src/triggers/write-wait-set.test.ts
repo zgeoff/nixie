@@ -384,7 +384,7 @@ test('it leaves a wait past its end out of the list, the count and what may be s
   });
 });
 
-test('it warns only for the last wait if two boxes go before the worker checks', async () => {
+test('it keeps the replacement wait if two boxes go before the worker checks', async () => {
   const ctx = await setupTest();
 
   const made = await ctx.act('chores.create', {
@@ -404,17 +404,17 @@ test('it warns only for the last wait if two boxes go before the worker checks',
 
   const replacement = await ctx.readChoreWait(choreID);
 
-  const waitID = z.string().parse(replacement?.waitID);
+  expect(replacement?.waitID).toBeString();
 
   await ctx.forgetBox('blue');
   await ctx.runWaits();
   await ctx.runWaits();
 
   expect(changed.kind).toBe('done');
-  expect(ctx.broken).toStrictEqual([{ key: choreID, waitID, reason: 'forgotten' }]);
+  expect(ctx.broken).toStrictEqual([]);
 });
 
-test('it ends every wait on a forgotten box, however it was set, and leaves none of their timers', async () => {
+test('it keeps each wait on a forgotten box, however it was set, and leaves none of their timers', async () => {
   const ctx = await setupTest();
 
   await ctx.open('chores/a');
@@ -446,8 +446,8 @@ test('it ends every wait on a forgotten box, however it was set, and leaves none
 
   expect({ before: before.length, count, after: after.length }).toStrictEqual({
     before: 4,
-    count: 1,
-    after: 1,
+    count: 3,
+    after: 4,
   });
 });
 
@@ -885,7 +885,7 @@ test('it shows no letter from a box that whoever set the wait may not use', asyn
   expect(set.recent).toStrictEqual([]);
 });
 
-test('it erases a letter it showed from the result of the wait, once the letter is forgotten', async () => {
+test('it keeps a letter it showed from the result of the wait, once the letter is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.open('chores/a');
@@ -901,7 +901,7 @@ test('it erases a letter it showed from the result of the wait, once the letter 
 
   const payloads = await ctx.host.readActionPayloads(actionID);
 
-  expect(payloads.settled).toMatchObject({ kind: 'erased', why: 'forget' });
+  expect(payloads.settled).toMatchObject({ kind: 'present' });
 });
 
 test('it keeps no part of a match in the clear, in any table', async () => {
@@ -1133,7 +1133,7 @@ test('it delivers a letter that two waits of a thread match once', async () => {
   expect(heard).toStrictEqual([['post.arrived {"sender":"wren","subject":"beans"}']]);
 });
 
-test('it erases what a wait delivered from a box that is forgotten, and wakes nothing for it', async () => {
+test('it keeps what a wait delivered from a box that is forgotten, and wakes nothing for it', async () => {
   const ctx = await setupTest();
 
   await ctx.open('chores/a');
@@ -1144,7 +1144,7 @@ test('it erases what a wait delivered from a box that is forgotten, and wakes no
   const unread = await ctx.readUnread('chores/a');
   const delivered = await ctx.host.readKindPayloads('threads.delivered');
 
-  expect({ unread, delivered }).toMatchObject({ unread: 0, delivered: [{ kind: 'erased' }] });
+  expect({ unread, delivered }).toMatchObject({ unread: 1, delivered: [{ kind: 'present' }] });
 });
 
 test.each([
@@ -1171,7 +1171,7 @@ test.each([
   expect(unread).toBe(count);
 });
 
-test('it ends a forgotten wait and its timer as the forget lands, in a pause of nixie too', async () => {
+test('it keeps a paused wait and its timer after a linked box goes', async () => {
   const ctx = await setupTest({ workers: 'running' });
 
   await ctx.open('chores/a');
@@ -1188,7 +1188,7 @@ test('it ends a forgotten wait and its timer as the forget lands, in a pause of 
 
   const after = await ctx.listTimers();
 
-  expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
+  expect({ before: before.length, after }).toStrictEqual({ before: 1, after: before });
 });
 
 test('it keeps the waits of one thread apart when their limits differ, so neither hears more than it was set with', async () => {
@@ -1403,7 +1403,7 @@ test('it writes nothing more for a wait that ended while its source is away, and
   expect({ nextAtMs, written: after - before }).toStrictEqual({ nextAtMs: 3_600_000, written: 0 });
 });
 
-test('it ends the wait of a thread once what the thread works for is forgotten', async () => {
+test('it keeps the wait of a thread once what the thread works for is forgotten', async () => {
   const ctx = await setupTest();
 
   const made = await ctx.act('chores.create', {
@@ -1423,5 +1423,5 @@ test('it ends the wait of a thread once what the thread works for is forgotten',
 
   const after = await ctx.listWaits();
 
-  expect({ before, after }).toStrictEqual({ before: [expect.anything()], after: [] });
+  expect({ before, after }).toStrictEqual({ before: [expect.anything()], after: before });
 });

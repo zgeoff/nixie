@@ -45,11 +45,11 @@ async function setupTest() {
   };
 }
 
-test('it tells the assistant to forget words that should not be kept, such as a password', async () => {
+test('it explains that earlier transcripts can repeat the words', async () => {
   const ctx = await setupTest();
 
   expect(ctx.description).toInclude(
-    'when a message or a tool result holds something that should not be kept, such as a password',
+    'past model requests and transcripts, can still repeat those words',
   );
 });
 
@@ -59,7 +59,7 @@ test('#describe shows the words a forget would remove, on a choice labelled Forg
   const description = await ctx.describeForget(pickDoneValue(posted).messageID);
 
   expect(description).toStrictEqual({
-    sentence: 'Forget a message and the records it copied',
+    sentence: 'Forget this message',
     fields: [{ label: 'Message', value: 'My door code is 4417' }],
     approveLabel: 'Forget',
   });
@@ -74,7 +74,7 @@ test('#describe says the words could not be opened for a damaged message, and le
   const description = await ctx.describeForget(pickDoneValue(posted).messageID);
 
   expect(description).toStrictEqual({
-    sentence: 'Forget a message and the records it copied',
+    sentence: 'Forget this message',
     fields: [{ label: 'Message', value: 'could not be opened' }],
     approveLabel: 'Forget',
   });
@@ -128,7 +128,7 @@ test('it reports the line of a fresh start as not found, and leaves it in place'
   });
 });
 
-test('it says something that quotes a forgotten message may stay when its record is damaged', async () => {
+test('it forgets a damaged message', async () => {
   const ctx = await setupTest();
   const posted = await ctx.owner.act('conversation.post', { text: 'My door code is 4417' });
 
@@ -141,7 +141,6 @@ test('it says something that quotes a forgotten message may stay when its record
   expect(pickDoneValue(forgotten)).toStrictEqual({
     kind: 'forgotten',
     sources: [],
-    mayLeaveQuotes: true,
   });
 });
 
@@ -219,7 +218,7 @@ test('it reports a message forgotten twice as already forgotten', async () => {
   });
 });
 
-test('it closes the card of a held forget once the message is forgotten another way', async () => {
+test('it leaves open the card of a held forget once the message is forgotten another way', async () => {
   const ctx = await setupTest();
   const posted = await ctx.owner.act('conversation.post', { text: 'Morning' });
 
@@ -235,7 +234,10 @@ test('it closes the card of a held forget once the message is forgotten another 
 
   const open = await ctx.owner.act('kernel.questions', { state: 'open' });
 
-  expect({ held: held.kind, open: pickDoneValue(open) }).toStrictEqual({ held: 'asked', open: [] });
+  expect({ held: held.kind, open: pickDoneValue(open) }).toStrictEqual({
+    held: 'asked',
+    open: [expect.anything()],
+  });
 });
 
 test('it asks nobody about a forget of a message that is gone', async () => {
@@ -253,7 +255,7 @@ test('it asks nobody about a forget of a message that is gone', async () => {
   });
 });
 
-test('it closes the card of a held forget of a damaged message once the message is forgotten', async () => {
+test('it leaves open the card of a held forget of a damaged message once the message is forgotten', async () => {
   const ctx = await setupTest();
   const posted = await ctx.owner.act('conversation.post', { text: 'Morning' });
 
@@ -271,7 +273,10 @@ test('it closes the card of a held forget of a damaged message once the message 
 
   const open = await ctx.owner.act('kernel.questions', { state: 'open' });
 
-  expect({ held: held.kind, open: pickDoneValue(open) }).toStrictEqual({ held: 'asked', open: [] });
+  expect({ held: held.kind, open: pickDoneValue(open) }).toStrictEqual({
+    held: 'asked',
+    open: [expect.anything()],
+  });
 });
 
 test('it names the source a forgotten message copied, and the message by the feature that sent it', async () => {

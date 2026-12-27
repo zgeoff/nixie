@@ -136,7 +136,7 @@ export function buildPost() {
     await tx.append({
       kind: 'post.kept',
       subject,
-      copies: [toBox(letter.box)],
+      references: [toBox(letter.box)].map((target) => ({ role: 'copies', target })),
       clear: { box: letter.box, takenAtMs: letter.takenAtMs },
       payload: { sender: letter.sender, subject: letter.subject },
     });

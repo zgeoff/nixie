@@ -578,7 +578,7 @@ test('it asks what a forget takes, then forgets the version you were asked about
     buildMockReadNote({ newestVersion: 3, versionCount: 3, version: 1, linkCount: 1 }),
   );
 
-  stub.updateValue('notebook.forget', { kind: 'forgotten', mayLeaveQuotes: true });
+  stub.updateValue('notebook.forget', { kind: 'forgotten' });
 
   const rendered = renderWithRouter(
     <NotePage
@@ -614,8 +614,7 @@ test('it asks what a forget takes, then forgets the version you were asked about
   }).toStrictEqual({
     asked:
       "Forget “Spare key” for good? It goes with its 3 versions and its 1 link. You are looking at version 1, and every version goes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.Forget for goodKeep",
-    status:
-      'The note is forgotten. One of its records was damaged, so a message that quotes it may stay.',
+    status: 'The note is forgotten.',
     forgot: { noteID: 'note-1', version: 3 },
   });
 });

@@ -201,7 +201,7 @@ test('#start starts one round of each worker at start', async () => {
       tx.append({
         kind: 'garden.weeded',
         subject: tx.newSubject('garden.bed'),
-        copies: [],
+
         payload: {},
       }),
     );
@@ -400,7 +400,7 @@ test("#start writes a worker's events as the feature's system actor", async () =
       tx.append({
         kind: 'garden.weeded',
         subject: tx.newSubject('garden.bed'),
-        copies: [],
+
         payload: {},
       }),
     );

@@ -3,7 +3,6 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_IMAGES, IMAGE_KINDS, IMAGE_LIMITS, IMAGE_SUBJECT_TYPE } from '../constants.ts';
 import { readKeptImage } from '../state/read-kept-image.ts';
-import { readSourceRefs } from '../state/read-source-refs.ts';
 import type { ImagesScope } from '../types.ts';
 import { imageIDField, imageRefusal, keptImage } from './constants.ts';
 import type { ImageRefusal } from './constants.ts';
@@ -49,7 +48,7 @@ export function buildName(): Operation<
       await tx.append({
         kind: IMAGE_KINDS.named,
         subject: { type: IMAGE_SUBJECT_TYPE, id: input.imageID },
-        copies: await readSourceRefs(tx, input.imageID),
+
         payload: { name: input.name },
       });
 

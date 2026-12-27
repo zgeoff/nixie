@@ -27,7 +27,6 @@ import { pickStoredForm } from './pick-stored-form.ts';
 import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { readUseIssue } from './read-use-issue.ts';
-import { readWrittenSubjects } from './read-written-subjects.ts';
 import { resolveChanged } from './resolve-changed.ts';
 import type { ActDeps, ActionAsker, CardContacts, WaitMarks } from './types.ts';
 import { writeDescribed } from './write-described.ts';
@@ -156,7 +155,6 @@ export async function applyAction(
 
   const intents: unknown[] = [];
   let applied: Done | Waiting;
-  let written: readonly SubjectRef[] = [];
 
   markWaitStage(request.marks, 'apply');
 
@@ -208,11 +206,6 @@ export async function applyAction(
           );
         }
 
-        written = await readWrittenSubjects(deps, inner, {
-          headSeq,
-          touched: collectTouched({ reads: [], writes }),
-        });
-
         return outcome;
       },
       { covers: true },
@@ -261,7 +254,6 @@ export async function applyAction(
     actionID: request.actionID,
     result,
     reads,
-    writes: written,
     stored: pickStoredForm(request.installed, result),
     ...(result.kind === 'sending' ? { reach: request.asker.reach } : {}),
   });

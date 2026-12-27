@@ -306,16 +306,16 @@ interface Recall {
 // memory.forget
 // NEW as a list of 1 to 100, each as the page showed it, in one transaction
 { items: [{ itemID, version, state: 'retired' }] }
-// => { kind: 'forgotten', itemIDs, mayLeaveQuotes? }
+// => { kind: 'forgotten', itemIDs }
 
 // Forget every fact in one call for older clients.
 { all: true }
-// => { kind: 'forgotten', itemIDs, mayLeaveQuotes? }
+// => { kind: 'forgotten', itemIDs }
 
 // NEW: forgets the oldest fact. The caller asks again until left.items is 0, with the startedAtMs of
 // the first answer, so a fact with a later time is kept. The first call passes null
 { all: true, startedAtMs }
-// => { kind: 'forgotten', itemIDs, left: { items, startedAtMs }, mayLeaveQuotes? }
+// => { kind: 'forgotten', itemIDs, left: { items, startedAtMs } }
 
 // memory.list-citing, NEW
 { subject: { type: 'threads.message', id } } // => { items: [{ itemID, shortID, gist }], count }
@@ -336,7 +336,6 @@ interface Recall {
 {
   // NEW. A folded topic gives the gists of its 3 newest facts alone
   // and, when it is folded whole, its sub-topics. Each has its count and its newest fact's itemID,
-  // so a forget finds each copy of the name
   index: { subject, topic, count, isFolded, gists: { itemID, shortID, gist }[], subTopics? }[];
   indexLeftOut: { topics: number; items: number }; // NEW
   // NEW. untilMs is the fact's end time, which the line of a lapsed fact names
@@ -587,21 +586,19 @@ this week, and the topics with their counts. The topics come from `memory.recall
   words, with two decimals. "–" stands for a fact that no search by words brought, such as a pinned
   fact or one found by meaning alone. Each opens to the whole text as it was then. `agent.turns`
   gives the IDs and the versions, and `memory.read-versions` gives the words and the score.
-- When you forget something that facts cite, `describeForget` says "2 memories cite it, and stay:"
-  and gives their gists.
 
 ## When something interrupts
 
-| What happens                  | What memory does                                                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| You forget a fact             | Its versions and usage go, its cards are withdrawn, and the results and blocks that showed it are erased. Text the model wrote stays |
-| You forget a source           | The fact stays, and shows that source as forgotten                                                                                   |
-| All of nixie is paused        | Facts still end on time, because the lapse worker has `runsWhileHeld`                                                                |
-| nixie stops half way          | Each write is one transaction, and nothing leaves nixie, so there is nothing to resume                                               |
-| A forget of many stops        | The facts that went stay gone, and the rest stay whole until you forget again                                                        |
-| Search by meaning isn't ready | Search uses words alone, and the result says so                                                                                      |
-| The same request comes twice  | It writes once, under the action's key                                                                                               |
-| A pinned fact can't be read   | The assistant hears its short ID and that its words can't be read. You can still forget it                                           |
+| What happens                  | What memory does                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------ |
+| You forget a fact             | Its versions and search entries go. Earlier results, conversations and other records stay  |
+| You forget a source           | The fact stays, and shows that source as forgotten                                         |
+| All of nixie is paused        | Facts still end on time, because the lapse worker has `runsWhileHeld`                      |
+| nixie stops half way          | Each write is one transaction, and nothing leaves nixie, so there is nothing to resume     |
+| A forget of many stops        | The facts that went stay gone, and the rest stay whole until you forget again              |
+| Search by meaning isn't ready | Search uses words alone, and the result says so                                            |
+| The same request comes twice  | It writes once, under the action's key                                                     |
+| A pinned fact can't be read   | The assistant hears its short ID and that its words can't be read. You can still forget it |
 
 ## How it's built
 

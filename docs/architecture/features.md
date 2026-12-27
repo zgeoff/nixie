@@ -69,12 +69,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
 - Read each hold on some work that was lifted since a time, such as a pause, with
   `tx.readPastHolds`. For work that the user let through a pause, it gives the whole pause. For the
   hold of a restored store, it names the copy that the store came from.
-- Expect the kernel to count a subject as a source of a result when the operation wrote it, opened
-  one of its payloads or attachments, whether one at a time or in a batch, or wrote or opened an
-  event that copies it. It also counts each subject that an action read with `readOwnActions` drew
-  on. A refused or failed result counts only what the action read. A forget of the subject also
-  erases the results drawn from it, and the input of each action that wrote it. It leaves a result
-  drawn only from the feature's own tables.
+- When you store a payload, give it the subject it belongs to. A forget leaves other records alone,
+  including earlier results that showed the item.
 - Expect a forget to cut off each action still running when the forget commits, if it erases the
   action itself, or the action read an erased subject or its cause holds one. The action ends
   failed, the cause records no stop, and its next action runs. A forget never cuts off the action
@@ -172,7 +168,6 @@ export function water() {
       await tx.append({
         kind: 'water.drank',
         subject: tx.newSubject('water.drink'),
-        copies: [],
         payload: { glasses: input.glasses },
       });
 

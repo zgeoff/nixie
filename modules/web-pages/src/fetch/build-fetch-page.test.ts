@@ -1232,7 +1232,7 @@ test('it shows no user name of a link that the log holds with one', async () => 
       kind: 'web.linked',
       subject: tx.newSubject('web.links'),
       clear: { transcriptID: 'first', firstNumber: 1, urlKeys: [tx.fingerprint(url)] },
-      copies: [],
+
       payload: { urls: [url] },
     });
   });

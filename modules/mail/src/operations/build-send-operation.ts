@@ -257,7 +257,6 @@ export function buildSendOperation<Input extends SharedInput>(
       await tx.append({
         kind: MAIL_KINDS.queued,
         subject: mail,
-        copies: [],
         clear: {
           threadID,
           mailboxID: mailbox.mailboxID,

@@ -12,9 +12,6 @@ import { readNumberRefusal } from './read-number-refusal.ts';
 
 const forgetOutput = z.object({
   kind: z.literal('forgotten'),
-
-  // A damaged record hid what it links to, so something that quotes the text may stay.
-  mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
 // Erases the words of the text, each message that woke for it and each result that opened it.
@@ -26,7 +23,7 @@ export function buildForgetText(): Operation<
 > {
   return {
     description:
-      'Erases one text for good: its sender, its words and each message that woke you with it. Use it when {{ owner.name }} asks you to forget a text, or for a code you no longer need. The phone provider keeps its own copy.',
+      'Erases one text for good: its sender and its words. Messages already delivered stay. Use it when {{ owner.name }} asks you to forget a text, or for a code you no longer need. The phone provider keeps its own copy.',
     input: textIDInput,
     output: forgetOutput,
     refusal: textRefusal,
@@ -56,11 +53,10 @@ export function buildForgetText(): Operation<
         return refuse({ kind: 'unknown-text' as const });
       }
 
-      const erased = await tx.forget({ type: TEXT_SUBJECT_TYPE, id: row.text_id });
+      await tx.forget({ type: TEXT_SUBJECT_TYPE, id: row.text_id });
 
       return done({
         kind: 'forgotten' as const,
-        ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true as const } : {}),
       });
     },
   };

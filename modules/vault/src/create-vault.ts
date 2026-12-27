@@ -410,7 +410,8 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
           name: 'drop-old-pages',
           everyMs: DROP_OLD_PAGES_EVERY_MS,
           wakesOn: { kinds: Object.values(PAGE_KINDS) },
-          work: (context) => context.write((tx) => writeOldPagesEnd(tx, options.failedPagesKept)),
+          work: (context) =>
+            context.write((tx) => writeOldPagesEnd(tx, kit.uses.files, options.failedPagesKept)),
         }),
 
         // Drops a key at once on a pause or a stop, and when nobody asks for it in time.

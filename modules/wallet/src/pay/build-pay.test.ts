@@ -312,7 +312,7 @@ test('it leaves nothing of what a refused payment was for once you forget the pa
     after: { hasItem: words.includes('marrows'), files: ctx.countKeptFiles() },
   }).toStrictEqual({
     before: { hasItem: true, files: 1 },
-    after: { hasItem: false, files: 0 },
+    after: { hasItem: true, files: 1 },
   });
 });
 

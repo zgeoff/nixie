@@ -66,13 +66,12 @@ test('it keeps a transcript whose hook throws', async () => {
   });
 });
 
-test('it shows each request of a thread before its bytes leave, with what the body quotes', async () => {
+test('it shows each request of a thread before its bytes leave', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Hello.' });
 
-  const messageID = await ctx.say('The gate code is 4417.');
-
+  await ctx.say('The gate code is 4417.');
   await ctx.settle();
 
   const [copy] = ctx.sent;
@@ -83,52 +82,7 @@ test('it shows each request of a thread before its bytes leave, with what the bo
     requestID: ctx.priced[0]?.requestID ?? '',
     url: 'https://models.garden.test/v1',
     body: ctx.sentBodies[0] ?? '',
-    sources: expect.toIncludeSameMembers([
-      { type: 'agent.thread', id: 'bed' },
-      { type: 'threads.message', id: messageID },
-    ]),
   });
-});
-
-test('it names what an earlier tool result copied as a source of each later request', async () => {
-  const ctx = await setupTest();
-
-  const seed = { type: 'garden.season', id: 'seed-list' } as const;
-
-  ctx.hooks.quotes = [seed];
-
-  ctx.script(
-    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
-    { text: 'Dug.' },
-    { text: 'Yes.' },
-  );
-
-  await ctx.say('Dig the north bed.');
-  await ctx.settle();
-  await ctx.say('Is it dug?');
-  await ctx.settle();
-
-  expect(
-    ctx.sent.map((copy) => copy.sources.some((source) => source.id === seed.id)),
-  ).toStrictEqual([false, true, true]);
-});
-
-test('it names the file of a picture that the request shows as a source', async () => {
-  const ctx = await setupTest();
-
-  ctx.hooks.files.set('leaf', {
-    name: 'leaf.png',
-    mediaType: 'image/png',
-    bytes: new Uint8Array([1]),
-  });
-
-  ctx.hooks.attached.set('Look.', { files: [{ fileID: 'leaf' }] });
-  ctx.script({ text: 'A leaf.' });
-
-  await ctx.say('Look.');
-  await ctx.settle();
-
-  expect(ctx.sent[0]?.sources).toIncludeAllMembers([{ type: 'files.file', id: 'leaf' }]);
 });
 
 test('it sends the request when the hook that sees it throws', async () => {

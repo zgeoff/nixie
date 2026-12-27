@@ -168,7 +168,7 @@ test('it refuses to forget from a version that is no longer current, and names t
 
 test.each([
   { damaged: 'words', seed: seedDamagedPayload, warning: {} },
-  { damaged: 'clear fields', seed: seedDamagedClear, warning: { mayLeaveQuotes: true } },
+  { damaged: 'clear fields', seed: seedDamagedClear, warning: {} },
   { damaged: 'facts', seed: seedAlteredClear, warning: {} },
 ])('it forgets every version of an item whose current one has damaged $damaged', async (row) => {
   const ctx = await setupTest();
@@ -313,7 +313,7 @@ test('it keeps what it remembered after a forget of everything began', async () 
   });
 });
 
-test('it forgets everything in memory, and leaves no words of it anywhere', async () => {
+test('it forgets everything in memory, and leaves earlier activity intact', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
@@ -348,10 +348,11 @@ test('it forgets everything in memory, and leaves no words of it anywhere', asyn
     forget: () => ctx.owner.act('memory.forget', { all: true }),
   });
 
-  expect(traces.after).toStrictEqual([]);
+  expect(traces.after).toContain('log: kernel.action-settled');
+  expect(traces.after.filter((place) => !place.startsWith('log: kernel.'))).toStrictEqual([]);
 });
 
-test('it leaves no topic of a forgotten item in a list of topics or in a refused move', async () => {
+test('it keeps the topic in earlier results for a forgotten item in a list of topics or in a refused move', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
@@ -378,10 +379,11 @@ test('it leaves no topic of a forgotten item in a list of topics or in a refused
       }),
   });
 
-  expect(traces.after).toStrictEqual([]);
+  expect(traces.after).toContain('log: kernel.action-settled');
+  expect(traces.after.filter((place) => !place.startsWith('log: kernel.'))).toStrictEqual([]);
 });
 
-test('it leaves no sub-topic of a forgotten item in an index that folded its topic', async () => {
+test('it keeps the sub-topic in earlier results for a forgotten item in an index that folded its topic', async () => {
   const ctx = await setupTest({ index: { tokens: 3000, openTopicItems: 1, topicPage: 200 } });
 
   const remember = (text: string, topic: string) =>
@@ -415,5 +417,6 @@ test('it leaves no sub-topic of a forgotten item in an index that folded its top
       }),
   });
 
-  expect(traces.after).toStrictEqual([]);
+  expect(traces.after).toContain('log: kernel.action-settled');
+  expect(traces.after.filter((place) => !place.startsWith('log: kernel.'))).toStrictEqual([]);
 });

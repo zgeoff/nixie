@@ -94,14 +94,10 @@ export function buildPay<View extends CheckoutView>(kit: WalletKit, plan: PayOpt
 
       const item = tx.newSubject(ITEM_SUBJECT_TYPE);
 
-      // A refused payment makes no purchase to forget, so a forget of the payment itself takes these
-      // words and the kept page.
-      const action = { type: ACTION_SUBJECT_TYPE, id: tx.action.id };
-
       await tx.append({
         kind: ITEM_KINDS.kept,
         subject: item,
-        copies: [action],
+
         payload: { item: input.item },
       });
 

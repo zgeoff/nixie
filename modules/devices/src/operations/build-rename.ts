@@ -27,7 +27,6 @@ export function buildRename(kit: DeviceKit) {
       await tx.append({
         kind: 'devices.renamed',
         subject: { type: SESSION_SUBJECT_TYPE, id: session.session_id },
-        copies: [],
         payload: { deviceName: input.deviceName },
       });
 

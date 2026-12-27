@@ -247,7 +247,7 @@ async function setupTest() {
         await tx.append({
           kind: 'garden.bed-dug',
           subject: bed,
-          copies: [],
+
           payload: { note: 'by the wall' },
         });
 
@@ -456,34 +456,6 @@ test('it keeps the line while no page shows the thread, and sends it to the page
   });
 });
 
-test('it sends no old line to a page that returns after a forget', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ text: 'Sorting the seeds…' });
-  ctx.show(1);
-
-  await ctx.startTurn();
-
-  ctx.useTool('sort');
-  ctx.clock.advance(6000);
-
-  await ctx.round();
-  await ctx.waitForLines(1);
-
-  ctx.show(0);
-
-  await ctx.forgetSomething();
-
-  ctx.show(1);
-
-  await ctx.round();
-
-  expect(ctx.sent).toStrictEqual([
-    { threadID: 'bed', value: 'Sorting the seeds…' },
-    { threadID: 'bed', value: null },
-  ]);
-});
-
 test('it ends the request when the last page leaves, and asks nothing about the same work on its return', async () => {
   const ctx = await setupTest();
 
@@ -543,36 +515,6 @@ test('it takes the line away when a card of the thread waits, and leaves other t
     { threadID: 'path', value: 'Raking the path…' },
     { threadID: 'bed', value: null },
   ]);
-});
-
-test('it takes the line away on a forget, and shows none for the rest of the turn', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ text: 'Sorting the seeds…' });
-  ctx.show(1);
-
-  await ctx.startTurn();
-
-  ctx.useTool('sort');
-  ctx.clock.advance(6000);
-
-  await ctx.round();
-  await ctx.waitForLines(1);
-  await ctx.forgetSomething();
-  await ctx.round();
-
-  ctx.useTool('count');
-  ctx.clock.advance(20_000);
-
-  await ctx.round();
-
-  expect({ requests: ctx.requests.length, sent: ctx.sent }).toStrictEqual({
-    requests: 1,
-    sent: [
-      { threadID: 'bed', value: 'Sorting the seeds…' },
-      { threadID: 'bed', value: null },
-    ],
-  });
 });
 
 test('it shows a line again in the turn after a forget', async () => {
@@ -637,7 +579,7 @@ test('it takes the line away while a slow request is out, once a card waits', as
   ]);
 });
 
-test('it drops the answer of a request that was out when something was forgotten', async () => {
+test('it keeps the answer of a request that was out when something was forgotten', async () => {
   const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
@@ -668,11 +610,11 @@ test('it drops the answer of a request that was out when something was forgotten
 
   expect(ctx.sent).toStrictEqual([
     { threadID: 'bed', value: 'Sorting the seeds…' },
-    { threadID: 'bed', value: null },
+    { threadID: 'bed', value: 'Counting the pots…' },
   ]);
 });
 
-test('it never shows a line from words forgotten just before the request started', async () => {
+test('it still shows a line from words forgotten just before the request started', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Sorting the seeds…' }, { text: 'Counting the pots…' });
@@ -699,12 +641,12 @@ test('it never shows a line from words forgotten just before the request started
     requests: 2,
     sent: [
       { threadID: 'bed', value: 'Sorting the seeds…' },
-      { threadID: 'bed', value: null },
+      { threadID: 'bed', value: 'Counting the pots…' },
     ],
   });
 });
 
-test('it asks nothing when something is forgotten just before it reads the words', async () => {
+test('it keeps asking when something is forgotten just before it reads the words', async () => {
   const ctx = await setupTest();
 
   ctx.show(1);
@@ -722,8 +664,9 @@ test('it asks nothing when something is forgotten just before it reads the words
 
   // A few more writes, so a request that was on its way has gone out.
   await ctx.forgetSomething();
+  await ctx.waitForLines(1);
 
-  expect({ requests: ctx.requests, sent: ctx.sent }).toStrictEqual({ requests: [], sent: [] });
+  expect(ctx.sent).toStrictEqual([{ threadID: 'bed', value: 'Sorting the seeds…' }]);
 });
 
 test('it takes an older line away when the next request fails', async () => {

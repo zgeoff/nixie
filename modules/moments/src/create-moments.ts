@@ -34,7 +34,7 @@ export function createMoments(options: MomentOptions) {
   const kit = defineFeature<MomentTables>()({
     name: 'moments',
     subjects: {
-      moment: { shortIDPrefix: 'mom', forget: 'plain' },
+      moment: { shortIDPrefix: 'mom', forget: 'never' },
       'tool-use': { shortIDPrefix: TOOL_USE_SHORT_ID_PREFIX, forget: 'plain' },
     },
     migrations: [...items.migrations, ...MOMENT_MIGRATIONS],

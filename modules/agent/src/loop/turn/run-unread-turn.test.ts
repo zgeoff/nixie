@@ -215,6 +215,7 @@ test('it fills the place of a message that was forgotten as the full turn waited
 
   expect(ctx.readBrought()).toStrictEqual([
     { first: 1, last: 63, count: 63 },
+    { first: undefined, last: undefined, count: 0 },
     { first: 64, last: 64, count: 1 },
   ]);
 });

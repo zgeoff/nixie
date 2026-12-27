@@ -36,7 +36,6 @@ export async function writeContext(tx: WriteTx<LoopScope>, kept: KeptContext): P
     payload: {
       blocks: blocks.map((block) => toKeptBlock(block)),
     },
-    copies: sources,
     references: blocks.length === 0 ? [] : kept.repeated,
   });
 }

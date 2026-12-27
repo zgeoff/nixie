@@ -3,7 +3,6 @@ import { createRoute, redirect, useNavigate, useSearch } from '@tanstack/react-r
 import type { ReactNode } from 'react';
 import type { WebModule } from '../../system/modules/types.ts';
 import { FILE_SUBJECT_TYPE } from './constants.ts';
-import { describeFileForget } from './describe-file-forget.ts';
 import { describeFileOrigin } from './describe-file-origin.ts';
 import { FilesPage } from './files-page.tsx';
 import { nameFileSubject } from './name-file-subject.ts';
@@ -42,7 +41,6 @@ export const filesModule: WebModule<'files'> = {
     { eventKindPrefix: 'files.opened', operations: ['files.list'] },
   ],
   subjects: { types: [FILE_SUBJECT_TYPE], name: nameFileSubject },
-  describeForget: describeFileForget,
   describeFile: describeFileOrigin,
   FileView: SentFile,
 };

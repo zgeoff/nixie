@@ -17,9 +17,6 @@ const forgottenOutput = z.object({
 
   // what a forget of everything has still to do, and what its next call takes
   left: z.object({ items: z.int(), startedAtMs: field.time() }).exactOptional(),
-
-  // a damaged record hid what it links to, so something that quotes an item may stay
-  mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
 const FORGETS_MEMORY = {
@@ -40,7 +37,7 @@ export function buildForget(): Operation<
 > {
   return {
     description:
-      'Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of the items named changed since the page showed it, nothing is forgotten. Supply startedAtMs to forget one item at a time and count those left.',
+      'Forgets memory items: erases every version of them and returns their IDs. Other records and conversations stay. It cannot be undone. When any of the items named changed since the page showed it, nothing is forgotten. Supply startedAtMs to forget one item at a time and count those left.',
     input: forgetInput,
     output: forgottenOutput,
     refusal: memoryRefusal,
@@ -131,18 +128,13 @@ async function writeForgets(
   tx: ApplyTx<MemoryScope, NoIntent>,
   itemIDs: readonly string[],
 ): Promise<z.infer<typeof forgottenOutput>> {
-  let mayLeaveQuotes = false;
-
   for (const itemID of itemIDs) {
-    const erased = await tx.forget({ type: MEMORY_ITEM_TYPE, id: itemID });
-
-    mayLeaveQuotes ||= erased.mayLeaveQuotes === true;
+    await tx.forget({ type: MEMORY_ITEM_TYPE, id: itemID });
   }
 
   return {
     kind: 'forgotten',
     itemIDs: itemIDs.map((itemID) => toItemID(itemID)),
-    ...(mayLeaveQuotes ? { mayLeaveQuotes: true } : {}),
   };
 }
 

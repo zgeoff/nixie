@@ -30,16 +30,10 @@ test.each<{ title: string; facts: Partial<LineFacts>; step: ReturnType<typeof pi
     step: { kind: 'wait', untilMs: null },
   },
   { title: 'shows none while a card waits', facts: { hasCard: true }, step: { kind: 'clear' } },
-  {
-    title: 'stays quiet once something was forgotten after the turn began',
-    facts: { lastForgetSeq: 41, hasCard: true },
-    step: { kind: 'stay-quiet' },
-  },
 ])('it $title', (row) => {
   const step = pickLineStep({
     nowMs: 100_000,
     start: { atMs: 50_000, seq: 40 },
-    lastForgetSeq: 12,
     hasCard: false,
     turn: { changes: 2, askedChanges: 0, isAsking: false },
     askedAtMs: null,

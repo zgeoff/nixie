@@ -1,6 +1,6 @@
 import type { Reference } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
-import { buildTimerReferences, buildTimerSetDraft } from '@heynixie/timers';
+import { buildTimerSetDraft } from '@heynixie/timers';
 import {
   ENTRY_KINDS,
   ENTRY_SUBJECT_TYPE,
@@ -148,7 +148,7 @@ function buildNotice(
       ...act,
       kind: draft.kind,
       subject: draft.subject,
-      references: [...buildTimerReferences(draft.copies)],
+      references: [...draft.references],
       content: { kind: 'present', payload: draft.payload },
     },
   ];

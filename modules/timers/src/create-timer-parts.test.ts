@@ -797,7 +797,7 @@ test('it leaves the due timers asleep through a commit that touches no timer, wi
     tx.append({
       kind: 'garden.delivered',
       subject: { type: 'garden.delivery', id: 'b2' },
-      copies: [],
+      references: [],
       payload: { key: 'b2', attempt: 1, dueAtMs: 1_800_000_000_000, payload: {} },
     }),
   );
@@ -861,7 +861,7 @@ test('it keeps a timer payload out of the store bytes, and delivery still opens 
   ]);
 });
 
-test('it never fires a timer whose events were erased with the subject it copies', async () => {
+test('it never fires a timer the user forgot', async () => {
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({
@@ -873,7 +873,7 @@ test('it never fires a timer whose events were erased with the subject it copies
   });
 
   await ctx.arm({ key: 'garden/b2', topic: 'garden', dueAtMs: 1_800_000_001_000 });
-  await ctx.forget({ type: 'garden.delivery', id: 'a1' });
+  await ctx.forget({ type: 'timers.timer', id: 'garden/a1' });
   await ctx.runWork();
   await ctx.runWork();
 
@@ -894,7 +894,7 @@ test('it never fires an erased timer after a restart', async () => {
     copies: [{ type: 'garden.delivery', id: 'a1' }],
   });
 
-  await ctx.forget({ type: 'garden.delivery', id: 'a1' });
+  await ctx.forget({ type: 'timers.timer', id: 'garden/a1' });
   await ctx.restart();
   await ctx.runWork();
 
@@ -903,7 +903,7 @@ test('it never fires an erased timer after a restart', async () => {
   expect(deliveries).toStrictEqual([]);
 });
 
-test('it erases the retry reason it kept for a timer whose subject is forgotten', async () => {
+test('it erases the retry reason it kept for a timer that was forgotten', async () => {
   const ctx = await setupTest({
     garden: () => Promise.resolve({ kind: 'retry', reason: 'the gate is locked' }),
   });
@@ -918,14 +918,14 @@ test('it erases the retry reason it kept for a timer whose subject is forgotten'
   await ctx.arm({ key: 'garden/b2', topic: 'garden', dueAtMs: 1_800_000_000_000 });
   await ctx.runWork();
 
-  const forgotten = await ctx.forget({ type: 'garden.delivery', id: 'a1' });
+  const forgotten = await ctx.forget({ type: 'timers.timer', id: 'garden/a1' });
 
   const timers = { a1: await ctx.readTimer('garden/a1'), b2: await ctx.readTimer('garden/b2') };
 
   expect(forgotten).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    value: { erasedEvents: 2, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
+    value: { erasedEvents: 2 },
     sources: [],
     changed: expect.any(String),
   });
@@ -950,7 +950,7 @@ test('it never delivers a timer whose projection threw during the forget of its 
 
   ctx.faults.isForgetBroken = true;
 
-  const forgotten = await ctx.forget({ type: 'garden.delivery', id: 'a1' });
+  const forgotten = await ctx.forget({ type: 'timers.timer', id: 'garden/a1' });
 
   await ctx.runWork();
 

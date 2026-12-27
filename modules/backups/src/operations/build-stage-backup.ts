@@ -58,7 +58,6 @@ export function buildStageBackup(
         await tx.append({
           kind: 'backups.asked',
           subject: tx.newSubject(BACKUP_SET_SUBJECT_TYPE),
-          copies: [],
           payload: {},
         });
       }

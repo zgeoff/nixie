@@ -125,7 +125,7 @@ test('it refuses a page that names a missing file or package before the rules se
   });
 });
 
-test('it refuses a page whose file or picture was forgotten before the rules see the call', async () => {
+test('it publishes the widget’s own files after the originals go', async () => {
   const ctx = await setupTest();
   const file = await ctx.paint();
   const picture = await ctx.paint();
@@ -140,19 +140,8 @@ test('it refuses a page whose file or picture was forgotten before the rules see
 
   const result = await ctx.publish(tides.widgetID, 3);
 
-  expect([result, ctx.judged.length - before]).toMatchObject([
-    {
-      kind: 'refused',
-      refusal: {
-        kind: 'bad-widget',
-        problems: [
-          'The file pond.png is gone. Write it again, or remove it.',
-          'A picture of the widget is gone. Take it out of images.',
-        ],
-      },
-    },
-    0,
-  ]);
+  expect(result.kind).toBe('done');
+  expect(ctx.judged.length).toBeGreaterThan(before);
 });
 
 test.each([
@@ -199,13 +188,7 @@ test('it names a file that is gone since its original was forgotten', async () =
 
   const result = await ctx.publish(tides.widgetID, 2);
 
-  expect(result).toMatchObject({
-    kind: 'refused',
-    refusal: {
-      kind: 'bad-widget',
-      problems: ['The file pond.png is gone. Write it again, or remove it.'],
-    },
-  });
+  expect(result.kind).toBe('done');
 });
 
 test('it names each site that the page fetches from as where the call reaches', async () => {

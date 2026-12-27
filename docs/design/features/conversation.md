@@ -159,7 +159,7 @@ assistant forgets anything, and one rule of yours can allow it with no card.
 | `conversation.retry`       | nothing                                                      | the last turn tries again                                      | nothing                          |
 | `conversation.start-fresh` | nothing                                                      | a line across the page                                         | nothing                          |
 | `conversation.stop`        | `sendIDs`                                                    | the sends it stopped                                           | nothing                          |
-| `conversation.forget`      | `{ messageID }` or `{ actionID }`                            | `sources`, `mayLeaveQuotes?`                                   | `not-found`, `already-forgotten` |
+| `conversation.forget`      | `{ messageID }` or `{ actionID }`                            | `sources`                                                      | `not-found`, `already-forgotten` |
 
 `conversation.post` is built apart from three parts:
 
@@ -431,12 +431,8 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
 
 ### A forget on the page
 
-1. The confirmation asks each feature's web module what quotes, links to or holds the message, and
-   lists the answers. The backups module adds what your older backups keep, through the same
-   `describeForget`. The page also says that the model provider keeps what nixie already sent.
-2. When a list can't load, the page says "The forget could not read what it removes. Reload the page
-   to try again." and shows no Forget button.
-3. You press Forget. Every open tab drops its copy, and a line says what your backups still keep.
+You confirm the selected message or action. Other records stay, including transcripts and saved
+requests that repeat the words.
 
 ### Events and storage
 

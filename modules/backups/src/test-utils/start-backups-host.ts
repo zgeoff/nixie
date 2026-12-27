@@ -221,7 +221,7 @@ function buildShed() {
           await tx.append({
             kind: 'shed.noted',
             subject,
-            copies: [],
+
             payload: { words: 'the spade is bent' },
           });
 

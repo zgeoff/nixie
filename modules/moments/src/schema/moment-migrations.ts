@@ -58,4 +58,10 @@ export const MOMENT_MIGRATIONS: readonly Migration[] = [
         .execute();
     },
   },
+  {
+    name: 'keep-tool-use-ids',
+    up: async (db) => {
+      await db.schema.alterTable('moments_tool_uses').addColumn('subject_id', 'text').execute();
+    },
+  },
 ];

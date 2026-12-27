@@ -59,7 +59,6 @@ export async function writePackage(
     subject: added,
 
     // what the registry says of it, and nothing of yours
-    copies: [],
     clear: {
       fileID: file.id,
       digest: buildPackageDigest(text),

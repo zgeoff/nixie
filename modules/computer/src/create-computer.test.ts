@@ -483,7 +483,7 @@ test('it tells the caller of a silent desktop that no answer came', async () => 
   });
 });
 
-test('it opens nothing for an act once the work that opened the page is forgotten', async () => {
+test('it keeps the open page when a thread is forgotten', async () => {
   const ctx = await setupTest();
   const view = await ctx.open();
 
@@ -496,10 +496,7 @@ test('it opens nothing for an act once the work that opened the page is forgotte
     control: 'E9',
   });
 
-  expect(clicked).toMatchObject({
-    kind: 'sent',
-    outcome: { kind: 'failed', reason: expect.stringContaining('no page is open') },
-  });
+  expect(clicked.kind).toBe('done');
 });
 
 test('it forgets the words and the picture of a page with its view', async () => {
@@ -517,7 +514,7 @@ test('it forgets the words and the picture of a page with its view', async () =>
       user.act('kernel.forget', { subject: { type: 'computer.view', id: view.viewID } }),
   });
 
-  expect(traces.after).toStrictEqual([]);
+  expect(traces.after).toStrictEqual(['log: kernel.action-settled']);
 });
 
 test('it closes a tab', async () => {

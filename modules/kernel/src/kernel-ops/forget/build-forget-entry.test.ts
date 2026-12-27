@@ -56,7 +56,7 @@ async function setupTest(view: Pick<GardenView, 'forget'> = {}) {
   };
 }
 
-test('#kernel.forget erases a subject and the results drawn from it', async () => {
+test('#kernel.forget erases only the named subject', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plant('herbs');
 
@@ -67,7 +67,7 @@ test('#kernel.forget erases a subject and the results drawn from it', async () =
   expect(forgotten).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    value: { erasedEvents: 1, erasedResults: 1, withdrawnQuestions: 0, abandonedSends: 0 },
+    value: { erasedEvents: 1 },
     sources: [],
     changed: expect.any(String),
   });
@@ -139,7 +139,7 @@ test('#kernel.forget erases nothing more the second time', async () => {
   expect(again).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    value: { erasedEvents: 0, erasedResults: 0, withdrawnQuestions: 0, abandonedSends: 0 },
+    value: { erasedEvents: 0 },
     sources: [],
     changed: expect.any(String),
   });
@@ -280,7 +280,7 @@ test('#kernel.forget runs once the user approves a forget the policy asked about
     result: {
       kind: 'done',
       actionID: asked.actionID,
-      value: { erasedEvents: 1, erasedResults: 1, withdrawnQuestions: 0, abandonedSends: 0 },
+      value: { erasedEvents: 1 },
       sources: [],
     },
   });

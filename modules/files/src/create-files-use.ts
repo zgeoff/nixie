@@ -40,6 +40,11 @@ export function createFilesUse(): Files & FilesUse {
   return {
     service: FILES_SERVICE,
     stage: (file, asker) => readInstalled().ports.stage(file, asker),
+    forgetOwn: (wired, fileID) => {
+      const use = readInstalled();
+
+      return use.ports.forgetOwn(wired, use.feature, fileID);
+    },
     save: writeSavedFile,
     readInfo: (from, fileID) => readInstalled().ports.readInfo(from, fileID),
     readBytes: (context, fileID) => readInstalled().ports.readBytes(context, fileID),

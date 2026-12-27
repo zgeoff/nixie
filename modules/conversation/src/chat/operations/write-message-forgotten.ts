@@ -41,6 +41,5 @@ export async function writeMessageForgotten(
       type: copy.type,
       id: copy.id,
     })),
-    ...(forgotten.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
   });
 }

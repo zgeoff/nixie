@@ -14,8 +14,6 @@ import type {
   PayloadOpened,
   PayloadRead,
   ReadTransaction,
-  Reference,
-  SubjectRef,
 } from '../core-tier/types.ts';
 import { EVERYTHING } from '../holds/constants.ts';
 import { readCauseState } from '../holds/read-cause-state.ts';
@@ -171,7 +169,7 @@ function takeOwned(
   const owned = eventIDs.map((eventID) => getOwnEnvelope(scope, envelopes, eventID));
 
   for (const envelope of owned) {
-    scope.reads?.push(envelope.subject, ...collectCopied(envelope.references));
+    scope.reads?.push(envelope.subject);
   }
 
   return owned;
@@ -210,14 +208,6 @@ function toPayloadOpened(eventID: string, read: PayloadRead): PayloadOpened {
     kind: 'damaged',
     detail: read.kind === 'missing' ? `the payload of ${eventID} is missing` : read.detail,
   };
-}
-
-// An event that copies or quotes a subject repeats its words, so reading or writing the event counts
-// the subject too, and a result can name it as a source.
-export function collectCopied(references: readonly Reference[]): SubjectRef[] {
-  return references
-    .filter((reference) => reference.role === 'copies' || reference.role === 'quotes')
-    .map((reference) => ({ type: reference.target.type, id: reference.target.id }));
 }
 
 async function openAttachment(
@@ -291,8 +281,6 @@ async function readOwnDerived(
   return scope.log.derived.read(tx, eventID, name);
 }
 
-// An action's input carries words its sources gave it, so reading it counts what the action drew
-// on as read, and a forget that erases the input erases the reader's result too.
 async function readOwnActions(
   tx: ReadTransaction,
   scope: FeatureTxScope,
@@ -345,5 +333,5 @@ export async function refuseForeignSource(
     );
   }
 
-  scope.reads?.push(envelope.subject, ...collectCopied(envelope.references));
+  scope.reads?.push(envelope.subject);
 }

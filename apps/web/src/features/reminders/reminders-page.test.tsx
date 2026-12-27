@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -170,7 +169,7 @@ test('it shows every time that a repeat came, once it was changed to come once a
   ]);
 });
 
-test('it forgets a reminder on the second press, and says when the forget may have left a quote', async () => {
+test('it forgets a reminder on the second press', async () => {
   const ctx = setupTest([
     {
       reminderID: 'reminder-1',
@@ -183,7 +182,7 @@ test('it forgets a reminder on the second press, and says when the forget may ha
     },
   ]);
 
-  ctx.stub.updateValue('reminders.forget', { kind: 'forgotten', mayLeaveQuotes: true });
+  ctx.stub.updateValue('reminders.forget', { kind: 'forgotten' });
 
   const forget = await ctx.rendered.findByRole('button', { name: 'Forget' });
 
@@ -198,10 +197,6 @@ test('it forgets a reminder on the second press, and says when the forget may ha
   const before = ctx.changes();
 
   await ctx.user.click(confirm);
-
-  const status = await ctx.rendered.findByRole('status');
-
-  expect(status).toHaveTextContent(DAMAGED_MAY_LEAVE_QUOTES_TEXT);
 
   expect({ before, after: ctx.changes() }).toStrictEqual({
     before: [],

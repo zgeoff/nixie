@@ -1,32 +1,19 @@
 import { expect, test } from 'bun:test';
-import type { NewEvent, SubjectRef } from '@heynixie/kernel';
 import { createProjectionStore } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { pickTimerCompletion } from '../delivery/pick-timer-completion.ts';
 import { TIMERS_MIGRATIONS } from '../schema/timers-migrations.ts';
 import type { TimersTables } from '../types.ts';
-import { buildTimerReferences } from './build-timer-references.ts';
 import { buildTimerSetDraft } from './build-timer-set-draft.ts';
 import { timerProjection } from './timer-projection.ts';
 
-type TimerDraftEvent = NewEvent & { readonly copies: readonly SubjectRef[] };
-
 async function setupTest() {
-  const store = await createProjectionStore({
+  const projection = await createProjectionStore({
     owner: buildOwner<TimersTables>('timers', TIMERS_MIGRATIONS),
     projection: timerProjection,
     readRows: (db) => db.selectFrom('timers_timers').selectAll().execute(),
   });
-
-  // Appends a draft of the timers' own as a feature's transaction does, its copies as references.
-  const append = (event: TimerDraftEvent, atMs: number) => {
-    const { copies, ...draft } = event;
-
-    return store.append({ ...draft, references: buildTimerReferences(copies) }, atMs);
-  };
-
-  const projection = { ...store, append };
 
   const arm = async (dueAtMs: number) => {
     const set = await projection.append(
@@ -62,7 +49,7 @@ async function setupTest() {
         kind: 'timers.cancelled',
         subject: { type: 'timers.timer', id: 'garden/a1' },
         payload: { key: 'garden/a1', setEventID },
-        copies: [],
+        references: [],
       },
       1_800_000_000_500,
     );
@@ -294,7 +281,7 @@ test('it drops a deferred timer live and after a rebuild when the subject it ser
   invariant(draft !== null, 'a pending timer always gets an end event');
 
   await ctx.append(draft, 1_800_000_001_000);
-  await ctx.erase({ subject: { type: 'garden.bed', id: 'a1' } });
+  await ctx.erase({ subject: { type: 'timers.timer', id: 'garden/a1' } });
 
   const rows = await ctx.readLiveAndRebuilt();
 
@@ -326,7 +313,7 @@ test('it keeps a timer that serves another subject when one served subject is er
     1_800_000_000_000,
   );
 
-  await ctx.erase({ subject: { type: 'garden.bed', id: 'a1' } });
+  await ctx.erase({ subject: { type: 'timers.timer', id: 'garden/a1' } });
 
   const rows = await ctx.readLiveAndRebuilt();
 

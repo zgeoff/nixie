@@ -96,7 +96,6 @@ export const backupsModule: WebModule<'backups'> = {
   AfterForget: ForgetBackupLine, // the line under a forget that is done. Both fields are NEW
 
   // the built hook, which speaks in the confirmation of every forget
-  describeForget: async (_subject, read) => describeBackupsLeft(await read('backups.read', {})),
   // → { lines: [{ sentence: 'Backups in storage hold it until the next one goes out.', … }] }
 };
 ```
@@ -140,9 +139,6 @@ sealed:
   of the bar. A module's `Provider` sits outside the shell instead. A line there would push the box
   where you write below the edge of the window.
 - A backup turns late with no event, so the notice reads again each minute while the tab is visible.
-- **Before a forget,** the confirmation says that backups in storage hold it until the next one goes
-  out, through the built `describeForget`. With backups off the module adds nothing there, and the
-  confirmation's own sentence covers the copies you made by hand.
 - **After a forget,** `ForgetBackupLine` stands where the thing was. It reads `backups.read`:
 
   | `forget`      | What you read                                                                                          |

@@ -41,7 +41,6 @@ export async function writeUnlock(
   await tx.append({
     kind: 'devices.unlocked',
     subject: { type: SESSION_SUBJECT_TYPE, id: session.session_id },
-    copies: [],
     payload: { passkeyID: passkey.passkey_id },
   });
 

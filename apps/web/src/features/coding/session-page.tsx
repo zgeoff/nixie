@@ -3,7 +3,6 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -26,14 +25,14 @@ export interface SessionPageProps {
 // One coding session: how it stands, its brief, what it waits for and its history, with everything
 // you may do to it.
 export function SessionPage(props: SessionPageProps): ReactNode {
-  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const [forgotten, setForgotten] = useState<true | null>(null);
 
   if (forgotten === null) {
     return (
       <ReadSession
         codingID={props.codingID}
-        onForgotten={(mayLeaveQuotes) => {
-          setForgotten({ mayLeaveQuotes });
+        onForgotten={() => {
+          setForgotten(true);
         }}
       />
     );
@@ -41,10 +40,7 @@ export function SessionPage(props: SessionPageProps): ReactNode {
 
   return (
     <main className={pageStyles.page}>
-      <p role="status">
-        The session is forgotten.
-        {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
-      </p>
+      <p role="status">The session is forgotten.</p>
       <Link className={pageStyles.link} to="/coding">
         Coding
       </Link>
@@ -54,7 +50,7 @@ export function SessionPage(props: SessionPageProps): ReactNode {
 
 interface ReadSessionProps {
   readonly codingID: string;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 // The session as nixie holds it. It leaves the page with its reads once you forget the session here.
@@ -91,7 +87,7 @@ function ReadSession(props: ReadSessionProps): ReactNode {
 interface SessionViewProps {
   readonly session: OpenSession;
   readonly visit: SessionVisit;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 const words = css({ whiteSpace: 'pre-wrap' });
@@ -170,7 +166,7 @@ function SessionFacts(props: SessionFactsProps): ReactNode {
 
 interface ForgetControlProps {
   readonly session: OpenSession;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 function ForgetControl(props: ForgetControlProps): ReactNode {

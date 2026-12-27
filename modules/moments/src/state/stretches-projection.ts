@@ -18,7 +18,7 @@ import { parseToolUseClear } from './parse-tool-use-clear.ts';
 // forget, and takes the moment's rows with it.
 export const stretchesProjection: Projection<MomentTables> = {
   name: 'stretches',
-  version: 1,
+  version: 2,
   kinds: [WRITTEN_KIND, EDITED_KIND, TOOL_USE_KEPT_KIND, LINKED_KIND, UNLINKED_KIND],
   reset: async (db) => {
     const own = toOwnTables(db);
@@ -97,6 +97,7 @@ async function writeToolUse(db: Transaction<MomentOwnTables>, event: EventEnvelo
   await db
     .insertInto('moments_tool_uses')
     .values({
+      subject_id: event.subject.id,
       event_id: event.eventID,
       moment_id: clear.momentID,
       seq: clear.seq,
@@ -143,8 +144,6 @@ async function removeMoment(db: Transaction<MomentOwnTables>, momentID: string):
   await db.deleteFrom('moments_links').where('moment_id', '=', momentID).execute();
 }
 
-// A forget of the action takes the words of its copy alone, so the moment still says which tool ran
-// there. The rows of a forgotten moment are gone, and stay gone.
 async function keepForgottenToolUse(
   db: Transaction<MomentOwnTables>,
   event: EventEnvelope,

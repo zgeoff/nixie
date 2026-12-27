@@ -41,9 +41,6 @@ const MATCH_OPENING_LINE =
 const MATCH_CLOSING_LINE =
   'These are the items closest to this turn, not all that memory holds. Before you state what was said or decided, check it with memory_recall or log_read.';
 
-// The pins or their changes, the index as a transcript opens, the news, the turn's matches and the
-// step's. Each item says its short ID and version, so the model can edit it. Each item is a source, so
-// a forget erases the transcript's copy; its shown item names the last words version.
 export function collectContextBlocks(
   output: ContextItems,
   view: ContextView,

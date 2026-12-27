@@ -291,7 +291,7 @@ test('it reads again after a restart cut the attempt, and tells the thread', asy
   expect(ctx.outside.asked).toHaveLength(2);
 });
 
-test('it erases the result that showed a page when the page is forgotten', async () => {
+test('it keeps the result that showed a page when the page is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.outside.answer = () => Promise.resolve({ kind: 'page', text: 'Sow in April' });
@@ -311,13 +311,13 @@ test('it erases the result that showed a page when the page is forgotten', async
   const outcomes = await ctx.readKindPayloads('kernel.send-outcome');
 
   expect([
-    forgotten.kind === 'done' && forgotten.value.erasedResults,
+    forgotten.kind === 'done' && forgotten.value.erasedEvents,
     payloads.settled?.kind,
     JSON.stringify(outcomes).includes('Sow in April'),
-  ]).toStrictEqual([1, 'erased', false]);
+  ]).toStrictEqual([1, 'present', false]);
 });
 
-test('it erases a result that rests on what the record step read when that is forgotten', async () => {
+test('it keeps a result that rests on what the record step read when that is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.outside.answer = () => Promise.resolve({ kind: 'page', text: 'Sow in April' });
@@ -338,7 +338,7 @@ test('it erases a result that rests on what the record step read when that is fo
 
   expect({ text: quoted.value.text, settled: payloads.settled?.kind }).toStrictEqual({
     text: 'Sow in April',
-    settled: 'erased',
+    settled: 'present',
   });
 });
 

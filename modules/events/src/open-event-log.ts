@@ -15,7 +15,6 @@ import { findTransactionMemory, stopTransactionMemory } from './log/find-transac
 import { probeHeld } from './log/probe-held.ts';
 import { readCopies } from './log/read-copies.ts';
 import {
-  isClearIntact,
   openPayload,
   readAttachmentOf,
   readEnvelope,
@@ -32,8 +31,6 @@ import { readLogRows } from './log/read-log-rows.ts';
 import { readPresent } from './log/read-present.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { removeKeylessContent } from './log/remove-keyless-content.ts';
-import { traceCopies } from './log/trace-copies.ts';
-import { traceQuotes } from './log/trace-quotes.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
 import { writeLastForgetSeq } from './log/write-last-forget-seq.ts';
 import { applyToProjections } from './projections/apply-to-projections.ts';
@@ -223,7 +220,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
         const found = await readLogRows(inner, matched);
 
         const rows = [...found.values()];
-        const hasUnclear = rows.some((row) => !isClearIntact(row));
         const pass = why === 'expiry' ? buildStrictPass(internals) : createForgetPass(internals);
 
         for (const eventID of matched) {
@@ -253,7 +249,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
         return {
           erasedEventIDs: matched,
           erasedSubjectTypes: [...new Set(rows.map((row) => row.subject_type))],
-          ...(hasUnclear ? { mayLeaveQuotes: true } : {}),
         };
       });
     },
@@ -273,10 +268,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
       return log.erase(tx, { subject, eventIDs: intact }, { ...by, why: 'dropped' });
     },
-
-    traceCopies: (tx, subject) => traceCopies(tx, subject),
-
-    traceQuotes: (tx, subject) => traceQuotes(tx, { events: [], subjects: [subject] }),
 
     probeHeld: (tx, subject) => probeHeld(tx, subject),
 

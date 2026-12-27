@@ -577,16 +577,16 @@ test("it opens a task's file to the conversation only once the task sends it", a
   });
 });
 
-test('it takes back a sent file once the user forgets the code run that wrote it', async () => {
+test('it keeps a sent file once the user forgets the code run that wrote it', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/beet.txt', 'beet');
 
   await ctx.conversation.act('code.send-file', { fileID: written.file });
-  await ctx.forget({ type: 'code.run', id: written.run });
+  await ctx.user.actByName('code.forget', { run: written.run });
 
   const shown = await ctx.readShown();
 
-  expect(shown.map((message) => message.state)).toStrictEqual(['forgotten']);
+  expect(shown.map((message) => message.state)).toStrictEqual(['present']);
 });
 
 test('it sends a file that no code run wrote as the source of its own message', async () => {
@@ -603,11 +603,11 @@ test('it sends a file that no code run wrote as the source of its own message', 
 
   expect({ before, after }).toMatchObject({
     before: [{ value: { text: '', fileIDs: [picture] }, state: 'present' }],
-    after: [{ state: 'forgotten' }],
+    after: [{ state: 'present' }],
   });
 });
 
-test('it keeps the message in which it sent a photo, without the photo, once the user forgets the message that brought it', async () => {
+test('it keeps the message in which it sent a photo, with the photo, once the user forgets the message that brought it', async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhotoToTask('fence');
 
@@ -619,7 +619,7 @@ test('it keeps the message in which it sent a photo, without the photo, once the
 
   expect({ states: shown.map((message) => message.state), opened: opened.kind }).toStrictEqual({
     states: ['present'],
-    opened: 'refused',
+    opened: 'done',
   });
 });
 
@@ -952,7 +952,7 @@ test('it destroys its sandbox and runs nothing when its thread stops during the 
   });
 });
 
-test('it destroys its sandbox and runs nothing when its thread is forgotten during the create, and the thread runs code again', async () => {
+test('it finishes the program when only its thread history is forgotten', async () => {
   const ctx = await setupTest();
 
   // A thread has a record by the time its code runs, and here its first run leaves one.
@@ -993,21 +993,9 @@ test('it destroys its sandbox and runs nothing when its thread is forgotten duri
     .task('seed-order')
     .act('code.run', { language: 'bash', program: 'echo 2' });
 
-  expect({
-    result,
-    programs: forgottenPrograms,
-    made: ctx.fake.made.length,
-    again: again.kind,
-  }).toStrictEqual({
-    result: {
-      kind: 'failed',
-      actionID: expect.any(String),
-      reason: 'A forget came during this action, so nixie kept nothing from it.',
-    },
-    programs: [],
-    made: 3,
-    again: 'done',
-  });
+  expect(result.kind).toBe('done');
+  expect(forgottenPrograms).toContainEqual(expect.stringContaining('bash /opt/nixie/main.sh'));
+  expect(again.kind).toBe('done');
 });
 
 test("it removes a run's sandbox and note on the next start when the old host's destroy failed", async () => {
@@ -1257,7 +1245,7 @@ test('it knows a file that a code run wrote, after a forget too, from one that y
   }).toStrictEqual({ before: true, after: true, photo: false });
 });
 
-test('it forgets a run with its files and the messages that sent them, and counts what it erased', async () => {
+test('it forgets a code run and keeps the file it produced', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek', 'tasks/weekly-harvest');
 
@@ -1268,24 +1256,11 @@ test('it forgets a run with its files and the messages that sent them, and count
   const forgotten = await ctx.user.actByName('code.forget', { run: written.run });
   const opened = await ctx.user.actByName('files.open', { file: written.file });
 
-  expect({ forgotten, opened }).toStrictEqual({
-    forgotten: {
-      kind: 'done',
-      actionID: expect.any(String),
-      sources: [],
-      value: { kind: 'forgotten', files: 1, erasedEvents: 4, erasedResults: 2 },
-      changed: expect.any(String),
-    },
-    opened: {
-      kind: 'refused',
-      actionID: expect.any(String),
-      refusal: { kind: 'no-file' },
-      sentence: 'The file is gone.',
-    },
-  });
+  expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten', erasedEvents: 1 } });
+  expect(opened.kind).toBe('done');
 });
 
-test('it says a quote may stay when it forgets a run with a damaged record', async () => {
+test('it forgets a run with a damaged record', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek');
 
@@ -1295,20 +1270,11 @@ test('it says a quote may stay when it forgets a run with a damaged record', asy
 
   expect(forgotten).toMatchObject({
     kind: 'done',
-    value: { kind: 'forgotten', files: 1, mayLeaveQuotes: true },
+    value: { kind: 'forgotten', erasedEvents: 1 },
   });
 });
 
-test("it counts a run's files after a rebuild of its tables from the log", async () => {
-  const ctx = await setupTest();
-  const written = await ctx.writeRun('out/chard.txt', 'chard');
-  const user = await ctx.rebuildForUser();
-  const forgotten = await user.actByName('code.forget', { run: written.run });
-
-  expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten', files: 1 } });
-});
-
-test('it leaves a file an earlier forget erased out of the count of a run it forgets', async () => {
+test('it forgets a run when a file it wrote is already gone', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/radish.txt', 'radish');
 
@@ -1316,10 +1282,10 @@ test('it leaves a file an earlier forget erased out of the count of a run it for
 
   const forgotten = await ctx.user.actByName('code.forget', { run: written.run });
 
-  expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten', files: 0 } });
+  expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten' } });
 });
 
-test('it opens no file of a forgotten run after a rebuild of its tables from the log', async () => {
+test('it opens a file of a forgotten run after a rebuild of its tables from the log', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek');
 
@@ -1328,7 +1294,7 @@ test('it opens no file of a forgotten run after a rebuild of its tables from the
   const user = await ctx.rebuildForUser();
   const opened = await user.actByName('files.open', { file: written.file });
 
-  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
+  expect(opened).toMatchObject({ kind: 'done' });
 });
 
 test('it answers a second forget of the same run as not found', async () => {
@@ -1346,7 +1312,7 @@ test('it answers a second forget of the same run as not found', async () => {
   });
 });
 
-test('it keeps nothing from a run whose input file the user forgot during the run', async () => {
+test('it completes a run when the program that made its input file is forgotten', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/greens.txt', 'kale');
 
@@ -1368,11 +1334,7 @@ test('it keeps nothing from a run whose input file the user forgot during the ru
 
   const result = await running;
 
-  expect(result).toStrictEqual({
-    kind: 'failed',
-    actionID: expect.any(String),
-    reason: 'A forget came during this action, so nixie kept nothing from it.',
-  });
+  expect(result.kind).toBe('done');
 });
 
 test('it marks each file a run reads, writes or sends as a file, and its output as outside text', async () => {
@@ -1404,7 +1366,7 @@ test('it marks each file a run reads, writes or sends as a file, and its output 
   ]);
 });
 
-test('it loses what a run printed once the user forgets a file it read, and keeps each file it wrote', async () => {
+test('it keeps what a run printed once the user forgets a file it read, and keeps each file it wrote', async () => {
   const ctx = await setupTest();
   const input = await ctx.writeFile('out/greens.txt', 'kale-marker-3391');
 
@@ -1432,15 +1394,15 @@ test('it loses what a run printed once the user forgets a file it read, and keep
     reopened: reopened.kind,
     again: again.kind,
   }).toStrictEqual({
-    after: [],
+    after: expect.arrayContaining(['log: kernel.action-settled']),
     opened: 'done',
     forgotten: 'done',
-    reopened: 'refused',
+    reopened: 'done',
     again: 'refused',
   });
 });
 
-test('it loses what a second run printed once the user forgets the run whose file it read, and keeps its program', async () => {
+test('it keeps what a second run printed once the user forgets the run whose file it read, and keeps its program', async () => {
   const ctx = await setupTest();
   const first = await ctx.writeRun('out/greens.txt', 'kale-marker-3391');
 
@@ -1459,16 +1421,16 @@ test('it loses what a second run printed once the user forgets the run whose fil
   const payloads = await ctx.readActionPayloads(second.actionID);
 
   expect({ after: traces.after, opened: opened.kind, payloads }).toStrictEqual({
-    after: [],
+    after: expect.arrayContaining(['log: kernel.action-settled']),
     opened: 'done',
     payloads: {
       started: { kind: 'present', payload: expect.objectContaining({ input: expect.anything() }) },
-      settled: { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+      settled: expect.objectContaining({ kind: 'present' }),
     },
   });
 });
 
-test('it loses the kept stream of a later code run, and no file it wrote, once the user forgets the run whose file it read', async () => {
+test('it keeps the stream of a later code run, and the file it wrote, once the user forgets the run whose file it read', async () => {
   const ctx = await setupTest();
   const first = await ctx.writeRun('out/greens.txt', 'kale-marker-3391');
 
@@ -1488,7 +1450,7 @@ test('it loses the kept stream of a later code run, and no file it wrote, once t
   const openedStream = await ctx.user.actByName('files.open', { file: stream });
   const openedCopy = await ctx.user.actByName('files.open', { file: copy });
 
-  expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['refused', 'done']);
+  expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['done', 'done']);
 });
 
 test('it removes a kept stream that outlasts the message whose file it read once you forget its code run', async () => {
@@ -1518,7 +1480,7 @@ test('it removes a kept stream that outlasts the message whose file it read once
   expect([outlasts.kind, forgotten.kind, removed.kind]).toStrictEqual(['done', 'done', 'refused']);
 });
 
-test('it takes the kept stream of a code run once the user forgets the file it read, then the message that brought the file', async () => {
+test('it keeps the stream of a code run once the user forgets the file it read, then the message that brought the file', async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhotoToTask('fence');
 
@@ -1539,10 +1501,10 @@ test('it takes the kept stream of a code run once the user forgets the file it r
   const openedStream = await ctx.user.actByName('files.open', { file: stream });
   const openedCopy = await ctx.user.actByName('files.open', { file: copy });
 
-  expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['refused', 'done']);
+  expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['done', 'done']);
 });
 
-test('it takes the kept stream of the next code run in a chain, and leaves the one after it, once the user forgets the first', async () => {
+test('it keeps the stream of the next code run in a chain, and leaves the one after it, once the user forgets the first', async () => {
   const ctx = await setupTest();
   const first = await ctx.writeRun('out/greens.txt', 'kale');
 
@@ -1580,7 +1542,7 @@ test('it takes the kept stream of the next code run in a chain, and leaves the o
     thirdStream: openedThird.kind,
     thirdResult: payloads.settled?.kind,
   }).toStrictEqual({
-    secondStream: 'refused',
+    secondStream: 'done',
     copy: 'done',
     thirdStream: 'done',
     thirdResult: 'present',
@@ -1602,7 +1564,7 @@ test('it leaves nothing of what a program printed once the user forgets only the
   expect(traces.after).toStrictEqual([]);
 });
 
-test('it erases what asked for a forgotten run, and keeps what asked to send one of its files', async () => {
+test('it keeps what asked for a forgotten run, and keeps what asked to send one of its files', async () => {
   const ctx = await setupTest();
 
   const ran = await ctx.conversation.act('code.run', {
@@ -1628,7 +1590,7 @@ test('it erases what asked for a forgotten run, and keeps what asked to send one
   expect({
     ran: [ranPayloads.started?.kind, ranPayloads.settled?.kind],
     sent: [sentPayloads.started?.kind, sentPayloads.settled?.kind],
-  }).toStrictEqual({ ran: ['erased', 'erased'], sent: ['present', 'erased'] });
+  }).toStrictEqual({ ran: ['present', 'present'], sent: ['present', 'present'] });
 });
 
 test('it keeps the record of a send of a file that a run made, once the user forgets a file the run read', async () => {
@@ -1735,7 +1697,7 @@ test('it keeps the mark of a sent file after a rebuild of its tables from the lo
   expect(read).toStrictEqual([file]);
 });
 
-test('it drops the mark of a sent file with its code run, live and after a rebuild', async () => {
+test('it keeps the mark of a sent file with its code run, live and after a rebuild', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek');
 
@@ -1746,10 +1708,10 @@ test('it drops the mark of a sent file with its code run, live and after a rebui
   const user = await ctx.rebuildForUser();
   const rebuilt = await ctx.readSent(user, [written.file]);
 
-  expect([live, rebuilt]).toStrictEqual([[], []]);
+  expect([live, rebuilt]).toStrictEqual([[written.file], [written.file]]);
 });
 
-test('it drops the mark of a sent file that no code run wrote once you forget the file, live and after a rebuild', async () => {
+test('it keeps the mark of a sent file that no code run wrote once you forget the file, live and after a rebuild', async () => {
   const ctx = await setupTest();
   const picture = await ctx.paint();
 
@@ -1760,5 +1722,5 @@ test('it drops the mark of a sent file that no code run wrote once you forget th
   const user = await ctx.rebuildForUser();
   const rebuilt = await ctx.readSent(user, [picture]);
 
-  expect([live, rebuilt]).toStrictEqual([[], []]);
+  expect([live, rebuilt]).toStrictEqual([[picture], [picture]]);
 });

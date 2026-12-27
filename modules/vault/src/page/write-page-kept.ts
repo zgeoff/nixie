@@ -29,7 +29,7 @@ export async function writePageKept(
   await tx.append({
     kind: PAGE_KINDS.kept,
     subject,
-    copies: copied,
+
     clear: { fileID: file.id },
     payload: { fields: kept.fields.map((field) => ({ ...field })) },
   });

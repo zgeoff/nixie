@@ -206,7 +206,7 @@ type Listed = {
 | `reminders.snooze` | `reminderID`, `untilMs`              | `Changed`                       | no       |
 | `reminders.cancel` | `reminderID`                         | `{ reminderID }`                | no       |
 | `reminders.list`   | `after`, for a later page            | `{ reminders: Listed[], next }` | a read   |
-| `reminders.forget` | `reminderID`                         | `mayLeaveQuotes`                | no       |
+| `reminders.forget` | `reminderID`                         | `{ kind: 'forgotten' }`         | no       |
 
 - No operation has a destination. Each one that takes a `reminderID` names it in `uses`.
 - `content` is `name` and `note` for a set and an edit, so no rule reads them, and memory gets their

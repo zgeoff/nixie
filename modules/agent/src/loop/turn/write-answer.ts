@@ -92,13 +92,11 @@ export async function writeAnswer(
             }),
       },
       payload: { message: toJsonObject(buildMessageWithoutInputs(event)) },
-      copies: reply === null ? [] : [reply],
     });
 
     for (const [toolUseID, input] of inputs) {
       await appendLoopEvent(tx, threadID, LOOP_KINDS.toolUseInput, {
         clear: { turnID, toolUseID },
-        copies: [],
         payload: { input },
       });
     }
@@ -110,7 +108,6 @@ export async function writeAnswer(
     if (isFinal) {
       await appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
         clear: { turnID, outcome: 'finished' },
-        copies: [],
         payload: {},
       });
 
@@ -220,7 +217,6 @@ async function writeUnkeptAnswer(run: StepRun, unkept: UnkeptAnswer): Promise<vo
           ? {}
           : { usage: { ...unkept.answer.event.usage } }),
       },
-      copies: [],
       payload: {
         detail: `the answer was not kept: ${unkept.error instanceof Error ? unkept.error.message : String(unkept.error)}`,
       },

@@ -39,7 +39,6 @@ export async function writeInput(
     await tx.append({
       kind: 'devices.input-seen',
       subject: { type: SESSION_SUBJECT_TYPE, id: session.session_id },
-      copies: [],
       payload: { atMs: tx.nowMs },
     });
   }

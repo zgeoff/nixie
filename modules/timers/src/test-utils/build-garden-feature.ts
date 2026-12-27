@@ -1,6 +1,7 @@
 import { defineFeature } from '@heynixie/kernel';
 import type { Migration, WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
+import { buildTimerReferences } from '../timers/build-timer-references.ts';
 import type { Due, DueHandler, DueResult } from '../types.ts';
 
 interface GardenTables {
@@ -104,7 +105,7 @@ export async function recordDelivery(tx: GardenTx, due: Due): Promise<DueResult>
   await tx.append({
     kind: 'garden.delivered',
     subject: { type: 'garden.delivery', id: due.key },
-    copies: [],
+    references: buildTimerReferences([]),
     payload: { key: due.key, attempt: due.attempt, dueAtMs: due.dueAtMs, payload: due.payload },
   });
 

@@ -584,7 +584,7 @@ test('it answers unknown for no thread, and ended for one that is over', async (
   expect(answers).toStrictEqual([{ kind: 'unknown' }, { kind: 'ended' }]);
 });
 
-test('it starts no step for a message whose source was forgotten, and reads it later as having no value', async () => {
+test('it delivers a message even after its source is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.openDesk('home');
@@ -601,8 +601,8 @@ test('it starts no step for a message whose source was forgotten, and reads it l
   const transcript = await ctx.readTranscript('home');
 
   expect({ before, transcript }).toStrictEqual({
-    before: 0,
-    transcript: ['forgotten', 'heard: hello', 'ok'],
+    before: 1,
+    transcript: ['heard: about peas', 'ok', 'heard: hello', 'ok'],
   });
 });
 
@@ -2180,7 +2180,7 @@ test('it keeps no words of a delivery key in the clear once the message is forgo
       hasWords: row.sender_key.includes('draft words'),
       is_forgotten: row.is_forgotten,
     })),
-  ).toStrictEqual([{ hasWords: false, is_forgotten: 1 }]);
+  ).toStrictEqual([{ hasWords: false, is_forgotten: 0 }]);
 });
 
 test('it refuses a step a page of its past that starts at another thread', async () => {

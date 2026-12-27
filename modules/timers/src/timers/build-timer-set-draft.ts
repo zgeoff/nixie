@@ -1,5 +1,6 @@
 import { timerEventKinds, timerSubjectType, topicPattern } from '../constants.ts';
 import type { TimerDraft, TimerSetPayload } from '../types.ts';
+import { buildTimerReferences } from './build-timer-references.ts';
 
 export function buildTimerSetDraft(timer: TimerDraft) {
   if (!topicPattern.test(timer.topic)) {
@@ -21,7 +22,7 @@ export function buildTimerSetDraft(timer: TimerDraft) {
   return {
     kind: timerEventKinds.set,
     subject: { type: timerSubjectType, id: timer.key } as const,
-    copies: timer.copies ?? [],
+    references: buildTimerReferences(timer.copies),
     payload: {
       key: timer.key,
       topic: timer.topic,

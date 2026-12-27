@@ -266,7 +266,7 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
   readonly wired: WiredTx;
   readonly derived: DerivedAttachments;
 
-  // Erases the subject, its copies and quotes, and the results drawn from them. It also takes another
+  // Erases only the named subject. A feature may also name an
   // action whose cause names one of this feature's own subjects, or shares one with the action whose
   // apply forgets. Any other action throws.
   readonly forget: (
@@ -275,7 +275,7 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
 
   // Erases the words of the subject's own events to save room, and returns how many events lost
   // theirs. No forget: results, copies and quotes stay, no work is cut off, the subject still reads
-  // as present, and a later forget still finds what read it.
+  // as present until a later forget.
   readonly dropWords: (subject: OwnSubject<S>) => Promise<number>;
 
   // Rejects held approvals when the last subject of this type in the action's cause is this one.
@@ -422,7 +422,7 @@ interface OperationFields<
   // can tell what that work already sent, so a caller never starts it again unasked.
   readonly startsWork?: true;
 
-  // The subjects a result derives from, which a forget of any of them follows. Each must be one the
+  // The subjects the result draws on for activity. Each must be one the
   // action read or wrote; by default it is all of them.
   readonly sources?: (output: Output, reads: readonly SubjectRef[]) => readonly SubjectRef[];
 

@@ -211,7 +211,7 @@ test('it passes on what came for the call while the summary was written', async 
   );
 });
 
-test('it passes on nothing that was forgotten while the summary was written', async () => {
+test('it finishes the call summary when a message goes while the summary was written', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();
 
@@ -229,9 +229,7 @@ test('it passes on nothing that was forgotten while the summary was written', as
 
   await ctx.settle();
 
-  expect(ctx.listTold().at(-1)?.words).toBe(
-    `The call ${live.callID} ended with no summary. Every word is on the thread calls/${live.callID}, which log_read opens.`,
-  );
+  expect(ctx.listTold().at(-1)?.words).toContain('You settled on tulips.');
 });
 
 test('it reports the call once after a crash while the summary is written', async () => {
@@ -1140,7 +1138,7 @@ test.each([
   ['gave', 'garden.look'],
   ['refused with as it was checked', 'garden.sow'],
   ['refused with as it was applied', 'garden.graft'],
-])('it replaces the session once the words that a tool %s are forgotten', async (_how, name) => {
+])('it keeps the session once the words that a tool %s are forgotten', async (_how, name) => {
   const ctx = await setupTest();
   const bed = await ctx.plantBed('The gate code is on the shed.');
   const live = await ctx.startLive();
@@ -1160,8 +1158,8 @@ test.each([
     said: ctx.readSession().said,
   }).toStrictEqual({
     results: true,
-    sessions: 2,
-    said: [{ text: 'I dropped out for a second.', how: 'aloud' }],
+    sessions: 1,
+    said: [],
   });
 });
 
@@ -1261,7 +1259,7 @@ test('it cuts a long tool result for the summary, and marks what is left as text
   );
 });
 
-test('it leaves what was forgotten out of the summary', async () => {
+test('it includes earlier tool results in the summary', async () => {
   const ctx = await setupTest();
   const bed = await ctx.plantBed('The gate code is on the shed.');
   const live = await ctx.startLive();
@@ -1280,10 +1278,10 @@ test('it leaves what was forgotten out of the summary', async () => {
   await ctx.forget(bed);
   await ctx.act('calls.hang-up', { callID: live.callID });
 
-  expect(ctx.readSummaryPrompt()).toBe('{"who":"caller","text":"Thank you."}');
+  expect(ctx.readSummaryPrompt()).toContain('The gate code is on the shed.');
 });
 
-test('it reports no summary when what a tool gave is forgotten while the summary is written', async () => {
+test('it reports the summary when what a tool gave is forgotten while the summary is written', async () => {
   const ctx = await setupTest();
   const bed = await ctx.plantBed('The gate code is on the shed.');
   const live = await ctx.startLive();
@@ -1304,12 +1302,10 @@ test('it reports no summary when what a tool gave is forgotten while the summary
 
   await ctx.settle();
 
-  expect(ctx.listTold().at(-1)?.words).toStartWith(
-    `The call ${live.callID} ended with no summary.`,
-  );
+  expect(ctx.listTold().at(-1)?.words).toContain('The gate code is on the shed.');
 });
 
-test('it takes the summary back when the action behind a tool result is forgotten', async () => {
+test('it keeps the summary when the action behind a tool result is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.plantBed('The gate code is on the shed.');
@@ -1333,7 +1329,7 @@ test('it takes the summary back when the action behind a tool result is forgotte
 
   expect({ wasKept, isKept: await ctx.readIsKept('where the code hangs') }).toStrictEqual({
     wasKept: true,
-    isKept: false,
+    isKept: true,
   });
 });
 

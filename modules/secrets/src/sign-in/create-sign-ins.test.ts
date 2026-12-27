@@ -673,22 +673,22 @@ test.each([
     expected: 'present',
   },
   {
-    title: 'forgets activity without a new identity',
+    title: 'keeps activity without a new identity',
     before: true,
     after: false,
-    expected: 'erased',
+    expected: 'present',
   },
   {
-    title: 'forgets activity without a previous identity',
+    title: 'keeps activity without a previous identity',
     before: false,
     after: true,
-    expected: 'erased',
+    expected: 'present',
   },
   {
-    title: 'forgets activity when neither sign-in identifies the account',
+    title: 'keeps activity when neither sign-in identifies the account',
     before: false,
     after: false,
-    expected: 'erased',
+    expected: 'present',
   },
 ])('it $title', async (row) => {
   const ctx = await setupTest();

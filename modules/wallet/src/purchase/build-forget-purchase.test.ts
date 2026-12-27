@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startWalletHost } from '../test-utils/start-wallet-host.ts';
 
-test('it erases what you bought and the page of a failed fill, and keeps the amounts', async () => {
+test('it erases what you bought and keeps the amounts and the separate checkout page', async () => {
   const ctx = await startWalletHost();
 
   await ctx.addCard();
@@ -13,7 +13,7 @@ test('it erases what you bought and the page of a failed fill, and keeps the amo
 
   const purchaseID = paid.kind === 'done' ? paid.value.purchaseID : paid.kind;
 
-  // A result that showed the item goes too.
+  // The previous result stays in activity.
   await ctx.assistant().act('wallet.read', {});
 
   const before = await ctx.readWords();
@@ -36,9 +36,9 @@ test('it erases what you bought and the page of a failed fill, and keeps the amo
     spent: wallet.cards[0]?.spent,
   }).toMatchObject({
     before: true,
-    files: [1, 0],
+    files: [1, 1],
     forgotten: { kind: 'done' },
-    after: false,
+    after: true,
     purchases: [{ purchaseID, item: null, shop: 'shop.example', charged: '8.98 USD' }],
     spent: '8.98 USD',
   });

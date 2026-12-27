@@ -40,7 +40,6 @@ export async function writeBrowserOn(
     subject: tx.newSubject(BROWSER_SUBJECT_TYPE),
     clear: { sessionID: asked.sessionID },
     payload: { ...asked.registration },
-    copies: [],
   });
 }
 

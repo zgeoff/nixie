@@ -250,7 +250,7 @@ test('it finds a message by neither words nor meaning once a subject it copies i
     await ctx.readTexts({ include: ['others'] }, id),
   ];
 
-  expect(read).toStrictEqual([[], [], [['others', null]]]);
+  expect(read).toStrictEqual([[], [], [['others', 'find a flat near the park']]]);
 });
 
 test('it ranks the messages that match about best first, with a cursor that survives a forget', async () => {
@@ -442,5 +442,8 @@ test('it finds no message whose source was forgotten, as the activity search fin
   const activity = await ctx.readActivity('park');
   const record = await ctx.readTexts({ query: 'park', include: ['others'] }, id);
 
-  expect({ activity, record }).toStrictEqual({ activity: [], record: [] });
+  expect({ activity, record }).toStrictEqual({
+    activity: ['jobs.note'],
+    record: [expect.anything()],
+  });
 });

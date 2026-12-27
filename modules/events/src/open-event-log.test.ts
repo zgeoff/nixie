@@ -1245,7 +1245,7 @@ test('it erases one event, keeping its envelope and clear fields, and records th
   }).toStrictEqual({ keys: 1, notes: [{ event_id: 'e-1', seq: 1, text: null, label: 'kept' }] });
 });
 
-test('it erases a subject with every event that copies from it, and nothing else', async () => {
+test('it erases a subject and leaves all other events including copies', async () => {
   const ctx = await setupTest();
 
   await ctx.write(async (tx) => {
@@ -1298,13 +1298,13 @@ test('it erases a subject with every event that copies from it, and nothing else
   });
 
   expect({ result, after }).toStrictEqual({
-    result: { erasedEventIDs: ['e-own', 'e-copy'], erasedSubjectTypes: ['notes.note'] },
+    result: { erasedEventIDs: ['e-own'], erasedSubjectTypes: ['notes.note'] },
     after: {
-      kinds: ['erased', 'erased', 'present', 'present'],
+      kinds: ['erased', 'present', 'present', 'present'],
       records: [
         [
           { type: 'notes.note', id: 'n-1' },
-          { count: 2, target: 'subject' },
+          { count: 1, target: 'subject' },
         ],
       ],
     },
@@ -1715,7 +1715,7 @@ test('it erases past a projection that is left out, and rebuilds its rows once i
   const erased = await ctx.write((tx) =>
     withoutNotes.erase(
       tx,
-      { subject: { type: 'tasks.task', id: 't-1' } },
+      { subject: { type: 'notes.note', id: 'n-1' } },
       { actorID: 'actor-a', atMs: 2 },
     ),
   );
@@ -2098,7 +2098,7 @@ test('it reads an attachment with a flipped bit as damaged, and keeps the payloa
 test.each([
   ['a payload with a flipped bit', 'flipped', {}],
   ['a lost attachment row', 'lost-attachment', {}],
-  ['clear fields that do not open', 'clear', { mayLeaveQuotes: true }],
+  ['clear fields that do not open', 'clear', {}],
 ] as const)('it erases a subject whose last event has %s', async (_name, damage, told) => {
   const ctx = await setupTest();
 
@@ -2467,7 +2467,7 @@ test('it erases an event whose lost clear fields one projection needs, and tells
   const notes = await ctx.readNotes();
 
   expect({ erased, texts: notes.map((note) => note.text) }).toStrictEqual({
-    erased: { erasedEventIDs: ['e-1'], erasedSubjectTypes: ['notes.note'], mayLeaveQuotes: true },
+    erased: { erasedEventIDs: ['e-1'], erasedSubjectTypes: ['notes.note'] },
     texts: [null],
   });
 });
@@ -2553,10 +2553,7 @@ test('it erases no record when the store refuses what a projection writes about 
   expect(after.equals(before)).toBe(true);
 });
 
-test.each([
-  ['its own event', { type: 'notes.note', id: 'n-1' }],
-  ['a copy of it', { type: 'notes.note', id: 'n-source' }],
-] as const)(
+test.each([['its own event', { type: 'notes.note', id: 'n-1' }]] as const)(
   'it erases a subject when %s is marked erased but still holds an attachment',
   async (_name, subject) => {
     const ctx = await setupTest();

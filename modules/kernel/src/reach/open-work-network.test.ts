@@ -736,7 +736,7 @@ test('it stops at the next request once the user forgets the action that covers 
   expect(ctx.net.requests).toBeArrayOfSize(1);
 });
 
-test('it erases the place from the record of a ruling with the action that covered it', async () => {
+test('it keeps a ruling when the action that covered it is forgotten', async () => {
   const ctx = await setupTest();
   const actionID = await ctx.watch();
 
@@ -745,10 +745,10 @@ test('it erases the place from the record of a ruling with the action that cover
 
   const payloads = await ctx.readKindPayloads('kernel.reach-ruled');
 
-  expect(payloads).toMatchObject([{ kind: 'erased' }]);
+  expect(payloads).toMatchObject([{ kind: 'present' }]);
 });
 
-test('it records one ruling for a place that the work names twice, and forgets it with either source', async () => {
+test('it records one ruling for a place that the work names twice, and keeps it when a source is forgotten', async () => {
   const ctx = await setupTest();
   const actionID = await ctx.watch();
 
@@ -761,7 +761,7 @@ test('it records one ruling for a place that the work names twice, and forgets i
 
   const payloads = await ctx.readKindPayloads('kernel.reach-ruled');
 
-  expect(payloads).toMatchObject([{ kind: 'erased' }]);
+  expect(payloads).toMatchObject([{ kind: 'present' }]);
 });
 
 test('it shows a place it could not read in the health', async () => {

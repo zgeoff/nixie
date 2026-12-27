@@ -211,7 +211,6 @@ export function buildSendOperation<Input>(
         kind: MAIL_KINDS.queued,
         subject,
         clear: { accountID: mail.accountID },
-        copies: [{ type: ACCOUNT_SUBJECT_TYPE, id: mail.accountID }],
       });
 
       const replyWakeMs = readReplyWakeMs(input);
@@ -372,7 +371,6 @@ export function buildSendOperation<Input>(
             kind: MAIL_KINDS.queued,
             subject: found,
             clear: { accountID: intent.accountID },
-            copies: [account],
           });
 
           await tx.append({ ...gone, subject: found });

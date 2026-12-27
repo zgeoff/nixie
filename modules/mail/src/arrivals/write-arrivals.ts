@@ -196,7 +196,6 @@ async function writeArrival(
   await tx.append({
     kind: MAIL_KINDS.received,
     subject,
-    copies: [],
     clear: {
       threadID,
       mailboxID,

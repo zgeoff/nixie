@@ -71,7 +71,6 @@ export async function writeSignedIn(
       endsAtMs: signedIn.endsAtMs,
     },
     payload: { address: toAccountAddress(identity.email) },
-    copies: [],
   });
 
   // Nothing told of an end that no worker noted yet, so nothing tells of the return either.

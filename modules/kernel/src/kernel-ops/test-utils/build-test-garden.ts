@@ -71,7 +71,7 @@ export function buildTestGarden(view: GardenView) {
       await tx.append({
         kind: 'garden.bed-planted',
         subject: bed,
-        copies: [],
+
         payload: { name: input.name },
       });
 

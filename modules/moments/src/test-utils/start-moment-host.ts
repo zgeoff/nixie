@@ -432,7 +432,10 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
               outcome: 'done',
             },
             payload: { input: null, result: 'dry '.repeat(200) },
-            copies: [{ type: 'moments.moment', id: momentID }],
+            references: [{ type: 'moments.moment', id: momentID }].map((target) => ({
+              role: 'copies',
+              target,
+            })),
           });
         }
       });

@@ -351,8 +351,7 @@ event and no table holds a card's number, expiry or code.
   it repeats, and a link to the conversation or task that paid. One that you marked says "You marked
   it as never charged".
 - **Never charged** is a button on an unconfirmed purchase.
-- The page has no Forget. The wallet's module gives `describeForget` for a payment, so Forget on the
-  payment in the conversation runs `wallet.forget`.
+- Forgetting an action in the conversation leaves the purchase intact.
 - You add and lock cards on the [Vault](vault.md) page, and this page links there. One tap on the
   Vault page shows the whole card.
 - The page watches `wallet.` events, and `events.erased` for an item that you forgot. The app also

@@ -472,7 +472,7 @@ test.each<{
   });
 });
 
-test('it says that the whole code run goes before you press anything and again as it asks, then forgets the run', async () => {
+test('it forgets a code output without forgetting the program', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -492,7 +492,7 @@ test('it says that the whole code run goes before you press anything and again a
       ],
       next: null,
     },
-    'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
+    'kernel.forget': { erasedEvents: 1 },
   });
 
   const rendered = renderWithRouter(<FilesPage kind={undefined} onKind={() => {}} />, {
@@ -502,22 +502,17 @@ test('it says that the whole code run goes before you press anything and again a
 
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 
-  await rendered.findByText(
-    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
-  );
-
   await user.click(forget);
-
-  const question = await rendered.findByRole('group', { name: 'Forget this file' });
-
-  await within(question).findByText(/Forgetting a file forgets the whole code run/u);
-
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   const changes = stub.calls.filter((call) => call.clientActionID !== undefined);
 
   expect(changes).toStrictEqual([
-    { operation: 'code.forget', input: { run: 'run-1' }, clientActionID: expect.any(String) },
+    {
+      operation: 'kernel.forget',
+      input: { subject: { type: 'files.file', id: 'file-1' } },
+      clientActionID: expect.any(String),
+    },
   ]);
 });
 

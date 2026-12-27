@@ -85,7 +85,7 @@ export async function writeWaitSet(
   await tx.append({
     kind: WAIT_KINDS.set,
     subject,
-    copies,
+
     clear: {
       owner: draft.owner,
       feature: draft.feature,

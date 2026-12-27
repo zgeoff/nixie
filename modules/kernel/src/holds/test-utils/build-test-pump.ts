@@ -119,7 +119,7 @@ export function buildTestPump(outside: PumpOutside) {
           await tx.append({
             kind: 'pump.bed-sown',
             subject: bed,
-            copies: [],
+
             payload: { bed: input.bed },
           });
 

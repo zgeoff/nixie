@@ -94,7 +94,7 @@ test.each([
   expect(answer).toBeNull();
 });
 
-test('it serves a declared picture by the ID that the page names, until the original is forgotten', async () => {
+test('it serves a declared picture by the ID that the page names, even after the original is forgotten', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint();
   const shown = await ctx.showWidget({ manifest: { images: [fileID] } });
@@ -105,7 +105,7 @@ test('it serves a declared picture by the ID that the page names, until the orig
 
   await ctx.forgetFile(fileID);
 
-  expect([before?.mediaType, await ctx.readFrame(address)]).toStrictEqual(['image/png', null]);
+  expect([before?.mediaType, await ctx.readFrame(address)]).toStrictEqual(['image/png', before]);
 });
 
 test('it gives an open page a new address once a picture on it is forgotten', async () => {
@@ -120,7 +120,7 @@ test('it gives an open page a new address once a picture on it is forgotten', as
   expect(pickPage(scene).shownID).toBe(shown.page.shownID);
 });
 
-test('it blanks a forgotten picture of an idle screen, and keeps the rest of it', async () => {
+test('it keeps the idle screen’s own picture after the original is forgotten', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint();
 
@@ -129,12 +129,13 @@ test('it blanks a forgotten picture of an idle screen, and keeps the rest of it'
     blocks: [{ markdown: '# Home' }, { fileID }],
   });
 
-  await ctx.tab.waitForScene((scene) => scene.idle.length === 2);
+  const before = await ctx.tab.waitForScene((scene) => scene.idle.length === 2);
+
   await ctx.forgetFile(fileID);
 
-  const scene = await ctx.tab.waitForScene((one) => one.idle.length === 1);
+  const scene = await ctx.tab.waitForScene((one) => one.idle.length === 2);
 
-  expect(scene.idle).toStrictEqual([{ kind: 'markdown', text: '# Home' }]);
+  expect(scene.idle).toStrictEqual(before.idle);
 });
 
 test('it gives a browser that connects again the same address while the page stays', async () => {

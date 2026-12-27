@@ -177,7 +177,7 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 | `moments.read`               | `include?` of `conversation` or `all`, `after?`, and no version                                     | one page, below                       |                                                                      |
 | `moments.list-holding`       | `subject`: a message, an action or a memory, and no ID or version                                   | `momentIDs`, `hasToolUses`            |                                                                      |
 | `moments.find-items`         | `query`, and no ID or version                                                                       | up to 10 `items` with their words     |                                                                      |
-| `moments.forget`             | nothing                                                                                             | `mayLeaveQuotes?`                     |                                                                      |
+| `moments.forget`             | nothing                                                                                             | `{}`                                  |                                                                      |
 
 - A title takes 120 characters. A note and a reflection take 4,000 each. A query takes 500.
 - `first` and `last` are `field.subject(['threads.message', 'kernel.action'])`, so the model gives a
@@ -335,12 +335,6 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
   stay, as does a message that quotes the moment. The shared line about backups stands there too,
   before you press. Afterwards the page says that the moment is forgotten and what your backups
   still keep, with "Back to the moments".
-- The module's `describeForget` adds to the forget of a message or an action, from
-  `moments.list-holding`: "It is part of 2 moments. Each keeps its place and shows a gap there."
-  When any moment keeps a tool use, the forget of a message, an action or one memory also says: "A
-  tool use that a moment keeps can still hold these words, such as a read of the log. Forget that
-  tool use, or the moment. An imported tool use goes only with its moment." When you forget several
-  memories at once, the confirmation leaves this out.
 
 ### What the assistant is told
 

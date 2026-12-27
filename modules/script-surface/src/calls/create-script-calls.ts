@@ -371,7 +371,6 @@ async function writeHeardCalls(
         actionID: call.actionID,
         sources: call.sources.map((source) => ({ type: source.type, id: source.id })),
       },
-      copies: [],
       payload: jsonObject.parse({
         answer: call.answer,
         ...(call.changed === undefined ? {} : { changed: call.changed }),

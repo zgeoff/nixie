@@ -23,7 +23,7 @@ export async function writeFailed(tx: WriteTx<ModelsScope>, failed: FailedSignIn
   await tx.append({
     kind: SIGN_IN_KINDS.failed,
     subject: { type: SIGN_IN_SUBJECT_TYPE, id: failed.subjectID },
-    copies: [{ type: 'kernel.action', id: current.actionID }],
+
     clear: { provider: failed.provider, actionID: current.actionID },
     payload: { reason: failed.reason },
   });

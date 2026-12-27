@@ -1533,7 +1533,7 @@ test('it says that it read only the start of a mail that is too long', async () 
   });
 });
 
-test('it erases a forgotten mail with its attachment, what woke for it and what opened it, and never reads it in again', async () => {
+test('it forgets a mail, keeps other records, and never reads it in again', async () => {
   const ctx = await startMailHost();
 
   await ctx.connect();
@@ -1560,7 +1560,7 @@ test('it erases a forgotten mail with its attachment, what woke for it and what 
   expect({ after: after.mails, read, left: traces.after }).toMatchObject({
     after: [],
     read: { kind: 'refused', refusal: { kind: 'unknown-mail' } },
-    left: [],
+    left: expect.arrayContaining(['log: files.saved', 'log: kernel.action-settled']),
   });
 });
 
