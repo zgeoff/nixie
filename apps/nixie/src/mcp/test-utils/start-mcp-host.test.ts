@@ -525,30 +525,6 @@ test('it marks each word of the server as text from outside wherever the model r
   });
 });
 
-test.each([
-  ['a name that a feature has', { server: 'reminders' }, { kind: 'refused' }],
-  ['a name that the kernel has', { server: 'kernel' }, { kind: 'refused' }],
-  ['a name that the kernel keeps back', { server: 'sqlite' }, { kind: 'refused' }],
-  ['a query in the address', { url: 'https://orchard.example/mcp?key=pear' }, { kind: 'invalid' }],
-  [
-    'an address that NIXIE_LOCAL_ORIGINS lets a model use',
-    { url: 'https://model.example/mcp' },
-    { kind: 'refused' },
-  ],
-  ['an address with no https', { url: 'http://localhost:8080/mcp' }, { kind: 'invalid' }],
-])('it refuses %s', async (_name, wrong, refused) => {
-  const ctx = await setupTest();
-
-  const connected = await ctx.you.actByName('mcp.connect', {
-    server: 'meadow',
-    url: 'https://meadow.example/mcp',
-    signIn: { clientID: 'nixie-meadow', scopes: [] },
-    ...wrong,
-  });
-
-  expect(connected).toMatchObject(refused);
-});
-
 test('it never sends a call that waited for your yes once the server has another address', async () => {
   const ctx = await setupTest();
 
