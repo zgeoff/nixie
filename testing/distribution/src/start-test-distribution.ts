@@ -116,13 +116,11 @@ export async function startTestDistribution<const Features extends readonly Feat
         readFileFacts: (wired, file) => current.parts.services.files.readFileFacts(wired, file),
       });
     } catch (error) {
-      try {
-        await close();
-      } catch (error_) {
+      await close().catch((error_: unknown) => {
         throw new AggregateError([error, error_], 'test distribution start and cleanup failed', {
-          cause: error_,
+          cause: error,
         });
-      }
+      });
 
       throw error;
     }
