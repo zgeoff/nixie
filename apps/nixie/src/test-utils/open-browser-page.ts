@@ -254,15 +254,26 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         const send = globalThis.fetch;
         const gate = Promise.withResolvers();
         globalThis.releaseHeldReplies = gate.resolve;
+        globalThis.hasHeldReply = false;
         globalThis.fetch = async (input, init) => {
           const request = new Request(input, init);
           const body = request.method === 'GET' ? '' : await request.clone().text();
           const reply = await send(request);
-          if (body.includes(${JSON.stringify(operation)})) await gate.promise;
+          if (body.includes(${JSON.stringify(operation)})) {
+            globalThis.hasHeldReply = true;
+            await gate.promise;
+          }
           return reply;
         };
       })()`);
     },
+
+    waitForHeldReply: () =>
+      waitFor(async () => {
+        const held = await view.evaluate('globalThis.hasHeldReply');
+
+        expect(held).toBeTrue();
+      }),
 
     // Answers each request that names the operation with this value, and never sends it to nixie.
     replaceReplies: async (operation: string, value: unknown) => {

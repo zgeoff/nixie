@@ -7,9 +7,14 @@ export interface StreamCounter {
   readonly stop: () => Promise<void>;
 }
 
+interface TestCertificate {
+  readonly key: string;
+  readonly cert: string;
+}
+
 // Stands between a browser and nixie, passes every request on, and counts the live streams that the
-// browser holds open. It speaks HTTP/1.1, so a browser keeps to its six connections.
-export function startStreamCounter(target: string): StreamCounter {
+// browser holds open. A test certificate lets Chrome negotiate HTTP/2.
+export function startStreamCounter(target: string, tls?: TestCertificate): StreamCounter {
   const open = new Set<Request>();
 
   const answerRequest = (request: Request): Promise<Response> => {
@@ -33,6 +38,7 @@ export function startStreamCounter(target: string): StreamCounter {
   };
 
   const server = Bun.serve({
+    ...(tls === undefined ? {} : { tls, http2: true }),
     hostname: '127.0.0.1',
     port: 0,
     idleTimeout: 0,
@@ -40,7 +46,7 @@ export function startStreamCounter(target: string): StreamCounter {
   });
 
   return {
-    url: `http://localhost:${String(server.port)}`,
+    url: `${server.url.protocol}//localhost:${String(server.port)}`,
     countOpen: () => open.size,
     stop: () => server.stop(true),
   };

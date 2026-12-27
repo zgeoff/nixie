@@ -341,7 +341,11 @@ export function buildStubNixie(
     nixie: {
       client,
       now: () => 1_800_000_000_000,
-      page: { isShown: () => true, subscribe: () => () => {} },
+      page: {
+        subscribeToSuspension: () => () => {},
+        isShown: () => true,
+        subscribe: () => () => {},
+      },
       startTimer: () => () => {},
       startLastingTimer: () => () => {},
       sessionSignal: new AbortController().signal,

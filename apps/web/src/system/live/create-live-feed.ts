@@ -34,8 +34,7 @@ interface LiveReader {
   readonly dropOld?: () => void;
 }
 
-// The operations whose reads may still show an old state, or 'all' from when the page leaves the
-// screen until it begins to read again.
+// Reads that may still show old data. A suspended page waits for all reads until the next round.
 export type LateOperations = 'all' | readonly OperationName[];
 
 export interface LiveFeed {
@@ -54,7 +53,7 @@ export interface LiveFeed {
   readonly isAvailable: () => boolean;
   readonly subscribeToAvailability: (onChange: () => void) => () => void;
   readonly collectLateOperations: () => LateOperations;
-  readonly subscribeToLateOperations: (onChange: () => void) => () => void;
+  readonly subscribeToLateOperations: (onChange: (isGuarding: boolean) => void) => () => void;
 }
 
 export interface LiveFeedOptions {
@@ -80,14 +79,14 @@ interface FeedState {
   stopFallback: (() => void) | null;
   stopSender: () => void;
 
-  // whether the page left the screen and has not begun to read again since
+  // whether the page suspended and has not begun to read again since
   isBehind: boolean;
 
-  // aborts as the page leaves the screen
+  // aborts as the page suspends
   reading: AbortController;
 }
 
-// The one stream of a tab, open while any page retains it and the tab is on screen. A first open or a
+// The one stream of a tab, open while any page retains it and the browser can run it. A first open or a
 // reconnect reads every watched read again, because a change committed while the stream was away
 // reached no listener.
 export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
@@ -97,7 +96,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     isAvailable: true,
     stopFallback: null,
     stopSender: () => {},
-    isBehind: !options.page.isShown(),
+    isBehind: false,
     reading: new AbortController(),
   };
 
@@ -106,31 +105,55 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   const listeners = new Set<(event: LiveEvent) => void>();
   const readers = new Set(options.readers);
   const availabilityListeners = new Set<() => void>();
-  const lateListeners = new Set<() => void>();
+  const lateListeners = new Set<(isGuarding: boolean) => void>();
 
-  // Readers awaiting a good read after a return or an erase. A burst of erases has no try yet.
-  const lateReaders = new Map<LiveReader, AbortController | null>();
+  // A change may arrive just before the tab goes into the background. Keep its read running
+  // and guard the affected buttons until the latest read finishes. A queued burst has no try yet.
+  const pendingReaders = new Map<LiveReader, AbortController | null>();
+  const lateReaders = new Set<LiveReader>();
 
-  const notifyLate = (): void => {
+  const notifyLate = (isGuarding = false): void => {
     for (const listener of lateListeners) {
-      listener();
+      listener(isGuarding);
     }
   };
 
   // Only the latest read of a late reader counts, because it may replace one that then ends early. One
   // that fails tries again, because the page still shows an old state.
-  const startLateRead = async (reader: LiveReader, event: WireEvent | null): Promise<void> => {
+  const runRead = async (
+    reader: LiveReader,
+    event: WireEvent | null,
+    isLate: boolean,
+  ): Promise<void> => {
     const controller = new AbortController();
 
-    const signal = controller.signal;
+    const signal = AbortSignal.any([controller.signal, state.reading.signal]);
 
-    lateReaders.get(reader)?.abort();
-    lateReaders.set(reader, controller);
+    if (isLate) {
+      pendingReaders.get(reader)?.abort();
+      lateReaders.add(reader);
+    }
+
+    pendingReaders.set(reader, controller);
 
     let isCurrent = await reader.read(event, signal);
 
+    if (pendingReaders.get(reader) !== controller) {
+      return;
+    }
+
+    if (!lateReaders.has(reader)) {
+      pendingReaders.delete(reader);
+
+      return;
+    }
+
     for (let failures = 0; !isCurrent && !signal.aborted; failures += 1) {
       await waitForDelay(pickRetryDelay(failures), options.startTimer, signal);
+
+      if (!signal.aborted && !options.page.isShown()) {
+        await waitForReturn(options.page, signal);
+      }
 
       if (!signal.aborted) {
         isCurrent = await reader.read(event, signal);
@@ -138,17 +161,10 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     }
 
     if (!signal.aborted) {
+      pendingReaders.delete(reader);
       lateReaders.delete(reader);
 
       notifyLate();
-    }
-  };
-
-  const startRead = (reader: LiveReader, event: WireEvent | null, isLate: boolean): void => {
-    if (isLate) {
-      void startLateRead(reader, event);
-    } else {
-      void reader.read(event, state.reading.signal);
     }
   };
 
@@ -158,7 +174,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       if (reader.isReading?.(event) === true) {
         gatherer.add(reader, event);
       } else {
-        startRead(reader, event, lateReaders.has(reader));
+        void runRead(reader, event, lateReaders.has(reader));
       }
     },
   });
@@ -166,14 +182,14 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   const handleEvent = (reader: LiveReader, event: WireEvent): void => {
     const isErase = event.eventKind === ERASED_EVENT_KIND;
     const isLate = lateReaders.has(reader);
+    const needsGuard = isLate || !options.page.isShown();
 
     const shouldBatch =
       (isErase && reader.dropErased !== undefined) || reader.shouldBatch?.(event) === true;
 
     if (!shouldBatch) {
       gatherer.remove(reader);
-
-      startRead(reader, event, isLate);
+      void runRead(reader, event, needsGuard);
 
       return;
     }
@@ -182,10 +198,12 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       reader.dropErased?.();
     }
 
-    if (isErase || isLate) {
-      lateReaders.get(reader)?.abort();
-      lateReaders.set(reader, null);
+    if (isErase || needsGuard) {
+      pendingReaders.get(reader)?.abort();
+      lateReaders.add(reader);
     }
+
+    pendingReaders.set(reader, null);
 
     // A change while catching up still needs the full read, including earlier pages.
     const pending = isLate && !isErase ? null : event;
@@ -202,7 +220,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
 
     for (const reader of readers) {
       reader.dropOld?.();
-      startRead(reader, null, wasBehind || lateReaders.has(reader));
+      void runRead(reader, null, wasBehind || lateReaders.has(reader));
     }
 
     if (wasBehind) {
@@ -216,10 +234,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
 
     state.reading = new AbortController();
 
-    for (const controller of lateReaders.values()) {
-      controller?.abort();
-    }
-
+    pendingReaders.clear();
     lateReaders.clear();
   };
 
@@ -250,19 +265,31 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     state.controller = controller;
     state.stopSender = sender.start();
 
+    const stopVisibility = options.page.subscribe((isShown) => {
+      if (!isShown && pendingReaders.size > 0) {
+        for (const reader of pendingReaders.keys()) {
+          lateReaders.add(reader);
+        }
+
+        notifyLate(true);
+      }
+    });
+
+    controller.signal.addEventListener('abort', stopVisibility, { once: true });
+
     void runLiveConnection({
       follow: options.follow,
       signal: controller.signal,
       startTimer: options.startTimer,
       page: options.page,
-      onHidden: () => {
+      onSuspended: () => {
         sender.updateFeed(null);
 
         stopReads();
 
         state.isBehind = true;
 
-        // The fallback reads stop with the page off screen. The next failed attempt after its return
+        // The fallback reads stop when the page suspends. The next failed attempt after its return
         // starts them again.
         setAvailable(true);
         notifyLate();
@@ -284,8 +311,11 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
             }
           }
 
-          if (event.event.eventKind === ERASED_EVENT_KIND) {
-            notifyLate();
+          if (
+            lateReaders.size > 0 &&
+            (event.event.eventKind === ERASED_EVENT_KIND || !options.page.isShown())
+          ) {
+            notifyLate(true);
           }
         }
 
@@ -356,7 +386,8 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       return () => {
         gatherer.remove(reader);
         readers.delete(reader);
-        lateReaders.get(reader)?.abort();
+        pendingReaders.get(reader)?.abort();
+        pendingReaders.delete(reader);
 
         if (lateReaders.delete(reader)) {
           notifyLate();
@@ -373,7 +404,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       };
     },
     collectLateOperations: () =>
-      state.isBehind ? 'all' : [...lateReaders.keys()].map((reader) => reader.operation),
+      state.isBehind ? 'all' : [...lateReaders].map((reader) => reader.operation),
     subscribeToLateOperations: (onChange) => {
       lateListeners.add(onChange);
 
@@ -382,6 +413,26 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       };
     },
   };
+}
+
+function waitForReturn(page: PageView, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = (): void => {
+      stop();
+
+      signal.removeEventListener('abort', finish);
+
+      resolve();
+    };
+
+    const stop = page.subscribe((isShown) => {
+      if (isShown) {
+        finish();
+      }
+    });
+
+    signal.addEventListener('abort', finish, { once: true });
+  });
 }
 
 // While live updates are unavailable, the client reads everything again on this period.

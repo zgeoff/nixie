@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import type { LockState } from '../lock/types.ts';
 import { buildStubLock } from '../test-utils/build-stub-lock.ts';
+import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import type { ShownPage } from './create-show-sender.ts';
 import { createShowSender } from './create-show-sender.ts';
@@ -11,6 +12,7 @@ function setupTest() {
   const sent: (ShownPage & { readonly atMs: number })[] = [];
   const answers: (() => Promise<unknown>)[] = [];
   const lock = buildStubLock();
+  const browser = buildStubPage();
 
   // the delay of each timer that the sender started, in order
   const delays: number[] = [];
@@ -32,6 +34,7 @@ function setupTest() {
 
       return timer.startTimer(onTimeout, delayMs);
     },
+    page: browser.view,
     lock: lock.lock,
   });
 
@@ -46,6 +49,7 @@ function setupTest() {
   return {
     timer,
     sender,
+    browser,
     sent,
 
     // Has nixie answer the next call that has no answer yet as this says.
@@ -227,3 +231,26 @@ test.each<LockState>([{ kind: 'covered' }, { kind: 'locked', isOnItsWay: false }
     });
   },
 );
+
+test('it waits for the previous thread report across a quick minimize and return on the same feed', async () => {
+  const ctx = setupTest();
+  const first = Promise.withResolvers<unknown>();
+
+  ctx.answerNext(() => first.promise);
+  ctx.sender.addThread('old');
+  ctx.sender.updateFeed('feed');
+  ctx.browser.minimize();
+  ctx.sender.addThread('new');
+  ctx.browser.show();
+
+  const waiting = ctx.sent.length;
+
+  first.resolve({});
+
+  await ctx.waitForSent(2);
+
+  expect({ waiting, threads: ctx.sent.map((page) => page.threadID) }).toStrictEqual({
+    waiting: 1,
+    threads: ['old', 'new'],
+  });
+});

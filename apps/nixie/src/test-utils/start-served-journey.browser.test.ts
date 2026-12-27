@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
+import { createTestCertificate } from '@heynixie/network/test-utils';
 import {
   COPY_FILES,
   openSqliteStore,
@@ -118,6 +119,32 @@ async function setupTest() {
     },
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
     readTexts: readModelRequestTexts,
+
+    openHTTP2Page: async (served: Pick<ServedJourney, 'url' | 'issueCode'>, path = '/') => {
+      const certificate = await createTestCertificate(['localhost']);
+
+      const counter = startStreamCounter(served.url, certificate);
+
+      registerTestCleanup(counter.stop);
+
+      const page = await openBrowserPage(counter.url, served.issueCode);
+
+      await page.view.cdp('Security.setIgnoreCertificateErrors', { ignore: true });
+
+      registerTestCleanup(async () => {
+        await page.view.cdp('Security.setIgnoreCertificateErrors', { ignore: false });
+      });
+
+      await page.view.navigate(counter.url + path);
+
+      const protocol = await page.view.evaluate(
+        "performance.getEntriesByType('navigation')[0].nextHopProtocol",
+      );
+
+      expect(protocol).toBe('h2');
+
+      return page;
+    },
 
     // Puts a server in front of nixie that counts the live streams a browser holds.
     countStreams: (served: ServedJourney): StreamCounter => {
@@ -272,11 +299,11 @@ test('it pauses nixie from the banner, says who paused it, and resumes it', asyn
   }).toStrictEqual({ paused: true, offersPause: false, isBannerGone: true });
 });
 
-test('it shows a pause and a resume that another device makes while the page is open, with no reload', async () => {
+test('it shows a pause and a resume that another device makes while the window is minimized, with no reload', async () => {
   const ctx = await setupTest();
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
-  const page = await openBrowserPage(served.url, served.issueCode);
+  const page = await ctx.openHTTP2Page(served);
 
   await page.signIn();
   await page.waitForText('Pause nixie');
@@ -285,6 +312,7 @@ test('it shows a pause and a resume that another device makes while the page is 
 
   const laptop = served.client(enrolled.token);
 
+  await page.hide();
   await laptop.act('kernel.pause', {});
 
   const paused = await page.waitForText('No task takes a new step until you resume it.');
@@ -292,6 +320,8 @@ test('it shows a pause and a resume that another device makes while the page is 
   await laptop.act('kernel.resume', {});
 
   const resumed = await page.waitForText('Pause nixie');
+
+  await page.show();
 
   expect({
     isPaused: paused.includes('nixie is paused by you'),
@@ -1606,9 +1636,8 @@ test('it lets you press an old approval or forget old words only after a tab you
   await chat.signIn();
   await chat.waitForText('One note waits.');
 
-  const approvals = await openBrowserPage(served.url, served.issueCode);
+  const approvals = await ctx.openHTTP2Page(served, '/approvals');
 
-  await approvals.view.navigate(`${served.url}/approvals`);
   await approvals.openCards();
   await approvals.waitForSelector('button[name=approve]:enabled');
 
@@ -1617,11 +1646,9 @@ test('it lets you press an old approval or forget old words only after a tab you
   );
 
   await chat.hide();
-  await approvals.hide();
   await chat.holdReplies('conversation.read');
   await approvals.holdReplies('kernel.questions');
   await chat.watchPressable('Forget');
-  await approvals.watchPressable(label);
 
   const messages = await laptop.act('conversation.read', { newest: true, limit: 10 });
   const questions = await laptop.act('kernel.questions', { state: 'open' });
@@ -1633,18 +1660,21 @@ test('it lets you press an old approval or forget old words only after a tab you
 
   invariant(message !== undefined && question?.description.kind === 'drawn', 'nothing waits');
 
-  await laptop.act('conversation.forget', { messageID: message.messageID });
-
   await laptop.act('kernel.answer', {
     questionID: question.id,
     choice: 'approve',
     seenDescriptionVersion: question.description.version,
   });
 
-  await chat.show();
+  await approvals.waitForHeldReply();
+  await approvals.hide();
+  await approvals.watchPressable(label);
   await approvals.show();
-  await chat.waitForPaint();
   await approvals.waitForPaint();
+  await approvals.waitForSelector('button[name=approve]:disabled');
+  await laptop.act('conversation.forget', { messageID: message.messageID });
+  await chat.show();
+  await chat.waitForPaint();
 
   const early = {
     chat: await chat.waitForText('Catching up…'),
@@ -2490,10 +2520,10 @@ test('it answers the message that waited once you connect the first model on the
   });
 });
 
-test('it counts a tab as watching the conversation only while the conversation is open and on screen', async () => {
+test('it expires a minimized tab after 90 seconds and counts it again on return', async () => {
   const ctx = await setupTest();
   const fresh = await ctx.startNew('Sow the peas in March.');
-  const first = await openBrowserPage(fresh.url, fresh.issueCode);
+  const first = await ctx.openHTTP2Page(fresh);
   const second = await openBrowserPage(fresh.url, fresh.issueCode);
 
   const waitForWatchers = (count: number) =>
@@ -2526,6 +2556,10 @@ test('it counts a tab as watching the conversation only while the conversation i
 
   await first.hide();
 
+  const beforeExpiry = fresh.live?.watchers.read('conversation');
+
+  fresh.clock.advance(90_001);
+
   await waitForWatchers(0);
 
   await first.show();
@@ -2536,8 +2570,63 @@ test('it counts a tab as watching the conversation only while the conversation i
 
   await waitForWatchers(0);
 
-  expect({ lastShownAtMs, afterSignOut: fresh.live?.readLastShownAtMs() }).toStrictEqual({
+  expect({
+    beforeExpiry,
+    lastShownAtMs,
+    afterSignOut: fresh.live?.readLastShownAtMs(),
+  }).toStrictEqual({
+    beforeExpiry: 1,
     lastShownAtMs: expect.any(Number),
     afterSignOut: null,
   });
+});
+
+test('it sends from five visible windows beside one minimized window on HTTP/1', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+
+  const counter = ctx.countStreams(served);
+
+  const first = await openBrowserPage(counter.url, served.issueCode);
+
+  await first.signIn();
+
+  const visible = [first];
+
+  for (let tab = 1; tab < 5; tab += 1) {
+    const page = await openBrowserPage(counter.url, served.issueCode);
+
+    await page.view.navigate(`${counter.url}/failures`);
+    await page.waitForText('Nothing keeps failing.');
+
+    visible.push(page);
+  }
+
+  await waitFor(() => {
+    expect(counter.countOpen()).toBe(5);
+  });
+
+  const hidden = await openBrowserPage(counter.url, served.issueCode);
+
+  await hidden.view.navigate(`${counter.url}/failures`);
+
+  await waitFor(() => {
+    expect(counter.countOpen()).toBe(6);
+  });
+
+  await hidden.hide();
+
+  await waitFor(() => {
+    expect(counter.countOpen()).toBe(5);
+  });
+
+  const states = await Promise.all(
+    [...visible, hidden].map((page) => page.view.evaluate('document.visibilityState')),
+  );
+
+  expect(states).toStrictEqual(['visible', 'visible', 'visible', 'visible', 'visible', 'hidden']);
+
+  await first.clickButton('Pause nixie');
+  await first.waitForText('No task takes a new step until you resume it.');
 });

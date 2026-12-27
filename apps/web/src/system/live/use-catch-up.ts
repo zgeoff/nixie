@@ -14,10 +14,12 @@ export function useCatchUp(feed: LiveFeed): CatchUp {
   // goes only after what the reads brought is drawn, so no button turns on over an old state.
   useEffect(
     () =>
-      feed.subscribeToLateOperations(() => {
-        if (feed.collectLateOperations() === 'all') {
+      feed.subscribeToLateOperations((isGuarding) => {
+        const pending = feed.collectLateOperations();
+
+        if (pending === 'all' || isGuarding) {
           flushSync(() => {
-            setLate('all');
+            setLate(pending);
           });
         } else {
           notifyManager.schedule(() => {
