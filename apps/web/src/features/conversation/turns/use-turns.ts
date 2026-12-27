@@ -11,7 +11,7 @@ import { ERASED_EVENT_KIND } from '../../../system/live/constants.ts';
 import { createReadBatcher } from '../../../system/live/create-read-batcher.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
-import type { NixieClient } from '../../../system/types.ts';
+import type { NixieClient, WireEvent } from '../../../system/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { isConversationAction } from '../controls/is-conversation-action.ts';
@@ -122,6 +122,11 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
       read: () => readChangedWhenIdle(queryClient),
     });
 
+    const pickTurnKey = (event: WireEvent | null) =>
+      event === null || event.eventKind === ERASED_EVENT_KIND
+        ? turnsKey
+        : [...turnsKey, newest.current];
+
     const stops = [
       batcher.stop,
       feed.addReader({
@@ -130,9 +135,8 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
           event.eventKind === 'conversation.stopped' ||
           event.eventKind === 'kernel.question-answered' ||
           event.eventKind === ERASED_EVENT_KIND,
-        dropErased: () => {
-          void queryClient.cancelQueries({ queryKey: stopsKey });
-        },
+        shouldBatch: (event) => event.eventKind !== 'conversation.stopped',
+        isReading: () => queryClient.isFetching({ queryKey: stopsKey, type: 'active' }) > 0,
         read: () => readAgain(queryClient, stopsKey),
       }),
       feed.addReader({
@@ -141,18 +145,9 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
           event.eventKind === ERASED_EVENT_KIND ||
           (event.subject.id === CONVERSATION_THREAD_ID && event.eventKind.startsWith('agent.')),
         shouldBatch: () => true,
-        isReading: () => queryClient.isFetching({ queryKey: [...turnsKey, newest.current] }) > 0,
-        dropErased: () => {
-          void queryClient.cancelQueries({ queryKey: turnsKey });
-        },
-        read: (event) => {
-          const key =
-            event === null || event.eventKind === ERASED_EVENT_KIND
-              ? turnsKey
-              : [...turnsKey, newest.current];
-
-          return readAgain(queryClient, key);
-        },
+        isReading: (event) =>
+          queryClient.isFetching({ queryKey: pickTurnKey(event), type: 'active' }) > 0,
+        read: (event) => readAgain(queryClient, pickTurnKey(event)),
       }),
       feed.addReader({
         operation: 'kernel.activity',

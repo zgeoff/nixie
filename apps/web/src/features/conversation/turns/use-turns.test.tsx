@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
 import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
 import { buildMockQuestion } from '../../../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { buildStubPage } from '../../../system/test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../../../system/test-utils/build-stub-timer.ts';
 import { buildMockMessage } from '../test-utils/build-mock-message.ts';
 import { buildMockTranscriptRecord } from '../test-utils/build-mock-transcript-record.ts';
@@ -804,4 +805,90 @@ test('it brings no forgotten words back when the forget comes while the records 
   const line = await page.rendered.findByText('garden soil · 3.0s');
 
   expect(line).toBeVisible();
+});
+
+test('it lets the earlier turns finish catching up before reading both pages again', async () => {
+  const ctx = setupTest();
+  const browser = buildStubPage(false);
+
+  ctx.updatePages();
+
+  const page = renderConversation(
+    { ...ctx.stub, nixie: { ...ctx.stub.nixie, page: browser.view } },
+    { linkedMessageID: 'old-0' },
+  );
+
+  await page.rendered.findByText('The first word');
+
+  const earlier = Promise.withResolvers<[]>();
+  const reads = () => ctx.stub.calls.filter((call) => call.operation === 'agent.turns').length;
+
+  await waitFor(() => expect(reads()).toBe(2));
+
+  ctx.stub.updateValueByInput('agent.turns', (input) =>
+    isRecord(input) && 'untilMs' in input ? earlier.promise : [],
+  );
+
+  await act(browser.show);
+
+  page.open();
+
+  await waitFor(() => expect(reads()).toBe(4));
+
+  await act(() => {
+    page.tell(
+      buildMockWireEvent({
+        seq: 2,
+        eventKind: 'agent.message',
+        subject: { type: 'agent.thread', id: 'conversation' },
+      }),
+    );
+  });
+
+  await act(() => {
+    ctx.timer.advance(1000);
+  });
+
+  const whileHeld = reads();
+
+  earlier.resolve([]);
+
+  await waitFor(() => {
+    ctx.timer.advance(1000);
+
+    expect(reads()).toBe(6);
+  });
+
+  expect(whileHeld).toBe(4);
+});
+
+test('it reads stop history once for a stop that answers ten approvals', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+
+  const reads = () =>
+    ctx.stub.calls.filter(
+      (call) =>
+        call.operation === 'kernel.activity' && isRecord(call.input) && 'query' in call.input,
+    ).length;
+
+  await page.rendered.findByText('They are dry.');
+
+  page.open();
+
+  await waitFor(() => expect(reads()).toBe(2));
+
+  await act(() => {
+    for (let seq = 2; seq < 12; seq += 1) {
+      page.tell(buildMockWireEvent({ seq, eventKind: 'kernel.question-answered' }));
+    }
+
+    page.tell(buildMockWireEvent({ seq: 12, eventKind: 'conversation.stopped' }));
+  });
+
+  await act(() => {
+    ctx.timer.advance(1000);
+  });
+
+  expect(reads()).toBe(3);
 });

@@ -130,7 +130,11 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         shouldBatch: (event) =>
           collectWatchedOperations(batchedWatches, event.eventKind).includes(operation),
         isReading: () =>
-          queryClient.isFetching({ queryKey: buildOperationKey(operation), ...sharedReads }) > 0,
+          queryClient.isFetching({
+            queryKey: buildOperationKey(operation),
+            type: 'active',
+            ...sharedReads,
+          }) > 0,
         dropOld: () => dropOld(operation),
         dropErased: () => {
           dropOld(operation);
@@ -183,7 +187,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
 // A batched read waits for a read in flight to end, so it never cancels one; the batch then tries
 // again, and the next read holds the change.
 function readWhenIdle(queryClient: QueryClient, queryKey: QueryKey): boolean {
-  if (queryClient.isFetching({ queryKey, ...sharedReads }) > 0) {
+  if (queryClient.isFetching({ queryKey, type: 'active', ...sharedReads }) > 0) {
     return false;
   }
 

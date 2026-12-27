@@ -35,7 +35,7 @@ export interface StubNixie {
   // Answers each call of the operation from now on with the value built from its input.
   readonly updateValueByInput: <Name extends OperationName>(
     name: Name,
-    buildValue: (input: unknown) => OutputOf<Name>,
+    buildValue: (input: unknown) => OutputOf<Name> | Promise<OutputOf<Name>>,
   ) => void;
 
   // The name of each file the page uploaded, in order. Each gets the ID file-1, file-2 and so on.
@@ -316,7 +316,11 @@ export function buildStubNixie(
       const answer =
         buildValue === undefined
           ? answers.get(operation)
-          : { kind: 'done', actionID: 'action-stub', value: buildValue(pickField(body, 'input')) };
+          : {
+              kind: 'done',
+              actionID: 'action-stub',
+              value: await buildValue(pickField(body, 'input')),
+            };
 
       const result = became.get(clientActionID) ?? answer ?? { kind: 'unreachable', operation };
       const kind = pickField(result, 'kind');
