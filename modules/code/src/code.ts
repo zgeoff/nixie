@@ -35,7 +35,7 @@ export function code(options: CodeOptions) {
   const kit = defineFeature<CodeTables>()({
     name: 'code',
     subjects: {
-      run: { shortIDPrefix: RUN_SHORT_ID_PREFIX, forget: 'never' },
+      run: { shortIDPrefix: RUN_SHORT_ID_PREFIX, forget: 'plain' },
       send: { shortIDPrefix: SEND_SHORT_ID_PREFIX, forget: 'plain' },
     },
     migrations: CODE_MIGRATIONS,
@@ -70,7 +70,7 @@ export function code(options: CodeOptions) {
         }),
       ),
       'code.read-sent': kit.operation(buildReadSent()),
-      'code.forget': kit.operation(buildForgetRun(kit.uses.files)),
+      'code.forget': kit.operation(buildForgetRun()),
     },
     projections: [kit.projection(codeProjection)],
   });

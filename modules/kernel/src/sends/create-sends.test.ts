@@ -167,6 +167,7 @@ async function setupTest() {
       inputChecks: [],
       outbox: () => Promise.reject(new Error('these tests deliver no notice')),
       onAnswered: null,
+      readPrivateFiles: () => Promise.resolve([]),
       readFileFacts: () => Promise.resolve(null),
       signal: stopping.signal,
       grants: createCauseGrants(),

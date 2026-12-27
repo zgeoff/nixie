@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startWalletHost } from '../test-utils/start-wallet-host.ts';
 
-test('it erases what you bought and keeps the amounts and the separate checkout page', async () => {
+test('it erases what you bought and its private checkout page, and keeps the amounts', async () => {
   const ctx = await startWalletHost();
 
   await ctx.addCard();
@@ -36,7 +36,7 @@ test('it erases what you bought and keeps the amounts and the separate checkout 
     spent: wallet.cards[0]?.spent,
   }).toMatchObject({
     before: true,
-    files: [1, 1],
+    files: [1, 0],
     forgotten: { kind: 'done' },
     after: true,
     purchases: [{ purchaseID, item: null, shop: 'shop.example', charged: '8.98 USD' }],

@@ -3505,7 +3505,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Erases one mail of the assistant's mailbox for good: its people and its words. Files and messages already saved stay. The mail service keeps its own copy.
+    // Erases one mail of the assistant's mailbox for good: its people, words and private attachments. Files and messages already saved stay. The mail service keeps its own copy.
     // effects: mail.forget
     readonly 'mail.forget': {
       readonly input: {
@@ -10372,7 +10372,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets an entry: its password or its card, its label, username and sites, and the pages kept of it. The browser signs out of its sites. Nothing brings the entry back.
+    // Forgets an entry: its password or its card, its label, username and sites. Saved pages expire separately. The browser signs out of its sites. Nothing brings the entry back.
     // effects: vault.forget, vault.end-locked
     readonly 'vault.forget': {
       readonly input: {
@@ -10821,7 +10821,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets what a purchase bought. Saved pages stay. The amounts, the shop and the date stay, so each total stays right. Nothing brings the item back.
+    // Forgets what a purchase bought. Its private checkout page goes too. The amounts, the shop and the date stay, so each total stays right. Nothing brings the item back.
     // effects: wallet.forget
     readonly 'wallet.forget': {
       readonly input: {

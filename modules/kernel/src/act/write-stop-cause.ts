@@ -20,7 +20,7 @@ export async function writeStopCause(
 
   const parts = deps.parts();
 
-  const withdrawnQuestions = await parts.questions.withdraw(ktx, { kind: 'stop', cause }, []);
+  const withdrawnQuestions = await parts.questions.withdraw(ktx, { kind: 'stop', cause });
   const abandonedSends = await parts.sends.abandonForCause(ktx, cause);
 
   ktx.afterCommit(() => {

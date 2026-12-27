@@ -81,9 +81,6 @@ export interface FileAskerTx extends FileAsker {
 
 // What a feature does with files.
 export interface Files {
-  // A feature can erase the private bytes it saved for one of its items.
-  readonly forgetOwn: (wired: WiredTx, fileID: string) => Promise<void>;
-
   // Outside a transaction, as in prepare or a send's attempt. The thread that asked may open the
   // file once it is saved. A worker, which nobody asked, leaves asker out.
   readonly stage: (file: NewFile, asker?: FileAsker) => Promise<StagedFile>;

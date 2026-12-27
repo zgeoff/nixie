@@ -340,19 +340,6 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return { staged: fileID };
     },
-    forgetOwn: kit.port(async (tx, feature, fileID) => {
-      const own = await tx.db
-        .selectFrom('files_files')
-        .select('file_id')
-        .where('feature', '=', feature)
-        .where('file_id', '=', fileID)
-        .where('is_listed', '=', 0)
-        .executeTakeFirst();
-
-      if (own !== undefined) {
-        await tx.forget({ type: FILE_SUBJECT_TYPE, id: fileID });
-      }
-    }),
     save: kit.port(async (tx, feature, staged, saveOptions) => {
       const held = heldFiles.get(staged.staged);
       const owner = findOwningThread(held?.action?.cause ?? [], options.threadType);
@@ -525,6 +512,20 @@ export function createFilesService(options: FilesOptions): FilesService {
 
     // An upload is saved only as the message that holds it is delivered, so the card of that message
     // names it from what the upload said.
+    readPrivateFiles: kit.readPort(async (tx, item: SubjectRef) => {
+      const owner = item.type.split('.')[0] ?? item.type;
+
+      const rows = await tx.db
+        .selectFrom('files_files')
+        .select('file_id')
+        .where('made_with_type', '=', item.type)
+        .where('made_with_id', '=', item.id)
+        .where('feature', '=', owner)
+        .where('is_listed', '=', 0)
+        .execute();
+
+      return rows.map((row) => ({ type: FILE_SUBJECT_TYPE, id: row.file_id }));
+    }),
     readFileFacts: kit.readPort(async (tx, file: SubjectRef) => {
       const held = file.type === FILE_SUBJECT_TYPE ? heldFiles.get(file.id) : undefined;
 

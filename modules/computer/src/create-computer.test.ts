@@ -517,6 +517,27 @@ test('it forgets the words and the picture of a page with its view', async () =>
   expect(traces.after).toStrictEqual(['log: kernel.action-settled']);
 });
 
+test('it removes the private screenshot of a forgotten browser view', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+  const shot = await ctx.assistant.act('computer.browser-screenshot', { tabID: view.tabID });
+
+  invariant(shot.kind === 'done' && shot.value.picture !== undefined, 'the view has a screenshot');
+
+  const user = ctx.host.capability(USER, ['kernel.forget', 'files.open']);
+  const input = { file: shot.value.picture };
+
+  const before = await user.actByName('files.open', input);
+
+  const forgotten = await user.act('kernel.forget', {
+    subject: { type: 'computer.view', id: shot.value.viewID },
+  });
+
+  const after = await user.actByName('files.open', input);
+
+  expect([before.kind, forgotten.kind, after.kind]).toStrictEqual(['done', 'done', 'refused']);
+});
+
 test('it closes a tab', async () => {
   const ctx = await setupTest();
   const view = await ctx.open();

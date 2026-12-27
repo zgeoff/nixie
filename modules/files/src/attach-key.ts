@@ -15,7 +15,6 @@ export const attachKey: unique symbol = Symbol('nixie.files.attach');
 
 export type FilesPorts = Pick<Files, 'readInfo' | 'readBytes' | 'readMadeWith'> & {
   readonly stage: (file: NewFile, asker: FileAsker | undefined) => Promise<StagedFile>;
-  readonly forgetOwn: (wired: WiredTx, feature: string, fileID: string) => Promise<void>;
   readonly save: (
     wired: WiredTx,
     feature: string,

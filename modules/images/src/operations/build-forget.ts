@@ -1,4 +1,3 @@
-import type { Files } from '@heynixie/files';
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
@@ -25,7 +24,6 @@ const forgetRefusal = z.discriminatedUnion('kind', [
 
 export function buildForget(
   options: Pick<ImagesOptions, 'isOwner'>,
-  files: Pick<Files, 'forgetOwn'>,
 ): Operation<
   ImagesScope,
   z.infer<typeof forgetInput>,
@@ -56,7 +54,6 @@ export function buildForget(
         return refuse({ kind: 'imported', imageID: input.imageID });
       }
 
-      await files.forgetOwn(tx.wired, found.row.file_id);
       await tx.forget({ type: IMAGE_SUBJECT_TYPE, id: input.imageID });
 
       return done({

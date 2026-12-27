@@ -116,7 +116,12 @@ test('it gives null once the action was forgotten', async () => {
 
   const action = await ctx.read(asked.questionID);
 
+  const again = await ctx.you.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: asked.actionID },
+  });
+
   expect(action).toBeNull();
+  expect(again).toMatchObject({ kind: 'done', value: { erasedEvents: 0 } });
 });
 
 test('it keeps the result that quoted a forgotten action', async () => {

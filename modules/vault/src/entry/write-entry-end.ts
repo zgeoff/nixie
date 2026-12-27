@@ -3,7 +3,7 @@ import type { RemoveOptions } from '@heynixie/secrets';
 import { ENTRY_SUBJECT_TYPE } from '../constants.ts';
 import type { Entry, VaultPlan, VaultWriteTx } from '../types.ts';
 
-// Erases the entry's words and its pages, and removes what it holds with the key of its lock.
+// Erases the entry's words and removes what it holds with the key of its lock.
 export async function writeEntryEnd(
   tx: VaultWriteTx,
   plan: Pick<VaultPlan, 'secrets' | 'timers'>,

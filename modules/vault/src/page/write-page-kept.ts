@@ -12,7 +12,7 @@ interface KeptPage {
 }
 
 // Keeps a page for whoever takes a stubborn form apart later, out of the list of files, and returns
-// the ID of its file. A forget of the entry takes it too.
+// the ID of its file. The vault removes old pages separately.
 export async function writePageKept(
   tx: Pick<VaultWriteTx, 'append' | 'newSubject' | 'wired'>,
   files: Pick<VaultPlan['files'], 'save'>,

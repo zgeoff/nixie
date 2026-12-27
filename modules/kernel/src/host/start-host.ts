@@ -319,6 +319,8 @@ async function runStart<
     failures: start.failures,
     outbox: plan.outbox,
     onAnswered: plan.onAnswered ?? null,
+    readPrivateFiles: start.services.find((service) => service.readPrivateFiles !== undefined)
+      ?.readPrivateFiles,
     readFileFacts: plan.readFileFacts ?? null,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
     inputChecks: start.services.flatMap((service) =>

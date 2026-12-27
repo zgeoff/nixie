@@ -1,4 +1,3 @@
-import type { Files } from '@heynixie/files';
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
@@ -13,9 +12,7 @@ const forgetRunOutput = z.object({
   erasedEvents: z.int(),
 });
 
-export function buildForgetRun(
-  files: Pick<Files, 'forgetOwn'>,
-): Operation<
+export function buildForgetRun(): Operation<
   CodeScope,
   z.infer<typeof forgetRunInput>,
   z.infer<typeof forgetRunOutput>,
@@ -47,17 +44,6 @@ export function buildForgetRun(
 
       if (isForgotten) {
         return refuse({ kind: 'not-found' } as const);
-      }
-
-      const streams = await tx.db
-        .selectFrom('code_outputs')
-        .select('file_id')
-        .where('run_id', '=', input.run)
-        .where('is_stream', '=', 1)
-        .execute();
-
-      for (const stream of streams) {
-        await files.forgetOwn(tx.wired, stream.file_id);
       }
 
       const erased = await tx.forget({ type: RUN_SUBJECT_TYPE, id: input.run });

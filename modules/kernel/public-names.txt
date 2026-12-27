@@ -913,6 +913,7 @@
 @heynixie/kernel Service.key
 @heynixie/kernel Service.listRowNames
 @heynixie/kernel Service.owner
+@heynixie/kernel Service.readPrivateFiles
 @heynixie/kernel Service.start
 @heynixie/kernel Service.start.onRestored
 @heynixie/kernel Service.start.ready

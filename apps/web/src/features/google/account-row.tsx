@@ -86,7 +86,7 @@ export function AccountRow(props: AccountRowProps): ReactNode {
               queryKey: buildOperationKey('google.list-accounts'),
             });
           }}
-          question={`Forget ${account.address} for good? nixie asks Google to end its sign-in, and erases the account and what it saved of its mail, events and files.`}
+          question={`Forget ${account.address} for good? nixie asks Google to end its sign-in, and erases the account. Previously saved items stay.`}
           shownBy="google.list-accounts"
           subject={{ type: ACCOUNT_SUBJECT_TYPE, id: account.accountID }}
         />

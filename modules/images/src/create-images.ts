@@ -47,7 +47,7 @@ export function createImages(options: ImagesOptions) {
 
     // A setting and a connection hold no words of the user, and a forget would leave a key behind.
     subjects: {
-      image: { shortIDPrefix: 'img', forget: 'never' },
+      image: { shortIDPrefix: 'img', forget: 'plain' },
       settings: { shortIDPrefix: 'ims', forget: 'never' },
       connection: { shortIDPrefix: 'imc', forget: 'never' },
     },
@@ -76,7 +76,7 @@ export function createImages(options: ImagesOptions) {
       'images.name': kit.operation(buildName()),
       'images.pin': kit.operation(buildPin('pin')),
       'images.unpin': kit.operation(buildPin('unpin')),
-      'images.forget': kit.operation(buildForget(options, kit.uses.files)),
+      'images.forget': kit.operation(buildForget(options)),
       'images.profiles': kit.operation(buildProfiles(profiles)),
       'images.read-settings': kit.operation(buildReadSettings(profiles)),
       'images.change-settings': kit.operation(buildChangeSettings(profiles)),

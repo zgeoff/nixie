@@ -93,16 +93,6 @@ export function buildForgetWidget(kit: ScreensKit, parts: ScreensParts) {
         return step;
       }
 
-      const files = await tx.db
-        .selectFrom('screens_widget_files')
-        .select('file_id')
-        .where('widget_id', '=', given.widgetID)
-        .execute();
-
-      for (const file of files) {
-        await parts.files.forgetOwn(tx.wired, file.file_id);
-      }
-
       for (const id of given.instanceIDs) {
         await tx.forget({ type: INSTANCE_TYPE, id });
       }

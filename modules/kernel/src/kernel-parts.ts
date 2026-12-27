@@ -331,6 +331,11 @@ export interface KernelContext {
   // Hears each answer to a card the rules raised, or null when the distribution has nothing to tell.
   readonly onAnswered: WiredPort<[AnsweredAsk], void> | null;
 
+  readonly readPrivateFiles: (
+    ktx: KernelReadTx,
+    item: SubjectRef,
+  ) => Promise<readonly SubjectRef[]>;
+
   // The name and type of a file a card shows, or null when the distribution reads none.
   readonly readFileFacts: (ktx: KernelReadTx, file: SubjectRef) => Promise<FileFacts | null>;
   readonly signal: AbortSignal;
@@ -511,8 +516,7 @@ export interface Questions {
   ) => Promise<AnswerResult>;
   readonly withdraw: (
     ktx: KernelWriteTx,
-    by: WithdrawnBy,
-    erasedEventIDs: readonly string[],
+    by: Extract<WithdrawnBy, { kind: 'forget' | 'stop' }>,
   ) => Promise<number>;
 
   // Withdraws each open question whose action uses the subject, or only the asker's when it names

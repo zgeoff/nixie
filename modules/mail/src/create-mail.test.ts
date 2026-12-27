@@ -1557,11 +1557,33 @@ test('it forgets a mail, keeps other records, and never reads it in again', asyn
   const after = await ctx.listMail();
   const read = await ctx.act('mail.read', { mailID: arrived.mailID });
 
+  expect(traces.after).not.toContain('log: files.saved');
+
   expect({ after: after.mails, read, left: traces.after }).toMatchObject({
     after: [],
     read: { kind: 'refused', refusal: { kind: 'unknown-mail' } },
-    left: expect.arrayContaining(['log: files.saved', 'log: kernel.action-settled']),
+    left: expect.arrayContaining(['log: kernel.action-settled']),
   });
+});
+
+test('it keeps the attachment saved separately and removes the private original', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    attachments: [{ name: 'orchard-rows-8815.csv', words: 'north,3' }],
+  });
+
+  const saved = await ctx.actInHome('mail.save-attachment', { mailID: arrived.mailID, number: 1 });
+
+  const traces = await ctx.readTraces('orchard-rows-8815.csv', () =>
+    ctx.act('mail.forget', { mailID: arrived.mailID }),
+  );
+
+  expect(saved.kind).toBe('done');
+  expect(traces.before.filter((holder) => holder === 'log: files.saved')).toHaveLength(2);
+  expect(traces.after.filter((holder) => holder === 'log: files.saved')).toHaveLength(1);
 });
 
 test('it reads the HTML of a mail, with the address of each link beside its words, and marks it read', async () => {
