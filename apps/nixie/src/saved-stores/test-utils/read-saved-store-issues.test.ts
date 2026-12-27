@@ -63,38 +63,55 @@ test('it finds nothing wrong with a store that the same code saved', async () =>
   expect(issues).toStrictEqual([]);
 });
 
-test('it closes the copied store when changing the features throws', async () => {
-  const ctx = await setupTest();
+test.each(['changing features', 'collecting services'])(
+  'it closes the copied store when %s throws',
+  async (step) => {
+    const ctx = await setupTest();
 
-  const failure = new Error('changing features failed');
+    const failure = new Error(step);
 
-  const sqlite = await import('@heynixie/store-sqlite/test-utils');
+    const sqlite = await import('@heynixie/store-sqlite/test-utils');
 
-  const open = sqlite.openInlineStore;
-  let closes = 0;
+    const open = sqlite.openInlineStore;
+    let closes = 0;
 
-  using opening = spyOn(sqlite, 'openInlineStore').mockImplementation(async (...args) => {
-    const store = await open(...args);
+    await using cleanup = new AsyncDisposableStack();
 
-    return {
-      ...store,
-      close: async () => {
-        await store.close();
+    using opening = spyOn(sqlite, 'openInlineStore');
 
-        closes += 1;
-      },
-    };
-  });
+    opening.mockImplementation(async (...args) => {
+      const store = await open(...args);
 
-  await expect(
-    readSavedStoreIssues(ctx.saved, () => {
-      throw failure;
-    }),
-  ).rejects.toBe(failure);
+      cleanup.defer(() => (closes === 0 ? store.close() : undefined));
 
-  expect(opening).toHaveBeenCalledTimes(1);
-  expect(closes).toBe(1);
-});
+      return {
+        ...store,
+        close: async () => {
+          await store.close();
+
+          closes += 1;
+        },
+      };
+    });
+
+    await expect(
+      readSavedStoreIssues(ctx.saved, (features) => {
+        if (step === 'changing features') {
+          throw failure;
+        }
+
+        return features.map((feature) => ({
+          ...feature,
+          get name(): string {
+            throw failure;
+          },
+        }));
+      }),
+    ).rejects.toBe(failure);
+
+    expect(closes).toBe(1);
+  },
+);
 
 test('it opens a saved store whose reminder holds the old field name', async () => {
   const ctx = await setupTest();

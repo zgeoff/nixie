@@ -110,11 +110,21 @@ const liveView = z.object({ connectionID: z.string(), actionID: z.string() });
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   await using cleanup = new AsyncDisposableStack();
 
-  const store = await openInlineStore(plan.dataPath, { log: plan.log });
+  const opened = await openInlineStore(plan.dataPath, { log: plan.log });
 
-  let ownsStore = true;
+  // The kernel closes the store on refusal, but can throw while collecting services before that.
+  let closing = false;
 
-  cleanup.defer(() => (ownsStore ? store.close() : undefined));
+  cleanup.defer(() => (closing ? undefined : opened.close()));
+
+  const store = {
+    ...opened,
+    close: () => {
+      closing = true;
+
+      return opened.close();
+    },
+  };
 
   const keyRing = openLocalKeyRing(STORY_ROOT_KEY);
 
@@ -221,9 +231,6 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   };
 
   const sends = plan.purpose === 'check' ? 'held' : 'running';
-
-  // The kernel closes the store even when it refuses the plan.
-  ownsStore = false;
 
   const started = await startManualHost(installation, hostPlan, sends);
 
