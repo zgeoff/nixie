@@ -119,5 +119,11 @@ test('it skips a sleep when the signal has already aborted', async () => {
 
   controller.abort();
 
-  await expect(clock.sleep(86_400_000, controller.signal)).toResolve();
+  const slept = clock.sleep(86_400_000, controller.signal);
+
+  onTestFinished(() => {
+    clock.advance(86_400_000);
+  });
+
+  await expect(slept).toResolve();
 });
