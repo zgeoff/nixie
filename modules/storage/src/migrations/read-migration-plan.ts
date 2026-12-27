@@ -11,10 +11,10 @@ export async function readMigrationPlan(
   ledger: readonly LedgerRow[],
   declared: readonly DeclaredOwner[],
 ): Promise<MigrationPlan> {
-  const recorded = new Set(ledger.map((row) => row.owner));
+  const plan = pickMigrationSteps(ledger, declared);
 
-  if (declared.every((owner) => recorded.has(owner.owner))) {
-    return pickMigrationSteps(ledger, declared, []);
+  if (plan.kind !== 'needs-names') {
+    return plan;
   }
 
   const names = await sql`select name from sqlite_schema`.execute(transaction);

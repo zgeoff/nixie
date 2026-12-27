@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { createTestStore } from '../test-utils/create-test-store.ts';
+import { demoOwner } from '../test-utils/demo-owner.ts';
 import { migrationRunnerCases } from '../test-utils/migration-runner-cases.ts';
 
 test.each(migrationRunnerCases)('#runMigrations $name', (runnerCase) =>
@@ -46,7 +47,7 @@ test.each([
   });
 });
 
-test('it compares each migration with the last schema and skips definitions on a warm start', async () => {
+test('it compares each migration with the last schema', async () => {
   const store = await createTestStore([]);
 
   const owners = ['orchard', 'shed'].map((name) => ({
@@ -64,27 +65,52 @@ test('it compares each migration with the last schema and skips definitions on a
 
   const installed = await store.runMigrations(owners, 1000);
 
-  const warm = store.recordStatements();
-
-  const checked = await store.readMigrations(owners);
-  const reopened = await store.runMigrations(owners, 2000);
-
   expect({
     applied: installed.kind === 'migrated' && installed.applied,
     checks: first.filter((query) => query.sql.includes('tbl_name')).length,
-    checked,
-    reopened,
-    catalog: warm.filter(
-      (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
-    ),
   }).toStrictEqual({
     applied: [
       { owner: 'orchard', name: 'create-items' },
       { owner: 'shed', name: 'create-items' },
     ],
     checks: 3,
-    checked: { ran: 2, pending: 0, refusal: null },
-    reopened: { kind: 'migrated', applied: [], dormant: [] },
-    catalog: [],
   });
 });
+
+test.each(['readMigrations', 'runMigrations'] as const)(
+  'it skips schema scans in %s for a recorded owner',
+  async (method) => {
+    const store = await createTestStore([demoOwner]);
+
+    const queries = store.recordStatements();
+
+    await store[method]([demoOwner], 2000);
+
+    expect(
+      queries.filter(
+        (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
+      ),
+    ).toStrictEqual([]);
+  },
+);
+
+test.each(['readMigrations', 'runMigrations'] as const)(
+  'it refuses a reserved owner in %s without scanning schema names',
+  async (method) => {
+    const store = await createTestStore([demoOwner]);
+
+    const queries = store.recordStatements();
+
+    const result = await store[method]([{ name: 'sqlite', migrations: [] }], 2000);
+
+    expect({
+      refusal: 'refusal' in result ? result.refusal : result,
+      scans: queries.filter(
+        (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
+      ),
+    }).toStrictEqual({
+      refusal: expect.objectContaining({ kind: 'refused', reason: 'reserved-owner' }),
+      scans: [],
+    });
+  },
+);
