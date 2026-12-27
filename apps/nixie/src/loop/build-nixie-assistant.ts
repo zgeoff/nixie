@@ -228,7 +228,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     renderOutsideText: (text) => renderOutsideText(text, newFence()),
   });
 
-  const hostReads = buildHostReads();
+  const hostReads = buildHostReads(parts.clock);
 
   const chatting = createConversation({
     renderSystem: () => {
