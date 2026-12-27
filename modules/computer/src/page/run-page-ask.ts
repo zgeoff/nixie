@@ -145,8 +145,12 @@ async function finishPage(
   const guest = request.desktop.guest;
   const reply = request.reply;
 
+  const followUp =
+    request.signal === context.signal ? context : { ...context, signal: request.signal };
+
   const judged = await judgePage(context, guest, {
     page: reply.page,
+    signal: request.signal,
     mayHaveActed: request.ask.kind !== 'read',
   });
 
@@ -160,7 +164,7 @@ async function finishPage(
 
   const solved = await solveChallenge({
     solver: plan.solver,
-    context,
+    context: followUp,
     guest,
     page: judged.page,
   });
@@ -169,7 +173,11 @@ async function finishPage(
   const next =
     solved.page === judged.page
       ? judged
-      : await judgePage(context, guest, { page: solved.page, mayHaveActed: true });
+      : await judgePage(context, guest, {
+          page: solved.page,
+          signal: request.signal,
+          mayHaveActed: true,
+        });
 
   if (next.kind === 'refused') {
     await closeOpened(context, request, solved.page);
@@ -182,7 +190,7 @@ async function finishPage(
   return {
     kind: 'page',
     opened: request.opened,
-    staged: await stagePage(plan.files, context, next.page),
+    staged: await stagePage(plan.files, followUp, next.page),
     front: reply.front,
     isAtEnd: reply.kind === 'page' ? reply.isAtEnd : null,
     challenge: solved.note,

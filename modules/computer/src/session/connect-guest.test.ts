@@ -10,6 +10,7 @@ async function setupTest() {
 
   const end = Promise.withResolvers<void>();
   const sent: string[] = [];
+  const write = { ask: Promise.resolve() };
 
   const exit = Promise.resolve({
     code: 0,
@@ -38,6 +39,10 @@ async function setupTest() {
 
             if (frame.kind === 'message') {
               sent.push(frame.message.kind);
+
+              if (frame.message.kind === 'ask') {
+                return write.ask;
+              }
             }
 
             return Promise.resolve();
@@ -59,31 +64,36 @@ async function setupTest() {
 
   onTestFinished(() => guest.close());
 
-  return { deadline, taking, sent, guest };
+  return { deadline, taking, sent, guest, write };
 }
 
-test('it stops waiting for an interruption reply at the original deadline on a silent bridge', async () => {
-  const ctx = await setupTest();
+test.each(['silent', 'stalled write'])(
+  'it stops waiting at the original deadline with a %s bridge',
+  async (mode) => {
+    const ctx = await setupTest();
 
-  const signal = AbortSignal.any([ctx.deadline.signal, ctx.taking.signal]);
+    ctx.write.ask = mode === 'silent' ? Promise.resolve() : new Promise(() => {});
 
-  const opening = toSettledResult(
-    ctx.guest.ask({ kind: 'open', url: 'https://tide.example/', withPicture: true }, { signal }),
-  );
+    const signal = AbortSignal.any([ctx.deadline.signal, ctx.taking.signal]);
 
-  ctx.taking.abort('take-over');
+    const opening = toSettledResult(
+      ctx.guest.ask({ kind: 'open', url: 'https://tide.example/', withPicture: true }, { signal }),
+    );
 
-  await waitForQuiet();
+    ctx.taking.abort('take-over');
 
-  expect(ctx.sent).toStrictEqual(['hello', 'ask', 'give-up']);
+    await waitForQuiet();
 
-  const deadline = new Error('attempt ended');
+    expect(ctx.sent).toStrictEqual(['hello', 'ask', 'give-up']);
 
-  ctx.deadline.abort(deadline);
+    const deadline = new Error('attempt ended');
 
-  await waitForQuiet();
+    ctx.deadline.abort(deadline);
 
-  const result = await Promise.race([opening, Promise.resolve('still waiting')]);
+    await waitForQuiet();
 
-  expect(result).toMatchObject({ status: 'rejected', reason: deadline });
-});
+    const result = await Promise.race([opening, Promise.resolve('still waiting')]);
+
+    expect(result).toMatchObject({ status: 'rejected', reason: deadline });
+  },
+);

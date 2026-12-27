@@ -35,7 +35,7 @@ export async function runDeskAsk<Kind extends GuestReply['kind']>(
 
   const signal = limit === null ? context.signal : AbortSignal.any([context.signal, limit.signal]);
 
-  await using desktop = await openDesktop(plan, context, asked.opens, signal);
+  await using desktop = await openDesktop(plan, context, asked.opens, { signal });
 
   const reply = await desktop.guest.ask(asked.ask, { signal });
 

@@ -50,6 +50,7 @@ export interface ComputerHostOptions {
   readonly workers?: 'running';
   readonly wrapStream?: (stream: ExecStream) => ExecStream;
   readonly afterBrowserOpen?: (actionID: string) => Promise<void>;
+  readonly beforeBrowserOpen?: () => Promise<void>;
   readonly beforeTakeOverCommit?: () => void;
   readonly computer?: Partial<ComputerOptions>;
 }
@@ -137,8 +138,9 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
 
     const open = operations['computer.browser-open'];
     const after = options.afterBrowserOpen;
+    const before = options.beforeBrowserOpen;
 
-    if (after !== undefined && open.send !== undefined) {
+    if ((after !== undefined || before !== undefined) && open.send !== undefined) {
       const attempt = open.send.attempt;
 
       operations['computer.browser-open'] = {
@@ -146,9 +148,11 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
         send: {
           ...open.send,
           attempt: async (intent, context) => {
+            await before?.();
+
             const result = await attempt(intent, context);
 
-            await after(intent.actionID);
+            await after?.(intent.actionID);
 
             return result;
           },

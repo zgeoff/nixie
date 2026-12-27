@@ -118,23 +118,22 @@ async function runPageAttempt<Input extends object>(
     return { kind: 'acted', value: { kind: 'saved', view: asked.saved } };
   }
 
-  const acts = plan.desktop.acts;
-  const opening = asked.ask.kind === 'open' ? new AbortController() : null;
-
-  // Only a live viewer at commit can interrupt this open, even during connection.
-  if (opening !== null) {
-    acts.opening = opening;
-  }
+  // A take-over can commit after the lane claim but before readAsk returns.
+  const signal =
+    asked.ask.kind === 'open'
+      ? AbortSignal.any([context.signal, plan.desktop.acts.takeOver.signal])
+      : context.signal;
 
   try {
-    await using desktop = await openDesktop(plan.desktop, context, spec.opens);
+    signal.throwIfAborted();
+
+    await using desktop = await openDesktop(plan.desktop, context, spec.opens, {
+      helloSignal: signal,
+    });
 
     if (asked.view !== null && asked.view.guest !== desktop.guest.guest) {
       return toActRefused({ reason: 'gone', mayHaveActed: false });
     }
-
-    const signal =
-      opening === null ? context.signal : AbortSignal.any([context.signal, opening.signal]);
 
     const read = await runPageAsk(plan, context, {
       desktop,
@@ -152,14 +151,10 @@ async function runPageAttempt<Input extends object>(
 
     return { kind: 'acted', value: read };
   } catch (error) {
-    if (!opening?.signal.aborted || context.signal.aborted || error !== opening.signal.reason) {
+    if (context.signal.aborted || signal.reason !== 'take-over' || error !== signal.reason) {
       throw error;
     }
 
     return buildRefused('taken-over', 'A person asked to take over. The tab may already be open.');
-  } finally {
-    if (acts.opening === opening) {
-      delete acts.opening;
-    }
   }
 }

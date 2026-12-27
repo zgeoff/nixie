@@ -21,6 +21,7 @@ import type { PageChecks } from '../types.ts';
 import type { AskOptions, GuestConnection, ScreenListener } from './types.ts';
 
 export interface ConnectOptions {
+  readonly helloSignal?: AbortSignal;
   readonly hello: Omit<Hello, 'kind'>;
   readonly pageChecks: Pick<PageChecks, 'findRequestRefusal'>;
   readonly signal?: AbortSignal;
@@ -57,7 +58,9 @@ export async function connectGuest(
   sandbox: Pick<Guest, 'spawn'>,
   options: ConnectOptions,
 ): Promise<GuestConnection> {
-  options.signal?.throwIfAborted();
+  const hello = options.helloSignal ?? options.signal;
+
+  hello?.throwIfAborted();
 
   const stream = await sandbox.spawn({ argv: CONNECT_ARGV, maxMessageBytes: MAX_FRAME_BYTES });
 
@@ -73,18 +76,24 @@ export async function connectGuest(
   };
 
   const ended = readMessages(state);
-  const abort = Promise.withResolvers<never>();
 
   const onAbort = (): void => {
-    abort.reject(options.signal?.reason);
+    state.ready.reject(hello?.reason);
   };
 
-  options.signal?.addEventListener('abort', onAbort, { once: true });
+  hello?.addEventListener('abort', onAbort, { once: true });
 
   try {
-    await sendMessage(state, { kind: 'hello', ...options.hello });
+    if (hello?.aborted === true) {
+      onAbort();
+    } else {
+      await Promise.race([
+        state.ready.promise,
+        sendMessage(state, { kind: 'hello', ...options.hello }),
+      ]);
+    }
 
-    const ready = await Promise.race([state.ready.promise, abort.promise]);
+    const ready = await state.ready.promise;
 
     state.interruptsOpen = ready.interruptsOpen === true;
 
@@ -121,7 +130,7 @@ export async function connectGuest(
 
     throw error;
   } finally {
-    options.signal?.removeEventListener('abort', onAbort);
+    hello?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -328,7 +337,8 @@ async function sendAsk(
   options.signal.addEventListener('abort', onAbort, { once: true });
 
   try {
-    await sendMessage(state, { kind: 'ask', id, ask });
+    // Observe the reply immediately. The write can stall even after the guest hears it.
+    await Promise.race([open.reply.promise, sendMessage(state, { kind: 'ask', id, ask })]);
 
     const reply = await open.reply.promise;
 

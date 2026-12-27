@@ -101,7 +101,7 @@ export function buildTakeOver(
 
       tx.afterCommit(() => {
         if (live.watches.has(asked.connectionID)) {
-          plan.desktop.acts.opening?.abort('take-over');
+          plan.desktop.acts.takeOver.abort('take-over');
         }
       });
 
@@ -140,6 +140,11 @@ export function buildTakeOver(
         return null;
       },
       record: async (tx, intent, outcome) => {
+        // The lane has drained any open claimed before this take-over.
+        tx.afterCommit(() => {
+          plan.desktop.acts.takeOver = new AbortController();
+        });
+
         const control = await readControl(tx);
 
         const isHere = live.watches.has(intent.connectionID);

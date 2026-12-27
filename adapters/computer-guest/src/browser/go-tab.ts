@@ -26,7 +26,7 @@ interface Opening {
 // Sends a tab to an address and reads the page it brings. A page that is slow to finish is read as
 // it stands.
 export async function goTab(tab: Tab, trip: TabTrip, opening?: Opening): Promise<TabReply> {
-  if (opening?.signal.aborted) {
+  if (opening?.signal.aborted === true) {
     return opening.stop;
   }
 

@@ -185,6 +185,41 @@ test('it checks a redirect during a filtered reread before giving control to the
   ]);
 });
 
+test('it starts no further filtered read after take-over commits', async () => {
+  const ctx = await setupTest({ policy: denyHost('reef.example') });
+  const page = await ctx.openPage();
+
+  const read = Promise.withResolvers<null>();
+
+  ctx.desktop.web.set('https://tide.example/', {
+    framed: [{ origin: 'https://reef.example', text: 'first' }],
+  });
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'read' ? read.promise : null);
+
+  const opening = ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'read']);
+  });
+
+  const taking = ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  await waitForQuiet();
+
+  ctx.desktop.web.set('https://tide.example/', {
+    framed: [{ origin: 'http://reef.example', text: 'second' }],
+  });
+
+  read.resolve(null);
+
+  const [opened, taken] = await Promise.all([opening, taking]);
+
+  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'taken-over' } });
+  expect(taken.kind).toBe('done');
+  expect(ctx.desktop.asked.filter((ask) => ask.kind === 'read')).toHaveLength(1);
+});
+
 test('it refuses an open interrupted during staging and keeps the prior opening usable', async () => {
   const ctx = await setupTest();
 
@@ -194,9 +229,11 @@ test('it refuses an open interrupted during staging and keeps the prior opening 
 
   const storing = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
+  const writes: string[] = [];
 
-  ctx.outside.at = async (moment) => {
+  ctx.outside.at = async (moment, id) => {
     if (moment === 'put') {
+      writes.push(id);
       storing.resolve();
 
       await finish.promise;
@@ -216,6 +253,8 @@ test('it refuses an open interrupted during staging and keeps the prior opening 
   const opened = await opening;
   const taken = await taking;
 
+  expect(writes).toHaveLength(1);
+
   await ctx.user.act('computer.hand-back', { connectionID: page.connectionID });
 
   const read = await ctx.assistant.act('computer.browser-read', { tabID: 't2' });
@@ -227,6 +266,43 @@ test('it refuses an open interrupted during staging and keeps the prior opening 
   expect(read).toMatchObject({ kind: 'done', value: { tabID: 't2' } });
 });
 
+test('it remembers a live take-over committed before the claimed open begins', async () => {
+  const claimed = Promise.withResolvers<void>();
+  const start = Promise.withResolvers<void>();
+
+  const ctx = await setupTest({
+    beforeBrowserOpen: () => {
+      claimed.resolve();
+
+      return start.promise;
+    },
+  });
+
+  const page = await ctx.openPage();
+
+  const opening = ctx.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
+
+  await claimed.promise;
+
+  const taking = ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  await waitForQuiet();
+
+  start.resolve();
+
+  const [opened, taken] = await Promise.all([opening, taking]);
+
+  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'taken-over' } });
+  expect(taken.kind).toBe('done');
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['take-over']);
+
+  await ctx.user.act('computer.hand-back', { connectionID: page.connectionID });
+
+  const next = await ctx.open();
+
+  expect(next.tabID).toBe('t1');
+});
+
 test.each([
   { closes: true, result: 'done', asks: ['open'] },
   { closes: false, result: 'refused', asks: ['take-over'] },
@@ -236,7 +312,9 @@ test.each([
   const viewer = { close: () => {}, isOpening: false };
 
   const ctx = await setupTest({
-    beforeTakeOverCommit: () => viewer.close(),
+    beforeTakeOverCommit: () => {
+      viewer.close();
+    },
     wrapStream: (stream) => ({
       ...stream,
       send: async (bytes) => {
@@ -266,7 +344,9 @@ test.each([
 
   await waitForQuiet();
 
-  finish.resolve();
+  if (row.closes) {
+    finish.resolve();
+  }
 
   const opened = await opening;
   const taken = await taking;

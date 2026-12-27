@@ -19,7 +19,7 @@ export async function awaitSettledPage(
   const startedMs = performance.now();
 
   while (state.waitedMs < quietMs && performance.now() - startedMs < WHOLE_LIMIT_MS) {
-    if (signal?.aborted) {
+    if (signal?.aborted === true) {
       return;
     }
 
