@@ -253,8 +253,8 @@ test('it drops the answer when a person asks for the computer during the solve',
   const taken = await taking;
 
   expect(opened).toMatchObject({
-    kind: 'done',
-    value: { challenge: expect.stringMatching(/take over the computer to solve it\.$/u) },
+    kind: 'refused',
+    refusal: { kind: 'taken-over' },
   });
 
   expect(taken.kind).toBe('done');
