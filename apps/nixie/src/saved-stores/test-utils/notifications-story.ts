@@ -1,9 +1,6 @@
-import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
-import { waitFor } from '@zgeoff/testing';
-import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { HOUR_MS, STORY_START_MS } from './constants.ts';
+import { createStoryPushWaiter } from './create-story-push-waiter.ts';
 import { enrolStoryDevice } from './enrol-story-device.ts';
 import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
@@ -85,7 +82,7 @@ const WAIT_FOR_MORE_MS = 30_000;
 // One round finds what is due, and the next, after the wait for more, decides and sends it. The story
 // goes on once each push has its outcome.
 async function writeNotice(nixie: StoryNixie, pushes: number): Promise<void> {
-  const before = await countEndedPushes(nixie);
+  const waitForPushes = await createStoryPushWaiter(nixie);
 
   await nixie.runWorker(NOTIFY);
 
@@ -93,24 +90,5 @@ async function writeNotice(nixie: StoryNixie, pushes: number): Promise<void> {
 
   await nixie.runWorker(NOTIFY);
 
-  await waitFor(async () => {
-    await waitForQuiet();
-
-    const now = await countEndedPushes(nixie);
-
-    invariant(now === before + pushes, 'a push has no outcome yet');
-  });
-}
-
-const sendSchema = z.object({ outcome: z.string() });
-const recordSchema = z.object({ operation: z.string(), sends: z.array(sendSchema) });
-const activity = z.object({ records: z.array(recordSchema) });
-
-async function countEndedPushes(nixie: StoryNixie): Promise<number> {
-  const read = await nixie.act('kernel.activity', { newestFirst: true });
-
-  return activity
-    .parse(read)
-    .records.filter((record) => record.operation === 'notifications.push')
-    .filter((record) => record.sends.some((send) => send.outcome === 'done')).length;
+  await waitForPushes(pushes);
 }
