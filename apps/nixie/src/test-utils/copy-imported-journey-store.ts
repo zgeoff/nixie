@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { writeImportedJourneyStore } from './write-imported-journey-store.ts';
 import type { InstalledStore } from './write-installed-store.ts';
@@ -23,7 +24,9 @@ interface ImportedJourney {
 
 // An import runs the CLI as its own process and takes over a second. Both sources are imported while
 // the test file loads, so the cost never lands on whichever test runs first.
-const [journey, empty] = await Promise.all([createImport('journey'), createImport('empty')]);
+// Finish cleanup before starting the next CLI. A load failure can stop the runner mid-import.
+const journey = await createImport('journey');
+const empty = await createImport('empty');
 
 const imports: Readonly<Record<V1JourneyVariant, ImportedJourney>> = { journey, empty };
 
@@ -47,14 +50,13 @@ export async function copyImportedJourneyStore(
 async function createImport(variant: V1JourneyVariant): Promise<ImportedJourney> {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-imported-'));
 
+  let snapshot: ImportedJourney;
+
   try {
     const source = await writeV1JourneySource(folder, variant);
     const imported = await writeImportedJourneyStore(folder, source);
 
-    invariant(
-      imported.kind === 'imported',
-      `the ${variant} v1 source did not import: ${JSON.stringify(imported.report)}`,
-    );
+    invariant(imported.kind === 'imported', `the ${variant} v1 source did not import`);
 
     // A write-ahead log left beside the data file holds commits the copied file would miss.
     invariant(!existsSync(`${imported.store.dataPath}-wal`), 'the import left a write-ahead log');
@@ -62,12 +64,19 @@ async function createImport(variant: V1JourneyVariant): Promise<ImportedJourney>
     // The copy holds the store alone.
     invariant(!existsSync(join(folder, 'files')), 'neither v1 source holds a file');
 
-    return {
+    snapshot = {
       data: await readFile(imported.store.dataPath),
       rootKey: await readFile(imported.store.rootKeyPath),
       report: imported.report,
     };
-  } finally {
-    await rm(folder, { recursive: true, force: true });
+  } catch (error) {
+    // A cleanup failure must leave the original import error visible.
+    await toSettledResult(rm(folder, { recursive: true, force: true }));
+
+    throw error;
   }
+
+  await rm(folder, { recursive: true, force: true });
+
+  return snapshot;
 }

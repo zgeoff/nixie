@@ -1,5 +1,6 @@
 import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
 import type { InstalledStore } from './write-installed-store.ts';
 import type { V1JourneySource } from './write-v1-journey-source.ts';
 
@@ -54,13 +55,46 @@ export async function writeImportedJourneyStore(
         ...(source.definitionsDir === null ? {} : { NIXIE_DEFINITIONS_DIR: source.definitionsDir }),
       },
       stdout: 'pipe',
-      stderr: 'pipe',
+      stderr: 'ignore',
     },
   );
 
-  const [exitCode, printed] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+  let printed: string;
 
-  const report: unknown = JSON.parse(printed);
+  try {
+    printed = await new Response(child.stdout).text();
+  } catch (error) {
+    child.kill('SIGKILL');
+
+    await toSettledResult(child.exited);
+
+    throw error;
+  }
+
+  const exitCode = await child.exited;
+
+  let report: unknown;
+
+  try {
+    report = JSON.parse(printed);
+  } catch {
+    // A parser error can quote private output. Report only the process status and length.
+    report = null;
+  }
+
+  if (
+    typeof report !== 'object' ||
+    report === null ||
+    !('kind' in report) ||
+    !(
+      (exitCode === 0 && report.kind === 'imported') ||
+      (exitCode === 2 && report.kind === 'refused')
+    )
+  ) {
+    throw new SyntaxError(
+      `Invalid import report (exit ${exitCode}, signal ${child.signalCode ?? 'none'}, stdout ${printed.length} characters)`,
+    );
+  }
 
   return exitCode === 0
     ? { kind: 'imported', store: { dataPath, rootKeyPath }, report }
