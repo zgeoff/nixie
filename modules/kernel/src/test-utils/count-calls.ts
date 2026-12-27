@@ -1,12 +1,29 @@
 import { readFileSync } from 'node:fs';
 
+const LOOKS = 100;
+
 // How many of the work's calls read or write outside this process, each time it runs. The engine reads
 // its own memory use, from /proc/self/statm, on some runs of a build and on every run of a bigger one,
 // so the least of many runs is taken, and a run's reads that are all as long as that file are left out.
 export function countCalls(work: () => void): number {
-  const ownReads = Math.min(...listLooks(() => {}).map((look) => look.reads));
+  let ownReads = Infinity;
 
-  return Math.min(...listLooks(work).map((look) => countWorkCalls(look, ownReads)));
+  for (let index = 0; index < LOOKS; index += 1) {
+    ownReads = Math.min(ownReads, readLook(() => {}).reads);
+  }
+
+  let least = Infinity;
+
+  for (let index = 0; index < LOOKS; index += 1) {
+    least = Math.min(least, countWorkCalls(readLook(work), ownReads));
+
+    // No later sample can lower a count of zero.
+    if (least === 0) {
+      break;
+    }
+  }
+
+  return least;
 }
 
 // What Linux counted for this thread between two looks at its counts.
@@ -19,26 +36,22 @@ interface Look {
   readonly statmBytes: readonly [number, number];
 }
 
-const LOOKS = 100;
+function readLook(work: () => void): Look {
+  const statmBefore = readStatmBytes();
+  const before = readCounts();
 
-function listLooks(work: () => void): Look[] {
-  return Array.from({ length: LOOKS }, () => {
-    const statmBefore = readStatmBytes();
-    const before = readCounts();
+  work();
 
-    work();
+  const after = readCounts();
 
-    const after = readCounts();
+  return {
+    reads: after.reads - before.reads,
+    writes: after.writes - before.writes,
 
-    return {
-      reads: after.reads - before.reads,
-      writes: after.writes - before.writes,
-
-      // the first look reads its own text after Linux has counted
-      bytesRead: after.bytesRead - before.bytesRead - before.textBytes,
-      statmBytes: [statmBefore, readStatmBytes()],
-    };
-  });
+    // the first look reads its own text after Linux has counted
+    bytesRead: after.bytesRead - before.bytesRead - before.textBytes,
+    statmBytes: [statmBefore, readStatmBytes()],
+  };
 }
 
 function readStatmBytes(): number {
