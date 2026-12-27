@@ -1341,11 +1341,15 @@ test('it describes a plain rule without reading the time zone or names', async (
   });
 
   expect({
-    sentence: description.sentence,
+    description,
     zone: ctx.zone.reads,
     names: ctx.cards.reads,
   }).toStrictEqual({
-    sentence: 'Add this rule: Ask before notebook.write.',
+    description: {
+      sentence: 'Add this rule: Ask before notebook.write.',
+      fields: [{ label: 'Name', value: '"note review"' }],
+      approveLabel: 'Apply the rule change',
+    },
     zone: 0,
     names: 0,
   });
@@ -1382,10 +1386,18 @@ test('it shows the local expiry and named exception even when an edit removes bo
     body: { name: 'expenses', ruling: 'ask', effects: ['wallet.pay'] },
   });
 
-  expect(description.fields).toContainEqual({
-    label: 'Before',
-    value:
-      'Allow wallet.pay, until 2032-03-03T10:00:00+09:00, except when it uses wallet.card Travel.',
+  expect(description).toStrictEqual({
+    sentence: 'Change this rule to: Ask before wallet.pay.',
+    fields: [
+      { label: 'Name', value: '"expenses"' },
+      {
+        label: 'Before',
+        value:
+          'Allow wallet.pay, until 2032-03-03T10:00:00+09:00, except when it uses wallet.card Travel.',
+      },
+      { label: 'After', value: 'Ask before wallet.pay.' },
+    ],
+    approveLabel: 'Apply the rule change',
   });
 });
 
@@ -1407,9 +1419,44 @@ test('it shows a named item on a new rule', async () => {
     },
   });
 
-  expect(description.sentence).toBe(
-    'Add this rule: Deny wallet.pay when it uses wallet.card Travel.',
-  );
+  expect(description).toStrictEqual({
+    sentence: 'Add this rule: Deny wallet.pay when it uses wallet.card Travel.',
+    fields: [{ label: 'Name', value: '"expenses"' }],
+    approveLabel: 'Apply the rule change',
+  });
+});
+
+test.each<{ body: Pick<RuleBody, 'ruling' | 'uses' | 'except'>; words: string }>([
+  {
+    body: {
+      ruling: 'allow',
+      uses: [{ type: 'wallet.card' }, { type: 'wallet.card', in: ['crd_2'] }],
+    },
+    words: 'Allow wallet.pay when it uses any wallet.card.',
+  },
+  {
+    body: {
+      ruling: 'deny',
+      except: [{ uses: [{ type: 'wallet.card' }, { type: 'wallet.card', in: ['crd_2'] }] }],
+    },
+    words: 'Deny wallet.pay, except when it uses any wallet.card.',
+  },
+])('it skips names for $words', async (row) => {
+  const ctx = await setupTest();
+
+  const description = await ctx.describeChange({
+    kind: 'write',
+    body: { name: 'expenses', effects: ['wallet.pay'], ...row.body },
+  });
+
+  expect({ description, reads: ctx.cards.reads }).toStrictEqual({
+    description: {
+      sentence: `Add this rule: ${row.words}`,
+      fields: [{ label: 'Name', value: '"expenses"' }],
+      approveLabel: 'Apply the rule change',
+    },
+    reads: 0,
+  });
 });
 
 test('it shows the whole rule on a card, before and after an edit', async () => {

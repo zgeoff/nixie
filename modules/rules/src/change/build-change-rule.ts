@@ -144,7 +144,10 @@ export function buildChangeRule(
       const heldNoteBy = item === null ? undefined : writers?.get(item.id);
 
       const needsNames = shown.some(
-        (rule) => rule !== null && (hasUseIDs(rule) || rule.except?.some(hasUseIDs)),
+        (rule) =>
+          rule !== null &&
+          (hasUseIDs(rule, rule.ruling === 'allow') ||
+            rule.except?.some((block) => hasUseIDs(block, rule.ruling !== 'allow'))),
       );
 
       const names: UseNames = needsNames ? await deps.readUseNames(tx.wired) : new Map();
@@ -201,6 +204,19 @@ function collectConditionIssues(input: ChangeInput): readonly InvalidInput[] {
   return checked.ok ? [] : [invalid(['body', 'condition'], `${checked.fault}: ${checked.detail}`)];
 }
 
-function hasUseIDs(fields: MatchFields): boolean {
-  return fields.uses?.some((use) => use.in !== undefined) ?? false;
+// An allow describes the whole type when any entry covers it. Exceptions reverse the ruling.
+function hasUseIDs(fields: MatchFields, isAllow: boolean): boolean {
+  const uses = fields.uses;
+
+  if (uses === undefined) {
+    return false;
+  }
+
+  if (!isAllow) {
+    return uses.some((use) => use.in !== undefined);
+  }
+
+  const wholeTypes = new Set(uses.filter((use) => use.in === undefined).map((use) => use.type));
+
+  return uses.some((use) => !wholeTypes.has(use.type));
 }
