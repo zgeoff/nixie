@@ -1,6 +1,6 @@
 import { TOOL_SEARCH_NAME } from '../constants.ts';
 
-// How long the context readers have together before the turn goes on.
+// Each turn reader has this long. After a change the readers run together and share the limit.
 export const CONTEXT_WAIT_MS = 3000;
 
 export const LOOP_KINDS = {

@@ -82,36 +82,38 @@ async function readAllBlocks(
   asked: Pick<ContextQuery, 'text' | 'changed' | 'opening'>,
   signal: AbortSignal,
 ): Promise<readonly ReadBlock[]> {
-  if (run.runtime.context.length === 0) {
-    return [];
+  const all: ReadBlock[] = [];
+
+  // Each reader sees the commits of the ones before it. A forget during an earlier read
+  // must not discard a later reader's fresh context.
+  for (const reader of run.runtime.context) {
+    if (signal.aborted) {
+      break;
+    }
+
+    const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
+
+    const over = new AbortController();
+
+    const combined = AbortSignal.any([signal, over.signal]);
+    const query = buildContextQuery(run, asked, combined);
+
+    const waitForLimit = async () => {
+      await toSettledResult(run.runtime.sleep(CONTEXT_WAIT_MS, combined));
+
+      return buildFailedBlocks('a context reader took too long');
+    };
+
+    try {
+      const blocks = await Promise.race([readBlocks(reader, query, combined), waitForLimit()]);
+
+      all.push(...blocks.map((block) => ({ block, startSeq })));
+    } finally {
+      over.abort();
+    }
   }
 
-  const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
-
-  const over = new AbortController();
-
-  const combined = AbortSignal.any([signal, over.signal]);
-  const query = buildContextQuery(run, asked, combined);
-
-  const waitForLimit = async () => {
-    await toSettledResult(run.runtime.sleep(CONTEXT_WAIT_MS, combined));
-
-    return buildFailedBlocks('a context reader took too long');
-  };
-
-  const late = waitForLimit();
-
-  try {
-    const groups = await Promise.all(
-      run.runtime.context.map((reader) =>
-        Promise.race([readBlocks(reader, query, combined), late]),
-      ),
-    );
-
-    return groups.flat().map((block) => ({ block, startSeq }));
-  } finally {
-    over.abort();
-  }
+  return all;
 }
 
 // A reader that fails, or marks a block wrongly, gives one block that says its part failed.
