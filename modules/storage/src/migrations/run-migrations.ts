@@ -62,10 +62,7 @@ export async function runMigrations(
       let catalog: readonly CatalogEntry[] | undefined;
 
       for (const step of plan.steps) {
-        if (catalog === undefined) {
-          catalog = await readCatalog(transaction);
-        }
-
+        catalog ??= await readCatalog(transaction);
         catalog = await runStep(transaction, step, atMs, catalog);
       }
 
