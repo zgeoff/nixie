@@ -86,6 +86,9 @@ export interface RepeatDraft {
   readonly schedule: RepeatSchedule;
   readonly payload: JsonObject;
   readonly copies?: readonly SubjectRef[];
+
+  // Count missed times from this instant. A missing or future instant counts from now.
+  readonly afterMs?: number;
 }
 
 // null: the schedule has no time left.
