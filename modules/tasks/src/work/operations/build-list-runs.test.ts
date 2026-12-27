@@ -35,23 +35,56 @@ function setupTest() {
 test('it lists each past run once across its pages', async () => {
   const ctx = await setupTest();
 
-  const names = Array.from({ length: 5 }, (_, index) => `Bed ${index}`);
+  // The setup gives a page 3 runs, so 5 runs fill one page and start the next.
+  for (const index of [0, 1, 2, 3, 4]) {
+    const task = await ctx.owner.act('tasks.create', {
+      name: `Bed ${index}`,
+      brief: 'Dig it.',
+      report: 'none',
+    });
 
-  // With no model selected, each run waits until the user stops it.
-  const tasks = await Promise.all(
-    names.map((name) => ctx.owner.act('tasks.create', { name, brief: 'Dig it.', report: 'none' })),
-  );
-
-  await Promise.all(tasks.map((task) => ctx.owner.act('tasks.stop', { taskID: task.taskID })));
+    // With no model selected, each run waits until the user stops it.
+    await ctx.owner.act('tasks.stop', { taskID: task.taskID });
+  }
 
   const first = await ctx.owner.act('tasks.runs', {});
   const second = await ctx.owner.act('tasks.runs', { cursor: first.cursor ?? '' });
 
-  const listed = [...first.runs, ...second.runs].map((run) => run.name);
+  const stopped = {
+    runID: expect.any(String),
+    taskID: expect.any(String),
+    threadID: expect.any(String),
+    outcome: 'stopped' as const,
+    failure: null,
+    turns: 0,
+    dollars: 0,
+    unpriced: 0,
+    report: null,
+    isReportCut: false,
 
-  expect({
-    sizes: [first.runs.length, second.runs.length],
-    end: second.cursor,
-    listed: listed.toSorted(),
-  }).toStrictEqual({ sizes: [3, 2], end: null, listed: names.toSorted() });
+    // The test's clock stands at its start.
+    openedAtMs: 0,
+    endedAtMs: 0,
+    startedBy: null,
+  };
+
+  expect([first, second]).toStrictEqual([
+    {
+      runs: [
+        { ...stopped, name: 'Bed 4' },
+        { ...stopped, name: 'Bed 3' },
+        { ...stopped, name: 'Bed 2' },
+      ],
+      passed: [],
+      cursor: expect.any(String),
+    },
+    {
+      runs: [
+        { ...stopped, name: 'Bed 1' },
+        { ...stopped, name: 'Bed 0' },
+      ],
+      passed: [],
+      cursor: null,
+    },
+  ]);
 });

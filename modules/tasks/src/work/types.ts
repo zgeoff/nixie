@@ -276,7 +276,7 @@ export interface CreateTasksOptions {
   // How many tasks run at once. The rest wait their turn.
   readonly slots?: number;
 
-  // How many runs one page of the list of past runs holds. Left out, 50.
+  // How many runs one page of the list of past runs holds, a whole number of at least 1. Left out, 50.
   readonly runsPerPage?: number;
 }
 
