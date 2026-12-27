@@ -9,7 +9,7 @@ import { MessageItem } from './message-item.tsx';
 import { pickPostedMessageID } from './pick-posted-message-id.ts';
 import { TurnLine } from './turns/turn-line.tsx';
 import type { TurnEntry } from './turns/types.ts';
-import type { Message, TurnPreview } from './types.ts';
+import type { Message } from './types.ts';
 
 export interface ConversationListProps {
   readonly messages: readonly Message[];
@@ -23,7 +23,10 @@ export interface ConversationListProps {
 
   // the lines of the turns, by the message they stand after, or null for those before them all
   readonly lines: ReadonlyMap<string | null, readonly TurnEntry[]>;
-  readonly turn: TurnPreview | null;
+  readonly previews: readonly {
+    readonly text: string;
+    readonly messageID?: string;
+  }[];
   readonly entries: readonly UnsentEntry[];
   readonly isWorking: boolean;
 
@@ -109,12 +112,12 @@ export function ConversationList(props: ConversationListProps): ReactNode {
             onSend={props.onSend}
           />
         ))}
-        {props.turn === null || props.turn.text === '' ? null : (
-          <li aria-label="nixie is writing" className={preview}>
+        {props.previews.map((reply) => (
+          <li key={reply.messageID ?? 'current'} aria-label="nixie is writing" className={preview}>
             <strong className={css({ display: 'block', fontWeight: 'semibold' })}>nixie</strong>
-            <ReplyText text={props.turn.text} />
+            <ReplyText text={reply.text} />
           </li>
-        )}
+        ))}
       </ol>
       <div
         className={css(column, { alignItems: 'center', display: 'flex', gap: '2', height: '6' })}

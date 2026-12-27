@@ -4,6 +4,7 @@ import { toWirePreview } from './to-wire-preview.ts';
 test("it drops an update of another thread, such as a task's", () => {
   const preview = toWirePreview({
     kind: 'text-delta',
+    messageID: 'message-1',
     threadID: 'task-9',
     turnID: 't-1',
     text: 'Hi',
@@ -18,8 +19,20 @@ test.each([
     { kind: 'turn-started', threadID: 'conversation', turnID: 't-1' },
   ],
   [
-    { kind: 'text-delta', threadID: 'conversation', turnID: 't-1', text: 'Hi' },
-    { kind: 'text-delta', threadID: 'conversation', turnID: 't-1', text: 'Hi' },
+    {
+      kind: 'text-delta',
+      messageID: 'message-1',
+      threadID: 'conversation',
+      turnID: 't-1',
+      text: 'Hi',
+    },
+    {
+      kind: 'text-delta',
+      messageID: 'message-1',
+      threadID: 'conversation',
+      turnID: 't-1',
+      text: 'Hi',
+    },
   ],
   [
     { kind: 'call', threadID: 'conversation', turnID: 't-1', name: 'notebook_write' },

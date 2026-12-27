@@ -11,9 +11,14 @@ export interface TurnCall {
   readonly outcome: ToolUseEnded['outcome'] | null;
 }
 
-// What the model does in the turn that runs now. The stream sends it as a preview that a reconnect
-// never replays, and the reply itself always arrives as a message.
+export interface ReplyPreview {
+  readonly untilRead?: true;
+  readonly messageID: string;
+  readonly text: string;
+}
+
 export interface TurnPreview {
+  readonly messageID?: string;
   readonly turnID: string;
   readonly text: string;
   readonly calls: readonly TurnCall[];
@@ -21,6 +26,7 @@ export interface TurnPreview {
 
 // A turn that ended while this page watched, placed after the newest message at its end.
 export interface EndedTurn {
+  readonly messageID?: string;
   readonly turnID: string;
   readonly outcome: TurnEnded['outcome'];
 

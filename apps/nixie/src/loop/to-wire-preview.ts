@@ -21,6 +21,7 @@ export function toWirePreview(update: LoopUpdate): TurnPreview | null {
       kind: 'text-delta',
       threadID: delta.threadID,
       turnID: delta.turnID,
+      messageID: delta.messageID,
       text: delta.text,
     }))
     .with({ kind: 'call' }, (call) => ({

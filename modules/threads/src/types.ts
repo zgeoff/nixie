@@ -232,6 +232,7 @@ export interface Threads<Types extends MessageTypes> {
 // ---------------------------------------------------------------------------------------------
 // Running a thread.
 
+export type { ReservedReply } from './steps/reserve-reply.ts';
 export type { OverLimit, Step, StepEnd, StepTx } from './steps/types.ts';
 
 export interface RunnerOptions<S extends Scope> {

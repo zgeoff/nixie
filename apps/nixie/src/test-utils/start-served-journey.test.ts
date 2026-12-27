@@ -749,12 +749,31 @@ test("it streams the model's reply word by word to a client following the served
     expect(previews.at(-1)).toMatchObject({ kind: 'turn-ended' });
   });
 
+  const saved = await you.act('conversation.read', {});
+
+  const messageID = saved.kind === 'done' ? saved.value.at(-1)?.messageID : undefined;
+
+  expect(messageID).toBeString();
+
   expect(previews).toStrictEqual([
     { kind: 'turn-started', threadID: 'conversation', turnID: expect.any(String) },
-    { kind: 'text-delta', threadID: 'conversation', turnID: expect.any(String), text: 'Dusk ' },
-    { kind: 'text-delta', threadID: 'conversation', turnID: expect.any(String), text: 'suits ' },
     {
       kind: 'text-delta',
+      messageID,
+      threadID: 'conversation',
+      turnID: expect.any(String),
+      text: 'Dusk ',
+    },
+    {
+      kind: 'text-delta',
+      messageID,
+      threadID: 'conversation',
+      turnID: expect.any(String),
+      text: 'suits ',
+    },
+    {
+      kind: 'text-delta',
+      messageID,
       threadID: 'conversation',
       turnID: expect.any(String),
       text: 'tomatoes.',

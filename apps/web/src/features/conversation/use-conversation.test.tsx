@@ -242,15 +242,275 @@ test('it shows the words of a reply as nixie writes them, and the reply in their
   });
 
   ctx.stub.updateValue('conversation.read', [
-    buildMockMessage({
-      author: { kind: 'actor', actorID: 'actor-assistant' },
+    {
+      messageID: 'msg-1',
+      atMs: 1_800_000_000_000,
+      state: 'present',
+      author: { kind: 'sender', sender: 'assistant' },
       text: 'The ferns are dry.',
-    }),
+    },
   ]);
 
-  page.tell(buildMockWireEvent({ eventKind: 'threads.said', clear: { threadID: 'conversation' } }));
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: { type: 'threads.message', id: 'msg-1' },
+      clear: { threadID: 'conversation' },
+    }),
+  );
 
   await page.rendered.findByText('The ferns are dry.');
 
   expect(writing).not.toBeInTheDocument();
+});
+
+test.each(['before', 'after', 'on reconnect before'] as const)(
+  'it keeps one reply without a spinner when the turn finishes %s the reply event and the read waits',
+  async (order) => {
+    const ctx = setupTest();
+    const page = renderConversation(ctx.stub);
+    const turn = { threadID: 'conversation', turnID: 'turn-1' };
+
+    await page.rendered.findByText(/^No messages yet/u);
+
+    page.open();
+    page.preview({ kind: 'text-delta', ...turn, messageID: 'msg-2', text: 'The ferns ' });
+    page.preview({ kind: 'text-delta', ...turn, messageID: 'msg-2', text: 'are dry.' });
+
+    await page.rendered.findByRole('progressbar', { name: 'nixie is working' });
+    await page.rendered.findByText('The ferns are dry.');
+
+    const gate = ctx.stub.hold('conversation.read');
+    const reply = { type: 'threads.message', id: 'msg-2' };
+
+    ctx.stub.updateValueByInput('conversation.read', (input) =>
+      isRecord(input) && input['forgotten'] === true
+        ? []
+        : [
+            {
+              messageID: reply.id,
+              atMs: 1_800_000_000_000,
+              state: 'present',
+              author: { kind: 'sender', sender: 'assistant' },
+              text: 'The ferns are dry.',
+            },
+          ],
+    );
+
+    const said = buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: reply,
+      clear: { threadID: turn.threadID },
+    });
+
+    const finish = { kind: 'turn-ended', ...turn, outcome: 'finished' } as const;
+
+    const steps = {
+      'on reconnect before': () => {
+        page.open();
+      },
+      before: () => {
+        page.preview(finish);
+        page.tell(said);
+      },
+      after: () => {
+        page.tell(said);
+        page.preview(finish);
+      },
+    };
+
+    steps[order]();
+
+    await waitFor(() => {
+      expect(page.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+    });
+
+    expect(page.rendered.getAllByText('The ferns are dry.')).toHaveLength(1);
+
+    const reads = () =>
+      ctx.stub.calls.filter((call) => call.operation === 'conversation.read').length;
+
+    const before = reads();
+
+    page.open();
+
+    await waitFor(() => {
+      expect(reads()).toBeGreaterThan(before);
+    });
+
+    expect(page.rendered.getAllByText('The ferns are dry.')).toHaveLength(1);
+    expect(page.rendered.queryByRole('progressbar')).toBeNull();
+
+    gate.resolve();
+
+    await waitFor(() => {
+      expect(page.rendered.queryByLabelText('nixie is writing')).toBeNull();
+    });
+
+    expect(page.rendered.getAllByText('The ferns are dry.')).toHaveLength(1);
+  },
+);
+
+test('it keeps the final words when a tool reply arrives without a tool preview', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+  const turn = { threadID: 'conversation', turnID: 'turn-1' };
+  const reply = { type: 'threads.message', id: 'msg-1' };
+
+  await page.rendered.findByText(/^No messages yet/u);
+
+  page.open();
+  page.preview({ kind: 'text-delta', ...turn, messageID: 'msg-1', text: 'Checking.' });
+
+  await page.rendered.findByText('Checking.');
+
+  const gate = ctx.stub.hold('conversation.read');
+
+  ctx.stub.updateValue('conversation.read', [
+    buildMockMessage({ text: 'Checking.', author: { kind: 'actor', actorID: 'actor-assistant' } }),
+  ]);
+
+  page.preview({ kind: 'text-delta', ...turn, messageID: 'msg-2', text: 'Watered.' });
+
+  await page.rendered.findByText('Watered.');
+
+  page.preview({ kind: 'turn-ended', ...turn, outcome: 'finished' });
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: reply,
+      clear: { threadID: turn.threadID },
+    }),
+  );
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.rendered.getAllByLabelText('nixie is writing')).toHaveLength(1);
+  });
+
+  expect(page.rendered.getAllByText('Checking.')).toHaveLength(1);
+  expect(page.rendered.getByLabelText('nixie is writing')).toHaveTextContent('Watered.');
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'agent.message',
+      subject: { type: 'agent.thread', id: 'conversation' },
+      clear: { turnID: turn.turnID, stop: 'tool_uses', reply },
+    }),
+  );
+
+  await page.rendered.findByText('Watered.');
+
+  expect(page.rendered.getAllByText('Checking.')).toHaveLength(1);
+});
+
+test('it replaces both saved replies once when a forget restarts the same turn', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+  const turn = { threadID: 'conversation', turnID: 'turn-1' };
+  const author = { kind: 'actor', actorID: 'actor-assistant' } as const;
+  const tool = buildMockMessage({ messageID: 'msg-1', text: 'Checking.', author });
+  const final = buildMockMessage({ messageID: 'msg-2', text: 'Watered.', author });
+
+  await page.rendered.findByText(/^No messages yet/u);
+
+  page.open();
+  page.preview({ kind: 'text-delta', ...turn, messageID: 'msg-1', text: 'Checking.' });
+
+  await page.rendered.findByText('Checking.');
+
+  const gate = ctx.stub.hold('conversation.read');
+
+  ctx.stub.updateValue('conversation.read', [tool, final]);
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: { type: 'threads.message', id: tool.messageID },
+      clear: { threadID: turn.threadID },
+    }),
+  );
+
+  page.preview({ kind: 'tool-use', ...turn, name: 'garden_water' });
+  page.preview({ kind: 'text-delta', ...turn, messageID: 'discarded', text: 'Discarded.' });
+  page.preview({ kind: 'turn-started', ...turn });
+  page.preview({ kind: 'text-delta', ...turn, messageID: 'msg-2', text: 'Watered.' });
+  page.preview({ kind: 'turn-ended', ...turn, outcome: 'finished' });
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: { type: 'threads.message', id: final.messageID },
+      clear: { threadID: turn.threadID },
+    }),
+  );
+
+  page.preview({
+    kind: 'text-delta',
+    threadID: turn.threadID,
+    turnID: 'turn-2',
+    messageID: 'msg-3',
+    text: 'Next.',
+  });
+
+  await page.rendered.findByText('Next.');
+
+  expect(page.rendered.queryByText('Discarded.')).toBeNull();
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.rendered.getAllByLabelText('nixie is writing')).toHaveLength(1);
+  });
+
+  expect(page.rendered.getAllByText('Checking.')).toHaveLength(1);
+  expect(page.rendered.getAllByText('Watered.')).toHaveLength(1);
+  expect(page.rendered.getByLabelText('nixie is writing')).toHaveTextContent('Next.');
+});
+
+test('it replaces a finished preview when a catch-up read beats the save event', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+  const turn = { threadID: 'conversation', turnID: 'turn-1' };
+
+  await page.rendered.findByText(/^No messages yet/u);
+
+  page.open();
+  page.preview({ kind: 'text-delta', ...turn, messageID: 'msg-2', text: 'Watered.' });
+
+  await page.rendered.findByText('Watered.');
+
+  const gate = ctx.stub.hold('conversation.read');
+
+  ctx.stub.updateValue('conversation.read', [
+    buildMockMessage({ text: 'Water the ferns.' }),
+    {
+      messageID: 'msg-2',
+      atMs: 1_800_000_000_001,
+      state: 'present',
+      author: { kind: 'sender', sender: 'assistant' },
+      text: 'Watered.',
+    },
+  ]);
+
+  page.tell(
+    buildMockWireEvent({ eventKind: 'threads.delivered', clear: { threadID: turn.threadID } }),
+  );
+
+  page.preview({ kind: 'turn-ended', ...turn, outcome: 'finished' });
+
+  await waitFor(() => {
+    expect(page.rendered.queryByRole('progressbar')).toBeNull();
+  });
+
+  expect(page.rendered.getByLabelText('nixie is writing')).toHaveTextContent('Watered.');
+
+  gate.resolve();
+
+  await page.rendered.findByText('Water the ferns.');
+
+  expect(page.rendered.queryByLabelText('nixie is writing')).toBeNull();
+  expect(page.rendered.getAllByText('Watered.')).toHaveLength(1);
 });

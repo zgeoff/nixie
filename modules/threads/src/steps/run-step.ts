@@ -27,6 +27,7 @@ import type { ForgetWatch } from './create-forget-watch.ts';
 import { pickStepScope } from './pick-step-scope.ts';
 import type { StepScope } from './pick-step-scope.ts';
 import { readHasUserWake } from './read-has-user-wake.ts';
+import type { ReservedReply } from './reserve-reply.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Hearing } from './write-heard-words.ts';
 import type { Saying } from './write-said.ts';
@@ -64,6 +65,7 @@ export interface StepDeps {
   // Marks messages as read, in the runner's own transaction.
   readonly take: WiredPort<[taking: Taking], void>;
   readonly forgets: ForgetWatch;
+  readonly reserveReply: WiredPort<[threadID: string], ReservedReply>;
   readonly say: WiredPort<[saying: Saying], string>;
   readonly hear: WiredPort<[hearing: Hearing], string>;
 }
@@ -166,7 +168,9 @@ export async function runStep(
             });
           }
         },
-        say: (said) => deps.say(ftx.wired, { threadID, sender: deps.binding.feature, said }),
+        reserveReply: () => deps.reserveReply(ftx.wired, threadID),
+        say: (said, reservation) =>
+          deps.say(ftx.wired, { threadID, sender: deps.binding.feature, said, reservation }),
         hear: (heard) => deps.hear(ftx.wired, { threadID, sender: deps.binding.feature, heard }),
       }),
     );

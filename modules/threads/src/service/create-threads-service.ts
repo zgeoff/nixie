@@ -41,6 +41,7 @@ import { readThreadRow } from '../state/read-thread-row.ts';
 import { THREADS_PROJECTION } from '../state/threads-projection.ts';
 import { createForgetWatch } from '../steps/create-forget-watch.ts';
 import { readNextThread } from '../steps/read-next-thread.ts';
+import { reserveReply } from '../steps/reserve-reply.ts';
 import { runStep } from '../steps/run-step.ts';
 import type { RunningStep, StepDeps } from '../steps/run-step.ts';
 import { writeHeardWords } from '../steps/write-heard-words.ts';
@@ -334,9 +335,12 @@ export function createThreadsService(
     }),
   };
 
-  const take = kit.port(writeTaken);
-  const say = kit.port(writeSaid);
-  const hear = kit.port(writeHeardWords);
+  const stepPorts = {
+    take: kit.port(writeTaken),
+    reserveReply: kit.port(reserveReply),
+    say: kit.port(writeSaid),
+    hear: kit.port(writeHeardWords),
+  };
 
   const projections = [
     kit.projection(THREADS_PROJECTION),
@@ -435,9 +439,7 @@ export function createThreadsService(
           ...pickRunner(use),
           types: known.types,
           wakeLimit: options.wakeLimit,
-          take,
-          say,
-          hear,
+          ...stepPorts,
           forgets,
           operationsFor: options.operationsFor,
           isTrigger,
@@ -534,13 +536,11 @@ export function createThreadsService(
   };
 
   if (record === null) {
-    const operations = common;
-
     return {
       ...parts,
       owner: kit.feature({
         about: 'read back what was said and done on each thread.',
-        operations,
+        operations: common,
         projections,
       }),
     };
@@ -552,13 +552,12 @@ export function createThreadsService(
   ];
 
   const read = kit.operation(buildReadRecord(record.search, listWordTypes, record.scrubText));
-  const operations = { 'threads.read': read, ...common };
 
   return {
     ...parts,
     owner: kit.feature({
       about: 'read back what was said and done on each thread.',
-      operations,
+      operations: { 'threads.read': read, ...common },
       projections,
     }),
   };

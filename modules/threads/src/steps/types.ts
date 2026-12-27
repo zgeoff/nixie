@@ -10,6 +10,7 @@ import type {
 } from '@heynixie/kernel';
 import type { Heard, Said } from '../messages/types.ts';
 import type { Message } from '../types.ts';
+import type { ReservedReply } from './reserve-reply.ts';
 
 export interface Step<S extends Scope = AnyScope> {
   // run: the run the step works for, or null for a thread between runs or one that never has them.
@@ -111,9 +112,11 @@ export type StepTx<S extends Scope> = WriteTx<S> & {
   // Marks messages as read, with everything else this transaction keeps.
   readonly take: (messages: readonly Message[]) => Promise<void>;
 
+  readonly reserveReply: () => Promise<ReservedReply>;
+
   // Keeps what the thread says in its record, beside the messages it was sent, and returns the
   // message's ID. The record outlives whatever else the runner keeps of its work.
-  readonly say: (said: Said) => Promise<string>;
+  readonly say: (said: Said, reservation?: ReservedReply) => Promise<string>;
 
   // Keeps words that the runner heard the user say, such as on a call, and returns the message's ID.
   // They count as read, so they wake nothing.

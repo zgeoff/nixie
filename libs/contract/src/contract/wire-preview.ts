@@ -17,7 +17,13 @@ const modelWait = z.discriminatedUnion('kind', [
 // it asks, and a reconnect replays none of them: the durable record is the event log.
 export const wirePreview = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('turn-started'), threadID, turnID }),
-  z.object({ kind: z.literal('text-delta'), threadID, turnID, text: z.string() }),
+  z.object({
+    kind: z.literal('text-delta'),
+    threadID,
+    turnID,
+    messageID: z.string().exactOptional(),
+    text: z.string(),
+  }),
   z.object({ kind: z.literal('tool-use'), threadID, turnID, name: z.string() }),
   z.object({
     kind: z.literal('tool-use-ended'),

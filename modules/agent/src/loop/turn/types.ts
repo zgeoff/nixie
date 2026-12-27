@@ -6,6 +6,7 @@ import type {
   WiredTx,
   WorkerContext,
 } from '@heynixie/kernel';
+import type { ReservedReply } from '@heynixie/threads';
 import type {
   ContextBlock,
   ContextQuery,
@@ -275,6 +276,8 @@ export interface LoopThread {
   // once the thread works for another, so it never acts for the next one.
   readonly scopeID?: string;
 
+  readonly reserveReply: (wired: WiredTx) => Promise<ReservedReply>;
+
   // Says a reply on the thread, in the caller's transaction, and returns the ID of its message.
   readonly say: (wired: WiredTx, reply: LoopReply) => Promise<string>;
 
@@ -286,6 +289,8 @@ export interface LoopThread {
 }
 
 interface LoopReply {
+  readonly reservation: ReservedReply;
+
   // Stable per reply.
   readonly key: string;
   readonly text: string;

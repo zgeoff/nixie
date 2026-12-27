@@ -1,3 +1,4 @@
+import type { ReservedReply } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type {
@@ -14,6 +15,7 @@ import { readQuotedSubjects } from '../state/read-quoted-subjects.ts';
 import type { RequestCut, RequestPurpose } from '../state/types.ts';
 import type { LoopModel, LoopRequest, ModelWait } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { collectAnswerText } from './collect-answer-text.ts';
 import { endWhenSilent } from './end-when-silent.ts';
 import { findOversize } from './find-oversize.ts';
 import type { Oversize } from './find-oversize.ts';
@@ -38,6 +40,7 @@ type StartedRequest = Pick<RequestEnded, 'requestID' | 'startedAtMs' | 'startedS
 export type SentRequest =
   | ({
       readonly kind: 'answer';
+      readonly reservation: ReservedReply | null;
       readonly event: AnswerEvent;
       readonly sentIDs: SentIDs;
     } & StartedRequest)
@@ -183,6 +186,7 @@ async function runOpenedRequest(
 
     return {
       quoted,
+      reservation: start.purpose === 'turn' ? await run.thread.reserveReply(tx.wired) : null,
       requestID: id,
       startedAtMs: tx.nowMs,
       startedSeq: event.seq,
@@ -194,7 +198,7 @@ async function runOpenedRequest(
     return { kind: 'ended' };
   }
 
-  const { quoted, ...started } = recorded;
+  const { quoted, reservation, ...started } = recorded;
 
   // Erasing the thread's transcript takes its copies too.
   route.noteRequest({
@@ -212,7 +216,7 @@ async function runOpenedRequest(
   const ended = await readStream(run, {
     provider: route.provider,
     turnID,
-    purpose: start.purpose,
+    messageID: reservation?.messageID,
     request: sending.built.request,
     signal: route.signal,
   });
@@ -240,10 +244,19 @@ async function runOpenedRequest(
     return { kind: 'ended' };
   }
 
+  // A request can stream words that the provider then discards, even on a successful tool call.
+  if (
+    ended.hasText &&
+    (ended.event.kind === 'failed' || collectAnswerText(ended.event.message) === '')
+  ) {
+    sendTurnRestarted(run, turnID);
+  }
+
   if (ended.event.kind === 'answer') {
     return {
       kind: 'answer',
       ...started,
+      reservation,
       event: ended.event,
       sentIDs: sending.built.sentIDs,
     };
@@ -264,12 +277,13 @@ async function runOpenedRequest(
 interface StreamPlan {
   readonly provider: ModelProvider;
   readonly turnID: string;
-  readonly purpose: RequestPurpose;
+  readonly messageID: string | undefined;
   readonly request: ModelRequest;
   readonly signal: AbortSignal;
 }
 
 interface StreamEnd {
+  readonly hasText: boolean;
   readonly event: Extract<ModelEvent, { kind: 'answer' | 'failed' }>;
   readonly usage: ModelUsage | null;
   readonly isFree: boolean;
@@ -279,6 +293,8 @@ async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
   const threadID = run.thread.threadID;
 
   const silent = new AbortController();
+
+  let hasText = false;
 
   const events = endWhenSilent(
     plan.provider.stream(plan.request, AbortSignal.any([plan.signal, silent.signal])),
@@ -293,31 +309,36 @@ async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
 
   try {
     for await (const event of events) {
-      if (event.kind === 'text-delta' && plan.purpose === 'turn') {
+      if (event.kind === 'text-delta' && plan.messageID !== undefined) {
+        hasText ||= event.text.trim() !== '';
+
         sendUpdate(run.runtime, {
           kind: 'text-delta',
           threadID,
           turnID: plan.turnID,
+          messageID: plan.messageID,
           text: event.text,
         });
       }
 
       if (event.kind === 'answer') {
-        return { event, usage: event.usage ?? null, isFree: false };
+        return { hasText, event, usage: event.usage ?? null, isFree: false };
       }
 
       if (event.kind === 'failed') {
-        return { event, usage: event.usage ?? null, isFree: event.isFree === true };
+        return { hasText, event, usage: event.usage ?? null, isFree: event.isFree === true };
       }
     }
 
     return {
+      hasText,
       event: { kind: 'failed', error: 'unknown', detail: 'the model stream ended with no answer' },
       usage: null,
       isFree: false,
     };
   } catch (error) {
     return {
+      hasText,
       event: {
         kind: 'failed',
         error: 'unknown',

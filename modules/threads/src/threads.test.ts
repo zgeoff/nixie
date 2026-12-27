@@ -26,6 +26,7 @@ import type {
   Message,
   MessageTypes,
   NewRun,
+  ReservedReply,
   Shown,
   Step,
   StepTx,
@@ -3692,4 +3693,83 @@ test('it counts a reply from the message a cut step took, when the step runs aga
   const wakes = await ctx.readWakes('reply');
 
   expect(wakes).toStrictEqual([{ wakes: 1, wakes_in_row: 1 }]);
+});
+
+test('it rolls back two saves of one reply and can retry with the same reserved ID', async () => {
+  const ctx = await setupTest();
+
+  const rows: Message[] = [];
+  const ids: string[] = [];
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    const reply = await step.commit(async (tx) => {
+      await tx.take(unread);
+
+      return tx.reserveReply();
+    });
+
+    ids.push(reply.messageID);
+
+    const duplicate = step.commit(async (tx) => {
+      await tx.say({ text: 'Rolled back.' }, reply);
+      await tx.say({ text: 'Duplicate.' }, reply);
+    });
+
+    await expect(duplicate).rejects.toThrow('the reply was already saved');
+
+    const saved = await step.commit((tx) => tx.say({ text: 'Retried.' }, reply));
+
+    ids.push(saved);
+
+    await expect(step.commit((tx) => tx.say({ text: 'Again.' }, reply))).rejects.toThrow(
+      'the reply was already saved',
+    );
+
+    const past = await step.readPast(null, 10);
+
+    rows.push(...past);
+  };
+
+  await ctx.openBench('job');
+  await ctx.tell('job', 'hello');
+  await ctx.runBench();
+
+  expect(ids).toStrictEqual([expect.any(String), ids[0] ?? '']);
+  expect(rows[1]?.id).toBe(ids[0]);
+  expect(rows.map((row) => row.value)).toStrictEqual([{ text: 'hello' }, { text: 'Retried.' }]);
+});
+
+test('it refuses a reply reserved on another thread', async () => {
+  const ctx = await setupTest();
+
+  const reserved = Promise.withResolvers<ReservedReply>();
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit(async (tx) => {
+      await tx.take(unread);
+
+      const reply = await tx.reserveReply();
+
+      reserved.resolve(reply);
+    });
+  };
+
+  await ctx.openBench('first');
+  await ctx.tell('first', 'hello');
+  await ctx.runBench();
+
+  const reply = await reserved.promise;
+
+  ctx.script.bench = async (step) => {
+    await step.commit((tx) => tx.say({ text: 'Wrong thread.' }, reply));
+  };
+
+  await ctx.openBench('second');
+  await ctx.tell('second', 'hello');
+
+  await expect(ctx.runBench()).rejects.toThrow('the reply belongs to a different thread');
 });

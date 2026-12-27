@@ -3,7 +3,6 @@ import { use, useEffect, useRef, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { readAgain } from '../../system/act/read-again.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { useActors } from '../../system/actors/use-actors.ts';
 import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useLiveUnavailable } from '../../system/live/use-live-unavailable.ts';
@@ -11,6 +10,7 @@ import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ConversationChange, LiveConversation } from './apply-conversation-change.ts';
 import { applyConversationChange, emptyLiveConversation } from './apply-conversation-change.ts';
+import { dropReplies } from './drop-replies.ts';
 import { isConversationMessage } from './is-conversation-message.ts';
 import { mergeMessages } from './merge-messages.ts';
 import { OpenTurnContext } from './open-turn-context.ts';
@@ -21,6 +21,7 @@ import type { EndedTurn, Message, TurnPreview } from './types.ts';
 export interface ConversationView {
   readonly status: 'pending' | 'failed' | 'ready';
   readonly messages: readonly Message[];
+  readonly replies: LiveConversation['replies'];
   readonly turn: TurnPreview | null;
   readonly endedTurns: readonly EndedTurn[];
   readonly isLiveUnavailable: boolean;
@@ -61,7 +62,6 @@ export function useConversation(
   const queryClient = useQueryClient();
   const feed = useLiveFeed();
   const isLiveUnavailable = useLiveUnavailable();
-  const youID = useActors().youID;
   const openTurnID = use(OpenTurnContext);
 
   const newestPage = buildOperationQuery(nixie, 'conversation.read', {
@@ -115,7 +115,7 @@ export function useConversation(
   // The view listens from its first render. An event that arrives while the first page reads, or in
   // an empty conversation, reads the newest page, so its message still shows.
   useEffect(() => {
-    const state = { isStopped: false };
+    const state = { isStopped: false, round: 0 };
 
     const apply = (change: ConversationChange): void => {
       if (!state.isStopped) {
@@ -123,7 +123,9 @@ export function useConversation(
       }
     };
 
-    const catchUpMessages = async (isWanted: () => boolean): Promise<void> => {
+    const catchUpMessages = async (isWanted: () => boolean, reopened = false): Promise<void> => {
+      const round = state.round;
+
       const read = await readMessagesSince(
         shown.current.newest,
         pageSize,
@@ -131,7 +133,11 @@ export function useConversation(
         isWanted,
       );
 
-      apply({ kind: 'read', messages: read, youID });
+      apply({
+        kind: 'read',
+        messages: read,
+        reopened: reopened && round === state.round && isWanted(),
+      });
     };
 
     const readForgotten = async (isWanted: () => boolean): Promise<void> => {
@@ -183,7 +189,11 @@ export function useConversation(
       feed.addReader({
         operation: 'conversation.read',
         shouldRead: isConversationMessage,
-        read: (_event, signal) => runSafely(catchUpMessages, signal),
+        dropOld: () => {
+          state.round += 1;
+        },
+        read: (event, signal) =>
+          runSafely((wanted) => catchUpMessages(wanted, event === null), signal),
       }),
       feed.addReader({
         operation: 'conversation.read',
@@ -193,6 +203,12 @@ export function useConversation(
       feed.subscribe((event) => {
         if (event.kind === 'opened') {
           apply({ kind: 'opened' });
+        } else if (
+          event.kind === 'event' &&
+          event.event.eventKind === 'threads.said' &&
+          isConversationMessage(event.event)
+        ) {
+          apply({ kind: 'said', messageID: event.event.subject.id, erased: event.event.erased });
         } else if (event.kind === 'preview' && event.preview.threadID === CONVERSATION_THREAD_ID) {
           apply({ kind: 'preview', preview: event.preview });
         }
@@ -206,7 +222,7 @@ export function useConversation(
         stop();
       }
     };
-  }, [feed, nixie, youID]);
+  }, [feed, nixie]);
 
   const hasEarlier = earlier.hasEarlier ?? (page.data?.length ?? 0) >= pageSize;
   const oldest = messages[0]?.messageID;
@@ -260,11 +276,14 @@ export function useConversation(
     }
   }, [isLoadWanted, oldest]);
 
+  const visible = dropReplies(live, new Set(messages.map((message) => message.messageID)));
+
   return {
     status: pickStatus(page),
     messages,
-    turn: live.turn,
-    endedTurns: live.endedTurns,
+    replies: visible.replies,
+    turn: visible.turn,
+    endedTurns: visible.endedTurns,
     isLiveUnavailable,
     hasEarlier,
     pageStarts: [
