@@ -3,14 +3,13 @@ import { openLocalKeyRing } from '@heynixie/events';
 import { defineFeature, done, listOwnerSchemas } from '@heynixie/kernel';
 import type {
   ActionResult,
-  Clock,
   Host,
   LateNotice,
   OperationsOf,
   PolicyInput,
   Ruling,
 } from '@heynixie/kernel';
-import { startInstalledHost } from '@heynixie/kernel/test-utils';
+import { manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
@@ -84,7 +83,7 @@ export async function startOnceHost(plan: OnceHostPlan): Promise<StartedOnceHost
   const started = await startInstalledHost(opened.store, {
     isNew,
     keyRing: openLocalKeyRing(ROOT_KEY),
-    clock: buildStillClock(plan.atMs),
+    clock: manualClock(plan.atMs),
     ids: {
       uuid: () => crypto.randomUUID(),
       bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
@@ -358,30 +357,6 @@ function buildPostFeature(plan: OnceHostPlan) {
     },
     projections: [notes],
   });
-}
-
-// A clock whose time never moves: each sleep lasts until its signal aborts, as when a worker wakes.
-function buildStillClock(atMs: number): Clock {
-  return {
-    now: () => atMs,
-    sleep: (_durationMs, signal) => {
-      const woken = Promise.withResolvers<undefined>();
-
-      signal.addEventListener(
-        'abort',
-        () => {
-          woken.resolve(undefined);
-        },
-        { once: true },
-      );
-
-      if (signal.aborted) {
-        woken.resolve(undefined);
-      }
-
-      return woken.promise;
-    },
-  };
 }
 
 function pickRuling(input: PolicyInput, plan: OnceHostPlan): Ruling {

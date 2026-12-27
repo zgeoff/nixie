@@ -25,12 +25,19 @@ export function buildQuickClock() {
         }
 
         const waitMs = state.isReal || durationMs >= REAL_WAIT_FROM_MS ? durationMs : ROUND_GAP_MS;
-        const timer = setTimeout(resolve, waitMs);
 
-        signal.addEventListener('abort', () => {
+        const timer = setTimeout(() => {
+          signal.removeEventListener('abort', onAbort);
+
+          resolve();
+        }, waitMs);
+
+        const onAbort = () => {
           clearTimeout(timer);
           resolve();
-        });
+        };
+
+        signal.addEventListener('abort', onAbort, { once: true });
       }),
   };
 

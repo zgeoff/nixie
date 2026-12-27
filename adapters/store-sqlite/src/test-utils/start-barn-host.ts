@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { defineFeature, done } from '@heynixie/kernel';
-import type { AttemptContext, Clock, ProbeResult, Service } from '@heynixie/kernel';
-import { capabilityAllExcept, startInstalledHost } from '@heynixie/kernel/test-utils';
+import type { AttemptContext, ProbeResult, Service } from '@heynixie/kernel';
+import { capabilityAllExcept, manualClock, startInstalledHost } from '@heynixie/kernel/test-utils';
 import type { RetryRule } from '@heynixie/kernel/test-utils';
 import type { Migration, Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
@@ -49,7 +49,7 @@ export async function startBarnHost(plan: BarnPlan) {
   const opened = await openInlineStore(plan.path, { log: throwHookFailure });
 
   const store = plan.wrap?.(opened) ?? opened;
-  const clock = buildStillClock(plan.atMs);
+  const clock = manualClock(plan.atMs);
 
   const ids = {
     uuid: () => crypto.randomUUID(),
@@ -141,30 +141,6 @@ export async function startBarnHost(plan: BarnPlan) {
       invariant(read.kind === 'done', `the feature's hold read ended ${read.kind}`);
 
       return read.value.toSorted();
-    },
-  };
-}
-
-// A clock whose time never moves: each sleep lasts until its signal aborts, as when a worker wakes.
-function buildStillClock(atMs: number): Clock {
-  return {
-    now: () => atMs,
-    sleep: (_durationMs, signal) => {
-      const woken = Promise.withResolvers<undefined>();
-
-      signal.addEventListener(
-        'abort',
-        () => {
-          woken.resolve(undefined);
-        },
-        { once: true },
-      );
-
-      if (signal.aborted) {
-        woken.resolve(undefined);
-      }
-
-      return woken.promise;
     },
   };
 }
