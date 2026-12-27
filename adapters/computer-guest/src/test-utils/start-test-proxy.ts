@@ -20,7 +20,9 @@ export interface TestProxy {
 // The proxy that the browser leaves by: a tunnel to any name reaches the port it names on this
 // machine, and a scan answers what the test decides.
 export async function startTestProxy(
-  readRule: (request: ScannedRequest) => string | null | Promise<string | null> = readNoRule,
+  readRule: (
+    request: ScannedRequest,
+  ) => string | null | undefined | Promise<string | null> = readNoRule,
 ): Promise<TestProxy> {
   const scanned: ScannedRequest[] = [];
   const opened: string[] = [];
@@ -32,7 +34,15 @@ export async function startTestProxy(
       scanned.push(request);
     }
 
-    const answer = JSON.stringify({ rule: await readRule(request) });
+    const rule = await readRule(request);
+
+    if (rule === undefined) {
+      socket.destroy();
+
+      return;
+    }
+
+    const answer = JSON.stringify({ rule });
 
     socket.end(
       `HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${String(Buffer.byteLength(answer))}\r\nConnection: close\r\n\r\n${answer}`,

@@ -205,7 +205,7 @@ export async function startGuest(start: GuestStart): Promise<void> {
             display: DISPLAY,
             downloadsPath: DOWNLOADS_FOLDER,
             executablePath: CHROMIUM_LAUNCHER_PATH,
-            scan: makeLeavingScan(GUEST_TUNNEL_PORT),
+            scan: makeLeavingScan(GUEST_TUNNEL_PORT, start.clock),
             hasTypedValue,
             checkRequest: deskStart.checkRequest,
             log: start.log,
