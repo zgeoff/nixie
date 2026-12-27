@@ -1,10 +1,14 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { waitFor } from '@zgeoff/testing';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { startMCPHost } from './start-mcp-host.ts';
 import { startStandInServer } from './start-stand-in-server.ts';
 
 async function setupTest() {
+  // Bun runs cleanup in registration order, so the host must register before the server.
+  const stack = createTestStack();
+
   const server = await startStandInServer({
     tools: [
       {
@@ -62,13 +66,13 @@ async function setupTest() {
     ],
   });
 
-  const host = await startMCPHost('orchard', server);
+  const host = await startMCPHost(stack, 'orchard', server);
 
   await waitFor(() => {
     expect(host.listTools()).toHaveLength(4);
   });
 
-  return { ...host, server };
+  return Object.assign(host, { server, stack });
 }
 
 test('it uses a tool of a server from the conversation and disconnects the server, with no restart', async () => {
@@ -127,6 +131,69 @@ test('it stays signed in to a server over a restart, with its tools', async () =
     sources: [],
     value: { text: 'twelve trees for {"row":5}', pictures: [] },
   });
+});
+
+test('it answers a question from a turn on the restarted host', async () => {
+  const ctx = await setupTest();
+
+  const previous = ctx.you;
+
+  ctx.server.setTools([
+    {
+      listing: {
+        name: 'pick_apple',
+        description: 'Picks an apple.',
+        inputSchema: { type: 'object' },
+      },
+      answer: () => ({ content: [{ type: 'text', text: 'picked' }] }),
+    },
+  ]);
+
+  const current = await ctx.restart();
+
+  // The tools from the store are visible before the restarted host lists them again.
+  await waitFor(() => {
+    expect(ctx.listTools()).toStrictEqual(['orchard.pick_apple']);
+  });
+
+  await ctx.runTurn([{ name: 'orchard_pick_apple', input: {} }]);
+
+  const stopped = await previous.act('kernel.questions', { state: 'open' });
+  const questions = await ctx.readQuestions();
+  const approve = await ctx.readApproval();
+
+  await approve();
+
+  await waitFor(() => {
+    expect(ctx.server.requests).toHaveLength(3);
+  });
+
+  const remaining = await ctx.readQuestions();
+
+  expect(ctx.you).toBe(current);
+  expect(stopped).toStrictEqual({ kind: 'stopped', hasBegun: false });
+  expect(questions.map((question) => question.operation)).toStrictEqual(['orchard.pick_apple']);
+  expect(remaining).toStrictEqual([]);
+
+  expect(ctx.server.requests).toStrictEqual([
+    { method: 'tools/list', tool: null },
+    { method: 'tools/list', tool: null },
+    { method: 'tools/call', tool: 'pick_apple' },
+  ]);
+});
+
+test('it leaves an approval read before a restart on the stopped host', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'pear' } }]);
+
+  const approve = await ctx.readApproval();
+
+  await ctx.restart();
+
+  const answered = await approve();
+
+  expect(answered).toStrictEqual({ kind: 'stopped', hasBegun: false });
 });
 
 test('it lets a rule for the server alone cover each of its tools', async () => {
@@ -535,4 +602,25 @@ test('it stops a call by a rule on an argument that holds no text', async () => 
     questions: 1,
     calls: [],
   });
+});
+
+test('it stops the replacement host when cleanup begins during restart', async () => {
+  const ctx = await setupTest();
+
+  const restarting = ctx.restart();
+
+  await ctx.stack.disposeAsync();
+
+  const you = await restarting;
+  const stopped = await you.act('kernel.questions', { state: 'open' });
+
+  expect(stopped).toStrictEqual({ kind: 'stopped', hasBegun: false });
+});
+
+test('it refuses a restart after cleanup', async () => {
+  const ctx = await setupTest();
+
+  await ctx.stack.disposeAsync();
+
+  await expect(ctx.restart()).rejects.toThrow('the host fixture has been disposed');
 });

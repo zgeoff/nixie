@@ -17,8 +17,8 @@ import { z } from 'zod';
 import { runLogExport } from '../../host/run-log-export.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
+import { stopTestNixie } from '../../start/test-utils/stop-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
-import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { installWithToolServer } from '../../test-utils/recover/install-with-tool-server.ts';
 import type { SignInDoor } from './start-sign-in-door.ts';
 
@@ -34,8 +34,7 @@ interface OrchardTask {
 
 // The standard distribution as nixie start starts it, on the real network, signed in to one server on
 // this machine under the name. The host stops when the test ends.
-export async function startMCPHost(name: string, server: SignInDoor) {
-  const stack = createTestStack();
+export async function startMCPHost(stack: AsyncDisposableStack, name: string, server: SignInDoor) {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-mcp-'));
 
   stack.defer(() => {
@@ -94,19 +93,31 @@ export async function startMCPHost(name: string, server: SignInDoor) {
 
     invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
-    stack.defer(async () => {
-      await started.nixie.stop({ graceMs: 0 });
-    });
-
     return started.nixie;
   };
 
-  let nixie = await start();
+  let running = start();
 
-  const you = nixie.you;
+  stack.defer(async () => {
+    const current = await running;
+
+    await stopTestNixie(current);
+  });
+
+  const restart = async () => {
+    const current = await running;
+
+    await stopTestNixie(current);
+
+    return start();
+  };
+
+  let nixie = await running;
 
   const readTurnsEnded = async () => {
-    const transcript = await you.act('agent.transcript', { threadID: CONVERSATION_THREAD_ID });
+    const transcript = await nixie.you.act('agent.transcript', {
+      threadID: CONVERSATION_THREAD_ID,
+    });
 
     invariant(transcript.kind === 'done', `the transcript read ended ${transcript.kind}`);
 
@@ -114,7 +125,7 @@ export async function startMCPHost(name: string, server: SignInDoor) {
   };
 
   const readQuestions = async () => {
-    const questions = await you.act('kernel.questions', { state: 'open' });
+    const questions = await nixie.you.act('kernel.questions', { state: 'open' });
 
     invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
 
@@ -122,7 +133,9 @@ export async function startMCPHost(name: string, server: SignInDoor) {
   };
 
   return {
-    you,
+    get you() {
+      return nixie.you;
+    },
 
     // Each line for the person who runs nixie.
     lines,
@@ -134,14 +147,16 @@ export async function startMCPHost(name: string, server: SignInDoor) {
     listTools: () =>
       [...nixie.host.effects().keys()].filter((operation) => operation.startsWith(`${name}.`)),
     writeRule: async (body: RuleBody) => {
-      const written = await you.act('rules.change', { kind: 'write', body });
+      const written = await nixie.you.act('rules.change', { kind: 'write', body });
 
       invariant(written.kind === 'done', `the rule write ended ${JSON.stringify(written)}`);
     },
 
     // Has the assistant load tools by search, as it does on a model that can.
     chooseSearchingModel: () =>
-      you.act('models.choose', { conversation: { provider: 'shed', model: 'orchard-small' } }),
+      nixie.you.act('models.choose', {
+        conversation: { provider: 'shed', model: 'orchard-small' },
+      }),
 
     // Has the assistant use the tools one after another in one turn, and waits for its end.
     runTurn: async (toolUses: readonly ScriptedToolUse[]) => {
@@ -149,7 +164,7 @@ export async function startMCPHost(name: string, server: SignInDoor) {
 
       scripted.push(...toolUses.map((use) => ({ toolUses: [use] })), { text: 'That is done.' });
 
-      const posted = await you.act('conversation.post', { text: 'See to the orchard.' });
+      const posted = await nixie.you.act('conversation.post', { text: 'See to the orchard.' });
 
       invariant(posted.kind === 'done', `the post ended ${posted.kind}`);
 
@@ -165,7 +180,7 @@ export async function startMCPHost(name: string, server: SignInDoor) {
 
     // Creates an ongoing task that rests until your message, with only the tools and the places given.
     createTask: async (task: OrchardTask) => {
-      const created = await you.act('tasks.create', {
+      const created = await nixie.you.act('tasks.create', {
         name: task.name,
         brief: 'Look after the orchard.',
         ongoing: true,
@@ -183,7 +198,10 @@ export async function startMCPHost(name: string, server: SignInDoor) {
         useTool: async (toolUse: ScriptedToolUse) => {
           scripted.push({ toolUses: [toolUse] }, { text: 'That is done.' });
 
-          const posted = await you.act('tasks.post', { to: taskID, text: 'See to the orchard.' });
+          const posted = await nixie.you.act('tasks.post', {
+            to: taskID,
+            text: 'See to the orchard.',
+          });
 
           invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
         },
@@ -192,6 +210,8 @@ export async function startMCPHost(name: string, server: SignInDoor) {
 
     // Your yes to the one open card as it is drawn now, to press at once or later.
     readApproval: async () => {
+      const you = nixie.you;
+
       const [question] = await readQuestions();
 
       invariant(question?.description.kind === 'drawn', 'one open question has its description');
@@ -217,9 +237,11 @@ export async function startMCPHost(name: string, server: SignInDoor) {
 
     // Stops this host and starts another on the same store, and returns yours on it.
     restart: async () => {
-      await nixie.stop({ graceMs: 0 });
+      invariant(!stack.disposed, 'the host fixture has been disposed');
 
-      nixie = await start();
+      running = restart();
+
+      nixie = await running;
 
       return nixie.you;
     },
