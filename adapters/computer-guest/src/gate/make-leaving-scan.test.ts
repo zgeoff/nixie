@@ -1,7 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { makeLeavingScan } from './make-leaving-scan.ts';
 
-function setupTest(answer: () => Response) {
+function setupTest(answer: () => Response | Promise<Response>) {
   const asked: unknown[] = [];
 
   const proxy = Bun.serve({
@@ -21,8 +23,9 @@ function setupTest(answer: () => Response) {
   onTestFinished(() => proxy.stop(true));
 
   const request = { url: 'https://shop.example/', headers: 'GET /', body: '' };
+  const clock = createFakeClock();
 
-  return { asked, request, scan: makeLeavingScan(proxy.port ?? 0) };
+  return { asked, request, clock, scan: makeLeavingScan(proxy.port ?? 0, clock) };
 }
 
 test('it lets a request go on a null rule, and asks about all of it', async () => {
@@ -47,7 +50,10 @@ test.each([
 
   const refusal = await ctx.scan(ctx.request);
 
-  expect(refusal).toBe(row.refusal);
+  expect({ refusal, asked: ctx.asked }).toStrictEqual({
+    refusal: row.refusal,
+    asked: [ctx.request],
+  });
 });
 
 test('it keeps a request in when no proxy listens', async () => {
@@ -66,4 +72,36 @@ test('it keeps a request in when no proxy listens', async () => {
   const refusal = await scan({ url: 'https://shop.example/', headers: '', body: '' });
 
   expect(refusal).toBe('the scan did not answer');
+});
+
+test('it limits simultaneous scans and expires queued assets on the original deadline', async () => {
+  const gate = Promise.withResolvers<void>();
+
+  onTestFinished(() => {
+    gate.resolve();
+  });
+
+  const ctx = setupTest(async () => {
+    await gate.promise;
+
+    return Response.json({ rule: null });
+  });
+
+  const assets = Array.from({ length: 12 }, (_, index) => ({
+    ...ctx.request,
+    url: `https://shop.example/${String(index)}.css`,
+  }));
+
+  const pending = Promise.all(assets.map((asset) => ctx.scan(asset)));
+
+  await waitFor(() => {
+    expect(ctx.asked).toHaveLength(4);
+  });
+
+  ctx.clock.advance(30_000);
+
+  expect({ refusals: await pending, sent: ctx.asked.length }).toStrictEqual({
+    refusals: assets.map(() => 'the scan did not answer'),
+    sent: 4,
+  });
 });

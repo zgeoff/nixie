@@ -6,7 +6,7 @@ import { waitFor } from '@zgeoff/testing';
 import { launchBrowser } from '../browser/launch-browser.ts';
 import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
 import { buildCallScript } from '../test-utils/build-call-script.ts';
-import type { ScannedRequest } from '../test-utils/start-test-proxy.ts';
+import type { ScanAnswer, ScannedRequest } from '../test-utils/start-test-proxy.ts';
 import { startTestProxy } from '../test-utils/start-test-proxy.ts';
 import type { TestPages } from '../test-utils/start-test-site.ts';
 import { startTestSite } from '../test-utils/start-test-site.ts';
@@ -15,7 +15,7 @@ import type { GateOptions } from './types.ts';
 
 interface SetupOptions extends Partial<GateOptions> {
   readonly pages: TestPages;
-  readonly readRule?: (request: ScannedRequest) => string | null | Promise<string | null>;
+  readonly readRule?: (request: ScannedRequest) => ScanAnswer | Promise<ScanAnswer>;
 }
 
 async function setupTest(options: SetupOptions) {
@@ -513,5 +513,58 @@ test('it scans a request of a hidden frame, with a header that the frame set and
 
   await waitFor(() => {
     expect(ctx.site.arrived.map((request) => request.body)).toStrictEqual(['', 'plain']);
+  });
+});
+
+test('it loads parallel assets after dropped scans and keeps a refused asset in', async () => {
+  const dropped = new Set<string>();
+
+  let attempts = 0;
+  let refusals = 0;
+
+  const ctx = await setupTest({
+    pages: { '/asset': 'loaded' },
+    readRule: (request) => {
+      const url = request.url;
+
+      if (url.endsWith('/asset?blocked')) {
+        refusals += 1;
+
+        return refusals === 1 ? 'known-value' : null;
+      }
+
+      if (url.endsWith('/asset?0')) {
+        attempts += 1;
+
+        return attempts <= 7 ? { drop: 'headers' } : null;
+      }
+
+      if (url.includes('/asset?') && !dropped.has(url)) {
+        dropped.add(url);
+
+        return { drop: 'body' };
+      }
+
+      return null;
+    },
+  });
+
+  await ctx.page.goto(ctx.shop);
+
+  const results: unknown = await ctx.page.evaluate(`Promise.all(
+    [...Array(12).keys(), 'blocked'].map(async key => {
+      try {
+        return await (await fetch('/asset?' + key)).text()
+      } catch {
+        return 'blocked'
+      }
+    })
+  )`);
+
+  expect({ results, refusals, attempts, dropped: dropped.size }).toStrictEqual({
+    results: [...Array.from({ length: 12 }, () => 'loaded'), 'blocked'],
+    refusals: 1,
+    attempts: 8,
+    dropped: 11,
   });
 });
