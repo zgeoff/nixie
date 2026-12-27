@@ -77,7 +77,9 @@ test('it keeps a request in when no proxy listens', async () => {
 test('it limits simultaneous scans and expires queued assets on the original deadline', async () => {
   const gate = Promise.withResolvers<void>();
 
-  onTestFinished(() => gate.resolve());
+  onTestFinished(() => {
+    gate.resolve();
+  });
 
   const ctx = setupTest(async () => {
     await gate.promise;

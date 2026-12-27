@@ -44,7 +44,7 @@ export function makeLeavingScan(port: number, clock: Clock = systemClock): ScanL
 
       const next = waiting.values().next();
 
-      if (next.done) {
+      if (next.done === true) {
         active -= 1;
       } else {
         waiting.delete(next.value);
