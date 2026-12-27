@@ -17,9 +17,10 @@ function setupTest() {
   const open = new Set<object>();
 
   const counts = { opened: 0 };
+  const failures: Error[] = [];
 
-  const spy = spyOn(search, 'create').mockImplementation((options) =>
-    create({
+  const spy = spyOn(search, 'create').mockImplementation((options) => {
+    const service = create({
       ...options,
       openKeywordIndex: () => {
         const index = options.openKeywordIndex();
@@ -36,14 +37,27 @@ function setupTest() {
           },
         };
       },
-    }),
-  );
+    });
+
+    return {
+      ...service,
+      close: async () => {
+        await service.close();
+
+        const failure = failures.shift();
+
+        if (failure) {
+          throw failure;
+        }
+      },
+    };
+  });
 
   onTestFinished(() => {
     spy.mockRestore();
   });
 
-  return { readIndexes: () => ({ hasOpened: counts.opened > 0, open: open.size }) };
+  return { failures, readIndexes: () => ({ hasOpened: counts.opened > 0, open: open.size }) };
 }
 
 test('it keeps a message and waits while no reply was queued', async () => {
@@ -578,3 +592,69 @@ test.each(['restart', 'crash'] as const)(
     });
   },
 );
+
+test('it preserves the refused start and the search close failure', async () => {
+  const ctx = setupTest();
+
+  const failure = new Error('search close failed');
+
+  ctx.failures.push(failure);
+
+  const reserved = defineFeature<object>()({ name: 'system', subjects: {}, migrations: [] });
+
+  const started = startTestDistribution((given) => ({
+    features: [...buildGarden(given).features, reserved.feature({ operations: {} })],
+  }));
+
+  await expect(started).rejects.toMatchObject({
+    errors: [expect.objectContaining({ message: expect.stringContaining('system') }), failure],
+  });
+});
+
+test('it releases later indexes and the model when a crashed search fails to close', async () => {
+  const ctx = setupTest();
+
+  const failure = new Error('search close failed');
+
+  ctx.failures.push(failure);
+
+  // Catch the hook's rejection so Bun runs the checks registered after it.
+  const cleanup = await import('./make-close-distribution.ts');
+
+  const makeClose = cleanup.makeCloseDistribution;
+  const errors: unknown[] = [];
+
+  const spy = spyOn(cleanup, 'makeCloseDistribution').mockImplementation((searches, closeModel) => {
+    const close = makeClose(searches, closeModel);
+
+    return async () => {
+      try {
+        await close();
+      } catch (error) {
+        errors.push(error);
+      }
+    };
+  });
+
+  onTestFinished(() => {
+    spy.mockRestore();
+  });
+
+  const distribution = await startTestDistribution(buildGarden);
+
+  await distribution.crash();
+  await distribution.crash();
+
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  stack.defer(async () => {
+    expect(errors).toStrictEqual([failure]);
+    expect(ctx.readIndexes()).toStrictEqual({ hasOpened: true, open: 0 });
+
+    await expect(distribution.model.reply({ text: 'Too late' })).rejects.toThrow(
+      'the test model has closed',
+    );
+  });
+});
