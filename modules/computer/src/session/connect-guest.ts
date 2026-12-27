@@ -21,6 +21,7 @@ import type { PageChecks } from '../types.ts';
 import type { AskOptions, GuestConnection, ScreenListener } from './types.ts';
 
 export interface ConnectOptions {
+  readonly helloSignal?: AbortSignal;
   readonly hello: Omit<Hello, 'kind'>;
   readonly pageChecks: Pick<PageChecks, 'findRequestRefusal'>;
   readonly signal?: AbortSignal;
@@ -47,6 +48,7 @@ interface ConnectionState {
   // by its page, each fill that may still have news after the reply
   readonly fills: Map<string, OpenAsk>;
   nextID: number;
+  interruptsOpen: boolean;
   screen: ScreenListener | null;
 }
 
@@ -56,7 +58,9 @@ export async function connectGuest(
   sandbox: Pick<Guest, 'spawn'>,
   options: ConnectOptions,
 ): Promise<GuestConnection> {
-  options.signal?.throwIfAborted();
+  const hello = options.helloSignal ?? options.signal;
+
+  hello?.throwIfAborted();
 
   const stream = await sandbox.spawn({ argv: CONNECT_ARGV, maxMessageBytes: MAX_FRAME_BYTES });
 
@@ -67,22 +71,31 @@ export async function connectGuest(
     asks: new Map(),
     fills: new Map(),
     nextID: 1,
+    interruptsOpen: false,
     screen: null,
   };
 
   const ended = readMessages(state);
-  const abort = Promise.withResolvers<never>();
 
   const onAbort = (): void => {
-    abort.reject(options.signal?.reason);
+    state.ready.reject(hello?.reason);
   };
 
-  options.signal?.addEventListener('abort', onAbort, { once: true });
+  hello?.addEventListener('abort', onAbort, { once: true });
 
   try {
-    await sendMessage(state, { kind: 'hello', ...options.hello });
+    if (hello?.aborted === true) {
+      onAbort();
+    } else {
+      await Promise.race([
+        state.ready.promise,
+        sendMessage(state, { kind: 'hello', ...options.hello }),
+      ]);
+    }
 
-    const ready = await Promise.race([state.ready.promise, abort.promise]);
+    const ready = await state.ready.promise;
+
+    state.interruptsOpen = ready.interruptsOpen === true;
 
     return {
       guest: ready.guest,
@@ -117,7 +130,7 @@ export async function connectGuest(
 
     throw error;
   } finally {
-    options.signal?.removeEventListener('abort', onAbort);
+    hello?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -289,19 +302,53 @@ async function sendAsk(
   };
 
   const onAbort = (): void => {
+    // A bridge can be stopped as soon as this ask ends. Wait for the guest to
+    // receive the interruption and finish the tab before letting that happen.
+    if (ask.kind === 'open' && state.interruptsOpen && options.signal.reason === 'take-over') {
+      void interruptOpen();
+
+      return;
+    }
+
     open.reply.reject(options.signal.reason);
 
     ignoreRejection(sendMessage(state, { kind: 'give-up', id }), 'a lost connection asks nothing');
+  };
+
+  // The ask signal has already fired. The connection still has its original attempt deadline.
+  const deadline = state.options.signal;
+
+  const stopWaiting = (): void => {
+    open.reply.reject(deadline?.reason);
+  };
+
+  const interruptOpen = async (): Promise<void> => {
+    try {
+      deadline?.throwIfAborted();
+      deadline?.addEventListener('abort', stopWaiting, { once: true });
+
+      await sendMessage(state, { kind: 'give-up', id, reason: 'take-over' });
+    } catch (error) {
+      open.reply.reject(error);
+    }
   };
 
   state.asks.set(id, open);
   options.signal.addEventListener('abort', onAbort, { once: true });
 
   try {
-    await sendMessage(state, { kind: 'ask', id, ask });
+    // Observe the reply immediately. The write can stall even after the guest hears it.
+    await Promise.race([open.reply.promise, sendMessage(state, { kind: 'ask', id, ask })]);
 
-    return await open.reply.promise;
+    const reply = await open.reply.promise;
+
+    if (reply.kind === 'stopped') {
+      options.signal.throwIfAborted();
+    }
+
+    return reply;
   } finally {
+    deadline?.removeEventListener('abort', stopWaiting);
     options.signal.removeEventListener('abort', onAbort);
     state.asks.delete(id);
   }

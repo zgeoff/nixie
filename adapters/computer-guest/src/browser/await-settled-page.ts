@@ -10,11 +10,19 @@ const WHOLE_LIMIT_MS = 20_000;
 // Waits until the page has loaded, has no fetch under way, and its text reads the same twice in a
 // row. A page that never goes quiet goes on after the limit. The limit starts again on a new page,
 // and a page load that is under way doesn't count towards it.
-export async function awaitSettledPage(tab: Tab, quietMs: number): Promise<void> {
+export async function awaitSettledPage(
+  tab: Tab,
+  quietMs: number,
+  signal?: AbortSignal,
+): Promise<void> {
   const state = { waitedMs: 0, text: '' };
   const startedMs = performance.now();
 
   while (state.waitedMs < quietMs && performance.now() - startedMs < WHOLE_LIMIT_MS) {
+    if (signal?.aborted === true) {
+      return;
+    }
+
     const roundMs = performance.now();
     const documents = tab.documents;
 

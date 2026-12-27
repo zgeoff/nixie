@@ -29,6 +29,9 @@ export interface Tab {
   // the page loads of the tab that have not finished yet
   pendingLoads: number;
 
+  // Every main-frame navigation, including ones that have yet to commit.
+  loadsStarted: number;
+
   // the document that holds a value which nixie typed, or null
   typedOn: number | null;
 

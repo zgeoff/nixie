@@ -35,13 +35,31 @@ export async function openTab(
   const page = await openPage(state);
   const tab = await createTab(state, page);
 
+  const interrupted = buildStop('failed', { mayHaveActed: true });
+
   const reply = await settleByAbort(
-    () => goTab(tab, { address, withPicture: request.withPicture }),
+    (runAct) =>
+      goTab(
+        tab,
+        { address, withPicture: request.withPicture },
+        { signal, stop: interrupted, runAct },
+      ),
     signal,
-    buildStop('failed'),
+    interrupted,
   );
 
-  if (reply.kind !== 'page') {
+  // A redirect still needs the host's ruling. Keep only the requested document,
+  // with no navigation left that could land after the person takes over.
+  const keep =
+    (reply === interrupted || reply.kind === 'page') &&
+    signal.reason === 'take-over' &&
+    tab.response !== null &&
+    page.url() === address &&
+    tab.documents === 1 &&
+    tab.loadsStarted === 1 &&
+    tab.gate.takeRefusal(tab.frameID) === null;
+
+  if ((reply.kind !== 'page' || signal.aborted) && !keep) {
     await closePage(state, page);
   }
 

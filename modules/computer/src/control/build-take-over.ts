@@ -10,6 +10,7 @@ import {
   PAST_LIMIT_MS,
   TAKEN_OVER,
 } from '../constants.ts';
+import type { DesktopPlan } from '../session/open-desktop.ts';
 import { readControl } from '../state/read-control.ts';
 import type { ComputerScope, ControlRow } from '../types.ts';
 import { controlRefusal } from './control-refusal.ts';
@@ -47,7 +48,7 @@ const PAGE_CLOSED: ControlRefusal = {
 // Gives the desktop to the page that asks, once the assistant's act under way has ended. From the
 // moment it is asked, no new act starts.
 export function buildTakeOver(
-  plan: ControlPlan,
+  plan: ControlPlan & { readonly desktop: DesktopPlan },
 ): Operation<
   ComputerScope,
   z.infer<typeof input>,
@@ -98,6 +99,12 @@ export function buildTakeOver(
 
       await tx.hold(desktop, TAKEN_OVER);
 
+      tx.afterCommit(() => {
+        if (live.watches.has(asked.connectionID)) {
+          plan.desktop.acts.takeOver.abort('take-over');
+        }
+      });
+
       return tx.send({ connectionID: asked.connectionID, desktopID: desktop.id });
     },
     send: {
@@ -133,6 +140,11 @@ export function buildTakeOver(
         return null;
       },
       record: async (tx, intent, outcome) => {
+        // The lane has drained any open claimed before this take-over.
+        tx.afterCommit(() => {
+          plan.desktop.acts.takeOver = new AbortController();
+        });
+
         const control = await readControl(tx);
 
         const isHere = live.watches.has(intent.connectionID);

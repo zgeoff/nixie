@@ -214,6 +214,7 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
       isNewDisk,
       checksDownloads: true,
       readsReceipts: true,
+      interruptsOpen: true,
     });
 
     // nixie answers no question before it hears that the guest is ready
@@ -258,7 +259,9 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
       return;
     }
 
-    if (reply === null && ending.done !== null) {
+    if (controller.signal.reason === 'take-over') {
+      sendMessage(connection.socket, { kind: 'reply', id, reply: reply ?? FAILED_REPLY });
+    } else if (reply === null && ending.done !== null) {
       sendMessage(connection.socket, {
         kind: 'reply',
         id,
@@ -414,7 +417,7 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
         ignoreRejection(runAsk(connection, asked), 'a failed ask has its own reply');
       })
       .with({ kind: 'give-up' }, (given) => {
-        connection.asks.get(given.id)?.abort();
+        connection.asks.get(given.id)?.abort(given.reason);
       })
       .with({ kind: 'answer' }, (told) => {
         connection.questions.settle(told.id, told.answer);

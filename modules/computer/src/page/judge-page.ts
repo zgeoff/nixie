@@ -21,6 +21,7 @@ const READ_LIMIT = 4;
 
 export interface FirstRead {
   readonly page: GuestPage;
+  readonly signal?: AbortSignal;
 
   // Whether the ask that gave the page can have changed something.
   readonly mayHaveActed: boolean;
@@ -64,6 +65,9 @@ export async function judgePage(
     for (const [origin, denied] of next) {
       withheld.set(origin, denied);
     }
+
+    // Finish checking a reply already in flight, but never start another read on take-over.
+    first.signal?.throwIfAborted();
 
     const reply = await guest.ask(
       { kind: 'read', tab: page.tab, withPicture: false, withheld: [...withheld.keys()] },

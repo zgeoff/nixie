@@ -22,6 +22,7 @@ export interface DesktopPlan {
   // The acts that have the desktop open, and when the last one let go.
   readonly acts: {
     open: number;
+    takeOver: AbortController;
     lastEndedAtMs: number;
     pendingPageActionID: string | null;
   };
@@ -36,14 +37,21 @@ export interface Desktop extends AsyncDisposable {
 
 type OpeningContext = Pick<AttemptContext<ComputerScope>, 'network' | 'read' | 'signal' | 'write'>;
 
+interface DesktopSignals {
+  readonly signal?: AbortSignal;
+  readonly helloSignal?: AbortSignal;
+}
+
 // own: with the attempt's own right to contact any site. last: with that of the last action that had it,
 // for an act on one page or on the screen.
 export async function openDesktop(
   plan: DesktopPlan,
   context: OpeningContext,
   by: 'last' | 'own',
-  signal: AbortSignal = context.signal,
+  options: DesktopSignals = {},
 ): Promise<Desktop> {
+  const signal = options.signal ?? context.signal;
+
   context.signal.throwIfAborted();
   context.signal.addEventListener('abort', startAct(plan), { once: true });
 
@@ -51,7 +59,7 @@ export async function openDesktop(
     ? openOwn(plan, context, signal)
     : openLast(plan, context, signal));
 
-  return connectWith(plan, sandbox, { write: context.write, signal });
+  return connectWith(plan, sandbox, { write: context.write, ...options, signal });
 }
 
 // Counts an act on the desktop until the caller ends it.
@@ -70,12 +78,13 @@ export function startAct(plan: Pick<DesktopPlan, 'acts' | 'now'>): () => void {
 export async function connectWith(
   plan: DesktopPlan,
   sandbox: OpenSandbox,
-  context: Pick<OpeningContext, 'write'> & { readonly signal?: AbortSignal },
+  context: Pick<OpeningContext, 'write'> & DesktopSignals,
 ): Promise<Desktop> {
   const facts = await readFactsOrClose(plan, sandbox, context);
 
   return connectDesktop(plan, sandbox, {
     facts,
+    ...(context.helloSignal === undefined ? {} : { helloSignal: context.helloSignal }),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
     onCleared: (clearingIDs) =>
       context.write(async (tx) => {
@@ -182,9 +191,8 @@ export function openWithAction(
   });
 }
 
-export interface Connecting {
+export interface Connecting extends DesktopSignals {
   readonly facts: DesktopFacts;
-  readonly signal?: AbortSignal;
   readonly onCleared: (clearingIDs: readonly string[]) => Promise<void>;
 }
 
@@ -206,6 +214,7 @@ export async function connectDesktop(
         firstTab: plan.run.lastTab + 1,
       },
       pageChecks: plan.pageChecks,
+      helloSignal: connecting.helloSignal ?? signal,
       signal,
     });
 

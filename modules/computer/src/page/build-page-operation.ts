@@ -3,6 +3,7 @@ import type { Files } from '@heynixie/files';
 import type { AttemptContext } from '@heynixie/kernel';
 import { buildActOperation } from '../act/build-act-operation.ts';
 import type { ActFields, ActOperation, Acted } from '../act/build-act-operation.ts';
+import { buildRefused } from '../act/refuse-act.ts';
 import { toActRefused } from '../act/to-act-refused.ts';
 import type { ActRefused } from '../act/types.ts';
 import { SOLVE_LIMIT_MS } from '../challenge/types.ts';
@@ -117,18 +118,43 @@ async function runPageAttempt<Input extends object>(
     return { kind: 'acted', value: { kind: 'saved', view: asked.saved } };
   }
 
-  await using desktop = await openDesktop(plan.desktop, context, spec.opens);
+  // A take-over can commit after the lane claim but before readAsk returns.
+  const signal =
+    asked.ask.kind === 'open'
+      ? AbortSignal.any([context.signal, plan.desktop.acts.takeOver.signal])
+      : context.signal;
 
-  if (asked.view !== null && asked.view.guest !== desktop.guest.guest) {
-    return toActRefused({ reason: 'gone', mayHaveActed: false });
+  try {
+    signal.throwIfAborted();
+
+    await using desktop = await openDesktop(plan.desktop, context, spec.opens, {
+      helloSignal: signal,
+    });
+
+    if (asked.view !== null && asked.view.guest !== desktop.guest.guest) {
+      return toActRefused({ reason: 'gone', mayHaveActed: false });
+    }
+
+    const read = await runPageAsk(plan, context, {
+      desktop,
+      signal,
+      isOwn: spec.opens === 'own',
+      ask: asked.ask,
+      ...(asked.picture === undefined ? {} : { picture: asked.picture }),
+    });
+
+    if (read.kind === 'refused') {
+      return read;
+    }
+
+    signal.throwIfAborted();
+
+    return { kind: 'acted', value: read };
+  } catch (error) {
+    if (context.signal.aborted || signal.reason !== 'take-over' || error !== signal.reason) {
+      throw error;
+    }
+
+    return buildRefused('taken-over', 'A person asked to take over. The tab may already be open.');
   }
-
-  const read = await runPageAsk(plan, context, {
-    desktop,
-    isOwn: spec.opens === 'own',
-    ask: asked.ask,
-    ...(asked.picture === undefined ? {} : { picture: asked.picture }),
-  });
-
-  return read.kind === 'refused' ? read : { kind: 'acted', value: read };
 }
