@@ -10,7 +10,9 @@ function setupTest() {
       isOwner: (actor) => actor.id === given.owner.id,
     });
 
-    const tasks = createTasks(options);
+    // A small page crosses into the next one with a few runs.
+    const runsPerPage = 3;
+    const tasks = createTasks({ ...options, runsPerPage });
 
     // The three ways to send a message share a tool name and cannot share one capability.
     const operations = tasks.feature.operations;
@@ -33,31 +35,72 @@ function setupTest() {
 test('it lists each past run once across its pages', async () => {
   const ctx = await setupTest();
 
-  const names = Array.from({ length: 52 }, (_, index) => `Bed ${index}`);
+  // The setup gives a page 3 runs, so 5 runs fill one page and start the next.
+  for (const index of [0, 1, 2, 3, 4]) {
+    const task = await ctx.owner.act('tasks.create', {
+      name: `Bed ${index}`,
+      brief: 'Dig it.',
+      report: 'none',
+    });
 
-  // With no model selected, each run waits until the user stops it.
-  const batchSize = 10;
-
-  for (let index = 0; index < names.length; index += batchSize) {
-    const batch = names.slice(index, index + batchSize);
-
-    const tasks = await Promise.all(
-      batch.map((name) =>
-        ctx.owner.act('tasks.create', { name, brief: 'Dig it.', report: 'none' }),
-      ),
-    );
-
-    await Promise.all(tasks.map((task) => ctx.owner.act('tasks.stop', { taskID: task.taskID })));
+    // With no model selected, each run waits until the user stops it.
+    await ctx.owner.act('tasks.stop', { taskID: task.taskID });
   }
 
   const first = await ctx.owner.act('tasks.runs', {});
   const second = await ctx.owner.act('tasks.runs', { cursor: first.cursor ?? '' });
 
-  const listed = [...first.runs, ...second.runs].map((run) => run.name);
+  const stopped = {
+    runID: expect.any(String),
+    taskID: expect.any(String),
+    threadID: expect.any(String),
+    outcome: 'stopped' as const,
+    failure: null,
+    turns: 0,
+    dollars: 0,
+    unpriced: 0,
+    report: null,
+    isReportCut: false,
 
-  expect({
-    sizes: [first.runs.length, second.runs.length],
-    end: second.cursor,
-    listed: listed.toSorted(),
-  }).toStrictEqual({ sizes: [50, 2], end: null, listed: names.toSorted() });
+    // The test's clock stands at its start.
+    openedAtMs: 0,
+    endedAtMs: 0,
+    startedBy: null,
+  };
+
+  expect([first, second]).toStrictEqual([
+    {
+      runs: [
+        { ...stopped, name: 'Bed 4' },
+        { ...stopped, name: 'Bed 3' },
+        { ...stopped, name: 'Bed 2' },
+      ],
+      passed: [],
+      cursor: expect.any(String),
+    },
+    {
+      runs: [
+        { ...stopped, name: 'Bed 1' },
+        { ...stopped, name: 'Bed 0' },
+      ],
+      passed: [],
+      cursor: null,
+    },
+  ]);
+});
+
+test.each([
+  { options: {}, says: 'newest first, 50 at a time,' },
+  { options: { runsPerPage: 3 }, says: 'newest first, 3 at a time,' },
+])('it tells the model the page size of past runs with $options', (row) => {
+  const tasks = createTasks(buildMockTasksOptions(row.options));
+
+  expect(tasks.feature.operations['tasks.runs'].description).toInclude(row.says);
+});
+
+test.each([0, -1, 1.5, 1e20])('it refuses a page of %p past runs', (runsPerPage) => {
+  expect(() => createTasks(buildMockTasksOptions({ runsPerPage }))).toThrowWithMessage(
+    Error,
+    /a page of past runs holds at least one run/u,
+  );
 });
