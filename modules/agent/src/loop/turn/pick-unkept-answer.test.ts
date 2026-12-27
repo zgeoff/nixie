@@ -6,6 +6,7 @@ import type { AnsweredRequest } from './types.ts';
 function setupTest() {
   const answer: AnsweredRequest = {
     kind: 'answer',
+    reservation: null,
     requestID: 'r-1',
     startedAtMs: 1,
     startedSeq: 1,

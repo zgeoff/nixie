@@ -7,7 +7,6 @@ import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useLiveUnavailable } from '../../system/live/use-live-unavailable.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
-import { pickField } from '../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ConversationChange, LiveConversation } from './apply-conversation-change.ts';
 import { applyConversationChange, emptyLiveConversation } from './apply-conversation-change.ts';
@@ -193,25 +192,12 @@ export function useConversation(
       feed.subscribe((event) => {
         if (event.kind === 'opened') {
           apply({ kind: 'opened' });
-        } else if (event.kind === 'event') {
-          const record = event.event;
-
-          if (record.eventKind === 'threads.said' && isConversationMessage(record)) {
-            apply({ kind: 'said', messageID: record.subject.id, erased: record.erased });
-          } else if (
-            record.subject.id === CONVERSATION_THREAD_ID &&
-            ((record.eventKind === 'agent.turn-ended' &&
-              pickField(record.clear, 'outcome') === 'finished') ||
-              (record.eventKind === 'agent.message' &&
-                pickField(record.clear, 'reply') === undefined &&
-                pickField(record.clear, 'stop') !== 'tool_uses'))
-          ) {
-            const turnID = pickField(record.clear, 'turnID');
-
-            if (typeof turnID === 'string') {
-              apply({ kind: 'closed', turnID });
-            }
-          }
+        } else if (
+          event.kind === 'event' &&
+          event.event.eventKind === 'threads.said' &&
+          isConversationMessage(event.event)
+        ) {
+          apply({ kind: 'said', messageID: event.event.subject.id, erased: event.event.erased });
         } else if (event.kind === 'preview' && event.preview.threadID === CONVERSATION_THREAD_ID) {
           apply({ kind: 'preview', preview: event.preview });
         }
@@ -279,13 +265,16 @@ export function useConversation(
     }
   }, [isLoadWanted, oldest]);
 
+  const shownIDs = new Set(messages.map((message) => message.messageID));
+
   return {
     status: pickStatus(page),
     messages,
-    replies: live.replies.filter(
-      (reply) => !messages.some((message) => message.messageID === reply.messageID),
-    ),
-    turn: live.turn,
+    replies: live.replies.filter((reply) => !shownIDs.has(reply.messageID)),
+    turn:
+      live.turn?.messageID !== undefined && shownIDs.has(live.turn.messageID)
+        ? { ...live.turn, text: '' }
+        : live.turn,
     endedTurns: live.endedTurns,
     isLiveUnavailable,
     hasEarlier,

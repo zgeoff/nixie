@@ -183,6 +183,9 @@
                         "turnID": {
                           "type": "string"
                         },
+                        "messageID": {
+                          "type": "string"
+                        },
                         "text": {
                           "type": "string"
                         }

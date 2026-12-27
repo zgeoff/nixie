@@ -34,6 +34,7 @@ export type LoopUpdate =
   | { readonly kind: 'turn-started'; readonly threadID: string; readonly turnID: string }
   | {
       readonly kind: 'text-delta';
+      readonly messageID: string;
       readonly threadID: string;
       readonly turnID: string;
       readonly text: string;

@@ -24,10 +24,8 @@ export interface ConversationListProps {
   // the lines of the turns, by the message they stand after, or null for those before them all
   readonly lines: ReadonlyMap<string | null, readonly TurnEntry[]>;
   readonly previews: readonly {
-    readonly turnID: string;
     readonly text: string;
-    readonly afterCalls?: number;
-    readonly messageID?: string | null;
+    readonly messageID?: string;
   }[];
   readonly entries: readonly UnsentEntry[];
   readonly isWorking: boolean;
@@ -115,11 +113,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
           />
         ))}
         {props.previews.map((reply) => (
-          <li
-            key={reply.messageID ?? `${reply.turnID}-${reply.afterCalls ?? 'current'}`}
-            aria-label="nixie is writing"
-            className={preview}
-          >
+          <li key={reply.messageID ?? 'current'} aria-label="nixie is writing" className={preview}>
             <strong className={css({ display: 'block', fontWeight: 'semibold' })}>nixie</strong>
             <ReplyText text={reply.text} />
           </li>

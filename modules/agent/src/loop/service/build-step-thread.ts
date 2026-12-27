@@ -215,6 +215,7 @@ export function buildStepThread<S extends Scope>(
     cause: step.capability.cause,
     ...(run === null ? {} : { scopeID: run.id }),
     ...(idleWake === undefined ? {} : { idleWake }),
+    reserveReply: (wired) => step.within(wired, (tx) => tx.reserveReply()),
     say: (wired, reply) =>
       step.within(wired, async (tx) => {
         const copies = await options.onReplied?.(tx, {
@@ -225,7 +226,7 @@ export function buildStepThread<S extends Scope>(
           isFinal: reply.isFinal,
         });
 
-        return tx.say({ text: reply.text, copies: copies ?? [] });
+        return tx.say({ text: reply.text, copies: copies ?? [] }, reply.reservation);
       }),
     ...(onTurnEnded === undefined
       ? {}

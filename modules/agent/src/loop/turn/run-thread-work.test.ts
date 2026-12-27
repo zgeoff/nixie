@@ -1355,6 +1355,64 @@ test('it gives a tool use the well-formed shown items of a delivered message, an
   expect(ctx.uses.map((use) => use.seenItems)).toStrictEqual([['skills:beans@2']]);
 });
 
+test('it withdraws failed words and gives the retry its own message ID', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Discarded.', fail: { error: 'server_error', detail: 'down' } },
+    { text: 'Final.' },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.clock.advance(30_000);
+
+  await ctx.settle();
+
+  const deltas = ctx.updates.filter((update) => update.kind === 'text-delta');
+
+  const log = await ctx.readLog();
+
+  expect(deltas.map((delta) => delta.text)).toStrictEqual(['Discarded.', 'Final.']);
+  expect(deltas[0]?.messageID).not.toBe(deltas[1]?.messageID);
+
+  expect(ctx.updates.slice(0, 3).map((update) => update.kind)).toStrictEqual([
+    'turn-started',
+    'text-delta',
+    'turn-started',
+  ]);
+
+  expect(log).toStrictEqual(['said: Final.', 'turn finished']);
+});
+
+test('it withdraws streamed words when the provider answers without text', async () => {
+  const scripted = buildScriptedProvider([{ text: '' }]);
+
+  const provider: ModelProvider = {
+    async *stream(request, signal) {
+      yield { kind: 'text-delta', text: 'Discarded.' };
+      yield* scripted.provider.stream(request, signal);
+    },
+  };
+
+  const ctx = await setupTest({ provider });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  expect(ctx.updates.map((update) => update.kind)).toStrictEqual([
+    'turn-started',
+    'text-delta',
+    'turn-started',
+    'turn-ended',
+  ]);
+
+  const log = await ctx.readLog();
+
+  expect(log).toStrictEqual(['turn finished']);
+});
+
 test('it streams the answer and reports each turn and tool use as updates', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 
@@ -1368,14 +1426,23 @@ test('it streams the answer and reports each turn and tool use as updates', asyn
 
   const turnID = expect.any(String);
 
+  const records = await ctx.readRecords();
+
+  const replies = records.flatMap((record) =>
+    record.kind === 'message' ? [record.reply?.id] : [],
+  );
+
+  expect(replies).toStrictEqual([expect.any(String), expect.any(String)]);
+  expect(replies[0]).not.toBe(replies[1]);
+
   expect(ctx.updates).toStrictEqual([
     { kind: 'turn-started', threadID: 'bed', turnID },
-    { kind: 'text-delta', threadID: 'bed', turnID, text: 'Saving ' },
-    { kind: 'text-delta', threadID: 'bed', turnID, text: 'it. ' },
+    { kind: 'text-delta', threadID: 'bed', turnID, messageID: replies[0] ?? '', text: 'Saving ' },
+    { kind: 'text-delta', threadID: 'bed', turnID, messageID: replies[0] ?? '', text: 'it. ' },
     { kind: 'call', threadID: 'bed', turnID, name: 'notes_write' },
     { kind: 'call-ended', threadID: 'bed', turnID, name: 'notes_write', outcome: 'done' },
-    { kind: 'text-delta', threadID: 'bed', turnID, text: 'Saved ' },
-    { kind: 'text-delta', threadID: 'bed', turnID, text: 'now.' },
+    { kind: 'text-delta', threadID: 'bed', turnID, messageID: replies[1] ?? '', text: 'Saved ' },
+    { kind: 'text-delta', threadID: 'bed', turnID, messageID: replies[1] ?? '', text: 'now.' },
     { kind: 'turn-ended', threadID: 'bed', turnID, outcome: 'finished' },
   ]);
 });

@@ -1,5 +1,6 @@
 import type { JsonObject, ReadTx } from '@heynixie/kernel';
 import { StepOverError } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
 import type { AnswerMessage, ModelUsage } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
@@ -65,8 +66,14 @@ export async function writeAnswer(
       return false;
     }
 
+    const reservation = answer.reservation;
+
+    invariant(reservation !== null, 'only a turn request can write an answer');
+
     const messageID =
-      text === '' ? null : await run.thread.say(tx.wired, { key: requestID, text, isFinal });
+      text === ''
+        ? null
+        : await run.thread.say(tx.wired, { key: requestID, text, isFinal, reservation });
 
     const reply = messageID === null ? null : { type: 'threads.message', id: messageID };
 

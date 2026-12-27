@@ -1,16 +1,16 @@
 import type { WirePreview } from '@heynixie/contract';
 import { P, match } from 'ts-pattern';
-import type { EndedTurn, Message, ToolUseEnded, TurnCall, TurnPreview } from './types.ts';
-
-interface PendingReply {
-  readonly afterCalls: number;
-  readonly turnID: string;
-  readonly messageID: string | null;
-  readonly text: string;
-}
+import type {
+  EndedTurn,
+  Message,
+  ReplyPreview,
+  ToolUseEnded,
+  TurnCall,
+  TurnPreview,
+} from './types.ts';
 
 export interface LiveConversation {
-  readonly replies: readonly PendingReply[];
+  readonly replies: readonly ReplyPreview[];
   readonly messages: readonly Message[];
   readonly forgottenIDs: readonly string[];
   readonly turn: TurnPreview | null;
@@ -24,7 +24,6 @@ export type ConversationChange =
   | { readonly kind: 'opened' }
   | { readonly kind: 'read'; readonly messages: readonly Message[] }
   | { readonly kind: 'said'; readonly messageID: string; readonly erased: boolean }
-  | { readonly kind: 'closed'; readonly turnID: string }
   | { readonly kind: 'forgotten'; readonly messageIDs: readonly string[] }
   | { readonly kind: 'preview'; readonly preview: WirePreview };
 
@@ -42,68 +41,61 @@ export function applyConversationChange(
   newestMessageID: string | null,
 ): LiveConversation {
   return match(change)
-    .with({ kind: 'opened' }, () => ({
-      ...state,
-      turn: null,
-      replies: state.replies.filter((reply) => reply.messageID !== null),
-    }))
+    .with({ kind: 'opened' }, () => ({ ...state, turn: null }))
     .with({ kind: 'read' }, (read) => ({
-      ...state,
-      messages: [...state.messages, ...read.messages],
-      replies: state.replies.filter(
-        (reply) => !read.messages.some((message) => message.messageID === reply.messageID),
+      ...dropReplies(
+        state,
+        read.messages.map((message) => message.messageID),
       ),
+      messages: [...state.messages, ...read.messages],
     }))
     .with({ kind: 'said' }, (said) => {
-      // A thread saves its own replies in order. A tool or finish preview can overtake the save.
-      const waiting = state.replies.some((reply) => reply.messageID === null);
-      const replies = waiting ? state.replies : queueReply(state, state.turn);
-      const next = replies.find((reply) => reply.messageID === null);
+      if (said.erased) {
+        return forgetReplies(state, [said.messageID]);
+      }
 
-      if (next === undefined) {
+      // An older producer has no ID on its deltas. Only show those words while it writes.
+      if (
+        state.turn === null ||
+        (state.turn.messageID !== undefined && state.turn.messageID !== said.messageID)
+      ) {
         return state;
       }
 
-      const messageID = said.messageID;
-
-      const hidden =
-        said.erased ||
-        state.forgottenIDs.includes(messageID) ||
-        state.messages.some((message) => message.messageID === messageID);
-
-      return {
-        ...state,
-        turn: waiting || state.turn === null ? state.turn : { ...state.turn, text: '' },
-        replies: hidden
-          ? replies.filter((reply) => reply !== next)
-          : replies.with(replies.indexOf(next), { ...next, messageID }),
-      };
+      return { ...state, replies: keepReply(state, state.turn), turn: clearText(state.turn) };
     })
-    .with({ kind: 'closed' }, (closed) => ({
-      ...state,
-      replies: state.replies.filter(
-        (reply) => reply.turnID !== closed.turnID || reply.messageID !== null,
-      ),
-      turn: state.turn?.turnID === closed.turnID ? { ...state.turn, text: '' } : state.turn,
-    }))
-    .with({ kind: 'forgotten' }, (forgotten) => ({
-      ...state,
-      replies: state.replies.filter(
-        (reply) => reply.messageID === null || !forgotten.messageIDs.includes(reply.messageID),
-      ),
-      forgottenIDs: [...new Set([...state.forgottenIDs, ...forgotten.messageIDs])],
-    }))
+    .with({ kind: 'forgotten' }, (forgotten) => forgetReplies(state, forgotten.messageIDs))
     .with({ kind: 'preview' }, (preview) => applyPreview(state, preview.preview, newestMessageID))
     .exhaustive();
 }
 
-function queueReply(state: LiveConversation, turn: TurnPreview | null): readonly PendingReply[] {
-  return turn === null || turn.text.trim() === ''
+function dropReplies(state: LiveConversation, ids: readonly string[]): LiveConversation {
+  return {
+    ...state,
+    replies: state.replies.filter((reply) => !ids.includes(reply.messageID)),
+    turn:
+      state.turn?.messageID !== undefined && ids.includes(state.turn.messageID)
+        ? clearText(state.turn)
+        : state.turn,
+  };
+}
+
+function clearText(turn: TurnPreview): TurnPreview {
+  return { turnID: turn.turnID, calls: turn.calls, text: '' };
+}
+
+function forgetReplies(state: LiveConversation, ids: readonly string[]): LiveConversation {
+  return {
+    ...dropReplies(state, ids),
+    forgottenIDs: [...new Set([...state.forgottenIDs, ...ids])],
+  };
+}
+
+// A later request can stream before the log or the read catches up with the earlier answer.
+function keepReply(state: LiveConversation, turn: TurnPreview): readonly ReplyPreview[] {
+  return turn.messageID === undefined || turn.text.trim() === ''
     ? state.replies
-    : [
-        ...state.replies,
-        { turnID: turn.turnID, afterCalls: turn.calls.length, text: turn.text, messageID: null },
-      ];
+    : [...state.replies, { messageID: turn.messageID, text: turn.text }];
 }
 
 function applyPreview(
@@ -119,16 +111,37 @@ function applyPreview(
     }))
     .with({ kind: 'text-delta' }, (delta) => {
       const turn = pickTurn(state.turn, delta.turnID);
+      const messageID = delta.messageID;
 
-      return { ...state, turn: { ...turn, text: turn.text + delta.text } };
+      if (turn.messageID === messageID) {
+        return { ...state, turn: { ...turn, text: turn.text + delta.text } };
+      }
+
+      if (
+        messageID !== undefined &&
+        (state.forgottenIDs.includes(messageID) ||
+          state.messages.some((message) => message.messageID === messageID))
+      ) {
+        return state;
+      }
+
+      return {
+        ...state,
+        replies: keepReply(state, turn),
+        turn: {
+          ...clearText(turn),
+          ...(messageID === undefined ? {} : { messageID }),
+          text: delta.text,
+        },
+      };
     })
     .with({ kind: 'tool-use' }, (use) => {
       const turn = pickTurn(state.turn, use.turnID);
 
       return {
         ...state,
-        replies: queueReply(state, turn),
-        turn: { ...turn, text: '', calls: [...turn.calls, { name: use.name, outcome: null }] },
+        replies: keepReply(state, turn),
+        turn: { ...clearText(turn), calls: [...turn.calls, { name: use.name, outcome: null }] },
       };
     })
     .with({ kind: 'tool-use-ended' }, (ended) => {
@@ -138,7 +151,7 @@ function applyPreview(
     })
     .with({ kind: P.union('retry-wait', 'model-wait') }, () => ({
       ...state,
-      turn: state.turn === null ? null : { ...state.turn, text: '' },
+      turn: state.turn === null ? null : clearText(state.turn),
     }))
     .with({ kind: P.union('retry-wait-ended', 'feature') }, () => state)
     .with({ kind: 'turn-ended' }, (ended) => ({
@@ -147,7 +160,7 @@ function applyPreview(
 
       replies:
         ended.outcome === 'finished' && state.turn?.turnID === ended.turnID
-          ? queueReply(state, state.turn)
+          ? keepReply(state, state.turn)
           : state.replies,
       endedTurns: [
         ...state.endedTurns,

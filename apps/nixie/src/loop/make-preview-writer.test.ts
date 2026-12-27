@@ -12,11 +12,31 @@ test("it writes the conversation's updates as previews, in order, and none of a 
   });
 
   writeUpdate({ kind: 'turn-started', threadID: 'conversation', turnID: 't-1' });
-  writeUpdate({ kind: 'text-delta', threadID: 'task-9', turnID: 't-2', text: 'Kale' });
-  writeUpdate({ kind: 'text-delta', threadID: 'conversation', turnID: 't-1', text: 'Peas' });
+
+  writeUpdate({
+    kind: 'text-delta',
+    messageID: 'message-1',
+    threadID: 'task-9',
+    turnID: 't-2',
+    text: 'Kale',
+  });
+
+  writeUpdate({
+    kind: 'text-delta',
+    messageID: 'message-1',
+    threadID: 'conversation',
+    turnID: 't-1',
+    text: 'Peas',
+  });
 
   expect(written).toStrictEqual([
     { kind: 'turn-started', threadID: 'conversation', turnID: 't-1' },
-    { kind: 'text-delta', threadID: 'conversation', turnID: 't-1', text: 'Peas' },
+    {
+      kind: 'text-delta',
+      messageID: 'message-1',
+      threadID: 'conversation',
+      turnID: 't-1',
+      text: 'Peas',
+    },
   ]);
 });
