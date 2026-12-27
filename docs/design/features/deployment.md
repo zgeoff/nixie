@@ -278,8 +278,8 @@ These pages hold the rest: [rules](rules.md#the-hosts-commands), [devices](devic
 - It makes a volume claim, an install job, a StatefulSet of one replica, a service, and a backup
   CronJob when you give `backup`.
 - The install job belongs to the claim, and a new release never starts it again. When you give
-  `claimName`, the component makes neither, and uses a claim that you filled with a restore or an
-  import. The claim outlives the stack, because it holds everything nixie knows.
+  `claimName`, the component makes neither, and uses an existing claim, such as one you restored
+  from a backup. The claim outlives the stack, because it holds everything nixie knows.
 - You restore with a Kubernetes job of your own, which the guide has: one container fetches the
   backup, and the next restores it. On a new cluster, the job first moves the store that the install
   made aside, because nixie refuses a backup over a store whose keys are newer.

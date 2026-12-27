@@ -21,8 +21,8 @@ const nixiePlugin = {
 
 export default nixiePlugin;
 
-// v2 is unaware of v1: everything that knows v1 lives in migration/. The rule reads the
-// identifiers, strings and comments of product code. A test may import from v1, so it may say so.
+// The rule checks identifiers, strings and comments in product code. Tests can name v1 when
+// they check historical records.
 function buildNoV1Names() {
   return {
     meta: {

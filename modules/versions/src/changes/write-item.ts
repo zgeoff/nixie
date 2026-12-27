@@ -3,7 +3,7 @@ import type { VersionsResult, WriteOptions } from '../types.ts';
 import { parseChangeBody } from './parse-change-body.ts';
 import { readApplied } from './read-applied.ts';
 
-// A new item at version 1. Only the import entry starts an item later.
+// A new item at version 1. Imported history can start later.
 export interface ItemCall<Body> {
   readonly body: Body;
   readonly options: WriteOptions<string>;

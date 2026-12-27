@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import type { MemoryScope, StateChange } from '../../types.ts';
 
 // Each time an item was retired, restored or ended by its end time, oldest first. An imported change
-// has no row of memory's own. The importer gives a lapse to the system actor.
+// has no row of memory's own. An imported lapse belongs to the system actor.
 export async function readStateChanges(
   tx: ReadTx<MemoryScope>,
   itemID: string,

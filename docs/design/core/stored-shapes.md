@@ -185,7 +185,7 @@ These rules hold for each shape that a kept store may hold.
 - The same rules hold for `clear`, for references, and for any JSON kept in an attachment.
 - A change to a stored shape raises the version of each projection that reads the kind. A version is
   a whole number, and only goes up.
-- An import writes today's shapes, so a store that an import made follows the same rules.
+- A store with imported history follows the same rules.
 
 ### Fields with a default
 

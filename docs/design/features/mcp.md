@@ -415,7 +415,7 @@ is sealed.
 
 | Event                                | Holds                                                                                                                                                                                    |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mcp.connected`, `mcp.changed`       | the name, address, range and description, the client ID and scopes, and the action's ID, which an import leaves empty                                                                    |
+| `mcp.connected`, `mcp.changed`       | the name, address, range and description, the client ID and scopes, and the action's ID, which is empty on imported records                                                              |
 | `mcp.sign-in-found`                  | the sign-in site's addresses and issuer                                                                                                                                                  |
 | `mcp.sign-in-began`, `mcp.signed-in` | the sign-in's ID and the action's ID, and then the reference of its token                                                                                                                |
 | `mcp.sign-in-ended`                  | nothing                                                                                                                                                                                  |

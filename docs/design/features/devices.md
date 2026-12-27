@@ -126,7 +126,7 @@ host is asked for no tap. Removing a passkey can't be undone, so the host needs 
 or `nixie passkeys revoke` would wait for a card that nobody can answer:
 
 ```ts
-// NEW, in the distribution's base rules, which an import from v1 also gets
+// In the distribution's base rules
 { name: 'allow-host-passkey-removal', ruling: 'allow', actors: [actors.host.id],
   effects: ['devices.revoke-passkey'] }
 ```

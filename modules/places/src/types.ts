@@ -96,8 +96,7 @@ export interface PlacesScope {
 
 export type PlacesKit = FeatureKit<PlacesScope>;
 
-// The events. The import writes them too. The clear part holds no word of yours: the key is a digest that
-// only this nixie's root key can make.
+// The clear part holds no word of yours. Only this nixie's root key can make the digest.
 export interface PlaceAddedClear {
   readonly kind: PlaceKind;
   readonly level: PlaceLevel;

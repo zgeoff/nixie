@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { InstalledStore } from './write-installed-store.ts';
 
-export type JourneyVariant = 'journey' | 'empty';
+export type JourneyVariant = 'journey' | 'empty' | 'combined';
 
 // These synthetic stores went through the retired importer with a zero test key. Keep their
 // original schema so a start exercises every upgrade since that import.

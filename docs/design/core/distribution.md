@@ -43,9 +43,9 @@ under its own titles.
 
 ### One function, from top to bottom
 
-Every start, install, import and test calls the same function. Each part is a `const`, in this
-order: the kernel's ports, the services with devices first, the features, the plan. The start makes
-the live feeds and the web server around it, as the sketch below shows.
+Every start, install and test calls the same function. Each part is a `const`, in this order: the
+kernel's ports, the services with devices first, the features, the plan. The start makes the live
+feeds and the web server around it, as the sketch below shows.
 
 ```ts
 export function buildNixie(actors: Actors, parts: NixieParts) {
@@ -314,7 +314,7 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
   A break throws in the first test that builds the distribution, because the part it names isn't
   there.
 - Making an adapter reaches nothing: no file, no process, no network. It opens at its first use or
-  at the start. So install and import pass the same parts as a start, and no stand-in for "no model"
+  at the start. So installation passes the same parts as a start, and no stand-in for "no model"
   exists.
 - An option that a distribution may lack is `null`, never a stand-in that throws.
 - A value that comes from the store, such as your time zone, is a port that is read at each use.

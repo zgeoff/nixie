@@ -105,8 +105,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   // What each request of a task costs, or null while its model has no price.
   const prices: { dollarsEach: number | null } = { dollarsEach: 0 };
-
-  // The ID that the task created next brings over from an earlier system, or null outside an import.
   let facts: Facts = { outage: null };
   const readZone = () => Promise.resolve(zone.name);
 

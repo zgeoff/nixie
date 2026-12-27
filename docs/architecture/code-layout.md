@@ -175,12 +175,14 @@ Each folder gives its packages one kind: a package under `libs/` is a lib, under
 adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package with
 a kind of its own, and each package under `testing/` is of the kind testing. A testing package
 imports only core packages, libs and `adapters/store-sqlite`, which holds the keyword index that
-core search runs on. It names no feature, and only tests import it. A package has another kind only
-when [`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts) names it: the kernel, the
-core tier and the agent layer are core, and web is a client. A new feature needs no change to the
-lint config. A new core package needs an entry in that file, and a place in the `core` zone and in
-one of the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a new
-client needs an entry in `reserved-kinds.ts` too.
+core search runs on. It names no feature, and only tests import it.
+
+A package has another kind only when
+[`reserved-kinds.ts`](../../scripts/boundaries/reserved-kinds.ts) names it: the kernel, the core
+tier and the agent layer are core, and web is a client. A new feature needs no change to the lint
+config. A new core package needs an entry in that file, and a place in the `core` zone and in one of
+the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a new client
+needs an entry in `reserved-kinds.ts` too.
 
 Only the `migration` edge allows `migration`, so the runtime never reaches the transcript
 comparison. A feature never depends on another feature or an adapter, so a distribution can leave
