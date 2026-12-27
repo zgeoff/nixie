@@ -372,38 +372,47 @@ test('it keeps the messages when the turns do not load, and loads them on a retr
   expect(line).toBeVisible();
 });
 
-test('it reads the newest turns again when a tool ends', async () => {
-  const ctx = setupTest();
+test.each(['agent.tool-use-ended', 'agent.message', 'agent.context'])(
+  'it reads the newest turns again on %s without another module',
+  async (eventKind) => {
+    const ctx = setupTest();
 
-  ctx.stub.updateValue('agent.turns', []);
+    ctx.stub.updateValue('agent.turns', []);
 
-  const page = renderConversation(ctx.stub);
+    const page = renderConversation(ctx.stub);
 
-  await page.rendered.findByText('They are dry.');
+    await page.rendered.findByText('They are dry.');
 
-  page.open();
+    page.open();
 
-  ctx.stub.updateValue('agent.turns', [
-    buildMockTurn({
-      startedAtMs: ctx.startMs + 4000,
-      endedAtMs: null,
-      outcome: null,
-      replyID: null,
-      tools: [{ name: 'garden_soil', outcome: 'invalid', actionID: null }],
-    }),
-  ]);
+    ctx.stub.updateValue('agent.turns', [
+      buildMockTurn({
+        startedAtMs: ctx.startMs + 4000,
+        endedAtMs: null,
+        outcome: null,
+        replyID: null,
+        tools: [{ name: 'garden_soil', outcome: 'invalid', actionID: null }],
+      }),
+    ]);
 
-  page.tell(
-    buildMockWireEvent({
-      eventKind: 'agent.tool-use-ended',
-      subject: { type: 'agent.thread', id: 'conversation' },
-    }),
-  );
+    page.tell(
+      buildMockWireEvent({
+        eventKind,
+        subject: { type: 'agent.thread', id: 'conversation' },
+      }),
+    );
 
-  const line = await page.rendered.findByText('garden soil');
+    await waitFor(() => {
+      ctx.timer.advance(1000);
 
-  expect(line).toBeVisible();
-});
+      expect(ctx.stub.calls.filter((call) => call.operation === 'agent.turns')).toHaveLength(3);
+    });
+
+    const line = await page.rendered.findByText('garden soil');
+
+    expect(line).toBeVisible();
+  },
+);
 
 test('it keeps the words of a cut reply on the page, marked as unfinished', async () => {
   const ctx = setupTest();
@@ -442,6 +451,12 @@ test('it keeps the words of a cut reply on the page, marked as unfinished', asyn
       subject: { type: 'agent.thread', id: 'conversation' },
     }),
   );
+
+  await waitFor(() => {
+    ctx.timer.advance(1000);
+
+    expect(ctx.stub.calls.filter((call) => call.operation === 'agent.turns')).toHaveLength(3);
+  });
 
   const cut = await page.rendered.findByRole('listitem', { name: 'unfinished reply' });
 
@@ -510,6 +525,44 @@ test('it reads the turns of each earlier page of messages by that page alone', a
     expect(
       ctx.stub.calls.filter((call) => call.operation === 'agent.turns').map((call) => call.input),
     ).toIncludeSameMembers([
+      { threadID: 'conversation', sinceMs: ctx.startMs },
+      { threadID: 'conversation', sinceMs: 0, untilMs: ctx.startMs },
+    ]);
+  });
+});
+
+test('it reads both pages after an erase followed by a new message', async () => {
+  const ctx = setupTest();
+
+  ctx.updatePages();
+
+  const page = renderConversation(ctx.stub, { linkedMessageID: 'old-0' });
+
+  const reads = () =>
+    ctx.stub.calls.filter((call) => call.operation === 'agent.turns').map((call) => call.input);
+
+  await page.rendered.findByText('The first word');
+
+  await waitFor(() => expect(reads()).toHaveLength(2));
+
+  page.open();
+
+  await waitFor(() => expect(reads()).toHaveLength(4));
+
+  page.tell(buildMockWireEvent({ seq: 2, eventKind: 'events.erased' }));
+
+  page.tell(
+    buildMockWireEvent({
+      seq: 3,
+      eventKind: 'agent.message',
+      subject: { type: 'agent.thread', id: 'conversation' },
+    }),
+  );
+
+  await waitFor(() => {
+    ctx.timer.advance(1000);
+
+    expect(reads().slice(4)).toIncludeSameMembers([
       { threadID: 'conversation', sinceMs: ctx.startMs },
       { threadID: 'conversation', sinceMs: 0, untilMs: ctx.startMs },
     ]);

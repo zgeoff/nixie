@@ -18,6 +18,9 @@ interface LiveReader {
   // whether the event may change what it reads
   readonly shouldRead: (event: WireEvent) => boolean;
 
+  readonly shouldBatch?: (event: WireEvent) => boolean;
+  readonly isReading?: () => boolean;
+
   // Reads again after the event, or for null after changes that no event told of, and answers once the
   // read ends whether the page now shows what nixie holds. It starts no further request once the signal
   // aborts.
@@ -147,19 +150,34 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     }
   };
 
-  const eraseGatherer = createBurstGatherer<LiveReader, WireEvent>({
+  const gatherer = createBurstGatherer<LiveReader, WireEvent | null>({
     startTimer: options.startTimer,
     read: (reader, event) => {
-      if (readers.has(reader)) {
+      if (reader.isReading?.()) {
+        gatherer.add(reader, event);
+      } else {
         startRead(reader, event, lateReaders.has(reader));
       }
     },
   });
 
   const handleEvent = (reader: LiveReader, event: WireEvent): void => {
+    if (event.eventKind !== ERASED_EVENT_KIND && reader.shouldBatch?.(event)) {
+      // A change while catching up still needs the full read, including earlier pages.
+      if (lateReaders.has(reader)) {
+        lateReaders.get(reader)?.abort();
+        lateReaders.set(reader, null);
+        gatherer.add(reader, null);
+      } else {
+        gatherer.add(reader, event);
+      }
+
+      return;
+    }
+
     if (event.eventKind !== ERASED_EVENT_KIND || reader.dropErased === undefined) {
       // This read follows each erase so far, so none of them needs one of its own.
-      eraseGatherer.remove(reader);
+      gatherer.remove(reader);
 
       startRead(reader, event, lateReaders.has(reader));
 
@@ -172,10 +190,12 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     // reader stays late until the read that follows the burst.
     lateReaders.get(reader)?.abort();
     lateReaders.set(reader, null);
-    eraseGatherer.add(reader, event);
+    gatherer.add(reader, event);
   };
 
   const startRound = (): void => {
+    gatherer.stop();
+
     const wasBehind = state.isBehind;
 
     state.isBehind = false;
@@ -190,7 +210,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   };
 
   const stopReads = (): void => {
-    eraseGatherer.stop();
+    gatherer.stop();
     state.reading.abort();
 
     state.reading = new AbortController();
@@ -333,6 +353,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
       readers.add(reader);
 
       return () => {
+        gatherer.remove(reader);
         readers.delete(reader);
         lateReaders.get(reader)?.abort();
 

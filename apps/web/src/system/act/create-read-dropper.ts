@@ -1,9 +1,9 @@
-import type { Query, QueryClient, QueryKey } from '@tanstack/react-query';
+import type { Query, QueryClient, QueryFilters, QueryKey } from '@tanstack/react-query';
 
 export interface ReadDropper {
   // Drops what the reads under the key held or asked for before a forget. A read that the page shows
   // keeps its words until its next answer, or until the page leaves it without one.
-  readonly dropOldReads: (queryKey: QueryKey) => void;
+  readonly dropOldReads: (queryKey: QueryKey, filters?: Pick<QueryFilters, 'predicate'>) => void;
 
   // watches for the page leaving a read, until the returned function runs
   readonly start: () => () => void;
@@ -20,11 +20,11 @@ export function createReadDropper(queryClient: QueryClient): ReadDropper {
   const isOld = (query: Query): boolean => answerCounts.get(query) === query.state.dataUpdateCount;
 
   return {
-    dropOldReads: (queryKey) => {
+    dropOldReads: (queryKey, filters) => {
       // an answer still on its way may hold the state from before the forget
-      void queryClient.cancelQueries({ queryKey });
+      void queryClient.cancelQueries({ queryKey, ...filters });
 
-      for (const query of cache.findAll({ queryKey })) {
+      for (const query of cache.findAll({ queryKey, ...filters })) {
         if (query.getObserversCount() === 0) {
           cache.remove(query);
         } else {
