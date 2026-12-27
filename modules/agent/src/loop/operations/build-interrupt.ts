@@ -1,7 +1,8 @@
 import { done } from '@heynixie/kernel';
 import type { FeatureKit, WiredTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import { readThreadRecords } from '../state/read-thread-records.ts';
+import { LOOP_KINDS } from '../constants.ts';
+import { readRecordsSince } from '../state/read-records-since.ts';
 import { collectOpenTurn } from '../turn/pick-step.ts';
 import { writeInterrupt } from '../turn/write-interrupt.ts';
 import type { LoopScope } from '../types.ts';
@@ -29,7 +30,7 @@ export function buildInterrupt(
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: (input) => ({ sentence: `Stop the running turn of ${input.threadID}`, fields: [] }),
     apply: async (tx, input) => {
-      const records = await readThreadRecords(tx, input.threadID);
+      const records = await readRecordsSince(tx, input.threadID, LOOP_KINDS.turnEnded);
 
       if (collectOpenTurn(records) === null) {
         return done({ kind: 'idle' as const });

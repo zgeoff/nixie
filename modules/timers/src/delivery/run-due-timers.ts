@@ -46,25 +46,25 @@ export async function runDueTimers(
     return { nextAtMs: null };
   }
 
-  const dueKeys = await context.read((tx) => {
+  const dueTimers = await context.read((tx) => {
     for (const [setEventID, lookAtMs] of ports.waiting) {
       if (lookAtMs <= tx.nowMs) {
         ports.waiting.delete(setEventID);
       }
     }
 
-    return readDueKeys(tx, topics, [...ports.waiting.keys()]);
+    return readDueTimers(tx, topics, [...ports.waiting.keys()]);
   });
 
   const errors: unknown[] = [];
 
-  for (const key of dueKeys) {
+  for (const timer of dueTimers) {
     if (context.closing.aborted) {
       break;
     }
 
     try {
-      const waits = await context.write((tx) => writeDelivery(tx, key, ports));
+      const waits = await context.write((tx) => writeDelivery(tx, timer, ports));
 
       if (waits !== null) {
         ports.waiting.set(waits.setEventID, waits.lookAtMs);
@@ -72,7 +72,7 @@ export async function runDueTimers(
     } catch (error) {
       errors.push(error);
 
-      await writeUncommitted(context, key, error, errors);
+      await writeUncommitted(context, timer, error, errors);
     }
   }
 
@@ -81,7 +81,7 @@ export async function runDueTimers(
   }
 
   const nextTryAtMs = await context.read((tx) =>
-    dueKeys.length === batchSize
+    dueTimers.length === batchSize
       ? Promise.resolve(tx.nowMs)
       : readNextTryAtMs(tx, topics, [...ports.waiting.keys()]),
   );
@@ -91,16 +91,18 @@ export async function runDueTimers(
   return { nextAtMs: times.length === 0 ? null : Math.min(...times) };
 }
 
+type ScheduledTimer = Pick<TimerRow, 'key' | 'setEventID'>;
+
 // The timers to deliver now, in the order they were due. While all of nixie is held, those are the
 // ones that serve a subject the user let through.
-async function readDueKeys(
+async function readDueTimers(
   tx: ReadTx<TimersScope>,
   topics: readonly string[],
   waiting: readonly string[],
-): Promise<readonly string[]> {
+): Promise<readonly ScheduledTimer[]> {
   const due = tx.db
     .selectFrom('timers_timers')
-    .select(['key', 'copies'])
+    .select(['key', 'copies', 'set_event_id as setEventID'])
     .where('state', '=', 'pending')
     .where('next_try_at_ms', '<=', tx.nowMs)
     .where('topic', 'in', topics)
@@ -113,14 +115,14 @@ async function readDueKeys(
   if (!isAllHeld) {
     const rows = await due.limit(batchSize).execute();
 
-    return rows.map((row) => row.key);
+    return rows;
   }
 
   const rows = await due.where('copies', '!=', '[]').execute();
 
   const held = new Map<string, boolean>();
 
-  const keys: string[] = [];
+  const timers: ScheduledTimer[] = [];
 
   for (const row of rows) {
     if (!held.has(row.copies)) {
@@ -129,12 +131,12 @@ async function readDueKeys(
       held.set(row.copies, isHeld);
     }
 
-    if (held.get(row.copies) === false && keys.length < batchSize) {
-      keys.push(row.key);
+    if (held.get(row.copies) === false && timers.length < batchSize) {
+      timers.push(row);
     }
   }
 
-  return keys;
+  return timers;
 }
 
 interface Waits {
@@ -145,12 +147,18 @@ interface Waits {
 // Delivers one timer, and returns when to look again at one that waits, or null.
 async function writeDelivery(
   tx: WriteTx<TimersScope>,
-  key: string,
+  scheduled: ScheduledTimer,
   ports: DeliveryPorts,
 ): Promise<Waits | null> {
+  const key = scheduled.key;
+
   const delivered = await readTimer(tx.db, key);
 
-  if (delivered?.state !== 'pending' || delivered.nextTryAtMs > tx.nowMs) {
+  if (
+    delivered?.state !== 'pending' ||
+    delivered.setEventID !== scheduled.setEventID ||
+    delivered.nextTryAtMs > tx.nowMs
+  ) {
     return null;
   }
 
@@ -318,15 +326,15 @@ function pickPassed(
 
 async function writeUncommitted(
   context: WorkerContext<TimersScope>,
-  key: string,
+  scheduled: ScheduledTimer,
   error: unknown,
   errors: unknown[],
 ): Promise<void> {
   try {
     await context.write(async (tx) => {
-      const timer = await readTimer(tx.db, key);
+      const timer = await readTimer(tx.db, scheduled.key);
 
-      if (timer === undefined) {
+      if (timer?.setEventID !== scheduled.setEventID) {
         return;
       }
 

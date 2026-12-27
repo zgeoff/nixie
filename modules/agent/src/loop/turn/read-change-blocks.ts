@@ -1,6 +1,7 @@
 import { StepOverError } from '@heynixie/threads';
 import { toSettledResult } from '@zgeoff/std';
 import type { Changed, ContextBlock, ContextQuery, ContextSource } from '../../types.ts';
+import { CONTEXT_WAIT_MS } from '../constants.ts';
 import { buildContextQuery } from './build-context-query.ts';
 import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
@@ -26,9 +27,6 @@ export async function readChangeBlocks(
   return blocks === null ? null : blocks.map((block) => ({ block, startSeq }));
 }
 
-// How long all the sources have together, so a change never holds up the answer for long.
-const CHANGE_CONTEXT_MS = 3000;
-
 async function readInTime(
   run: StepRun,
   query: ContextQuery,
@@ -39,7 +37,7 @@ async function readInTime(
   const signal = AbortSignal.any([run.ctx.signal, interrupted, over.signal]);
 
   const waitUntilLate = async () => {
-    await toSettledResult(run.runtime.sleep(CHANGE_CONTEXT_MS, signal));
+    await toSettledResult(run.runtime.sleep(CONTEXT_WAIT_MS, signal));
 
     return 'late' as const;
   };

@@ -1,5 +1,8 @@
 import { TOOL_SEARCH_NAME } from '../constants.ts';
 
+// How long the context readers have together before the turn goes on.
+export const CONTEXT_WAIT_MS = 3000;
+
 export const LOOP_KINDS = {
   opened: 'agent.opened',
   input: 'agent.input',

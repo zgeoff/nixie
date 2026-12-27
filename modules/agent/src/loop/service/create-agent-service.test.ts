@@ -3,6 +3,8 @@ import { text } from '@heynixie/threads';
 import { buildMessage } from '@heynixie/threads/test-utils';
 import type { MessageReader } from '../../surfaces/types.ts';
 import type { ModelRequest } from '../../types.ts';
+import { LOOP_KINDS } from '../constants.ts';
+import { readRecordsSince } from '../state/read-records-since.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
 
@@ -1656,6 +1658,39 @@ test('it tells no turn where its actions stand that only waited to retry, or tha
   }).toStrictEqual({ count: 6, hasState: false });
 });
 
+test('it reads only the unfinished turn for live status', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'It rained.' });
+
+  await ctx.say('How was yesterday?');
+  await ctx.settle();
+
+  const readSinceTurnEnd = () =>
+    ctx.readAgent((tx) => readRecordsSince(tx, 'bed', LOOP_KINDS.turnEnded));
+
+  const idle = await readSinceTurnEnd();
+  const closed = await ctx.readOpenTurnID();
+
+  expect(idle).toStrictEqual([]);
+  expect(closed).toBeNull();
+
+  ctx.model.isSet = false;
+
+  await ctx.say('How about today?');
+  await ctx.settle();
+
+  const records = await readSinceTurnEnd();
+
+  const inputs = records.filter((record) => record.kind === 'input');
+
+  expect(inputs).toHaveLength(1);
+
+  const opened = await ctx.readOpenTurnID();
+
+  expect(opened).toBe(inputs[0]?.turnID ?? '');
+});
+
 test('#readRetry gives why a turn waits for its model and when it tries again, after a restart too', async () => {
   const ctx = await setupTest();
 
@@ -1702,6 +1737,23 @@ test('it keeps what you say and waits for a model, on a nixie that runs none', a
     waitsFor: { kind: 'model', provider: null, text: 'This nixie runs no model.' },
     requests: [],
   });
+});
+
+test('it releases a model wait when the one-off thread ends', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plant('orchard');
+
+  ctx.model.waitsFor = { kind: 'sandbox-host' };
+
+  await ctx.sayTo('orchard', 'Check the fruit.');
+  await ctx.settle();
+
+  expect(ctx.readModelWait('orchard')).toStrictEqual({ kind: 'sandbox-host' });
+
+  await ctx.stopRun('orchard');
+
+  expect(ctx.readModelWait('orchard')).toBeNull();
 });
 
 test('#readModelWait gives what a turn waits for in place of its retry, and nothing once it goes on', async () => {

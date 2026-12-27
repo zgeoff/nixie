@@ -2,6 +2,43 @@ import { expect, test } from 'bun:test';
 import type { ContextQuery } from '../../types.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
 
+test('it continues with the other context when a reader stalls', async () => {
+  const held = Promise.withResolvers<[]>();
+  const signals: AbortSignal[] = [];
+
+  const ctx = await startGarden({
+    readContext: () => [
+      (_query, signal) => {
+        signals.push(signal);
+
+        return held.promise;
+      },
+      () => Promise.resolve([{ title: 'Weather', text: 'A dry week ahead.', sources: [] }]),
+    ],
+  });
+
+  try {
+    ctx.script({ text: 'Water them.' });
+
+    await ctx.say('How are the bulbs?');
+    await ctx.settle();
+
+    ctx.clock.advance(3000);
+
+    await ctx.settle();
+
+    const sent = JSON.stringify(ctx.requests[0]?.messages ?? []);
+
+    expect(signals[0]?.aborted).toBe(true);
+    expect(sent).toInclude('A dry week ahead.');
+    expect(sent).toInclude('Part of your context failed to load');
+  } finally {
+    held.resolve([]);
+
+    await ctx.settle();
+  }
+});
+
 async function setupTest() {
   // Runs as the source is asked about a change, before it answers.
   const asking: { next: () => Promise<unknown> } = { next: () => Promise.resolve() };

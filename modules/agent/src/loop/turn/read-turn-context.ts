@@ -1,7 +1,8 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { StepOverError } from '@heynixie/threads';
+import { toSettledResult } from '@zgeoff/std';
 import type { ContextBlock, ContextQuery, ContextSource } from '../../types.ts';
-import { LOOP_KINDS } from '../constants.ts';
+import { CONTEXT_WAIT_MS, LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { buildContextQuery } from './build-context-query.ts';
@@ -81,16 +82,35 @@ async function readAllBlocks(
   query: ContextQuery,
   signal: AbortSignal,
 ): Promise<readonly ReadBlock[]> {
-  const all: ReadBlock[] = [];
-
-  for (const readContext of run.runtime.context) {
-    const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
-    const blocks = await readBlocks(readContext, query, signal);
-
-    all.push(...blocks.map((block) => ({ block, startSeq })));
+  if (run.runtime.context.length === 0) {
+    return [];
   }
 
-  return all;
+  const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
+
+  const over = new AbortController();
+
+  const combined = AbortSignal.any([signal, over.signal]);
+
+  const waitForLimit = async () => {
+    await toSettledResult(run.runtime.sleep(CONTEXT_WAIT_MS, combined));
+
+    return buildFailedBlocks('a context reader took too long');
+  };
+
+  const late = waitForLimit();
+
+  try {
+    const groups = await Promise.all(
+      run.runtime.context.map((reader) =>
+        Promise.race([readBlocks(reader, query, combined), late]),
+      ),
+    );
+
+    return groups.flat().map((block) => ({ block, startSeq }));
+  } finally {
+    over.abort();
+  }
 }
 
 // A reader that fails, or marks a block wrongly, gives one block that says its part failed.

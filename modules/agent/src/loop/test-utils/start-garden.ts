@@ -292,7 +292,7 @@ export async function startGarden(options: GardenOptions = {}) {
     return testHost.writeRestored({ copyID, takenAtMs: 0 });
   };
 
-  const deliver = async (
+  const deliver = (
     threadID: string,
     words: string,
     wake: boolean | { atMs: number },
@@ -301,10 +301,9 @@ export async function startGarden(options: GardenOptions = {}) {
     deliveredCount += 1;
 
     const key = `words-${String(deliveredCount)}`;
-    const messageID = { value: '' };
 
-    await write(async (wired) => {
-      const delivered = await parts.messages.deliver(wired, threadID, 'text', {
+    return testHost.write(parts.feature, async (tx) => {
+      const delivered = await parts.messages.deliver(tx.wired, threadID, 'text', {
         key,
         value: { text: words },
         copies: [],
@@ -316,10 +315,8 @@ export async function startGarden(options: GardenOptions = {}) {
 
       invariant(delivered.kind === 'accepted', `the message was ${delivered.kind}`);
 
-      messageID.value = delivered.messageID;
+      return delivered.messageID;
     });
-
-    return messageID.value;
   };
 
   return {
@@ -553,8 +550,9 @@ export async function startGarden(options: GardenOptions = {}) {
     // Holds nixie as a start on a restored store does, until the user resumes.
     writeRestored: () => writeRestoredFrom('copy-1'),
     writeRestoredFrom,
+    readOpenTurnID: () => parts.running.readOpenTurnID('bed'),
     readRetry: () => parts.running.readRetry('bed'),
-    readModelWait: () => parts.running.readModelWait('bed'),
+    readModelWait: (threadID = 'bed') => parts.running.readModelWait(threadID),
     readLog: () =>
       testHost.read(parts.feature, async (tx) => {
         const rows = await tx.db.selectFrom('garden_log').select('line').orderBy('seq').execute();

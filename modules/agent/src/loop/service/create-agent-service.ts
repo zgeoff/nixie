@@ -10,10 +10,9 @@ import { makeFenceSource } from '../../words/make-fence-source.ts';
 import { ASK_WORK } from '../asks/constants.ts';
 import { createAsker } from '../asks/create-asker.ts';
 import { buildLoopFeature } from '../build-loop-feature.ts';
-import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
+import { DEFAULT_LOOP_SETTINGS, LOOP_KINDS } from '../constants.ts';
 import { readNewestOpening } from '../state/read-newest-opening.ts';
-import { readRecordsSinceAnswer } from '../state/read-records-since-answer.ts';
-import { readThreadRecords } from '../state/read-thread-records.ts';
+import { readRecordsSince } from '../state/read-records-since.ts';
 import { removeGuests } from '../state/remove-guests.ts';
 import { removeTranscript } from '../state/remove-transcript.ts';
 import type { LoopRecord } from '../state/types.ts';
@@ -178,13 +177,13 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         outage: options.outage,
       };
 
-      const readTranscript = <T>(
+      const readTurn = <T>(
         threadID: string,
         pick: (records: readonly LoopRecord[], nowMs: number) => T,
       ): Promise<T> =>
         context.read((tx) =>
           loop.readPort(tx.wired, async (ltx) => {
-            const records = await readThreadRecords(ltx, threadID);
+            const records = await readRecordsSince(ltx, threadID, LOOP_KINDS.turnEnded);
 
             return pick(pickCurrentTranscript(records), ltx.nowMs);
           }),
@@ -210,15 +209,19 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         openTools: (step, listOptions) =>
           surface.forStep(hideOperations(step, listContextOperations()), listOptions),
         readOpenTurnID: (threadID) =>
-          readTranscript(threadID, (records) => collectOpenTurn(records)?.turnID ?? null),
+          readTurn(threadID, (records) => collectOpenTurn(records)?.turnID ?? null),
         readRetry: (threadID) =>
-          readTranscript(threadID, (records, nowMs) =>
+          readTurn(threadID, (records, nowMs) =>
             pickRetry(records, settings, nowMs, knownTurns.get(threadID) ?? null),
           ),
         readTurnsReport: () =>
           context.read((tx) =>
             loop.readPort(tx.wired, async (ltx) => {
-              const records = await readRecordsSinceAnswer(ltx, options.watchedThreadID);
+              const records = await readRecordsSince(
+                ltx,
+                options.watchedThreadID,
+                LOOP_KINDS.message,
+              );
 
               return pickTurnsReport(records, settings.unansweredLimit);
             }),
@@ -433,6 +436,11 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
             writeHeard: () => ctx.write((tx) => writeInterrupt(tx, active, threadID)),
           });
 
+          if (!ended.isTurnOpen) {
+            knownTurns.delete(threadID);
+            waiting.remove(threadID);
+          }
+
           return ended.nextAtMs === null
             ? undefined
             : {
@@ -465,6 +473,12 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         runAsk: asker.ask,
         closeEnded: async (wired, ended) => {
           const request = await loop.runPort(wired, async (tx) => {
+            tx.afterCommit(() => {
+              knownTurns.delete(ended.threadID);
+              knownRecords.delete(ended.threadID);
+              waiting.remove(ended.threadID);
+            });
+
             await removeGuests(tx, guest, ended.threadID);
 
             return writeStoppedRequest(tx, ended.threadID);
