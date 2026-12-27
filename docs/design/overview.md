@@ -286,4 +286,3 @@ nothing left to say is not a condition.
 |                          | [Health](features/health.md)                             | the page and the address that a deployment probes    |
 |                          | [Devices](features/devices.md)                           | who is signed in                                     |
 |                          | [Models](features/models.md)                             | connecting a provider and picking a model            |
-|                          | [Import from v1](features/import-from-v1.md)             | one move, and then its code goes                     |

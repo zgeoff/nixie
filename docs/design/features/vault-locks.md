@@ -184,8 +184,7 @@ passkey again.
 
 - `lock` is refused with no key pair, and when no live passkey has a copy. Only a secret that is
   typed into a page can be locked, and never one that a sign-in renews. Both limits hold for a `put`
-  with `lockWith` and for new sites of a locked secret. The import from v1 takes a locked secret
-  only when it is typed into a page.
+  with `lockWith` and for new sites of a locked secret.
 - Every ref under a lock is the vault's own. Removing one removes its value alone, and the lock's
   key goes with the last.
 - Locking forgets the value that nixie could open, and takes it off the scrub's list. The action
@@ -218,19 +217,11 @@ passkey again.
 - A lock, an unlock, a new value, a removal, a replaced recovery copy and a removed passkey copy
   each forget what they replace, so each makes a backup due.
 
-### Bringing in a lock
+### Opening an older lock
 
-- The vault's `importVault`, which also brings the entries, brings in the public key, the salt and
-  the recovery copy of an earlier nixie, with the key of each locked secret, sealed to the public
-  half. The salt is the one that the earlier nixie used with the recovery code.
-- It takes the copy of the private half for each passkey that came along, under the passkey's ID, so
-  that passkey still opens your locked entries. The passkeys come in first, as
-  [the import from v1](import-from-v1.md) says.
-- A locked password or card comes over still sealed. nixie can't check what a locked card holds.
-  When it can't be read as a card, you find out when you first reveal it or pay with it: the page
-  shows none of it, and the payment types nothing.
-- It refuses a lock with no recovery copy, a secret with no key, and a public key that `set-up-lock`
-  would refuse. It names the secret's label, and says to unlock it in the earlier nixie first.
+- A password or card that an earlier nixie locked stays sealed. nixie can't check what a locked card
+  holds. When it can't be read as a card, you find out when you first reveal it or pay with it: the
+  page shows none of it, and the payment types nothing.
 - A passkey without a copy opens nothing yet, such as one that you add at a new address. You give it
   a copy with the recovery code, as after losing every passkey.
 
@@ -309,9 +300,6 @@ passkey again.
 - **Assumes a passkey can give the browser a key** (the WebAuthn PRF extension). The builder tries
   it on each browser that nixie supports. Where it is missing, the page says that this passkey can't
   open locked secrets, and offers another.
-- **Assumes that the browser opens a recovery copy that an earlier nixie made.** The builder checks
-  v1's key size and the format of its copy first. If they don't fit, the import refuses every locked
-  secret.
 
 ## Accepted risks
 

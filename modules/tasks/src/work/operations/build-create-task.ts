@@ -220,9 +220,7 @@ async function writePlanned(
       : { kind: 'written', task: plan.task, rules: changed.rules };
   }
 
-  const carriedID = parts.options.readCarriedTaskID?.() ?? null;
-
-  const task = await writeCreated(tx, input, plan, carriedID);
+  const task = await writeCreated(tx, input, plan);
 
   const refused = when === null ? null : await writeTaskWait(tx, parts, task, { when, cause });
 
@@ -232,9 +230,7 @@ async function writePlanned(
 
   await writeFirstThread(tx, parts, task);
 
-  // What the user's rules don't cover of an imported task asks, as it did before. The first change that
-  // gives it more asks for all of it.
-  const rules = carriedID === null ? await writeOffer(tx, parts, task, cause) : null;
+  const rules = await writeOffer(tx, parts, task, cause);
 
   return { kind: 'written', task, rules };
 }
@@ -243,12 +239,8 @@ async function writeCreated(
   tx: WriteTx<TasksScope>,
   input: CreateTaskInput,
   plan: Extract<CreatePlan, { readonly kind: 'new' }>,
-  carriedID: string | null,
 ): Promise<TaskItem> {
-  const subject =
-    carriedID === null
-      ? tx.newSubject(TASK_SUBJECT_TYPE)
-      : ({ type: TASK_SUBJECT_TYPE, id: carriedID } as const);
+  const subject = tx.newSubject(TASK_SUBJECT_TYPE);
 
   await tx.append({
     kind: TASK_KINDS.created,

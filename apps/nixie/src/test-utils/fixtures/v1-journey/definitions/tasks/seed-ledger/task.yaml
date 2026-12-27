@@ -1,4 +1,0 @@
-name: Seed ledger
-brief: Keep the count of the seed jars.
-context: continuing
-wakeable: true

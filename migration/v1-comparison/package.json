@@ -12,7 +12,6 @@
     "@heynixie/code": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/nixie": "workspace:*",
-    "@heynixie/v1-definitions": "workspace:*",
     "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",

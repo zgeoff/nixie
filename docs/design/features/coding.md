@@ -460,12 +460,8 @@ its own step, and places brings `hostKinds`.
    and `repository-host` in the starter rule that denies `@blocked`. With `hostKinds`, the card of a
    start also offers to mark its host known. Until places is built, leave `allow-coding-starts` out,
    and every start asks. Add `coding.start` to memory's `relatedAfter`.
-4. Build the importer, `migration/v1-coding`. It brings each session as old events, with its name,
-   brief, notes, watched events, thread and the service's ID, and whether nixie started or joined
-   it. An open one is followed again once you connect the service, from its last place in v1's
-   trail. The service, its key and its machines are connected by hand.
-5. Build the Coding page with its form, and the session's page. Tasks draws the region.
-6. Add a stand-in for the coding service to the verify harness, and a coding page to the verify
+4. Build the Coding page with its form, and the session's page. Tasks draws the region.
+5. Add a stand-in for the coding service to the verify harness, and a coding page to the verify
    skill's references.
 
 These v1 tests say what must still hold:

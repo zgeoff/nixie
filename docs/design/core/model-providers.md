@@ -38,7 +38,7 @@ under its own titles.
 | Has a model for the conversation, and one for tasks that falls back on it                                           | kept    | v2 has its own test                                                                                                                                                                  |
 | Has a cheaper model for the activity line, off until you pick one                                                   | kept    | The role `small`. Built in part: you can pick it, and nothing asks it yet                                                                                                            |
 | Lists models a task may use, each with a description                                                                | kept    | `it reads the selectable models and the task run limits that the config sets into their typed shape`, without the limits. Built in part: you can list them, and no task can name one |
-| Hides a model that is marked to ask first                                                                           | dropped | The mark keeps every task off the model, so the import leaves it behind and names it in its report                                                                                   |
+| Hides a model that is marked to ask first                                                                           | dropped | The mark keeps every task off the model                                                                                                                                              |
 | Sets effort, up to `max`                                                                                            | kept    | Each model lists the efforts it takes                                                                                                                                                |
 | Sets the cache time and a pinned upstream provider for each model                                                   | kept    | Both are part of a choice. `it keeps a provider pin only on Messages API key profiles`                                                                                               |
 | Turns tool search off for a pinned upstream                                                                         | kept    |                                                                                                                                                                                      |
@@ -360,19 +360,17 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 - No price holds a request up, and neither does an unknown one, by
   [decision 0012](../../decisions/0012-spending-stop.md).
 
-### From v1 and the deployment's settings
+### The deployment's settings
 
-- `NIXIE_MODEL_*` finds its provider by this table. The import from v1 uses the same one and calls
-  `models.choose`:
+`NIXIE_MODEL_*` finds its provider by this table.
 
-| API and credential                        | Provider                                                                          |
-| ----------------------------------------- | --------------------------------------------------------------------------------- |
-| Messages, key, Anthropic's address        | `anthropic-key`                                                                   |
-| Messages, plan token, Anthropic's address | `claude-plan`                                                                     |
-| Responses, key, OpenAI's address          | `openai-key`                                                                      |
-| either, OpenRouter's address              | `openrouter`                                                                      |
-| Responses, ChatGPT plan through a gateway | `chatgpt-plan`. Only the import can find it, and it asks you to choose in the app |
-| any, an address of no known provider      | the model at home                                                                 |
+| API and credential                        | Provider          |
+| ----------------------------------------- | ----------------- |
+| Messages, key, Anthropic's address        | `anthropic-key`   |
+| Messages, plan token, Anthropic's address | `claude-plan`     |
+| Responses, key, OpenAI's address          | `openai-key`      |
+| either, OpenRouter's address              | `openrouter`      |
+| any, an address of no known provider      | the model at home |
 
 - nixie finds the provider that lists the model for the API and the credential, so a known provider
   needs neither `NIXIE_MODEL_BASE_URL` nor `NIXIE_MODEL_CONTEXT_WINDOW`. The adapter holds both.
@@ -388,13 +386,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   known provider. With a context window, nixie takes the model there as a model at home.
 - nixie refuses a context window, `NIXIE_MODEL_WITHIN` or `NIXIE_MODEL_SEES_PICTURES` for a known
   provider, because you may have meant your own server and left out its address.
-- Each entry of v1's list of selectable models becomes a task model under its name. An entry that v1
-  marked to ask stays behind, and so does a profile that nothing in v1 names. The report names each.
 - A stored choice of a model that neither the provider nor you list stays, and waits with
-  `model-gone`. The import types in a model that the provider doesn't list, with v1's window and
-  prices, through [`models.set-model`](../features/models.md#a-model-that-isnt-on-the-list-new).
-- The import brings no key. It names each provider to connect, and reports what has no place here,
-  such as a model at home, which only the deployment sets.
+  `model-gone`.
 
 ### What arrives in the middle
 

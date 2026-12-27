@@ -1,9 +1,7 @@
-export { activateImport } from '../installation/activate-import.ts';
-export type { InstallationRefused } from '../installation/open-installation.ts';
+export type { ImportInto } from '../installation/create-installation.ts';
 export { readInstallation, type ImportSummary } from '../installation/read-installation.ts';
 export { stageImport } from '../installation/stage-import.ts';
 export { buildMarket, buildStall } from './build-market.ts';
-export { buildTestCapabilities } from './build-test-capabilities.ts';
 export { capabilityAllExcept } from './capability-all-except.ts';
 export { listAllReach } from './list-all-reach.ts';
 export { buildSubjectsService } from './build-subjects-service.ts';

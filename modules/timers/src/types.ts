@@ -87,8 +87,7 @@ export interface RepeatDraft {
   readonly payload: JsonObject;
   readonly copies?: readonly SubjectRef[];
 
-  // The time the schedule counts from; now when left out, and never later. Only an import passes an
-  // earlier one, so a time missed while the import ran still comes.
+  // Count missed times from this instant. A missing or future instant counts from now.
   readonly afterMs?: number;
 }
 

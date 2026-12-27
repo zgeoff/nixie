@@ -21,15 +21,15 @@ const nixiePlugin = {
 
 export default nixiePlugin;
 
-// v2 is unaware of v1: everything that knows v1 lives in migration/. The rule reads the
-// identifiers, strings and comments of product code. A test may import from v1, so it may say so.
+// The rule checks identifiers, strings and comments in product code. Tests can name v1 when
+// they check historical records.
 function buildNoV1Names() {
   return {
     meta: {
       type: 'problem',
       messages: {
         banned:
-          'v2 names no v1 concept outside migration/ (found `{{text}}`). Move the v1 knowledge into migration/, where the import converts it once, or say what the thing is or does in v2.',
+          'v2 names no v1 concept outside migration/ (found `{{text}}`). Say what the thing is or does in v2.',
       },
       schema: [],
     },
@@ -72,7 +72,7 @@ function buildNoV1Names() {
   };
 }
 
-// A migration package's name or folder, such as @heynixie/v1-import, points into migration/. A
+// A migration package's name or folder, such as @heynixie/v1-comparison, points into migration/. A
 // version segment of an outside API's path, such as /v1/messages, is not nixie's v1.
 const migrationName = /(?:@heynixie\/|migration\/)v1-[a-z-]+/gu;
 

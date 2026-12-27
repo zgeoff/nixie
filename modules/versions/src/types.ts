@@ -294,7 +294,7 @@ export interface VersionedUndo<
   ) => Promise<VersionsResult<Body>>;
 }
 
-// What the import entry needs from a versioned type, kept off its public helpers.
+// The test builder needs these to seed history for a versioned type.
 interface VersionsInternals<
   Owner extends string,
   Type extends string,

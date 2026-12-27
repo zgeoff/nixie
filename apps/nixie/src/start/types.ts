@@ -67,15 +67,6 @@ export interface NixieModelDeps extends Partial<ModelsOptions<ProviderProfile>> 
   readonly sandboxes?: { readonly kind: PersistentKind; readonly runtime: NixieRuntime };
 }
 
-// What a one-time import carries over into the task or the repeating reminder it sets next.
-interface CarriedTask {
-  // The time its wait counts from, so a time the import was running through still comes once.
-  readonly afterMs: number;
-
-  // The ID the task takes, or null to make one.
-  readonly taskID: string | null;
-}
-
 // Where the model's scripts replay, and the runtime of that sandbox.
 export interface NixieScripts {
   readonly runtime: NixieRuntime;
@@ -116,11 +107,8 @@ export interface NixieHostDeps {
   // What backups reach the store and the disk through. Left out, backups are off.
   readonly backups?: BackupSource;
 
-  // The deployment's model binding. Left out, each turn waits for one, as install and import need.
+  // The deployment's model binding. Left out, each turn waits for one, as installation needs.
   readonly model?: NixieModelDeps;
-
-  // What a one-time import carries over into each task and repeating reminder it sets. A running start leaves it out.
-  readonly readCarriedTask?: () => CarriedTask | null;
 
   // The time nixie was off before this start. Left out, it was not off for long.
   readonly outage?: Outage;
@@ -155,7 +143,7 @@ export interface NixieHostDeps {
   readonly pages?: NixiePages;
 
   // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
-  // install and import need.
+  // installation needs.
   readonly encoder?: Encoder;
 
   // The open pages of the web client, which get each step of the conversation's running turn and the

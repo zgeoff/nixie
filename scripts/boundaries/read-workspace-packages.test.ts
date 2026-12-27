@@ -19,7 +19,7 @@ test.each([
   { folder: 'adapters/network', kind: 'adapter' },
   { folder: 'apps/web', kind: 'client' },
   { folder: 'apps/nixie', kind: 'distribution' },
-  { folder: 'migration/v1-import', kind: 'migration' },
+  { folder: 'migration/v1-comparison', kind: 'migration' },
   { folder: 'testing/distribution', kind: 'testing' },
   { folder: 'verify', kind: 'verify' },
 ])('it reads $folder as a package of the kind $kind', async (row) => {

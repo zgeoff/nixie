@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { LINK_TYPES } from '../constants.ts';
 
 // What a linked or an unlinked event keeps in clear.
-export const linkClearSchema = z.object({
+const linkClearSchema = z.object({
   item: z.int().nullable(),
   to: field.subject(),
   type: z.enum(LINK_TYPES),

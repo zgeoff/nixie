@@ -258,7 +258,7 @@ input too, because a forget of an input takes the code run's output and not the 
 code run. Without that, the words would stay in a file that no page lists. A forget follows a copy
 one step only, so when an input is a file that an earlier code run wrote, the stream is a copy of
 that earlier code run as well. `code.run` finds the earlier code run in `code_outputs`, as
-`code.send-file` does, and the import does the same for v1's code runs.
+`code.send-file` does.
 
 In a chain, the forget stops at the next code run. When a third program read a file that the second
 one wrote, a forget of the first code run leaves the third one's output and its kept stream, as it
@@ -277,25 +277,17 @@ The tables `code_runs` and `code_outputs` hold IDs alone, apart from the column 
 **Kept streams.** `code.ran` has the clear field `streams`, the IDs from `files` that are kept
 streams. The column `is_stream` of `code_outputs` marks them, and `code.send-file` reads it to
 refuse one. Every `code.ran` and `code.run-imported` event holds the field, and it is empty when no
-stream was kept. The import marks v1's kept streams too, and leaves them off the Files page with
-`isListed: false`. It makes each one a copy of the files and notes that v1's record of the call
-names. It brings no page or stored image of v1, so there is nothing to forget there. The record
-names a skill by its name alone, so a forget of a skill leaves an imported stream. An imported code
-run with no kept stream has no link to what it read, so a forget of an input leaves what the program
-printed in v1's own record of the call. When v1's record of the call is gone or damaged, a kept
-stream has no such link either. The import counts those streams in its report, as
-`streamsWithoutInputs`.
+stream was kept. Older streams stay off the Files page. Forgetting an input erases a stream only
+when the historical record links it to that input.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
 Its subject is `code.send`, with `forget: 'plain'`. The table `code_sends` holds the event's ID and
 the file's ID, and `code.read-sent` reads it. When a forget erases the event, its row goes, and so
-does the mark. The import writes the same event for each file that v1 sent, so an old file keeps its
-mark. That event copies the code run and names no record of v1, so a forget of the code run keeps
-v1's own record of the send.
+does the mark. An older file sent in v1 keeps its mark. That event copies the code run and names no
+record of v1, so a forget of the code run keeps v1's own record of the send.
 
 **The order of saving.** The Files page puts the last saved file first, so `code.run` saves its
-files from last to first, and the import does the same with v1's. The result keeps them in the order
-of their paths.
+files from last to first. The result keeps them in the order of their paths.
 
 **Whether a code run wrote a file.** `isCodeFile` is a `WiredReadPort<[fileID: string], boolean>`,
 made with `kit.readPort`. It is true when `code_outputs` has a row for the file, so it covers kept
@@ -318,8 +310,7 @@ Three things stay, because [a forget is narrow](../../decisions/0072-forget-is-n
   that the program spells out;
 - the files of another code run that read one of these. What that code run printed goes.
 
-A code run from v1 that read the file can keep what it printed. The import's report gives the number
-of such code runs once, as `runsWithoutInputs`.
+A code run from v1 that read the file can keep what it printed.
 
 For a file that v1 sent, v1's own record of that call keeps the caption too.
 

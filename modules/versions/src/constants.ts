@@ -1,6 +1,6 @@
 import type { ChangeKind } from './types.ts';
 
-// The key that carries a versioned type's internals to the import entry.
+// The test builder uses this key to seed an item's history.
 export const versionsKey = Symbol('versions');
 
 // The clear field that holds the helpers' own envelope fields.

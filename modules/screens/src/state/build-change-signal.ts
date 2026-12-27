@@ -1,3 +1,4 @@
+import { ERASED_KIND } from '@heynixie/events';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { MemoryProjection } from '@heynixie/kernel';
 import {
@@ -8,9 +9,6 @@ import {
   WIDGET_KIND_PREFIX,
 } from '../constants.ts';
 import type { LiveScreens } from '../live/types.ts';
-
-// the log's record of each forget, under the subject that was forgotten
-const ERASED_KIND = 'events.erased';
 
 // Tells the open screens of each commit, and of each forget, that may change what one of them shows. A
 // forgotten file takes the pages that hold a copy off the screen until they load again without it.

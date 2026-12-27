@@ -5,8 +5,7 @@
   "description": "the skills the model reads, the user's and its own, and the gate that shows one before a tool it covers",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./import": "./src/import/index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@heynixie/kernel": "workspace:*",

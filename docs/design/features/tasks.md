@@ -774,8 +774,7 @@ work.readTurnState(wired, threadID); // 'asking' | 'summing-up' | 'open' | 'over
 
 The tasks package and its pages are built. What is left waits for another feature:
 
-1. Pass `accounts` with the first feature that has some, and let the
-   [import from v1](import-from-v1.md) carry a task's accounts.
+1. Pass `accounts` with the first feature that has some.
 2. Pass `otherWork` with [coding](coding.md).
 
 These v1 tests on `main` hold behaviour to carry over:

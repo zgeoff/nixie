@@ -1,4 +1,4 @@
-import { V1_SDK_PREFIX } from '@heynixie/v1-definitions';
+const V1_SDK_PREFIX = 'mcp__nixie__';
 
 // Drops the prefix that v1's harness put on each tool name. The model was never told it.
 export function stripSDKPrefix(name: string): string {

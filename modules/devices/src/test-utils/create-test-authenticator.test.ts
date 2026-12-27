@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
 import { verifyAssertion } from '../webauthn/verify-assertion.ts';
 import { verifyRegistration } from '../webauthn/verify-registration.ts';
-import { createTestAuthenticator } from './create-test-authenticator.ts';
+import {
+  createFixtureAuthenticator,
+  createTestAuthenticator,
+} from './create-test-authenticator.ts';
 
 function setupTest() {
   return {
@@ -9,6 +12,16 @@ function setupTest() {
     challenge: Buffer.from('a challenge of the garden').toString('base64url'),
   };
 }
+
+test('it refuses to sign a challenge for another site with the fixture passkey', async () => {
+  const ctx = setupTest();
+
+  const authenticator = await createFixtureAuthenticator();
+
+  expect(() => authenticator.assert({ challenge: ctx.challenge, rpId: 'other.example' })).toThrow(
+    'The test passkey belongs to nixie.example',
+  );
+});
 
 test('it makes a passkey that the check of a registration takes', async () => {
   const ctx = setupTest();

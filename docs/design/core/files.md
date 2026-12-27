@@ -320,8 +320,7 @@ holds the photo, so it uploads again and sends the same message.
 ### Stored bytes
 
 - Bytes never change under their ID, so a backup copies each file once.
-- The bytes are in the folder that `NIXIE_FILES_DIR` names, or in the store when it is unset. The
-  import from v1 needs that folder, and refuses one that holds files already.
+- The bytes are in the folder that `NIXIE_FILES_DIR` names, or in the store when it is unset.
 - `stage` scrubs every secret nixie knows from a file's bytes before it seals them. A picture and an
   upload of yours stay whole. A file counts as a picture only when its bytes decode as the type it
   claims, so text sent as a picture is scrubbed. Past 25 million pixels, its header alone decides.

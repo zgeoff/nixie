@@ -528,28 +528,6 @@ kit.worker({
   `bad-package` and keeps nothing.
 - **The same tap arrives twice.** It is one action, under the key that the page made for it.
 
-### What comes along from v1
-
-The importer in `migration/v1-screens` reads v1's widgets and their instances. Its report lists
-everything that stays out.
-
-- A widget keeps its ID and every revision. A revision that v1's key no longer opens arrives erased,
-  and a widget whose newest revision doesn't open stays out.
-- The importer publishes each published widget again with `screens.publish-widget`, so one that v2
-  refuses comes in as a draft.
-- Your screens and their saved layouts stay out, because every session ends with the move and a
-  layout goes back only on its own screen. Sign each tablet in again, and the assistant sets its
-  layout anew.
-- Declared pictures come along under their v1 IDs. The
-  [images importer](images.md#what-comes-from-v1) brings them first, and this one copies each into
-  its widget. The manifest names each by its file ID, and `nixie.image()` still takes the v1 ID, so
-  a page's own script finds them. The report lists a picture that v1 no longer holds.
-- Packages come from the folder `device-packages/` beside v1's database, with their names, versions
-  and files. v1 keeps no hash of a file, so the importer checks the paths and the total size against
-  v1's record. It brings the packages before it publishes a widget. The report lists a package that
-  is missing or doesn't match.
-- A record of v1 about a tap or a placement copies its widget, so forgetting the widget erases it.
-
 ## How it's built
 
 The feature is built. The program that draws a preview and unpacks a package is a package of its

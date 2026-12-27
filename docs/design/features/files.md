@@ -108,10 +108,6 @@ module answers from `code.read-sent`. An app with no code feature shows no mark.
 `files.list` puts the last saved file first, so `code.run` saves its files in the reverse order of
 their paths. The result that the assistant reads keeps them in path order.
 
-The import from v1 does both for old files: it writes the files of each code run from last to first,
-and a `code.file-sent` for each send in v1. That event copies the code run and names no record of
-v1, so a forget of the code run keeps v1's own record of the send.
-
 ### When something arrives in the middle
 
 - **A file is forgotten while its tile shows.** After you forget a file on this page, its tiles go

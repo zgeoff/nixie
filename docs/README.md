@@ -77,6 +77,8 @@
   read, and know what the file holds.
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md): run the suites that create real
   imps, in CI or on an impd of your own.
+- [Recreate the imported test stores](runbooks/recreate-imported-test-stores.md) from the synthetic
+  fixtures in the last build with the importer.
 - [Record v1 for the transcript comparison](runbooks/record-v1-for-the-comparison.md): record again
   what v1 sends the model, and check the recording.
 

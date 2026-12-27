@@ -1,8 +1,8 @@
 import { importEvents } from '@heynixie/events/import';
 import { createInstallation } from '@heynixie/kernel';
 import type { Log } from '@heynixie/kernel';
-import type { ImportInto } from '@heynixie/kernel/import';
-import { MCP_KINDS, buildMCPImportEvents } from '@heynixie/mcp/import';
+import type { ImportInto } from '@heynixie/kernel/test-utils';
+import { MCP_KINDS, buildMCPImportEvents } from '@heynixie/mcp/test-utils';
 import { secrets } from '@heynixie/secrets';
 import { openNewStore } from '@heynixie/store-sqlite';
 import type { Clock } from '@zgeoff/std';
