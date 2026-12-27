@@ -25,15 +25,15 @@ export async function writeForget(
     return { erasedEvents: 0 };
   }
 
-  const files = await deps.context.readPrivateFiles(ktx, subject);
+  const attachments = await deps.context.readPrivateFiles(ktx, subject);
 
-  for (const file of files) {
-    await deps.context.log.erase(ktx.tx, { subject: file }, request);
+  for (const attachment of attachments) {
+    await deps.context.log.erase(ktx.tx, { subject: attachment }, request);
   }
 
   ktx.afterCommit(() => {
     void deps.context.store.scrub();
-    deps.context.grants.abortRunning([subject, ...files], request.actionID);
+    deps.context.grants.abortRunning([subject, ...attachments], request.actionID);
   });
 
   return { erasedEvents: erased.erasedEventIDs.length };
