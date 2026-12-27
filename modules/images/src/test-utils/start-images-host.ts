@@ -10,7 +10,7 @@ import { secrets, withSecrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createImages } from '../create-images.ts';
-import type { ImageProfile } from '../types.ts';
+import type { ImageProfile, ImageProvider } from '../types.ts';
 import { createScriptedProvider } from './create-scripted-provider.ts';
 import { createShelf } from './create-shelf.ts';
 import { createStubPaid } from './create-stub-paid.ts';
@@ -58,7 +58,11 @@ const made = z.object({ imageID: z.string(), fileID: z.string() });
 // Images on the real kernel, files and secrets, with 2 providers that a test scripts. main is the
 // default, and both are connected.
 export async function startImagesHost(
-  options: { readonly policy?: Policy; readonly connect?: readonly string[] } = {},
+  options: {
+    readonly policy?: Policy;
+    readonly connect?: readonly string[];
+    readonly models?: ImageProvider['models'];
+  } = {},
 ) {
   const main = createScriptedProvider('main', 'Main Pictures');
   const second = createScriptedProvider('second', 'Second Pictures');
@@ -82,7 +86,10 @@ export async function startImagesHost(
     const shelf = createShelf();
 
     const images = createImages({
-      providers: [main.provider, second.provider],
+      providers: [
+        options.models === undefined ? main.provider : { ...main.provider, models: options.models },
+        second.provider,
+      ],
       defaults: {
         defaultProfile: 'main',
         profiles: {

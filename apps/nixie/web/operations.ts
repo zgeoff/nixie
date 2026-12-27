@@ -1569,6 +1569,7 @@ declare module '@heynixie/contract' {
             {
               readonly provider: string;
               readonly model: string;
+              readonly editReferences?: number;
               readonly dollars: {
                 readonly '1024x1024': number | null;
                 readonly '1536x1024': number | null;
@@ -1753,6 +1754,7 @@ declare module '@heynixie/contract' {
             {
               readonly provider: string;
               readonly model: string;
+              readonly editReferences?: number;
               readonly dollars: {
                 readonly '1024x1024': number | null;
                 readonly '1536x1024': number | null;
@@ -1765,6 +1767,20 @@ declare module '@heynixie/contract' {
           readonly id: string;
           readonly name: string;
           readonly isConnected: boolean;
+          readonly models?: readonly {
+            readonly model: string;
+            readonly name: string;
+            readonly description: string;
+            readonly generate: boolean;
+            readonly edit: boolean;
+            readonly maxReferences: number;
+            readonly dollars: {
+              readonly '1024x1024': number | null;
+              readonly '1536x1024': number | null;
+              readonly '1024x1536': number | null;
+            };
+            readonly extraReference?: number;
+          }[];
         }[];
       };
       readonly refusal: never;

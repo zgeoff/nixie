@@ -2,6 +2,7 @@ import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { IMAGE_LIMITS, IMAGE_SIZES, IMAGE_SUBJECT_TYPE } from '../constants.ts';
 import { forgottenImage, noImage, promptField } from '../operations/constants.ts';
+import { profileSchema } from '../settings/constants.ts';
 
 const imageID = field.id(IMAGE_SUBJECT_TYPE);
 
@@ -34,9 +35,21 @@ export const drawInput = z.strictObject({
 
 export type DrawInput = z.infer<typeof drawInput>;
 
+export const imageModel = z.object({
+  model: z.string(),
+  name: z.string(),
+  description: z.string(),
+  generate: z.boolean(),
+  edit: z.boolean(),
+  maxReferences: z.number(),
+  dollars: profileSchema.shape.dollars,
+  extraReference: z.number().optional(),
+});
+
 const listedProfile = z.object({
   profile: z.string(),
-  model: z.string(),
+  provider: z.string(),
+  ...imageModel.shape,
   isConnected: z.boolean(),
   isDefault: z.boolean(),
 });
@@ -53,6 +66,13 @@ export const drawRefusal = z.discriminatedUnion('kind', [
   z.object({
     kind: z.enum(['no-profile', 'not-connected', 'takes-no-picture']),
     profile: z.string(),
+    profiles: listedProfiles,
+  }),
+
+  z.object({
+    kind: z.literal('unsupported-input'),
+    profile: z.string(),
+    reason: z.string(),
     profiles: listedProfiles,
   }),
 

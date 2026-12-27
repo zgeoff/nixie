@@ -16,3 +16,5 @@ export type ListedImage = ImageList['images'][number];
 export type ShownImage = OutputOf<'images.read'>;
 
 export type ImagesSettings = OutputOf<'images.read-settings'>;
+
+export type ImageModel = NonNullable<ImagesSettings['providers'][number]['models']>[number];

@@ -500,7 +500,7 @@ test('it draws at a price that nobody has set, and tells the rules and the charg
   expect([drawn.kind, prices[0], ctx.spending.listCharges()]).toStrictEqual(['done', null, [null]]);
 });
 
-test('it tells the price to the rules, and never to the assistant', async () => {
+test('it shows the price to the rules and in the profile list, and leaves it out of the picture', async () => {
   const prices: unknown[] = [];
 
   const ctx = await startImagesHost({
@@ -517,7 +517,22 @@ test('it tells the price to the rules, and never to the assistant', async () => 
   const profiles = await ctx.assistant('images.profiles', {});
 
   expect(prices[0]).toStrictEqual([0.04, [{ kind: 'host', id: 'main.example' }]]);
-  expect(JSON.stringify([drawn, profiles])).not.toContain('0.04');
+  expect(JSON.stringify(drawn)).not.toContain('0.04');
+
+  expect(profiles).toMatchObject({
+    kind: 'done',
+    value: [
+      {
+        profile: 'main',
+        provider: 'main',
+        generate: true,
+        edit: true,
+        maxReferences: 4,
+        dollars: { '1024x1024': 0.04 },
+      },
+      { profile: 'second', provider: 'second' },
+    ],
+  });
 });
 
 test('it asks before a photo of yours goes to a provider, as the source or a reference', async () => {

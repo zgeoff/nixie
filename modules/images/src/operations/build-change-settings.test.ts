@@ -92,3 +92,25 @@ test.each([
   expect(refused.kind).toBe(row.kind);
   expect(ctx.readValue(after)).toStrictEqual(ctx.readValue(before));
 });
+
+test('it keeps the other models available when a provider lists an invalid price', async () => {
+  const entry = {
+    model: 'sketch',
+    name: 'Sketch',
+    description: 'Fine lines',
+    generate: true,
+    edit: false,
+    maxReferences: 0,
+    dollars: { '1024x1024': 0.05, '1536x1024': 0.05, '1024x1536': 0.05 },
+  };
+
+  const ctx = await startImagesHost({
+    models: [{ ...entry, model: 'bad', dollars: { ...entry.dollars, '1024x1024': -1 } }, entry],
+  });
+
+  const result = await ctx.you('images.read-settings', {});
+
+  expect(ctx.readValue(result)).toMatchObject({
+    providers: [{ id: 'main', models: [entry] }, { id: 'second' }],
+  });
+});

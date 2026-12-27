@@ -59,7 +59,20 @@ export type DrawReply =
       readonly isBilled: boolean;
     };
 
+interface ImageModel {
+  readonly model: string;
+  readonly name: string;
+  readonly description: string;
+  readonly generate: boolean;
+  readonly edit: boolean;
+  readonly maxReferences: number;
+  readonly dollars: ImageProfile['dollars'];
+  readonly extraReference?: number;
+  readonly promptLimit?: number;
+}
+
 export interface ImageProvider {
+  readonly models?: readonly ImageModel[];
   readonly id: string;
   readonly name: string;
 
@@ -80,6 +93,8 @@ export interface ImageProvider {
 // What the distribution passes in.
 
 export interface ImageProfile {
+  readonly editReferences?: number | undefined;
+
   // a provider's ID
   readonly provider: string;
   readonly model: string;

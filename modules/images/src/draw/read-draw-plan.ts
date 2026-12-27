@@ -78,16 +78,56 @@ export async function readDrawPlan(
 
   const source = input.fromImageID === undefined ? null : (rows[0] ?? null);
   const references = source === null ? rows : rows.slice(1);
+  const selected = profiles.find((candidate) => candidate.profile === profile);
 
-  const isTaken =
-    (source === null || provider.takes.source) &&
-    (references.length === 0 || provider.takes.references);
-
-  if (!isTaken) {
+  if (
+    selected === undefined ||
+    (source !== null && !selected.edit) ||
+    (references.length > 0 && selected.maxReferences === 0 && selected.generate)
+  ) {
     return { kind: 'refused', refusal: { kind: 'takes-no-picture', profile, profiles } };
   }
 
+  if (source === null && !selected.generate) {
+    return {
+      kind: 'refused',
+      refusal: {
+        kind: 'unsupported-input',
+        profile,
+        reason: 'needs a picture to edit in fromImageID',
+        profiles,
+      },
+    };
+  }
+
+  if (references.length > selected.maxReferences) {
+    return {
+      kind: 'refused',
+      refusal: {
+        kind: 'unsupported-input',
+        profile,
+        reason: `takes at most ${String(selected.maxReferences)} reference pictures`,
+        profiles,
+      },
+    };
+  }
+
+  const limit = provider.models?.find((candidate) => candidate.model === facts.model)?.promptLimit;
+
+  if (limit !== undefined && input.prompt.length > limit) {
+    return {
+      kind: 'refused',
+      refusal: {
+        kind: 'unsupported-input',
+        profile,
+        reason: `takes up to ${String(limit)} characters`,
+        profiles,
+      },
+    };
+  }
+
   const size = source === null ? (input.size ?? '1024x1024') : pickEditSize(source.size);
+  const price = facts.dollars[size];
 
   return {
     kind: 'ready',
@@ -96,7 +136,7 @@ export async function readDrawPlan(
     model: facts.model,
     keyRef: key.ref,
     size,
-    dollars: facts.dollars[size],
+    dollars: price === null ? null : price + references.length * (selected.extraReference ?? 0),
     source,
     references,
     hasPhoto: rows.some((row) => row.has_photo === 1),

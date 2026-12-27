@@ -1,5 +1,6 @@
 import { createGeminiImages } from '@heynixie/image-gemini';
 import { createOpenAIImages } from '@heynixie/image-openai';
+import { createVeniceImages } from '@heynixie/image-venice';
 import { createImages } from '@heynixie/images';
 import type { ImagesOptions } from '@heynixie/images';
 
@@ -10,11 +11,11 @@ const OPENAI_PRICES = { '1024x1024': 0.06, '1536x1024': 0.05, '1024x1536': 0.05 
 // Rounded up from https://ai.google.dev/gemini-api/docs/pricing on the same day.
 const GEMINI_PRICES = { '1024x1024': 0.04, '1536x1024': 0.04, '1024x1536': 0.04 };
 
-// The pictures, with the two providers and the profiles that hold until the user changes them.
+// The pictures, with the providers and the profiles that hold until the user changes them.
 export function buildNixieImages(options: Omit<ImagesOptions, 'defaults' | 'providers'>) {
   return createImages({
     ...options,
-    providers: [createOpenAIImages(), createGeminiImages()],
+    providers: [createOpenAIImages(), createGeminiImages(), createVeniceImages()],
     defaults: {
       defaultProfile: 'openai',
       profiles: {

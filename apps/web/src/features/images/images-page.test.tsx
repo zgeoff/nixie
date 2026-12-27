@@ -992,3 +992,130 @@ test('it saves no setting while the read after a change waits or is under way', 
 
   expect({ whileOffline, whileReading }).toStrictEqual({ whileOffline: true, whileReading: true });
 });
+
+test('it filters the catalogue and adds the chosen model with its prices and the existing profiles', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const dollars = { '1024x1024': 0.02, '1536x1024': 0.03, '1024x1536': 0.04 };
+
+  const ink = {
+    model: 'ink',
+    name: 'Ink',
+    description: 'Line drawings',
+    generate: true,
+    edit: false,
+    maxReferences: 0,
+    dollars,
+  };
+
+  ctx.updateValue('images.read-settings', {
+    ...ctx.settings,
+    providers: [
+      {
+        id: 'orchard',
+        name: 'Orchard',
+        isConnected: true,
+        models: [
+          ink,
+          { ...ink, model: 'wash', name: 'Wash', description: 'Watercolour', edit: true },
+        ],
+      },
+    ],
+  });
+
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+  await user.click(rendered.getByRole('button', { name: 'Add model' }));
+  await user.selectOptions(rendered.getByLabelText('Filter by capability'), 'Edit');
+
+  expect(rendered.queryByText('Ink')).toBeNull();
+
+  await user.type(rendered.getByLabelText('Search models'), 'graphite');
+
+  expect(rendered.getByText('No matching models.')).toBeVisible();
+
+  await user.clear(rendered.getByLabelText('Search models'));
+  await user.click(rendered.getByRole('button', { name: 'Add' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+      {
+        profiles: {
+          ...ctx.settings.profiles,
+          'orchard-wash': { provider: 'orchard', model: 'wash', dollars },
+        },
+      },
+    ]);
+  });
+});
+
+test('it removes only the confirmed profile and keeps the default', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const form = within(rendered.getByRole('form', { name: 'Profile second' }));
+
+  await user.click(form.getByText('Edit settings'));
+  await user.click(form.getByRole('button', { name: 'Remove' }));
+  await user.click(form.getByRole('button', { name: 'Cancel' }));
+
+  expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
+
+  await user.click(form.getByRole('button', { name: 'Remove' }));
+  await user.click(form.getByRole('button', { name: 'Confirm removal' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+      { profiles: { first: ctx.settings.profiles['first'] } },
+    ]);
+  });
+});
+
+test('it refuses a duplicate manual name and adds a new profile with unknown prices', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+  await user.click(rendered.getByRole('button', { name: 'Add model' }));
+  await user.click(rendered.getByRole('button', { name: 'Add a model manually' }));
+
+  const form = within(rendered.getByRole('form', { name: 'Profile' }));
+
+  await user.type(form.getByLabelText('Profile name'), 'first');
+  await user.type(form.getByLabelText('Model'), 'graphite');
+  await user.selectOptions(form.getByLabelText('Picture inputs'), 'Edit only, up to 2 references');
+  await user.click(form.getByRole('button', { name: 'Save' }));
+
+  expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
+
+  await user.clear(form.getByLabelText('Profile name'));
+  await user.type(form.getByLabelText('Profile name'), 'third');
+  await user.click(form.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+      {
+        profiles: {
+          ...ctx.settings.profiles,
+          third: {
+            provider: 'orchard',
+            model: 'graphite',
+            editReferences: 2,
+            dollars: { '1024x1024': null, '1536x1024': null, '1024x1536': null },
+          },
+        },
+      },
+    ]);
+  });
+});

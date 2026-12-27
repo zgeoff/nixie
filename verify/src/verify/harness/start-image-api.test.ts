@@ -51,13 +51,29 @@ test('it answers Google with another picture once the request brings one', async
   expect(editedText).not.toBe(drawnText);
 });
 
-test.each(['/v1/images/generations', '/v1/images/edits', '/v1beta/interactions'])(
-  'it refuses a request to %s with no key',
-  async (path) => {
-    const ctx = setupTest();
+test.each([
+  '/api/v1/image/generate',
+  '/api/v1/image/edit',
+  '/api/v1/image/multi-edit',
+  '/v1/images/generations',
+  '/v1/images/edits',
+  '/v1beta/interactions',
+])('it refuses a request to %s with no key', async (path) => {
+  const ctx = setupTest();
 
-    const answer = await ctx.ask(path, {}, '{}');
+  const answer = await ctx.ask(path, {}, '{}');
 
-    expect(answer.status).toBe(401);
-  },
-);
+  expect(answer.status).toBe(401);
+});
+
+test('it returns a binary picture for Venice', async () => {
+  const ctx = setupTest();
+
+  const reply = await ctx.ask('/api/v1/image/generate', { authorization: 'Bearer orchard' }, '{}');
+
+  expect(reply.headers.get('content-type')).toBe('image/png');
+
+  const bytes = await reply.bytes();
+
+  expect(bytes.slice(0, 4)).toStrictEqual(Uint8Array.of(137, 80, 78, 71));
+});

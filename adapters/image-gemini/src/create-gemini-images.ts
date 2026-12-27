@@ -8,11 +8,31 @@ const PATH = '/v1beta/interactions';
 const API_REVISION = '2026-05-20';
 
 // See https://ai.google.dev/gemini-api/docs/image-generation.
-export function createGeminiImages(): ImageProvider {
+export function createGeminiImages() {
   return {
     id: 'gemini',
     name: 'Google Gemini',
     host: HOST,
+    models: [
+      {
+        model: 'gemini-nano-banana-3',
+        name: 'Nano Banana 3',
+        description: 'Keep a subject consistent across scenes',
+        generate: true,
+        edit: true,
+        maxReferences: 4,
+        dollars: { '1024x1024': 0.04, '1536x1024': 0.04, '1024x1536': 0.04 },
+      },
+      {
+        model: 'gemini-nano-banana-2.1',
+        name: 'Nano Banana 2.1',
+        description: 'Illustration and photo editing',
+        generate: true,
+        edit: true,
+        maxReferences: 4,
+        dollars: { '1024x1024': null, '1536x1024': null, '1024x1536': null },
+      },
+    ],
     takes: { source: true, references: true },
     keySites: {
       origins: [`https://${HOST}`],
@@ -33,7 +53,7 @@ export function createGeminiImages(): ImageProvider {
 
       return parseGeminiReply(response, text);
     },
-  };
+  } satisfies ImageProvider;
 }
 
 const ASPECT_RATIOS: Readonly<Record<ImageSize, string>> = {

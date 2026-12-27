@@ -38,6 +38,7 @@ export interface ImageProvider {
   readonly name: string;
   readonly host: string;
   readonly keySites: Sites;
+  readonly models: readonly unknown[];
   readonly takes: { readonly source: boolean; readonly references: boolean };
 
   // Makes one request, and throws what the network throws.

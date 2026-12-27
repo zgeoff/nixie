@@ -18,10 +18,31 @@ export async function readProfiles(
   const read = await deps.settings.read(tx);
   const connected = await readConnected(tx, deps.providers);
 
-  return Object.entries(read.values.profiles).map(([profile, facts]) => ({
-    profile,
-    model: facts.model,
-    isConnected: connected.has(facts.provider),
-    isDefault: profile === read.values.defaultProfile,
-  }));
+  const listed: ListedProfile[] = [];
+
+  for (const [profile, facts] of Object.entries(read.values.profiles)) {
+    const provider = deps.providers.find((candidate) => candidate.id === facts.provider);
+    const spec = provider?.models?.find((candidate) => candidate.model === facts.model);
+    const editor = facts.editReferences !== undefined;
+
+    listed.push({
+      profile,
+      provider: facts.provider,
+      name: spec?.name ?? facts.model,
+      description: spec?.description ?? '',
+      generate: spec?.generate ?? !editor,
+      edit: spec?.edit ?? (editor || provider?.takes.source === true),
+      maxReferences:
+        spec?.maxReferences ??
+        facts.editReferences ??
+        (provider?.takes.references === true ? 4 : 0),
+      dollars: facts.dollars,
+      ...(spec?.extraReference === undefined ? {} : { extraReference: spec.extraReference }),
+      model: facts.model,
+      isConnected: connected.has(facts.provider),
+      isDefault: profile === read.values.defaultProfile,
+    });
+  }
+
+  return listed;
 }

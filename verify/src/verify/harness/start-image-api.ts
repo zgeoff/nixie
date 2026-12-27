@@ -10,7 +10,7 @@ const DRAWN_PIXEL =
 const EDITED_PIXEL =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPj/HwADBwIAMCbHYQAAAABJRU5ErkJggg==';
 
-// A stand-in for the image APIs of OpenAI and Google. It draws a plain picture for each request that
+// A stand-in for the image APIs of OpenAI, Google and Venice. It draws a plain picture for each request that
 // brings a key, and costs nothing.
 export function startImageAPI(): ImageAPI {
   const server = Bun.serve({
@@ -19,6 +19,9 @@ export function startImageAPI(): ImageAPI {
     routes: {
       '/v1/images/generations': (request) => answerOpenAI(request, DRAWN_PIXEL),
       '/v1/images/edits': (request) => answerOpenAI(request, EDITED_PIXEL),
+      '/api/v1/image/generate': (request) => answerVenice(request, DRAWN_PIXEL),
+      '/api/v1/image/edit': (request) => answerVenice(request, EDITED_PIXEL),
+      '/api/v1/image/multi-edit': (request) => answerVenice(request, EDITED_PIXEL),
       '/v1beta/interactions': answerGoogle,
     },
 
@@ -47,6 +50,16 @@ async function encodePicture(pixel: string, format: 'png' | 'jpeg'): Promise<str
   const bytes = await encoded.bytes();
 
   return bytes.toBase64();
+}
+
+async function answerVenice(request: Request, pixel: string): Promise<Response> {
+  if (request.headers.get('authorization') === null) {
+    return new Response(null, { status: 401 });
+  }
+
+  const data = await encodePicture(pixel, 'png');
+
+  return new Response(Uint8Array.fromBase64(data), { headers: { 'content-type': 'image/png' } });
 }
 
 async function answerGoogle(request: Request): Promise<Response> {

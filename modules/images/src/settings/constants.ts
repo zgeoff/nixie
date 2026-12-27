@@ -11,13 +11,22 @@ const dollars = z
   .nullable()
   .describe('What one picture of this size costs, in dollars, such as 0.04, or null when unknown.');
 
-const profileSchema = z.strictObject({
+export const profileSchema = z.strictObject({
   provider: z
     .string()
     .min(1)
     .max(64)
     .describe("The provider's ID, as images.read-settings gives it."),
   model: z.string().trim().min(1).max(200).describe("The model's name, as the provider spells it."),
+  editReferences: z
+    .number()
+    .int()
+    .min(0)
+    .max(4)
+    .optional()
+    .describe(
+      "For an unlisted editor, how many references it takes beside the source. Leave out for the provider's usual inputs.",
+    ),
   dollars: z.strictObject({ '1024x1024': dollars, '1536x1024': dollars, '1024x1536': dollars }),
 });
 

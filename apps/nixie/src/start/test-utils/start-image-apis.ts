@@ -9,7 +9,7 @@ interface ImageRequest {
   readonly body: string;
 }
 
-// OpenAI's and Google's image APIs on loopback, which draw a picture for each request. The test's end
+// OpenAI's, Venice's and Google's image APIs on loopback, which draw a picture for each request. The test's end
 // stops them.
 export function startImageAPIs() {
   const requests: ImageRequest[] = [];
@@ -27,6 +27,10 @@ export function startImageAPIs() {
     const format = isGemini ? 'jpeg' : 'png';
 
     const picture = await encodeTestPicture({ width: 48, height: 32 }, format);
+
+    if (path.startsWith('/api/v1/image/')) {
+      return new Response(new Uint8Array(picture), { headers: { 'content-type': 'image/png' } });
+    }
 
     const data = picture.toBase64();
 
@@ -47,6 +51,7 @@ export function startImageAPIs() {
     // The stand-in for each provider's origin.
     standIns: {
       'https://api.openai.com': url,
+      'https://api.venice.ai': url,
       'https://generativelanguage.googleapis.com': url,
     },
   };

@@ -690,3 +690,140 @@ test('it names the instance of a tap by the ID that the assistant reads in the l
 
   expect(heard).toContain(`(instance ${instanceID}, revision 1)`);
 });
+
+test('it draws and edits at Venice, refusing unsupported inputs before sending them', async () => {
+  const ctx = await setupTest();
+
+  const dollars = { '1024x1024': 0.01, '1536x1024': 0.01, '1024x1536': 0.01 };
+
+  await ctx.act('images.connect', { provider: 'venice', key: 'orchard-picture-key' });
+
+  await ctx.act('images.change-settings', {
+    defaultProfile: 'draw',
+    profiles: {
+      draw: { provider: 'venice', model: 'z-image-turbo', dollars },
+      edit: { provider: 'venice', model: 'firered-image-edit', dollars },
+    },
+  });
+
+  await ctx.runTool('images_draw', { prompt: 'a mountain' });
+
+  const [mountain] = await ctx.readImages();
+
+  const fromImageID = mountain?.imageID ?? '';
+
+  const wrong = await ctx.runTool('images_draw', { profile: 'edit', prompt: 'a sunset' });
+  const refused = await ctx.runTool('images_draw', { prompt: 'snow', fromImageID });
+
+  const many = await ctx.runTool('images_draw', {
+    profile: 'edit',
+    prompt: 'a forest',
+    fromImageID,
+    referenceImageIDs: [fromImageID, fromImageID, fromImageID],
+  });
+
+  await ctx.runTool('images_draw', { profile: 'edit', prompt: 'a cloudy sky', fromImageID });
+
+  expect(wrong).toContain('needs a picture');
+  expect(refused).toContain('words alone');
+  expect(many).toContain('at most 2');
+
+  expect(ctx.apis.requests.map((request) => [request.path, request.key])).toStrictEqual([
+    ['/api/v1/image/generate', 'Bearer orchard-picture-key'],
+    ['/api/v1/image/edit', 'Bearer orchard-picture-key'],
+  ]);
+
+  const savedImages = await ctx.readImages();
+
+  expect(savedImages.map((image) => image.prompt)).toStrictEqual(['a cloudy sky', 'a mountain']);
+});
+
+test('it lists generation and editing limits together in drawing settings', async () => {
+  const ctx = await setupTest();
+  const settings = await ctx.act('images.read-settings', {});
+
+  const models = expect.arrayContaining([
+    expect.objectContaining({
+      model: 'z-image-turbo',
+      generate: true,
+      edit: false,
+      maxReferences: 0,
+    }),
+    expect.objectContaining({
+      model: 'firered-image-edit',
+      generate: false,
+      edit: true,
+      maxReferences: 2,
+    }),
+  ]);
+
+  expect(settings).toMatchObject({
+    providers: expect.arrayContaining([
+      { id: 'venice', name: 'Venice', isConnected: false, models },
+    ]),
+  });
+});
+
+test('it counts an extra Venice reference in the price and sends it with the source', async () => {
+  const ctx = await setupTest();
+
+  const dollars = { '1024x1024': 0.01, '1536x1024': 0.01, '1024x1536': 0.01 };
+
+  await ctx.act('images.connect', { provider: 'venice', key: 'cedar-picture-key' });
+
+  await ctx.act('images.change-settings', {
+    defaultProfile: 'draw',
+    profiles: {
+      draw: { provider: 'venice', model: 'z-image-turbo', dollars },
+      edit: { provider: 'venice', model: 'flux-2-max-edit', dollars },
+    },
+  });
+
+  await ctx.runTool('images_draw', { prompt: 'a river' });
+  await ctx.runTool('images_draw', { prompt: 'a pine forest' });
+
+  const [forest, river] = await ctx.readImages();
+
+  await ctx.runTool('images_draw', {
+    profile: 'edit',
+    prompt: 'plant pines along the river',
+    fromImageID: river?.imageID ?? '',
+    referenceImageIDs: [forest?.imageID ?? ''],
+  });
+
+  const spending = await ctx.act('spending.read', {});
+
+  const cost = z.object({ tool: z.string(), used: z.object({ day: z.number() }) });
+  const tools = z.object({ tools: z.array(cost) }).parse(spending).tools;
+
+  expect(tools.find((item) => item.tool === 'images.draw')?.used.day).toBeCloseTo(0.0645, 6);
+  expect(ctx.apis.requests.at(-1)?.path).toBe('/api/v1/image/multi-edit');
+});
+
+test('it edits with a manually configured Venice editor outside the catalogue', async () => {
+  const ctx = await setupTest();
+
+  const dollars = { '1024x1024': 0.01, '1536x1024': 0.01, '1024x1536': 0.01 };
+
+  await ctx.act('images.connect', { provider: 'venice', key: 'dawn-drawing-key' });
+
+  await ctx.act('images.change-settings', {
+    defaultProfile: 'draw',
+    profiles: {
+      draw: { provider: 'venice', model: 'z-image-turbo', dollars },
+      edit: { provider: 'venice', model: 'watercolour-edit', dollars, editReferences: 1 },
+    },
+  });
+
+  await ctx.runTool('images_draw', { prompt: 'a river' });
+
+  const [river] = await ctx.readImages();
+
+  await ctx.runTool('images_draw', {
+    profile: 'edit',
+    prompt: 'add a boat',
+    fromImageID: river?.imageID ?? '',
+  });
+
+  expect(ctx.apis.requests.at(-1)?.path).toBe('/api/v1/image/edit');
+});

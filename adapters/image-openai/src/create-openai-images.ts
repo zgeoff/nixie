@@ -4,11 +4,31 @@ import type { DrawRequest, ImageProvider } from './types.ts';
 const HOST = 'api.openai.com';
 
 // See https://developers.openai.com/api/docs/guides/image-generation.
-export function createOpenAIImages(): ImageProvider {
+export function createOpenAIImages() {
   return {
     id: 'openai',
     name: 'OpenAI',
     host: HOST,
+    models: [
+      {
+        model: 'gpt-image-2.6-flare',
+        name: 'GPT Image 2.6 Flare',
+        description: 'Quick illustrations and edits',
+        generate: true,
+        edit: true,
+        maxReferences: 4,
+        dollars: { '1024x1024': 0.06, '1536x1024': 0.05, '1024x1536': 0.05 },
+      },
+      {
+        model: 'gpt-image-2.6-sunburst',
+        name: 'GPT Image 2.6 Sunburst',
+        description: 'Detailed compositions and precise edits',
+        generate: true,
+        edit: true,
+        maxReferences: 4,
+        dollars: { '1024x1024': null, '1536x1024': null, '1024x1536': null },
+      },
+    ],
     takes: { source: true, references: true },
     keySites: {
       origins: [`https://${HOST}`],
@@ -36,7 +56,7 @@ export function createOpenAIImages(): ImageProvider {
 
       return parseOpenAIReply(response, text);
     },
-  };
+  } satisfies ImageProvider;
 }
 
 // The source comes first, so the provider edits it, and each reference follows.

@@ -142,6 +142,7 @@ interface ImagesSettings {
 }
 
 interface ImageProfile {
+  readonly editReferences?: number; // for an unlisted editor, besides the source
   readonly provider: string; // a provider's ID
   readonly model: string;
   readonly dollars: Readonly<Record<ImageSize, number | null>>; // null is an unknown price
@@ -154,6 +155,7 @@ interface ImageProvider {
   readonly name: string;
   readonly host: string;
   readonly keySites: Sites; // where its key may go, and in which header
+  readonly models?: readonly ImageModel[];
   readonly takes: { readonly source: boolean; readonly references: boolean };
   readonly draw: (request: DrawRequest, context: DrawContext) => Promise<DrawReply>;
 }
@@ -171,7 +173,7 @@ type DrawReply =
 ```ts
 // apps/nixie/src/start/build-nixie-features.ts
 const images = createImages({
-  providers: [createOpenAIImages(), createGeminiImages()],
+  providers: [createOpenAIImages(), createGeminiImages(), createVeniceImages()],
   defaults: {
     defaultProfile: 'openai',
     profiles: {
@@ -285,9 +287,9 @@ const draw = kit.operation({
 | `referenceImageIDs` | Up to 4 pictures that the provider sees beside the prompt                                  |
 
 - **Refused before any charge,** by `kind`: `no-image`, with the picture's ID; and `no-profile`,
-  `not-connected` and `takes-no-picture`, each with the profiles and their models. For those three,
-  the refusal's sentence lists the profiles and their models too, because the assistant reads only
-  that sentence.
+  `not-connected`, `unsupported-input` and `takes-no-picture`, each with the profiles and their
+  models. For those four, the refusal's sentence lists the profiles and their models too, because
+  the assistant reads only that sentence.
 - **Refused by the provider or its reply:** `provider-refused`, with the provider's words, and
   `failed`, for a failure that was billed and for a picture that can't be kept. Both list the
   profiles, and the assistant decides whether to try another.
@@ -313,7 +315,8 @@ const draw = kit.operation({
   no quality, and asks Gemini for the 1K size. The defaults round the provider's price up, because a
   prompt and a picture that goes with it cost a little too. You can leave a price empty. The draw
   then goes as any other, and [spending](spending.md) shows its price as unknown.
-- **No result shows a price.**
+- **The assistant can compare price estimates in the profile list.** For a model that charges for
+  each reference, add that amount to the saved price for the size before asking the rules.
 
 ### The charge
 
@@ -337,8 +340,8 @@ the page's link.
 | `images.name`                | `imageID`, `name` up to 200 characters, or null                 | Refuses an unknown picture                                                                                                                                                                                                                         | changes data, undoable     |
 | `images.pin`, `images.unpin` | `imageID`                                                       | The same                                                                                                                                                                                                                                           | changes data, undoable     |
 | `images.forget`              | `imageID`                                                       | The same. When `isOwner` is false, it also refuses an import                                                                                                                                                                                       | changes data, not undoable |
-| `images.profiles`            | none                                                            | Each profile's name, its model, whether its provider is connected, and which is the default. No price                                                                                                                                              | read                       |
-| `images.read-settings`       | none                                                            | The settings with their prices, and each provider's ID, name and `isConnected`                                                                                                                                                                     | read                       |
+| `images.profiles`            | none                                                            | Each profile, its model, strengths, supported inputs, estimated prices, connection and default                                                                                                                                                     | read                       |
+| `images.read-settings`       | none                                                            | The settings with their prices and each provider’s connection and model catalogue                                                                                                                                                                  | read                       |
 | `images.change-settings`     | `defaultProfile?`, `profiles?`, which replaces them all         | Refuses a provider that the app doesn't have, a default that names no profile, and a price that isn't above 0. A queued draw keeps the model and the price it was asked with, and a draw that waits for your answer shows them again on a new card | changes data, undoable     |
 | `images.connect`             | `provider`, `key` as a secret input                             | Replaces an older key. A wrong key shows at the first draw                                                                                                                                                                                         | widens access              |
 | `images.disconnect`          | `provider`                                                      | A draw that waits for that provider fails with no charge                                                                                                                                                                                           | changes data, not undoable |
@@ -433,6 +436,11 @@ forgotten picture always stays.
   **Disconnect**, and each profile with its provider, its model, a price for each size and whether
   it is the default. It opens by itself while no provider is connected, and your first key leaves it
   open for a second one.
+- Under **Add model**, search the catalogue that ships with each provider, or enter a model by hand.
+  For an unlisted editor, choose its reference limit under **Picture inputs**. Star a profile to
+  make it the default. Choose another default before you remove that profile.
+- Venice lists separate models for drawing and editing. For an edit, supply the source and at most
+  the listed number of references.
 - A picture that the assistant draws, names or pins shows by itself. The web module, `imagesModule`,
   has the entry Images in the navigation, needs `images.list` and `images.read`, and watches
   `images.` and `events.erased`.

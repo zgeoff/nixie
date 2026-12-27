@@ -22,6 +22,11 @@ export function describeDrawRefusal(refusal: DrawRefusal): string {
       (refused) =>
         `The profile ${refused.profile} draws from words alone. ${formatProfiles(refused.profiles)}`,
     )
+    .with(
+      { kind: 'unsupported-input' },
+      (refused) =>
+        `The profile ${refused.profile} ${refused.reason}. ${formatProfiles(refused.profiles)}`,
+    )
     .with({ kind: 'provider-refused' }, () => 'The provider refused to draw it.')
     .with({ kind: 'failed' }, () => 'The draw failed, and the provider may still charge for it.')
     .exhaustive();
