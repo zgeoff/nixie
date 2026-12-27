@@ -19,7 +19,6 @@ const storedContent = z.object({
 });
 
 // The one reader of each reminders event. It throws UnreadableEventError for one that doesn't fit.
-// An importer checks what it builds here.
 export function parseReminderEvent(kind: string, payload: JsonObject): ReminderEvent {
   return match(kind)
     .returnType<ReminderEvent>()

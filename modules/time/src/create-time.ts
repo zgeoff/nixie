@@ -31,8 +31,6 @@ const LATE_MS = 60_000;
 // Time as a source of triggers like any other: one timer for each wait, which fires the wait's
 // trigger when it comes due. It also tells the time, and moves one time of a wait that repeats.
 export function createTime(options: CreateTimeOptions) {
-  const readFromMs = (nowMs: number) => options.readCarriedAfterMs?.() ?? nowMs;
-
   const kit = defineFeature<TimeTables>()({
     name: 'time',
     subjects: { timer: { shortIDPrefix: 'tim', forget: 'plain' } },
@@ -44,7 +42,7 @@ export function createTime(options: CreateTimeOptions) {
         offers: TIME_OFFERS,
         checkWait: async (tx, asked) =>
           findTimeRefusal(asked, {
-            nowMs: readFromMs(tx.nowMs),
+            nowMs: tx.nowMs,
             zone: await options.readZone(tx.wired),
           }),
         pickExpiresAtMs: (asked) => (asked.name === 'at' ? asked.match.at : null),
@@ -85,7 +83,6 @@ export function createTime(options: CreateTimeOptions) {
       schedule,
       payload: { waitID: wait.waitID, name: 'repeats' },
       copies: wait.copies,
-      afterMs: readFromMs(tx.nowMs),
     });
   };
 

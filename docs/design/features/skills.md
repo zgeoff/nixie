@@ -352,21 +352,7 @@ assistant's.
 ## How it's built
 
 The built parts are every operation, the layers, the checks, the list, the gate, the switches, the
-page, the line in the conversation and the files of a skill in a code run. The import from v1 works
-like this:
-
-- It brings every skill of yours, and switches off one that v1's list for the conversation doesn't
-  name.
-- When a skill of the assistant's has the same name as one of yours, yours comes in as a separate
-  record beside it.
-- It gives the tools that a skill covers their v2 names, and reports each one that v2 doesn't have.
-- A skill of the assistant's that you undid in v1 comes in as retired by you, so the assistant can't
-  restore it.
-- It never converts your rules. The agent that [translates them](import-from-v1.md#your-rules) names
-  `skills.write` beside an edit or a retirement that a rule allows, and the rule then allows a plain
-  write too. It names `skills.restore` beside a retirement, because v1's rule on one covers bringing
-  a skill back.
-- It brings a task's own list, and turns `devices:widgets` in it into `screens:widgets`.
+page, the line in the conversation and the files of a skill in a code run.
 
 These v1 tests on `main` hold the behaviour that v2 carries over:
 

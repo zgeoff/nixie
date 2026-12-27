@@ -6,7 +6,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./import": "./src/import/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {

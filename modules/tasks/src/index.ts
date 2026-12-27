@@ -1,4 +1,3 @@
-export { MAX_BRIEF_CHARACTERS, MAX_NAME_CHARACTERS } from './constants.ts';
 export { pickTaskTools } from './tools/pick-task-tools.ts';
 export { pickToolName } from './tools/pick-tool-name.ts';
 export { createTasks } from './work/create-tasks.ts';

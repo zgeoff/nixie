@@ -79,7 +79,7 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - **The pull request, its pending state, and the host's commands that list, approve and reject
   one.** A card does all of it.
 - **The value `task.reportTargetSentence` and the list of retired names.** They serve only a prompt
-  that you bring from v1, so the import takes them out as it converts the text.
+  that you bring from v1.
 
 ## The detail a builder needs
 
@@ -308,7 +308,7 @@ All of this page is built. The calls feature exports `CALL_PROMPT`, the distribu
 
 The package gives the prompts that lack their safety part and the ones that aren't used. The
 distribution logs both at each start, and through the hooks that `instructions.edit` calls after its
-commit. The import holds the retired names and `task.reportTargetSentence`.
+commit.
 
 The `feature-instructions` map of `bun verify` drives these journeys:
 

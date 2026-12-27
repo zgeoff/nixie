@@ -281,9 +281,7 @@ allows it from the host. A feature's page owns the starter rules of that feature
 | of [coding](../features/coding.md), [wall screens](../features/wall-screens.md)                               | input reach a session you joined, a session nixie started stop, and a screen show and report                         |
 
 Erasing a note asks you. No starter rule asks about everything that can't be undone, because an ask
-beats an allow, so "always allow" would do nothing. When you move from v1, your own v1 rules become
-the starter rules in place of these, as [Import from v1](../features/import-from-v1.md) says. With
-`allow-tasks`, a schedule that waits for your yes in v1 would start.
+beats an allow, so "always allow" would do nothing.
 
 ## A card number at a shop
 

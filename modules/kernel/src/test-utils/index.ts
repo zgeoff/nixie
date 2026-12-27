@@ -1,3 +1,4 @@
+export type { ImportInto } from '../installation/create-installation.ts';
 export { activateImport } from '../installation/activate-import.ts';
 export type { InstallationRefused } from '../installation/open-installation.ts';
 export { readInstallation, type ImportSummary } from '../installation/read-installation.ts';

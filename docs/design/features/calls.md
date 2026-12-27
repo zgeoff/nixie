@@ -554,24 +554,6 @@ export const CALL_PROMPT = {
 } as const;
 ```
 
-## What comes across from v1
-
-The importer sets calls up as you would, with one `calls.change` for each setting. When one is
-refused, the others still come across, and the report names it.
-
-- Do not disturb comes from v1's own table.
-- How long a ring waits, whether it may come in quiet hours and how many come in an hour are from
-  the `voice` section of v1's config file.
-- The voice, the model and the price of a minute are from `voice/voice.yaml`, and what the call says
-  after a drop is from `voice/lines.yaml`. The price comes across only where v1 charged it, with a
-  provider, a voice and a model beside it. With no `voice` section calls were off, so nothing of the
-  two files comes across.
-- v1's budgets for calls stay behind, and so does the line that a call said when one ran out. The
-  report names both.
-- The key stays behind. The report asks you to connect the speech service again.
-- Past calls stay in the history that the import keeps. `calls.list` doesn't give them.
-- A rule on v1's `call.ring` or `call.hang_up` names `calls.ring` or `calls.goodbye`.
-
 ## How it's built
 
 This feature uses what other packages hold: long steps with `unread`, `hear` and `isCutShort`, a

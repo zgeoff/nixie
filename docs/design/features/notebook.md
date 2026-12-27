@@ -518,8 +518,8 @@ retire, forget, and a page without private notes.
    `not-found` for you now expect `private`, or the note.
 2. Add edits by change and by addition, on `libs/text-edit` from the web client's step, and
    checklists.
-3. Change the shape of links, and add unlink, walk and the broken links. The import from v1 and the
-   scripted replies of `bun verify` write links too, so they change in the same step.
+3. Change the shape of links, and add unlink, walk and the broken links. The scripted replies of
+   `bun verify` write links too, so they change in the same step.
 4. Add search by meaning, reading in parts, restore and the worker.
 5. Add the line about a forget, and the page.
 

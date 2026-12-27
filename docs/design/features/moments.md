@@ -381,14 +381,7 @@ first. These steps are left, in order:
    `list-holding` and `forget`.
 3. The two messages to the conversation, the status line and `placementMoment`.
 4. The web module, with the export.
-5. The importer, `migration/v1-moments`. It writes the copies of the tool uses too, because v1 only
-   points at them. The conversation importer gives the messages new places in the log, one after the
-   other, with no room between them. So an imported tool use takes the place of a message, and its
-   `position` orders it there: below 0 before the message, above 0 after it. A tool use that v2 kept
-   has a place of its own, and position 0. A moment that v1 kept on a task's thread arrives with its
-   title, note, reflections and tool uses, and without the messages, because v2 keeps those only in
-   the imported history. The report names each such moment.
-6. The example task that reflects on moments each day, from v1's
+5. The example task that reflects on moments each day, from v1's
    `docs/guides/examples/moment-reflection/`, as a guide. Its brief asks for at most 3 moments in
    one task run.
 

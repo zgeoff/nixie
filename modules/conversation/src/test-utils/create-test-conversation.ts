@@ -34,9 +34,6 @@ export interface TestConversationOptions {
   // The words that ask for a summary. Left out, the agent's own.
   readonly renderCompaction?: CreateConversationOptions['renderCompaction'];
 
-  // The time a wait counts from, while an import sets it.
-  readonly readCarriedAfterMs?: () => number | null;
-
   // Hears what a page that follows the conversation is told. Left out, nobody does.
   readonly onUpdate?: WriteUpdate;
 }
@@ -53,9 +50,6 @@ export function createTestConversation(options: TestConversationOptions) {
     renderSystem: () => Promise.resolve('Answer briefly.'),
     ownerName: 'Robin',
     readZone,
-    ...(options.readCarriedAfterMs === undefined
-      ? {}
-      : { readCarriedAfterMs: options.readCarriedAfterMs }),
     wordForUser: () => Promise.resolve(null),
     readToolUses: (wired, query) => running.readToolUses(wired, query),
     ...(options.renderCompaction === undefined

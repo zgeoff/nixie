@@ -622,10 +622,8 @@ test('it shows a tool and a place that a task lost and got back as added again, 
   });
 });
 
-test('it asks for all that an imported task may do on the card of the first change that gives it more', async () => {
+test('it asks for every tool on the first wider grant after you decline the original grant', async () => {
   const ctx = await setupTest({ isRuled: true });
-
-  ctx.carried.taskID = 'task-from-before';
 
   const taskID = await ctx.createTask({
     name: 'Sow',
@@ -634,14 +632,12 @@ test('it asks for all that an imported task may do on the card of the first chan
     actions: ['yard_plant'],
   });
 
-  const imported = await ctx.readQuestions();
-
+  await ctx.answer('reject');
   await ctx.act('tasks.change', { taskID, actions: ['yard_plant', 'shed_paint'] });
 
   const [card] = await ctx.readQuestions();
 
-  expect({ imported, description: card?.description }).toMatchObject({
-    imported: [],
+  expect({ description: card?.description }).toMatchObject({
     description: {
       value: {
         sentence: 'Let the task "Sow" run without asking',

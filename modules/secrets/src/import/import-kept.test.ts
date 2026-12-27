@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createInstallation, createKernelPorts, defineFeature } from '@heynixie/kernel';
-import type { ImportInto } from '@heynixie/kernel/import';
+import type { ImportInto } from '@heynixie/kernel/test-utils';
 import {
   buildTestPlan,
   capabilityAllExcept,

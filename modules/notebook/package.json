@@ -5,8 +5,7 @@
   "description": "the assistant's notebook: notes, checklists, versions, links, privacy and forgetting",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./import": "./src/import/index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",

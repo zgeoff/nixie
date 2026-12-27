@@ -29,7 +29,7 @@ function buildNoV1Names() {
       type: 'problem',
       messages: {
         banned:
-          'v2 names no v1 concept outside migration/ (found `{{text}}`). Move the v1 knowledge into migration/, where the import converts it once, or say what the thing is or does in v2.',
+          'v2 names no v1 concept outside migration/ (found `{{text}}`). Say what the thing is or does in v2.',
       },
       schema: [],
     },
@@ -72,7 +72,7 @@ function buildNoV1Names() {
   };
 }
 
-// A migration package's name or folder, such as @heynixie/v1-import, points into migration/. A
+// A migration package's name or folder, such as @heynixie/v1-comparison, points into migration/. A
 // version segment of an outside API's path, such as /v1/messages, is not nixie's v1.
 const migrationName = /(?:@heynixie\/|migration\/)v1-[a-z-]+/gu;
 

@@ -6,7 +6,7 @@ import type { ReminderPorts, ReminderWhen, RemindersScope } from '../types.ts';
 // as it was given, so they can tell a start date they filled in from another one.
 export async function writeReminderTimer(
   tx: WriteTx<RemindersScope>,
-  ports: Pick<ReminderPorts, 'timers' | 'readCarriedAfterMs'>,
+  ports: Pick<ReminderPorts, 'timers'>,
   reminderID: string,
   when: ReminderWhen,
 ): Promise<void> {
@@ -16,9 +16,7 @@ export async function writeReminderTimer(
     copies: [{ type: REMINDER_SUBJECT_TYPE, id: reminderID }],
   };
 
-  const afterMs = ports.readCarriedAfterMs?.() ?? tx.nowMs;
-
   await ('at' in when
     ? ports.timers.at(tx.wired, { ...timer, dueAtMs: when.at })
-    : ports.timers.repeat(tx.wired, { ...timer, schedule: when.schedule, afterMs }));
+    : ports.timers.repeat(tx.wired, { ...timer, schedule: when.schedule }));
 }

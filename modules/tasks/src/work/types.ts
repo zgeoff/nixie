@@ -259,10 +259,6 @@ export interface CreateTasksOptions {
   // whatever it was given. It is asked as a run opens, so the distribution may list them later.
   readonly listContextOperations?: () => readonly string[];
 
-  // The ID that the task an import creates next takes, so what the earlier system kept under that ID
-  // stays with it, or null to make one. No task may hold it yet. A running nixie leaves it out.
-  readonly readCarriedTaskID?: () => string | null;
-
   // What every task keeps of the feature that tells the time: all its operations, by their area, and
   // the triggers that any wait of a task may hear.
   readonly time: { readonly area: string; readonly triggers: readonly string[] };

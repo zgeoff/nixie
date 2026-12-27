@@ -27,7 +27,7 @@ leaks, secrets and breaking changes.
   `adapters/`.
 - Find the `nixie` distribution, which wires the packages together, and the web client in `apps/`.
 - Find what runs inside a sandbox in `guests/`.
-- Find the offline import from v1 in `migration/`.
+- Compare model transcripts with `bun run comparison` in the repo root.
 - Find the recipe that builds a preview of one pull request in `preview/`.
 - Find repo tooling in `scripts/`, verification tools in `verify/` and documentation in `docs/`.
 

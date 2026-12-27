@@ -10,10 +10,6 @@ export const REMINDER_EVENT_KINDS = [
 
 export const REMINDER_SUBJECT_TYPE = 'reminders.reminder';
 
-// The timers service keeps each key under the name of the feature that set it. The import writes
-// the same key.
-export const REMINDER_TIMER_TOPIC = 'reminders';
-
 // The least time between two times of a repeat, in minutes, for an app that sets no other.
 export const DEFAULT_MIN_GAP_MINUTES = 15;
 

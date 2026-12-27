@@ -86,12 +86,10 @@ export function createConversation(options: CreateConversationOptions) {
 
           const match = quietMatch.parse(wait.match);
 
-          const firstMs = await readFirstMs(tx, match);
-
           await writeQuietArmed(tx, {
             waitID: wait.waitID,
             match,
-            afterMs: firstMs,
+            afterMs: tx.nowMs,
             copies: wait.copies,
           });
         },
@@ -146,23 +144,6 @@ export function createConversation(options: CreateConversationOptions) {
     const [last] = await readMessages(tx.wired, { isNewest: true, isFromUser: true, limit: 1 });
 
     return last?.atMs ?? null;
-  };
-
-  // When a new wait may first fire. The window that an import's time lies in was handled already.
-  const readFirstMs = async (tx: ReadTx<ChatScope>, match: QuietMatch): Promise<number> => {
-    const carriedMs = options.readCarriedAfterMs?.() ?? null;
-
-    if (carriedMs === null) {
-      return tx.nowMs;
-    }
-
-    const window = pickNextQuiet(match, {
-      afterMs: carriedMs,
-      lastMessageAtMs: null,
-      zone: await options.readZone(tx.wired),
-    });
-
-    return window?.atMs === carriedMs ? Math.max(tx.nowMs, window.closesAtMs) : tx.nowMs;
   };
 
   // Sets one timer for the wait, for the next moment that the conversation may be quiet, or an hour from

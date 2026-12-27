@@ -292,27 +292,6 @@ list is short.
 
 The module also names a place for other pages, such as the place "Sam" on the activity page.
 
-### The import from v1
-
-- v1 keeps a place in its directory and a block in one of two rules, `place-blocked` and
-  `place-blocked-personal`. The import joins the two. A place that a rule names is blocked, also
-  when the directory has no entry for it. The agent that
-  [translates the rules](import-from-v1.md#your-rules) leaves these two out, because `deny-blocked`
-  does their work. The history keeps their old records as they are, so a place that you forget stays
-  named in them, and the report says so.
-- When one of the two rules stopped a call, the answer to it can name the places on the list, and it
-  stays in its conversation. Forgetting the place doesn't reach that, and forgetting the
-  conversation does. The report says so.
-- Each entry keeps its ID, its short ID, its name and its time, and who added it. An entry of v1's
-  seed file comes in as one of yours.
-- The import leaves out an entry you removed, an entry with neither a mark nor a block, a chat
-  handle, text that nixie can't read, and your own places, because the feature that has them names
-  them. The report counts what it left out. One of your own that a rule blocks comes in as blocked.
-- A blocked place that can't come in, such as a chat handle, stops the import. The report says which
-  one it is by its short ID, or by the rule and its place in the rule's list, and never prints it.
-- The key needs nixie's own root key, so `StagedStore` is to give an importer `fingerprint` (NEW),
-  which makes the digest that a live nixie makes.
-
 ### When something comes in the middle
 
 - **You block a place while the card of an action that goes there waits, then approve the card.**

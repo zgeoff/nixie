@@ -1203,13 +1203,9 @@
 @heynixie/kernel startHost.reason
 @heynixie/kernel startHost.stopTimeoutMs
 @heynixie/kernel toBroughtReach
-@heynixie/kernel/import ImportInto
-@heynixie/kernel/import ImportInto.act
-@heynixie/kernel/import ImportInto.write
-@heynixie/kernel/import mintImportShortIDs
-@heynixie/kernel/import mintImportShortIDs.count
-@heynixie/kernel/import mintImportShortIDs.ids
-@heynixie/kernel/import mintImportShortIDs.prefix
+@heynixie/kernel/test-utils ImportInto
+@heynixie/kernel/test-utils ImportInto.act
+@heynixie/kernel/test-utils ImportInto.write
 @heynixie/kernel/test-utils ImportSummary
 @heynixie/kernel/test-utils ImportSummary.manifest
 @heynixie/kernel/test-utils ImportSummary.sourceFingerprint

@@ -1,8 +1,6 @@
 import { timerEventKinds, timerSubjectType, topicPattern } from '../constants.ts';
 import type { TimerDraft, TimerSetPayload } from '../types.ts';
 
-// The event that arms a timer. An importer appends the same draft, so an imported timer and a live
-// one are the same event.
 export function buildTimerSetDraft(timer: TimerDraft) {
   if (!topicPattern.test(timer.topic)) {
     throw new RangeError(

@@ -5,11 +5,9 @@
   "description": "the pictures that the model draws, edits and imports, in one library that every thread shares",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./import": "./src/import/index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
-    "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/secrets": "workspace:*",

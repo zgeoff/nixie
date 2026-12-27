@@ -9,10 +9,6 @@ export interface CreateTimeOptions {
 
   // Where that zone comes from, which time.now says.
   readonly readZoneSource: (wired: WiredRead) => Promise<ZoneSource>;
-
-  // The time that a wait an import sets counts from, so a time missed while the import ran still comes
-  // once, or null for any other wait. A running nixie leaves it out.
-  readonly readCarriedAfterMs?: () => number | null;
 }
 
 export type TriggerName = 'at' | 'repeats';

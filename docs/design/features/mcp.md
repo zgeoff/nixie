@@ -458,14 +458,6 @@ is sealed.
 2. **Listing again.** The schedule, the change message, health, `check`, and `mcp.list-servers`.
 3. **Signing in.** The new fields of connect, the two operations and the three hooks.
 4. **The app.** The wiring above, the page, and a verify map with a stand-in server.
-5. **The import.** `buildMCPImportEvents` writes an `mcp.connected` for each server that v1 has
-   added, with its name, address, range, client ID and scopes. It arrives as `needs-sign-in`. Add
-   nixie's new return address to the client you registered on each server, and then press "Sign in".
-   v1 keeps the description only in its config file, so the import takes it from `--v1-config`.
-   Without that file, you type it again under "Change". v1 keeps your corrections of a tool in its
-   definitions, so the import's report prints them as `mcp_tool_overrides`, ready to paste into the
-   settings file. v1 names the arguments that hold a recipient and never their kind, so the report
-   leaves each kind for you to fill in.
 
 **In CI, a stand-in server** answers in the current form and in the older one, as in v1.
 

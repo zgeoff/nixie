@@ -41,17 +41,7 @@
           "sqlite-adapter": ["adapters/store-sqlite/**"],
           // storage's test helper opens in-memory copies of a migrated template
           "storage-test-store": ["modules/storage/src/test-utils/**"],
-          // the offline import reads a stopped v1 copy, and writes synthetic v1 copies for its tests
-          "v1-reader": [
-            "migration/v1-import/src/source/open-v1-database.ts",
-            "migration/v1-import/src/test-utils/{create-v1-database,seed-newest-v1-schema}.ts"
-          ],
           "event-log": ["modules/events/**"],
-          // the offline import decrypts v1 data, and seals synthetic v1 data for its tests
-          "v1-cipher": [
-            "migration/v1-import/src/source/create-sealed-opener.ts",
-            "migration/v1-import/src/test-utils/create-v1-{kept,key}.ts"
-          ],
           "sqlite-store": ["adapters/store-sqlite", "adapters/store-sqlite/**"],
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
@@ -141,8 +131,8 @@
             "name": "test-store",
             "from": ["product"],
             "to": ["sqlite-store"],
-            "ignore": ["apps/**", "migration/**", "adapters/store-sqlite/**"],
-            "reason": "only a distribution or migration opens the SQLite store; take a Store from @heynixie/storage, and test on real SQLite with createTestStore from @heynixie/storage/test-utils"
+            "ignore": ["apps/**", "adapters/store-sqlite/**"],
+            "reason": "only a distribution opens the SQLite store; take a Store from @heynixie/storage, and test on real SQLite with createTestStore from @heynixie/storage/test-utils"
           },
           {
             "name": "lib",
@@ -291,7 +281,7 @@
             "from": ["migration"],
             "allow": ["module", "lib", "adapter", "distribution", "migration"],
             "allowWithin": "*/*",
-            "reason": "the offline import never depends on a client"
+            "reason": "the transcript comparison never depends on a client"
           },
           {
             "name": "verify",
@@ -317,8 +307,8 @@
           {
             "name": "sqlite",
             "modules": ["bun:sqlite"],
-            "allow": ["sqlite-adapter", "storage-test-store", "v1-reader"],
-            "reason": "only adapters/store-sqlite and storage's test helper open SQLite, and only the v1 reader opens a v1 copy; take a Store from @heynixie/storage"
+            "allow": ["sqlite-adapter", "storage-test-store"],
+            "reason": "only adapters/store-sqlite and storage's test helper open SQLite; take a Store from @heynixie/storage"
           },
           {
             "name": "sqlite-driver",
@@ -407,7 +397,7 @@
           {
             "name": "cipher",
             "modules": ["node:crypto"],
-            "allow": ["event-log", "v1-cipher", "lock-cipher", "made-secrets", "push-cipher"],
+            "allow": ["event-log", "lock-cipher", "made-secrets", "push-cipher"],
             "reason": "only modules/events seals data; take an ID from the ID source the distribution passes in, and seal through the event log"
           }
         ],
@@ -475,7 +465,7 @@
     },
     {
       // A distribution wires every package, so it may name everything, and so may what drives a whole
-      // nixie from outside: the import in migration/ and the verify CLI. The web client wires nothing.
+      // nixie from outside: the transcript comparison and the verify CLI. The web client wires nothing.
       "files": ["modules/**", "libs/**", "adapters/**", "guests/**", "apps/web/src/**"],
       "rules": { "nixie/declared-names": "error" }
     },
@@ -575,8 +565,7 @@
         ]
       }
     },
-    // Transitional: the skills definitions reader, which the one-time definitions converter in
-    // migration/ replaces when skills moves onto the kernel. Delete this block with it.
+    // The hash header fixes the format of existing skill versions.
     {
       "files": ["modules/skills/src/definitions/build-content-hash.ts"],
       "rules": { "nixie/no-v1-names": "off" }
@@ -625,11 +614,8 @@
         "modules/vault/src/lock/cipher/**",
         "modules/secrets/src/key-holder/{seal,open-sealed}-value.ts",
         // the stand-in for an authenticator signs as a real one does, and holds no data of nixie's
-        "modules/devices/src/test-utils/create-test-authenticator.ts",
-        "migration/v1-import/src/source/create-sealed-opener.ts",
-        "migration/v1-import/src/test-utils/create-v1-{kept,key}.ts"
+        "modules/devices/src/test-utils/create-test-authenticator.ts"
       ],
-      // the event log and the v1 reader are the cipher zones of the import-zones rule above
       "rules": { "no-restricted-properties": "off" }
     }
   ]

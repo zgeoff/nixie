@@ -286,22 +286,6 @@ sealed, so a list from one sender opens the texts to filter them.
 The page is `/texts`, a `WebModule` that needs `texts.connect`. It has the form to connect a number,
 or the connected number with buttons to replace its key and to disconnect it.
 
-### The import from v1
-
-- Each text that v1 kept comes in with its ID, its short ID, its sender, its words and the time that
-  the provider gave it. It wakes nobody. A text you forgot stays out.
-- v1's record of a text, and v1's records of who it woke, name the text they copied. So forgetting a
-  text erases them too.
-- v1's list of the sends it matched to a text at the provider stays out, because nixie looks for a
-  sent text only while the send is open. What was sent stays in the imported history.
-- The number and its key stay out, because v1 read them from the deployment's files. You connect
-  them on the page, and the poll starts there, so no old text arrives twice. A text that comes after
-  the move and before you connect the number never reaches nixie, so connect it soon after the move.
-- [Your rules](import-from-v1.md#your-rules) are translated before the move, and the import changes
-  none. For whoever translates them, `phone.send`, `phone.list`, `phone.read` and `phone.forget`
-  become `texts.send`, `texts.list`, `texts.read` and `texts.forget`. Leave out an allow on a wake
-  tool, because `threads.wait` waits for more than texts.
-
 ### What arrives in the middle
 
 | Arrives                           | What happens                                                                             |
@@ -313,8 +297,8 @@ or the connected number with buttons to replace its key and to disconnect it.
 
 ## How it's built
 
-The feature, the adapter for Twilio, the page, the wiring and the import of v1's texts are built.
-One step is left: you try one real text each way on a number you bought.
+The feature, the adapter for Twilio, the page and the wiring are built. One step is left: you try
+one real text each way on a number you bought.
 
 These v1 tests are ported with their cases:
 

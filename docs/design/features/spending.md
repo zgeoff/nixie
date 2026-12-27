@@ -226,15 +226,6 @@ or a new rate. It reads again just after midnight in your zone too, because nixi
 when a new day starts. When `issues` has a sentence, the page shows it above the figures, because a
 total may then be too low.
 
-## What comes across from v1
-
-Nothing does. Each period starts from nothing, and what v1 charged stays behind. The import's report
-says that a cap belongs at the provider. It has a line for each limit that the import drops:
-
-- each budget, for a paid tool or for all model spending, whether you set it or v1 built it in;
-- the limit on searches in a day;
-- the limits on turns, in a day and in a month.
-
 ## When something arrives in the middle
 
 A drawing costs 40 cents.

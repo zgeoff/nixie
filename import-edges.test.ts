@@ -71,12 +71,17 @@ test.each(
 
 test.each<{ from: string; specifier: string; names: string[] }>([
   {
-    from: 'migration/v1-import/src/test-utils/seed-newest-v1-schema.ts',
-    specifier: 'bun:sqlite',
-    names: [],
+    from: 'migration/v1-comparison/src/a.ts',
+    specifier: 'node:crypto',
+    names: ['cipher'],
   },
   {
-    from: 'migration/v1-import/src/test-utils/other.ts',
+    from: 'migration/v1-comparison/src/a.ts',
+    specifier: '@heynixie/store-sqlite',
+    names: ['test-store'],
+  },
+  {
+    from: 'migration/v1-comparison/src/test-utils/other.ts',
     specifier: 'bun:sqlite',
     names: ['sqlite'],
   },
@@ -199,7 +204,7 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     names: ['feature-distribution', 'module'],
   },
   { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/backup-job', names: ['distribution'] },
-  { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/v1-import', names: ['distribution'] },
+  { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/v1-comparison', names: ['distribution'] },
   { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/web', names: ['distribution'] },
   { from: 'apps/nixie/web/a.ts', specifier: '@heynixie/web', names: [] },
   { from: 'apps/nixie/web/a.ts', specifier: './web-modules.ts', names: [] },
@@ -207,12 +212,12 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'apps/nixie/web/a.ts', specifier: '../src/index.ts', names: ['web-entry'] },
   { from: 'apps/nixie/web/a.test.tsx', specifier: '../src/index.ts', names: [] },
   {
-    from: 'migration/v1-import/src/a.ts',
+    from: 'migration/v1-comparison/src/a.ts',
     specifier: '../../../apps/nixie/web/main.ts',
     names: ['by-path'],
   },
   { from: 'apps/web/src/a.ts', specifier: '@heynixie/nixie', names: ['client'] },
-  { from: 'migration/v1-cli/src/a.ts', specifier: '@heynixie/web', names: ['migration'] },
+  { from: 'migration/v1-comparison/src/a.ts', specifier: '@heynixie/web', names: ['migration'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/rules', names: ['verify'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/nixie', names: ['verify'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/google', names: ['verify'] },
@@ -253,7 +258,7 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   },
   {
     from: 'apps/nixie/src/a.ts',
-    specifier: '../../../migration/v1-import/src/index.ts',
+    specifier: '../../../migration/v1-comparison/src/index.ts',
     names: ['distribution', 'by-path'],
   },
   { from: 'adapters/coding-atc/src/a.ts', specifier: '@atcx/client/gateway', names: [] },

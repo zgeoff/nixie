@@ -158,12 +158,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const newFence = makeFenceSource(() => parts.ids.uuid());
   const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
-  const readCarriedTask = parts.readCarriedTask;
-
-  const carrying =
-    readCarriedTask === undefined
-      ? {}
-      : { readCarriedAfterMs: () => readCarriedTask()?.afterMs ?? null };
 
   // It delivers each late result.
   const threading = threads.create({
@@ -251,7 +245,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     renderCompaction,
     ownerName,
     readZone,
-    ...carrying,
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
     readDeviceName: (wired, cause) => {
@@ -338,14 +331,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const telling = createTime({
     readZone,
     readZoneSource: threading.readZoneSource,
-    ...carrying,
   });
 
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,
     readZone,
     minGapMinutes: parts.remindersMinGapMinutes ?? DEFAULT_MIN_GAP_MINUTES,
-    ...carrying,
   });
 
   const coding = buildCodeFeature({
@@ -442,9 +433,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       parsePlaces: needs.ruling.parseGrantPlaces,
       collectWiderPlaces: needs.ruling.collectWiderPlaces,
     },
-    ...(readCarriedTask === undefined
-      ? {}
-      : { readCarriedTaskID: () => readCarriedTask()?.taskID ?? null }),
   });
 
   const workingLine = buildNixieWorkingLine(parts, {
@@ -456,8 +444,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const guest = parts.model?.sandboxes?.kind;
 
-  // With no model the service still owns the transcript and agent.thread, which install and import
-  // need, and each turn waits for a model.
+  // With no model the service still owns the transcript and agent.thread, which installation
+  // needs, and each turn waits for a model.
   const running: AgentService = agent.create<ProviderProfile>({
     harness: parts.model?.harness ?? null,
     ...(guest === undefined ? {} : { guest: sandboxes.persistent(guest) }),
@@ -536,8 +524,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     // What keeps a send that the user stopped from going.
     guardPolicy: chatting.guardPolicy,
 
-    // The tools a task may hold, each with the operation it runs, which an import checks each
-    // carried task against.
     listTaskTools: () =>
       listTools().map((tool) => ({ name: tool.name, operation: tool.operation })),
     features: [

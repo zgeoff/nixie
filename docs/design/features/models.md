@@ -336,22 +336,6 @@ are NEW:
 - **A new window is smaller than the transcript.** The next turn opens with a summary, as it does at
   any full window.
 
-### What comes across from v1
-
-The importer reads v1's config file, and makes each choice as you would. It brings no key.
-
-- The conversation's and the tasks' models come across. v1's activity model becomes the one for
-  small requests, because the activity line is one of those.
-- Each entry of v1's list becomes a task model with its description. One where v1's `ask` was set
-  stays behind, because it keeps every task off the model, and the report names it. So does a
-  profile that nothing in v1 named.
-- A model that the shipped list lacks comes across first, as one that you typed in, with v1's
-  window, prices, pictures and effort. A listed one takes the list's facts. When v1's profiles for
-  one model don't share one price, no price comes across, and the report says so. A profile with no
-  price counts too, such as one pinned to a provider behind OpenRouter. Give the price when you type
-  the model in, or its cost shows as unknown.
-- A role whose window in v1 is smaller than the model's sets `contextWindows`.
-
 ## How it's built
 
 The server half, the five providers, the model at home, the sign-ins, the copies and the page's main

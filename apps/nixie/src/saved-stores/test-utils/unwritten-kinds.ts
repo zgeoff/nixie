@@ -4,11 +4,10 @@ const ENDED_SIGN_IN = 'nixie drops the words of a sign-in in your browser as it 
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
-  'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
+  'agent.cursor': 'only imported history holds it, and the story starts from a new install',
   'agent.limited':
     'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
-  'code.run-imported':
-    'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
+  'code.run-imported': 'only imported history holds it, and the story starts from a new install',
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',

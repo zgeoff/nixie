@@ -18,16 +18,9 @@ export interface ReminderOptions {
 
   // The least time between two times of a repeat.
   readonly minGapMinutes: number;
-
-  // The time that a schedule set now counts from, or null for now. Only an import passes it, so a
-  // time that came due while it ran still comes.
-  readonly readCarriedAfterMs?: () => number | null;
 }
 
-export interface ReminderPorts extends Pick<
-  ReminderOptions,
-  'readZone' | 'minGapMinutes' | 'readCarriedAfterMs'
-> {
+export interface ReminderPorts extends Pick<ReminderOptions, 'readZone' | 'minGapMinutes'> {
   readonly timers: Pick<
     FeatureTimers,
     'at' | 'repeat' | 'cancel' | 'skip' | 'postpone' | 'checkPostpone' | 'readNext'
@@ -71,9 +64,7 @@ export interface RemindersScope {
 
 export type ReminderRow = Readonly<ReminderItemsTable>;
 
-// Events. Every event's subject is the reminder. These payloads are the public import surface: an
-// importer appends them through the event log, and the projection builds the same rows a live install
-// would.
+// Every event's subject is the reminder.
 
 export type ReminderEvent =
   | { readonly kind: 'reminders.set'; readonly payload: ReminderContent }

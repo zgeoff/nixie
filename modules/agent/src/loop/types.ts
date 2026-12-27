@@ -226,8 +226,7 @@ export type LoopOperations = {
   >;
 };
 
-// Import surface: an importer appends these through the event log, subject
-// { type: 'agent.thread', id: threadID }, and the projection builds the rows a live install would.
+// A historical cursor belongs to the thread whose messages it tracks.
 export interface CursorClear {
   readonly messageID: string;
 }

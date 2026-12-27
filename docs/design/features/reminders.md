@@ -312,24 +312,9 @@ with `reminders.` and `timers.repeat-`, because a skip or a change of your zone 
 
 ## How it's built
 
-The seven operations, the delivery, the page, the grants in both apps, the starter rule and the
-import of v1's reminders are built. One step is left: [deployment](deployment.md) builds the
-settings file. Until then, set the least time between two times with the variable
-`NIXIE_REMINDERS_MIN_GAP_MINUTES`.
-
-### Bringing v1's repeats over
-
-`migration/v1-reminders` writes the name, the note, the schedule and the last 3 times it came as
-events. It then sets the timer as you, so your activity shows these actions for each repeat:
-
-1. One `reminders.edit` sets the timer, from the time v1 last handled.
-2. When v1 skipped a time that is still to come, `reminders.skip` skips each time up to it, because
-   the timers never start later than now.
-3. `reminders.snooze` moves a snoozed time. When the snooze ended after v1 stopped, it moves the
-   time to a moment just after the import, so the reminder comes at the first start. Without the
-   snooze, a repeat that is late by more than half its interval is dropped. When the time after the
-   snoozed one has passed too, the import drops the snooze and reports it. That later time then
-   comes at the first start, or passes when it is too late.
+The seven operations, the delivery, the page, the grants in both apps and the starter rule are
+built. One step is left: [deployment](deployment.md) builds the settings file. Until then, set the
+least time between two times with the variable `NIXIE_REMINDERS_MIN_GAP_MINUTES`.
 
 The `reminders` journey of `bun verify` proves it on the real screens. Its scripted reply takes a
 name and a note, with minutes or a schedule. Set a weekly reminder, see it on the page, move the

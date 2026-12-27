@@ -5,7 +5,7 @@ export const THREADS_SERVICE = 'threads';
 export const THREAD_SUBJECT_TYPE = 'threads.thread';
 export const MESSAGE_SUBJECT_TYPE = 'threads.message';
 
-// The first letters of each message's short ID, which an import gives the messages it writes.
+// The first letters of each message's short ID.
 export const MESSAGE_SHORT_ID_PREFIX = 'msg';
 export const WAIT_SUBJECT_TYPE = 'threads.wait';
 export const RESTORE_SUBJECT_TYPE = 'threads.restore';
