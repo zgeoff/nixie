@@ -25,8 +25,8 @@ runs a turn of the model, records the reply, and shows the reply under the messa
 - stop: the button "Stop" stands beside "Pause". Press it, and read what the stop cancels and what
   runs on. Then press "Stop the conversation", or "Keep it running" to change nothing. A stopped
   conversation offers only "Restart", also after a reload, and your messages wait until you press
-  it. Can't be driven: a send that the stop calls off or a timer that it ends, because the scripted
-  model has no tool that makes one.
+  it. The stop ends the conversation's timers and cancels its queued sends. A send that has started
+  goes on, and a trigger that waits for something else, such as a mail, stays.
 - sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
   [files map](feature-files.md) says.
 - plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
@@ -147,6 +147,36 @@ bun verify db query "select kind, clear from events_log where kind = 'conversati
 
 While it is stopped, queue a reply and send a message, and read that no reply comes. Press
 "Restart", and read the reply. To check a pause, do the same with "Pause" and "Resume".
+
+To check that a stop ends a timer, queue a reply that sets one, and send a message. Read the
+conversation's triggers before and after you stop it. The timer's row goes:
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"triggers_set","input":{"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]}' --text 'I will look every hour.'
+bun verify browser type --role textbox --name Message --value 'Look at the pond every hour.'
+bun verify browser click --role button --name Send
+bun verify browser snapshot --until-text 'I will look every hour.'
+bun verify db query "select trigger_name from threads_waits where thread_id = 'conversation'"
+```
+
+To check that a stop cancels a queued send, use `local`, where a stand-in takes the mail. nixie
+sends 4 mails at once, so a fifth waits in the queue while the stand-in is silent. Connect the
+mailbox as the [mail map](feature-mail.md) says, and run
+`action answer-sends --as taken-in-silence`. Queue one reply whose `--tool-calls` makes 5
+`mail_send` calls, each to a different unknown address, and send a message. Queue 5 plain replies
+for the turns that your answers can start. Then approve all 5 cards with one press on `/approvals`,
+go to `/` and press "Stop".
+
+You have about a minute before nixie gives up on the first mails and sends the fifth. Read which
+actions the page lists as queued and as started, then press "Stop the conversation". Run
+`action answer-sends --as taken`, and press "Restart". The cancelled send stays `queued` in the
+table until then, and turns `abandoned` soon after. Read the sends, and that the fifth mail never
+reached the stand-in:
+
+```wringer
+bun verify db query "select send_id, state, attempts from kernel_sends where operation = 'mail.send'"
+bun verify mail service
+```
 
 To crash nixie in the middle of a turn, first send a message to use up any reply that an interrupted
 turn left. Then queue and send the program that sleeps, as for "Interrupt". While the page shows
