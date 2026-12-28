@@ -685,11 +685,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+  # Runs when release-images skipped a shipped version too, so a later run retries a failed publish.
   publish:
     needs: [release, pack, release-images]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      needs.release-images.result == 'success' && needs.pack.result == 'success' &&
+      needs.release.result == 'success' && needs.pack.result == 'success' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     concurrency:
       group: release
