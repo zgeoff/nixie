@@ -118,12 +118,24 @@ Record the chosen scope so future agents follow it too.
 
 ### Changes during work
 
+When the same agent starts new work, inherit the operations and limits of the calling assignment by
+default, including tools available on demand. A narrower selection, including an empty tool list,
+restricts the work. Reject a selection outside the caller's limits before starting work. Save those
+limits and the grant references on the schedule. Closing the chat leaves them intact. Revoking a
+grant still stops dependent work. At each start, intersect the saved limits with current access.
+Keep existing assignments and schedules within their recorded limits on upgrade. See
+[how results return](continuity.md#contracts) for the separate delivery choices.
+
+Having the tool to read a proposal gives no right to read somebody else's proposal. A wake, a
+different model or a turn in the background changes neither the tool grant nor the records it
+covers. Never transfer a one-time approval to another action.
+
 Use the distribution's allowed operations for assistants as the outer limit for each new agent. Give
-the agent only the subset you approve. A creation card distinguishes settings from access and lists
-each requested grant. Your approval grants only the access shown. If no grants appear, creation
-grants none. An agent cannot grant itself access by editing its profile. A connected server's new
-tools stay out of existing assignments unless an existing grant explicitly covers that server and
-the distribution permits them.
+the agent only the subset you approve. On the creation card, show each requested grant separately
+from the settings. Grant only the access you approve. If the card shows no grants, give the agent no
+access. An agent cannot grant itself access by editing its profile. A connected server's new tools
+stay out of existing assignments unless an existing grant explicitly covers that server and the
+distribution permits them.
 
 At the start of an assignment capture the agent, the instruction version, the permitted operations,
 account and destination limits and inherited budgets. Each step intersects those limits with current
@@ -137,11 +149,11 @@ budget once per action. Stopping a grant revokes the work that depends on it. Ne
 standing rule for the caller from a recipient's approval.
 
 Pin the model, rendered instructions and tool definitions when the turn opens. On restart, resume
-that turn with its recorded choices. When you replace a grant with a narrower one, stop the old
-grant, withdraw its questions and abandon sends the kernel can still cancel. Interrupt the affected
-turn and resume only under the replacement, with a context rebuilt from permitted sources. With no
-replacement, stop dependent work. Keep recording outcomes of sends already underway on their
-original actions.
+that turn with its recorded choices only while access still permits them. When you replace a grant
+with a narrower one, stop the old grant, withdraw its questions and abandon sends the kernel can
+still cancel. Interrupt the affected turn and resume only under the replacement, with a context
+rebuilt from permitted sources. With no replacement, stop dependent work. Keep recording outcomes of
+sends already underway on their original actions.
 
 ### Delegated actions
 
@@ -207,7 +219,6 @@ the [design brief](https://linear.app/zgeoff/issue/GEO-3088).
 | Example                             | Constraint on this design                                                                                                                                                                         |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Inspect a pending proposal          | Derive tool availability from the assignment's capability. Check which proposals it may read separately from whether it may withdraw one. Only you can answer an approval after you authenticate. |
-| Finish without speaking             | Record a successful turn independently of any reply. An empty result alone cannot distinguish an intentional finish from a failed model request.                                                  |
 | Acknowledge a post with a reaction  | Give the event an author and a reference to the message. Recording it need not publish a text reply or wake anyone.                                                                               |
 | Fork a conversation                 | Give the new work a separate context from a chosen point. Reading permitted history grants no ownership of pending actions, approvals or budgets. Shared memory can still affect both branches.   |
 | Address two agents                  | Keep one original post and separate delivery and reading state for each assignment. When one agent reads the post, leave the other agent's reading position unchanged.                            |
@@ -220,10 +231,10 @@ In the standard distribution a scheduled task can withdraw its own pending propo
 conversation has the model tool that lists proposals. The listing treats every task as belonging to
 the main conversation. Moving the tool into another list alone leaves that assumption intact.
 
-In a test, give chat and scheduled work the same operation and limits. Check that each can list its
-own pending proposals. Exclude unrelated proposals even when the same agent made them. Test an
-explicit grant to inspect delegated work separately. Check both the tools offered to the model and
-the records a direct call returns.
+In a test, start scheduled work from a chat without specifying tools. Check that the chat and the
+scheduled assignment can each list their own pending proposals. Exclude unrelated proposals even
+when the same agent made them. Test an explicit grant to inspect delegated work separately. Check
+both the tools offered to the model and the records a direct call returns.
 
 Today withdrawal checks for the same actor and any shared subject in the cause. For new work,
 require the proposing actor and the originating assignment. A shared agent lifetime or grant must

@@ -85,6 +85,10 @@ Give it no way to write shared memory or publish private material elsewhere.
 
 ## Contracts for review
 
+Trace the Friday check through these calls. Check the
+[return choices](work-in-a-thread/continuity.md#contracts) separately from the audience of the
+report.
+
 Names and signatures are provisional. The host supplies the authenticated caller. A model cannot
 choose who signed its own action.
 
@@ -98,6 +102,8 @@ const weekly = await work.schedule({
   when: everyFriday,
   agentID: usual.id,
   brief: 'Check the ferry fares.',
+  tools: [fareLookup], // Leave out calendar access and memory writes.
+  returnOn: 'none',
   report: { threadID: trip.id, readerWorkIDs: [], wake: false },
 });
 // → { instructionID: 'weekly' }
@@ -194,9 +200,10 @@ interface Assignment {
   effect is uncertain.
 - A nested script still counts against the assignment that started it, even after that assignment
   finishes.
-- The work service checks the assignment and final reply against the worker's capability and
-  records. In one transaction it records the outcome and asks the conversation service to publish.
-  If the destination has closed, keep the outcome locally. A retry returns that same outcome or the
+- Check the worker's capability against the assignment and any final reply. Record the outcome and
+  request any authorized publication in one transaction. On a silent finish, return only the status
+  if the caller requested a return. Never publish a progress message in its place. If the
+  destination has closed, keep the outcome locally. A retry returns that same outcome or the
   original publication ID even if the destination has changed since. A different assignment of the
   same agent cannot publish it.
 - Keep a late result with its action if the work has ended. Forward only an authorized report or
@@ -210,7 +217,7 @@ interface Assignment {
 ## Designer's calls and assumptions
 
 For work that should return to the calling agent without a visible report, see
-[how the assistant picks up the result](work-in-a-thread/continuity.md#contracts-for-review).
+[how the assistant picks up the result](work-in-a-thread/continuity.md#contracts).
 
 These are recommendations for [the architecture review](https://linear.app/zgeoff/issue/GEO-3088).
 
@@ -269,7 +276,9 @@ to the work. A new report destination changes none of these facts.
 
 While work continues, allow only what was permitted at the start and is still permitted now. Recheck
 the current limits before resuming an action. A new persona, instruction or model cannot grant
-permission. Starting new work requires a fresh authorization decision.
+permission. Check access at each start. When the same agent starts work, allow only what both its
+[inherited limits](work-in-a-thread/ownership.md#changes-during-work) and current access permit.
+Don't ask for approval just to run that check.
 
 **Keep distribution code thin.** The distribution wires features and supplies defaults. A
 destination for unsolicited news confers no special access to uploads, notes or skills. The kernel

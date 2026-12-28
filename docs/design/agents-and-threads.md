@@ -60,8 +60,9 @@ agents to keep talking to the reviewer in the trip thread. Both start fresh work
 review, supply the original figures and question yourself. A brief written by your usual agent could
 give away its conclusion.
 
-When you start a thread without naming an agent, your default agent answers. When an agent starts
-work without naming another agent, it continues as itself. Opening a thread never creates an agent.
+When you start a thread without naming an agent, your default agent receives the post. When an agent
+starts work without naming another agent, it continues as itself. Opening a thread never creates an
+agent.
 
 You can configure an agent's persona, instructions, preferred model and permissions. Turn shared
 memory on or off for each agent. With memory off, the agent cannot read or write shared memory.
@@ -75,9 +76,13 @@ taking it over.
 
 ## Leave work running
 
+When your assistant starts work as itself, it keeps the tools it can already use unless you or the
+assistant narrow the assignment. By default, immediate work wakes the caller when it finishes. The
+agent can continue working, reply or end silently. It can also stay silent when you write to it.
+
 You can [pick up an overnight comparison](work-in-a-thread/continuity.md) by asking which sailing
-the assistant would take. The chat can use an answer you asked it to keep for later without
-interrupting you when it arrives.
+the assistant would take. If you ask the assistant to keep the answer for later, it can use the
+result next time you write without interrupting you when the answer arrives.
 
 You can schedule a check in the same thread each Friday or start a fresh thread for each check. In a
 standing instruction, tell the agent what to check, when to start and where to send the result.
