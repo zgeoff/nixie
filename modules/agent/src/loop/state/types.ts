@@ -269,7 +269,7 @@ export type LoopRecord = RecordBase &
     // The thread's verdict on a request's end said its limit is reached.
     | { readonly kind: 'limited'; readonly turnID: string; readonly requestID: string }
 
-    // Asks for a renewal without a forget, or for a fresh start.
+    // Asks for the transcript to be rebuilt or started afresh, or for the model to be chosen again.
     | { readonly kind: 'cleared'; readonly reason: ClearReason }
 
     // What the model was told of what happened outside the thread, with the version and the persona
