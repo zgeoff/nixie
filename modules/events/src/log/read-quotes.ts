@@ -4,11 +4,7 @@ import type { SubjectRef } from '../types.ts';
 import { EVENTS_OWNER } from './events-owner.ts';
 import { hasContentLeft } from './has-content-left.ts';
 
-export async function readCopies(
-  tx: ReadTransaction,
-  subject: SubjectRef,
-  role: 'copies' | 'quotes',
-): Promise<string[]> {
+export async function readQuotes(tx: ReadTransaction, subject: SubjectRef): Promise<string[]> {
   const rows = await EVENTS_OWNER.toTables(tx)
     .selectFrom('events_log')
     .select('event_id')
@@ -21,7 +17,7 @@ export async function readCopies(
         eb
           .selectFrom('events_references')
           .select('event_id')
-          .where('role', '=', role)
+          .where('role', '=', 'quotes')
           .where('target_type', '=', subject.type)
           .where('target_id', '=', subject.id),
       ),

@@ -7,7 +7,7 @@ import { formatArrivedMatch } from './arrivals/format-arrived-match.ts';
 import { isTextMatch } from './arrivals/is-text-match.ts';
 import { TEXT_OFFERS, textArrived } from './arrivals/text-offers.ts';
 import type { ArrivedMatch } from './arrivals/text-offers.ts';
-import { NUMBER_SUBJECT_TYPE, TEXT_SUBJECT_TYPE } from './constants.ts';
+import { NUMBER_SUBJECT_TYPE } from './constants.ts';
 import { buildConnectNumber } from './operations/build-connect-number.ts';
 import { buildDisconnectNumber } from './operations/build-disconnect-number.ts';
 import { buildForgetText } from './operations/build-forget-text.ts';
@@ -131,7 +131,6 @@ async function readRecent(tx: ReadTx<TextsScope>, query: RecentQuery) {
               atMs: text.atMs,
               name: 'arrived' as const,
               value: { textID: toTextID(text.textID), from: text.from, body: text.body },
-              copies: [{ type: TEXT_SUBJECT_TYPE, id: text.textID }],
             },
           ],
     )

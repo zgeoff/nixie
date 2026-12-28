@@ -50,7 +50,6 @@ export async function writeSendHeld(
         choices: attemptChoices,
         description: card.description,
         expiry: { operationAtMs: null, policyAtMs: ruling.expiresAtMs },
-        copies: card.reads,
       };
     })
     .with({ kind: 'asked' }, (asked) => ({

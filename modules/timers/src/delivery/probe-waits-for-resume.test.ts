@@ -46,8 +46,8 @@ async function setupTest() {
   await host.write(scheduled.feature, async (tx) => {
     const timer = { topic: 'garden', dueAtMs, payload: {} };
 
-    await scheduled.timers.at(tx.wired, { ...timer, key: 'garden/bed', copies: [bed] });
-    await scheduled.timers.at(tx.wired, { ...timer, key: 'garden/both', copies: [shed, bed] });
+    await scheduled.timers.at(tx.wired, { ...timer, key: 'garden/bed', subjects: [bed] });
+    await scheduled.timers.at(tx.wired, { ...timer, key: 'garden/both', subjects: [shed, bed] });
     await scheduled.timers.at(tx.wired, { ...timer, key: 'garden/path' });
   });
 

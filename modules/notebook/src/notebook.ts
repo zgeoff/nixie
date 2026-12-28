@@ -52,7 +52,7 @@ export function notebook(options: NotebookOptions) {
         value: { shortID: note.shortID, ownerName: toSentenceStart(options.ownerName) },
 
         // Naming the note as a copy would erase this line with it.
-        copies: [],
+
         wake: false,
       });
     },

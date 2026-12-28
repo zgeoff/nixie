@@ -64,7 +64,7 @@ export function buildRunScript(
       await ports.messages.deliver(tx.wired, script.id, 'start', {
         key: 'start',
         value: {},
-        copies: [],
+
         wake: true,
       });
 

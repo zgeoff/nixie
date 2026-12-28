@@ -129,15 +129,24 @@ async function eraseResult(
   const by = { actorID: RESULT_EXPIRY_ACTOR.id, atMs, why: 'expiry' } as const;
 
   const ownIDs = await log.readPresent(ktx.tx, action);
-  const copyIDs = await log.readCopies(ktx.tx, action);
-  const own = await readIntactEnvelopes(log, ktx.tx, ownIDs);
-  const copies = await readIntactEnvelopes(log, ktx.tx, copyIDs);
 
-  // The action's summary, input and rulings copy it too, and stay; only its outcomes go.
-  const resultIDs = [
-    ...own.envelopes.filter((event) => event.kind === ACTION_SETTLED),
-    ...copies.envelopes.filter((event) => event.kind === 'kernel.send-outcome'),
-  ].map((event) => event.eventID);
+  const sends = await ktx.db
+    .selectFrom('kernel_sends')
+    .select('send_id')
+    .where('action_id', '=', action.id)
+    .execute();
+
+  const ids = [...ownIDs];
+
+  for (const send of sends) {
+    ids.push(...(await log.readPresent(ktx.tx, { type: 'kernel.send', id: send.send_id })));
+  }
+
+  const intact = await readIntactEnvelopes(log, ktx.tx, ids);
+
+  const resultIDs = intact.envelopes
+    .filter((event) => event.kind === ACTION_SETTLED || event.kind === 'kernel.send-outcome')
+    .map((event) => event.eventID);
 
   const payloads = await log.readPayloads(ktx.tx, resultIDs);
 
@@ -162,7 +171,7 @@ async function eraseResult(
 
   const quoting = await log.eraseQuotes(ktx.tx, action, by);
 
-  return [...own.damagedIDs, ...copies.damagedIDs, ...leftIDs, ...quoting.leftEventIDs];
+  return [...intact.damagedIDs, ...leftIDs, ...quoting.leftEventIDs];
 }
 
 function buildLeftReason(eventIDs: readonly string[]): string {

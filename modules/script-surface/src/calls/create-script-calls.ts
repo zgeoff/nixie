@@ -1,6 +1,6 @@
 import { UnwordableError, actOnce, fillListing, resolveUserEdits } from '@heynixie/agent';
 import type { ModelWords } from '@heynixie/agent';
-import type { ActionResult, Clock, SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { ActionResult, Clock, WriteTx } from '@heynixie/kernel';
 import type { JsonValue, Want } from '@heynixie/script-replay';
 import type { Message, OverLimit, Step, TriggerListing } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
@@ -369,7 +369,6 @@ async function writeHeardCalls(
         count: call.count,
         kind: call.kind,
         actionID: call.actionID,
-        sources: call.sources.map((source) => ({ type: source.type, id: source.id })),
       },
       payload: jsonObject.parse({
         answer: call.answer,
@@ -393,13 +392,12 @@ async function resolveOwnCall(
   count: number,
 ): Promise<HeardCall> {
   const place = { operation: want.operation, count: want.count };
-  const traces = { actionID: null, sources: [] };
 
   if (want.operation === HELP_FUNCTION) {
     const area = helpInput.safeParse(want.input).data?.area ?? null;
     const value = renderHelp(parts.functions, area, parts);
 
-    return { ...place, ...traces, kind: 'done', answer: { ok: true, value } };
+    return { ...place, actionID: null, kind: 'done', answer: { ok: true, value } };
   }
 
   const shown = await readPictureAnswer(parts.words, tx.wired, {
@@ -408,7 +406,7 @@ async function resolveOwnCall(
     count,
   });
 
-  return { ...place, ...traces, ...shown };
+  return { ...place, actionID: null, ...shown };
 }
 
 async function resolveCall(
@@ -437,7 +435,6 @@ async function resolveCall(
     ...answer,
     ...(changed === null ? {} : { changed }),
     actionID: 'actionID' in result ? result.actionID : null,
-    sources: collectSources(result),
   };
 }
 
@@ -506,8 +503,4 @@ function resolveShown(
       Promise.resolve(toJSONValue(sent.outcome.sent)),
     )
     .otherwise(() => Promise.resolve(null));
-}
-
-function collectSources(result: Became): readonly SubjectRef[] {
-  return 'sources' in result ? (result.sources ?? []) : [];
 }

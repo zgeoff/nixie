@@ -990,11 +990,6 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly kind: 'forgotten';
-        readonly sources: readonly {
-          readonly sender: string;
-          readonly type: string;
-          readonly id: string;
-        }[];
       };
       readonly refusal:
         | {

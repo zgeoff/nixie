@@ -22,7 +22,7 @@ export function buildTimerSetDraft(timer: TimerDraft) {
   return {
     kind: timerEventKinds.set,
     subject: { type: timerSubjectType, id: timer.key } as const,
-    references: buildTimerReferences(timer.copies),
+    references: buildTimerReferences(timer.subjects),
     payload: {
       key: timer.key,
       topic: timer.topic,

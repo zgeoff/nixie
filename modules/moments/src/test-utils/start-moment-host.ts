@@ -216,7 +216,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       current.parts.garden.messages.deliver(tx.wired, threadID, 'nudge', {
         key: `nudge/${key}`,
         value: {},
-        copies: [],
+
         wake: true,
       }),
     );
@@ -365,7 +365,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
         current.parts.garden.messages.deliver(tx.wired, threadID, 'freshStart', {
           key: 'fresh',
           value: {},
-          copies: [],
+
           wake: false,
         }),
       );
@@ -377,7 +377,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
         current.parts.garden.messages.deliver(tx.wired, threadID, 'report', {
           key: words,
           value: { words },
-          copies: [],
+
           wake: false,
         }),
       );

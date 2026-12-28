@@ -35,7 +35,6 @@ export async function runCutToolUse(run: StepRun, cut: CutToolUse): Promise<Move
   }
 
   const before = await run.ctx.read(async (tx) => ({
-    startSeq: await tx.readHeadSeq(),
     isInterrupted: await readIsInterrupted(tx, run.thread.threadID, turnID),
   }));
 
@@ -46,5 +45,5 @@ export async function runCutToolUse(run: StepRun, cut: CutToolUse): Promise<Move
 
   return found === null
     ? runSkippedToolUse(run, turnID, ref, cut.stop)
-    : writeKeyedEnd(run, { turnID, ref, used: found, startSeq: before.startSeq });
+    : writeKeyedEnd(run, { turnID, ref, used: found });
 }

@@ -144,8 +144,8 @@ test('it hands the new payload over at the next time', async () => {
 test('it goes on after a forget of what it served before', async () => {
   const ctx = await setupTest();
 
-  await ctx.repeat({ copies: [{ type: 'garden.delivery', id: 'bed-1' }] });
-  await ctx.repeat({ copies: [{ type: 'garden.delivery', id: 'bed-2' }] });
+  await ctx.repeat({ subjects: [{ type: 'garden.delivery', id: 'bed-1' }] });
+  await ctx.repeat({ subjects: [{ type: 'garden.delivery', id: 'bed-2' }] });
   await ctx.forget('bed-1');
   await ctx.runAt('2027-06-01T07:00Z');
 
@@ -159,9 +159,9 @@ test('it goes on after a forget of what it served before, when it was set again 
 
   ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
 
-  await ctx.repeat({ copies: [{ type: 'garden.delivery', id: 'bed-1' }] });
+  await ctx.repeat({ subjects: [{ type: 'garden.delivery', id: 'bed-1' }] });
   await ctx.runAt('2027-06-01T07:00Z');
-  await ctx.repeat({ copies: [{ type: 'garden.delivery', id: 'bed-2' }] });
+  await ctx.repeat({ subjects: [{ type: 'garden.delivery', id: 'bed-2' }] });
   await ctx.forget('bed-1');
 
   ctx.script.answer = recordDelivery;
@@ -179,13 +179,13 @@ test('it comes once when its feature sets it again, for another subject, as it r
   ctx.script.answer = async (tx, due) => {
     await ctx.repeatDuring(tx.wired, {
       ...ctx.daily,
-      copies: [{ type: 'garden.delivery', id: 'bed-2' }],
+      subjects: [{ type: 'garden.delivery', id: 'bed-2' }],
     });
 
     return recordDelivery(tx, due);
   };
 
-  await ctx.repeat({ copies: [{ type: 'garden.delivery', id: 'bed-1' }] });
+  await ctx.repeat({ subjects: [{ type: 'garden.delivery', id: 'bed-1' }] });
   await ctx.runAt('2027-06-01T07:00Z');
   await ctx.runAt('2027-06-02T07:00Z');
 

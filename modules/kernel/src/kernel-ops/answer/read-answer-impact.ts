@@ -125,8 +125,6 @@ async function readEditedInput(
 
   const description = drawn.description;
 
-  request.reads.push(...drawn.reads);
-
   if (!json.success || description.kind !== 'drawn') {
     return null;
   }

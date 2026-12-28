@@ -140,7 +140,6 @@ test('it forgets a damaged message', async () => {
 
   expect(pickDoneValue(forgotten)).toStrictEqual({
     kind: 'forgotten',
-    sources: [],
   });
 });
 
@@ -159,7 +158,7 @@ test('it keeps a forgotten message in place with no text, and erases its event',
       kind: 'done',
       actionID: expect.any(String),
       sources: [],
-      value: { kind: 'forgotten', sources: [] },
+      value: { kind: 'forgotten' },
       changed: expect.any(String),
     },
     messages: [
@@ -279,14 +278,13 @@ test('it leaves open the card of a held forget of a damaged message once the mes
   });
 });
 
-test('it names the source a forgotten message copied, and the message by the feature that sent it', async () => {
+test('it returns only the outcome when you forget a delivered message', async () => {
   const ctx = await setupTest();
   const sent = await ctx.sendReading('n-1', 'Soil is dry in bed 3');
   const forgotten = await ctx.owner.act('conversation.forget', { messageID: sent.messageID });
 
   expect(pickDoneValue(forgotten)).toStrictEqual({
     kind: 'forgotten',
-    sources: [{ sender: 'garden', type: 'garden.note', id: 'n-1' }],
   });
 });
 

@@ -604,28 +604,7 @@ test('it lists the actions about one thing, by their cause and by their sources,
   });
 });
 
-test('it names each source once, however often activity is read and however many actions drew on it', async () => {
-  const ctx = await setupTest();
-  const lent = await ctx.capability.act('shelf.lend', { title: 'Dune' });
-
-  invariant(lent.kind === 'done', `the policy allows lending, got ${lent.kind}`);
-
-  const returned = await ctx.capability.act('shelf.return', { bookID: lent.value.bookID });
-
-  invariant(returned.kind === 'done', `the book comes back, got ${returned.kind}`);
-
-  for (let read = 0; read < 11; read += 1) {
-    await ctx.as('owner').act('kernel.activity', {});
-  }
-
-  const twelfth = await ctx.as('owner').act('kernel.activity', {});
-
-  invariant(twelfth.kind === 'done', `the activity read ended ${twelfth.kind}`);
-
-  expect(twelfth.sources).toHaveLength(1);
-});
-
-test('it names only what its own page shows, and none of what earlier reads of activity drew on', async () => {
+test('it leaves earlier activity reads out of the history of a book', async () => {
   const ctx = await setupTest();
 
   const owner = ctx.as('owner');
@@ -651,8 +630,8 @@ test('it names only what its own page shows, and none of what earlier reads of a
   await read();
   await lend('Emma');
   await read();
+  await lend('Walden');
 
-  const third = await lend('Walden');
   const last = await read();
   const aboutFirst = await ctx.view.act('kernel.activity', { about: first });
 
@@ -663,7 +642,7 @@ test('it names only what its own page shows, and none of what earlier reads of a
         ? aboutFirst.value.records.map((record) => record.operation)
         : null,
   }).toStrictEqual({
-    sources: [third],
-    aboutFirst: ['shelf.lend', 'kernel.activity'],
+    sources: [],
+    aboutFirst: ['shelf.lend'],
   });
 });

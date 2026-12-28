@@ -59,7 +59,6 @@ export const SCRIPTS_PROJECTION: Projection<ScriptsTables> = {
             kind: stored.clear.kind,
             action_id: stored.clear.actionID,
             event_id: event.eventID,
-            sources: JSON.stringify(stored.clear.sources),
           })
           .execute(),
       )

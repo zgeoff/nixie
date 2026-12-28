@@ -242,7 +242,6 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   message: {
     key: text.providerID,
     value: { textID, from, body },
-    copies: [{ type: 'texts.text', id: textID }],
   },
 });
 ```

@@ -164,7 +164,7 @@ test('it reports the call with no summary when the model gives none', async () =
   );
 });
 
-test('it reports the call with no summary, and asks for no second one, when a line goes meanwhile', async () => {
+test('it delivers the summary even when you forget a line while the model answers', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();
 
@@ -184,7 +184,7 @@ test('it reports the call with no summary, and asks for no second one, when a li
     told: ctx.listTold().at(-1)?.words,
     asked: ctx.listSummaryRequests().length,
   }).toStrictEqual({
-    told: `The call ${live.callID} ended with no summary. Every word is on the thread calls/${live.callID}, which log_read opens.`,
+    told: expect.stringContaining('The gate code is on the shed.'),
     asked: 1,
   });
 });
@@ -1084,7 +1084,7 @@ test('it refuses a voice that the service lacks', async () => {
   });
 });
 
-test('it keeps the socket through a forget of something else, and replaces it once a line goes', async () => {
+test('it keeps the voice connection when you forget a message or a spoken line', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();
 
@@ -1105,9 +1105,9 @@ test('it keeps the socket through a forget of something else, and replaces it on
     said: ctx.readSession().said,
   }).toStrictEqual({
     afterOther: 1,
-    sessions: 2,
-    isOldClosed: true,
-    said: [{ text: 'I dropped out for a second.', how: 'aloud' }],
+    sessions: 1,
+    isOldClosed: false,
+    said: [],
   });
 });
 
@@ -1324,8 +1324,9 @@ test('it keeps the summary when the action behind a tool result is forgotten', a
   await ctx.act('calls.hang-up', { callID: live.callID });
 
   const wasKept = await ctx.readIsKept('where the code hangs');
+  const quoted = await ctx.forgetToolAction('garden.look');
 
-  await ctx.forgetToolAction('look-1');
+  expect(quoted).toBe(true);
 
   expect({ wasKept, isKept: await ctx.readIsKept('where the code hangs') }).toStrictEqual({
     wasKept: true,

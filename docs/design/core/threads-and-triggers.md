@@ -88,7 +88,6 @@ threads.create({
 threads.triggers.offer<MailScope, typeof OFFERS>({
   offers: OFFERS,
   readRecent: (tx, asked) => readMatchingMail(tx, asked),
-  readCopies: (tx, asked) => [accountSubject(asked.match.account)],
 });
 
 interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
@@ -98,14 +97,10 @@ interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // A card that asks for the wait closes then.
   pickExpiresAtMs?(asked: AskedWait<Offers>): number | null;
 
-  // Gets the wait with its copies. The feature puts them on what it keeps for the wait, such as a timer.
-  onWaitSet?(tx: WriteTx<S>, wait: Wait & { copies: readonly SubjectRef[] }): Promise<void>;
+  onWaitSet?(tx: WriteTx<S>, wait: Wait & { subjects: readonly SubjectRef[] }): Promise<void>;
 
   // What a new wait has just missed, newest first. Runs in the commit that sets the wait.
   readRecent?(tx: ReadTx<S>, asked: AskedRecent<Offers>): Promise<readonly RecentOf<Offers>[]>;
-
-  // What the match is about, such as an account or a mail thread. A forget of any ends the wait.
-  readCopies?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<readonly SubjectRef[]>;
 
   // What a wait asks for, in words the user reads, such as 'every Monday at 09:00'. zone is the
   // user's. Left out, or null, the feature has no words for it.
@@ -121,7 +116,6 @@ type RecentOf<Offers> = {
   atMs: number;
   name: keyof Offers;
   value: MessageOf<Offers[keyof Offers]>;
-  copies: readonly SubjectRef[];
 };
 
 await kit.uses.triggers.fire(tx.wired, 'arrived', {
@@ -129,7 +123,7 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   atMs: text.sentAtMs + 999, // the latest
   uses: [{ type: 'mail.account', id: accountID }], // what a wait must be allowed to use
   isMatch: (match) => isMailMatch(match, mail),
-  message: { key: mail.id, value, copies },
+  message: { key: mail.id, value },
 });
 ```
 
@@ -165,7 +159,6 @@ const set = await kit.uses.triggers.setWaitForAsker(tx.wired, tx.action, {
   name: 'arrived',
   match: { answers: sentID },
   windowMs: options.replyWindowMs,
-  copies: [mailSubject, accountSubject],
 });
 // → { kind: 'set', waitID, recent } | { kind: 'refused', path, reason } | { kind: 'no-asker' }
 
@@ -195,7 +188,6 @@ const set = await kit.uses.waits.set(tx.wired, {
   when: input.when,
   cause: tx.action.cause,
   onlyUses: tx.action.onlyUses, // kept with the wait
-  copies,
 });
 
 type SetWait =
@@ -203,7 +195,7 @@ type SetWait =
   | { kind: 'refused'; path: 'on' | 'match' | 'windowMs' | 'untilMs'; reason: string };
 // Each Recent also carries its message type, so the agent can word it. Only threads can set the key
 // that holds the type.
-type Recent = { atMs: number; type: string; value: JsonValue; copies: readonly SubjectRef[] };
+type Recent = { atMs: number; type: string; value: JsonValue };
 
 // What a wait asks for, in words for a card or a page. null when nothing offers the trigger, the
 // match no longer fits it, or the feature has no words for it. The caller then chooses what to show.
@@ -270,8 +262,6 @@ Setting and ending:
   it is.
 - The key that a feature gives `waits.set` or `setWaitForAsker` is kept in the clear, so the feature
   puts no part of the match in it.
-- Every way to set a wait adds what `readCopies` returns to its `copies`.
-- A wait from `threads.wait` copies the cause of the thread it wakes, such as its task.
 - Setting a standing wait again keeps its ID, its start and its last wake, and `isNew` is false.
   When only the end or the window differs, `onWaitSet` is called only for a wait that was broken,
   because its source may have dropped what it kept.
@@ -280,8 +270,8 @@ Setting and ending:
 - Setting a wait that has ended, or whose match was forgotten, makes a new one with a new ID.
 - A window left out of `threads.wait` is the default, or the time to the end when that is shorter.
   One that you give and that is longer than the wait is refused.
-- Threads cuts what `readRecent` returns past `limit` or before `sinceMs`. A forget of a mail that
-  `recent` listed erases it from that action's result too.
+- Threads cuts what `readRecent` returns past `limit` or before `sinceMs`.
+
 - A wait on another thread needs both threads' columns to allow the trigger. A thread that is
   unknown or has ended for good is refused.
 - The write that ends a thread for good ends each wait that wakes it. What it already delivered
@@ -303,13 +293,13 @@ Setting and ending:
 
 ## When something arrives in the middle
 
-|                        | setting a wait                                                                                              | a firing                                                                 | the waits worker                                                                                              |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| a forget               | A subject in `copies` erases the match at once, and the wait hears nothing more. No read counts or lists it | The message goes with its `copies`. Its wake goes too                    | Ends the forgotten wait within a minute, also in a pause, and tells the trigger's feature, so its timers stop |
-| a pause                | An action goes on, by the rules                                                                             | Delivered and unread. What wakes is in [thread steps](./thread-steps.md) | Goes on. It starts no work                                                                                    |
-| a crash or restart     | In the setter's commit, so whole or not there                                                               | In the source's commit, so the source finds the same news again          | Runs again from the table                                                                                     |
-| a silent service       | nothing here calls out                                                                                      | Comes late, as in the first case                                         | A trigger that nothing offers is told after the hour                                                          |
-| the same request twice | One wait, with `isNew: false`                                                                               | A wait hears a key once                                                  | Ends a wait once                                                                                              |
+|                        | setting a wait                                           | a firing                                                                 | the waits worker                                     |
+| ---------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------- |
+| a forget               | Forgetting what the match names leaves the wait in place | A delivered message stays until you forget it                            | Forgetting the wait stops its timers                 |
+| a pause                | An action goes on, by the rules                          | Delivered and unread. What wakes is in [thread steps](./thread-steps.md) | Goes on. It starts no work                           |
+| a crash or restart     | In the setter's commit, so whole or not there            | In the source's commit, so the source finds the same news again          | Runs again from the table                            |
+| a silent service       | nothing here calls out                                   | Comes late, as in the first case                                         | A trigger that nothing offers is told after the hour |
+| the same request twice | One wait, with `isNew: false`                            | A wait hears a key once                                                  | Ends a wait once                                     |
 
 ## Contracts shared with other pieces
 
@@ -317,7 +307,7 @@ Setting and ending:
 | ------------------------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------ |
 | `OfferOptions`, `Firing`, `setWaitForAsker`, `limitWaitForAsker`, `stopWaitForAsker` | threads                                             | time and the conversation offer triggers         |
 | `threads.wait-broken`                                                                | threads                                             | the assistant's tools, which word it             |
-| `copies`, a forget that ends a wait within a minute                                  | [events and forgetting](./events-and-forgetting.md) | every wait                                       |
+| Forgetting a wait                                                                    | [events and forgetting](./events-and-forgetting.md) | every wait                                       |
 | `ActionOrigin`                                                                       | [kernel actions](../../architecture/actions.md)     | `mayStop`                                        |
 | `wordMessage`, for `wordRecent`                                                      | [the agent](./agent.md)                             | threads, wired by the distribution as a function |
 

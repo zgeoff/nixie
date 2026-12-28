@@ -59,7 +59,7 @@ async function setupTest(startAt: string) {
           topic: 'garden',
           schedule: { ...everyDayAtNine, ...more },
           payload: {},
-          copies: [{ type: 'garden.delivery', id: 'bed-1' }],
+          subjects: [{ type: 'garden.delivery', id: 'bed-1' }],
           ...(afterMs === undefined ? {} : { afterMs }),
         }),
       ),

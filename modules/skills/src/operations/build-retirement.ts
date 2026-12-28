@@ -5,7 +5,6 @@ import { retireInputSchema, retireOutputSchema, retireRefusalSchema } from '../s
 import type { RetireRefusal } from '../schema/constants.ts';
 import type { SkillsParts } from '../types.ts';
 import { pickRetirementStep } from './pick-retirement-step.ts';
-import { readNamed } from './read-named.ts';
 import { toChangeImpact } from './to-change-impact.ts';
 import { writeSkillRetirement } from './write-skill-retirement.ts';
 
@@ -33,10 +32,6 @@ export function buildRetirement(kit: SkillsKit, parts: SkillsParts, words: Retir
 
       const step = pickRetirementStep(parts.held.listAll(), asker, { name: input.name, retired });
 
-      if (step.kind === 'refused') {
-        await readNamed(tx, parts, input.name);
-      }
-
       return step.kind === 'refused' ? refuse(step.refusal) : undefined;
     },
     impact: (input, tx) =>
@@ -57,8 +52,6 @@ export function buildRetirement(kit: SkillsKit, parts: SkillsParts, words: Retir
       const step = pickRetirementStep(parts.held.listAll(), asker, request);
 
       if (step.kind === 'refused') {
-        await readNamed(tx, parts, input.name);
-
         return refuse(step.refusal);
       }
 

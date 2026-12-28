@@ -32,7 +32,7 @@ export async function writeScreen(
   });
 
   if (read.picture !== null) {
-    await plan.files.save(tx.wired, read.picture, { copies: [view], isListed: false });
+    await plan.files.save(tx.wired, read.picture, { madeWith: view, isListed: false });
   }
 
   return {

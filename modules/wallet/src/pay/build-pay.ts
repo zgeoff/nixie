@@ -25,7 +25,6 @@ import type { UnconfirmedPlan } from './write-unconfirmed-end.ts';
 // A bank's check may take 5 of these minutes.
 const TIME_LIMIT_MS = 6 * 60_000;
 const SECRET_SUBJECT_TYPE = 'secrets.secret';
-const ACTION_SUBJECT_TYPE = 'kernel.action';
 
 interface PayOptions<View extends CheckoutView>
   extends PayPlan<View>, Pick<UnconfirmedPlan, 'deliver'> {
@@ -139,10 +138,7 @@ export function buildPay<View extends CheckoutView>(kit: WalletKit, plan: PayOpt
         const recordSent = async (attempt: PayAttempt) => {
           if (attempt.kind !== 'paid' && attempt.page !== null) {
             await plan.files.save(tx.wired, attempt.page, {
-              copies: [
-                { type: ITEM_SUBJECT_TYPE, id: intent.itemID },
-                { type: ACTION_SUBJECT_TYPE, id: intent.actionID },
-              ],
+              madeWith: { type: ITEM_SUBJECT_TYPE, id: intent.itemID },
               isListed: false,
             });
           }

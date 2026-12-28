@@ -1,5 +1,5 @@
 import type { WriteTx } from '@heynixie/kernel';
-import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { RUN_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskAskRow, TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { readRun } from '../state/read-run.ts';
@@ -49,7 +49,6 @@ async function writeAskerTold(
   const delivered = await parts.messages.deliver(tx.wired, run.thread_id, 'askEnded', {
     key: `ask-ended/${tx.newID()}`,
     value: { name, state: ending.state },
-    copies: isForgotten ? [] : [{ type: TASK_SUBJECT_TYPE, id: ask.asked }],
     wake: true,
     ...(sender === null ? {} : { from: { thread: sender } }),
   });

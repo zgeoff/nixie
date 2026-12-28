@@ -174,9 +174,6 @@ export interface InstalledOperation {
   // Stands in for the operation's impact; only a kernel operation has one.
   readonly kernelImpact: KernelImpact | null;
 
-  // Reads what the input of a kernel operation repeats, so a forget of that takes the input too.
-  readonly readQuoted?: ReadQuoted;
-
   // False for an operation whose result the log keeps as its kind alone, such as a live view.
   readonly storesResult: boolean;
 
@@ -230,8 +227,6 @@ type KernelImpact = (
   reads: SubjectRef[],
 ) => Promise<BorrowedImpact>;
 
-type ReadQuoted = (ktx: KernelReadTx, value: unknown) => Promise<readonly SubjectRef[]>;
-
 export interface BorrowedImpact {
   readonly impact: Impact;
 
@@ -262,7 +257,6 @@ export interface KernelOperationEntry {
   // about an answer would need an answer of its own.
   readonly outside: OutsideApply | null;
   readonly impact: KernelImpact | null;
-  readonly readQuoted?: ReadQuoted;
 
   // False keeps only the result's kind, for a view the client reads live.
   readonly storesResult?: false;
@@ -421,9 +415,6 @@ export interface DrawnCard {
 
   // The places the card covers, or null when nothing works them out.
   readonly contacts: JudgedImpact['contacts'] | null;
-
-  // Each subject the card drew on, so whatever copies it can link to them.
-  readonly reads: readonly SubjectRef[];
 }
 
 interface RejectedAsk {

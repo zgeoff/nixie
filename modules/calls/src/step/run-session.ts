@@ -4,7 +4,6 @@ import { match } from 'ts-pattern';
 import type { JoinedBrowser } from '../browser/create-browsers.ts';
 import {
   AFTER_GOODBYE_MS,
-  CALL_SUBJECT_TYPE,
   LONGEST_GOODBYE_MS,
   MOST_REQUESTS,
   MOST_TOOL_REPLIES,
@@ -18,8 +17,6 @@ import { createMailbox } from './create-mailbox.ts';
 import { createSoundGate } from './create-sound-gate.ts';
 import { isRuledOut } from './is-ruled-out.ts';
 import { readLineWords } from './read-line-words.ts';
-import { readRefusedSubjects } from './read-refused-subjects.ts';
-import { readWasGiven } from './read-was-given.ts';
 import { runToolRequests } from './run-tool-requests.ts';
 import type { CallStep, Given } from './types.ts';
 import { writeToolUse } from './write-tool-use.ts';
@@ -39,14 +36,13 @@ interface SessionParts {
 }
 
 // over: the call has ended, or the step has. browser-gone and speech-gone: the call goes on without that
-// side. ruled-out: a rule denies the speech service. renew: the session holds words that were forgotten.
-export type SessionEnd = 'over' | 'browser-gone' | 'speech-gone' | 'ruled-out' | 'renew';
+// side. ruled-out: a rule denies the speech service.
+export type SessionEnd = 'over' | 'browser-gone' | 'speech-gone' | 'ruled-out';
 
 type Happening =
   | { readonly kind: 'speech'; readonly event: SpeechEvent }
   | { readonly kind: 'ended'; readonly end: SessionEnd }
   | { readonly kind: 'tick' }
-  | { readonly kind: 'forgot' }
   | { readonly kind: 'took-results' }
   | { readonly kind: 'goodbye-over'; readonly timer: AbortController };
 
@@ -60,7 +56,6 @@ export async function runSession(
   const clock = parts.options.clock;
   const callID = session.callID;
   const threadID = step.thread.id;
-  const copies = [{ type: CALL_SUBJECT_TYPE, id: callID }];
 
   const done = new AbortController();
 
@@ -130,28 +125,12 @@ export async function runSession(
     }
   };
 
-  const watchForgets = (): void => {
-    onAbort(step.forgotten(session.given.forgetSeq), () => {
-      mail.put({ kind: 'forgot' });
-    });
-  };
-
   const answerRequests = async (id: string, requests: readonly ToolRequest[]): Promise<void> => {
     const results = await runToolRequests(requests, {
       tools: session.tools,
       threadID,
       given: session.given,
-      keep: async (request, used) => {
-        const named = await readRefusedSubjects(step, session.tools, request);
-        const kept = await step.commit((tx) => writeToolUse(tx, callID, { ...used, named }));
-
-        // From here on a forget finds it, whether the service has taken it yet or not.
-        if (kept.kind === 'kept') {
-          session.given.toolUseIDs.add(kept.eventID);
-        }
-
-        return kept;
-      },
+      keep: (used) => step.commit((tx) => writeToolUse(tx, callID, used)),
       signal: session.over,
       sessionOver: over,
     });
@@ -227,20 +206,16 @@ export async function runSession(
       })
       .with({ kind: 'heard' }, async (heard) => {
         if (heard.text.trim() !== '') {
-          const messageID = await step.commit((tx) => tx.hear({ text: heard.text, copies }));
-
-          session.given.messageIDs.add(messageID);
+          await step.commit((tx) => tx.hear({ text: heard.text }));
         }
 
         return null;
       })
       .with({ kind: 'spoke' }, async (spoke) => {
         if (spoke.text.trim() !== '') {
-          const messageID = await step.commit((tx) =>
-            tx.say({ text: spoke.text, copies, ...(spoke.isCutShort ? { isCutShort: true } : {}) }),
+          await step.commit((tx) =>
+            tx.say({ text: spoke.text, ...(spoke.isCutShort ? { isCutShort: true } : {}) }),
           );
-
-          session.given.messageIDs.add(messageID);
         }
 
         return null;
@@ -300,30 +275,9 @@ export async function runSession(
       return words;
     });
 
-    for (const message of messages) {
-      session.given.messageIDs.add(message.id);
-    }
-
     for (const words of lines) {
       session.speech.say(`Background information only: ${JSON.stringify(words)}`, 'background');
     }
-
-    return null;
-  };
-
-  const lookForForgotten = async (): Promise<SessionEnd | null> => {
-    const seen = await step.commit(async (tx) => ({
-      wasGiven: await readWasGiven(tx, session.given),
-      forgetSeq: await tx.readLastForgetSeq(),
-    }));
-
-    if (seen.wasGiven) {
-      return 'renew';
-    }
-
-    session.given.forgetSeq = seen.forgetSeq;
-
-    watchForgets();
 
     return null;
   };
@@ -337,7 +291,6 @@ export async function runSession(
           : Promise.resolve(ended.end),
       )
       .with({ kind: 'tick' }, runTick)
-      .with({ kind: 'forgot' }, lookForForgotten)
       .with({ kind: 'took-results' }, () => {
         if (parts.goodbyes.has(callID)) {
           void startGoodbye(LONGEST_GOODBYE_MS);
@@ -366,7 +319,6 @@ export async function runSession(
     }
   });
 
-  watchForgets();
   void passEvents();
   void passTicks();
 

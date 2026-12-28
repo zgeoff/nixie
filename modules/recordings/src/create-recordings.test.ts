@@ -155,7 +155,7 @@ async function setupTest() {
       );
 
       const saved = await testHost.host.writePorts((wired) =>
-        parts.shed.files.save(wired, staged, { copies: [] }),
+        parts.shed.files.save(wired, staged, {}),
       );
 
       return saved.id;

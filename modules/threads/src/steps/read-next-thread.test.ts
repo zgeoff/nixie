@@ -118,7 +118,7 @@ async function setupTest() {
         desk.messages.deliver(tx.wired, threadID, 'text', {
           key: words,
           value: { text: words },
-          copies: [],
+
           wake: true,
         }),
       ),

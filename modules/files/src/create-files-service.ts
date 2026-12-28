@@ -351,7 +351,7 @@ export function createFilesService(options: FilesOptions): FilesService {
               fileID: staged.staged,
               held,
               feature,
-              copies: saveOptions.copies,
+              madeWith: saveOptions.madeWith,
               threadIDs: owner === null ? [] : [owner],
               isShared: saveOptions.isShared,
               isListed: saveOptions.isListed,

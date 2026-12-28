@@ -130,12 +130,9 @@ async function deliverNotice(
     };
   }
 
-  // The receiver's reason can quote the thread, so it stays sealed, and a forget that erases the
-  // action erases each wait with it.
   await ktx.append({
     kind: 'kernel.notice-waiting',
     subject,
-    references: [{ role: 'copies', target: { type: 'kernel.action', id: actionID } }],
     clear: { attempts, nextAttemptAtMs: pickNoticeRetryAt(ktx.nowMs, attempts) },
     payload: { reason: receipt.reason },
   });

@@ -102,7 +102,7 @@ async function setupTest() {
         kit.uses.messages.deliver(tx.wired, 'call', 'text', {
           key,
           value: { text: key },
-          copies: [],
+
           wake: true,
         }),
       ),
@@ -112,7 +112,7 @@ async function setupTest() {
         kit.uses.messages.deliver(tx.wired, 'call', 'text', {
           key,
           value: { text: key },
-          copies: [],
+
           wake: true,
           from: { action: { id: 'action-1', actor: { id: 'user', label: 'User' }, cause: [] } },
         }),
@@ -128,7 +128,7 @@ async function setupTest() {
         kit.uses.messages.deliver(tx.wired, 'call', 'text', {
           key,
           value: { text: key },
-          copies: [],
+
           wake: false,
         }),
       );
@@ -144,7 +144,7 @@ async function setupTest() {
         kit.uses.messages.deliver(tx.wired, 'call', 'text', {
           key: 'ring',
           value: { text: 'ring' },
-          copies: [],
+
           wake: true,
         }),
       );

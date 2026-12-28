@@ -31,6 +31,6 @@ test('it keeps the verdict and the credits alone when the forget erased what the
       kind: 'allow',
       reason: { text: 'The reason for this ruling was forgotten.', credits },
     },
-    cardContacts: { fields: [], contacts: [], reads: [] },
+    cardContacts: { fields: [], contacts: [] },
   });
 });

@@ -437,7 +437,6 @@ await act('screens.switch', { isOn: true });
 await kit.uses.messages.deliver(tx.wired, threadID, 'tapped', {
   key: event.id,
   value: { screenID, region, instanceID, revision, name, data }, // name, data: field.outsideText()
-  copies: [instance, widget],
   wake: input.wantsWake && hasWakeLeft, // 6 an hour for each screen, counted from the stored taps
   ...(isWallScreen ? { from: { action: tx.action } } : {}),
 });

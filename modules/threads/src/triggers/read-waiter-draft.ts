@@ -32,7 +32,7 @@ export async function readWaiterDraft(
       onlyUses: wait.onlyUses ?? [],
     },
     cause: wait.cause,
-    copies: wait.copies ?? [],
+    subjects: wait.subjects ?? [],
     windowMs: wait.windowMs,
     untilMs: wait.untilMs,
   };

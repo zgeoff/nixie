@@ -25,9 +25,6 @@ import type {
 export interface CardContacts {
   readonly fields: readonly DescriptionField[];
   readonly contacts: JudgedImpact['contacts'];
-
-  // The subjects the contacts were read from, so a forget of one erases what copied them.
-  readonly reads: readonly SubjectRef[];
 }
 
 // What the rules said of an action before its prepare, which goes into the log with its start or with

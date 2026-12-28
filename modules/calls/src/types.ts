@@ -228,7 +228,6 @@ interface ToolUseRow {
   kind: string;
 
   // JSON: the subjects that its words copy, and the action that gave them.
-  copies: string;
 }
 
 export type CallsTables = SettingsTables<'calls', 'settings'> & {

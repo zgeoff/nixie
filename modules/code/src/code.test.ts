@@ -280,7 +280,7 @@ async function setupTest(image: string | null = 'code-test') {
       });
 
       const saved = await testHost.host.writePorts((wired) =>
-        first.shed.files.save(wired, staged, { copies: [], isShared: true }),
+        first.shed.files.save(wired, staged, { isShared: true }),
       );
 
       return saved.id;

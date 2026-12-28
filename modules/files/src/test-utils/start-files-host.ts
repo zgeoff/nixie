@@ -121,7 +121,7 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
       );
 
       const saved = await running.host.host.writePorts((wired) =>
-        use.save(wired, staged, { copies: [], ...saveOptions }),
+        use.save(wired, staged, { ...saveOptions }),
       );
 
       return saved.id;

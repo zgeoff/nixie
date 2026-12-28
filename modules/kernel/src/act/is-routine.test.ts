@@ -83,7 +83,7 @@ test.each([
     atMs: 0,
     impact,
     namesNoPlace: true,
-    cardContacts: { fields: [], contacts: [], reads: [] },
+    cardContacts: { fields: [], contacts: [] },
   } as const;
 
   expect(

@@ -141,8 +141,6 @@ interface ServiceContext {
   the sign-in.
 - A look adds no event, except when a place's ruling is new or has changed. When the rules can't
   rule, the place is refused for 60 seconds and nothing is recorded.
-- The event keeps a `copies` link to what a worker's `reaches` read, and to the action in
-  `coveredBy`. A forget of either erases the place from the event.
 - A refused place shows in `refusedPlaces` until it is allowed, or its work no longer names it. It
   is no failure of the worker.
 - A ruling stands for 60 seconds. After that the kernel asks again before a new request. It asks
@@ -165,18 +163,18 @@ interface ServiceContext {
 
 ### What arrives in the middle
 
-| Arrives                | A worker's round                                                                                               | A runner's step, or its socket                                                                 |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| a forget               | goes on. A `write` that names what was forgotten finds nothing                                                 | `step.forgotten(sinceSeq)` tells the runner. It closes its socket only when its own words went |
-| a stop of the work     | has no cause to stop. Its `act` with a stopped cause is refused                                                | the step ends, and its socket closes                                                           |
-| a pause                | goes on with `runsWhileHeld`, else the next one waits                                                          | goes on with `runsWhileHeld: true`, else its next step waits                                   |
-| a restore              | waits until you resume, also with `runsWhileHeld: 'only-a-pause'`. With `true` it goes on, and reaches nothing | goes on with `runsWhileHeld`                                                                   |
-| a crash or restart     | The next round reads `reaches` afresh                                                                          | The next step connects again                                                                   |
-| a silent service       | cut off after 60 seconds, then backs off                                                                       | the runner's own limit                                                                         |
-| the same request twice | Two rounds of one worker never overlap                                                                         | one step holds the thread                                                                      |
-| an older store         | the first ruling is recorded                                                                                   | the same                                                                                       |
-| a rule that now denies | stops the next request within 60 seconds                                                                       | closes the socket within 60 seconds                                                            |
-| a disconnected account | `reaches` no longer names it. The write checks that the account still stands                                   | the step ends                                                                                  |
+| Arrives                | A worker's round                                                                                               | A runner's step, or its socket                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| a forget               | goes on. A `write` that names what was forgotten finds nothing                                                 | The runner keeps its connection                              |
+| a stop of the work     | has no cause to stop. Its `act` with a stopped cause is refused                                                | the step ends, and its socket closes                         |
+| a pause                | goes on with `runsWhileHeld`, else the next one waits                                                          | goes on with `runsWhileHeld: true`, else its next step waits |
+| a restore              | waits until you resume, also with `runsWhileHeld: 'only-a-pause'`. With `true` it goes on, and reaches nothing | goes on with `runsWhileHeld`                                 |
+| a crash or restart     | The next round reads `reaches` afresh                                                                          | The next step connects again                                 |
+| a silent service       | cut off after 60 seconds, then backs off                                                                       | the runner's own limit                                       |
+| the same request twice | Two rounds of one worker never overlap                                                                         | one step holds the thread                                    |
+| an older store         | the first ruling is recorded                                                                                   | the same                                                     |
+| a rule that now denies | stops the next request within 60 seconds                                                                       | closes the socket within 60 seconds                          |
+| a disconnected account | `reaches` no longer names it. The write checks that the account still stands                                   | the step ends                                                |
 
 ## Contracts shared with other pieces
 
@@ -197,10 +195,6 @@ interface ServiceContext {
 
 ## Accepted risks
 
-- **The record of a ruling keeps a runner's place, sealed, after a forget of what the runner read it
-  from.** You would not notice. Only a worker's `reaches` is linked to what it read. A runner names
-  a fixed service, such as speech. One that reads its place from a record passes `coveredBy`, and a
-  forget of that action erases the place.
 - **A deny takes up to a minute to close an open socket.** Hanging up or stopping the work is at
   once.
 

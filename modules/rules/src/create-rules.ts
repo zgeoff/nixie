@@ -294,7 +294,7 @@ export function createRules(options: RulesOptions) {
           title: told.title,
           expiresAtMs: told.expiresAtMs,
         },
-        copies: [{ type: 'kernel.action', id: told.actionID }],
+
         wake: false,
       });
     },

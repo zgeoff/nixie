@@ -33,7 +33,10 @@ export async function writeForget(
 
   ktx.afterCommit(() => {
     void deps.context.store.scrub();
-    deps.context.grants.abortRunning([subject, ...attachments], request.actionID);
+
+    if (subject.type === 'kernel.action' && subject.id !== request.actionID) {
+      deps.context.grants.abortAction(toTagged<ActionID>(subject.id));
+    }
   });
 
   return { erasedEvents: erased.erasedEventIDs.length };

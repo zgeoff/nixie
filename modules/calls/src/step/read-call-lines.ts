@@ -12,8 +12,6 @@ interface PlacedLine {
 }
 
 // Everything that the call took in so far, oldest first: what was said, what came for it, such as what
-// became of a card, and what its tools gave back. Take the last forget's place before it, so that a
-// forget which comes while it reads can be told.
 export async function readCallLines(
   parts: Pick<CallParts, 'options'>,
   step: Pick<CallStep, 'commit' | 'readPast' | 'thread'>,
@@ -37,7 +35,6 @@ export async function readCallLines(
             line: {
               ...words,
               isCutShort: message.isCutShort === true,
-              from: { kind: 'message', messageID: message.id },
             },
           });
         }
@@ -66,7 +63,6 @@ export async function readCallLines(
         who: 'tool',
         text: tool.text,
         isCutShort: false,
-        from: { kind: 'tool-use', eventID: tool.eventID, copies: tool.copies },
       },
     })),
   );

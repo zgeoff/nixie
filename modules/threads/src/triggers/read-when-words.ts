@@ -23,15 +23,6 @@ export async function readWhenWords(
   const own = offer.offering.getBinding().enterRead(tx.wired);
   const asked = { name: toOfferedName(offer), match };
 
-  // A notice about an old schedule can outlive its wait. Don't describe a forgotten match.
-  const copies = await options.readCopies?.(own, asked);
-
-  for (const copy of copies ?? []) {
-    if ((await tx.readSubjectState(copy)) === 'erased') {
-      return null;
-    }
-  }
-
   const words = await options.readMatchWords?.(own, asked, zone);
 
   return words ?? null;

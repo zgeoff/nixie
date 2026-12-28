@@ -369,7 +369,7 @@ async function setupTest() {
       current.parts.bench.messages.deliver(tx.wired, 'home', 'text', {
         key: tx.newID(),
         value: { text: 'go' },
-        copies: [],
+
         wake: true,
       }),
     );
@@ -1472,7 +1472,7 @@ test('it tells of an action that ran when you stop the script before it hears', 
   });
 });
 
-test('it tells of no unheard action that was forgotten before the script stopped', async () => {
+test('it reports the outcome of an action forgotten before the script stopped', async () => {
   const ctx = await setupTest();
 
   await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
@@ -1514,7 +1514,7 @@ test('it tells of no unheard action that was forgotten before the script stopped
   expect(message.value).toStrictEqual({
     state: 'stopped',
     why: 'it was stopped',
-    actions: [],
+    actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
     pictures: [],
   });
 });

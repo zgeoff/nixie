@@ -102,7 +102,7 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
         key: added.entryID,
         dueAtMs: tx.nowMs + plan.pendingNoticeAfterMs,
         payload: {},
-        copies: [{ type: ENTRY_SUBJECT_TYPE, id: added.entryID }],
+        subjects: [{ type: ENTRY_SUBJECT_TYPE, id: added.entryID }],
       });
 
       return tx.send({

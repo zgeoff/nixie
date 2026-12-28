@@ -13,7 +13,6 @@ import { findDraftIssue } from './log/find-draft-issue.ts';
 import { findKeyRingIssue } from './log/find-key-ring-issue.ts';
 import { findTransactionMemory, stopTransactionMemory } from './log/find-transaction-memory.ts';
 import { probeHeld } from './log/probe-held.ts';
-import { readCopies } from './log/read-copies.ts';
 import {
   openPayload,
   readAttachmentOf,
@@ -29,6 +28,7 @@ import { readIsErased } from './log/read-is-erased.ts';
 import { readLastForgetSeq } from './log/read-last-forget-seq.ts';
 import { readLogRows } from './log/read-log-rows.ts';
 import { readPresent } from './log/read-present.ts';
+import { readQuotes } from './log/read-quotes.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { removeKeylessContent } from './log/remove-keyless-content.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
@@ -366,9 +366,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
     readPresent: (tx, subject) => readPresent(tx, subject),
 
-    readCopies: (tx, subject) => readCopies(tx, subject, 'copies'),
-
-    readQuotes: (tx, subject) => readCopies(tx, subject, 'quotes'),
+    readQuotes: (tx, subject) => readQuotes(tx, subject),
 
     eraseQuotes: async (tx, subject, by) => {
       const erased: string[] = [];
@@ -381,7 +379,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
       const followed = new Set([`${subject.type}/${subject.id}`]);
 
       for (let quoted = pending.shift(); quoted !== undefined; quoted = pending.shift()) {
-        for (const eventID of await readCopies(tx, quoted, 'quotes')) {
+        for (const eventID of await readQuotes(tx, quoted)) {
           const isIntact = await probeIntact(tx, keyRing, eventID);
 
           if (!isIntact) {

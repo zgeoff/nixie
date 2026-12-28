@@ -88,4 +88,11 @@ export const TIMERS_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE INDEX timers_passed_topic ON timers_passed (topic, due_at_ms)`.execute(db);
     },
   },
+  {
+    name: 'rename-timer-subjects',
+    up: async (db) => {
+      await db.schema.alterTable('timers_timers').renameColumn('copies', 'subjects').execute();
+      await db.schema.alterTable('timers_repeats').renameColumn('copies', 'subjects').execute();
+    },
+  },
 ];

@@ -32,7 +32,7 @@ export async function writeWaitBroken(
   await parts.messages.deliver(tx.wired, parts.options.threadID, 'waitBroken', {
     key: `wait-broken/${kept.eventID}`,
     value: { name: await readTaskName(tx, task), reason: renderWaitBreak(broken.reason) },
-    copies: [subject],
+
     wake: true,
     about: pickToldThreadID(task, null),
   });

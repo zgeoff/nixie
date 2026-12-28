@@ -39,6 +39,16 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-question-answered-from', up: addQuestionAnsweredFrom },
   { name: 'add-past-restores', up: addPastRestores },
   { name: 'drop-private-words', up: dropPrivateWords },
+  {
+    name: 'index-sends-by-action',
+    up: async (db) => {
+      await db.schema
+        .createIndex('kernel_sends_action')
+        .on('kernel_sends')
+        .column('action_id')
+        .execute();
+    },
+  },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {

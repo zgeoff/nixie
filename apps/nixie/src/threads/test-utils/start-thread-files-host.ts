@@ -77,7 +77,7 @@ export async function startThreadFilesHost() {
     post.uses.triggers.fire(wired, 'came', {
       atMs: testHost.clock.now(),
       isMatch: () => true,
-      message: { key, value: { picture: id }, copies: [] },
+      message: { key, value: { picture: id } },
     });
 
   return {
@@ -150,7 +150,7 @@ export async function startThreadFilesHost() {
         desk.messages.deliver(tx.wired, to, 'text', {
           key,
           value: { text: key, fileIDs },
-          copies: [],
+
           wake: true,
           from: { thread: from },
         }),
@@ -160,7 +160,7 @@ export async function startThreadFilesHost() {
         desk.messages.deliver(tx.wired, to, 'text', {
           key,
           value: { text: key, fileIDs },
-          copies: [],
+
           wake: true,
           from: { action: { id: 'action-1', actor: user, cause: [] } },
         }),
@@ -172,7 +172,7 @@ export async function startThreadFilesHost() {
         desk.messages.deliver(tx.wired, to, 'text', {
           key: words,
           value: { text: words },
-          copies: [],
+
           wake: true,
           from: { thread: 'home' },
         }),
@@ -182,7 +182,7 @@ export async function startThreadFilesHost() {
         post.uses.threads.deliver(wired, to, 'parcel', {
           key: 'parcel-1',
           value: { box: { items: [...items] } },
-          copies: [],
+
           wake: true,
           from: { thread: from },
         }),
@@ -247,7 +247,7 @@ export async function startThreadFilesHost() {
       });
 
       return host.writePorts(async (wired) => {
-        const saved = await post.uses.files.save(wired, staged, { copies: [] });
+        const saved = await post.uses.files.save(wired, staged, {});
 
         await fire(wired, key, saved.id);
 

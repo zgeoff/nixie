@@ -34,7 +34,7 @@ export function createShelf() {
 
       await tx.append({ kind: 'shelf.got', subject: parcel });
 
-      const saved = await kit.uses.files.save(tx.wired, staged, { copies: [parcel] });
+      const saved = await kit.uses.files.save(tx.wired, staged, { madeWith: parcel });
 
       return { fileID: saved.id, parcel };
     }),

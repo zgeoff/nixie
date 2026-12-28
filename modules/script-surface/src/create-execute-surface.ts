@@ -185,8 +185,7 @@ export function createExecuteSurface(options: CreateExecuteSurfaceOptions) {
         },
       }),
 
-      // A script that waits ends at once when something it heard was forgotten, or when the work that
-      // started it was stopped. No step of it runs any more by then.
+      // Finish a waiting script if its own record goes or its starter stops.
       kit.worker({
         name: 'endings',
         everyMs: ENDINGS_LOOK_MS,

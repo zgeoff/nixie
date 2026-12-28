@@ -272,7 +272,6 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
       effects: entry.operation.effects ?? [name],
       outside: entry.outside,
       kernelImpact: entry.impact,
-      ...(entry.readQuoted === undefined ? {} : { readQuoted: entry.readQuoted }),
       storesResult: entry.storesResult !== false,
       ...(entry.isLook === true ? { isLook: true } : {}),
       broughtBy: null,

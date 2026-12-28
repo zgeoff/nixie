@@ -1,6 +1,5 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { collectTouched } from '../act/collect-sources.ts';
 import { describeError } from '../act/describe-error.ts';
 import { isUnreadableRecord } from '../act/is-unreadable-record.ts';
 import type { StoredInput } from '../act/types.ts';
@@ -56,7 +55,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
           'the action path claims only an approval of a held action',
         );
 
-        return { kind: 'claimed', row: claimed.row, reads: claimed.reads };
+        return { kind: 'claimed', row: claimed.row };
       }
 
       if (claimed.kind === 'closed') {
@@ -106,10 +105,6 @@ async function raiseQuestion(
   const envelope = await ktx.append({
     kind: 'kernel.question-raised',
     subject: { type: 'kernel.question', id: questionID },
-    references: collectTouched({
-      reads: [{ type: 'kernel.action', id: draft.actionID }, ...(draft.copies ?? [])],
-      writes: [],
-    }).map((target) => ({ role: 'copies', target })),
     clear: {
       actionID: draft.actionID,
       reason: draft.reason.kind,

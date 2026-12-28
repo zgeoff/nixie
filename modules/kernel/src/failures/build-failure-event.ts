@@ -33,12 +33,5 @@ export function buildFailureEvent(
     kind: 'kernel.worker-failing',
     clear,
     payload: { reason: failure.reason },
-    ...(send === undefined
-      ? {}
-      : {
-          references: [
-            { role: 'copies', target: { type: 'kernel.action', id: send.actionID } },
-          ] as const,
-        }),
   } as const;
 }

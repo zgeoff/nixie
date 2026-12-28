@@ -28,7 +28,7 @@ export function buildChatRetry(
       await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'retried', {
         key: `retried/${tx.newID()}`,
         value: { ownerName: toSentenceStart(options.ownerName) },
-        copies: [],
+
         wake: true,
         from: { action: tx.action },
       });

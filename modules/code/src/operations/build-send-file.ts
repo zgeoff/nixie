@@ -4,7 +4,7 @@ import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import type { Delivered, Threads } from '@heynixie/threads';
 import { z } from 'zod';
-import { CODE_KINDS, KEEPS_RUN, RUN_SUBJECT_TYPE, SEND_SUBJECT_TYPE } from '../constants.ts';
+import { CODE_KINDS, KEEPS_RUN, SEND_SUBJECT_TYPE } from '../constants.ts';
 import { sendFileInput } from '../inputs/send-file-input.ts';
 import { describeUnreadable } from '../run/describe-unreadable.ts';
 import type { CodeScope } from '../types.ts';
@@ -107,21 +107,10 @@ export function buildSendFile(
         return refuse(prepared);
       }
 
-      const output = await tx.db
-        .selectFrom('code_outputs')
-        .select('run_id')
-        .where('file_id', '=', input.fileID)
-        .executeTakeFirst();
-
-      const source =
-        output === undefined
-          ? { type: FILE_SUBJECT_TYPE, id: input.fileID }
-          : { type: RUN_SUBJECT_TYPE, id: output.run_id };
-
       const delivered = await plan.deliver(tx.wired, plan.threadID, 'sent', {
         key: `file-sent/${tx.newID()}`,
         value: { text: input.caption ?? '', fileIDs: [input.fileID] },
-        copies: [source],
+
         wake: false,
         from: { action: tx.action },
       });

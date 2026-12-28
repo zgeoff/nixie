@@ -1,4 +1,4 @@
-import type { JsonValue, SubjectRef } from '../core-tier/types.ts';
+import type { JsonValue } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, UserEdit } from '../types.ts';
 import { buildStoredInput } from './build-stored-input.ts';
@@ -10,9 +10,6 @@ export interface EditedAction {
   readonly plain: JsonValue;
   readonly inputDigest: string;
   readonly edits: readonly UserEdit[];
-
-  // The subjects the approved card was drawn from, so a forget of one erases the edit too.
-  readonly reads: readonly SubjectRef[];
 }
 
 // Records the input an approval edited the action to, so each later check of the action, such as
@@ -32,7 +29,6 @@ export async function writeEditedInput(ktx: KernelWriteTx, edited: EditedAction)
   await ktx.append({
     kind: ACTION_EDITED,
     subject: { type: 'kernel.action', id: edited.actionID },
-    references: edited.reads.map((target) => ({ role: 'copies' as const, target })),
     clear: { inputDigest: edited.inputDigest },
     payload: {
       input: buildStoredInput(edited.installed, edited.plain),

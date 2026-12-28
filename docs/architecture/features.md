@@ -71,10 +71,8 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   hold of a restored store, it names the copy that the store came from.
 - When you store a payload, give it the subject it belongs to. A forget leaves other records alone,
   including earlier results that showed the item.
-- Expect a forget to cut off each action still running when the forget commits, if it erases the
-  action itself, or the action read an erased subject or its cause holds one. The action ends
-  failed, the cause records no stop, and its next action runs. A forget never cuts off the action
-  whose apply runs it.
+- When you forget an action, the kernel interrupts its pending work. When you forget an item it
+  read, the action can finish and keep its result.
 - Forget an action with `tx.forget({ type: 'kernel.action', id })` only for the feature's own work:
   its cause names one of the feature's subjects, or shares one, such as the thread, with the action
   whose apply forgets. Any other action throws.
@@ -84,8 +82,7 @@ An operation needs `description`, `input`, `output`, `impact`, `describe` and `a
   [closes each card about it](./cards-and-answers.md#the-card-the-user-saw).
 - Show in `describe` every field the user's answer depends on. The kernel draws `describe` again
   when the user answers a question, and answers `stale` when the drawing changed, so the user never
-  approves something they didn't see. Set `basis` for a change that no field shows. Return words for
-  an item that is gone, because activity keeps a new drawing if `apply` forgets one `describe` read.
+  approves something they didn't see. Set `basis` for a change that no field shows.
 - Read what the user changed on the card from `tx.action.edits`.
 - Write state only by appending the feature's own events, from an operation's `apply`, a port or a
   worker. A projection turns them into the feature's tables in the same transaction, so a rebuild

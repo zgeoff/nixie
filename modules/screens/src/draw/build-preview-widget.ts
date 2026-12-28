@@ -198,7 +198,7 @@ async function stageWidget(
     errors: problems.map((message) => ({ region: null, atMs: nowMs, message })),
     openRegions: new Set(),
     nowMs,
-    copies: [{ type: WIDGET_TYPE, id: revision.widgetID }],
+    madeWith: { type: WIDGET_TYPE, id: revision.widgetID },
     library: null,
   });
 }

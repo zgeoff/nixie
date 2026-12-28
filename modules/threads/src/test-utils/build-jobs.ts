@@ -39,7 +39,7 @@ export function buildJobs(desk: Desk) {
           await desk.messages.deliver(tx.wired, job.id, 'text', {
             key: 'brief',
             value: { text: input.brief },
-            copies: [job],
+
             wake: false,
           });
 

@@ -168,7 +168,7 @@ async function writeFiles(
     await parts.files.save(
       tx.wired,
       { staged: copy.fileID },
-      { copies: [widget], isListed: false },
+      { madeWith: widget, isListed: false },
     );
   }
 }

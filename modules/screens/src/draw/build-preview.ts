@@ -171,7 +171,15 @@ async function stageScreen(
   if (size === null) {
     const reason = 'The screen is offline. Try again once it is back.';
 
-    return { staged: null, saved: null, reason, size: null, errors, copies: [], hasPhoto: false };
+    return {
+      staged: null,
+      saved: null,
+      reason,
+      size: null,
+      errors,
+      madeWith: undefined,
+      hasPhoto: false,
+    };
   }
 
   const files: SceneFile[] = [];
@@ -202,7 +210,7 @@ async function stageScreen(
       ),
     ),
     nowMs: read.nowMs,
-    copies: [{ type: SCREEN_TYPE, id: screenID }],
+    madeWith: { type: SCREEN_TYPE, id: screenID },
     library: given.save === true ? parts.options.library : null,
   });
 

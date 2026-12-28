@@ -46,7 +46,7 @@ interface QuietWait {
 
   // Nothing up to this counts, such as a window that had its firing.
   readonly afterMs: number;
-  readonly copies: readonly SubjectRef[];
+  readonly subjects: readonly SubjectRef[];
 }
 
 // The user's conversation with the assistant: one thread, which a model runs for as long as the
@@ -90,7 +90,7 @@ export function createConversation(options: CreateConversationOptions) {
             waitID: wait.waitID,
             match,
             afterMs: tx.nowMs,
-            copies: wait.copies,
+            subjects: wait.subjects,
           });
         },
         readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),
@@ -108,7 +108,7 @@ export function createConversation(options: CreateConversationOptions) {
     await kit.uses.messages.deliver(tx.wired, end.threadID, 'failed', {
       key: `failed/${end.turnID}`,
       value: { text: end.failure.text, turnID: end.turnID },
-      copies: [],
+
       wake: false,
     });
   };
@@ -165,7 +165,7 @@ export function createConversation(options: CreateConversationOptions) {
       key: timerKey,
       dueAtMs: next === null ? lookAtMs : Math.min(next.atMs, lookAtMs),
       payload: { waitID: quiet.waitID, match: { ...quiet.match } },
-      copies: quiet.copies,
+      subjects: quiet.subjects,
     });
 
     await tx.append({
@@ -230,7 +230,7 @@ export function createConversation(options: CreateConversationOptions) {
       zone: await options.readZone(tx.wired),
     });
 
-    const quiet = { waitID, match, copies: due.copies };
+    const quiet = { waitID, match, subjects: due.subjects };
 
     if (next === null || next.atMs > tx.nowMs) {
       await writeQuietArmed(tx, { ...quiet, afterMs: row.after_ms });
@@ -247,7 +247,6 @@ export function createConversation(options: CreateConversationOptions) {
       message: {
         key: `${waitID}/${String(next.closesAtMs)}`,
         value: lastMessageAtMs === null ? {} : { lastMessageAtMs },
-        copies: [],
       },
     });
   };

@@ -53,8 +53,7 @@ export interface FileAsker {
 }
 
 export interface SaveOptions {
-  // The first item names what the file was made with.
-  readonly copies: readonly SubjectRef[];
+  readonly madeWith?: SubjectRef | undefined;
 
   // Every thread may open it, such as a picture of a library. A worker still reads it with readOwn.
   readonly isShared?: true;

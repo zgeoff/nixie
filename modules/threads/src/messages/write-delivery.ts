@@ -131,12 +131,10 @@ export async function writeDelivery(
     kind: THREAD_KINDS.delivered,
     subject: message,
 
-    references: [
-      ...delivery.copies.map((target) => ({ role: 'copies', target })),
-      ...(request.actionID === undefined
+    references:
+      request.actionID === undefined
         ? []
-        : [{ role: 'quotes', target: { type: 'kernel.action', id: request.actionID } }]),
-    ],
+        : [{ role: 'quotes', target: { type: 'kernel.action', id: request.actionID } }],
     clear: {
       threadID: request.threadID,
       type: request.type,
@@ -276,7 +274,6 @@ async function writeWakeLimitReached(
     delivery: {
       key: `wake-limit:${from}:${request.threadID}:${stretch.from ?? 'none'}`,
       value: { from, to: request.threadID, times: stretch.times },
-      copies: [],
       wake: true,
     },
   });

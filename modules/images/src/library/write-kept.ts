@@ -20,7 +20,7 @@ export async function writeKept(
   const image = tx.newSubject(IMAGE_SUBJECT_TYPE);
 
   await files.save(tx.wired, staged, {
-    copies: [image],
+    madeWith: image,
     isShared: true,
     isListed: false,
   });

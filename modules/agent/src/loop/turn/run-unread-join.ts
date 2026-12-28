@@ -5,7 +5,6 @@ import { hasStartedFresh } from './pick-current-transcript.ts';
 import type { OpenTurn } from './pick-step.ts';
 import { collectOpenTurn } from './pick-step.ts';
 import { pickTurnRoom } from './pick-turn-room.ts';
-import { readCurrentWords } from './read-current-words.ts';
 import { readFittingFiles } from './read-fitting-files.ts';
 import type { StepRun, UnreadMessage } from './types.ts';
 import { writeInputs } from './write-inputs.ts';
@@ -63,16 +62,14 @@ export async function runUnreadJoin(run: StepRun, open: OpenTurn): Promise<Joine
       return { kind: 'joined' };
     }
 
-    const current = await readCurrentWords(tx, unread);
-
-    const batch = pickBatch(current, room.count, files.fittingIDs);
+    const batch = pickBatch(unread, room.count, files.fittingIDs);
     const messages = batch.messages;
     const hasWords = messages.some((message) => message.text !== null);
 
     await step.take(tx.wired, messages);
 
     if (hasWords) {
-      await writeNews(tx, run, { turnID, messages, unread: current }, definitions);
+      await writeNews(tx, run, { turnID, messages, unread }, definitions);
     }
 
     await writeInputs(tx, run.thread, {

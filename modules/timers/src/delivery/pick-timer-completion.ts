@@ -1,14 +1,12 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { timerEventKinds, timerSubjectType } from '../constants.ts';
-import { buildTimerReferences } from '../timers/build-timer-references.ts';
 import type { FiredClear } from '../timers/parse-fired-clear.ts';
 import type {
   HandlerOutcome,
   TimerDeferredPayload,
   TimerFailedPayload,
   TimerFiredPayload,
-  TimerReferences,
   TimerRow,
 } from '../types.ts';
 import { pickRetryAtMs } from './pick-retry-at-ms.ts';
@@ -17,14 +15,13 @@ import { pickRetryAtMs } from './pick-retry-at-ms.ts';
 export interface TimerEnd {
   readonly kind: (typeof timerEventKinds)['failed' | 'deferred' | 'fired'];
   readonly subject: { readonly type: typeof timerSubjectType; readonly id: string };
-  readonly references: TimerReferences;
   readonly clear?: JsonObject;
   readonly payload: JsonObject;
 }
 
 export interface TimerCompletion {
   // The timer as the delivery read it, before the handler ran.
-  readonly delivered: Pick<TimerRow, 'key' | 'setEventID' | 'attempts' | 'copies'>;
+  readonly delivered: Pick<TimerRow, 'key' | 'setEventID' | 'attempts'>;
 
   // The timer after the handler ran, or undefined when the handler cancelled or erased it.
   readonly after: Pick<TimerRow, 'setEventID' | 'state'> | undefined;
@@ -50,14 +47,12 @@ export function pickTimerCompletion(completion: TimerCompletion): TimerEnd | nul
   const attempt = delivered.attempts + 1;
   const subject = { type: timerSubjectType, id: delivered.key } as const;
   const retryAtMs = pickRetryAtMs(attempt, completion.nowMs);
-  const references = buildTimerReferences(delivered.copies);
 
   return match(completion.outcome)
     .returnType<TimerEnd | null>()
     .with({ kind: 'threw' }, (threw): TimerEnd => ({
       kind: timerEventKinds.failed,
       subject,
-      references,
       payload: {
         key: delivered.key,
         setEventID: delivered.setEventID,
@@ -69,7 +64,6 @@ export function pickTimerCompletion(completion: TimerCompletion): TimerEnd | nul
     .with({ kind: 'returned', value: { kind: 'retry' } }, (returned): TimerEnd => ({
       kind: timerEventKinds.deferred,
       subject,
-      references,
       payload: {
         key: delivered.key,
         setEventID: delivered.setEventID,
@@ -81,7 +75,6 @@ export function pickTimerCompletion(completion: TimerCompletion): TimerEnd | nul
     .with({ kind: 'returned', value: { kind: 'done' } }, (): TimerEnd => ({
       kind: timerEventKinds.fired,
       subject,
-      references,
       clear: { passed: completion.passed } satisfies FiredClear,
       payload: {
         key: delivered.key,

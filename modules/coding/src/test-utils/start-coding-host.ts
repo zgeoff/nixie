@@ -293,7 +293,7 @@ export async function startCodingHostWithRows(): Promise<CodingHostWithRows> {
         running.bench.messages.deliver(wired, id, 'text', {
           key,
           value: { text: 'How is the garden?' },
-          copies: [],
+
           wake: true,
         }),
       );

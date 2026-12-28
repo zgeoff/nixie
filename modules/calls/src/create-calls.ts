@@ -63,6 +63,12 @@ export function createCalls(options: CallsOptions) {
       ...settings.migrations,
       { name: 'create-calls', up: createCallsTables },
       { name: 'create-tool-uses', up: createToolUsesTable },
+      {
+        name: 'drop-tool-copies',
+        up: async (db) => {
+          await db.schema.alterTable('calls_tool_uses').dropColumn('copies').execute();
+        },
+      },
     ],
     uses: {
       calls: threads.runners.use<CallsScope>({

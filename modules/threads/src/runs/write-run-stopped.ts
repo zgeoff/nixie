@@ -26,7 +26,6 @@ export async function writeRunStopped(
     delivery: {
       key: `run-stopped:${run.type}:${run.id}`,
       value: { run: { type: run.type, id: run.id } },
-      copies: [],
       wake: true,
     },
   });

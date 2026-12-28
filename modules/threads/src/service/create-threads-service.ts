@@ -39,7 +39,6 @@ import { writeRunStopped } from '../runs/write-run-stopped.ts';
 import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import { THREADS_PROJECTION } from '../state/threads-projection.ts';
-import { createForgetWatch } from '../steps/create-forget-watch.ts';
 import { readNextThread } from '../steps/read-next-thread.ts';
 import { reserveReply } from '../steps/reserve-reply.ts';
 import { runStep } from '../steps/run-step.ts';
@@ -99,7 +98,6 @@ const STEP_EVERY_MS = 60_000;
 const STEP_BACK_OFF_MS = 1000;
 const WAITS_EVERY_MS = 15 * 60_000;
 const WAITS_BACK_OFF_MS = 60_000;
-const FORGETS_EVERY_MS = 60_000;
 const SOURCE_GONE_MS = 60 * 60_000;
 
 const WAIT_DEFAULTS: WaitDefaults = {
@@ -362,21 +360,6 @@ export function createThreadsService(
   });
 
   const noteRestored = kit.port(writeRestored);
-  const forgets = createForgetWatch();
-
-  const forgetsWorker = kit.worker({
-    name: 'forgets',
-    everyMs: FORGETS_EVERY_MS,
-
-    // A step can run while nixie is paused, and a forget goes on too.
-    runsWhileHeld: true,
-    wakesOn: { forgets: true },
-    work: async (ctx) => {
-      const lastForgetSeq = await ctx.read((tx) => tx.readLastForgetSeq());
-
-      forgets.tell(lastForgetSeq);
-    },
-  });
 
   const parts: Omit<ThreadsService, 'owner'> = {
     key: THREADS_SERVICE,
@@ -440,7 +423,6 @@ export function createThreadsService(
           types: known.types,
           wakeLimit: options.wakeLimit,
           ...stepPorts,
-          forgets,
           operationsFor: options.operationsFor,
           isTrigger,
           makeCapability: (reach, cause, grantOptions) =>
@@ -514,7 +496,7 @@ export function createThreadsService(
       });
 
       return {
-        workers: [...workers, waitsWorker, forgetsWorker],
+        workers: [...workers, waitsWorker],
         onRestored: () => context.write((tx) => noteRestored(tx.wired)),
         works: uses.flatMap((installed) => listStepWork(installed)),
         stop: () => {

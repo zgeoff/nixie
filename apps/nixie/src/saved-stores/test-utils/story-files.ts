@@ -10,13 +10,13 @@ interface StoryFile {
 // By name. No action carries a text, so each one holds the story's mark itself. Each optional part of
 // a save is in one entry and not in another.
 export const STORY_FILES: ReadonlyMap<string, StoryFile> = new Map<string, StoryFile>([
-  ['seeds.csv', { mediaType: 'text/csv', text: `${STORY_MARK} beans,4`, options: { copies: [] } }],
+  ['seeds.csv', { mediaType: 'text/csv', text: `${STORY_MARK} beans,4`, options: {} }],
   [
     'plan.txt',
     {
       mediaType: 'text/plain',
       text: `${STORY_MARK} Beans by the wall`,
-      options: { copies: [], isShared: true },
+      options: { isShared: true },
     },
   ],
   [
@@ -24,7 +24,7 @@ export const STORY_FILES: ReadonlyMap<string, StoryFile> = new Map<string, Story
     {
       mediaType: 'text/plain',
       text: `${STORY_MARK} Peas or beans`,
-      options: { copies: [], isListed: false },
+      options: { isListed: false },
     },
   ],
 ]);

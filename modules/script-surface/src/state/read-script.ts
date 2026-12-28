@@ -2,7 +2,6 @@ import type { ReadTx } from '@heynixie/kernel';
 import type { Answer } from '@heynixie/script-replay';
 import { z } from 'zod';
 import type { HeardCall, ScriptsScope, ScriptsTables } from '../types.ts';
-import { subjectList } from './subject-list.ts';
 
 type ScriptRow = ScriptsTables['scripts_scripts'];
 
@@ -79,7 +78,6 @@ export async function readScript(
         count: one.count,
         kind: one.kind,
         actionID: one.action_id,
-        sources: subjectList.parse(JSON.parse(one.sources)),
         ...heardPayload.parse(read.payload),
       },
     ];

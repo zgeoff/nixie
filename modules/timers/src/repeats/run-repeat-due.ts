@@ -2,7 +2,7 @@ import type { JsonObject, WriteTx } from '@heynixie/kernel';
 import { getLateLimitMs } from '../schedule/get-late-limit-ms.ts';
 import type { PassReason } from '../schedule/pick-due-fire.ts';
 import { toNormalizedSchedule } from '../schedule/to-normalized-schedule.ts';
-import { parseCopies } from '../timers/parse-copies.ts';
+import { parseSubjects } from '../timers/parse-subjects.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import type { HandlerOutcome, TimersScope } from '../types.ts';
 import { isSameSchedule } from './is-same-schedule.ts';
@@ -71,7 +71,7 @@ export async function runRepeatDue(
   if (step.kind === 'none') {
     await writeRepeatArmed(tx, {
       repeat,
-      copies: parseCopies(repeat.copies),
+      subjects: parseSubjects(repeat.subjects),
       ...content,
       zone,
       afterMs: Math.min(repeat.after_ms, tx.nowMs),
@@ -104,7 +104,7 @@ export async function runRepeatDue(
   if (armed !== null) {
     await writeRepeatArmed(tx, {
       repeat: armed.repeat,
-      copies: parseCopies(armed.repeat.copies),
+      subjects: parseSubjects(armed.repeat.subjects),
       ...armed.content,
       zone,
       afterMs: step.handled.scheduledFor,

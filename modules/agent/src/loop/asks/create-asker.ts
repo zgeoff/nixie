@@ -39,8 +39,7 @@ export interface AskerParts<Profile> {
 export interface Asker {
   readonly ask: (feature: string, ask: Ask) => Promise<Answered>;
 
-  // Cuts each ask that was out while something was forgotten, and ends each one that an earlier run of
-  // nixie left open.
+  // Ends the asks an earlier process left open.
   readonly runUpkeep: (context: WorkerContext<LoopScope>) => Promise<void>;
 }
 

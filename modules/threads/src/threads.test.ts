@@ -212,7 +212,7 @@ async function setupTest(
       current.parts.desk.messages.deliver(tx.wired, threadID, 'text', {
         key: words,
         value: { text: words },
-        copies: [],
+
         wake: true,
         ...more,
       }),
@@ -634,7 +634,7 @@ test('it starts no step for a message only the user sees, and counts it as nothi
     ctx.parts().desk.messages.deliver(tx.wired, 'home', 'shown', {
       key: 'photo',
       value: { words: 'a photo of the peas' },
-      copies: [],
+
       wake: true,
     }),
   );
@@ -657,7 +657,7 @@ test('it gives a step the type that declared a message', async () => {
     ctx.parts().desk.messages.deliver(tx.wired, 'home', 'note', {
       key: 'peas',
       value: { words: 'water the peas', dueAtMs: 5000 },
-      copies: [],
+
       wake: true,
     }),
   );
@@ -1301,7 +1301,7 @@ test('it hears one answer once when a cut step keeps everything in one commit', 
     ctx.parts().desk.messages.deliver(tx.wired, 'job', 'text', {
       key: 'shed',
       value: { text: 'build a shed' },
-      copies: [],
+
       wake: true,
     }),
   );
@@ -1441,7 +1441,7 @@ test('#forgetMessage keeps the place of a forgotten message, after a rebuild of 
     after: after.map((message) => [message.id, message.state, message.value]),
     found: found.map((message) => message.id),
   }).toStrictEqual({
-    results: [{ kind: 'forgotten', sender: 'desk', copies: [] }, { kind: 'already-forgotten' }],
+    results: [{ kind: 'forgotten' }, { kind: 'already-forgotten' }],
     before: [
       [secretID, 'forgotten', null],
       [expect.any(String), 'present', { text: 'hello' }],
@@ -1549,7 +1549,7 @@ test('it throws when a feature delivers a type it never declared', async () => {
     kit.uses.threads.deliver(tx.wired, 'home', 'letter', {
       key: 'one',
       value: { words: 'hello' },
-      copies: [],
+
       wake: true,
     }),
   );
@@ -1961,46 +1961,6 @@ test('it fails a step whose take of the message that woke it rolled back', async
   const stepping = ctx.runBench();
 
   await expect(stepping).rejects.toThrow('the step of job left 1 waking messages unread');
-});
-
-test('it aborts the forgotten signal of a running step at a forget, and at once for a place before it', async () => {
-  const ctx = await setupTest('running');
-
-  const heard: boolean[] = [];
-
-  ctx.script.bench = async (step) => {
-    const unread = await step.unread();
-
-    await step.commit((tx) => tx.take(unread));
-
-    const forgotten = step.forgotten(0);
-
-    heard.push(forgotten.aborted);
-
-    await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: unread[0]?.id } });
-
-    await waitFor(() => {
-      expect(forgotten.aborted).toBe(true);
-    });
-
-    heard.push(forgotten.aborted);
-
-    // The place is older than the forget, so the signal needs no other one.
-    const late = step.forgotten(0);
-
-    await waitFor(() => {
-      expect(late.aborted).toBe(true);
-    });
-
-    heard.push(late.aborted);
-  };
-
-  await ctx.openBench('job');
-  await ctx.tell('job', 'hello');
-
-  await waitFor(() => {
-    expect(heard).toStrictEqual([false, true, true]);
-  });
 });
 
 test('it steps another ready thread in one slot before stepping again a thread whose step failed', async () => {
@@ -2932,7 +2892,7 @@ test('it stops two threads that keep waking each other, and tells the home threa
     await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
       key: tx.newID(),
       value: { text: 'and you?' },
-      copies: [],
+
       wake: true,
       from: { thread: end.threadID },
     });
@@ -2978,7 +2938,7 @@ test.each([
       await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
         key: tx.newID(),
         value: { text: 'and you?' },
-        copies: [],
+
         wake: true,
         from: { thread: end.threadID },
       });
@@ -3018,7 +2978,7 @@ test.each([
     await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
       key: tx.newID(),
       value: { text: 'and you?' },
-      copies: [],
+
       wake: true,
       from: { thread: end.threadID },
     });
@@ -3088,7 +3048,7 @@ test('it counts a reply that a step sends before it takes what woke it from that
       ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
         key: 'answer',
         value: { text: 'answer' },
-        copies: [],
+
         wake: true,
         from: { thread: step.thread.id },
       }),
@@ -3120,7 +3080,7 @@ test('it counts no timer that is not yet due among what woke a step', async () =
       ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
         key: 'answer',
         value: { text: 'answer' },
-        copies: [],
+
         wake: true,
         from: { thread: step.thread.id },
       }),
@@ -3158,7 +3118,7 @@ test('it tells the home thread once when home writes on after the wake limit', a
     await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
       key: tx.newID(),
       value: { text: 'and you?' },
-      copies: [],
+
       wake: true,
       from: { thread: end.threadID },
     });
@@ -3310,7 +3270,7 @@ test('it tells the home thread once when its own message is the one past the wak
     await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
       key: tx.newID(),
       value: { text: 'and you?' },
-      copies: [],
+
       wake: true,
       from: { thread: end.threadID },
     });
@@ -3341,7 +3301,7 @@ test('it counts a reply from what woke the step, after the step took only a mess
       ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
         key: 'answer',
         value: { text: 'answer' },
-        copies: [],
+
         wake: true,
         from: { thread: step.thread.id },
       }),
@@ -3431,7 +3391,7 @@ test('it counts a reply from the lowest count due as the step began, though the 
       ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
         key: 'answer',
         value: { text: 'answer' },
-        copies: [],
+
         wake: true,
         from: { thread: step.thread.id },
       }),
@@ -3468,7 +3428,7 @@ test('it keeps the count of a step when it takes a timer that came due after the
       ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
         key: 'answer',
         value: { text: 'answer' },
-        copies: [],
+
         wake: true,
         from: { thread: step.thread.id },
       }),
@@ -3502,7 +3462,7 @@ test.each([
       await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
         key: tx.newID(),
         value: { text: 'and you?' },
-        copies: [],
+
         wake: true,
         from: { thread: end.threadID },
       });
@@ -3518,7 +3478,7 @@ test.each([
           ctx.parts().desk.messages.deliver(tx.wired, 'a', 'text', {
             key: `answer ${String(index)}`,
             value: { text: 'enough' },
-            copies: [],
+
             wake: true,
             from: { thread: step.thread.id },
           }),
@@ -3552,7 +3512,7 @@ test('it tells the home thread once when home takes a message and a later notice
     await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
       key: tx.newID(),
       value: { text: 'and you?' },
-      copies: [],
+
       wake: true,
       from: { thread: end.threadID },
     });
@@ -3565,7 +3525,7 @@ test('it tells the home thread once when home takes a message and a later notice
       await ctx.parts().desk.messages.deliver(tx.wired, 'home', 'text', {
         key: 'and me?',
         value: { text: 'and me?' },
-        copies: [],
+
         wake: true,
         from: { thread: 'b' },
       });
@@ -3581,7 +3541,7 @@ test('it tells the home thread once when home takes a message and a later notice
       ctx.parts().desk.messages.deliver(tx.wired, 'a', 'text', {
         key: 'enough',
         value: { text: 'enough' },
-        copies: [],
+
         wake: true,
         from: { thread: step.thread.id },
       }),
@@ -3609,7 +3569,7 @@ test('it tells the home thread once when a step past the wake limit writes to on
     await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
       key: tx.newID(),
       value: { text: 'and you?' },
-      copies: [],
+
       wake: true,
       from: { thread: end.threadID },
     });
@@ -3625,7 +3585,7 @@ test('it tells the home thread once when a step past the wake limit writes to on
         ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
           key: `answer ${String(index)}`,
           value: { text: 'answer' },
-          copies: [],
+
           wake: true,
           from: { thread: step.thread.id },
         }),
@@ -3675,7 +3635,7 @@ test('it counts a reply from the message a cut step took, when the step runs aga
       ctx.parts().desk.messages.deliver(tx.wired, 'reply', 'text', {
         key: 'answer',
         value: { text: 'answer' },
-        copies: [],
+
         wake: true,
         from: { thread: step.thread.id },
       }),

@@ -37,7 +37,7 @@ under its own titles.
 | Never sends a message that another tab discarded                                                                | kept    | `it never sends a message that another tab discarded while its send waited in the queue`, `it keeps the 500 newest discards, dropping the oldest first`                    |
 | Drops a message that was forgotten from its own storage                                                         | kept    | `it drops a forgotten message from memory and device storage`                                                                                                              |
 | Keeps a message whose pictures don't read back, and sends nothing for it                                        | kept    | `it keeps a stored message unsent when its images do not read back after a reload`                                                                                         |
-| Lists what quotes a message before you forget it                                                                | kept    | v2 has a test for each module's lines                                                                                                                                      |
+| Lists what quotes a message before you forget it                                                                | changed | You confirm the selected message alone.                                                                                                                                    |
 | Names the task or the message that a file came from                                                             | kept    | None found                                                                                                                                                                 |
 | Shows no recovery code unless the stored copy is the one it sent                                                | kept    | `it shows no recovery code when the vault holds another recovery copy than the one it sent`                                                                                |
 | Gives a new passkey its own copy of the lock's key, in the two prompts of adding it                             | kept    | `it gives a passkey added with a passkey that holds a copy its own copy, in the 2 prompts of an add`                                                                       |
@@ -74,11 +74,10 @@ interface WebModule<Feature extends string> {
 
   // What this module can say of where a file came from. The page asks every module, and shows each
   // line. So one names the task whose thread the file is in, and another says that a code run sent it.
-  // forgetNote says what a forget of the file takes with it, which the page shows before you press.
   describeFile?: (
     file: ListedFile,
     read: ReadAct,
-  ) => Promise<{ label: string; to?: string; forgetNote?: string } | null>;
+  ) => Promise<{ label: string; to?: string } | null>;
 
   // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
   // asks once for each page of its list.
@@ -280,24 +279,9 @@ type UnsentState =
 
 ### Forgetting
 
-- The confirmation asks every module, and shows each one's lines in turn.
-- When a module fails or takes over 5 seconds, the confirmation says that it couldn't check that
-  feature, and still offers the forget. The conversation is the one exception: for its messages and
-  tool calls, the confirmation then says that it could not read what the forget removes, and offers
-  no forget, unless only the feature that ran the program couldn't answer.
-- An item that the assistant marked private reads "a private note", and never its title.
-- The module whose `subjects.types` names a type owns it, and the build's check refuses a second
-  owner. The page runs one action: the `forget` that its owner describes, or else the one described
-  by the owner of `madeWith`, or else the owner's `forgets`, or else `kernel.forget`. No module owns
-  an action, so for one the page takes the `forget` that any module describes, such as the code
-  module's for a code run. When two modules describe one, the page forgets nothing and says why.
-- The confirmation lists what else the forget takes. After the forget, the page offers nothing more,
-  and most pages show the `AfterForget` of every module.
-- The files module owns every file and names no feature. For a file that a code run wrote, it gives
-  the code run as `madeWith`. The code module then lists the code run's other files, and gives
-  `code.forget` as the action.
-- A message that sent a file of a code run is forgotten alone. The conversation's module says that
-  the file stays, and that you can forget it on the Files page.
+- When you press Forget, the page names the selected item and tells you that other records stay.
+  After you confirm, it calls the owning module's `forgets` operation or `kernel.forget`. Modules
+  can show a line after the action, such as whether a managed backup still holds the item.
 - When you forget a rule, a task or a part of the instructions in another tab while its form is
   open, the form closes if you changed nothing in it. If you changed something, the form keeps what
   you wrote until you leave.

@@ -61,7 +61,7 @@ export async function writeDrawEnd(
   const image = tx.newSubject(IMAGE_SUBJECT_TYPE);
 
   await deps.parts.files.save(tx.wired, sent, {
-    copies: [image],
+    madeWith: image,
     isShared: true,
     isListed: false,
   });

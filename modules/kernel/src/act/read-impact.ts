@@ -131,7 +131,6 @@ export async function readImpact(
         contacts: places.contacts,
       }),
       contacts: places.contacts,
-      reads: places.contacts.length === 0 ? [] : reads,
     },
     reads,
   };

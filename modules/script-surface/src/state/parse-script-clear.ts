@@ -24,7 +24,6 @@ const storedHeard = z.object({
   count: z.int().positive(),
   kind: z.string(),
   actionID: z.string().nullable(),
-  sources: subjectList,
 });
 
 const storedReported = z.object({

@@ -339,9 +339,6 @@ export interface EventLog {
   // The subject's own events not yet erased, in seq order. Opens none, so it lists a damaged one too.
   readPresent: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;
 
-  // The events not yet erased that record a copy of the subject, in seq order.
-  readCopies: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;
-
   // The events not yet erased that quote the subject, in seq order.
   readQuotes: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;
 

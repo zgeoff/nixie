@@ -3,7 +3,7 @@ import type { DrawnCard, KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID } from '../../types.ts';
 import type { SendsDeps } from '../types.ts';
 
-const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null, reads: [] };
+const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null };
 
 // Draws the action again for a question a send raises. An erased or unreadable input leaves nothing
 // to draw, and so does a damaged record, because a forget can raise the question and must go on. One

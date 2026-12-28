@@ -2210,42 +2210,6 @@ test('it reads what it erases in the same number of statements for 2 events as f
   });
 });
 
-test('#readCopies lists the events not yet erased that record a copy of the subject', async () => {
-  const ctx = await setupTest();
-
-  await ctx.write(async (tx) => {
-    const references = {
-      'e-own': [],
-      'e-copy': [{ role: 'copies', target: { type: 'notes.note', id: 'n-1' } }],
-      'e-gone': [{ role: 'copies', target: { type: 'notes.note', id: 'n-1' } }],
-      'e-cause': [{ role: 'cause', target: { type: 'notes.note', id: 'n-1' } }],
-    };
-
-    for (const [eventID, subjectID] of [
-      ['e-own', 'n-1'],
-      ['e-copy', 'n-2'],
-      ['e-gone', 'n-3'],
-      ['e-cause', 'n-4'],
-    ] as const) {
-      await ctx.log.append(tx, {
-        eventID,
-        atMs: 1,
-        actorID: 'actor-a',
-        kind: 'notes.written',
-        subject: { type: 'notes.note', id: subjectID },
-        references: references[eventID],
-        payload: { text: eventID },
-      });
-    }
-
-    await ctx.log.erase(tx, { eventID: 'e-gone' }, { actorID: 'owner-1', atMs: 9 });
-  });
-
-  const copies = await ctx.read((tx) => ctx.log.readCopies(tx, { type: 'notes.note', id: 'n-1' }));
-
-  expect(copies).toStrictEqual(['e-copy']);
-});
-
 test('#readQuotes lists the events not yet erased that quote the subject, and no copy', async () => {
   const ctx = await setupTest();
 

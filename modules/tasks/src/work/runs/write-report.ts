@@ -55,7 +55,7 @@ export async function writeReport(
   await parts.messages.deliver(tx.wired, parts.options.threadID, 'report', {
     key: `report/${replyID}`,
     value: { name, text: words.text, taskID: toSubjectID(task.task_id, TASK_SUBJECT_TYPE) },
-    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+
     wake: isWaking,
     from: { thread: run.thread_id },
   });

@@ -76,7 +76,7 @@ export function buildChatPost(
           ...(asked.zone === undefined ? {} : { zone: asked.zone }),
           ...(asked.writtenAtMs === undefined ? {} : { writtenAtMs: asked.writtenAtMs }),
         },
-        copies: [],
+
         wake: true,
         from: { action: tx.action },
       });

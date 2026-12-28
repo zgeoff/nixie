@@ -223,7 +223,6 @@ export function buildSendOperation<Input>(
               name: 'mail-arrived',
               match: { accountID: mail.accountID, answersID: subject.id },
               windowMs: options.wakeWindowMs,
-              copies: [subject],
             });
 
       const waitID = wait?.kind === 'set' ? wait.waitID : null;
@@ -315,8 +314,6 @@ export function buildSendOperation<Input>(
           ? deps.triggers.stopWaitForAsker(tx.wired, subject.id)
           : deps.triggers.limitWaitForAsker(tx.wired, subject.id, untilMs));
 
-        const account = { type: ACCOUNT_SUBJECT_TYPE, id: intent.accountID } as const;
-
         const gone =
           threadGoogleID === null || !mayHaveGone
             ? null
@@ -330,7 +327,6 @@ export function buildSendOperation<Input>(
                   }),
                 },
                 payload: { googleID: sent?.googleID ?? null, threadGoogleID },
-                copies: [account],
               } as const);
 
         if (gone !== null) {

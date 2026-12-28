@@ -1,7 +1,6 @@
 import { nameLog } from '@heynixie/logger';
 import { match } from 'ts-pattern';
 import { systemActor } from '../../authoring/system-actor.ts';
-import type { SubjectRef } from '../../core-tier/types.ts';
 import { cutSilentRequests } from '../../network/cut-silent-requests.ts';
 import { openWorkNetwork } from '../../reach/open-work-network.ts';
 import { RuledOutError } from '../../reach/ruled-out-error.ts';
@@ -58,15 +57,12 @@ export function buildFeatureLoops(
           return { nextAtMs: null, isWaiting: true };
         }
 
-        const sources: SubjectRef[] = [];
-
-        const reaches = await readReaches(feature.name, worker, parts, sources);
+        const reaches = await readReaches(feature.name, worker, parts);
 
         const opened = await openWorkNetwork(
           {
             ...parts.opened,
             write: (work) => holdFenced(parts.fence, () => parts.opened.context.write(work)),
-            sources,
           },
           { feature: feature.name, work: name, reaches, signal },
         );
@@ -129,12 +125,10 @@ function canRunHeld(worker: Worker<AnyScope>, parts: FeatureLoopParts): boolean 
     .exhaustive();
 }
 
-// A round reads its places afresh, and notes in sources what it read them from.
 function readReaches(
   feature: string,
   worker: Worker<AnyScope>,
   parts: FeatureLoopParts,
-  sources: SubjectRef[],
 ): Promise<readonly Reach[]> {
   const reaches = worker.reaches;
 
@@ -144,7 +138,7 @@ function readReaches(
 
   return holdFenced(parts.fence, () =>
     parts.opened.context.store.withReadTransaction(async (tx) => {
-      const scope = { ...buildPortScope(feature, parts.deps), reads: sources };
+      const scope = buildPortScope(feature, parts.deps);
 
       const named = await reaches(buildFeatureReadTx(tx, scope));
 

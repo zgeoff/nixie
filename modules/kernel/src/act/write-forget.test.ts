@@ -11,8 +11,6 @@ import { defineFeature } from '../feature-kit/define-feature.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { ActionResult, Edit } from '../types.ts';
-import { runTestThread } from './test-utils/run-test-thread.ts';
-import { waitForAbort } from './test-utils/wait-for-abort.ts';
 
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
@@ -75,7 +73,7 @@ async function setupTest() {
   // opens.
   const tend = kit.operation({
     description: 'Tends a bed.',
-    input: z.object({ eventID: z.string().nullable(), until: z.enum(['abort', 'gate']) }),
+    input: z.object({ eventID: z.string().nullable(), until: z.literal('gate') }),
     output: z.object({ tended: z.literal(true) }),
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Tend a bed.', fields: [] }),
@@ -87,10 +85,6 @@ async function setupTest() {
       }
 
       tending.started.resolve(undefined);
-
-      if (input.until === 'abort') {
-        return waitForAbort(context.signal);
-      }
 
       await tending.gate.promise;
 
@@ -122,16 +116,12 @@ async function setupTest() {
   // Asks first, then waits until its call is cut off, or until the gate opens.
   const prune = kit.operation({
     description: 'Prunes a bed.',
-    input: z.object({ until: z.enum(['abort', 'gate']) }),
+    input: z.object({ until: z.literal('gate') }),
     output: z.null(),
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Prune a bed.', fields: [] }),
-    prepare: async (input, context) => {
+    prepare: async () => {
       tending.started.resolve(undefined);
-
-      if (input.until === 'abort') {
-        return waitForAbort(context.signal);
-      }
 
       await tending.gate.promise;
 
@@ -828,61 +818,7 @@ test('#forget leaves open a question whose cause names another subject', async (
   expect({ asked: asked.kind, open }).toStrictEqual({ asked: 'asked', open: [expect.any(String)] });
 });
 
-test('#forget aborts the prepare of an action whose cause holds the forgotten subject, and the action ends failed', async () => {
-  const ctx = await setupTest();
-  const planted = await ctx.plantBed('north');
-
-  const tending = ctx
-    .inBed(planted.subject.id)
-    .act('garden.tend', { eventID: null, until: 'abort' });
-
-  await ctx.tendingStarted;
-
-  await ctx.forget(planted.subject.id);
-
-  const result = await tending;
-  const activity = await ctx.readResults('garden.tend');
-
-  expect({ result, activity }).toStrictEqual({
-    result: {
-      kind: 'failed',
-      actionID: expect.any(String),
-      reason: 'A forget came during this action, so nixie kept nothing from it.',
-    },
-    activity: ['failed'],
-  });
-});
-
-test('#forget aborts the prepare of an approved action whose cause holds the forgotten subject, and the action ends failed', async () => {
-  const ctx = await setupTest();
-  const planted = await ctx.plantBed('north');
-
-  await ctx.inBed(planted.subject.id).act('garden.prune', { until: 'abort' });
-
-  const answering = ctx.approvePrune();
-
-  await ctx.tendingStarted;
-
-  await ctx.forget(planted.subject.id);
-
-  const answered = await answering;
-
-  expect(answered).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: {
-      kind: 'answered',
-      result: {
-        kind: 'failed',
-        actionID: expect.any(String),
-        reason: 'A forget came during this action, so nixie kept nothing from it.',
-      },
-    },
-    sources: expect.any(Array),
-  });
-});
-
-test('#forget keeps no result of an approved action whose cause holds the subject, when the forget commits between its prepare and its commit', async () => {
+test('#forget lets an approved action finish after its cause was forgotten', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
 
@@ -900,22 +836,13 @@ test('#forget keeps no result of an approved action whose cause holds the subjec
 
   const answered = await answering;
 
-  expect(answered).toStrictEqual({
+  expect(answered).toMatchObject({
     kind: 'done',
-    actionID: expect.any(String),
-    value: {
-      kind: 'answered',
-      result: {
-        kind: 'failed',
-        actionID: expect.any(String),
-        reason: 'A forget came during this action, so nixie kept nothing from it.',
-      },
-    },
-    sources: expect.any(Array),
+    value: { kind: 'answered', result: { kind: 'done' } },
   });
 });
 
-test('#forget fails an approved action whose cause holds the subject, when the rules deny its commit after the forget', async () => {
+test('#forget leaves a denial at commit in force', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
 
@@ -940,16 +867,16 @@ test('#forget fails an approved action whose cause holds the subject, when the r
     value: {
       kind: 'answered',
       result: {
-        kind: 'failed',
+        kind: 'denied',
         actionID: expect.any(String),
-        reason: 'A forget came during this action, so nixie kept nothing from it.',
+        reason: { credits: [], text: 'no pruning now' },
       },
     },
     sources: expect.any(Array),
   });
 });
 
-test('#forget fails an action whose cause holds the subject, when its commit reports a use its work was not given after the forget', async () => {
+test('#forget leaves the limits on a running action in force', async () => {
   const ctx = await setupTest();
   const north = await ctx.plantBed('north');
   const south = await ctx.plantBed('south');
@@ -966,20 +893,19 @@ test('#forget fails an action whose cause holds the subject, when its commit rep
   const watered = await watering;
 
   expect(watered).toStrictEqual({
-    kind: 'failed',
+    kind: 'denied',
     actionID: expect.any(String),
-    reason: 'A forget came during this action, so nixie kept nothing from it.',
+    reason: { credits: [], text: 'this work was not given that garden.bed' },
   });
 
   expect(ctx.readWasWateringAbortedAtReturn()).toBe(false);
 });
 
-test('#forget leaves running the prepare of an action whose cause holds another subject, and changes nothing but what it erases', async () => {
+test('#forget lets a running action finish even when its cause names the item', async () => {
   const ctx = await setupTest();
   const north = await ctx.plantBed('north');
-  const south = await ctx.plantBed('south');
 
-  const tending = ctx.inBed(south.subject.id).act('garden.tend', { eventID: null, until: 'gate' });
+  const tending = ctx.inBed(north.subject.id).act('garden.tend', { eventID: null, until: 'gate' });
 
   await ctx.tendingStarted;
 
@@ -992,30 +918,6 @@ test('#forget leaves running the prepare of an action whose cause holds another 
   expect({ forgotten, result }).toStrictEqual({
     forgotten: { erasedEvents: 1 },
     result: { kind: 'done', actionID: expect.any(String), value: { tended: true }, sources: [] },
-  });
-});
-
-test('#forget records no stop, so a new action in the cause it aborted runs', async () => {
-  const ctx = await setupTest();
-  const north = await ctx.plantBed('north');
-  const south = await ctx.plantBed('south');
-
-  const bed = ctx.inBed(north.subject.id);
-  const tending = bed.act('garden.tend', { eventID: null, until: 'abort' });
-
-  await ctx.tendingStarted;
-
-  await ctx.forget(north.subject.id);
-
-  await tending;
-
-  const result = await bed.act('garden.look', { eventID: south.eventID });
-
-  expect(result).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: { name: 'south' },
-    sources: [south.subject],
   });
 });
 
@@ -1041,27 +943,6 @@ test('#forget in a write transaction that rolls back aborts nothing', async () =
     value: { tended: true },
     sources: [],
   });
-});
-
-test('#forget records no stop, so a thread that hears its action failed steps again', async () => {
-  const ctx = await setupTest();
-  const north = await ctx.plantBed('north');
-  const south = await ctx.plantBed('south');
-
-  const bed = ctx.inBed(north.subject.id);
-
-  const thread = runTestThread([
-    () => bed.act('garden.tend', { eventID: null, until: 'abort' }),
-    () => bed.act('garden.look', { eventID: south.eventID }),
-  ]);
-
-  await ctx.tendingStarted;
-
-  await ctx.forget(north.subject.id);
-
-  const heard = await thread;
-
-  expect(heard).toStrictEqual(['failed', 'done']);
 });
 
 test('#forget leaves the action that runs it to finish its own apply', async () => {

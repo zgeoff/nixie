@@ -1,19 +1,10 @@
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { ActionID } from '../types.ts';
 
-// One action's run. Its signal aborts once, so the next action in the same cause runs.
 export interface CauseRun {
   readonly signal: AbortSignal;
-
-  // The action's ID once its apply begins, so a forget it runs leaves it to finish.
-  actionID: ActionID | null;
-
-  // The action's ID from before its start is recorded, for one whose start commits ahead of its work,
-  // so a forget of the action itself cuts it off.
-  claimedID: ActionID | null;
-
-  // Each subject a forget erased while the action ran.
-  readonly erased: readonly SubjectRef[];
+  readonly claim: (id: ActionID) => void;
+  readonly end: () => void;
 }
 
 export interface CauseGrants {
@@ -26,20 +17,8 @@ export interface CauseGrants {
   // Tells everything that runs for the subject to end. Call it once the stop has committed.
   readonly abort: (subject: SubjectRef) => void;
 
-  // Begins one action's run in the cause. End it when the action has answered.
-  readonly startRun: (cause: readonly SubjectRef[]) => CauseRun;
-  readonly endRun: (run: CauseRun) => void;
-
-  // Tells each run but the forgetting action's what a forget erased, and aborts each whose cause
-  // holds one of the subjects, or whose action is one. Call it once the forget has committed.
-  readonly abortRunning: (subjects: readonly SubjectRef[], except: ActionID | null) => void;
-}
-
-interface RunEntry {
-  readonly run: CauseRun;
-  readonly causeKeys: ReadonlySet<string>;
-  readonly forget: AbortController;
-  readonly erased: SubjectRef[];
+  readonly startRun: (id?: ActionID) => CauseRun;
+  readonly abortAction: (id: ActionID) => void;
 }
 
 // How many capabilities this host granted in each cause, so stopping a cause can say how many it
@@ -48,7 +27,7 @@ interface RunEntry {
 export function createCauseGrants(): CauseGrants {
   const counts = new Map<string, number>();
   const stops = new Map<string, AbortController>();
-  const runs = new Map<CauseRun, RunEntry>();
+  const runs = new Map<ActionID, Set<AbortController>>();
 
   return {
     add: (cause) => {
@@ -73,46 +52,45 @@ export function createCauseGrants(): CauseGrants {
     abort: (subject) => {
       stops.get(toKey(subject))?.abort();
     },
-    startRun: (cause) => {
-      const forget = new AbortController();
+    startRun: (id) => {
+      const controller = new AbortController();
 
-      const erased: SubjectRef[] = [];
-      const run: CauseRun = { signal: forget.signal, actionID: null, claimedID: null, erased };
+      let claimed: ActionID | undefined;
 
-      runs.set(run, {
-        run,
-        causeKeys: new Set(cause.map((subject) => toKey(subject))),
-        forget,
-        erased,
-      });
+      const claim = (actionID: ActionID) => {
+        claimed = actionID;
 
-      return run;
+        const active = runs.get(actionID) ?? new Set<AbortController>();
+
+        active.add(controller);
+        runs.set(actionID, active);
+      };
+
+      if (id !== undefined) {
+        claim(id);
+      }
+
+      return {
+        signal: controller.signal,
+        claim,
+        end: () => {
+          if (claimed === undefined) {
+            return;
+          }
+
+          const active = runs.get(claimed);
+
+          active?.delete(controller);
+
+          if (active?.size === 0) {
+            runs.delete(claimed);
+          }
+        },
+      };
     },
-    endRun: (run) => {
-      runs.delete(run);
-    },
-    abortRunning: (subjects, except) => {
-      // A listener may begin the next run in the cause, which this forget leaves alone.
-      const running = [...runs.values()];
-
-      for (const entry of running) {
-        if (except !== null && entry.run.actionID === except) {
-          continue;
-        }
-
-        entry.erased.push(...subjects);
-
-        const claimedID = entry.run.claimedID;
-
-        const isCutOff = subjects.some(
-          (subject) =>
-            entry.causeKeys.has(toKey(subject)) ||
-            (subject.type === 'kernel.action' && subject.id === claimedID),
-        );
-
-        if (isCutOff) {
-          entry.forget.abort();
-        }
+    abortAction: (id) => {
+      for (const controller of runs.get(id) ?? []) {
+        controller.abort();
       }
     },
   };

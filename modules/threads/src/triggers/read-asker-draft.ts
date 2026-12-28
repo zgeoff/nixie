@@ -33,7 +33,7 @@ export async function readAskerDraft(
       onlyUses: action.onlyUses,
     },
     cause: toLastingCause(action.cause, asker),
-    copies: wait.copies ?? [],
+    subjects: [],
     windowMs: wait.windowMs,
     untilMs: undefined,
   };

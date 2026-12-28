@@ -39,14 +39,14 @@ export async function writeRepeatSet(
   await tx.append({
     kind: repeatEventKinds.set,
     subject: { type: repeatSubjectType, id: draft.key },
-    references: buildTimerReferences(draft.copies ?? []),
+    references: buildTimerReferences(draft.subjects ?? []),
     clear: { topic: draft.topic, afterMs },
     payload: { schedule: z.json().parse(schedule), payload: draft.payload },
   });
 
   return writeRepeatArmed(tx, {
     repeat: { key: draft.key, topic: draft.topic },
-    copies: draft.copies ?? [],
+    subjects: draft.subjects ?? [],
     schedule,
     zone,
     payload: draft.payload,

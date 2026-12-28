@@ -43,7 +43,6 @@ export function createMail(options: MailOptions) {
       triggers: threads.triggers.offer<MailScope, typeof OFFERS>({
         offers: OFFERS, // arrived
         checkWait: findWaitRefusal, // no mailbox
-        readCopies: readNewestInThread, // forgetting that mail ends the wait
         readRecent: readRecentMatches,
       }),
       files: files.use(),
@@ -210,7 +209,7 @@ apply: async (tx, input) => {
   const replyWakeMs = readReplyWakeMs(input, settings); // null for 'off'
 
   const wait = replyWakeMs === null ? null : await triggers.setWaitForAsker(tx.wired, tx.action, {
-    key: mail.id, name: 'arrived', match: { threadID }, copies: [mail],
+    key: mail.id, name: 'arrived', match: { threadID },
     windowMs: Math.min(settings.wakeWindowMs, replyWakeMs), // a window can't outlast its wait
   });
 
@@ -280,7 +279,6 @@ await triggers.fire(tx.wired, 'arrived', {
   message: {
     key: mail.id,
     value: { mailID, threadID, from, subject },
-    copies: [{ type: 'mail.mail', id: mail.id }],
   },
 });
 ```
@@ -373,11 +371,10 @@ choose "Send it again".
 - Digests are `tx.fingerprint`. `mail_mails` and `mail_mailboxes` hold only the clear fields.
 - Attachments are files that copy the mail, saved with `isListed: false`. `mail.save-attachment`
   gives the calling thread a file of its own, which copies the mail too.
-- **Forgetting a mail** erases its words, its files, the messages that named it and the results that
-  opened it. Its row stays, with the service's ID, so no poll brings it back, and with its digest,
-  so a later reply still joins the thread. The copy at the mail service stays, and the page says so.
-- **A wait for a thread** copies the thread's newest mail, so forgetting that mail ends the wait. A
-  wait for a thread that is unknown or forgotten is accepted, as in v1, and hears nothing.
+- **When you forget a mail**, you erase its words and private attachments. Saved attachments,
+  earlier messages and results stay. Its row stays, with the service's ID, so no poll brings it
+  back, and with its digest, so a later reply still joins the thread. The copy at the mail service
+  stays, and the page says so.
 
 ### The page
 
@@ -395,7 +392,6 @@ The module also names a mail for other pages, such as the mail "Saturday" on the
 - **You pause nixie.** New mail is stored. A queued mail waits. When you resume after its 24 hours
   are over, it is dropped.
 - **You block somebody after you approved a mail to them.** The next attempt ends without sending.
-- **You forget the original while a reply waits.** The reply ends, and so does its wait.
 - **You forget a mail while it is on its way.** The attempt finishes. If its answer is lost, nixie
   doesn't look for the mail, because the card would have no words.
 - **You drop a mail.** The wait for its reply goes too.

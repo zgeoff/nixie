@@ -138,9 +138,6 @@ export interface Delivery<V> {
   readonly key: string;
   readonly value: V;
 
-  // Forgetting any of them erases what the message says.
-  readonly copies: readonly SubjectRef[];
-
   // false: the thread reads it on its next turn, and no turn starts for it. A time starts one then,
   // unless the thread read the message sooner.
   readonly wake: boolean | { readonly atMs: number };

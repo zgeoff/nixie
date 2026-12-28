@@ -15,7 +15,7 @@ async function setupTest() {
 
       await step.commit(async (tx) => {
         await tx.take(unread);
-        await tx.hear({ text: 'Water the beans.', copies: [{ type: 'bench.job', id: 'slice-1' }] });
+        await tx.hear({ text: 'Water the beans.' });
         await tx.hear({ text: 'And the peas.' });
         await tx.say({ text: 'The beans and', isCutShort: true });
       });

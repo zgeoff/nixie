@@ -89,7 +89,7 @@ export function buildChatForget(
         .with({ kind: 'call' }, async (call) => {
           await tx.forget({ type: 'kernel.action', id: call.actionID });
 
-          return done<Forgotten>({ kind: 'forgotten', sources: [] });
+          return done<Forgotten>({ kind: 'forgotten' });
         })
         .exhaustive();
     },

@@ -129,8 +129,8 @@ const lookOutput = z.object({
 
 ```ts
 // A drawn picture that every thread may show, and a working part that no list shows.
-await files.save(tx.wired, picture, { copies: [image], isShared: true });
-await files.save(tx.wired, layer, { copies: [project], isListed: false });
+await files.save(tx.wired, picture, { madeWith: image, isShared: true });
+await files.save(tx.wired, layer, { madeWith: project, isListed: false });
 
 // A wall screen draws a widget with no thread. Another feature's file reads as missing.
 const part = await files.readOwn(context, fileID); // → FileRead
@@ -141,7 +141,7 @@ const info = await files.readInfo(tx, input.file); // → { durationMs: 61_000, 
 
 ```ts
 interface SaveOptions {
-  copies: readonly SubjectRef[]; // the first is what the file was made with
+  madeWith?: SubjectRef;
   isShared?: true; // every thread may open it
   isListed?: false; // left out of files.list
 }
@@ -193,7 +193,7 @@ interface ListedFile extends Omit<FileInfo, 'id' | 'name'> {
   savedAtMs: number;
   feature: string; // files, for an upload
   threadID: string | null; // the thread that made it, or else the first it was opened to
-  madeWith: SubjectRef | null; // the first of copies. For an upload, the message that brought it
+  madeWith: SubjectRef | null; // For an upload, the message that brought it
 }
 ```
 
@@ -201,7 +201,7 @@ interface ListedFile extends Omit<FileInfo, 'id' | 'name'> {
 files_files, the columns of the list, filled from files.saved
   saved_seq       INTEGER  -- the event's place in the log, which orders the list
   saved_at_ms     INTEGER  -- the event's time
-  made_with_type  TEXT     -- the first reference in the role copies
+  made_with_type  TEXT     -- the subject that owns the file
   made_with_id    TEXT
   is_shared       INTEGER  -- 0 or 1. A record without the field reads as 0
   is_listed       INTEGER  -- 0 or 1. A record without the field reads as 1
@@ -355,8 +355,9 @@ No part of this service calls an outside service.
 
 ## Decisions
 
-- **Forgetting is narrow.** Forgetting a file leaves the code run that made it, and forgetting the
-  code run takes its files. [0072](../../decisions/0072-forget-is-narrow.md)
+- **Forgetting is narrow.** You can forget a file and keep the code run that made it. When you
+  forget a code run, you keep the files listed on the Files page.
+  [0072](../../decisions/0072-forget-is-narrow.md)
 
 ## Designer's calls and assumptions
 

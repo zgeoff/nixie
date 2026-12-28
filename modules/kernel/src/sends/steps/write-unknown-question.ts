@@ -38,6 +38,5 @@ export async function writeUnknownQuestion(
     description: card.description,
     expiry: { operationAtMs: null, policyAtMs: null },
     uses: parseSendUses(row),
-    copies: card.reads,
   });
 }

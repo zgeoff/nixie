@@ -107,27 +107,11 @@ export interface LoopRuntime {
   readonly active: Map<string, AbortController>;
 }
 
-// One block a context source gave.
-export interface ReadBlock {
-  readonly block: ContextBlock;
-
-  // the log's newest seq just before the block's source began
-  readonly startSeq: number;
-}
-
-// What a record repeats, as the log follows it.
-export interface Reference {
-  readonly role: string;
-  readonly target: SubjectRef;
-}
-
 // What the context sources gave a turn, with the messages it was read for.
 export interface TurnContext {
   readonly inputs: readonly LoopRecord[];
-  readonly blocks: readonly ReadBlock[];
-
-  // The late results whose change the sources heard, which any block may quote with no source for it.
-  readonly repeated: readonly Reference[];
+  readonly blocks: readonly ContextBlock[];
+  readonly quotes: readonly SubjectRef[];
 }
 
 // A turn under way when nixie begins to stop goes on until its signal aborts, so it hears no closing.
@@ -165,8 +149,6 @@ export interface ThreadStep {
   // turn: the next step does, and can be interrupted afresh.
   readonly isInterrupted: () => boolean;
 
-  // Aborts at the first forget of anything after this place in the log.
-  readonly forgotten: (sinceSeq: number) => AbortSignal;
   readonly readUnread: () => Promise<readonly UnreadMessage[]>;
   readonly readPast: (
     afterMessageID: string | null,
@@ -225,14 +207,6 @@ export interface ProcessStart {
 export interface Outage {
   readonly fromMs: number;
   readonly toMs: number;
-}
-
-// What a request holds, for whoever asks whether a forget took any of it.
-export interface SentIDs {
-  readonly records: ReadonlySet<string>;
-
-  // The files whose picture or name it shows.
-  readonly files: readonly string[];
 }
 
 export type AnsweredRequest = Extract<SentRequest, { readonly kind: 'answer' }>;
@@ -325,9 +299,6 @@ export interface StepRun {
   // The open turn takes no more messages before its next request. The request keeps it, so what waits as
   // it goes out opens the next turn, after a restart too.
   readonly isTurnFull: boolean;
-
-  // The log's last forget as the step read the records.
-  readonly forgetSeq: number;
 }
 
 // continue: run the next step now. wait: end the work until a commit or the thread's next due time.

@@ -66,7 +66,7 @@ async function setupTest() {
         desk.messages.deliver(tx.wired, 'job', 'note', {
           key: 'note-1',
           value: { words: 'water the beans', dueAtMs: 9 },
-          copies: [],
+
           wake: true,
         }),
       ),
@@ -85,7 +85,7 @@ test('it gives the files of a text as the feature that sends it, when it names n
 
   const value = { text: 'look', fileIDs: ['file-1'] };
 
-  const sent = await ctx.sendText({ key: 'look', value, copies: [], wake: true });
+  const sent = await ctx.sendText({ key: 'look', value, wake: true });
 
   expect({ sent, given: ctx.given }).toStrictEqual({
     sent: { kind: 'accepted', messageID: expect.any(String), wakes: true },
@@ -110,7 +110,7 @@ test('it gives the files of a text as the thread that sends it', async () => {
   await ctx.sendText({
     key: 'look',
     value: { text: 'look', fileIDs: ['file-1'] },
-    copies: [],
+
     wake: true,
     from: { thread: 'home' },
   });
@@ -144,7 +144,7 @@ test('it gives the files of a text as the action that sends it', async () => {
   await ctx.sendText({
     key: 'look',
     value: { text: 'look', fileIDs: ['file-1'] },
-    copies: [],
+
     wake: true,
     from: { action },
   });
@@ -158,7 +158,7 @@ test('it gives the files of the thread that the feature names in its place', asy
   await ctx.sendText({
     key: 'look',
     value: { text: 'look', fileIDs: ['file-1'] },
-    copies: [],
+
     wake: true,
     givenBy: 'home',
   });
@@ -178,7 +178,7 @@ test.each(['no-file', 'too-many-files'] as const)(
     const sent = await ctx.sendText({
       key: 'look',
       value: { text: 'look', fileIDs: ['file-1'] },
-      copies: [],
+
       wake: true,
     });
 
@@ -269,7 +269,7 @@ test('it asks to give the files of a type whose mark sits in a definition', asyn
     kit.uses.threads.deliver(wired, 'home', 'album', {
       key: 'album-1',
       value,
-      copies: [],
+
       wake: true,
     }),
   );
@@ -285,7 +285,7 @@ test('it refuses a text that names a file when the distribution passes no giveFi
   const sent = await ctx.sendText({
     key: 'look',
     value: { text: 'look', fileIDs: ['file-1', 'file-2'] },
-    copies: [],
+
     wake: true,
   });
 
@@ -304,7 +304,7 @@ test.each([{ text: 'look' }, { text: 'look', fileIDs: [] }])(
 
     await ctx.restartWithoutFiles();
 
-    const sent = await ctx.sendText({ key: 'look', value, copies: [], wake: true });
+    const sent = await ctx.sendText({ key: 'look', value, wake: true });
     const record = await ctx.readRecord();
 
     expect({ sent: sent.kind, record }).toStrictEqual({ sent: 'accepted', record: [value] });

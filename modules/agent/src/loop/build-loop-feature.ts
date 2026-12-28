@@ -48,7 +48,6 @@ export interface BuiltLoop {
     look: Worker<LoopScope>['work'],
   ) => Worker<LoopScope> | null;
 
-  // The worker that looks after the asks, at the start and after each forget.
   readonly buildAskWorker: (work: Worker<LoopScope>['work']) => Worker<LoopScope>;
   readonly startFresh: WiredPort<[threadID: string], void>;
   readonly readTurnState: WiredReadPort<[threadID: string], TurnState | null>;
@@ -99,9 +98,7 @@ export function buildLoopFeature(
         name: 'end-asks',
         everyMs: LOOK_EVERY_MS,
 
-        // A forget runs in a pause too, and an ask that went out before it is still out.
         runsWhileHeld: true,
-        wakesOn: { forgets: true },
         work,
       }),
     startFresh: kit.port(writeFreshStart),

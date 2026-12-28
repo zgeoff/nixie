@@ -4,10 +4,9 @@ import type { CallLine } from './types.ts';
 
 function setupTest() {
   return {
-    buildLine: (messageID: string, line: Pick<CallLine, 'who' | 'text'>): CallLine => ({
+    buildLine: (line: Pick<CallLine, 'who' | 'text'>): CallLine => ({
       ...line,
       isCutShort: false,
-      from: { kind: 'message', messageID },
     }),
   };
 }
@@ -16,9 +15,9 @@ test('it gives the lines oldest first, each with who said it', () => {
   const ctx = setupTest();
 
   const lines = [
-    ctx.buildLine('one', { who: 'caller', text: 'When do the tulips go in?' }),
-    ctx.buildLine('two', { who: 'tool', text: '"November"' }),
-    ctx.buildLine('three', { who: 'you', text: 'In November.' }),
+    ctx.buildLine({ who: 'caller', text: 'When do the tulips go in?' }),
+    ctx.buildLine({ who: 'tool', text: '"November"' }),
+    ctx.buildLine({ who: 'you', text: 'In November.' }),
   ];
 
   const picked = pickContext(lines);
@@ -31,12 +30,8 @@ test('it gives the lines oldest first, each with who said it', () => {
 
 test('it leaves out a line past the size limit and keeps an older one that fits', () => {
   const ctx = setupTest();
-  const short = ctx.buildLine('short', { who: 'caller', text: 'Hello.' });
-
-  const picked = pickContext([
-    short,
-    ctx.buildLine('long', { who: 'news', text: 'x'.repeat(24_000) }),
-  ]);
+  const short = ctx.buildLine({ who: 'caller', text: 'Hello.' });
+  const picked = pickContext([short, ctx.buildLine({ who: 'news', text: 'x'.repeat(24_000) })]);
 
   expect(picked.lines).toStrictEqual([short]);
 });

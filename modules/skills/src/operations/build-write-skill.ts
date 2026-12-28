@@ -1,37 +1,23 @@
 import { done } from '@heynixie/kernel';
-import type { ReadTx } from '@heynixie/kernel';
 import type { SkillsKit } from '../define-skills-kit.ts';
 import { writeInputSchema, writeOutputSchema, writeRefusalSchema } from '../schema/constants.ts';
 import type { WriteInput } from '../schema/constants.ts';
-import type { SkillsScope } from '../state/create-skill-versions.ts';
 import type { SkillAsker, SkillsParts } from '../types.ts';
 import { describeSkillRefusal } from './describe-skill-refusal.ts';
 import { pickSkillWrite } from './pick-skill-write.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
-import { readNamed } from './read-named.ts';
 import { toChangeImpact } from './to-change-impact.ts';
 import { writeSkill } from './write-skill.ts';
 
 export function buildWriteSkill(kit: SkillsKit, parts: SkillsParts) {
   const listNamed = (name: string) => parts.held.list().filter((skill) => skill.name === name);
 
-  const readStep = async (
-    tx: ReadTx<SkillsScope>,
-    input: WriteInput,
-    asker: SkillAsker,
-  ): Promise<SkillWriteStep> => {
-    const step = pickSkillWrite(parts.held.list(), asker, {
+  const pickStep = (input: WriteInput, asker: SkillAsker): SkillWriteStep =>
+    pickSkillWrite(parts.held.list(), asker, {
       name: input.name,
       base: input.version ?? null,
       files: input.files,
     });
-
-    if (step.kind === 'refused') {
-      await readNamed(tx, parts, input.name);
-    }
-
-    return step;
-  };
 
   return kit.operation({
     toolName: 'skills_write',
@@ -43,7 +29,8 @@ export function buildWriteSkill(kit: SkillsKit, parts: SkillsParts) {
     describeRefusal: describeSkillRefusal,
     check: async (input, tx) => {
       const asker = await parts.readAsker(tx);
-      const step = await readStep(tx, input, asker);
+
+      const step = pickStep(input, asker);
 
       return step.kind === 'refused' ? step : undefined;
     },
@@ -55,7 +42,8 @@ export function buildWriteSkill(kit: SkillsKit, parts: SkillsParts) {
     }),
     apply: async (tx, input) => {
       const asker = await parts.readAsker(tx);
-      const step = await readStep(tx, input, asker);
+
+      const step = pickStep(input, asker);
 
       if (step.kind === 'refused') {
         return step;

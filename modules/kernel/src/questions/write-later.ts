@@ -18,11 +18,9 @@ export async function writeLater(
 ): Promise<void> {
   const expiry = pickRestartedExpiry(row, later.untilMs);
 
-  // The note is the user's own words, so it stays sealed, and a forget of the action erases it.
   await ktx.append({
     kind: 'kernel.question-put-off',
     subject: { type: 'kernel.question', id: row.question_id },
-    references: [{ role: 'copies', target: { type: 'kernel.action', id: row.action_id } }],
     clear: {
       untilMs: later.untilMs,
       expiresAtMs: expiry?.atMs ?? null,

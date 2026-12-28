@@ -35,9 +35,7 @@ attachments.
 
 Only the log writes kinds that start with `events.`, such as `events.erased`, and those kinds need
 no projection. The log calls a projection's `forget` only for erased events of the kinds it lists.
-When a projection holds copies of other subjects' content, such as the agent's transcript, list
-`events.erased` among its kinds too, so it sees every erase, including one that reached none of its
-own events. `events.erased` is the one log kind a feature reads.
+`events.erased` is the one log kind a feature reads.
 
 Erasure removes only the data key, the payload and the attachments. The rest of the envelope stays
 readable: `actorID`, `subject.id`, each reference target, `shortID` and `clear`. Put only what nixie

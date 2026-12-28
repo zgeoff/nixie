@@ -391,7 +391,7 @@ async function runStart<
 
       invariant(isListed, () => `the ${owner} service lists ${asked.work} in its works`);
 
-      return openWorkNetwork({ ...opened, write: opened.context.write, sources: [] }, asked);
+      return openWorkNetwork({ ...opened, write: opened.context.write }, asked);
     },
     readDoneContacts: (asked) =>
       opened.context.read(async (ktx) => {

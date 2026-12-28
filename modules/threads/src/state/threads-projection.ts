@@ -406,11 +406,6 @@ async function writeMessageRow(
       state: facts.state,
       action_id: facts.actionID,
       at_ms: event.atMs,
-      copies: JSON.stringify(
-        event.references
-          .filter((reference) => reference.role === 'copies')
-          .map((reference) => ({ type: reference.target.type, id: reference.target.id })),
-      ),
       is_forgotten: 0,
     })
 

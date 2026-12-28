@@ -18,14 +18,12 @@ import { endWhenSilent } from './end-when-silent.ts';
 import { findOversize } from './find-oversize.ts';
 import type { Oversize } from './find-oversize.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
-import { probeRequestLost } from './probe-request-lost.ts';
 import type { BuiltRequest } from './read-model-request.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
 import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
 import { sendWaitEnded } from './send-wait-ended.ts';
-import { startForgetWatch } from './start-forget-watch.ts';
-import type { SentIDs, StepRun } from './types.ts';
+import type { StepRun } from './types.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
 export type AnswerEvent = Extract<ModelEvent, { kind: 'answer' }>;
@@ -40,7 +38,6 @@ export type SentRequest =
       readonly kind: 'answer';
       readonly reservation: ReservedReply | null;
       readonly event: AnswerEvent;
-      readonly sentIDs: SentIDs;
     } & StartedRequest)
   | { readonly kind: 'ended' }
   | { readonly kind: 'stopped' }
@@ -100,20 +97,16 @@ async function runUncutRequest(run: StepRun, sending: UncutRequest): Promise<Sen
 
   sendWaitEnded(run);
 
-  const watch = startForgetWatch(run, sending.built.sentIDs);
-
   try {
     return await runOpenedRequest(run, sending, {
       model,
       provider: opened.provider,
+      signal,
       noteRequest: (request) => {
         leaving.request = request;
       },
-      lost: watch.lost,
-      signal: AbortSignal.any([signal, watch.lost]),
     });
   } finally {
-    watch.stop();
     opened.close();
   }
 }
@@ -125,8 +118,6 @@ interface RequestRoute {
   // Names the request for whoever hears of it as it leaves.
   readonly noteRequest: (request: LoopRequest) => void;
 
-  // Aborts once a forget took something that the request holds.
-  readonly lost: AbortSignal;
   readonly signal: AbortSignal;
 }
 
@@ -143,20 +134,10 @@ async function runOpenedRequest(
   const oversize = findOversize(sending.built.request, route.provider.maxRequestBytes);
 
   if (oversize !== null) {
-    const isLost = await run.ctx.read((tx) => probeRequestLost(tx, run, sending.built.sentIDs));
-
-    // The next step builds the request again without what was forgotten, and it may fit then.
-    return isLost ? { kind: 'ended' } : { kind: 'too-large', ...oversize };
+    return { kind: 'too-large', ...oversize };
   }
 
   const recorded = await run.ctx.write(async (tx) => {
-    const isLost = await probeRequestLost(tx, run, sending.built.sentIDs);
-
-    // The next step builds the request again without it.
-    if (isLost) {
-      return null;
-    }
-
     const id = tx.newID();
 
     const event = await appendLoopEvent(tx, threadID, LOOP_KINDS.requestStarted, {
@@ -181,10 +162,6 @@ async function runOpenedRequest(
     };
   });
 
-  if (recorded === null) {
-    return { kind: 'ended' };
-  }
-
   const { reservation, ...started } = recorded;
 
   route.noteRequest({ requestID: started.requestID });
@@ -208,21 +185,15 @@ async function runOpenedRequest(
     return { kind: 'stopped' };
   }
 
-  const cutBy = pickCut(interrupted, route.lost);
-
-  if (cutBy !== null) {
+  if (interrupted.aborted) {
     await writeRequestEnd(run, {
       ...key,
       error: null,
-      cutBy,
-      detail: cutBy === 'user' ? 'interrupted' : 'something it held was forgotten',
+      cutBy: 'user',
+      detail: 'interrupted',
       usage: ended.usage,
       isFree: ended.isFree,
     });
-
-    if (cutBy === 'forget' && start.purpose === 'turn') {
-      sendTurnRestarted(run, turnID);
-    }
 
     return { kind: 'ended' };
   }
@@ -241,7 +212,6 @@ async function runOpenedRequest(
       ...started,
       reservation,
       event: ended.event,
-      sentIDs: sending.built.sentIDs,
     };
   }
 
@@ -331,14 +301,6 @@ async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
       isFree: false,
     };
   }
-}
-
-function pickCut(interrupted: AbortSignal, lost: AbortSignal): RequestCut | null {
-  if (interrupted.aborted) {
-    return 'user';
-  }
-
-  return lost.aborted ? 'forget' : null;
 }
 
 interface RequestEnd extends StartedRequest {

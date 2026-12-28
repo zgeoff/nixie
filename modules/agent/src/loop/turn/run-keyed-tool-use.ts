@@ -20,8 +20,6 @@ export async function runKeyedToolUse(run: StepRun, keyed: KeyedUseInput): Promi
   const ref = keyed.ref;
   const askedSeq = getUseAnswer(run.records, ref.id).seq;
 
-  const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
-
   const ended = await runUntilInterrupted(run, turnID, async (interrupted) => ({
     used: await step.runKeyed(keyed.use, askedSeq, interrupted),
   }));
@@ -33,5 +31,5 @@ export async function runKeyedToolUse(run: StepRun, keyed: KeyedUseInput): Promi
 
   return ended.used === null
     ? runSkippedToolUse(run, turnID, ref, 'interrupt')
-    : writeKeyedEnd(run, { turnID, ref, used: ended.used, startSeq });
+    : writeKeyedEnd(run, { turnID, ref, used: ended.used });
 }

@@ -10,7 +10,7 @@ import type {
   TimerSetPayload,
   TimersTables,
 } from '../types.ts';
-import { formatCopies } from './format-copies.ts';
+import { formatSubjects } from './format-subjects.ts';
 import { parseFiredClear } from './parse-fired-clear.ts';
 import { parseTimerEvent } from './parse-timer-event.ts';
 import { readTimer } from './read-timer.ts';
@@ -72,7 +72,7 @@ async function applySet(db: TimerDb, event: ProjectedEvent, set: TimerSetPayload
     next_try_at_ms: set.dueAtMs,
     attempts: 0,
     state: 'pending' as const,
-    copies: formatCopies(event.references),
+    subjects: formatSubjects(event.references),
   };
 
   await db

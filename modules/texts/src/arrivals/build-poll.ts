@@ -196,7 +196,6 @@ async function writeArrival(
     message: {
       key: text.providerID,
       value: { textID: subject.id, from: text.from, body: text.body },
-      copies: [subject],
     },
   });
 }

@@ -61,8 +61,6 @@ export function buildGarden(parts: GardenParts) {
       });
 
       await hooks.replied?.();
-
-      return [];
     },
     onTurnEnded: async (tx, end) => {
       parts.turnEnds.push(end);

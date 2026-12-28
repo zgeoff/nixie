@@ -73,10 +73,6 @@ interface Step<S extends Scope> {
   // …existing, with network from background-network.md. capability has listOffered, and
   // thread has openedAtMs
 
-  // Aborts at the first forget after this place in the log, at once when one has already come. It
-  // tells that something went, not what.
-  forgotten: (sinceSeq: number) => AbortSignal;
-
   // signal: calls the action off, as an interrupt does. The step goes on, and what the action already
   // committed or sent stands.
   act: (
@@ -99,14 +95,10 @@ type StepTx<S extends Scope> = {
   // …existing: take
 
   // isCutShort: whoever heard it may not have heard it all, such as a reply that you spoke over.
-  say: (said: {
-    text: string;
-    copies?: readonly SubjectRef[];
-    isCutShort?: true;
-  }) => Promise<string>;
+  say: (said: { text: string; isCutShort?: true }) => Promise<string>;
 
   // Keeps words that the runner heard you say, such as on a call. It wakes nothing.
-  hear: (heard: { text: string; copies?: readonly SubjectRef[] }) => Promise<string>;
+  hear: (heard: { text: string }) => Promise<string>;
 };
 
 type Sender = /* …existing */ { kind: 'heard'; feature: string };
@@ -222,7 +214,7 @@ After a restore:
 
 |                        | a step                                                                                                                                                       | an action in it                                         | a thread that follows its starter                      |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------ |
-| a forget               | `forgotten` aborts. The runner looks whether its own words went before it ends anything, and otherwise goes on. The message reads as forgotten               | Its key holds, and its result reads without words       | Its starter's words go, and its permissions stay       |
+| a forget               | The step can finish with what it already read                                                                                                                | The caller can replay its saved result                  | The thread keeps its permissions                       |
 | a pause                | One under way finishes its turn and starts no other, unless its runner has `runsWhileHeld: true`. That one goes on. What starts next follows `runsWhileHeld` | The kernel holds its send                               | Waits, unless its runner says otherwise                |
 | a crash or restart     | Runs again, and in a pause too under `runsWhileHeld`                                                                                                         | `act` returns what its keys became, and the count holds | Reads the table again                                  |
 | a stop of nixie        | Goes on for 30 seconds, then counts as cut by a crash                                                                                                        | May commit in that time                                 | the same                                               |
@@ -239,7 +231,6 @@ After a restore:
 | `followsStarter`                                                          | threads                                                      | [scripts](../../architecture/scripts.md)                                      |
 | `OverLimit`                                                               | threads                                                      | the agent passes it on, and the assistant's tools word it                     |
 | `step.network`                                                            | the kernel, in [background network](./background-network.md) | runners                                                                       |
-| `readLastForgetSeq`                                                       | [events and forgetting](./events-and-forgetting.md)          | `forgotten`                                                                   |
 | `Host.restoredFrom`, `host.stop({ graceMs })`, `capability.listOffered`   | [kernel actions](../../architecture/actions.md)              | threads                                                                       |
 | `onRestored`, `readOpenActionCounts`, a restored hold that names its copy | [kernel actions](../../architecture/actions.md)              | `threads.read-restored`                                                       |
 | `threads.read-restored`                                                   | threads                                                      | the page that shows a restore, in [backup and health](./backup-and-health.md) |

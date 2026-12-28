@@ -176,7 +176,7 @@ async function setupTest() {
         messages.deliver(wired, 'bed', 'text', {
           key: words,
           value: { text: words },
-          copies: [],
+
           wake: true,
         }),
       );
@@ -186,7 +186,7 @@ async function setupTest() {
 
     sendParcel: async (value: Parcel) => {
       await write((wired) =>
-        messages.deliver(wired, 'bed', 'parcel', { key: 'parcel', value, copies: [], wake: true }),
+        messages.deliver(wired, 'bed', 'parcel', { key: 'parcel', value, wake: true }),
       );
 
       await waitForQuiet();

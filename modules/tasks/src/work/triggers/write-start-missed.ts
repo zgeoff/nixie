@@ -31,7 +31,7 @@ export async function writeStartMissed(
   await parts.messages.deliver(tx.wired, parts.options.threadID, 'startMissed', {
     key: `start-missed/${kept.eventID}`,
     value: { name: await readTaskName(tx, task) },
-    copies: [subject],
+
     wake: true,
     about: pickToldThreadID(task, null),
   });

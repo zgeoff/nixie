@@ -64,7 +64,7 @@ export async function writeHandBack(
         seconds: Math.round((tx.nowMs - (control.held_since_ms ?? tx.nowMs)) / 1000),
         ...describeHandBack(read, deniedHosts),
       },
-      copies: [],
+
       wake: true,
     });
   });

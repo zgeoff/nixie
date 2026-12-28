@@ -183,7 +183,7 @@ async function writeArrival(
     const saved =
       file === null
         ? null
-        : await parts.files.save(tx.wired, file, { copies: [subject], isListed: false });
+        : await parts.files.save(tx.wired, file, { madeWith: subject, isListed: false });
 
     attachments.push({
       name: attachment.name,
@@ -237,7 +237,6 @@ async function writeArrival(
         from: parsed.from,
         subject: parsed.subject,
       },
-      copies: [subject],
     },
   });
 }

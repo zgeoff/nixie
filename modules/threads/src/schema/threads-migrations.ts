@@ -206,4 +206,10 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await sql`ALTER TABLE threads_threads DROP COLUMN is_user_turn`.execute(db);
     },
   },
+  {
+    name: 'drop-message-copies',
+    up: async (db) => {
+      await db.schema.alterTable('threads_messages').dropColumn('copies').execute();
+    },
+  },
 ];

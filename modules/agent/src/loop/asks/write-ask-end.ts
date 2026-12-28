@@ -23,7 +23,6 @@ export interface AskEndPorts {
 
 // What cut an ask off, for whoever prices it.
 const CUT_BY: Partial<Record<AskOutcome, NonNullable<PricedRequest['cutBy']>>> = {
-  forgotten: 'forget',
   stopped: 'asker',
   interrupted: 'restart',
 };

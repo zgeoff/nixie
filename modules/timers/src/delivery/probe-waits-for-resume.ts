@@ -6,7 +6,7 @@ import type { TimersScope } from '../types.ts';
 // weigh.
 export async function probeWaitsForResume(
   tx: ReadTx<TimersScope>,
-  copies: readonly SubjectRef[],
+  subjects: readonly SubjectRef[],
 ): Promise<boolean> {
   const everything = await tx.readCauseState([]);
 
@@ -15,7 +15,7 @@ export async function probeWaitsForResume(
   }
 
   // Each on its own, because a hold on one subject hides that another was let through.
-  for (const subject of copies) {
+  for (const subject of subjects) {
     const own = await tx.readCauseState([subject]);
 
     if (own.held === null) {

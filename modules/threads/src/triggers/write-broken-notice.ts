@@ -20,7 +20,7 @@ export async function writeBrokenNotice(
     delivery: {
       key: `wait-broken/${broken.waitID}/${tx.newID()}`,
       value: { waitID: broken.waitID, on: broken.on, reason: broken.reason },
-      copies: [],
+
       wake: true,
     },
   });

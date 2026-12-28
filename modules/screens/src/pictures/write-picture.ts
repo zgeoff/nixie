@@ -21,7 +21,7 @@ export async function writePicture(
   await parts.files.save(
     tx.wired,
     { staged: picture.fileID },
-    { copies: [screen], isListed: false },
+    { madeWith: screen, isListed: false },
   );
 
   const kept = await tx.append({

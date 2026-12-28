@@ -163,7 +163,7 @@ export function buildCrew(
         await messages.deliver(tx.wired, 'home', 'text', {
           key: `${unread.at(0)?.id ?? ''}:${String(place)}`,
           value: { text: words },
-          copies: [],
+
           wake: true,
           from: { thread: threadID },
         });

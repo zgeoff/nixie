@@ -143,7 +143,7 @@ async function tellConversation(
       taskName: worked?.name ?? 'unnamed',
       keptThisWeek: kept.keptThisWeek,
     }),
-    copies: [{ type: MOMENT_TYPE, id: kept.momentID }, ...(worked === null ? [] : [worked.task])],
+
     wake: false,
   });
 }

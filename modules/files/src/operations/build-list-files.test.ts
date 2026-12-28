@@ -12,7 +12,7 @@ test('it lists each file with when it was saved, by what, in which thread and wh
     'home',
     { name: 'harvest.csv' },
     {
-      copies: [run, { type: 'shed.sitting', id: 'sitting-2' }],
+      madeWith: run,
     },
   );
 
@@ -103,10 +103,10 @@ test('it lists one file by its ID, and the files made with one thing', async () 
   const run = { type: 'shed.sitting', id: 'sitting-1' };
   const other = { type: 'shed.sitting', id: 'sitting-2' };
 
-  const plan = await host.writeFile('home', { name: 'plan.csv' }, { copies: [run] });
-  const costs = await host.writeFile('home', { name: 'costs.csv' }, { copies: [run] });
+  const plan = await host.writeFile('home', { name: 'plan.csv' }, { madeWith: run });
+  const costs = await host.writeFile('home', { name: 'costs.csv' }, { madeWith: run });
 
-  await host.writeFile('home', { name: 'other.csv' }, { copies: [other] });
+  await host.writeFile('home', { name: 'other.csv' }, { madeWith: other });
 
   const one = await host.readList({ file: plan });
   const made = await host.readList({ madeWith: run });
@@ -168,7 +168,7 @@ test('it lists a file whose record is damaged with no name when you ask for it, 
 
   const run = { type: 'shed.sitting', id: 'sitting-1' };
 
-  const broken = await host.writeFile('home', { name: 'broken.csv' }, { copies: [run] });
+  const broken = await host.writeFile('home', { name: 'broken.csv' }, { madeWith: run });
 
   await host.seedDamagedFile(broken);
 
@@ -197,7 +197,7 @@ test('it lists the files of an older store with the same facts after its tables 
 
   const run = { type: 'shed.sitting', id: 'sitting-1' };
 
-  await host.writeFile('home', { name: 'harvest.csv' }, { copies: [run] });
+  await host.writeFile('home', { name: 'harvest.csv' }, { madeWith: run });
   await host.writeFile(null, { name: 'part.csv' }, { isListed: false });
   await host.writeFile(null, { name: 'library.csv' }, { isShared: true });
 

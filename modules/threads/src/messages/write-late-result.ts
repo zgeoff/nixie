@@ -47,8 +47,6 @@ export async function writeLateResult(
   const turn =
     later === undefined ? '' : `:${String(later.untilMs)}:${later.isBack ? 'back' : 'off'}`;
 
-  const sources = 'sources' in result ? (result.sources ?? []) : [];
-
   const delivered = await writeDelivery(tx, facts, {
     threadID,
     sender: THREADS_SERVICE,
@@ -64,7 +62,6 @@ export async function writeLateResult(
         ...(question === undefined ? {} : { question: toPlain(question) }),
         ...(later === undefined ? {} : { later: toPlain(later) }),
       },
-      copies: [{ type: 'kernel.action', id: notice.actionID }, ...sources],
       wake: true,
     },
   });

@@ -1,4 +1,4 @@
-import type { SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { WriteTx } from '@heynixie/kernel';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
 import type { TasksScope } from '../../types.ts';
@@ -43,10 +43,6 @@ export async function writeKeptDelivered(
 
     const shared = {
       key: `kept/${message.row.event_id}`,
-      copies: [
-        toTaskRef(delivery.task.task_id),
-        ...(sender === null ? [] : [toTaskRef(sender.task_id)]),
-      ],
       wake: false,
       from,
     };
@@ -73,8 +69,4 @@ export async function writeKeptDelivered(
       value: { ...words },
     });
   }
-}
-
-function toTaskRef(taskID: string): SubjectRef {
-  return { type: TASK_SUBJECT_TYPE, id: taskID };
 }

@@ -89,7 +89,7 @@ export function buildSaveAttachment(
       }
 
       const saved = await files.save(tx.wired, prepared.staged, {
-        copies: [{ type: MAIL_SUBJECT_TYPE, id: mail.row.mail_id }],
+        madeWith: { type: MAIL_SUBJECT_TYPE, id: mail.row.mail_id },
       });
 
       return done({

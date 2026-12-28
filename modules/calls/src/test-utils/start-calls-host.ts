@@ -353,7 +353,7 @@ export async function startCallsHost() {
         running.garden.messages.deliver(tx.wired, threadID, 'text', {
           key: words,
           value: { text: words },
-          copies: [],
+
           wake: true,
         }),
       );
@@ -379,17 +379,27 @@ export async function startCallsHost() {
     forget,
 
     // Forgets the action that a tool request of a call ran.
-    forgetToolAction: async (toolUseID: string) => {
+    forgetToolAction: async (operation: string) => {
       const events = await running.host.readOpenedLog();
 
-      const action = events
-        .filter((event) => JSON.stringify(event.envelope.clear).includes(toolUseID))
-        .flatMap((event) => event.envelope.references)
-        .find((reference) => reference.target.type === 'kernel.action');
+      const action = events.findLast(
+        (event) =>
+          event.envelope.kind === 'kernel.action-started' &&
+          event.envelope.clear['operation'] === operation,
+      );
 
       invariant(action !== undefined, 'the tool request ran an action');
 
-      await forget(action.target);
+      await forget(action.envelope.subject);
+
+      return events
+        .findLast((event) => event.envelope.kind === 'calls.tool-used')
+        ?.envelope.references.some(
+          (ref) =>
+            ref.role === 'quotes' &&
+            ref.target.type === 'kernel.action' &&
+            ref.target.id === action.envelope.subject.id,
+        );
     },
 
     // Whether the log still holds the words.

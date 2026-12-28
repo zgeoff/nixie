@@ -23,7 +23,6 @@ import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { AnyMessageType, RunnerOptions, Step, ThreadsScope } from '../types.ts';
-import type { ForgetWatch } from './create-forget-watch.ts';
 import { pickStepScope } from './pick-step-scope.ts';
 import type { StepScope } from './pick-step-scope.ts';
 import { readHasUserWake } from './read-has-user-wake.ts';
@@ -64,7 +63,6 @@ export interface StepDeps {
 
   // Marks messages as read, in the runner's own transaction.
   readonly take: WiredPort<[taking: Taking], void>;
-  readonly forgets: ForgetWatch;
   readonly reserveReply: WiredPort<[threadID: string], ReservedReply>;
   readonly say: WiredPort<[saying: Saying], string>;
   readonly hear: WiredPort<[hearing: Hearing], string>;
@@ -150,7 +148,6 @@ export async function runStep(
   // Set once a commit has kept that the step took a message, or heard what one tells of from a repeated
   // call.
   let hasTaken = false;
-  const watches: (() => void)[] = [];
 
   // How much of the log the step had seen when it last looked at what is unread.
   let readToSeq = 0;
@@ -309,13 +306,6 @@ export async function runStep(
 
       return kept;
     },
-    forgotten: (sinceSeq) => {
-      const watch = deps.forgets.add(sinceSeq, () => ctx.read((tx) => tx.readLastForgetSeq()));
-
-      watches.push(watch.release);
-
-      return watch.signal;
-    },
     stopped,
     interrupted: AbortSignal.any([running.interrupt.signal, roundOver.signal]),
   };
@@ -360,10 +350,6 @@ export async function runStep(
     throw error;
   } finally {
     roundOver.abort();
-
-    for (const release of watches) {
-      release();
-    }
   }
 
   // What an interrupted step leaves wakes the next step, which hears an interrupt of its own.

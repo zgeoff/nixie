@@ -162,7 +162,7 @@ async function writeSettledTold(
             became: settled.kind,
             ...(settled.answer.ok ? {} : { why: settled.answer.reason }),
           },
-          copies: [{ type: 'kernel.action', id: actionID }],
+
           wake: true,
         }),
       readThread: (wired, threadID) => parts.messages.readThread(wired, threadID),
@@ -214,26 +214,14 @@ async function goOn(
     stopping: held.stopping,
   });
 
-  let heard = opened.stored.heard;
-  let forgotten = step.forgotten(opened.forgetSeq);
-  let gone = pickGone(opened.stored) ?? opened.restoredEnd;
+  const heard = [...opened.stored.heard];
+  const gone = pickGone(opened.stored) ?? opened.restoredEnd;
+
+  if (gone !== null) {
+    return runEnd(parts, step, gone);
+  }
 
   while (true) {
-    if (forgotten.aborted) {
-      const again = await step.commit(async (tx) => ({
-        stored: await readOwnScript(tx, step.thread.id),
-        forgetSeq: await tx.readLastForgetSeq(),
-      }));
-
-      heard = again.stored.heard;
-      gone = pickGone(again.stored) ?? opened.restoredEnd;
-      forgotten = step.forgotten(again.forgetSeq);
-    }
-
-    if (gone !== null) {
-      return runEnd(parts, step, gone);
-    }
-
     const next = await held.engine.replay(opened.script, heard);
 
     if (next.kind === 'unopened') {
@@ -307,7 +295,7 @@ async function goOn(
       return;
     }
 
-    heard = [...heard, ...round.heard];
+    heard.push(...round.heard);
   }
 }
 
@@ -328,7 +316,6 @@ interface OpenedScript {
   readonly script: Script & { readonly zone: string };
   readonly functions: PickedFunctions;
   readonly triggers: readonly TriggerListing[];
-  readonly forgetSeq: number;
 
   // Set when a restore cut the script, which the user may have resumed since.
   readonly restoredEnd: ScriptEnd | null;
@@ -349,7 +336,6 @@ async function writeOpened(
 
   const triggers = await (parts.triggers?.(tx.wired, scriptID) ?? Promise.resolve([]));
   const stored = await readOwnScript(tx, scriptID);
-  const forgetSeq = await tx.readLastForgetSeq();
 
   const row = stored.row;
 
@@ -366,7 +352,6 @@ async function writeOpened(
     stored,
     functions,
     triggers,
-    forgetSeq,
     restoredEnd: await readRestoredEnd(tx, row.started_at_ms),
     script: { code: stored.code ?? '', startedAtMs: row.started_at_ms, ...fixed },
   };

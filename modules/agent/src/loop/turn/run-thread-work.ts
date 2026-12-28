@@ -108,7 +108,6 @@ export async function runThreadWork(
 
     const read = await ctx.read(async (tx) => ({
       records: await readThreadRecords(tx, thread.threadID, knownRecords),
-      forgetSeq: await tx.readLastForgetSeq(),
       nowMs: tx.nowMs,
     }));
 
@@ -177,7 +176,6 @@ export async function runThreadWork(
       records,
       allRecords: read.records,
       isTurnFull: false,
-      forgetSeq: read.forgetSeq,
     };
 
     const isStuck = step.kind === 'wait' || (model === null && MODEL_STEPS.has(step.kind));

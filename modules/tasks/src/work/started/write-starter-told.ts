@@ -59,7 +59,7 @@ export async function writeStarterTold(
     ) {
       await parts.messages.deliver(tx.wired, parts.options.threadID, 'startedEnded', {
         key: told.key,
-        copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+
         wake: told.wake,
         from: { thread: told.run.thread_id },
         value: {
@@ -109,10 +109,6 @@ export async function writeStarterTold(
 
   const delivery = {
     key: told.key,
-    copies: [
-      { type: TASK_SUBJECT_TYPE, id: starter.task_id },
-      ...(isForgotten ? [] : [{ type: TASK_SUBJECT_TYPE, id: task.task_id }]),
-    ],
     wake: isWaking,
     ...(run === null || isForgotten ? {} : { from: { thread: run.thread_id } }),
   };

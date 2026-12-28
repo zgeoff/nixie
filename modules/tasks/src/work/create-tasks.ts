@@ -75,11 +75,7 @@ export function createTasks(options: CreateTasksOptions) {
 
       await writeRunOpened(tx, parts, task, { threadID, startedBy: null });
     },
-    onReplied: async (tx, reply) => {
-      await writeReplied(tx, reply);
-
-      return [{ type: TASK_SUBJECT_TYPE, id: toTaskID(reply.threadID) }];
-    },
+    onReplied: writeReplied,
     onTurnEnded: (tx, end) => writeTurnEnded(tx, parts, end),
     onRequestEnded: (tx, end) => writeRequestMetered(tx, options.findPrice, end),
   });

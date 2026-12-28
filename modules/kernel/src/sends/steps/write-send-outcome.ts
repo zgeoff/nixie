@@ -106,12 +106,9 @@ async function writeOutcome(
   // The log and any waiter get the outcome with known secrets cut; record saw it whole.
   const scrubbed = scrubOutcome(kept, ktx.scrubText);
 
-  // A failure's reason can quote the service or the input, so it stays sealed, and a later forget
-  // that erases the action erases this event with it.
   await ktx.append({
     kind: 'kernel.send-outcome',
     subject: { type: 'kernel.send', id: row.send_id },
-    references: [{ role: 'copies', target: { type: 'kernel.action', id: row.action_id } }],
     clear: {
       kind: kept.kind,
       by: kept.kind === 'abandoned' ? kept.by : null,

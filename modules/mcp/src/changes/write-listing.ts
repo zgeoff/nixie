@@ -84,7 +84,7 @@ export async function writeListing(
     return;
   }
 
-  const delivery = { key: listed.eventID, copies: [subject], wake: false } as const;
+  const delivery = { key: listed.eventID, wake: false } as const;
 
   await news.messages.deliver(tx.wired, news.threadID, 'tools-listed', {
     ...delivery,

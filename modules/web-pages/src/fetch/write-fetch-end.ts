@@ -36,7 +36,7 @@ export async function writeFetchEnd(
     })
     .with({ kind: 'picture' }, async (picture) => {
       const file = await deps.files.save(tx.wired, picture.staged, {
-        copies: [{ type: 'kernel.action', id: intent.actionID }],
+        madeWith: { type: 'kernel.action', id: intent.actionID },
         isListed: false,
       });
 

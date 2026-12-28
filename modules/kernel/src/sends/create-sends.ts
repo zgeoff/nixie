@@ -349,9 +349,6 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           ? {}
           : {
               payload: { given: answer.given },
-              references: [
-                { role: 'copies', target: { type: 'kernel.action', id: row.action_id } },
-              ],
             }),
       });
 

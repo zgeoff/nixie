@@ -11,16 +11,9 @@ export async function writeHeldAnswer(
   answer: Answer,
   by: readonly Hold[],
 ): Promise<AnswerResult> {
-  const question = await ktx.db
-    .selectFrom('kernel_questions')
-    .select('action_id')
-    .where('question_id', '=', answer.questionID)
-    .executeTakeFirstOrThrow();
-
   await ktx.append({
     kind: ANSWER_HELD,
     subject: { type: 'kernel.question', id: answer.questionID },
-    references: [{ role: 'copies', target: { type: 'kernel.action', id: question.action_id } }],
     payload: z.record(z.string(), z.json()).parse(
       ANSWER_HELD_PAYLOAD.parse({
         actor: answerer.actor,

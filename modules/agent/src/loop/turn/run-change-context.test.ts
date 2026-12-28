@@ -245,7 +245,7 @@ test('it stops asking when the user interrupts as a source reads', async () => {
   }).toStrictEqual({ signals: [true], count: 1, log: ['turn interrupted'] });
 });
 
-test('it leaves out a block that quotes what the user forgot as the source read', async () => {
+test('it keeps a block when the user forgets its source during the read', async () => {
   const ctx = await setupTest();
   const hi = await ctx.say('Hi.', false);
 
@@ -275,7 +275,7 @@ test('it leaves out a block that quotes what the user forgot as the source read'
   expect({
     log: await ctx.readLog(),
     isBrought: JSON.stringify(ctx.requests).includes('Sundays'),
-  }).toStrictEqual({ log: ['said: It is set.', 'turn finished'], isBrought: false });
+  }).toStrictEqual({ log: ['said: It is set.', 'turn finished'], isBrought: true });
 });
 
 test('it gives a message that came as the tool ran a context of its own', async () => {
@@ -355,7 +355,10 @@ test('it keeps a block that quotes the change once what the change came from is 
   const ctx = await setupTest();
   const hi = await ctx.say('Hi.', false);
 
-  ctx.script.outcome = { sources: [{ type: 'threads.message', id: hi }] };
+  ctx.script.outcome = {
+    actionID: 'remind-action',
+    sources: [{ type: 'threads.message', id: hi }],
+  };
 
   ctx.script.sources = [
     (query) =>
@@ -378,6 +381,14 @@ test('it keeps a block that quotes the change once what the change came from is 
   await ctx.forget(hi);
 
   const after = await ctx.readRecordTexts();
+  const events = await ctx.readOpenedLog();
+
+  const context = events.findLast((event) => event.envelope.kind === 'agent.context');
+
+  expect(context?.envelope.references).toContainEqual({
+    role: 'quotes',
+    target: { type: 'kernel.action', id: 'remind-action' },
+  });
 
   expect({
     before: before.filter((text) => text.includes('on Sunday too')).length,

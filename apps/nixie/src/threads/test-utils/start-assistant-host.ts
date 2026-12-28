@@ -495,7 +495,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         parts.devices.messages.deliver(wired, 'conversation', 'nudge', {
           key: about,
           value: { atMs, about },
-          copies: [],
+
           wake: true,
           dueAtMs,
         }),
@@ -514,7 +514,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         parts.devices.messages.deliver(wired, 'conversation', 'text', {
           key: text,
           value: { text, pasted: [...pasted] },
-          copies: [],
+
           wake: true,
         }),
       );

@@ -177,7 +177,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       });
 
       const saved = await running.host.host.writePorts((wired) =>
-        current.parts.shed.files.save(wired, staged, { copies: [] }),
+        current.parts.shed.files.save(wired, staged, {}),
       );
 
       return saved.id;
@@ -188,15 +188,15 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       const staged = await current.parts.shed.files.stage(file);
 
       return running.host.host.writePorts((wired) =>
-        current.parts.shed.files.save(wired, staged, { copies: [] }),
+        current.parts.shed.files.save(wired, staged, {}),
       );
     },
     stagePicture: () =>
       current.parts.shed.files.stage({ name: 'bean.png', mediaType: 'image/png', bytes: PNG }),
     writeSavedTwice: (staged: StagedFile) =>
       running.host.host.writePorts(async (wired: WiredTx) => {
-        await current.parts.shed.files.save(wired, staged, { copies: [] });
-        await current.parts.shed.files.save(wired, staged, { copies: [] });
+        await current.parts.shed.files.save(wired, staged, {});
+        await current.parts.shed.files.save(wired, staged, {});
       }),
     readQuestion: async (actionID: string) => {
       const listed = await capabilityOf(user, []).act('kernel.questions', { state: 'open' });

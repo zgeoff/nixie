@@ -232,7 +232,7 @@ async function writeTakenOver(
     plan.deliver(tx.wired, told, 'takenOver', {
       key: `taken-over/${taken.eventID}`,
       value: { ownerName: toSentenceStart(plan.ownerName) },
-      copies: [],
+
       wake: false,
     }),
   );

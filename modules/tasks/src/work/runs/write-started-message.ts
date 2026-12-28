@@ -24,7 +24,7 @@ export async function writeStartedMessage(
       sinceMs: start.earlierAtMs ?? task.created_at_ms,
       atMs: tx.nowMs,
     },
-    copies: [],
+
     wake: false,
   });
 }

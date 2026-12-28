@@ -61,7 +61,7 @@ export async function runAct(
     return { kind: 'stopped', hasBegun: false };
   }
 
-  const run = deps.context.grants.startRun(request.cause);
+  const run = deps.context.grants.startRun();
 
   try {
     return await runStarted(deps, flights, {
@@ -74,7 +74,7 @@ export async function runAct(
       run,
     });
   } finally {
-    deps.context.grants.endRun(run);
+    run.end();
   }
 }
 
@@ -163,7 +163,10 @@ async function runNew(
 
   if (flight !== null) {
     flight.actionID = actionID;
-    keyed.run.claimedID = actionID;
+
+    if (actionID !== null) {
+      keyed.run.claim(actionID);
+    }
   }
 
   const common = {

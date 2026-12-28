@@ -15,13 +15,12 @@ export interface StagedPreview {
   readonly size: Pick<DrawSize, 'width' | 'height' | 'pixelRatio'> | null;
   readonly errors: readonly DrawnError[];
 
-  // what the picture shows, so forgetting one of them takes the picture too
-  readonly copies: readonly SubjectRef[];
+  readonly madeWith: SubjectRef | undefined;
 }
 
 interface PreviewToStage extends SceneToDraw {
   readonly name: string;
-  readonly copies: readonly SubjectRef[];
+  readonly madeWith: SubjectRef | undefined;
 
   // what is known of its pages before it is drawn
   readonly errors: readonly DrawnError[];
@@ -44,7 +43,7 @@ export async function stagePreview(
 ): Promise<StagedPreview> {
   const drawn = await drawScene(parts.drawing, parts.data, preview, context.signal);
 
-  const known = { size: preview.size, copies: preview.copies };
+  const known = { size: preview.size, madeWith: preview.madeWith };
 
   if (drawn.kind === 'none') {
     return { ...known, staged: null, saved: null, reason: drawn.reason, errors: preview.errors };

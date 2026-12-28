@@ -13,7 +13,7 @@ export async function writeReminderTimer(
   const timer = {
     key: reminderID,
     payload: {},
-    copies: [{ type: REMINDER_SUBJECT_TYPE, id: reminderID }],
+    subjects: [{ type: REMINDER_SUBJECT_TYPE, id: reminderID }],
   };
 
   await ('at' in when

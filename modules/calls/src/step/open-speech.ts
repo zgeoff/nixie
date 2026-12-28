@@ -67,7 +67,6 @@ async function tryOpenSpeech(
     key: await readKey(tx),
     instructions: await parts.options.renderInstructions(tx.wired),
     tools: await options.tools.readTools({ wired: tx.wired, canLoad: false, carried: [] }),
-    forgetSeq: await tx.readLastForgetSeq(),
   }));
 
   if (read.key === null) {
@@ -98,18 +97,13 @@ async function tryOpenSpeech(
       return opened;
     }
 
-    const from = context.lines.map((line) => line.from);
-
     return {
       kind: 'opened',
       session: opened.session,
       context: context.text,
       given: {
-        messageIDs: new Set(from.flatMap((one) => (one.kind === 'message' ? [one.messageID] : []))),
-        toolUseIDs: new Set(from.flatMap((one) => (one.kind === 'tool-use' ? [one.eventID] : []))),
         sources: [],
         items: [],
-        forgetSeq: read.forgetSeq,
       },
     };
   } catch (error) {

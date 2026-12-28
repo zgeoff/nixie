@@ -73,7 +73,7 @@ export async function writeGiven(
         fileID,
         held,
         feature: FILES_SERVICE,
-        copies: [request.message],
+        madeWith: request.message,
         threadIDs: [request.threadID],
       });
 

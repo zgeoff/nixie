@@ -64,7 +64,7 @@ async function setupTest() {
           await kit.uses.messages.deliver(tx.wired, input.threadID, 'posted', {
             key: tx.action.id,
             value: { text: input.text },
-            copies: [],
+
             wake: true,
             from: { action: tx.action },
           });
@@ -87,7 +87,7 @@ async function setupTest() {
           const delivered = await kit.uses.messages.deliver(tx.wired, input.threadID, 'text', {
             key: tx.action.id,
             value: { text: input.text, pasted: input.pasted },
-            copies: [],
+
             wake: false,
             from: { action: tx.action },
           });

@@ -1,7 +1,6 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { CALL_SUBJECT_TYPE } from '../constants.ts';
 import { CALL_REFUSALS, describeCallRefusal } from '../refusals/call-refusals.ts';
 import { readCall } from '../state/read-call.ts';
 import type { CallParts, CallsScope } from '../types.ts';
@@ -52,7 +51,7 @@ export function buildBrief(
       await parts.messages.deliver(tx.wired, call.thread_id, 'brief', {
         key: tx.action.id,
         value: { text: given.text },
-        copies: [{ type: CALL_SUBJECT_TYPE, id: call.call_id }],
+
         wake: call.state !== 'ringing',
       });
 

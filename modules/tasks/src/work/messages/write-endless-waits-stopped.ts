@@ -30,7 +30,7 @@ export async function writeEndlessWaitsStopped(
   await parts.messages.deliver(tx.wired, woken.threadID, 'waitsStopped', {
     key: `waits-stopped/${woken.messageID}`,
     value: { count },
-    copies: [],
+
     wake: false,
   });
 }

@@ -44,8 +44,6 @@ writes were lost.
 When an action has a key and a `prepare`, its start and its first ruling commit together before
 `prepare` begins. When the user approves an action that has a `prepare`, the ruling on the approval
 commits with the claim. So activity shows the rule even when a stop or a crash cuts `prepare` off.
-When a forget during the action erases what a ruling copied, the kernel logs the ruling with no
-reason and no places, because they would put the forgotten words back in the log.
 
 Keep an operation's `impact` cheap, because the kernel reads it at every check of an action. The
 [agent design](../design/core/agent.md#words) has the measured cost of recording one action. The
@@ -149,7 +147,7 @@ it, because no caller of theirs needs it.
 
 | Arrives             | Before `prepare`                                                                                      | While `prepare` works                                                                   |
 | ------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| a forget            | The action ends as failed when the forget erases its cause.                                           | It ends as failed when the forget erases it or its cause, and `apply` never starts.     |
+| a forget            | Forgetting an input leaves the action running.                                                        | You can interrupt the action by forgetting the action itself.                           |
 | a stop of the work  | A request whose cause has stopped returns `revoked`, and no action begins.                            | It ends as revoked, and `apply` never starts.                                           |
 | a pause             | A pause can hold an approved action. Any other goes on, and its send waits unless declared otherwise. | It goes on, and its send waits unless declared otherwise.                               |
 | a crash             | An action that was never recorded never happened.                                                     | A recorded one ends as failed, says that part may have happened, and isn't tried again. |

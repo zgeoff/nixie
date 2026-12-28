@@ -96,8 +96,9 @@ its name and type with no thumbnail, and downloads.
 ### The mark and the order
 
 `code.send-file` also appends `code.file-sent`, about a new `code.send`, a subject that
-`modules/code` declares for this. The event has the file's ID in the clear and nothing sealed. It
-copies what the message copies, the code run or the file, so the mark goes with it. A `code_sends`
+`modules/code` declares for this. The event has the file's ID in the clear and nothing sealed. A
+`code_sends`
+
 table holds the IDs. The page asks `markFiles` once for each 30 files that it loads, and the code
 module answers from `code.read-sent`. An app with no code feature shows no mark.
 

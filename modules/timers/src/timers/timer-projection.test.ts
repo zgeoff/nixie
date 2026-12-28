@@ -29,7 +29,7 @@ async function setupTest() {
     outcome: Parameters<typeof pickTimerCompletion>[0]['outcome'],
   ) => {
     const draft = pickTimerCompletion({
-      delivered: { key: 'garden/a1', setEventID, attempts: 0, copies: [] },
+      delivered: { key: 'garden/a1', setEventID, attempts: 0 },
       after: { setEventID, state: 'pending' },
       outcome,
       passed: null,
@@ -73,7 +73,7 @@ test('it builds the same pending timer live and after a rebuild', async () => {
     next_try_at_ms: 1_800_000_001_000,
     attempts: 0,
     state: 'pending' as const,
-    copies: '[]',
+    subjects: '[]',
   };
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -90,7 +90,7 @@ test('it keeps the subject a timer serves live and after a rebuild', async () =>
       topic: 'garden',
       dueAtMs: 1_800_000_001_000,
       payload: {},
-      copies: [{ type: 'garden.bed', id: 'a1' }],
+      subjects: [{ type: 'garden.bed', id: 'a1' }],
     }),
     1_800_000_000_000,
   );
@@ -104,7 +104,7 @@ test('it keeps the subject a timer serves live and after a rebuild', async () =>
     next_try_at_ms: 1_800_000_001_000,
     attempts: 0,
     state: 'pending' as const,
-    copies: JSON.stringify([{ type: 'garden.bed', id: 'a1' }]),
+    subjects: JSON.stringify([{ type: 'garden.bed', id: 'a1' }]),
   };
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -163,7 +163,7 @@ test('it never re-arms a key that already fired', async () => {
     next_try_at_ms: 1_800_000_001_000,
     attempts: 1,
     state: 'fired' as const,
-    copies: '[]',
+    subjects: '[]',
   };
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -201,7 +201,7 @@ test('it keeps the replacement after a rebuild when the replaced set is erased',
     next_try_at_ms: 1_800_000_001_000,
     attempts: 0,
     state: 'pending' as const,
-    copies: '[]',
+    subjects: '[]',
   };
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -240,7 +240,7 @@ test('it backs off a deferred timer, keeping its due time', async () => {
     next_try_at_ms: 1_800_000_061_000,
     attempts: 1,
     state: 'pending' as const,
-    copies: '[]',
+    subjects: '[]',
   };
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -260,7 +260,7 @@ test('it drops a deferred timer live and after a rebuild when the subject it ser
       topic: 'garden',
       dueAtMs: 1_800_000_001_000,
       payload: {},
-      copies: [{ type: 'garden.bed', id: 'a1' }],
+      subjects: [{ type: 'garden.bed', id: 'a1' }],
     }),
     1_800_000_000_000,
   );
@@ -270,7 +270,6 @@ test('it drops a deferred timer live and after a rebuild when the subject it ser
       key: 'garden/a1',
       setEventID: set.eventID,
       attempts: 0,
-      copies: [{ type: 'garden.bed', id: 'a1' }],
     },
     after: { setEventID: set.eventID, state: 'pending' },
     outcome: { kind: 'returned', value: { kind: 'retry', reason: 'the shed is locked' } },
@@ -297,7 +296,7 @@ test('it keeps a timer that serves another subject when one served subject is er
       topic: 'garden',
       dueAtMs: 1_800_000_001_000,
       payload: {},
-      copies: [{ type: 'garden.bed', id: 'a1' }],
+      subjects: [{ type: 'garden.bed', id: 'a1' }],
     }),
     1_800_000_000_000,
   );
@@ -308,7 +307,7 @@ test('it keeps a timer that serves another subject when one served subject is er
       topic: 'garden',
       dueAtMs: 1_800_000_001_000,
       payload: {},
-      copies: [{ type: 'garden.bed', id: 'b2' }],
+      subjects: [{ type: 'garden.bed', id: 'b2' }],
     }),
     1_800_000_000_000,
   );

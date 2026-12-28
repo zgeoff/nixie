@@ -93,7 +93,7 @@ async function setupTest() {
         kit.uses.triggers.fire(wired, 'frogs', {
           atMs: Date.UTC(2031, 1, 3),
           isMatch: () => true,
-          message: { key, value: { count: 3 }, copies: [] },
+          message: { key, value: { count: 3 } },
           ...(isLast === undefined ? {} : { isLast }),
         }),
       mayStop: kit.uses.triggers.mayStop,
@@ -210,7 +210,7 @@ async function setupTest() {
         current.parts.chores.messages.deliver(tx.wired, threadID, 'text', {
           key: words,
           value: { text: words },
-          copies: [],
+
           wake: true,
         }),
       ),

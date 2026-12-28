@@ -12,7 +12,7 @@ import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { collectOpenTurn } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
-import type { ReadBlock, Reference, StepRun, TurnContext } from './types.ts';
+import type { StepRun, TurnContext } from './types.ts';
 import { waitForAbort } from './wait-for-abort.ts';
 
 // Asks each context reader once for each batch of messages the turn reads, and as a transcript opens.
@@ -37,11 +37,10 @@ export async function readTurnContext(
     ]),
   );
 
-  return blocks === null ? null : { inputs, blocks, repeated: read.repeated };
+  return blocks === null ? null : { inputs, blocks, quotes: read.quotes };
 }
 
-interface ReadInputs
-  extends Pick<ContextQuery, 'text' | 'changed'>, Pick<TurnContext, 'repeated'> {}
+type ReadInputs = Pick<ContextQuery, 'text' | 'changed'> & Pick<TurnContext, 'quotes'>;
 
 // The words of the messages, and what the late results among them say was changed.
 async function readInputs(
@@ -58,40 +57,25 @@ async function readInputs(
   return {
     text: read.map((one) => one.words?.text ?? '').join('\n\n'),
     changed: read.flatMap((one) => one.words?.changed ?? []),
-    repeated: read.flatMap((one) =>
-      one.words?.changed === undefined ? [] : collectRepeated(one.record),
+    quotes: read.flatMap((one) =>
+      one.words?.changed !== undefined && one.record.kind === 'input' && !one.record.wake
+        ? [one.record.source]
+        : [],
     ),
   };
-}
-
-// The message of a late result, in the roles that its own record has, so whatever erases that record
-// erases a block that quotes the change.
-function collectRepeated(record: LoopRecord): readonly Reference[] {
-  if (record.kind !== 'input' || record.wake) {
-    return [];
-  }
-
-  return [
-    { role: 'copies', target: record.source },
-    { role: 'quotes', target: record.source },
-  ];
 }
 
 async function readAllBlocks(
   run: StepRun,
   asked: Pick<ContextQuery, 'text' | 'changed' | 'opening'>,
   signal: AbortSignal,
-): Promise<readonly ReadBlock[]> {
-  const all: ReadBlock[] = [];
+): Promise<readonly ContextBlock[]> {
+  const all: ContextBlock[] = [];
 
-  // Each reader sees the commits of the ones before it. A forget during an earlier read
-  // must not discard a later reader's fresh context.
   for (const reader of run.runtime.context) {
     if (signal.aborted) {
       break;
     }
-
-    const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
 
     const over = new AbortController();
 
@@ -107,7 +91,7 @@ async function readAllBlocks(
     try {
       const blocks = await Promise.race([readBlocks(reader, query, combined), waitForLimit()]);
 
-      all.push(...blocks.map((block) => ({ block, startSeq })));
+      all.push(...blocks);
     } finally {
       over.abort();
     }

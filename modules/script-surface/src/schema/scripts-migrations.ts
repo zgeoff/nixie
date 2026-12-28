@@ -42,4 +42,10 @@ export const SCRIPTS_MIGRATIONS: readonly Migration[] = [
       await sql`ALTER TABLE scripts_heard DROP COLUMN is_private`.execute(db);
     },
   },
+  {
+    name: 'drop-call-sources',
+    up: async (db) => {
+      await db.schema.alterTable('scripts_heard').dropColumn('sources').execute();
+    },
+  },
 ];

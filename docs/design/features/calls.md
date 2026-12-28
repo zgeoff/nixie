@@ -144,8 +144,8 @@ async function runCall(step: Step<CallsScope>): Promise<void> {
 
   for await (const event of speech.events) {
     // sound      → browser.send(bytes)
-    // you spoke  → step.commit((tx) => tx.hear({ text, copies: [call] }))
-    // it spoke   → step.commit((tx) => tx.say({ text, copies: [call], isCutShort }))
+    // you spoke  → step.commit((tx) => tx.hear({ text }))
+    // it spoke   → step.commit((tx) => tx.say({ text, isCutShort }))
     // it asks    → tools.use({ toolUseID: request.id, seen, seenItems, … }), once for each request
   }
 }
@@ -305,9 +305,9 @@ starts reports to the conversation, as every task does.
 - **The summary** is one ask, over at most the last 32,000 characters of the transcript. The
   transcript holds what was said and what each tool gave. The report gives the summary and the
   thread to read. When the ask gives no answer, the report says that there is no summary, and lists
-  what the call's actions came to. An ask that ends as `forgotten` gave no answer either.
-- **The report** lists every line it was drawn from in `copies`, and the sources and the action of
-  each tool result, so what you forget leaves the conversation too. It also passes on what came too
+  what the call's actions came to.
+- **The report** also passes on what came too
+
   late for the call to hear, such as your answer to a card while the summary is written. Then the
   thread finishes. An answer that comes later goes to the thread's starter, which is the
   conversation.
@@ -443,7 +443,7 @@ const sound: LiveConnection = {
 | `calls.answered`       | the session and its tab                                                                             |                   |
 | `calls.connected`      | whether it is the first time                                                                        |                   |
 | `calls.minute-started` | the minute                                                                                          |                   |
-| `calls.tool-used`      | the tool request, how it ended and the subjects its result copies                                   | the result's text |
+| `calls.tool-used`      | the tool request and how it ended                                                                   | the result's text |
 | `calls.ended`          | who or what ended it                                                                                |                   |
 | `calls.key-changed`    | the key's ref and the action that brought it, or null                                               |                   |
 
@@ -463,9 +463,8 @@ const sound: LiveConnection = {
 - "One call at a time" is a check on `calls_calls`, in the commit that opens a call.
 - The words live in the thread's record. Your words are marked as spoken, so they never pass for
   typed ones.
-- Every line copies the call. Forgetting the call erases its lines, the reason and the report.
-- What a tool gave copies each source of its result and quotes the action, so a forget of either
-  erases it.
+- When you forget a line, you keep the call and its report. The model may still use the line in the
+  current session.
 
 ### In your browser
 
@@ -518,18 +517,18 @@ await act('calls.read', { callID }); // a ring that nobody answered
 
 ### When something arrives in the middle
 
-| Arrives                           | What happens                                                                                                                                                                                       |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a forget                          | The step reads its lines again, and what each tool result of this session says now. When one of them went, it opens a new speech session from what is left. Any other forget leaves the call alone |
-| a forget of the ring's reason     | The call opens without it                                                                                                                                                                          |
-| a pause                           | The call goes on. Reads work, and what a tool sends waits                                                                                                                                          |
-| a crash or a restart              | The step starts again and waits 30 seconds for the browser, whose tab opens its connection again by itself                                                                                         |
-| a crash while it rings            | The ring goes on, and ends at its own time                                                                                                                                                         |
-| a crash during the summary        | The step starts again and asks again. The report is delivered under the call's ID, so there is one                                                                                                 |
-| a silent speech service           | 12 seconds to open, and 5 to take a result. Then it counts as dropped                                                                                                                              |
-| two browsers that answer at once  | The first commit wins, and the other reads that the ring is over                                                                                                                                   |
-| do not disturb, just after a ring | The push looks again before it goes, by `isRinging`, which is false then. The ring ends as missed                                                                                                  |
-| a restore                         | Every session has ended, so a call that was live in the copy ends as dropped                                                                                                                       |
+| Arrives                           | What happens                                                                                               |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| a forget                          | The call continues with what the model heard                                                               |
+| a forget of the ring's reason     | The call opens without it                                                                                  |
+| a pause                           | The call goes on. Reads work, and what a tool sends waits                                                  |
+| a crash or a restart              | The step starts again and waits 30 seconds for the browser, whose tab opens its connection again by itself |
+| a crash while it rings            | The ring goes on, and ends at its own time                                                                 |
+| a crash during the summary        | The step starts again and asks again. The report is delivered under the call's ID, so there is one         |
+| a silent speech service           | 12 seconds to open, and 5 to take a result. Then it counts as dropped                                      |
+| two browsers that answer at once  | The first commit wins, and the other reads that the ring is over                                           |
+| do not disturb, just after a ring | The push looks again before it goes, by `isRinging`, which is false then. The ring ends as missed          |
+| a restore                         | Every session has ended, so a call that was live in the copy ends as dropped                               |
 
 ### What the speech model is told
 
@@ -589,7 +588,7 @@ Add these tests:
 - A second tab that asks for the sound is refused, and the first keeps it.
 - A tool with instructions runs once the speech model has read them, and is stopped again in a new
   session.
-- A forget of an unrelated note leaves the socket open, and a forget of your last line replaces it.
+- Forget a spoken line and check that the call stays connected.
 - A card answered after the call reaches the conversation once.
 - A second call starts while the first one's summary is written.
 

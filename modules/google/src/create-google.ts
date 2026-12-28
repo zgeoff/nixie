@@ -26,7 +26,6 @@ import {
 import { buildDriveOperations } from './drive/build-drive-operations.ts';
 import { formatMailMatch } from './gmail/arrivals/format-mail-match.ts';
 import { MAIL_OFFERS, mailArrived } from './gmail/arrivals/mail-offers.ts';
-import { readWaitCopies } from './gmail/arrivals/read-wait-copies.ts';
 import { readWaitRefusal } from './gmail/arrivals/read-wait-refusal.ts';
 import { buildGmailOperations } from './gmail/build-gmail-operations.ts';
 import { buildPollMail } from './gmail/poll/build-poll-mail.ts';
@@ -78,13 +77,9 @@ export function createGoogle(options: GoogleOptions) {
 
   const desk: NewsDesk = {
     tell: async (tx, key, news) => {
-      const copies =
-        news.accountID === null ? [] : [{ type: ACCOUNT_SUBJECT_TYPE, id: news.accountID }];
-
       await kit.uses.messages.deliver(tx.wired, options.news.threadID, 'accountNews', {
         key,
         value: accountNews.value.parse(news),
-        copies,
         wake: false,
       });
     },
@@ -93,7 +88,7 @@ export function createGoogle(options: GoogleOptions) {
         key: timer.key,
         dueAtMs: timer.dueAtMs,
         payload: { accountID: timer.accountID },
-        copies: [{ type: ACCOUNT_SUBJECT_TYPE, id: timer.accountID }],
+        subjects: [{ type: ACCOUNT_SUBJECT_TYPE, id: timer.accountID }],
       });
     },
     cancelTimer: async (tx, key) => {
@@ -131,7 +126,6 @@ export function createGoogle(options: GoogleOptions) {
       triggers: threads.triggers.offer<GoogleScope, typeof MAIL_OFFERS>({
         offers: MAIL_OFFERS,
         checkWait: (tx, asked) => readWaitRefusal(tx, asked.match, options.ownerName),
-        readCopies: (tx, asked) => readWaitCopies(tx, asked.match),
         readMatchWords: (_tx, asked) => Promise.resolve(formatMailMatch(asked.match)),
       }),
       due: timers.use<GoogleScope>({

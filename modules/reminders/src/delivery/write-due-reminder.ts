@@ -43,7 +43,7 @@ export async function writeDueReminder(
       setFor: formatDueTime(due.dueAtMs, zone, tx.nowMs),
       late: formatLateness(due.dueAtMs, tx.nowMs),
     },
-    copies: [reminder],
+
     wake: true,
     dueAtMs: due.dueAtMs,
   });

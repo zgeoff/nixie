@@ -5,7 +5,6 @@ import { pickScheduleFire } from '../schedule/pick-schedule-fire.ts';
 import { pickUnhandledFire } from '../schedule/pick-unhandled-fire.ts';
 import { toNormalizedSchedule } from '../schedule/to-normalized-schedule.ts';
 import type { RepeatSchedule } from '../schedule/types.ts';
-import { buildTimerReferences } from '../timers/build-timer-references.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import { writeTimerSet } from '../timers/write-timer-set.ts';
 import type { NextTime, TimersScope } from '../types.ts';
@@ -15,7 +14,7 @@ export type ReadZone = (wired: WiredRead) => Promise<string>;
 
 export interface Arming {
   readonly repeat: Pick<RepeatRow, 'key' | 'topic'>;
-  readonly copies: readonly SubjectRef[];
+  readonly subjects: readonly SubjectRef[];
   readonly schedule: RepeatSchedule;
 
   // The IANA zone it reads in: the caller has resolved owner.
@@ -62,14 +61,13 @@ export async function writeRepeatArmed(
       topic: repeat.topic,
       dueAtMs: next.scheduledFor,
       payload: arming.payload,
-      copies: arming.copies,
+      subjects: arming.subjects,
     });
   }
 
   await tx.append({
     kind: repeatEventKinds.armed,
     subject: { type: repeatSubjectType, id: repeat.key },
-    references: buildTimerReferences(arming.copies),
     clear: {
       afterMs: arming.afterMs,
       handledKey: arming.handledKey,

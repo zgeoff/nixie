@@ -117,7 +117,7 @@ type EditRefusal =
   each stored file. `writeEdit` puts those facts in the clear part of the version's event as
   `added`, and the projection fills the table from there. The body stays sealed.
 - `stageEdit` looks each new file up there, and stages only the bytes that the project doesn't hold.
-- Each new file is saved with `isListed: false` and the widget in `copies`. When you forget the
+- Each new file is saved with `isListed: false` and the widget as `madeWith`. When you forget the
   original, the widget keeps its own file. Its digest covers the original's ID too, so it never
   stands in for a text with the same bytes.
 - `is_photo` says whether a file was copied from a photo of yours. `writeEdit` asks

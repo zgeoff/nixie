@@ -107,7 +107,6 @@ export function createGoogle(options: GoogleOptions) {
       triggers: threads.triggers.offer({
         offers: { 'mail-arrived': mailArrivedTrigger },
         checkWait,
-        readCopies,
         readMatchWords,
       }),
       due: timers.use({ onDue: writeAccountNews }), // breakNoticeMs after a break, 3 days before an end
@@ -345,7 +344,7 @@ await kit.uses.triggers.fire(tx.wired, 'mail-arrived', {
     isHeard ||= isMatched;
     return isMatched;
   },
-  message: { key: mail.googleID, value: { messageID, from, subject }, copies: [message, account] },
+  message: { key: mail.googleID, value: { messageID, from, subject } },
 });
 
 if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits for leaves nothing
@@ -354,7 +353,6 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 - `checkWait` refuses a wait on an account or a thread that nixie doesn't know or that you forgot,
   on an account that is off, needs a new sign-in or has no Gmail permission, and when no account
   could fire it. The check happens again when you approve a card for the wait.
-- `readCopies` returns the account and the thread of the match, so forgetting either ends the wait.
 - A wait returns no list of recent mail, as in v1, because nixie has none. The assistant searches.
 - A wait hears only the accounts that its thread was held to when it was set. A task needs no Gmail
   tool to hear the sender and the subject, and needs one to read more. `setWaitForAsker` ignores the

@@ -19,10 +19,9 @@ export async function writePageKept(
   kept: KeptPage,
 ): Promise<string> {
   const subject = tx.newSubject(PAGE_SUBJECT_TYPE);
-  const copied = kept.entry === null ? [] : [kept.entry];
 
   const file = await files.save(tx.wired, kept.staged, {
-    copies: [subject, ...copied],
+    madeWith: subject,
     isListed: false,
   });
 

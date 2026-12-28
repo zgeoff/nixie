@@ -29,17 +29,12 @@ export async function writeMessageForgotten(
         messageID,
         ownerName: toSentenceStart(options.ownerName),
       }),
-      copies: [],
+
       wake: false,
     });
   }
 
   return done<Forgotten>({
     kind: 'forgotten',
-    sources: forgotten.copies.map((copy) => ({
-      sender: forgotten.sender,
-      type: copy.type,
-      id: copy.id,
-    })),
   });
 }

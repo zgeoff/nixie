@@ -51,10 +51,8 @@ await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent
   the asker's, it hears that the file isn't open to it and may have been forgotten. For an ID that
   isn't a file's, it hears that the ID "is the ID of something else". So a thread that guesses an ID
   can learn that it exists, and never what it names or whose it is.
-- **A forget during a code run lets the program end, and then keeps nothing of it,** when the
-  forgotten thing was an input. v1 destroys the sandbox when you forget the conversation, and nixie
-  still does that when you forget or stop the thread that asked. In v2 a forget takes one item, so
-  an input can go while the thread stands.
+- **When you forget an input,** a program that already read it can finish and save its output.
+
 - **One starter rule covers code runs, sent files and scripts.** `allow-undoable-changes` lets each
   go without asking, because all of them stay inside nixie and can be undone. v1 has a rule for a
   code run and one for a sent file. Your own rule on any of them still wins, and each change that a
@@ -245,46 +243,28 @@ Run a python program in a sandbox with no network
 
 ## What is stored
 
-| Event            | In clear                                              | Sealed  | References                                                                           |
-| ---------------- | ----------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
-| `code.ran`       | `files`, the IDs of the files it wrote, and `streams` | nothing | `quotes` each file, note, page and skill it read                                     |
-| `code.file-sent` | the file's ID                                         | nothing | `copies` what the message copies: the code run that wrote the file, or else the file |
+| Event            | In clear                                              | Sealed  | References |
+| ---------------- | ----------------------------------------------------- | ------- | ---------- |
+| `code.ran`       | `files`, the IDs of the files it wrote, and `streams` | nothing | none       |
+| `code.file-sent` | the file's ID                                         | nothing | none       |
 
 The result of the action holds what the program printed, and `code.ran` keeps no copy of it. No page
 shows that event, so a copy there would stay after a forget of the action alone.
 
-The files service keeps each file as a copy of the code run. It keeps a stream as a copy of each
-input too, because a forget of an input takes the code run's output and not the files that copy the
-code run. Without that, the words would stay in a file that no page lists. A forget follows a copy
-one step only, so when an input is a file that an earlier code run wrote, the stream is a copy of
-that earlier code run as well. `code.run` finds the earlier code run in `code_outputs`, as
-`code.send-file` does.
-
-In a chain, the forget stops at the next code run. When a third program read a file that the second
-one wrote, a forget of the first code run leaves the third one's output and its kept stream, as it
-leaves the file.
-
-A message leaves a kept stream behind too. A program reads a file that came with a message, and you
-then forget the message. The file goes, and so does what the program printed, but the kept stream
-stays, because the files service doesn't tell a feature which message brought a file. To remove the
-stream too, forget the file on the Files page before you forget the message. Afterwards, only a
-forget of the code run removes it, and the Files page can start that only when the code run wrote a
-file that the page lists. [Its row](./activity.md#a-row) can't, because the result that names the
-code run is gone.
+When you forget a code run, nixie removes its private streams. You can still open files that it
+saved on the Files page.
 
 The tables `code_runs` and `code_outputs` hold IDs alone, apart from the column `is_stream`.
 
 **Kept streams.** `code.ran` has the clear field `streams`, the IDs from `files` that are kept
 streams. The column `is_stream` of `code_outputs` marks them, and `code.send-file` reads it to
 refuse one. Every `code.ran` and `code.run-imported` event holds the field, and it is empty when no
-stream was kept. Older streams stay off the Files page. Forgetting an input erases a stream only
-when the historical record links it to that input.
+stream was kept. Older streams stay off the Files page.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
 Its subject is `code.send`, with `forget: 'plain'`. The table `code_sends` holds the event's ID and
 the file's ID, and `code.read-sent` reads it. When a forget erases the event, its row goes, and so
-does the mark. An older file sent in v1 keeps its mark. That event copies the code run and names no
-record of v1, so a forget of the code run keeps v1's own record of the send.
+does the mark. An older file sent in v1 keeps its mark.
 
 **The order of saving.** The Files page puts the last saved file first, so `code.run` saves its
 files from last to first. The result keeps them in the order of their paths.
@@ -296,19 +276,8 @@ to tell a photo of yours from a picture that a program drew.
 
 There is no page for code runs. The activity page shows the program and its output, under the plain
 names "stdout" and "stderr", the [Files page](files.md) lists what it wrote, and a sent file shows
-in the conversation. Forgetting a file that a code run wrote forgets the whole code run, and the
-page says so first. So does forgetting the code run where [its row](./activity.md#a-row) shows, on
-the activity page or in the conversation.
-
-Such a forget takes the files, what the program printed, and each message that sent one of the
-files. The confirmation is v1's line, with what stays: "Forgetting a file forgets the whole code
-run: its output and all 3 of its files. The program and the captions stay in nixie's own record."
-Three things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md):
-
-- the caption of a sent file, in the input and the card of the action that sent it;
-- the program and the caption as the model wrote them, in its transcript, with any words of a file
-  that the program spells out;
-- the files of another code run that read one of these. What that code run printed goes.
+in the conversation. You can forget a listed file separately. The program, the message that sent it
+and other files stay. See [the decision on forgetting](../../decisions/0072-forget-is-narrow.md).
 
 A code run from v1 that read the file can keep what it printed.
 
@@ -316,15 +285,15 @@ For a file that v1 sent, v1's own record of that call keeps the caption too.
 
 ## When something goes wrong
 
-| What happens                                      | What you and the assistant get                                                                          |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                            |
-| You forget an input later                         | What the program printed goes, a kept stream too. The files it wrote stay, and may still hold the words |
-| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                              |
-| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox                    |
-| The same request comes twice                      | The second gets the result of the first                                                                 |
-| The sandbox is slow to go after the program ended | The result waits for it, 60 s at most, and then comes. That wait is outside the 120 s of the call       |
-| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay                |
+| What happens                                      | What you and the assistant get                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| You forget an input while the program works       | The program can finish with the data it already read                                              |
+| You forget an input later                         | Earlier results and files stay                                                                    |
+| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                        |
+| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox              |
+| The same request comes twice                      | The second gets the result of the first                                                           |
+| The sandbox is slow to go after the program ended | The result waits for it, 60 s at most, and then comes. That wait is outside the 120 s of the call |
+| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay          |
 
 ## What a script finds of the conversation
 

@@ -2,7 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { repeatEventKinds, repeatSubjectType } from '../constants.ts';
 import { buildTimerReferences } from '../timers/build-timer-references.ts';
-import { formatCopies } from '../timers/format-copies.ts';
+import { formatSubjects } from '../timers/format-subjects.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import { writeTimerSet } from '../timers/write-timer-set.ts';
 import type { NextTime, RepeatDraft, TimersScope } from '../types.ts';
@@ -16,7 +16,7 @@ export interface KeptRepeat {
 }
 
 // The same schedule set again: its start date, its skip, a time the user moved and the next time
-// stand, and the payload and the copies become the new ones.
+// stand, and the payload and the subjects become the new ones.
 export async function writeRepeatKept(
   tx: WriteTx<TimersScope>,
   again: KeptRepeat,
@@ -29,10 +29,10 @@ export async function writeRepeatKept(
     existing.timer_key === null ? undefined : await readTimer(tx.db, existing.timer_key);
 
   const next = { nextAtMs: timer?.state === 'pending' ? timer.dueAtMs : null };
-  const copies = draft.copies ?? [];
-  const isSameCopies = formatCopies(buildTimerReferences(copies)) === existing.copies;
+  const subjects = draft.subjects ?? [];
+  const isSameSubjects = formatSubjects(buildTimerReferences(subjects)) === existing.subjects;
 
-  if (isSameCopies && JSON.stringify(kept.payload) === JSON.stringify(draft.payload)) {
+  if (isSameSubjects && JSON.stringify(kept.payload) === JSON.stringify(draft.payload)) {
     return next;
   }
 
@@ -41,25 +41,24 @@ export async function writeRepeatKept(
   await tx.append({
     kind: repeatEventKinds.set,
     subject,
-    references: buildTimerReferences(copies),
+    references: buildTimerReferences(subjects),
     clear: { topic: draft.topic, afterMs: existing.after_ms },
     payload: { schedule: z.json().parse(kept.schedule), payload: draft.payload },
   });
 
-  if (!isSameCopies && timer?.state === 'pending') {
+  if (!isSameSubjects && timer?.state === 'pending') {
     await writeTimerSet(tx, {
       key: timer.key,
       topic: draft.topic,
       dueAtMs: timer.dueAtMs,
       payload: draft.payload,
-      copies: draft.copies ?? [],
+      subjects: draft.subjects ?? [],
     });
   }
 
   await tx.append({
     kind: repeatEventKinds.armed,
     subject,
-    references: buildTimerReferences(copies),
     clear: {
       afterMs: existing.after_ms,
       handledKey: existing.handled_key,

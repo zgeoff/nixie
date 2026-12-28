@@ -6,7 +6,6 @@ export interface EventParts {
   readonly clear: JsonObject;
   readonly payload: JsonObject;
 
-  readonly copies?: readonly SubjectRef[];
   readonly references?: readonly { readonly role: string; readonly target: SubjectRef }[];
 }
 

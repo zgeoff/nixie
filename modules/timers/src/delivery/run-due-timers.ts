@@ -6,8 +6,8 @@ import type { RepeatRow } from '../repeats/read-repeat.ts';
 import { runRepeatDue } from '../repeats/run-repeat-due.ts';
 import type { RepeatOutcome } from '../repeats/run-repeat-due.ts';
 import type { ReadZone } from '../repeats/write-repeat-armed.ts';
-import { parseCopies } from '../timers/parse-copies.ts';
 import type { FiredClear } from '../timers/parse-fired-clear.ts';
+import { parseSubjects } from '../timers/parse-subjects.ts';
 import { parseTimerSetPayload } from '../timers/parse-timer-set-payload.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import type {
@@ -102,7 +102,7 @@ async function readDueTimers(
 ): Promise<readonly ScheduledTimer[]> {
   const due = tx.db
     .selectFrom('timers_timers')
-    .select(['key', 'copies', 'set_event_id as setEventID'])
+    .select(['key', 'subjects', 'set_event_id as setEventID'])
     .where('state', '=', 'pending')
     .where('next_try_at_ms', '<=', tx.nowMs)
     .where('topic', 'in', topics)
@@ -118,20 +118,20 @@ async function readDueTimers(
     return rows;
   }
 
-  const rows = await due.where('copies', '!=', '[]').execute();
+  const rows = await due.where('subjects', '!=', '[]').execute();
 
   const held = new Map<string, boolean>();
 
   const timers: ScheduledTimer[] = [];
 
   for (const row of rows) {
-    if (!held.has(row.copies)) {
-      const isHeld = await probeWaitsForResume(tx, parseCopies(row.copies));
+    if (!held.has(row.subjects)) {
+      const isHeld = await probeWaitsForResume(tx, parseSubjects(row.subjects));
 
-      held.set(row.copies, isHeld);
+      held.set(row.subjects, isHeld);
     }
 
-    if (held.get(row.copies) === false && timers.length < batchSize) {
+    if (held.get(row.subjects) === false && timers.length < batchSize) {
       timers.push(row);
     }
   }
@@ -165,7 +165,7 @@ async function writeDelivery(
   const handler = ports.handlers[delivered.topic];
 
   // The user may have paused nixie since the worker looked.
-  const isHeld = await probeWaitsForResume(tx, delivered.copies);
+  const isHeld = await probeWaitsForResume(tx, delivered.subjects);
 
   if (handler === undefined || isHeld) {
     return null;
@@ -194,7 +194,7 @@ async function writeDelivery(
 
   const completion = pickTimerCompletion({
     delivered: isCarried
-      ? { ...delivered, setEventID: after.setEventID, copies: after.copies }
+      ? { ...delivered, setEventID: after.setEventID, subjects: after.subjects }
       : delivered,
     after,
     outcome,
@@ -221,7 +221,7 @@ async function runSingle(
     dueAtMs: timer.dueAtMs,
     attempt: timer.attempts + 1,
     payload: await readTimerPayload(tx, timer),
-    copies: timer.copies,
+    subjects: timer.subjects,
     missed: 0,
   });
 
@@ -283,7 +283,7 @@ function runRepeat(
       runHandler(tx, ports.deliver, dueRepeat.handler, {
         topic: timer.topic,
         attempt: timer.attempts + 1,
-        copies: timer.copies,
+        subjects: timer.subjects,
         ...fired,
       }),
   });

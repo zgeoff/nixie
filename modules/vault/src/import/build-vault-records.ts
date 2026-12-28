@@ -140,7 +140,7 @@ function buildNotice(
     topic: VAULT_FEATURE_NAME,
     dueAtMs: entry.pending.atMs,
     payload: {},
-    copies: [subject],
+    subjects: [subject],
   });
 
   return [

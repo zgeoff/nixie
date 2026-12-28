@@ -123,12 +123,11 @@ Everything else stays as in v1. These are easy to overlook:
 ```ts
 // In the apply of reminders.set. The timer's key is the reminder's ID, for good.
 const reminder = tx.newSubject('reminders.reminder');
-const timer = { key: reminder.id, payload: {}, copies: [reminder] };
+const timer = { key: reminder.id, payload: {}, subjects: [reminder] };
 
 await tx.append({
   kind: 'reminders.set',
   subject: reminder,
-  copies: [],
   payload: { name, note, when },
 });
 
@@ -140,7 +139,6 @@ await ('at' in when
 await kit.uses.messages.deliver(tx.wired, options.threadID, 'due', {
   key: `${due.key}/${due.dueAtMs}`, // a key delivers once, so each time of a repeat needs its own
   value: { name, note, setFor, late }, // the last two are words, and `late` is null when on time
-  copies: [reminder],
   wake: true,
   dueAtMs: due.dueAtMs,
 });

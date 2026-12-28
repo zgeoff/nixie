@@ -1,4 +1,3 @@
-import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, Question } from '../types.ts';
 import { ACTION_DESCRIBED } from './constants.ts';
@@ -7,10 +6,7 @@ export interface DescribedAction {
   readonly actionID: ActionID;
   readonly installed: InstalledOperation;
 
-  // Drawn before the action ran, while what it names was still there to read, or again once the
-  // action erased some of that.
   readonly description: Question['description'];
-  readonly reads: readonly SubjectRef[];
 
   // Whether the action changes data, which its result says once it is done. False before it runs.
   readonly changesData: boolean;
@@ -32,10 +28,6 @@ export async function writeDescribed(ktx: KernelWriteTx, action: DescribedAction
   await ktx.append({
     kind: ACTION_DESCRIBED,
     subject: { type: 'kernel.action', id: action.actionID },
-    references: [
-      { role: 'copies', target: { type: 'kernel.action', id: action.actionID } },
-      ...action.reads.map((target) => ({ role: 'copies' as const, target })),
-    ],
     clear: action.changesData ? { changesData: true } : {},
     payload: {
       sentence: ktx.scrubText(drawn.sentence),

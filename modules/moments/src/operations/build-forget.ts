@@ -92,7 +92,7 @@ async function tellConversation(
       momentID,
       ownerName: toSentenceStart(options.ownerName),
     }),
-    copies: [],
+
     wake: false,
   });
 }

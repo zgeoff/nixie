@@ -75,7 +75,6 @@ export function buildClock(options: ClockOptions = {}) {
       message: {
         key: `${due.key}/${String(due.dueAtMs)}`,
         value: { atMs: due.dueAtMs },
-        copies: [],
       },
     });
 

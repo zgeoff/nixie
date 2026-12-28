@@ -1,6 +1,4 @@
-import { collectTouched } from '../act/collect-sources.ts';
 import { toStoredCredits } from '../act/to-stored-credits.ts';
-import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelContext, KernelWriteTx } from '../kernel-parts.ts';
 import type { ContactPlace } from '../places/types.ts';
 import type { Ruling, RulingReason } from '../types.ts';
@@ -12,9 +10,6 @@ export interface ReachRuling {
   readonly ruling: Ruling['kind'];
   readonly reason: string;
   readonly credits: RulingReason['credits'];
-
-  // What the work read the place from, so a forget of it erases the place here too.
-  readonly copies: readonly SubjectRef[];
 }
 
 interface KeyedRuling extends ReachRuling {
@@ -29,14 +24,12 @@ export async function writeReachRulings(
   by: FeatureWork,
   rulings: readonly ReachRuling[],
 ): Promise<void> {
-  // Work can name one place twice, which is still one place, read from the sources of both.
   const byKey = new Map<string, KeyedRuling>();
 
   for (const entry of rulings) {
     const key = buildPlaceKey(context, by, entry.place);
-    const copies = [...(byKey.get(key)?.copies ?? []), ...entry.copies];
 
-    byKey.set(key, { ...entry, key, copies });
+    byKey.set(key, { ...entry, key });
   }
 
   const keyed = [...byKey.values()];
@@ -54,14 +47,9 @@ export async function writeReachRulings(
 
   await write(async (ktx) => {
     for (const entry of await readChanged(ktx, by, keyed)) {
-      const copies = collectTouched({ reads: entry.copies, writes: [] });
-
-      const isForgotten = await readIsAnyErased(ktx, context.log, copies);
-
       await ktx.append({
         kind: REACH_RULED,
         subject: { type: 'kernel.worker', id: ktx.newID() },
-        references: isForgotten ? [] : copies.map((target) => ({ role: 'copies', target })),
         clear: {
           work: by.work,
           ruling: entry.ruling,
@@ -71,10 +59,9 @@ export async function writeReachRulings(
         payload: {
           feature: by.feature,
 
-          // What was forgotten since the work read it is kept nowhere.
-          origin: isForgotten ? null : entry.place.origin,
-          within: isForgotten ? null : entry.place.within,
-          reason: isForgotten ? null : ktx.scrubText(entry.reason),
+          origin: entry.place.origin,
+          within: entry.place.within,
+          reason: ktx.scrubText(entry.reason),
         },
       });
     }
@@ -111,20 +98,4 @@ async function readChanged(
   const known = new Map(rows.map((row) => [row.place, row.ruling]));
 
   return keyed.filter((entry) => known.get(entry.key) !== entry.ruling);
-}
-
-async function readIsAnyErased(
-  ktx: KernelWriteTx,
-  log: KernelContext['log'],
-  subjects: readonly SubjectRef[],
-): Promise<boolean> {
-  for (const subject of subjects) {
-    const isErased = await log.readIsErased(ktx.tx, subject);
-
-    if (isErased) {
-      return true;
-    }
-  }
-
-  return false;
 }

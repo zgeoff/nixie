@@ -316,7 +316,7 @@ test('it forgets only the selected message', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'conversation.forget': { kind: 'forgotten', sources: [] },
+    'conversation.forget': { kind: 'forgotten' },
     'conversation.read': [],
     'files.list': { files: [], next: null },
   });
@@ -348,7 +348,7 @@ test("it shows each module's line once a message is forgotten, and not before", 
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'conversation.forget': { kind: 'forgotten', sources: [] },
+    'conversation.forget': { kind: 'forgotten' },
     'conversation.read': [],
     'files.list': { files: [], next: null },
   });

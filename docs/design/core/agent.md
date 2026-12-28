@@ -38,7 +38,7 @@ covers under that title or one of its own, or gives the reason for a change.
 | Keeps one prompt and tool list per transcript, and looks for a change at the start of a turn                                                                            | kept    | `it gives another digest for 2 tool lists that differ in a description`                                                                                                                                                                                                                                      |
 | Compacts at 0.8 of the window at the start of a turn, warns once at 0.7, and keeps 20,000 tokens of recent words                                                        | kept    | `it gives no heads-up for a turn that ended past the threshold, which compacts at once`                                                                                                                                                                                                                      |
 | Goes on without a summary when the model gives none, and tries again at the next turn                                                                                   | kept    | `it answers on the transcript it has when the compaction at the threshold ends with $title, and compacts again in the next turn`                                                                                                                                                                             |
-| Keeps no summary, and no answer, when words it was made from were forgotten meanwhile                                                                                   | kept    | `it stores none of the compaction records and ends the step held when a forget finishes while the compaction request is in flight`                                                                                                                                                                           |
+| Keeps no summary or answer when you forget an input during a request                                                                                                    | changed | The assistant can finish the request and keep the answer.                                                                                                                                                                                                                                                    |
 | Lets you change the words that ask for a summary                                                                                                                        | kept    | `it frames the instruction in v1's compaction element, with the owner's name and a word target`. The conversation and tasks pass `renderCompaction`                                                                                                                                                          |
 | Rebuilds once when a request is too long for the model, then says why it stops                                                                                          | kept    | v2 has its own test                                                                                                                                                                                                                                                                                          |
 | Ends a task's turn after 100 requests, or after 3 in a row with no answer. The conversation has no such limit, and stops only after 3 that a restart or its sandbox cut | kept    | `it ends the turn at the request limit`                                                                                                                                                                                                                                                                      |
@@ -49,9 +49,9 @@ covers under that title or one of its own, or gives the reason for a change.
 | Never runs a tool that the search loaded in the same answer                                                                                                             | kept    | The model has not read the form yet                                                                                                                                                                                                                                                                          |
 | Gives a model with no tool search every tool in full                                                                                                                    | kept    | `it gives every tool in full, and names no group, to a model that loads none`                                                                                                                                                                                                                                |
 | Opens a new transcript when a tool the model knows only by name changes                                                                                                 | changed | The change reaches the next search. A tool server that updates would otherwise cost the assistant every result it holds                                                                                                                                                                                      |
-| Adds up to 3 related memories to the result of some actions, and waits 3 seconds at most                                                                                | changed | They come as context after the step, so no feature knows another, and a forgotten memory leaves no copy in a result. `#addRelatedMemory keeps the text of a related item out of the stored result, so a forget leaves no copy`. Built in part: the loop asks the sources, and memory answers nothing yet     |
+| Adds up to 3 related memories to the result of some actions, and waits 3 seconds at most                                                                                | changed | The assistant receives related memories as context after the step. Earlier context stays in the transcript.                                                                                                                                                                                                  |
 | Tells the assistant at its next turn what happened outside the conversation, such as a restart on a new version                                                         | changed | It leaves out a restart before the assistant's first turn                                                                                                                                                                                                                                                    |
-| Opens a shortened transcript with the recent messages, one to a line                                                                                                    | changed | Each message reads as it did when it was first sent. After a forget, the assistant is told that its earlier tool calls and results are gone                                                                                                                                                                  |
+| Opens a shortened transcript with the recent messages, one to a line                                                                                                    | changed | Each message reads as it did when it was first sent.                                                                                                                                                                                                                                                         |
 | Asks for a summary in words that name the persona, the pinned memory and event IDs                                                                                      | changed | The words name message IDs in place of event IDs, because `log_read` opens a message by its ID. Only your own messages show one, so the words ask to describe any other passage. They name neither the persona nor the pinned memory, and say that your instructions and the context come back by themselves |
 
 ## Contracts
@@ -107,7 +107,7 @@ clear part of each event. A field may be missing, except zone, provider, carried
   agent.opened           zone, provider, carried (the names of the tools carried in)
   agent.request-started  choice, the whole ModelChoice. The turn keeps the newest one
   agent.tool-use-ended   actionID, hasChanged, loads (the names of the tools it loaded)
-  agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
+  agent.request-ended    cutBy 'restart' | 'user', retryAtMs
   agent.compacted        zone, null only in an import, cause, only 'threshold' so far, and tokensBefore. A read derives what the summary left
 sealed part
   agent.opened           tools: the whole form of each tool that started loaded or was carried in, with its catalog
@@ -246,12 +246,12 @@ after the results, and the model replies.
 
 ## When something interrupts
 
-|                        | Forget                                                                                                                | Pause                                                     | Crash or restart                                                              | Silence                                                                                                                                              | The same again                                                |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Building a request     | A record or a shown picture that is gone by the time the request is recorded sends nothing, and the step builds again | The next step waits, unless the runner goes on in a pause | Nothing is kept, so it builds again                                           | A file read that fails shows the marker                                                                                                              | The same records give the same bytes                          |
-| A model request        | One that carries the forgotten words or picture is cut, priced and built again. A summary from it is never kept       | It ends, and the turn goes on as its runner says          | The start is open, so it ends with `cutBy: 'restart'` and counts toward the 3 | A sandbox that stops answering ends it. So does a provider that sends nothing for `silentAfterMs`, as `server_error`, and the loop waits and retries | A retry records a start of its own, because it can cost again |
-| A tool use             | Its result is kept without words                                                                                      | The kernel holds the action's send                        | The call asks again under its key, and the action runs once                   | The send's own limit                                                                                                                                 | One key acts once                                             |
-| Context after a change | A block that quotes what was forgotten is dropped                                                                     | The turn's next step asks                                 | No context record yet, so the sources are asked again                         | After 3 seconds, nothing is added                                                                                                                    | A context record already there stops a second ask             |
+|                        | Forget                                     | Pause                                                     | Crash or restart                                                              | Silence                                                                                                                                              | The same again                                                |
+| ---------------------- | ------------------------------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Building a request     | The assistant can use what it already read | The next step waits, unless the runner goes on in a pause | Nothing is kept, so it builds again                                           | A file read that fails shows the marker                                                                                                              | The same records give the same bytes                          |
+| A model request        | The request continues                      | It ends, and the turn goes on as its runner says          | The start is open, so it ends with `cutBy: 'restart'` and counts toward the 3 | A sandbox that stops answering ends it. So does a provider that sends nothing for `silentAfterMs`, as `server_error`, and the loop waits and retries | A retry records a start of its own, because it can cost again |
+| A tool use             | The assistant keeps the result             | The kernel holds the action's send                        | The call asks again under its key, and the action runs once                   | The send's own limit                                                                                                                                 | One key acts once                                             |
+| Context after a change | The assistant keeps the context            | The turn's next step asks                                 | No context record yet, so the sources are asked again                         | After 3 seconds, nothing is added                                                                                                                    | A context record already there stops a second ask             |
 
 **An imported summary.** It has a null zone, and shows its time in the zone of the opening it is
 sent with.
@@ -266,8 +266,8 @@ sent with.
   went, and the names that a `catalog` gained or lost.
 - A result's `loads` are sent as it first held them, byte for byte, until its record goes. Their
   names outlive the words, so `readTools` gets them as `carried`. They carry over whenever a
-  compaction, a changed prompt or model, an expiry or a forget opens a transcript. A fresh start
-  carries none.
+  compaction, a changed prompt or model, or an expiry opens a transcript. A fresh start carries
+  none.
 - `ToolUse.loaded` holds every tool in the request that the answer came from, and no later one. With
   `null`, the use goes on, and the operation's own checks still stand.
 - A use of a tool that no request of this transcript held in full is refused, and says to search. A
@@ -290,8 +290,7 @@ sent with.
 - An action that waits for you or failed brings no `changed`.
 - All sources share 3 seconds. One that is late or fails adds nothing, says nothing to the model and
   is logged without its words. At a turn's start, a failed source still says so to the model.
-- Forgetting what an action's result came from also erases each block given for its change, even a
-  block that names no source.
+
 - The loop keeps a context record even when no source answered, so a restart doesn't ask again. The
   record names the request whose answer made the change. A message that joined the turn meanwhile
   still gets a context of its own.
@@ -335,11 +334,9 @@ sent with.
   any of them, and says that they are gone. When an earlier rebuild of the turn already took calls
   out, the new transcript holds none of the turn's calls and says so.
 - Only `cutBy: 'restart'` counts toward the 3.
-- A forget wakes the loop through `step.forgotten`. The loop looks for a record the request was
-  built from that lost its words, and for a picture it carries that is gone. When it finds either,
-  it ends the request with `cutBy: 'forget'`. Otherwise the request goes on.
-- The transaction that keeps an answer or a summary looks for both once more, and keeps neither when
-  either is gone.
+- Forgetting an item leaves a request in progress alone. The model can still answer from what it
+  already received.
+
 - nixie asks for a summary at the end of the live transcript, with the same prompt, tools and
   messages as a turn, so the request reads from the prompt cache. It never copies the transcript
   into a separate request.
@@ -436,8 +433,7 @@ sent with.
 
 ## Accepted risks
 
-- **A forget can't call back a request that has left.** The provider keeps what it received, and the
-  confirmation of a forget says so.
+- **A forget can't call back a request that has left.** The provider keeps what it received.
 
 ## Builder decides
 
@@ -451,8 +447,6 @@ sent with.
   empty and its `canLoadTools` rests on the other APIs.
 - Nobody has recorded how long each provider stays silent at its highest thinking level, and no test
   holds a stream silent for more than 5 minutes. `silentAfterMs` rests on neither.
-- No test forgets a tool's result while a request that carries it is out. The tests forget a message
-  and a file.
 
 ## Out of scope
 
