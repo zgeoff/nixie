@@ -269,6 +269,6 @@ test('it names a check whose brief is forgotten without its words', async () => 
   const cards = await twins.readStopCards();
 
   expect(cards.map((card) => card.value.fields)).toStrictEqual([
-    [{ label: 'Check', value: 'A check whose first message is forgotten' }],
+    [{ label: 'Check', value: 'Untitled check' }],
   ]);
 });

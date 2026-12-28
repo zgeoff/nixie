@@ -5,6 +5,6 @@ test('it shows the subject of a thread', () => {
   expect(formatThreadSubject('Ferry fares')).toBe('Ferry fares');
 });
 
-test('it names a thread whose subject was forgotten', () => {
-  expect(formatThreadSubject('')).toBe('A forgotten thread');
+test('it gives a neutral name to a thread with no subject, such as one that began with only a file', () => {
+  expect(formatThreadSubject('')).toBe('Untitled thread');
 });

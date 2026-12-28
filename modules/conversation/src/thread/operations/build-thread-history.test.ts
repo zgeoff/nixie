@@ -123,7 +123,7 @@ test('it pages a long history from the newest back', async () => {
   }).toMatchObject({ newest: 50, older: { next: null, items: { length: 12 } } });
 });
 
-test('it gives your own chat a name, so a message from it is never from a forgotten thread', async () => {
+test('it gives your own chat a name, before and after its first message', async () => {
   const ctx = await setupTest();
 
   ctx.scriptMain({ text: 'Hello.' });

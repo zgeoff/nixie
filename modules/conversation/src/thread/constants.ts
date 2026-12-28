@@ -7,7 +7,7 @@ export const INBOX_PREFIX = 'conversation-inbox/';
 export const ORIGINAL_MEMBERSHIP_ID = 'conversation-original';
 
 // What the original chat is called where a thread's subject shows. It has no first line of its own,
-// and an empty subject reads as a forgotten one.
+// and an empty subject reads as a thread with no title.
 export const CHAT_NAME = 'Your chat';
 
 export const THREAD_KINDS = {

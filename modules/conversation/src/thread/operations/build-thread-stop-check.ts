@@ -128,5 +128,5 @@ async function readCheckName(
 
   const line = pickFirstLine(text ?? '');
 
-  return line === '' ? 'A check whose first message is forgotten' : line;
+  return line === '' ? 'Untitled check' : line;
 }

@@ -102,7 +102,7 @@ async function readDestination(
 
   const subject = await readSubject(tx, parts, threadID);
 
-  return subject === '' ? 'A thread whose first message is forgotten' : subject;
+  return subject === '' ? 'Untitled thread' : subject;
 }
 
 interface Sending {

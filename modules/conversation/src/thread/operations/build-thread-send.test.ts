@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { pickDoneValue } from '../../test-utils/pick-done-value.ts';
 import { startThreadHost } from '../../test-utils/start-thread-host.ts';
 
 function setupTest() {
@@ -400,6 +401,38 @@ test('it names the thread on the card that writes in it', async () => {
         { label: 'Thread', value: 'Count the pears.' },
         { label: 'Message', value: 'And the plums?' },
       ],
+    },
+  });
+});
+
+test('it names a thread that began with only a file as untitled, not as forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('conversation.send');
+  ctx.scriptCheck({ text: 'It shows a robin.' });
+
+  const created = await ctx.you().act('conversation.create', { message: '', files: ['file-1'] });
+
+  await ctx.settle();
+
+  const threadID = pickDoneValue(created).threadID;
+
+  await ctx
+    .agentAt('conversation')
+    .act('conversation.send', { threadID, message: 'Which bird is it?' });
+
+  const page = await ctx.readThread(threadID);
+  const [card] = await ctx.readQuestions();
+
+  expect({ subject: page.subject, card: card?.description }).toMatchObject({
+    subject: '',
+    card: {
+      value: {
+        fields: [
+          { label: 'Thread', value: 'Untitled thread' },
+          { label: 'Message', value: 'Which bird is it?' },
+        ],
+      },
     },
   });
 });

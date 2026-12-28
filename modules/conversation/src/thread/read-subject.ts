@@ -5,7 +5,8 @@ import { readMessageText } from './state/read-message-text.ts';
 import { readPublications } from './state/read-publications.ts';
 import type { ThreadParts } from './types.ts';
 
-// The first line of the first message, which is empty once that is forgotten.
+// The first line of the first message, which is empty once that is forgotten, or when it holds only
+// files.
 export async function readSubject(
   tx: ReadTx<ChatScope>,
   parts: Pick<ThreadParts, 'chat'>,
