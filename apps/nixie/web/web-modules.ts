@@ -1,6 +1,5 @@
 import type { WebModule } from '@heynixie/web';
 import {
-  backupsModule,
   buildMomentsModule,
   buildNotebookModule,
   buildWalletModule,
@@ -134,5 +133,4 @@ export const webModules: readonly WebModule<string>[] = [
   buildWalletModule({ cardsPage: '/vault', linkPayer: linkPayerThread }),
   walletCards,
   healthModule,
-  backupsModule,
 ];

@@ -80,7 +80,6 @@ async function setupTest() {
           GITHUB_STEP_SUMMARY: join(folder, 'summary'),
           GITHUB_SHA: 'a1b2c3',
           NIXIE: `r/nixie@sha256:${'a'.repeat(64)}`,
-          BACKUP: `r/nixie-backup@sha256:${'b'.repeat(64)}`,
           CODE: `r/nixie-code@sha256:${'c'.repeat(64)}`,
           COMPUTER: `r/nixie-computer@sha256:${'e'.repeat(64)}`,
           DRAW: `r/nixie-draw@sha256:${'d'.repeat(64)}`,
@@ -97,7 +96,6 @@ test('it takes every image through the release under a rehearsal version', async
   expect({ exitCode: result.exitCode, tags: ctx.readTags() }).toStrictEqual({
     exitCode: 0,
     tags: [
-      'r_nixie-backup:0.0.0-rehearsal',
       'r_nixie-code:0.0.0-rehearsal',
       'r_nixie-computer:0.0.0-rehearsal',
       'r_nixie-draw:0.0.0-rehearsal',

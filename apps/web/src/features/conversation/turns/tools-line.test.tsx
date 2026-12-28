@@ -36,10 +36,7 @@ function setupTest() {
             ],
           }}
         />,
-        {
-          nixie: stub.nixie,
-          modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
-        },
+        { nixie: stub.nixie },
       ),
   };
 }
@@ -169,7 +166,9 @@ test('it forgets what a tool was given and what came back, and says what stays',
 
   await ctx.user.click(confirm);
 
-  const line = await rendered.findByText('The shed keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   const calls = ctx.stub.calls.filter((call) => call.operation === 'kernel.forget');
 

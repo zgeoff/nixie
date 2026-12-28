@@ -84,7 +84,7 @@ async function setupTest() {
         const db = new Database(join(folder, name, file), { create: false, readwrite: true });
 
         try {
-          db.run('alter table storage_copy drop column paired');
+          db.run('alter table storage_copy drop column apart_rows');
         } finally {
           db.close();
         }
@@ -150,11 +150,11 @@ test('#writeStoreCopy keeps the rows kept apart out of the data file, in the sec
     apart: [{ id: 'gate' }],
     mark: [
       {
-        paired: 1,
         copy_id: 'copy',
         taken_at_ms: 10_000,
         seq: 1,
         lines: '[{"lineID":"store.db-line","fromSeq":0}]',
+        apart_rows: 1,
       },
     ],
   });

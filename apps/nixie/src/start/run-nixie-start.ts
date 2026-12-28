@@ -9,7 +9,6 @@ import { toErrorFields } from '@heynixie/logger';
 import { createCapsolver } from '@heynixie/solver-capsolver';
 import {
   checkDataFile,
-  createBackupSource,
   createDiskCheck,
   createFilesCheck,
   createFilesFolder,
@@ -41,9 +40,6 @@ import type { MountedFiles } from './types.ts';
 
 export interface StartSettings extends NixieSettings {
   readonly webDir: string | null;
-
-  // The folder nixie shares with the backup job, even while scheduled backups are off.
-  readonly backupDir: string | null;
 }
 
 type StopReport = Awaited<ReturnType<NixieHost['stop']>>;
@@ -60,7 +56,6 @@ export async function runNixieStart(
     checkDataFile(settings.dataPath) ??
     readFoldersIssue({
       filesDir: settings.filesDir,
-      backupDir: settings.backup?.folder ?? null,
       dataPath: settings.dataPath,
       rootKeyPath: settings.rootKeyPath,
       requestCopiesDir: settings.requestCopies?.folder ?? null,
@@ -247,11 +242,6 @@ async function openHost(
 
   const encoder = pickNixieEncoder(settings.encoderDir);
 
-  const keptFolder = {
-    filesDir: settings.filesDir,
-    listKept: () => listKeptInFolder(opened.store),
-  };
-
   // Closes the store itself when it refuses or throws.
   const hosted = await openCopiedHost(opened, settings, {
     ...deps,
@@ -267,17 +257,17 @@ async function openHost(
       createStoreCheck(opened.store),
       createDiskCheck(
         {
-          paths: [
-            settings.dataPath,
-            settings.filesDir,
-            settings.backup?.folder,
-            settings.requestCopies?.folder,
-          ].filter((path) => path !== null && path !== undefined),
+          paths: [settings.dataPath, settings.filesDir, settings.requestCopies?.folder].filter(
+            (path) => path !== null && path !== undefined,
+          ),
           fullPercent: DISK_FULL_PERCENT,
         },
         io.readVolume,
       ),
-      createFilesCheck(keptFolder),
+      createFilesCheck({
+        filesDir: settings.filesDir,
+        listKept: () => listKeptInFolder(opened.store),
+      }),
     ],
     ...started.model,
     computerSettings: {
@@ -290,22 +280,6 @@ async function openHost(
       pendingNoticeAfterMs: settings.vaultPendingNoticeAfterMs ?? null,
       failedPagesKept: settings.vaultDumpsKept ?? null,
     },
-    ...(settings.backup === null
-      ? {}
-      : {
-          backups: createBackupSource(
-            opened.store,
-            opened.keyRing,
-            {
-              dataPath: settings.dataPath,
-              backup: settings.backup,
-              keptFolder,
-              rootKeyPath: settings.rootKeyPath,
-              listKeptFiles: listKeptInFolder,
-            },
-            deps,
-          ),
-        }),
     ...(encoder === null ? {} : { encoder }),
     ...(settings.filesDir === null
       ? {}
@@ -335,14 +309,14 @@ async function openHost(
   return { store: opened.store, nixie: hosted.nixie };
 }
 
-// Makes the files folder that the backup job looks for, or says why it can't. A folder that is gone
-// while nixie keeps files in it stays gone, so the job refuses it, since an empty one would pass for
-// all of them.
+// Makes the files folder that a backup looks for, or says why it can't. A folder that is gone while
+// nixie keeps files in it stays gone, so a backup refuses it, since an empty one would pass for all
+// of them.
 async function createFirstFilesFolder(
   store: SqliteStore,
   settings: StartSettings,
 ): Promise<Refusal | null> {
-  if (settings.backup === null || settings.filesDir === null) {
+  if (settings.filesDir === null) {
     return null;
   }
 
@@ -421,7 +395,6 @@ async function runUntilStopped(
       folder,
       dataPath: settings.dataPath,
       filesDir: settings.filesDir,
-      backupDir: settings.backupDir,
       rootKeyPath: settings.rootKeyPath,
       listKeptFiles: listKeptInFolder,
       clock: deps.clock,

@@ -157,7 +157,7 @@ test.each([
   ['the files folder', 'files'],
   ['a folder inside the files folder', 'files/older'],
   ['the files folder reached through a link', 'linked'],
-])('it refuses a file in %s, which a backup job sends to storage', async (_case, name) => {
+])('it refuses a file in %s, which a backup copies or a deployment ships', async (_case, name) => {
   const ctx = setupTest({ kind: 'written', remove: () => {} });
 
   mkdirSync(join(ctx.filesDir, 'older'), { recursive: true });

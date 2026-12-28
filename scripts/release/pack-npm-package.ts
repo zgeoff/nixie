@@ -13,9 +13,6 @@ interface PackOptions {
 
   // an empty folder, which gets the build and the tarball
   readonly outputPath: string;
-
-  // the release's backup image, by its version tag and digest, for the Kubernetes component
-  readonly backupImage: string;
 }
 
 const ROOT = join(import.meta.dir, '../..');
@@ -47,17 +44,6 @@ export async function packNpmPackage(options: PackOptions): Promise<string> {
     target: 'node',
     format: 'esm',
     packages: 'external',
-    plugins: [
-      {
-        name: 'release-backup-image',
-        setup: (build) => {
-          build.onLoad({ filter: /release\/release-backup-image\.ts$/u }, () => ({
-            contents: `export const RELEASE_BACKUP_IMAGE = ${JSON.stringify(options.backupImage)};`,
-            loader: 'ts',
-          }));
-        },
-      },
-    ],
   });
 
   const code = await Promise.all(built.outputs.map((output) => output.text()));

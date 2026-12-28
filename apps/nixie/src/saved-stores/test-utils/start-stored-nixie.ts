@@ -1,5 +1,4 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import type { BackupStaging } from '@heynixie/backup-set';
 import type { CodingService } from '@heynixie/coding';
 import { openUserPage } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
@@ -37,7 +36,7 @@ import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
 import { buildStoryPages } from './build-story-pages.ts';
 import { buildStoryShed } from './build-story-shed.ts';
-import { HOUR_MS, IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
+import { IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
 import { followStoryScreen } from './follow-story-screen.ts';
 import { openStoryScripts } from './open-story-scripts.ts';
 import type { ChangeFeatures, StoryNixie } from './types.ts';
@@ -59,9 +58,6 @@ interface StoredNixiePlan {
 
   // The mailbox at the mail service, which outlives a restart too.
   readonly mailbox: FastmailMailbox;
-
-  // The folder nixie shares with the backup job, which outlives a restart too.
-  readonly staging: BackupStaging;
 
   // Answers on every socket, because only a call opens one.
   readonly speech: StoryNixie['speech'];
@@ -100,14 +96,12 @@ export type StoredNixie =
     }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
-// The line of history that each copy of the store is on.
-const LINE_ID = 'story';
 const uploadRoom = z.object({ file: z.string() });
 const liveView = z.object({ connectionID: z.string(), actionID: z.string() });
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
-// only what is queued, stand-ins for the network and for each copy of the store, a feature that keeps
-// secrets and saves files, and no worker running. The caller stops it.
+// only what is queued, a stand-in for the network, a feature that keeps secrets and saves files, and
+// no worker running. The caller stops it.
 export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNixie> {
   await using cleanup = new AsyncDisposableStack();
 
@@ -177,23 +171,6 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       scripts,
       pages: buildStoryPages(plan.runtime),
       wakeAfterMs: IDLE_WAKE_MS,
-      backups: {
-        everyMs: HOUR_MS,
-        staging: plan.staging,
-        copyStore: async () => {
-          const logSeq = await store.withReadTransaction((tx) => log.readHeadSeq(tx));
-
-          return {
-            copyID: 'copy',
-            logSeq,
-            lacksFiles: false,
-            stagedFiles: [],
-            lines: [{ lineID: LINE_ID, fromSeq: 0 }],
-          };
-        },
-        readLineID: () => Promise.resolve(LINE_ID),
-        openCopy: () => Promise.resolve({ kind: 'opens', keptFiles: [] }),
-      },
       network: {
         localOrigins: new Set(),
         fetch: async (pass, url, init) => {

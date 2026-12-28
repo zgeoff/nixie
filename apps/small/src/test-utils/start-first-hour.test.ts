@@ -1,7 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { BACKUP_EVERY_MS } from '../constants.ts';
 import { startFirstHour } from './start-first-hour.ts';
 
 async function setupTest() {
@@ -62,20 +61,6 @@ async function setupTest() {
 
       await waitForText(reply);
     },
-
-    // The number of the backup that waits for the job, once it is a later one.
-    waitForBackup: (after: number): Promise<number> =>
-      waitFor(async () => {
-        const read = await small.openClient().act('backups.read', {});
-
-        invariant(read.kind === 'done' && read.value.state === 'on', 'the backups are on');
-
-        const set = read.value.waiting?.set ?? 0;
-
-        invariant(set > after, 'no later backup waits yet');
-
-        return set;
-      }),
 
     // Presses approve on the one open card.
     approve: async (): Promise<void> => {
@@ -155,22 +140,14 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
   await ctx.approve();
   await ctx.waitForText('The carrier takes it there.');
 
-  // Forget the request while the first backup still waits for the job.
   const asked = await ctx.waitForText('Have parcel GD48213 taken to 3 Fern Street.');
-  const earlier = await ctx.waitForBackup(0);
 
   await ctx
     .openClient()
     .act('conversation.forget', { messageID: asked.messageID }, { clientActionID: 'forget' });
 
-  // The job accepts the original snapshot. The next scheduled copy reflects the forget.
-  ctx.writeReceipt(earlier);
-  ctx.clock.advance(BACKUP_EVERY_MS);
-
-  const backup = await ctx.waitForBackup(earlier);
-
-  // Restore that backup, and resume.
-  await ctx.restore(backup);
+  // Restore a backup, and resume.
+  await ctx.restoreBackup();
   await ctx.signIn('the kitchen tablet, again');
 
   const held = await ctx.openClient().act('kernel.status', {});

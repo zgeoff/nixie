@@ -1,30 +1,35 @@
 # Back up and restore a store
 
-Let nixie [back itself up on a schedule](#back-up-on-a-schedule), or [back up by hand](#back-up)
-before you move nixie to another disk. Restoring an older backup can bring back items you forgot,
-even over the same installation. [Delete older copies yourself](#after-a-forget) to remove them.
+Back nixie up [by hand](#back-up) before you move it to another disk, and
+[on a schedule](#back-up-on-a-schedule) with your own scheduler. Restoring an older backup can bring
+back items you forgot, even over the same installation.
+[Delete older copies yourself](#after-a-forget) to remove them.
 
-Run each `nixie` command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH`, `NIXIE_FILES_DIR`
-and `NIXIE_BACKUP_DIR` as `nixie start`, except in the trial restore in
-[After a forget](#after-a-forget). Give that restore a data path and a files folder of its own, and
-no backup folder. When a `nixie` command can't go on, it prints `refused <reason>:` and the cause,
-and most refusals then say what to do. When `nixie start` refuses, read the same in the `reason` and
-`detail` of its `nixie.start_refused` log line.
+Run each `nixie` command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and
+`NIXIE_FILES_DIR` as `nixie start`, except when you [test a restore](#test-a-restore). When a
+`nixie` command can't go on, it prints `refused <reason>:` and the cause, and most refusals then say
+what to do. When `nixie start` refuses, read the same in the `reason` and `detail` of its
+`nixie.start_refused` log line.
+
+If you come from a release that sent backups to storage itself, first
+[move its backups to your own schedule](#upgrade-from-a-release-with-the-backup-job).
 
 ## Back up
 
-1. Run the backup, and name a folder that doesn't exist yet. Keep it out of `NIXIE_BACKUP_DIR`,
-   where nixie removes old copies, and out of `NIXIE_FILES_DIR`, where nixie keeps your files. The
-   backup refuses both with `folder-reserved`.
+1. Run the backup, and name a folder that doesn't exist yet. Keep it out of `NIXIE_FILES_DIR`, where
+   nixie keeps your files. The backup refuses that folder with `folder-reserved`.
 
    ```bash
    nixie backup --to <backup_folder>
    ```
 
-   Expect: `backed up <data_path> into <backup_folder>`, with how long the copy took.
+   Expect: `backed up <data_path> into <backup_folder>`, with how long the copy took, and exit
+   code 0.
 
 2. Keep a copy of the root key file at `NIXIE_ROOT_KEY_PATH` somewhere safe, apart from the backup.
    The backup holds no root key, and opens only with that key.
+3. Encrypt the folder before it leaves the machine. nixie seals the contents of each record, but
+   someone without the root key can still read other parts of the database.
 
 When nixie is running, it makes the copy itself, and works on meanwhile. A running nixie copies the
 files folder that `nixie start` has in `NIXIE_FILES_DIR`, and ignores the command's own
@@ -33,169 +38,76 @@ only when you set `NIXIE_FILES_DIR`. When nixie keeps files in a folder and you 
 out, the command refuses.
 
 The backup folder holds `nixie.db` and `keys.db`, and only the user who owns the store can open it.
-When the backup copies the files folder, the backup folder also holds `files`, with each whole file
-from the files folder. The backup leaves out each half-written file, whose name ends in `.partial`.
-When the files folder doesn't exist yet, because nixie has kept no files, make an empty folder at
-`NIXIE_FILES_DIR` before you back up.
+Keep the two files together. When the backup copies the files folder, the backup folder also holds
+`files`, with each whole file from the files folder. The backup leaves out each half-written file,
+whose name ends in `.partial`. When nixie has kept files and their folder is gone, the backup
+refuses. Put the folder back, or fix `NIXIE_FILES_DIR`.
 
 ## Back up on a schedule
 
-By default, nixie stages a backup every hour. A separate program, `nixie-backup`, encrypts the
-copies with [restic](https://restic.net) and sends them to storage. It keeps the keys for each
-backup in a separate repository for as long as it keeps the data. Rotation leaves keys from earlier
-releases tagged `publish-N` in place. An older backup in another repository can still need those
-keys.
+Schedule `nixie backup` with your own tools, such as cron and [restic](https://restic.net). nixie
+sends no backup anywhere, deletes none, and doesn't tell you when one is late. The example below
+backs up a nixie on this machine. For the commands in containers, see
+[Compose](../guides/compose.md#back-up) or [Kubernetes](../guides/kubernetes.md#back-up).
 
-Stop the old job before upgrading nixie and the job together. An old job can delete older keys when
-it sends a waiting copy, and it refuses copies staged by the new server. Keep old jobs away from
-these repositories even if you roll back the server. The new job can still send older copies using
-the live files folder. New copies include the encrypted files they need, so allow space for them in
-`NIXIE_BACKUP_DIR`. Keep the same two repositories, passwords and settings.
-
-The [Compose](../guides/compose.md) and [Kubernetes](../guides/kubernetes.md) installs run both for
-you, so do only steps 2 and 4 here, and give the job its settings as those guides say.
-
-1. Build the job in a checkout of this repository, on a machine with Bun and restic. Where this
-   runbook says `nixie-backup`, run `bun <checkout>/apps/backup-job/dist/main.js`.
+1. Make one restic repository for each nixie with `restic init`. Keep its password and your copy of
+   the root key somewhere safe, apart from the backups. Without both, no backup opens.
+2. Save this script as `back-up-nixie.sh`. Give it the settings of `nixie start` and the variables
+   that restic needs for your storage:
 
    ```bash
-   cd apps/backup-job && bun run build
+   #!/usr/bin/env bash
+   set -euo pipefail
+
+   folder="<backups_folder>/$(date -u +%Y%m%dT%H%M%SZ)"
+
+   nixie backup --to "$folder"
+   restic backup --host nixie "$folder"
+   rm -rf "$folder"
+   restic forget --host nixie --group-by host --prune \
+     --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6
    ```
 
-   Expect: `dist/main.js`.
+   Keep `--group-by host`, because each backup has a folder name of its own, and restic otherwise
+   keeps every one. When restic can't send a backup, the script stops and leaves the folder there.
+   Send or delete it yourself.
 
-2. Make two empty places in your storage, one for the data and one for the keys. Check whether your
-   storage keeps deleted versions and how long they stay. They can still hold items you forgot.
-3. Start nixie with `NIXIE_BACKUP_DIR` set to a folder that isn't inside `NIXIE_FILES_DIR` and
-   doesn't hold it, the store or the root key. To back up more or less often, set
-   `NIXIE_BACKUP_EVERY` to a duration such as `30m`. To turn these backups off, set it to `off`.
+3. Run the script from your scheduler, as the user that nixie runs as:
 
-   Expect: a folder such as `000000000001` in the backup folder, with a file named `complete`.
-
-4. Choose one password for the data repository and one for the key repository. Keep both somewhere
-   safe, apart from the backups and beside your copy of the root key. Without all three, no backup
-   in storage opens.
-5. Run the job every few minutes from your scheduler, as the user that nixie runs as. Give it
-   nixie's `NIXIE_BACKUP_DIR` and `NIXIE_FILES_DIR`, the settings below, and the variables that
-   restic needs for your storage, such as `AWS_ACCESS_KEY_ID`. Never give nixie the passwords or
-   those variables.
-
-   ```bash
-   nixie-backup run
+   ```text
+   0 * * * * <scripts_folder>/back-up-nixie.sh
    ```
 
-   Expect: a log line with `"event":"backup.published"`, and exit code 0. The job makes both
-   repositories when it sends its first backup.
+   Expect: exit code 0, and the new backup in `restic snapshots`. Have your scheduler tell you when
+   the script fails or stops running.
 
-   Without a scheduler, keep `nixie-backup loop` running instead.
-
-| Setting for the job                                            | What it holds                                        |
-| -------------------------------------------------------------- | ---------------------------------------------------- |
-| `NIXIE_BACKUP_DATA_REPOSITORY`                                 | The restic address of the data repository            |
-| `NIXIE_BACKUP_DATA_PASSWORD`                                   | Its password                                         |
-| `NIXIE_BACKUP_KEY_REPOSITORY`                                  | The restic address of the key repository             |
-| `NIXIE_BACKUP_KEY_PASSWORD`                                    | Its password                                         |
-| `NIXIE_BACKUP_RESTIC`                                          | The path of restic, when it isn't on the `PATH`      |
-| `NIXIE_BACKUP_POLL_SECONDS`                                    | Seconds the loop waits between passes: 60 by default |
-| `NIXIE_BACKUP_KEEP_HOURLY`, `_DAILY`, `_WEEKLY` and `_MONTHLY` | How many backups stay, by default 24, 7, 4 and 6     |
-
-The job rotates older backups once it verifies a new pair. When the backup lacks files, the job
-keeps older backups because they may hold the only copies of those files.
-
-To move to other storage, change both repository addresses together. The job refuses to start a new
-key repository while the data repository holds backups. Keep the old passwords and root key until
-you have checked the new backup and decided which old copies to delete.
-
-Give each nixie its own two repositories, also when one started as a copy of the other. The job
-can't tell two copies of one store apart, so either job could rotate away the other's backups.
-
-If the job reports `the key repository may hold keys for another nixie or an earlier store`, it
-stopped before rotation could delete those backups. Choose one:
-
-- **To go on from those backups,** stop nixie and move aside the files that it wrote since you
-  installed it: the store at `NIXIE_DATA_PATH`, with every file beside it whose name starts with the
-  store's. Then [fetch the newest backup](#fetch-a-backup-from-storage) and restore it, with the
-  root key that belongs to it.
-- **To start afresh and keep those backups,** give the job a new address for each repository, then
-  run `nixie stage-backup` and the job. Both addresses can be new folders in the same storage. Keep
-  the old passwords and the old root key for as long as you keep the old backups.
-- **To start afresh and lose those backups,** which you can't undo, delete everything at both
-  addresses, then run `nixie stage-backup` and the job.
-
-To back up at once, run `nixie stage-backup`, then the job. nixie refuses with `set-waits` while an
-earlier copy still waits for the job.
-
-`nixie health` reports backups as not ready after two intervals in which storage received none, or
-when the newest backup doesn't open. To check that it opens, nixie asks the job for it every 30
-days.
-
-## Fetch a backup from storage
-
-1. On the host that you restore to, set the job's repository settings and your storage's variables.
-   Read access to storage is enough. Where nixie or its job already runs, also set
-   `NIXIE_BACKUP_DIR` and `NIXIE_FILES_DIR` as the job has them, so that the fetch can refuse a
-   folder inside either one.
-2. To go back further than the newest backup, list the backups in storage, and copy the `snapshotID`
-   of the one you want from a line whose `repository` is `data`. Its `time` is when the job sent it
-   to storage, in UTC.
-
-   ```bash
-   nixie-backup snapshots
-   ```
-
-   The list includes unfinished snapshots and data whose keys are missing. If the fetch refuses one
-   of those, choose another.
-
-3. Fetch the newest backup into an empty folder, or one that doesn't exist yet, outside
-   `NIXIE_BACKUP_DIR` and `NIXIE_FILES_DIR`:
-
-   ```bash
-   nixie-backup fetch --to <backup_folder>
-   ```
-
-   Expect: a log line with `"event":"backup.fetched"`. To go back further, add
-   `--data-snapshot <snapshot_id>` with the whole ID from the list. The fetch takes the keys that
-   belong to that backup. By default it selects the newest complete pair.
-
-4. Put your copy of the root key at `NIXIE_ROOT_KEY_PATH`, then [restore](#restore) from
-   `<backup_folder>`.
-5. Delete `<backup_folder>` once nixie runs on the restored store. It holds the keys beside the
-   data.
-
-Earlier releases kept only the newest keys. To fetch older data from those releases, use
-`--data-snapshot`. The job first looks for the snapshot's original keys. If they're gone, it checks
-whether the newest keys from those releases fit that snapshot. It can't recover words whose keys
-those releases already removed.
-
-When a fetch is cut short, the next one into the same folder refuses with `unfinished`. Delete
-`<backup_folder>.partial`, or what the fetch left in a `<backup_folder>` that you made for it. Then
-fetch again.
+4. [Test a restore](#test-a-restore) from storage now, and again every few months.
 
 ## Restore
 
 A restore replaces the store with the backup's data and keys. You lose what nixie wrote since the
-backup, and items you forgot can come back. A complete backup needs no keys from the live store.
-Keep `nixie.db` and `keys.db` together. If the backup marks are missing or incompatible, choose a
-complete backup.
+backup, and items you forgot can come back. A complete backup needs no keys from the live store. If
+the restore refuses because `nixie.db` and `keys.db` don't belong together, or because `keys.db` has
+lost keys, choose another backup.
 
 When the backup holds `files`, the restore adds each file that the files folder lacks, and never
-replaces or removes a file there. When you set `NIXIE_BACKUP_DIR` to the folder that nixie shares
-with a backup job, the restore also removes the sets that wait there, because they are copies of the
-store you replace. Before you confirm, copy out any set in the warning that you want to keep.
+replaces or removes a file there.
 
-1. Stop nixie.
-2. Run the restore without `--yes`, and read the warning it prints:
+1. Get the backup's folder back onto this machine, such as with
+   `restic restore latest --target <empty_folder>`. Put your copy of the root key at
+   `NIXIE_ROOT_KEY_PATH`.
+2. Stop nixie.
+3. Run the restore without `--yes`, and read the warning it prints:
 
    ```bash
    nixie restore --from <backup_folder>
    ```
 
    Expect: a `warning:` line that says what the restore loses or brings back, then a line about the
-   files it adds when the backup holds `files`, then a `warning:` line with the sets it removes when
-   any wait in `NIXIE_BACKUP_DIR`, then `refused unconfirmed:` and the command with `--yes`. Nothing
-   changes.
+   files it adds when the backup holds `files`, then `refused unconfirmed:` and the command with
+   `--yes`. Nothing changes.
 
-3. Run it again with `--yes`:
+4. Run it again with `--yes`:
 
    ```bash
    nixie restore --from <backup_folder> --yes
@@ -203,23 +115,69 @@ store you replace. Before you confirm, copy out any set in the warning that you 
 
    Expect: `restored <data_path> from <backup_folder>`.
 
-4. Start nixie. It starts held: until you resume it, no task, timer, approval or send runs, and the
+5. Start nixie. It starts held: until you resume it, no task, timer, approval or send runs, and the
    conversation keeps your messages without an answer. For the reason, read
    [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
-5. Sign each device in again with a code from `nixie enrol-code`. The first start signed every
+6. Sign each device in again with a code from `nixie enrol-code`. The first start signed every
    device out, so a device that you signed out after the backup can't get back in.
-6. Check that this is the time you want. You can
+7. Check that this is the time you want. You can
    [go forward to a later backup](#go-forward-to-a-later-backup) while you still have it.
-7. To run the held work again, press **Resume nixie** in the banner the web client shows on every
+8. To run the held work again, press **Resume nixie** in the banner the web client shows on every
    page, or run `nixie resume` on the host. To read what the restore cut first, run
    `nixie recovery`.
+9. Delete `<backup_folder>` once you no longer need it on this machine. It holds the keys beside the
+   data.
+
+## Test a restore
+
+Restore a backup into a folder of its own. Your live nixie can keep running.
+
+1. Make an empty folder for the trial. Restore the backup into it without `--yes`, with a data path
+   and a files folder of its own, so the restore never touches your live store. Use the root key for
+   the backup as `<root_key_path>`. Keep `env -i` on each command so a live configuration file can't
+   override the trial paths:
+
+   ```bash
+   mkdir <trial_folder>
+   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
+     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
+     nixie restore --from <backup_folder>
+   ```
+
+   Expect: `warning: there is no store at <trial_folder>/nixie.db`, then `refused unconfirmed:`.
+   When the warning names your live store, stop, and fix the data path.
+
+2. Run the same restore with `--yes`:
+
+   ```bash
+   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
+     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
+     nixie restore --from <backup_folder> --yes
+   ```
+
+   Expect: `restored <trial_folder>/nixie.db from <backup_folder>`.
+
+3. Start nixie on the restored store with only the settings below. `env -i` leaves out the rest of
+   your live settings, so the trial runs no model and serves no port:
+
+   ```bash
+   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
+     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
+     nixie start
+   ```
+
+   Expect: `running <trial_folder>/nixie.db`. The backup restores, and opens with your root key.
+   When it prints an error in place of that line, keep your older backups. Fix what the error names,
+   delete `<trial_folder>`, and start again with another new backup.
+
+4. Press Ctrl+C to stop it. Expect: `stopped`. Then delete `<trial_folder>`, which holds a full copy
+   of your store and its keys.
 
 ## Go forward to a later backup
 
-You can restore any later backup you still have, even after you resume. Scheduled rotation can
-remove older backups, so [fetch the one you want](#fetch-a-backup-from-storage) first. Stop nixie
-and [restore](#restore) it over the current store. You lose any changes you made since the first
-restore.
+You can restore any later backup you still have, even after you resume. Pause your schedule first,
+so it can't delete the backup you want. Stop nixie and [restore](#restore) the later backup over the
+current store. You lose any changes you made since the first restore.
 
 ## Go back after an upgrade
 
@@ -274,70 +232,55 @@ newer copy missing `keys.db` won't restore.
 
    Expect: `restored <data_path> from <copy_folder>`.
 
-3. Start the release you had, sign in again, then check the time and resume nixie, as steps 6 and 7
+3. Start the release you had, sign in again, then check the time and resume nixie, as steps 7 and 8
    of [Restore](#restore) say.
 
 If nixie starts held, the rollback didn't qualify for an immediate restart or the store was already
 held. Start the release you had, sign in again when nixie asks for it, then check the time and
-resume nixie, as steps 6 and 7 of [Restore](#restore) say.
+resume nixie, as steps 7 and 8 of [Restore](#restore) say.
+
+## Upgrade from a release with the backup job
+
+Up to release 0.190.0, nixie staged its own backups and a separate program, `nixie-backup`, sent
+them to two restic repositories. Later releases do neither. Do these steps in order, so you're never
+without a backup. For the commands in containers, see
+[Compose](../guides/compose.md#replace-the-backup-job-of-an-older-release) or
+[Kubernetes](../guides/kubernetes.md#replace-the-backup-job-of-an-older-release).
+
+1. On the release you have, [set up your own schedule](#back-up-on-a-schedule) with a new
+   repository. Write the backups outside the folder in `NIXIE_BACKUP_DIR`, because the old release
+   refuses that one.
+2. Wait for a scheduled backup to reach your storage, then [test a restore](#test-a-restore) from
+   it.
+3. Stop the old job for good. An old job that runs later can delete keys that your older backups
+   need.
+4. Keep both old repositories, both passwords, the storage credentials, the root key, and the old
+   `nixie-backup` image or program, for as long as you may want a backup from them. Only that
+   program can pair the data in one repository with the keys in the other.
+5. Upgrade nixie. In the same change, remove `NIXIE_BACKUP_DIR` and `NIXIE_BACKUP_EVERY`, or
+   `backup_dir` and `backup_every` in the settings file. If you leave one, nixie still starts, and
+   logs a `config.unknown_key` warning that scheduled backups have stopped.
+
+To restore from the old repositories, fetch the backup with the old `nixie-backup`, as the
+[runbook of release 0.190.0](https://github.com/zgeoff/nixie/blob/v0.190.0/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage)
+says. Then [restore](#restore) the fetched folder with the release you run now. That job kept only
+the newest keys, so items you forgot before it last ran stay forgotten.
+
+nixie never deletes what the old release left in the folder that `NIXIE_BACKUP_DIR` named. Each
+numbered folder there that holds `nixie.db`, `keys.db` and `complete` is a whole backup of the
+store, without your files. To keep one, copy it somewhere else, and restore it like any other
+backup. Delete the rest once you no longer need it.
 
 ## After a forget
 
 Forget removes the item's keys from the live store. A conversation or tool result that repeated the
-words keeps its own copy. Forget leaves backups and exports alone. A backup that was waiting or
-uploading can still reach storage after you forget the item.
+words keeps its own copy. Forget leaves backups and exports alone.
 
-1. Let the job finish any waiting uploads. Check `nixie-backup snapshots` for copies in both
-   repositories, including unfinished uploads and keys left without data.
-2. Make a new backup, as [Back up](#back-up) says.
-
-3. Make an empty folder for a trial restore. Restore the new backup into it without `--yes`, with a
-   data path and a files folder of its own and no backup folder, so the restore never touches your
-   live store or the sets that wait for your backup job. Use the root key for the backup as
-   `<root_key_path>`. Keep `env -i` on both commands so a live configuration file can't override the
-   trial paths:
-
-   ```bash
-   mkdir <trial_folder>
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
-     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
-     nixie restore --from <new_backup_folder>
-   ```
-
-   Expect: `warning: there is no store at <trial_folder>/nixie.db`, then `refused unconfirmed:`.
-   When the warning names your live store, stop, and fix the data path.
-
-4. Run the same restore with `--yes`:
-
-   ```bash
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
-     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
-     nixie restore --from <new_backup_folder> --yes
-   ```
-
-   Expect: `restored <trial_folder>/nixie.db from <new_backup_folder>`.
-
-5. Start nixie on the restored store with only the settings below. `env -i` leaves out the rest of
-   your live settings, so the trial runs no model and serves no port. Your live nixie can keep
-   running. Give your live `NIXIE_ROOT_KEY_PATH` as `<root_key_path>`:
-
-   ```bash
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
-     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
-     nixie start
-   ```
-
-   Expect: `running <trial_folder>/nixie.db`. The new backup restores, and opens with your root key.
-   When it prints an error in place of that line, keep your older backups. Fix what the error names,
-   delete `<trial_folder>`, and start again from step 2 with another new backup.
-
-6. Press Ctrl+C to stop it. Expect: `stopped`. Then delete `<trial_folder>`, which holds a full copy
-   of your store and its keys.
-7. Check what you still need from older copies. Deleting the last copy is irreversible. To keep
-   scheduled backups going while replacing both repositories, point the job at two empty ones, stage
-   a backup and check that you can fetch and restore it before deleting the old repositories.
-8. Delete unwanted copies from both repositories and any versions your storage provider retained.
-   Include manual backups, fetched folders, exports and copies on other disks.
-9. Check the [upgrade copies](#go-back-after-an-upgrade) beside the store. Stop nixie before
+1. Make a new backup, as [Back up](#back-up) says, and [test a restore](#test-a-restore) from it.
+2. Check what you still need from older copies. Deleting the last copy is irreversible.
+3. Delete unwanted copies from your storage, and any versions your storage provider retained.
+   Include manual backups, restored folders, exports, copies on other disks and the repositories of
+   the [old backup job](#upgrade-from-a-release-with-the-backup-job).
+4. Check the [upgrade copies](#go-back-after-an-upgrade) beside the store. Stop nixie before
    removing obsolete copies. Leave the copy needed for an unfinished upgrade in place until you
    finish the upgrade or roll back.

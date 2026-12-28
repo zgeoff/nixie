@@ -39,7 +39,6 @@ import { readModelReceived } from './read-model-received.ts';
 import { answerRecordingAction } from './recordings/answer-recording-action.ts';
 import { listenerReceivedCommand } from './recordings/listener-received-command.ts';
 import { runGoogleConnect } from './run-google-connect.ts';
-import { runHostCLI } from './run-host-cli.ts';
 import { runTaskAdvance } from './run-task-advance.ts';
 import { sendControlRequest } from './send-control-request.ts';
 import { signInCommand } from './sign-in-command.ts';
@@ -50,6 +49,7 @@ import { addTabSetups } from './tabs/add-tab-setups.ts';
 import { taskCommand } from './task-command.ts';
 import { toolServerAction } from './tool-server-action.ts';
 import { verifyFeatures } from './verify-features.ts';
+import { writeHostBackup } from './write-host-backup.ts';
 
 const downPartSchema = z.strictObject({ part: z.string(), reason: z.string() });
 
@@ -252,45 +252,26 @@ export function createVerifyRegistry(env: Env): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateDisk, input),
     })
     .action({
-      name: 'stage-backup',
+      name: 'backup',
       summary:
-        'Ask for a backup on the host with `nixie stage-backup`, and return what it printed. When nixie refuses, the error holds its reason',
+        'Back nixie up on the host with `nixie backup --to` a new folder beside its store, and return the folder. When nixie refuses, the error holds its reason',
       effect: 'write',
-      input: z.strictObject({}),
-      data: z.strictObject({ printed: z.string() }),
-      run: async (_input, ctx) => {
-        const printed = await runHostCLI(ctx, ['stage-backup']);
-
-        return { printed: printed.trim() };
-      },
-    })
-    .action({
-      name: 'ship-backup',
-      summary:
-        'Have the backup job make one pass into storage on this disk, which needs restic on the PATH. With --storage broken, storage refuses the copy. It moves the clock a minute, so nixie hears of it at once',
-      effect: 'write',
+      targets: ['local'],
       timeoutMs: 120_000,
-      input: controlRoutes.shipBackup.input,
-      data: controlRoutes.shipBackup.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.shipBackup, input),
+      input: z.strictObject({}),
+      data: z.strictObject({ folder: z.string() }),
+      run: async (_input, ctx) => ({ folder: await writeHostBackup(ctx) }),
     })
     .action({
       name: 'restore-backup',
       summary:
-        'Stop nixie, put the backup whose data has the ID --snapshot in place, and start it again. Restore uses the snapshot’s own keys. Use --set-store-aside to simulate a fresh installation. It signs every browser out, so run `sign-in` next',
+        'Stop nixie, put the backup in the folder --folder in place of its store with `nixie restore`, and start it again. Take the folder from `action backup`. Use --set-store-aside to simulate a fresh installation. It signs every browser out, so run `sign-in` next',
       effect: 'write',
+      targets: ['local'],
       timeoutMs: 120_000,
       input: controlRoutes.restoreBackup.input,
       data: controlRoutes.restoreBackup.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.restoreBackup, input),
-    })
-    .command({
-      path: ['backups'],
-      summary: 'List the backups in storage, each with its ID and the time the job shipped it',
-      effect: 'read',
-      args: z.strictObject({}),
-      data: controlRoutes.backups.output,
-      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.backups, {}),
     })
     .action({
       name: 'plan-sign-in',

@@ -5,6 +5,7 @@ import { readRowNumber } from '../rows/read-row-number.ts';
 import { readRowString } from '../rows/read-row-string.ts';
 import type { CopyMark, CopyRequest } from '../types.ts';
 import { COPY_MARK_TABLE, EARLIER_MARK_TABLE, LINES_TABLE } from './constants.ts';
+import { countRows } from './count-rows.ts';
 import { readMarkRow } from './read-mark-row.ts';
 
 // Moves the rows of the tables kept apart out of a copied database file and into a file of their
@@ -57,14 +58,16 @@ export async function splitCopy(db: Kysely<unknown>, request: CopyRequest): Prom
         );
       }
 
+      const apartRows = await countRows(db, 'apart', request.apart);
+
       for (const schema of ['copied', 'apart']) {
         const mark = sql.id(schema, COPY_MARK_TABLE);
 
-        await sql`create table ${mark} (copy_id text not null, taken_at_ms integer not null, seq integer not null, lines text not null, paired integer not null) strict`.execute(
+        await sql`create table ${mark} (copy_id text not null, taken_at_ms integer not null, seq integer not null, lines text not null, apart_rows integer not null) strict`.execute(
           db,
         );
 
-        await sql`insert into ${mark} values (${request.copyID}, ${request.takenAtMs}, ${seq}, ${linesText}, 1)`.execute(
+        await sql`insert into ${mark} values (${request.copyID}, ${request.takenAtMs}, ${seq}, ${linesText}, ${apartRows})`.execute(
           db,
         );
       }

@@ -27,18 +27,12 @@ async function setupTest() {
     folder,
     barn,
     inventory,
-    write: (
-      filesDir: string | null,
-      rootKeyPath: string,
-      to = 'saved',
-      backupDir: string | null = null,
-    ) =>
+    write: (filesDir: string | null, rootKeyPath: string, to = 'saved') =>
       writeBackup(barn.store, {
         ...inventory,
         folder: join(folder, to),
         dataPath,
         filesDir,
-        backupDir,
         rootKeyPath,
         clock: { now: () => 5000, sleep: () => Promise.resolve() },
         ids: {
@@ -128,30 +122,6 @@ test('it never looks for the root key when the files live in the store', async (
 });
 
 test.each([
-  ['a date and time in the backup folder', 'shared/202612240900'],
-  ['a name of your own in the backup folder', 'shared/before-upgrade'],
-  ['a name in the backup folder, reached through a link', 'linked/202612240900'],
-])('it refuses to write a backup to %s, which nixie clears', async (_case, to) => {
-  const ctx = await setupTest();
-
-  const shared = join(ctx.folder, 'shared');
-
-  mkdirSync(shared);
-  symlinkSync(shared, join(ctx.folder, 'linked'));
-
-  const answer = await ctx.write(null, join(ctx.folder, 'root.key'), to, shared);
-
-  expect({ answer, made: readdirSync(shared) }).toStrictEqual({
-    answer: {
-      kind: 'refused',
-      reason: 'folder-reserved',
-      detail: `${join(ctx.folder, to)} is in ${shared}, the folder that nixie shares with the backup job, and nixie removes old sets from there; name a folder outside it`,
-    },
-    made: [],
-  });
-});
-
-test.each([
   ['the files folder', 'files/before-upgrade'],
   ['a folder inside the files folder', 'files/older/before-upgrade'],
   ['the files folder, reached through a link', 'linked/before-upgrade'],
@@ -177,22 +147,16 @@ test.each([
   });
 });
 
-test('it writes a backup beside the files folder and the backup folder, under names that start with theirs', async () => {
+test('it writes a backup beside the files folder, under a name that starts with its name', async () => {
   const ctx = await setupTest();
 
   const files = join(ctx.folder, 'files');
   const rootKeyPath = join(ctx.folder, 'root.key');
 
   mkdirSync(files);
-  mkdirSync(join(ctx.folder, 'files-shared'));
   writeFileSync(rootKeyPath, 'a key');
 
-  const answer = await ctx.write(
-    files,
-    rootKeyPath,
-    'files-shared-saved',
-    join(ctx.folder, 'files-shared'),
-  );
+  const answer = await ctx.write(files, rootKeyPath, 'files-saved');
 
   expect(answer).toStrictEqual({ kind: 'written', copyID: expect.any(String), copyMs: 0 });
 });

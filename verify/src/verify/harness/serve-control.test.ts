@@ -31,9 +31,7 @@ function setupTest() {
     textProvider: () =>
       note('textProvider', { number: '', accountID: '', keyID: '', keySecret: '', sent: [] }),
     updateDisk: (disk) => note('updateDisk', disk),
-    shipBackup: () => note('shipBackup', { published: [], failed: [] }),
-    backups: () => note('backups', { backups: [] }),
-    restoreBackup: () => note('restoreBackup', { restored: 'data-1' }),
+    restoreBackup: () => note('restoreBackup', { restored: '/data/backup-1' }),
     updatePlanSignIn: (signIn) => note('updatePlanSignIn', signIn),
     answerRecording: (answer) => note('answerRecording', answer),
     listenerReceived: () => note('listenerReceived', { questions: [] }),

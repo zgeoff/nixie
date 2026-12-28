@@ -4,7 +4,7 @@ import { createNixie } from '../create-nixie.ts';
 import { buildStubResourceMocks } from './build-stub-resource-mocks.ts';
 import { buildTestNixieArgs } from './build-test-nixie-args.ts';
 
-test('it builds args that createNixie registers a backup from', async () => {
+test('it builds args that createNixie registers nixie from', async () => {
   const stub = buildStubResourceMocks();
 
   await runtime.setMocks(stub.mocks, 'assistant', 'test');
@@ -15,7 +15,7 @@ test('it builds args that createNixie registers a backup from', async () => {
 
   createNixie('nixie', buildTestNixieArgs());
 
-  const cronJob = await stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+  const statefulSet = await stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
 
-  expect(cronJob).toMatchObject({ kind: 'CronJob' });
+  expect(statefulSet).toMatchObject({ kind: 'StatefulSet' });
 });

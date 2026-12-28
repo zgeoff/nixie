@@ -12,7 +12,6 @@ export async function writeRestoredBackup(place: BackupPlace): Promise<void> {
     from: place.folder,
     dataPath: place.dataPath,
     filesDir: null,
-    backupDir: null,
     rootKeyPath: null,
     isConfirmed: true,
     print: (line) => {

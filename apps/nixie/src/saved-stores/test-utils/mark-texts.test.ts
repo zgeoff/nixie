@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
 import { createDevices } from '@heynixie/devices';
 import type { JsonValue } from '@heynixie/kernel';
@@ -54,7 +53,6 @@ function setupTest() {
     finishWrites: () => Promise.resolve(),
     coding: createStandInService(),
     mailbox: createFastmailMailbox(() => 0),
-    backupJob: createTestStaging(),
     restoreBackup: () => Promise.resolve(),
     advance: () => {},
     queueAnswers: (...queued) => {

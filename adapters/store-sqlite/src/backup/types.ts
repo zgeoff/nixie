@@ -3,7 +3,6 @@ import type { openSqliteStore } from '../open-sqlite-store.ts';
 import type { HeldWriterLock, openWriterLock } from '../open-writer-lock.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import type { readEveryByte } from './read-every-byte.ts';
-import type { removeStagedSets } from './remove-staged-sets.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
 
 export interface BackupRestoreRequest {
@@ -14,10 +13,7 @@ export interface BackupRestoreRequest {
   // The folder the files' bytes live in, or null when they live in the store.
   readonly filesDir: string | null;
 
-  // The folder nixie shares with the backup job, or null when no backups are staged.
-  readonly backupDir: string | null;
-
-  // The root key file that start reads, which neither folder may hold.
+  // The root key file that start reads, which the files folder may not hold.
   readonly rootKeyPath: string | null;
   readonly isConfirmed: boolean;
 
@@ -42,9 +38,6 @@ export interface RestoreSteps {
   // Adds the backup's files that the files' folder lacks, before the swap.
   readonly writeMissingFiles: typeof writeMissingFiles;
 
-  // Clears the sets that the replaced store staged, before the swap.
-  readonly removeSets: typeof removeStagedSets;
-
   // Renames the restored store over the one at the data path, in one step.
   readonly moveStore: (from: string, to: string) => void;
 }
@@ -62,9 +55,6 @@ export type RefusedRestore = Extract<RestoredBackup, { kind: 'refused' }>;
 
 // How far a restore got, for the words of one that failed.
 export interface RestoreProgress {
-  // The sets for the backup job may be gone.
-  isClearingSets: boolean;
-
   // The end of a restore whose store is in place.
   restored: RestoredBackup | null;
 }

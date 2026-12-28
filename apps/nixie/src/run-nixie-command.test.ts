@@ -15,7 +15,6 @@ import { readFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { SET_FILES, formatSetName, parseManifest } from '@heynixie/backup-set';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
@@ -829,7 +828,7 @@ test('it names each command with its flags in the usage line', async () => {
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \[screen\] \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie memory-show <item ID> \| nixie memory-edit <item ID>@<version> --text <text> \| nixie memory-retire <item ID>@<version> \| nixie memory-restore <item ID>@<version> \| nixie memory-forget <item ID>@<version> \| nixie memory-pin <item ID> \| nixie memory-unpin <item ID> \| nixie reset --only memories --yes \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-pause <id> \| nixie task-resume <id> \| nixie task-interrupt <id> \| nixie task-stop <id>, /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \[screen\] \| nixie backup --to <folder> \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie memory-show <item ID> \| nixie memory-edit <item ID>@<version> --text <text> \| nixie memory-retire <item ID>@<version> \| nixie memory-restore <item ID>@<version> \| nixie memory-forget <item ID>@<version> \| nixie memory-pin <item ID> \| nixie memory-unpin <item ID> \| nixie reset --only memories --yes \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-pause <id> \| nixie task-resume <id> \| nixie task-interrupt <id> \| nixie task-stop <id>, /u,
     ),
   ]);
 });
@@ -1181,7 +1180,7 @@ test.each([
   });
 });
 
-test('it refuses to export into the files folder, which a backup job sends to storage', async () => {
+test('it refuses to export into the files folder, which every backup copies', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1269,47 +1268,36 @@ test('it backs up the store itself when a crashed nixie left its socket behind',
   });
 });
 
-test('it refuses to back up a stopped nixie into the folder it shares with the backup job', async () => {
+test('it starts with the backup settings of an earlier release, warns first that scheduled backups stopped, and backs up beside the old sets', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
   const shared = ctx.writeFilesFolder('shared', {});
-  const saved = join(shared, '202612240900');
 
-  const code = await ctx.run(['backup', '--to', saved], { NIXIE_BACKUP_DIR: shared });
+  ctx.writeFilesFolder('shared/000000000041', { complete: '' });
 
-  expect({ code, line: ctx.lines.at(-1), isWritten: existsSync(saved) }).toStrictEqual({
-    code: 1,
-    line: expect.stringMatching(/^refused folder-reserved: .*202612240900 is in .*shared, /u),
-    isWritten: false,
+  await ctx.startRunning({ NIXIE_BACKUP_DIR: shared, NIXIE_BACKUP_EVERY: '30m' });
+
+  const code = await ctx.run(['backup', '--to', join(shared, 'nightly')]);
+
+  const hint = expect.stringMatching(
+    /^scheduled backups have stopped, .*: set up a job in your deployment that uses nixie backup --to <folder> /u,
+  );
+
+  expect({
+    code,
+    warned: ctx.readLog().slice(0, 2),
+    files: ctx.readFiles('shared').toSorted(),
+  }).toMatchObject({
+    code: 0,
+    warned: [
+      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_DIR', hint },
+      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_BACKUP_EVERY', hint },
+    ],
+    files: ['000000000041', 'nightly'],
   });
 });
-
-test.each([
-  ['on', {}],
-  ['off', { NIXIE_BACKUP_EVERY: 'off' }],
-])(
-  'it refuses to back up a running nixie into the folder it shares with the backup job, with scheduled backups %s',
-  async (_case, schedule) => {
-    const ctx = setupTest();
-
-    await ctx.writeInstalledStore();
-
-    const shared = ctx.writeFilesFolder('shared', {});
-    const saved = join(shared, '202612240900');
-
-    await ctx.startRunning({ NIXIE_BACKUP_DIR: shared, ...schedule });
-
-    const code = await ctx.run(['backup', '--to', saved]);
-
-    expect({ code, line: ctx.lines.at(-1), isWritten: existsSync(saved) }).toStrictEqual({
-      code: 1,
-      line: expect.stringMatching(/^refused folder-reserved: .*202612240900 is in .*shared, /u),
-      isWritten: false,
-    });
-  },
-);
 
 test("it copies a stopped nixie's files folder into the backup beside the store, and skips each .partial file", async () => {
   const ctx = setupTest();
@@ -1852,17 +1840,15 @@ test('it refuses a restore of a backup that holds files when NIXIE_FILES_DIR nam
   });
 });
 
-test('it makes the files folder that the backup job looks for, before any file comes', async () => {
+test('it makes the files folder at its start, so a backup works before any file comes', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
+  await ctx.startRunning({ NIXIE_FILES_DIR: join(ctx.folder, 'kept-files') });
 
-  await ctx.startRunning({
-    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
-    NIXIE_FILES_DIR: join(ctx.folder, 'kept-files'),
-  });
+  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
 
-  expect(ctx.readFiles('kept-files')).toStrictEqual([]);
+  expect({ code, files: ctx.readFiles('kept-files') }).toStrictEqual({ code: 0, files: [] });
 });
 
 test('it starts without making an empty files folder in place of one that is gone, and health says how to put the files back', async () => {
@@ -1876,10 +1862,7 @@ test('it starts without making an empty files folder in place of one that is gon
 
   rmSync(filesDir, { recursive: true });
 
-  await ctx.startRunning({
-    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
-    NIXIE_FILES_DIR: filesDir,
-  });
+  await ctx.startRunning({ NIXIE_FILES_DIR: filesDir });
 
   // Health says degraded too before its first look at the files.
   await waitFor(async () => {
@@ -1909,70 +1892,6 @@ test('it starts without making an empty files folder in place of one that is gon
   });
 
   expect(existsSync(filesDir)).toBeFalse();
-});
-
-test('it stages a set that says files are missing while the files folder lacks a file that nixie keeps', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeInstalledStore();
-
-  const filesDir = join(ctx.folder, 'kept-files');
-
-  const kept = await ctx.writeKeptFile(filesDir);
-
-  rmSync(join(filesDir, kept.fileID));
-
-  await ctx.startRunning({
-    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
-    NIXIE_FILES_DIR: filesDir,
-  });
-
-  const manifest = await waitFor(() => {
-    const folder = join(ctx.folder, 'shared', '000000000001');
-
-    invariant(existsSync(join(folder, 'complete')), 'the set is not staged yet');
-
-    return parseManifest(readFileSync(join(folder, 'manifest.json'), 'utf8'));
-  });
-
-  expect(manifest).toMatchObject({ hasFilesFolder: true, lacksFiles: true });
-});
-
-test('it takes an ask for a backup right after the job answered for the set that waited', async () => {
-  const ctx = setupTest();
-  const set = join(ctx.folder, 'shared', formatSetName(1));
-
-  await ctx.writeInstalledStore();
-  await ctx.startRunning({ NIXIE_BACKUP_DIR: join(ctx.folder, 'shared') });
-
-  await waitFor(() => {
-    invariant(
-      ctx.readLog().some((line) => line.event === 'backups.staged'),
-      'the set is not staged yet',
-    );
-  });
-
-  const waits = await ctx.run(['stage-backup']);
-
-  writeFileSync(
-    join(set, SET_FILES.receipt),
-    JSON.stringify({ format: 1, set: 1, outcome: 'published', publish: 1 }),
-  );
-
-  const taken = await ctx.run(['stage-backup']);
-
-  expect({
-    waits,
-    taken,
-    printed: ctx.lines.filter((line) => !line.startsWith('{')).slice(-2),
-  }).toStrictEqual({
-    waits: 1,
-    taken: 0,
-    printed: [
-      'refused set-waits: set 1 still waits for the backup job; check that the job runs',
-      'nixie makes a backup now, and the backup job ships it when it next looks',
-    ],
-  });
 });
 
 test('it refuses a live backup while the files folder lacks a file that nixie keeps, and leaves no backup', async () => {
@@ -2055,11 +1974,7 @@ test('it refuses to start when NIXIE_FILES_DIR names a file, and leaves the stor
 
   writeFileSync(join(ctx.folder, 'kept-files'), 'a note');
 
-  const code = await ctx.run(['start'], {
-    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
-    NIXIE_FILES_DIR: join(ctx.folder, 'kept-files'),
-  });
-
+  const code = await ctx.run(['start'], { NIXIE_FILES_DIR: join(ctx.folder, 'kept-files') });
   const saved = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
 
   expect({ code, reason: ctx.readLog()[0]?.['reason'], saved }).toStrictEqual({
@@ -2069,7 +1984,7 @@ test('it refuses to start when NIXIE_FILES_DIR names a file, and leaves the stor
   });
 });
 
-test('it clears the sets in NIXIE_BACKUP_DIR when it restores a backup', async () => {
+test('it leaves the sets of an earlier release alone when it restores a backup', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -2081,7 +1996,10 @@ test('it clears the sets in NIXIE_BACKUP_DIR when it restores a backup', async (
     NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
   });
 
-  expect({ code, files: ctx.readFiles('shared') }).toStrictEqual({ code: 0, files: ['job.lock'] });
+  expect({ code, files: ctx.readFiles('shared') }).toStrictEqual({
+    code: 0,
+    files: ['000000000041'],
+  });
 });
 
 test('it refuses a restore while nixie runs, and leaves the store to the running nixie', async () => {
@@ -2452,7 +2370,7 @@ test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage li
       'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
       'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
       expect.stringMatching(
-        /^usage: nixie install \| nixie start \| nixie enrol-code.*backs itself up there$/u,
+        /^usage: nixie install \| nixie start \| nixie enrol-code.*start searches by keywords alone$/u,
       ),
     ],
   });
@@ -2467,7 +2385,7 @@ test('it answers enrol-code with an empty NIXIE_DATA_PATH with the usage line', 
     code: 2,
     lines: [
       expect.stringMatching(
-        /^usage: nixie install \| nixie start \| nixie enrol-code.*backs itself up there$/u,
+        /^usage: nixie install \| nixie start \| nixie enrol-code.*start searches by keywords alone$/u,
       ),
     ],
   });
@@ -3094,7 +3012,6 @@ test('it answers health with each part and its line within seconds of a start', 
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
         { part: 'files', isReady: true },
-        { part: 'backups', isReady: true, note: 'Scheduled backups are off.' },
         { part: 'turns', isReady: true },
         { part: 'models', isReady: true, note: 'No plan is signed in.' },
         { part: 'google', isReady: true },
@@ -3209,7 +3126,6 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'disk', isReady: true },
       { part: 'files', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
-      { part: 'backups', isReady: true, note: 'Scheduled backups are off.' },
       { part: 'turns', isReady: true },
       expect.objectContaining({ part: 'models', isReady: true }),
       { part: 'google', isReady: true },

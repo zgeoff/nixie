@@ -5,8 +5,8 @@ import type { BackupAnswer } from '@heynixie/contract/host';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
-import { copyStore } from '../staging/copy-store.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
+import { copyStore } from './copy-store.ts';
 import { isInside } from './is-inside.ts';
 import { readCopiedNames } from './read-copied-names.ts';
 import { readFileIdentity } from './read-file-identity.ts';
@@ -23,9 +23,6 @@ export interface BackupRequest {
 
   // The folder the files' bytes live in, or null when they live in the store.
   readonly filesDir: string | null;
-
-  // The folder that nixie shares with the backup job, or null when it isn't set.
-  readonly backupDir: string | null;
 
   // The root key file that start reads, which the files' copy leaves out. A backup with files refuses
   // without one.
@@ -77,14 +74,6 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
       kind: 'refused',
       reason: 'folder-reserved',
       detail: `${request.folder} is a name nixie keeps for itself; name another folder`,
-    };
-  }
-
-  if (request.backupDir !== null && isInside(realFolder, resolveRealPath(request.backupDir))) {
-    return {
-      kind: 'refused',
-      reason: 'folder-reserved',
-      detail: `${request.folder} is in ${request.backupDir}, the folder that nixie shares with the backup job, and nixie removes old sets from there; name a folder outside it`,
     };
   }
 

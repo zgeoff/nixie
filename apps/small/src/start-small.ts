@@ -2,17 +2,16 @@ import { endRestoredSessions } from '@heynixie/devices';
 import { openInstallation, startHost } from '@heynixie/kernel';
 import type { Actor, Clock, Feature, HostPlan, IDSource, Log, Service } from '@heynixie/kernel';
 import {
-  createBackupSource,
   createDiskCheck,
   createStoreCheck,
   createUpgradeCopy,
   openInstalledStore,
 } from '@heynixie/store-sqlite';
-import type { KeptFolder, StoreFiles } from '@heynixie/store-sqlite';
+import type { StoreFiles } from '@heynixie/store-sqlite';
 import { toSettledResult } from '@zgeoff/std';
 import { buildSmall } from './build-small.ts';
 import type { SmallOptions } from './build-small.ts';
-import { BACKUP_EVERY_MS, DISK_FULL_PERCENT, ROLES } from './constants.ts';
+import { DISK_FULL_PERCENT, ROLES } from './constants.ts';
 import { listSmallSurfaces } from './surfaces/list-small-surfaces.ts';
 
 export interface SmallParts extends Pick<
@@ -20,16 +19,10 @@ export interface SmallParts extends Pick<
   'homeZone' | 'model' | 'network' | 'origin'
 > {
   readonly files: StoreFiles;
-
-  // The folder that a backup job reads, or null for no backups.
-  readonly backupDir: string | null;
   readonly clock: Clock;
   readonly ids: IDSource;
   readonly log: Log;
 }
-
-// It keeps no files, in a folder or in the store.
-const NO_FILES: KeptFolder = { filesDir: null, listKept: () => Promise.resolve([]) };
 
 // Starts the small distribution on an installed store. A refusal leaves the store closed.
 export async function startSmall(parts: SmallParts) {
@@ -93,7 +86,7 @@ export async function startOnStore<
     options: SmallOptions,
   ) => Built & { readonly plan: HostPlan<Features, Services> },
 ) {
-  const { files, backupDir, ...options } = parts;
+  const { files, ...options } = parts;
 
   const opened = await openInstalledStore(files, {
     log: parts.log,
@@ -128,25 +121,9 @@ export async function startOnStore<
   const built = build(installation.actors, {
     ...options,
     mountedSecrets: new Set(opened.rootKeyTexts),
-    backups:
-      backupDir === null
-        ? null
-        : createBackupSource(
-            opened.store,
-            opened.keyRing,
-            {
-              dataPath: files.dataPath,
-              keptFolder: NO_FILES,
-              backup: { folder: backupDir, everyMs: BACKUP_EVERY_MS },
-            },
-            parts,
-          ),
     checks: [
       createStoreCheck(opened.store),
-      createDiskCheck({
-        paths: [files.dataPath, ...(backupDir === null ? [] : [backupDir])],
-        fullPercent: DISK_FULL_PERCENT,
-      }),
+      createDiskCheck({ paths: [files.dataPath], fullPercent: DISK_FULL_PERCENT }),
     ],
   });
 

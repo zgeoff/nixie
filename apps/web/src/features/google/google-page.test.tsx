@@ -2,7 +2,6 @@ import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import type { WebModule } from '../../system/modules/types.ts';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -51,8 +50,7 @@ function setupTest() {
     sheet,
     leave,
     user: userEvent.setup(),
-    renderPage: (others: readonly WebModule<string>[] = []) =>
-      render(<GooglePage />, { nixie, modules: [googleModule, ...others] }),
+    renderPage: () => render(<GooglePage />, { nixie, modules: [googleModule] }),
     readChanges: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
@@ -641,14 +639,12 @@ test("it forgets an account once you confirm it, then shows the erasure apart fr
   });
 });
 
-test("it shows each module's line once an account is forgotten, and not before", async () => {
+test('it warns of older backups once an account is forgotten, and not before', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('google.list-accounts', { accounts: [buildMockGoogleAccount()], forgotten: [] });
 
-  const page = ctx.renderPage([
-    { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
-  ]);
+  const page = ctx.renderPage();
 
   const forget = await page.findByRole('button', { name: 'Forget' });
 
@@ -660,7 +656,9 @@ test("it shows each module's line once an account is forgotten, and not before",
     expect(confirm).toBeEnabled();
   });
 
-  const early = page.queryByText('The shed keeps a copy for a week.');
+  const early = page.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   ctx.updateValue('google.list-accounts', {
     accounts: [],
@@ -670,10 +668,12 @@ test("it shows each module's line once an account is forgotten, and not before",
   await ctx.user.click(confirm);
   await page.findByRole('list', { name: 'Forgotten accounts' });
 
-  expect([early, page.queryByText('The shed keeps a copy for a week.')]).toStrictEqual([
-    null,
-    expect.anything(),
-  ]);
+  expect([
+    early,
+    page.queryByText(
+      'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+    ),
+  ]).toStrictEqual([null, expect.anything()]);
 });
 
 test('it keeps an account when you change your mind about the forget', async () => {

@@ -104,13 +104,6 @@ async function writeJoinedStore(work: RestoreWork, restoring: string): Promise<R
     await steps.writeMissingFiles(files.filesCopy.from, files.filesCopy.to);
   }
 
-  // The job would ship them as the newest backup, though they hold the store that goes.
-  if (request.backupDir !== null) {
-    work.progress.isClearingSets = true;
-
-    await steps.removeSets(request.backupDir);
-  }
-
   // SQLite would replay the old store's log into the restored file.
   rmSync(`${storePath}-wal`, { force: true });
   rmSync(`${storePath}-shm`, { force: true });
@@ -143,6 +136,11 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
       'apart-other-line',
       () =>
         `the backup's data and keys do not belong together. The store at ${request.dataPath} stays as it was. Restore a complete backup`,
+    )
+    .with(
+      'apart-incomplete',
+      () =>
+        `the backup's ${COPY_FILES.apart} doesn't hold as many keys as the backup recorded, so part of what it saved could never be read. The store at ${request.dataPath} stays as it was. Restore another backup`,
     )
     .with(
       'store-exists',

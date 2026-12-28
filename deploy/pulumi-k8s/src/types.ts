@@ -42,29 +42,4 @@ export interface NixieArgs {
   // what every resource the component creates waits for, such as a storage class or a namespace;
   // the type of Pulumi's own dependsOn option
   readonly dependsOn?: Input<Input<Resource>[]> | Input<Resource>;
-
-  // with none, nixie makes no scheduled backups
-  readonly backup?: NixieBackupArgs;
-}
-
-export interface NixieBackupArgs {
-  // the job's settings: the address and the password of both repositories, and the variables that
-  // restic needs for the storage
-  readonly environment: Readonly<Record<string, Input<string>>>;
-
-  // by release tag and digest; with none, the nixie-backup image of the component's own release
-  readonly image?: Input<string>;
-
-  // the name of a Secret that pulls the image
-  readonly pullSecret?: Input<string>;
-
-  // how often the backup job checks for staged backups, as a cron schedule in the time zone
-  // beside it. The default is every 5 minutes in UTC.
-  readonly schedule?: Input<string>;
-  readonly timeZone?: Input<string>;
-
-  // a script of your own, which runs as `backup.sh backup` on the whole data volume in place of the
-  // image's job; set backup_every to off when it doesn't ship the sets that nixie stages, because
-  // nixie otherwise waits for a receipt of each and reports its backups late
-  readonly script?: Input<string>;
 }

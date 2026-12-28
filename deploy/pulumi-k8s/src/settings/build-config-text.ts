@@ -1,12 +1,5 @@
 import { BlockList, isIPv6 } from 'node:net';
-import {
-  BACKUP_FOLDER,
-  DATA_PATH,
-  FILES_FOLDER,
-  NIXIE_PORT,
-  ROOT_KEY_FILE,
-  SECRETS_PATH,
-} from '../constants.ts';
+import { DATA_PATH, NIXIE_PORT, ROOT_KEY_FILE, SECRETS_PATH } from '../constants.ts';
 import type { NixieArgs, NixieSetting } from '../types.ts';
 import { buildSecretFileName } from './build-secret-file-name.ts';
 import { parseSecretFileKey } from './parse-secret-file-key.ts';
@@ -24,7 +17,7 @@ LOOPBACK.addAddress('::1', 'ipv6');
 export function buildConfigText(
   settings: Settings,
   secretFileKeys: readonly string[],
-  deployment: Pick<NixieArgs, 'backup' | 'claimName'>,
+  deployment: Pick<NixieArgs, 'claimName'>,
 ): string {
   const paths: (readonly [string, string])[] = [];
   const listen = settings['listen'];
@@ -65,11 +58,6 @@ export function buildConfigText(
     port: NIXIE_PORT,
     root_key_path: `${SECRETS_PATH}/${ROOT_KEY_FILE}`,
     ...(deployment.claimName === undefined && { data_path: `${DATA_PATH}/nixie.db` }),
-    ...(deployment.backup !== undefined &&
-      deployment.backup.script === undefined && {
-        backup_dir: `${DATA_PATH}/${BACKUP_FOLDER}`,
-        files_dir: `${DATA_PATH}/${FILES_FOLDER}`,
-      }),
   };
 
   for (const [key, expected] of Object.entries(fixed)) {

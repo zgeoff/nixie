@@ -102,10 +102,7 @@ function setupTest(task: WholeTask) {
             ...stub.nixie,
             client: { ...stub.nixie.client, follow: streams.clientFollow },
           },
-          modules: [
-            tasksModule,
-            { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
-          ],
+          modules: [tasksModule],
         },
       ),
   };
@@ -535,7 +532,7 @@ test('it says what a forget takes with it before you confirm', async () => {
   );
 });
 
-test('it shows what each module says under a forget once the task is forgotten', async () => {
+test('it warns of older backups once the task is forgotten, and not before', async () => {
   const ctx = setupTest(buildMockWholeTask());
 
   ctx.stub.updateValue('tasks.forget', { kind: 'forgotten' });
@@ -552,11 +549,15 @@ test('it shows what each module says under a forget once the task is forgotten',
     expect(forget).toBeEnabled();
   });
 
-  const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   await ctx.user.click(forget);
 
-  const line = await rendered.findByText('The shed keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(line).toBeInTheDocument();

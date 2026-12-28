@@ -46,11 +46,6 @@ export function buildScriptedReplies(
   const promptAppend =
     reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
 
-  const backup =
-    reply.backup === true
-      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
-      : [];
-
   const serverTool = reply.serverTool === undefined ? [] : buildServerToolReplies(reply.serverTool);
   const calls = reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls);
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
@@ -69,7 +64,6 @@ export function buildScriptedReplies(
     ...calls,
     ...promptAppend,
     ...buildSkillReplies(reply),
-    ...backup,
     ...codeRun,
     ...(reply.askRecording === undefined ? [] : buildRecordingReplies(reply.askRecording)),
     ...computer,

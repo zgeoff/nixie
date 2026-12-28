@@ -67,10 +67,7 @@ flowchart LR
     Host --> Guests[Sandboxes]
     Guests -->|Limited connections| Server
     Server --> Services[Models and outside services]
-    Server --> Copies[Local copies]
-    Copies --> Backup[Backup job]
-    Backup --> Data[Data repository]
-    Backup --> Keys[Key repository]
+    Server -->|On request| Backup[Backup folder]
 ```
 
 With [Compose](../guides/compose.md) or [Kubernetes](../guides/kubernetes.md), one server controls

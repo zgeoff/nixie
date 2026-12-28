@@ -37,7 +37,6 @@ function setupTest() {
     code: `sha256:${'c'.repeat(64)}`,
     computer: `sha256:${'f'.repeat(64)}`,
     draw: `sha256:${'e'.repeat(64)}`,
-    backup: `sha256:${'b'.repeat(64)}`,
     nixie: `sha256:${'a'.repeat(64)}`,
   };
 
@@ -58,7 +57,6 @@ function setupTest() {
           CODE: `r/nixie-code@${digests.code}`,
           COMPUTER: `r/nixie-computer@${digests.computer}`,
           DRAW: `r/nixie-draw@${digests.draw}`,
-          BACKUP: `r/nixie-backup@${digests.backup}`,
           NIXIE: `r/nixie@${digests.nixie}`,
           ...env,
         },
@@ -66,20 +64,14 @@ function setupTest() {
   };
 }
 
-test('it tags the sandbox images, then the backup image, and nixie last', async () => {
+test('it tags the sandbox images, then nixie last', async () => {
   const ctx = setupTest();
 
   const result = await ctx.tag();
 
   expect({ exitCode: result.exitCode, tagged: ctx.readTagged() }).toStrictEqual({
     exitCode: 0,
-    tagged: [
-      'r/nixie-code:1.2.3',
-      'r/nixie-computer:1.2.3',
-      'r/nixie-draw:1.2.3',
-      'r/nixie-backup:1.2.3',
-      'r/nixie:1.2.3',
-    ],
+    tagged: ['r/nixie-code:1.2.3', 'r/nixie-computer:1.2.3', 'r/nixie-draw:1.2.3', 'r/nixie:1.2.3'],
   });
 });
 
@@ -107,12 +99,7 @@ test('it finishes a release that an earlier attempt tagged in part', async () =>
 
   expect({ exitCode: result.exitCode, tagged: ctx.readTagged() }).toStrictEqual({
     exitCode: 0,
-    tagged: [
-      'r/nixie-computer:1.2.3',
-      'r/nixie-draw:1.2.3',
-      'r/nixie-backup:1.2.3',
-      'r/nixie:1.2.3',
-    ],
+    tagged: ['r/nixie-computer:1.2.3', 'r/nixie-draw:1.2.3', 'r/nixie:1.2.3'],
   });
 });
 
@@ -122,7 +109,6 @@ test('it tags nothing when every tag already names the right digest', async () =
   ctx.writeTag('r/nixie-code:1.2.3', ctx.digests.code);
   ctx.writeTag('r/nixie-computer:1.2.3', ctx.digests.computer);
   ctx.writeTag('r/nixie-draw:1.2.3', ctx.digests.draw);
-  ctx.writeTag('r/nixie-backup:1.2.3', ctx.digests.backup);
   ctx.writeTag('r/nixie:1.2.3', ctx.digests.nixie);
 
   const result = await ctx.tag();
@@ -147,7 +133,7 @@ test.each([
   });
 });
 
-test.each(['VERSION', 'CODE', 'COMPUTER', 'DRAW', 'BACKUP', 'NIXIE'])(
+test.each(['VERSION', 'CODE', 'COMPUTER', 'DRAW', 'NIXIE'])(
   'it tags nothing when the step leaves out %s',
   async (name) => {
     const ctx = setupTest();

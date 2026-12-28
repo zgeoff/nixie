@@ -3,7 +3,7 @@ import { toSettledResult } from '@zgeoff/std';
 import type { FoldersIssue } from '../backup/read-folders-issue.ts';
 
 // Makes the folder that the files' bytes go in when it isn't there, and says why it can't, or null.
-// The backup job refuses a files folder that isn't there, since a missing mount looks the same.
+// A backup refuses a files folder that isn't there, since a missing mount looks the same.
 export async function createFilesFolder(filesDir: string): Promise<FoldersIssue | null> {
   const made = await toSettledResult(mkdir(filesDir, { recursive: true, mode: 0o700 }));
 

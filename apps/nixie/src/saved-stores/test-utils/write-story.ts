@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
 import { createFakeDesktop } from '@heynixie/computer/test-utils';
@@ -91,7 +90,6 @@ export async function writeStory(
   desktop.reply = (ask) => answerStoryFill(desktop, ask);
 
   const coding = createStandInService({ now: clock.now });
-  const staging = createTestStaging();
   const mailbox = createFastmailMailbox(clock.now);
   const speech = createGrokStandIn();
 
@@ -102,7 +100,6 @@ export async function writeStory(
       purpose: 'write',
       runtime: desktop.runtime,
       codingService: coding.service,
-      staging,
       mailbox,
       speech,
       ...(part.origin === undefined ? {} : { origin: part.origin }),
@@ -181,15 +178,11 @@ export async function writeStory(
         finishWrites: () => nixie.finishWrites(),
         coding,
         mailbox,
-        backupJob: staging,
         restoreBackup: async () => {
           await finishRunning();
           await writeStoryBackup(nixie.source.store, place);
           await stop();
           await writeRestoredBackup(place);
-
-          staging.sets.clear();
-
           await rm(place.folder, { recursive: true });
 
           nixie = await start();

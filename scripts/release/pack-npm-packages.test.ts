@@ -13,7 +13,6 @@ test('it leaves the tarballs alone in the folder, and names each with its checks
   const result = await run([process.execPath, join(import.meta.dir, 'pack-npm-packages.ts')], {
     env: {
       TARBALLS: tarballsPath,
-      BACKUP: `ghcr.io/example/nixie-backup@sha256:${'4'.repeat(64)}`,
       GITHUB_OUTPUT: outputPath,
     },
   });

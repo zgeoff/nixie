@@ -3,15 +3,12 @@ import type { ComponentResourceOptions, CustomResourceOptions, Input } from '@pu
 import { ComponentResource, all, secret } from '@pulumi/pulumi';
 import { CONFIG_FILE, NIXIE_LABELS, NIXIE_PORT, ROOT_KEY_FILE } from './constants.ts';
 import { mergeDependsOn } from './merge-depends-on.ts';
-import { buildBackupSpec } from './pods/build-backup-spec.ts';
 import { buildInstallSpec } from './pods/build-install-spec.ts';
 import { buildNixieSpec } from './pods/build-nixie-spec.ts';
-import { pickBackupImage } from './release/pick-backup-image.ts';
-import { RELEASE_BACKUP_IMAGE } from './release/release-backup-image.ts';
 import { assertSecretFileKeys } from './settings/assert-secret-file-keys.ts';
 import { buildConfigText } from './settings/build-config-text.ts';
 import { buildSecretFileName } from './settings/build-secret-file-name.ts';
-import type { NixieArgs, NixieBackupArgs } from './types.ts';
+import type { NixieArgs } from './types.ts';
 
 export interface Nixie {
   readonly component: ComponentResource;
@@ -33,6 +30,13 @@ export function createNixie(
 
   if (args.settings?.['origin'] !== undefined) {
     throw new Error("settings can't take origin: give origin only as a component argument");
+  }
+
+  // Bun and Node check no types, so a program that still asks for a backup job would lose it unseen.
+  if ('backup' in args && args.backup !== undefined) {
+    throw new Error(
+      "createNixie can't take backup: it runs no backup job. Schedule `nixie backup` and copy its backups off the volume yourself, and save the values in the nixie-backup Secret, which the next update deletes. Then leave backup out",
+    );
   }
 
   const component = new ComponentResource(
@@ -80,7 +84,6 @@ export function createNixie(
         configMap: createConfig(args, childOptions),
         secret: secrets.metadata.name,
         claim: data.claim,
-        hasBackup: args.backup !== undefined,
       }),
     },
     {
@@ -89,10 +92,6 @@ export function createNixie(
       customTimeouts: ROLLOUT_TIMEOUTS,
     },
   );
-
-  if (args.backup !== undefined) {
-    createBackup(args, args.backup, { claim: data.claim, statefulSet, childOptions });
-  }
 
   return { component, service, statefulSet };
 }
@@ -190,64 +189,4 @@ function createConfig(args: NixieArgs, opts: CustomResourceOptions): Input<strin
   );
 
   return config.metadata.name;
-}
-
-interface BackupParts {
-  readonly claim: Input<string>;
-  readonly statefulSet: apps.v1.StatefulSet;
-  readonly childOptions: CustomResourceOptions;
-}
-
-// The Secret takes a fixed name, because a restore names it.
-function createBackup(
-  args: NixieArgs,
-  backup: NixieBackupArgs,
-  parts: BackupParts,
-): batch.v1.CronJob {
-  const env = new core.v1.Secret(
-    'nixie-backup',
-    {
-      metadata: { name: 'nixie-backup', namespace: args.namespace },
-
-      // Left out when empty, for the same reason as in nixie's own Secret.
-      ...(Object.keys(backup.environment).length === 0
-        ? {}
-        : { stringData: secret(all(backup.environment)) }),
-    },
-    parts.childOptions,
-  );
-
-  const script =
-    backup.script === undefined
-      ? null
-      : new core.v1.ConfigMap(
-          'nixie-backup-script',
-          { metadata: { namespace: args.namespace }, data: { 'backup.sh': backup.script } },
-          parts.childOptions,
-        );
-
-  return new batch.v1.CronJob(
-    'nixie-backup',
-    {
-      metadata: { name: 'nixie-backup', namespace: args.namespace },
-      spec: {
-        schedule: backup.schedule ?? '*/5 * * * *',
-        timeZone: backup.timeZone ?? 'Etc/UTC',
-        concurrencyPolicy: 'Forbid',
-        jobTemplate: {
-          spec: buildBackupSpec({
-            image: pickBackupImage(backup.image, RELEASE_BACKUP_IMAGE),
-            claim: parts.claim,
-            envSecret: env.metadata.name,
-            pullSecret: backup.pullSecret,
-            scriptConfigMap: script === null ? null : script.metadata.name,
-          }),
-        },
-      },
-    },
-    {
-      ...parts.childOptions,
-      dependsOn: mergeDependsOn([parts.statefulSet], args.dependsOn),
-    },
-  );
 }

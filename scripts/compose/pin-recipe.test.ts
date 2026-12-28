@@ -5,11 +5,10 @@ import { pinRecipe } from './pin-recipe.ts';
 function setupTest() {
   return {
     nixie: `garden.example.test/nixie:1.2.3@sha256:${'a'.repeat(64)}`,
-    backup: `garden.example.test/nixie-backup:1.2.3@sha256:${'b'.repeat(64)}`,
   };
 }
 
-test("it names the release's images in every service of the recipe", async () => {
+test("it names the release's image in every service of the recipe", async () => {
   const ctx = setupTest();
 
   const text = await Bun.file(
@@ -22,7 +21,23 @@ test("it names the release's images in every service of the recipe", async () =>
     services: {
       setup: { image: ctx.nixie },
       nixie: { image: ctx.nixie },
-      backup: { image: ctx.backup },
+    },
+  });
+});
+
+test('it makes the folder for manual backups on the data volume', async () => {
+  const ctx = setupTest();
+
+  const text = await Bun.file(
+    join(import.meta.dir, '..', '..', 'deploy', 'compose', 'compose.yaml'),
+  ).text();
+
+  const recipe: unknown = Bun.YAML.parse(pinRecipe(text, ctx));
+
+  expect(recipe).toMatchObject({
+    services: {
+      setup: { entrypoint: ['sh', '-euc', expect.stringContaining('make_folder /data/backup\n')] },
+      nixie: { volumes: expect.arrayContaining(['data:/data']) },
     },
   });
 });

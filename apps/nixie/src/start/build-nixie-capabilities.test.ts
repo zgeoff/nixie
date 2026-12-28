@@ -84,8 +84,6 @@ test("it offers the conversation's model and a task's model their tools by name,
   expect(toolNames).toStrictEqual({
     conversation: [
       'actions_list',
-      'backups_read',
-      'backups_stage',
       'calls_brief',
       'calls_list',
       'code_run',
@@ -331,8 +329,6 @@ test("it offers the conversation's model and a task's model their tools by name,
   expect(toolNames).toStrictEqual({
     conversation: [
       'actions_list',
-      'backups_read',
-      'backups_stage',
       'calls_brief',
       'calls_list',
       'coding_list',
@@ -863,8 +859,6 @@ test('it gives the conversation and a task their operations in order, the code o
       'kernel.withdraw',
       'kernel.activity',
       'kernel.status',
-      'backups.stage',
-      'backups.read',
       'rules.change',
       'rules.list-standing',
       'rules.propose-mandate',

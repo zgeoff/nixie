@@ -10,16 +10,15 @@ interface NamedFolder {
 }
 
 export interface GuardedFolders {
-  // Each folder that a backup carries off this machine, or null when it isn't set.
+  // The folder that a backup takes a copy of, or null when it isn't set.
   readonly filesDir: string | null;
-  readonly backupDir: string | null;
   readonly dataPath: string;
   readonly rootKeyPath: string | null;
 
   // The folder of the copies of model requests, which no backup may hold, or null when it isn't set.
   readonly requestCopiesDir: string | null;
 
-  // More folders whose files go into those.
+  // More folders whose files go into the files folder.
   readonly sources: readonly NamedFolder[];
 }
 
@@ -28,47 +27,22 @@ export interface FoldersIssue {
   readonly detail: string;
 }
 
-// Why the files folder and the backup folder can't be used as they are set, or null. A backup must
-// carry off no set, no root key and no live store with its keys, and a restore, which clears the
-// backup folder, must remove nothing else.
+// Why the files folder can't be used as it is set, or null. A backup must carry off no root key and
+// no live store with its keys.
 export function readFoldersIssue(guarded: GuardedFolders): FoldersIssue | null {
   const filesDir = guarded.filesDir;
-  const backupDir = guarded.backupDir;
   const rootKeyPath = guarded.rootKeyPath;
-
-  if (filesDir !== null && backupDir !== null && probeOverlaps(filesDir, backupDir)) {
-    return {
-      reason: 'folders-overlap',
-      detail: `NIXIE_FILES_DIR names ${filesDir} and NIXIE_BACKUP_DIR names ${backupDir}, and one is inside the other; give each a folder of its own`,
-    };
-  }
-
   const copiesDir = guarded.requestCopiesDir;
 
-  const backedUp = [
-    { name: 'NIXIE_FILES_DIR', path: filesDir },
-    { name: 'NIXIE_BACKUP_DIR', path: backupDir },
-  ].find(
-    (folder) =>
-      copiesDir !== null &&
-      folder.path !== null &&
-      isInside(resolveRealPath(copiesDir), resolveRealPath(folder.path)),
-  );
-
-  if (backedUp !== undefined) {
-    return {
-      reason: 'request-copies-dir',
-      detail: `NIXIE_REQUEST_COPIES_DIR is in the folder that ${backedUp.name} names, so a backup would hold the copies; give it a folder outside that one`,
-    };
-  }
-
   if (
-    backupDir !== null &&
-    isInside(resolveRealPath(guarded.dataPath), resolveRealPath(backupDir))
+    filesDir !== null &&
+    copiesDir !== null &&
+    isInside(resolveRealPath(copiesDir), resolveRealPath(filesDir))
   ) {
     return {
-      reason: 'store-in-backup-folder',
-      detail: `NIXIE_BACKUP_DIR names ${backupDir}, which holds the store at ${guarded.dataPath}, and nixie removes old sets from that folder; give the sets a folder of their own`,
+      reason: 'request-copies-dir',
+      detail:
+        'NIXIE_REQUEST_COPIES_DIR is in the folder that NIXIE_FILES_DIR names, so a backup would hold the copies; give it a folder outside that one',
     };
   }
 
@@ -81,7 +55,6 @@ export function readFoldersIssue(guarded: GuardedFolders): FoldersIssue | null {
 
   const folders = [
     ...(filesDir === null ? [] : [{ name: 'NIXIE_FILES_DIR', path: filesDir }]),
-    ...(backupDir === null ? [] : [{ name: 'NIXIE_BACKUP_DIR', path: backupDir }]),
     ...guarded.sources,
   ];
 
@@ -112,12 +85,6 @@ export function readFoldersIssue(guarded: GuardedFolders): FoldersIssue | null {
         reason: 'root-key-in-folder',
         detail: `${holding.name} is ${holding.path}, which holds the root key file or a hard link to it, and a backup would carry the key off with the data it opens; move the root key out of that folder, then try again`,
       };
-}
-
-function probeOverlaps(left: string, right: string): boolean {
-  const real = [resolveRealPath(left), resolveRealPath(right)] as const;
-
-  return isInside(real[0], real[1]) || isInside(real[1], real[0]);
 }
 
 function probeHoldsFile(folder: string, filePath: string): boolean {

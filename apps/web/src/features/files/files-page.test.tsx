@@ -40,7 +40,6 @@ function setupTest() {
   const gardenModule: WebModule<string> = {
     name: 'garden',
     describeFile: () => Promise.resolve({ label: 'From the garden', to: '/garden' }),
-    AfterForget: () => <p>The garden keeps a copy for a week.</p>,
   };
 
   // stands for a module that wrote some of the files
@@ -264,11 +263,15 @@ test('it explains what stays before you forget a file', async () => {
     'Other records and past conversations stay.',
   );
 
-  const early = rendered.queryByText('The garden keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
-  const line = await rendered.findByText('The garden keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(line).toBeInTheDocument();

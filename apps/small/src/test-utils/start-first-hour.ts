@@ -1,8 +1,7 @@
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { SET_FILES, formatSetName } from '@heynixie/backup-set';
 import { clientHeaderName } from '@heynixie/contract';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
@@ -10,7 +9,7 @@ import { openNetwork } from '@heynixie/network';
 import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
 import { createScriptProcess } from '@heynixie/script-process';
 import { readScriptGuest } from '@heynixie/script-process/test-utils';
-import { restoreBackup } from '@heynixie/store-sqlite';
+import { openInstalledStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -37,7 +36,6 @@ export async function startFirstHour(startMs: number) {
 
   try {
     const files = { dataPath: join(folder, 'small.db'), rootKeyPath: join(folder, 'root.key') };
-    const backupDir = join(folder, 'backups');
 
     writeFileSync(files.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
 
@@ -87,7 +85,6 @@ export async function startFirstHour(startMs: number) {
     const buildParts = (origin: string | null) => ({
       ...io,
       files,
-      backupDir,
       homeZone: 'UTC',
       origin,
       model: buildModel(),
@@ -216,27 +213,33 @@ export async function startFirstHour(startMs: number) {
         current.run = await start();
       },
 
-      writeReceipt: (set: number): void => {
-        writeFileSync(
-          join(backupDir, formatSetName(set), SET_FILES.receipt),
-          JSON.stringify({ format: 1, set, outcome: 'published', publish: set }),
-        );
-      },
-
-      // Takes the one staged backup out of the shared folder, restores it over the store, and starts.
-      restore: async (set: number): Promise<void> => {
-        const from = join(folder, 'fetched');
-
-        cpSync(join(backupDir, formatSetName(set)), from, { recursive: true });
-
+      // Stops it, backs its store up, restores that backup over the store, and starts it again.
+      restoreBackup: async (): Promise<void> => {
         await stop();
+
+        const saved = join(folder, 'saved');
+
+        const opened = await openInstalledStore(files, io);
+
+        invariant(opened.kind === 'opened', 'the store of the hour did not open');
+
+        const written = await writeBackup(opened.store, {
+          ...io,
+          folder: saved,
+          dataPath: files.dataPath,
+          filesDir: null,
+          rootKeyPath: files.rootKeyPath,
+        });
+
+        await opened.store.close();
+
+        invariant(written.kind === 'written', () => `not backed up: ${JSON.stringify(written)}`);
 
         const restored = await restoreBackup({
           ...io,
-          from,
+          from: saved,
           dataPath: files.dataPath,
           filesDir: null,
-          backupDir,
           rootKeyPath: files.rootKeyPath,
           isConfirmed: true,
           warn: () => {},

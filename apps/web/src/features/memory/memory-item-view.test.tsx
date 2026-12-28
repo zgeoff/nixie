@@ -71,7 +71,7 @@ test('it confirms the selected item was forgotten', async () => {
   expect(status).toHaveTextContent('The item is forgotten.');
 });
 
-test("it shows each module's line once an item is forgotten, and not before", async () => {
+test('it warns of older backups once an item is forgotten, and not before', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -87,14 +87,16 @@ test("it shows each module's line once an item is forgotten, and not before", as
 
   const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
     nixie: stub.nixie,
-    modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
   });
 
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 
   await user.click(forget);
 
-  const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
+
   const confirm = rendered.getByRole('button', { name: 'Forget for good' });
 
   await waitFor(() => {
@@ -103,7 +105,9 @@ test("it shows each module's line once an item is forgotten, and not before", as
 
   await user.click(confirm);
 
-  const line = await rendered.findByText('The shed keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(line).toBeInTheDocument();

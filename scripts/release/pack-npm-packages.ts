@@ -5,7 +5,6 @@ import { basename, dirname, join } from 'node:path';
 import { isRecord } from '@zgeoff/std';
 import manifest from '../../.release-please-manifest.json';
 import { getStepEnv } from '../lib/get-step-env.ts';
-import { formatTaggedImage } from './format-tagged-image.ts';
 import { packNpmPackage } from './pack-npm-package.ts';
 
 const NPM_FOLDERS = ['deploy/pulumi-k8s', 'libs/contract'];
@@ -16,12 +15,11 @@ const NPM_FOLDERS = ['deploy/pulumi-k8s', 'libs/contract'];
 async function runCLI(): Promise<void> {
   const version = manifest['.'];
   const tarballsPath = getStepEnv(process.env, 'TARBALLS');
-  const backupImage = formatTaggedImage(getStepEnv(process.env, 'BACKUP'), version);
   const packed: PackedPackage[] = [];
 
   for (const folder of NPM_FOLDERS) {
     const outputPath = await mkdtemp(join(tmpdir(), 'nixie-pack-'));
-    const tarball = await packNpmPackage({ folder, version, outputPath, backupImage });
+    const tarball = await packNpmPackage({ folder, version, outputPath });
 
     const file = join(basename(folder), basename(tarball));
     const path = join(tarballsPath, file);

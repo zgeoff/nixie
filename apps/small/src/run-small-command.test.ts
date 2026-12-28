@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
@@ -96,24 +96,6 @@ test('it serves the web on the port in its settings, and says where', async () =
 
   // an API that knows no caller, and no page
   expect(answered.status).toBe(403);
-});
-
-test('it stages a backup in the folder in its settings', async () => {
-  const ctx = setupTest();
-
-  await ctx.run('install');
-
-  const running = ctx.run('start', { SMALL_BACKUP_DIR: join(ctx.folder, 'backups') });
-
-  await waitFor(() => {
-    expect(ctx.lines).toSatisfyAny((line: string) => line.includes('backups.staged'));
-  });
-
-  ctx.stop();
-
-  await running;
-
-  expect(readdirSync(join(ctx.folder, 'backups'))).toContain('000000000001');
 });
 
 test.each(['70000', '08080', '8080 '])('it refuses %p as a port', async (port) => {

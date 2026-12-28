@@ -12,8 +12,8 @@
   </p>
 </div>
 
-**pulumi-k8s** runs nixie and its backups on Kubernetes from your Pulumi program. Each release of
-nixie publishes it at its own version, so take the version that matches your image.
+**pulumi-k8s** runs nixie on Kubernetes from your Pulumi program. Each release of nixie publishes it
+at its own version, so take the version that matches your image.
 
 ## Install
 
@@ -46,8 +46,8 @@ export const backend = { service: nixie.service.metadata.name, port: NIXIE_PORT 
 
 - **[Install](../../docs/guides/kubernetes.md#install):** a job makes the store once, on a volume
   that outlives the stack.
-- **[Backups](../../docs/guides/kubernetes.md#install):** with `backup`, a job sends each backup to
-  your two repositories.
+- **[Backups](../../docs/guides/kubernetes.md#back-up):** the volume has a folder for the backups
+  you schedule yourself. The component makes none.
 
 ## Configuration
 

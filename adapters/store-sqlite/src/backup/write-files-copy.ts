@@ -11,26 +11,12 @@ export async function writeFilesCopy(
   from: string,
   to: string,
   rootKey: FileIdentity,
-  kept?: ReadonlySet<string>,
 ): Promise<void> {
   await mkdir(to, { mode: 0o700 });
   await chmod(to, 0o700);
 
-  const entries = await readdir(from, { withFileTypes: true }).catch((error: unknown) => {
-    // Staging records missing files against the copied inventory, even if the entire mount went.
-    if (kept !== undefined && isMissing(error)) {
-      return [];
-    }
-
-    throw error;
-  });
-
-  for (const entry of entries) {
-    if (
-      !entry.isFile() ||
-      entry.name.endsWith('.partial') ||
-      (kept !== undefined && !kept.has(entry.name))
-    ) {
+  for (const entry of await readdir(from, { withFileTypes: true })) {
+    if (!entry.isFile() || entry.name.endsWith('.partial')) {
       continue;
     }
 
@@ -57,17 +43,13 @@ export async function writeFilesCopy(
   await writeFolderFlushed(to);
 }
 
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
-}
-
 async function writeFileCopy(from: string, to: string): Promise<'copied' | 'gone'> {
   try {
     await copyFile(from, to);
 
     return 'copied';
   } catch (error) {
-    if (isMissing(error)) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       return 'gone';
     }
 

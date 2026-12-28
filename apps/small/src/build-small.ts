@@ -1,7 +1,5 @@
 import { agent, createModelWords } from '@heynixie/agent';
 import type { AgentSurface, ChosenModel, Harness, ModelWait, ReadTriggers } from '@heynixie/agent';
-import { createBackups } from '@heynixie/backups';
-import type { BackupSource } from '@heynixie/backups';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
 import { createHealth, createWorkCheck } from '@heynixie/health';
@@ -59,9 +57,6 @@ export interface SmallOptions extends HealthOptions {
 
   // Each secret of the host itself, such as the root key, for the secrets service to scrub.
   readonly mountedSecrets: ReadonlySet<string>;
-
-  // null turns backups off.
-  readonly backups: BackupSource | null;
 }
 
 const NO_MODEL: ModelWait = {
@@ -169,18 +164,10 @@ export function buildSmall(
     outage: null,
   });
 
-  const backups = createBackups({
-    source: options.backups,
-    clock: options.clock,
-    hasFilesFolder: false,
-    readZone,
-  });
-
   const health = createHealth({
     checks: [
       ...options.checks,
       ...boxes.map((box) => box.healthCheck),
-      backups.check,
       createWorkCheck(ports.readStatus),
     ],
     clock: options.clock,
@@ -189,7 +176,6 @@ export function buildSmall(
   const features = [
     chatting.feature,
     reminding.feature,
-    backups.feature,
     execute.feature,
     health.feature,
     buildParcels(),

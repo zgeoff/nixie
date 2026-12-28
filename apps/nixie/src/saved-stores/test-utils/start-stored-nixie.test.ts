@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
@@ -28,7 +27,6 @@ async function setupTest() {
         changeFeatures,
         runtime: createFakeCodeRuntime(runFakeLines).runtime,
         codingService: createStandInService().service,
-        staging: createTestStaging(),
         mailbox: createFastmailMailbox(clock.now),
         speech: createGrokStandIn(),
         log: throwHookFailure,

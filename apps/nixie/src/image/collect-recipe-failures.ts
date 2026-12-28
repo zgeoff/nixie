@@ -19,14 +19,6 @@ export function collectRecipeFailures(seen: RecipeObservations): string[] {
     failures.push(`a second nixie on the same data was not refused: ${seen.second.output}`);
   }
 
-  if (!seen.hasShipped) {
-    failures.push('no backup reached the storage');
-  }
-
-  if (seen.heldPasswords.length > 0) {
-    failures.push("nixie's container holds a password of the backup's storage");
-  }
-
   if (!Bun.deepEquals(seen.keptOperations, operations)) {
     failures.push('a restart signed the device out');
   }

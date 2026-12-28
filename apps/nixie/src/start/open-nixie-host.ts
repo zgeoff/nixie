@@ -123,21 +123,13 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, ask for a backup, read or stop a task, and run the operations that a host command
-  // names.
+  // export the log, read or stop a task, and run the operations that a host command names.
   readonly hostCommands: Capability<
     Pick<
       NixieOperations,
-      | HostCommandOperation
-      | 'backups.stage'
-      | 'tasks.read'
-      | 'tasks.stop'
-      | (typeof HOST_ACTIONS)[number]
+      HostCommandOperation | 'tasks.read' | 'tasks.stop' | (typeof HOST_ACTIONS)[number]
     >
   >;
-
-  // Records what the backup job answered since the worker's last look, ahead of an ask for a backup.
-  readonly recordReceipts: () => Promise<void>;
   readonly stop: Host<NixieOperations>['stop'];
 
   // Cuts every secret the secrets service knows from each line.
@@ -445,7 +437,6 @@ async function startNixie(
         ];
       },
       hostCommands,
-      recordReceipts: () => nixie.built.backups.recordReceipts(host, nixie.built.log),
       stop: async (options) => {
         // The host's stop closes search within its budget, so a stop that throws leaves search to it.
         const stopped = await host.stop(options).catch((error: unknown) => {

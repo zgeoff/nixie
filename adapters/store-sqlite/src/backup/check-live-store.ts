@@ -9,9 +9,9 @@ import { z } from 'zod';
 import { DatabaseError } from '../sqlite/database-error.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isLockError } from '../sqlite/is-lock-error.ts';
-import { copyStore } from '../staging/copy-store.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { RESTORE_KEYS_SUFFIX } from './constants.ts';
+import { copyStore } from './copy-store.ts';
 import { isSystemError } from './is-system-error.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
 import { readStoreFiles } from './read-store-files.ts';
@@ -96,7 +96,7 @@ export async function checkLiveStore(work: RestoreWork): Promise<boolean | Refus
       const keys = new Database(join(folder, COPY_FILES.apart));
 
       try {
-        keys.run(`alter table ${COPY_MARK_TABLE} drop column paired`);
+        keys.run(`alter table ${COPY_MARK_TABLE} drop column apart_rows`);
       } finally {
         keys.close();
       }

@@ -76,7 +76,6 @@ test('it reads again each list and record that a forget can take words from, onc
   // None of the others shows words that a forget can take: they hold browsers, amounts, settings,
   // marks, how nixie's parts are, and tool servers, which you disconnect instead.
   const exempt = new Set<string>([
-    'backups.read',
     'conversation.read',
     'computer.watch',
     'calls.read',

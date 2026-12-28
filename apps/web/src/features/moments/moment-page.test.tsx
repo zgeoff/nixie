@@ -37,19 +37,11 @@ function setupTest() {
   const moments = buildMomentsModule({ memory: linked });
   const memory: WebModule<'memory'> = { name: 'memory' };
 
-  // stands for the module that says what the backups keep
-  const backups: WebModule<'backups'> = {
-    name: 'backups',
-    AfterForget: () => (
-      <p>Restoring an older backup can bring it back. Delete older backups to prevent that.</p>
-    ),
-  };
-
   return {
     stub,
     moments,
     user: userEvent.setup(),
-    open: (modules: readonly WebModule<string>[] = [moments, memory, backups]) =>
+    open: (modules: readonly WebModule<string>[] = [moments, memory]) =>
       renderWithRouter(
         <LiveProvider onRefused={() => {}}>
           <MomentPage memory={linked} momentID="moment-1" />

@@ -328,12 +328,11 @@ test('it forgets the skill after it says which one then comes back', async () =>
   });
 });
 
-test("it shows each module's line once a skill is forgotten, and not before", async () => {
+test('it warns of older backups once a skill is forgotten, and not before', async () => {
   const ctx = setupTest();
 
   const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, {
     nixie: ctx.stub.nixie,
-    modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
   });
 
   const ask = await rendered.findByRole('button', { name: 'Forget' });
@@ -346,11 +345,15 @@ test("it shows each module's line once a skill is forgotten, and not before", as
     expect(forget).toBeEnabled();
   });
 
-  const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   await ctx.user.click(forget);
 
-  const line = await rendered.findByText('The shed keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(line).toBeInTheDocument();

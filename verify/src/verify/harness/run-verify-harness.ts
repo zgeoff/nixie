@@ -75,7 +75,6 @@ export async function runVerifyHarness(): Promise<void> {
     resetRefusal: hasContainers
       ? 'a nixie with containers keeps its store: run `up --restart` for a fresh one'
       : null,
-    backupJob: local.backupJob,
     pickRoutes: () => ({}),
     onServing: (serving) => {
       const ready = {

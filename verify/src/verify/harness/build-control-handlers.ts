@@ -6,7 +6,6 @@ import { buildGoogleHandlers } from './build-google-handlers.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
 import { CODING_SERVICE_ORIGIN } from './constants.ts';
-import type { BackupJob } from './create-backup-job.ts';
 import type { Log } from './create-log.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { hasText } from './has-text.ts';
@@ -62,14 +61,7 @@ export interface ControlParts {
   // stops nixie, and starts it on the same store once its clock has moved
   readonly runOff: (skipMs: number) => Promise<void>;
   readonly runReset: (model: ModelKind | undefined) => Promise<ModelKind>;
-
-  // null where nixie makes no backup
-  readonly backupJob: BackupJob | null;
-  readonly runRestore: (
-    job: BackupJob,
-    snapshotID: string,
-    setsStoreAside: boolean,
-  ) => Promise<void>;
+  readonly runRestore: (folder: string, setsStoreAside: boolean) => Promise<void>;
 }
 
 const NO_STAND_IN_SPEECH = 'this target speaks through the real service';
@@ -180,21 +172,10 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return disk;
     },
-    shipBackup: async (ship) => {
-      const shipped = await requireBackupJob(parts).ship(ship.storage ?? 'works');
-
-      // nixie looks for the job's answer once a minute, so this makes it look now
-      nixie.advanceClock(60_000);
-
-      return { published: [...shipped.published], failed: [...shipped.failed] };
-    },
-    backups: async () => ({ backups: await requireBackupJob(parts).list() }),
     restoreBackup: async (restore) => {
-      const job = requireBackupJob(parts);
+      await parts.runRestore(restore.folder, restore.setStoreAside ?? false);
 
-      await parts.runRestore(job, restore.snapshot, restore.setStoreAside ?? false);
-
-      return { restored: restore.snapshot };
+      return { restored: restore.folder };
     },
     updatePlanSignIn: (signIn) => {
       if (parts.signIn === null) {
@@ -312,14 +293,6 @@ function requireTexts(parts: Pick<ControlParts, 'texts'>): StandInTwilio {
   }
 
   return parts.texts;
-}
-
-function requireBackupJob(parts: Pick<ControlParts, 'backupJob'>): BackupJob {
-  if (parts.backupJob === null) {
-    throw new Error('this nixie makes no backup: start `local` with NIXIE_VERIFY_BACKUPS=1');
-  }
-
-  return parts.backupJob;
 }
 
 function requireListener(listener: StandInGemini | null): StandInGemini {

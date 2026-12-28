@@ -40,9 +40,6 @@ const smallSettings = z.object({
     .transform(Number)
     .refine((port) => port <= 65_535, 'must be a port number')
     .optional(),
-
-  // The folder that a backup job reads. Left out, it makes no backups.
-  SMALL_BACKUP_DIR: z.string().optional(),
 });
 
 // Returns the process exit code: 0 done, 1 refused or stopped with work undone, 2 a usage mistake.
@@ -86,7 +83,6 @@ export async function runSmallCommand(io: SmallCommandIO): Promise<number> {
     files: { dataPath, rootKeyPath },
     clock: io.clock,
     ids: io.ids,
-    backupDir: read.settings.SMALL_BACKUP_DIR ?? null,
     homeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
     origin: null,
 

@@ -1027,8 +1027,6 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     ],
     conversation: [
       'actions_list',
-      'backups_read',
-      'backups_stage',
       'calls_brief',
       'calls_list',
       'code_run',

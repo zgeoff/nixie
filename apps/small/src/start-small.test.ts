@@ -39,7 +39,6 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
     origin: null,
     model: null,
     network: null,
-    backupDir: null,
     ...io,
   };
 
@@ -153,7 +152,6 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
         folder: join(folder, 'saved'),
         dataPath: files.dataPath,
         filesDir: null,
-        backupDir: null,
         rootKeyPath: files.rootKeyPath,
       });
 
@@ -164,7 +162,6 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
         from: join(folder, 'saved'),
         dataPath: files.dataPath,
         filesDir: null,
-        backupDir: null,
         rootKeyPath: files.rootKeyPath,
         isConfirmed: true,
         warn: () => {},

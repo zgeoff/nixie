@@ -120,9 +120,6 @@ jobs:
       - name: Pull the image the tests run their containers from
         run: bun run --silent ci:test-docker:pull-image
 
-      - name: Install the restic that the backup tests run
-        run: bun run --silent ci:test-e2e:install-restic
-
       - name: End-to-end tests
         run: bun run test:e2e
 
@@ -200,7 +197,6 @@ jobs:
       code: ${{ steps.code.outputs.digest }}
       computer: ${{ steps.computer.outputs.digest }}
       draw: ${{ steps.draw.outputs.digest }}
-      backup: ${{ steps.backup.outputs.digest }}
       nixie: ${{ steps.nixie.outputs.digest }}
     needs: [pick-tests, checks, unit-apps]
     if:
@@ -361,47 +357,21 @@ jobs:
           NIXIE_RENDER_IMAGE: localhost:5000/nixie-render@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:check-draw-image
 
-      - name: Build the backup image
-        id: backup
-        uses: ./.github/actions/build-image
-        with:
-          repository: localhost:5000/nixie-backup
-          dockerfile: apps/backup-job/Dockerfile
-          cache-scope: backup
-
-      # within its budget in scripts/images/image-size-budgets.ts
-      - name: Check the backup image size
-        env:
-          IMAGE: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
-        run: bun run --silent ci:images:check-image-size backup
-
-      - name: Check that the backup image runs its pinned restic and the job
-        env:
-          BACKUP: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
-        run: bun run --silent ci:images:check-backup-image
-
       # tags them in this job's registry under a rehearsal version, and keeps what a release uploads
       - name: Rehearse the release of the images
         env:
           NIXIE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
-          BACKUP: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
           CODE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
           COMPUTER: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
           DRAW: localhost:5000/nixie-render@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:rehearse-release
 
-      # the Compose recipe, on the images that this job built
-      - name: Write the recipe with the built images
+      # the Compose recipe, on the image that this job built
+      - name: Write the recipe with the built image
         env:
           RECIPE_DIR: ${{ runner.temp }}/recipe
           NIXIE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
-          BACKUP: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
         run: bun run --silent ci:compose:write-pinned-recipe
-
-      - name: Check that the backup credentials stay apart
-        env:
-          RECIPE_DIR: ${{ runner.temp }}/recipe
-        run: bun run --silent ci:compose:check-backup-credentials
 
       - name: Check that the recipe installs, signs in, backs up and restarts
         env:
@@ -507,9 +477,6 @@ jobs:
 
       - name: Pack the packages
         id: pack
-        env:
-          BACKUP:
-            ghcr.io/${{ github.repository_owner }}/nixie-backup@${{ needs.images.outputs.backup }}
         run: bun run --silent ci:release:pack-npm-packages
 
       # A later push must not let release-please tag an untested ancestor.
@@ -636,7 +603,6 @@ jobs:
       COMPUTER:
         ghcr.io/${{ github.repository_owner }}/nixie-computer@${{ needs.images.outputs.computer }}
       DRAW: ghcr.io/${{ github.repository_owner }}/nixie-render@${{ needs.images.outputs.draw }}
-      BACKUP: ghcr.io/${{ github.repository_owner }}/nixie-backup@${{ needs.images.outputs.backup }}
       NIXIE: ghcr.io/${{ github.repository_owner }}/nixie@${{ needs.images.outputs.nixie }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -692,16 +658,6 @@ jobs:
         with:
           repository: ghcr.io/${{ github.repository_owner }}/nixie-render
           digest: ${{ needs.images.outputs.draw }}
-
-      - name: Copy nixie-backup by digest
-        env:
-          SOURCE: localhost:5000/nixie-backup@${{ needs.images.outputs.backup }}
-          DESTINATION: ghcr.io/${{ github.repository_owner }}/nixie-backup:sha-${{ github.sha }}
-        run: docker buildx imagetools create --prefer-index=false --tag "$DESTINATION" "$SOURCE"
-      - uses: ./.github/actions/attest-image
-        with:
-          repository: ghcr.io/${{ github.repository_owner }}/nixie-backup
-          digest: ${{ needs.images.outputs.backup }}
 
       - name: Copy nixie by digest
         env:

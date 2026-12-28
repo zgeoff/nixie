@@ -1,6 +1,5 @@
 import { AGENT_STORY } from './agent-story.ts';
 import { AGENT_TRANSCRIPT_STORY } from './agent-transcript-story.ts';
-import { BACKUPS_STORY } from './backups-story.ts';
 import { CALLS_STORY } from './calls-story.ts';
 import { CODE_STORY } from './code-story.ts';
 import { CODING_STORY } from './coding-story.ts';
@@ -91,7 +90,6 @@ export const STORY_PARTS: readonly StoryPart[] = [
   SANDBOXES_STORY,
   KERNEL_STORY,
   KERNEL_HOST_STORY,
-  BACKUPS_STORY,
   WEB_STORY,
   MAIL_STORY,
   MAIL_SENDS_STORY,

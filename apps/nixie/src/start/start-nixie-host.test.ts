@@ -558,7 +558,6 @@ test('it warns you that the rules never decide your own action when you test a d
 test.each([
   'log',
   'health',
-  'backups',
   'skills',
   'notebook',
   'memory',

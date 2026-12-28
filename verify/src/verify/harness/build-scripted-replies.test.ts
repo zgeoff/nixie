@@ -909,18 +909,3 @@ test('it keeps the newest messages as a moment, from the oldest it read to the n
     'Kept.',
   ]);
 });
-
-test('it asks for a backup, then reads how the backups are, once a search loaded each tool', () => {
-  const replies = buildScriptedReplies(
-    { text: 'A copy is on its way.', backup: true },
-    { nowMs: () => 0 },
-  );
-
-  expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
-    { name: 'tool_search', input: { query: 'backups_stage' } },
-    { name: 'backups_stage', input: {} },
-    { name: 'tool_search', input: { query: 'backups_read' } },
-    { name: 'backups_read', input: {} },
-    'A copy is on its way.',
-  ]);
-});

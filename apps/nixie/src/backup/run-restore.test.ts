@@ -12,7 +12,6 @@ function setupTest() {
         from: '/backups/saved',
         dataPath: '/data/nixie.db',
         filesDir: null,
-        backupDir: null,
         rootKeyPath: null,
         isConfirmed: true,
         print: (line) => {

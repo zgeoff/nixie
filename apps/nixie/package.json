@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",
-    "@heynixie/backups": "workspace:*",
     "@heynixie/calls": "workspace:*",
     "@heynixie/code": "workspace:*",
     "@heynixie/coding": "workspace:*",
@@ -88,7 +87,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/backup-set": "workspace:*",
     "@heynixie/mail-text": "workspace:*",
     "@heynixie/mcp": "workspace:*",
     "@heynixie/sandbox-docker": "workspace:*",
