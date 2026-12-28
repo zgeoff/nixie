@@ -40,12 +40,18 @@ test.each([
   );
 });
 
-test.each(['127.0.0.1', ' 127.2.3.4 ', '::1', '0:0:0:0:0:0:0:1', '::ffff:127.0.0.1', ''])(
-  'it refuses listen %j when the probes cannot reach the pod',
-  (listen) => {
-    expect(() => buildConfigText({ listen }, [], {})).toThrowWithMessage(Error, /listen.*probes/u);
-  },
-);
+test.each([
+  '127.0.0.1',
+  ' 127.2.3.4 ',
+  '::1',
+  '0:0:0:0:0:0:0:1',
+  '::ffff:127.0.0.1',
+  '',
+  '   ',
+  '\t',
+])('it refuses listen %j when the probes cannot reach the pod', (listen) => {
+  expect(() => buildConfigText({ listen }, [], {})).toThrowWithMessage(Error, /listen.*probes/u);
+});
 
 test.each(['0.0.0.0', '::', '192.0.2.7', '2001:db8::1'])(
   'it keeps a listen address the pod can use at %s',

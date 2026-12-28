@@ -33,7 +33,7 @@ export function buildConfigText(
     const address = listen.trim();
     const family = isIPv6(address) ? 'ipv6' : 'ipv4';
 
-    if (listen === '' || LOOPBACK.check(address, family)) {
+    if (address === '' || LOOPBACK.check(address, family)) {
       throw new Error(
         "settings can't take a loopback or empty listen address because probes use the pod IP",
       );
