@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ScriptedBody } from './types.ts';
 
 export interface ToolResult {
+  readonly name: string;
   readonly input: Readonly<Record<string, unknown>>;
 
   // the JSON the tool returned, or null for a result that holds none, such as a refused call's
@@ -52,6 +53,7 @@ export function collectToolResults(body: ScriptedBody, name: string | RegExp): T
       results
         .filter((result) => result.tool_use_id === use.id)
         .map((result) => ({
+          name: use.name,
           input: use.input,
           value: result.is_error ? null : parseResultJSON(result.content),
           text: result.content,

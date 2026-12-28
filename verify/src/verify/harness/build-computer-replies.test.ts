@@ -14,6 +14,25 @@ test.each(['browser_read', 'browser_click'])('it refuses %s after a failed secon
   expect(() => getReplyContent(reply, body)).toThrow(/the computer/u);
 });
 
+test.each(['browser_read', 'browser_click'])(
+  'it refuses %s when a second open fails after a click',
+  (use) => {
+    const [reply] = buildComputerReplies([{ use }]);
+
+    const body = buildScriptedBody([
+      { name: 'computer_browser_open', input: {}, result: '{"tabID":"t1","viewID":"v1"}' },
+      {
+        name: 'computer_browser_click',
+        input: { viewID: 'v1', control: 'E1' },
+        result: '{"tabID":"t1","viewID":"v2"}',
+      },
+      { name: 'computer_browser_open', input: {}, result: 'Refused' },
+    ]);
+
+    expect(() => getReplyContent(reply, body)).toThrow(/the computer/u);
+  },
+);
+
 test('it names the view, the tab and the control that the computer last showed', () => {
   const replies = buildComputerReplies([
     { use: 'browser_open', input: { url: 'http://tide-shop.example/' } },

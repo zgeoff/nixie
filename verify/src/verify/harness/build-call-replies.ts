@@ -66,13 +66,19 @@ function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
   const latest = results.at(-1);
   const output = latest?.value;
 
-  const selected =
+  const matches = (item: Readonly<Record<string, unknown>>) =>
+    wanted.every(([key, value]) => item[key] === value);
+
+  let selected = latest;
+
+  if (
     latest &&
     isRecord(output) &&
     Object.hasOwn(output, earlier.field) &&
-    wanted.every(([key]) => Object.hasOwn(latest.input, key) && !Object.hasOwn(output, key))
-      ? results.findLast((result) => wanted.every(([key, value]) => result.input[key] === value))
-      : latest;
+    !matches({ ...latest.input, ...output })
+  ) {
+    selected = results.findLast((result) => matches(result.input)) ?? latest;
+  }
 
   const items = collectPages(results, selected).flatMap((result) =>
     listItems(result, earlier.field),
@@ -80,10 +86,7 @@ function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
 
   const found = items
     .filter((item) => isRecord(item))
-    .findLast(
-      (item) =>
-        Object.hasOwn(item, earlier.field) && wanted.every(([key, value]) => item[key] === value),
-    );
+    .findLast((item) => Object.hasOwn(item, earlier.field) && matches(item));
 
   invariant(
     found !== undefined,
