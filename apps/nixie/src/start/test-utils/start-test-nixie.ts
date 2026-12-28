@@ -15,6 +15,7 @@ import { openPublicNetwork } from '../open-nixie-host.ts';
 import type { OpenedHost } from '../open-nixie-host.ts';
 import type { NixieStartConfig, NixieStartDeps } from '../start-nixie-host.ts';
 import type { Actors, NixieParts, UntypedFeature } from '../types.ts';
+import { keepRows } from './keep-rows.ts';
 import { startInlineNixie } from './start-inline-nixie.ts';
 
 type Rows = Readonly<Record<string, readonly string[]>>;
@@ -128,17 +129,6 @@ export function buildTestNixie(
   };
 
   return assembleNixie(actors, parts, built, tables);
-}
-
-// The table without the rows that the test takes out, whichever way a caller reads it.
-function keepRows(table: NixieCapabilities, isKept: (name: string) => boolean): NixieCapabilities {
-  return {
-    ...table,
-    rows: table.rows.filter((name) => isKept(name)),
-    for: (caller) =>
-      table.for(caller).filter((reached) => typeof reached !== 'string' || isKept(reached)),
-    forKind: (kind) => table.forKind(kind).filter((name) => isKept(name)),
-  };
 }
 
 // The table with the added rows after its own, whichever way a caller reads it.

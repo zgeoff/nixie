@@ -6,6 +6,7 @@ import invariant from 'tiny-invariant';
 import { STORY_START_MS } from '../../saved-stores/test-utils/constants.ts';
 import { signInDevice } from '../../start/test-utils/sign-in-device.ts';
 import type { InstalledStore } from '../write-installed-store.ts';
+import { buildNixieBeforeAgents } from './build-nixie-before-agents.ts';
 import { buildOldTaskMatcher } from './build-old-task-matcher.ts';
 import { readOldInstall } from './read-old-install.ts';
 import type { OldInstallFacts } from './read-old-install.ts';
@@ -46,6 +47,7 @@ export async function writeOldInstall(folder: string): Promise<OldInstall> {
     clock,
     ids: createTestIDs(),
     provider: scripted.provider,
+    buildNixie: buildNixieBeforeAgents,
   });
 
   try {
