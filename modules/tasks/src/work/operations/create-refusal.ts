@@ -20,7 +20,8 @@ const alreadyOpenRefusal = z.object({
 export const waitRefusal = z.object({ kind: z.literal('wait-refused'), sentence: z.string() });
 const names = z.array(z.string());
 
-const widerRefusal = z.object({
+// What a task was to be given that the work which asks lacks itself.
+export const widerRefusal = z.object({
   kind: z.literal('wider-than-starter'),
   actions: names,
   places: names,
@@ -35,7 +36,7 @@ const widerRefusal = z.object({
 export const createRefusal = z.discriminatedUnion('kind', [
   ...SETTING_REFUSALS,
 
-  // A task gives another nothing that it lacks itself, and sets no schedule.
+  // Work gives a task nothing that it lacks itself, and a task sets no schedule.
   widerRefusal,
   z.object({ kind: z.literal('starts-now-only') }),
   nameTakenRefusal,
@@ -57,7 +58,7 @@ export function describeCreateRefusal(refusal: z.infer<typeof createRefusal>): s
     .otherwise((one) => describeSettingRefusal(one));
 }
 
-function describeWider(refusal: z.infer<typeof widerRefusal>): string {
+export function describeWider(refusal: z.infer<typeof widerRefusal>): string {
   const lacks = [
     ...refusal.actions,
     ...refusal.places,
@@ -71,5 +72,5 @@ function describeWider(refusal: z.infer<typeof widerRefusal>): string {
       ? ''
       : ` The skills it can give are: ${refusal.heldSkills.join(', ')}.`;
 
-  return `A task gives another only what it has itself, and it has no ${lacks.join(', ')}.${canGive}`;
+  return `Work gives a task only what it has itself, and it has no ${lacks.join(', ')}.${canGive}`;
 }

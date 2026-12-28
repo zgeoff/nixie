@@ -30,6 +30,7 @@ import { buildReadRestored } from '../restores/build-read-restored.ts';
 import { writeRestored } from '../restores/write-restored.ts';
 import { isRunnable, runnerKey } from '../runners/runner-key.ts';
 import { pickAllowed } from '../runs/pick-allowed.ts';
+import { readAllowedThread } from '../runs/read-allowed-thread.ts';
 import { readThreadsThatMay } from '../runs/read-threads-that-may.ts';
 import { writeInterrupted } from '../runs/write-interrupted.ts';
 import { writeLookDue } from '../runs/write-look-due.ts';
@@ -309,11 +310,9 @@ export function createThreadsService(
 
       return true;
     }),
-    readAllowed: kit.readPort(async (tx, threadID) => {
-      const thread = await readThreadRow(tx, threadID);
-
-      return thread === null ? null : pickAllowed(thread, options.operationsFor, isTrigger);
-    }),
+    readAllowed: kit.readPort((tx, threadID) =>
+      readAllowedThread(tx, threadID, options.operationsFor, isTrigger),
+    ),
     readRecord: kit.readPort(async (tx, feature, read) => {
       await readOwnThread(tx, feature, read.threadID);
 
@@ -377,6 +376,8 @@ export function createThreadsService(
     readRecord: kit.readPort((tx, threadID, query) =>
       readRecordMessages(tx, { threadID, query }, known.types),
     ),
+    readThread: ports.readThread,
+    readAllowed: ports.readAllowed,
     wasTyped: kit.readPort((tx, action, typed) =>
       readWasTyped(tx, { action, text: typed }, known.types),
     ),

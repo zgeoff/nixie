@@ -15,7 +15,13 @@ import type { ListWaitsOperation } from '../triggers/operations/build-list-waits
 import type { StopWaitOperation } from '../triggers/operations/build-stop-wait.ts';
 import type { WaitOperation } from '../triggers/operations/build-wait.ts';
 import type { WaitDefaults, WordRecent } from '../triggers/types.ts';
-import type { GiveFiles, ThreadsScope, TriggerListing } from '../types.ts';
+import type {
+  AllowedThread,
+  GiveFiles,
+  ThreadView,
+  ThreadsScope,
+  TriggerListing,
+} from '../types.ts';
 
 export interface ThreadsOptions {
   // The actor every thread acts as, or the host's lookup of it for one thread's step, under the
@@ -103,6 +109,12 @@ export interface ThreadsService<Ops extends ThreadsOperations = ThreadsOperation
   // One page of any thread's record, as the user's own view shows it, for the distribution to hand to
   // a feature as a port. A thread nixie doesn't know has none.
   readonly readRecord: ReadRecord;
+
+  // What any thread is, with the one that started it, or null for a thread nixie doesn't know.
+  readonly readThread: (wired: WiredRead, threadID: string) => Promise<ThreadView | null>;
+
+  // What any thread may do now, or null for a thread nixie doesn't know.
+  readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<AllowedThread | null>;
 
   // Whether the user typed the whole text in one part of one of their newest 50 messages on the
   // action's last thread. Words they pasted, or that a runner heard, never count.

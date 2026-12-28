@@ -299,6 +299,13 @@ export interface Allowed {
   readonly onlyUses: readonly UseLimit[];
 }
 
+export interface AllowedThread extends Allowed {
+  // The operations and triggers of the kind's column that the thread was not given. What it starts may
+  // not have them either, even where another kind's column does. A name missing from the column is none
+  // of them.
+  readonly withheld: readonly string[];
+}
+
 export interface Leave {
   readonly leave: ThreadState;
 }
@@ -347,7 +354,7 @@ export interface OwnThreads {
 
   // What any thread may do now, such as the one that asks to start another, or null for a thread
   // nixie doesn't know.
-  readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
+  readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<AllowedThread | null>;
 
   // One page of what the user's own view shows of one of the feature's threads: what it heard, what
   // it said and what only the user sees, without what the service told the thread itself. A

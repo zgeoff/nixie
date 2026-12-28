@@ -13,6 +13,8 @@ import { pickSettingEffects } from '../definition/pick-setting-effects.ts';
 import { readSettingFacts } from '../definition/read-setting-facts.ts';
 import type { ChangedField } from '../definition/types.ts';
 import type { ChangeTaskInput } from '../inputs/change-task-input.ts';
+import { pickWiderChange } from '../started/pick-wider-change.ts';
+import { readWithheld } from '../started/read-withheld.ts';
 import { parseDefinitionWords } from '../state/parse-definition-words.ts';
 import type { DefinitionWords } from '../state/parse-definition-words.ts';
 import { parseDefinition } from '../state/parse-definition.ts';
@@ -96,6 +98,23 @@ export async function readChangePlan(
 
   if (next.kind === 'refused') {
     return next;
+  }
+
+  const withheld = action === null ? [] : await readWithheld(tx, parts, action.cause);
+  const wider = pickWiderChange(task.definition, next.definition, withheld, facts);
+
+  if (wider !== null) {
+    return {
+      kind: 'refused',
+      refusal: {
+        kind: 'wider-than-starter',
+        ...wider,
+        places: [],
+        accounts: [],
+        context: [],
+        heldSkills: [],
+      },
+    };
   }
 
   const words = { name: before.name, brief: input.brief ?? before.brief, when };

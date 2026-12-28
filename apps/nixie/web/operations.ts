@@ -9978,6 +9978,15 @@ declare module '@heynixie/contract' {
             readonly kind: 'own-notes-need-a-trigger';
           }
         | {
+            readonly kind: 'wider-than-starter';
+            readonly actions: readonly string[];
+            readonly places: readonly string[];
+            readonly skills: readonly string[];
+            readonly accounts: readonly string[];
+            readonly context: readonly ('persona' | 'memory')[];
+            readonly heldSkills: readonly string[];
+          }
+        | {
             readonly kind: 'wait-refused';
             readonly sentence: string;
           }

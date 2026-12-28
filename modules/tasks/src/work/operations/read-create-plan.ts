@@ -19,8 +19,10 @@ import type { SettingFacts } from '../definition/types.ts';
 import type { CreateTaskInput } from '../inputs/create-task-input.ts';
 import { collectUncoveredPlaces } from '../started/collect-uncovered-places.ts';
 import { pickStartedAsked } from '../started/pick-started-asked.ts';
+import { pickThreadHolds } from '../started/pick-thread-holds.ts';
 import { readStarter } from '../started/read-starter.ts';
 import type { Starter } from '../started/read-starter.ts';
+import { readWithheld } from '../started/read-withheld.ts';
 import type { DefinitionWords } from '../state/parse-definition-words.ts';
 import { readNamedTask } from '../state/read-named-task.ts';
 import type { WholeDefinition } from '../state/stored-definition.ts';
@@ -81,7 +83,16 @@ export async function readCreatePlan(
 
   const facts = await readSettingFacts(tx, parts, action, input);
 
-  const fresh = pickFresh(parts, input, { facts, starter, askedAtMs: action.askedAtMs });
+  // What a task holds is read from its definition, with its places and its skills.
+  const withheld = starter === null ? await readWithheld(tx, parts, action.cause) : [];
+
+  const fresh = pickFresh(parts, input, {
+    facts,
+    starter,
+    withheld,
+    askedAtMs: action.askedAtMs,
+  });
+
   const proposed = fresh.kind === 'next' ? fresh.definition : null;
 
   action.onFresh?.(proposed);
@@ -163,6 +174,9 @@ type Fresh =
 interface FreshFacts {
   readonly facts: SettingFacts;
   readonly starter: Starter | null;
+
+  // What the thread that starts it was not given, when no task does.
+  readonly withheld: readonly string[];
   readonly askedAtMs: number;
 }
 
@@ -187,11 +201,19 @@ function pickFresh(
   const asked = { ...input, places: places.places, startsOn: input.when?.on ?? null };
   const base = buildCreatedDefinition(asked, facts, known.askedAtMs);
 
-  if (starter === null) {
+  const holds =
+    starter?.holds ??
+    pickThreadHolds(
+      known.withheld,
+      { accounts: base.accounts, places: asked.places ?? [], skills: asked.skills ?? [] },
+      facts,
+    );
+
+  if (holds === null) {
     return pickNextDefinition(base, asked, facts);
   }
 
-  const given = pickStartedAsked({ asked, facts }, starter.holds, (more, had) =>
+  const given = pickStartedAsked({ asked, facts }, holds, (more, had) =>
     collectUncoveredPlaces(parts, more, had),
   );
 
@@ -199,7 +221,7 @@ function pickFresh(
     return given;
   }
 
-  const held = new Set(starter.holds.accounts.map((account) => account.id));
+  const held = new Set(holds.accounts.map((account) => account.id));
 
   const accounts = base.accounts.filter((account) => held.has(account.id));
 

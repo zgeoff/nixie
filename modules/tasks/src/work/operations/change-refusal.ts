@@ -2,7 +2,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { describeSettingRefusal } from '../definition/describe-setting-refusal.ts';
 import { SETTING_REFUSALS } from '../definition/setting-refusal.ts';
-import { waitRefusal } from './create-refusal.ts';
+import { describeWider, waitRefusal, widerRefusal } from './create-refusal.ts';
 
 export const endedRefusal = z.object({
   kind: z.literal('ended'),
@@ -16,6 +16,7 @@ export const versionForgottenRefusal = z.object({ kind: z.literal('version-forgo
 
 export const changeRefusal = z.discriminatedUnion('kind', [
   ...SETTING_REFUSALS,
+  widerRefusal,
   waitRefusal,
   notFoundRefusal,
   endedRefusal,
@@ -34,6 +35,7 @@ export const changeRefusal = z.discriminatedUnion('kind', [
 export function describeChangeRefusal(refusal: z.infer<typeof changeRefusal>): string {
   return match(refusal)
     .with({ kind: 'wait-refused' }, (one) => one.sentence)
+    .with({ kind: 'wider-than-starter' }, describeWider)
     .with({ kind: 'not-found' }, () => 'There is no task with that ID.')
     .with({ kind: 'ended' }, () => 'The task has already ended.')
     .with({ kind: 'version-forgotten' }, () => 'The words of the task are gone.')

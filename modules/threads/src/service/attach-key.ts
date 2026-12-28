@@ -11,7 +11,7 @@ import type { Opening } from '../thread/write-thread-opened.ts';
 import type { StopQuery } from '../triggers/read-may-stop.ts';
 import type { FiringRequest } from '../triggers/write-firing.ts';
 import type {
-  Allowed,
+  AllowedThread,
   AskerWait,
   Delivered,
   DeliveredState,
@@ -57,7 +57,7 @@ export interface ThreadsPorts {
   ) => Promise<boolean>;
   readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
-  readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
+  readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<AllowedThread | null>;
 
   // Refuses a thread that the feature didn't open.
   readonly readRecord: (

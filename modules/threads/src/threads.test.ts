@@ -2895,6 +2895,7 @@ test('it keeps what a job was not given from every job it starts', async () => {
     operations: ['yard.dig', 'yard.plant'],
     triggers: [],
     onlyUses: [{ type: 'yard.seed', in: ['peas'] }],
+    withheld: ['yard.fetch', 'yard.unlock', 'yard.measure'],
   });
 });
 
@@ -2929,6 +2930,7 @@ test('it reads what a thread may do as its column narrowed by its run and its st
     operations: ['yard.dig', 'yard.fetch'],
     triggers: [],
     onlyUses: [{ type: 'yard.seed', in: ['beans'] }],
+    withheld: ['yard.unlock', 'yard.measure', 'yard.plant'],
   });
 });
 

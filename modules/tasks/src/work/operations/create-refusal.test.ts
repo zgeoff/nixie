@@ -13,6 +13,6 @@ test('#describeCreateRefusal names a skill that the starter lacks and those it c
   });
 
   expect(sentence).toBe(
-    'A task gives another only what it has itself, and it has no graft, memory. The skills it can give are: prune, water.',
+    'Work gives a task only what it has itself, and it has no graft, memory. The skills it can give are: prune, water.',
   );
 });
