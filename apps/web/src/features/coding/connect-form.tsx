@@ -45,10 +45,19 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
 
   const connect = useSecretSave('coding.connect', props.service, {
     onSaved: (saved) => {
-      if (draft.key === saved.key) {
-        setDraft({ ...draft, key: '' });
-        setSaved(true);
+      if (draft.key !== saved.key) {
+        return;
       }
+
+      setDraft({ ...draft, key: '' });
+
+      setSaved(
+        draft.url.trim() === saved.url &&
+          draft.principal === saved.principal &&
+          targets.join('\n') === saved.targets.join('\n') &&
+          agent === (saved.agent ?? '') &&
+          within === (saved.within ?? ''),
+      );
     },
     refresh,
   });

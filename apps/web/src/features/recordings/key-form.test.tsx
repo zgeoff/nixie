@@ -18,15 +18,6 @@ function setupTest() {
     stub,
     queryClient,
 
-    // Who listens and what it costs. Each test says whether nixie has a key.
-    listener: {
-      listener: 'Orchard Ear',
-      origin: 'https://ear.orchard.test',
-      model: 'ear-2',
-      dollarsPerSecond: 0.000032,
-      dollarsPerQuestion: 0.009,
-    },
-
     // What the page still holds outside the form.
     readKept: () => ({
       saves: queryClient.getMutationCache().getAll().length,
@@ -40,7 +31,16 @@ test('it drops a key that got no answer once the form is gone', async () => {
 
   const page = render(
     <QueryClientProvider client={ctx.queryClient}>
-      <KeyForm recordings={{ ...ctx.listener, isConnected: false }} />
+      <KeyForm
+        recordings={{
+          listener: 'Orchard Ear',
+          origin: 'https://ear.orchard.test',
+          model: 'ear-2',
+          dollarsPerSecond: 0.000032,
+          dollarsPerQuestion: 0.009,
+          isConnected: false,
+        }}
+      />
     </QueryClientProvider>,
     { nixie: ctx.stub.nixie },
   );
@@ -63,7 +63,16 @@ test('it drops a saved key from the page, and says that nixie has it', async () 
 
   const page = render(
     <QueryClientProvider client={ctx.queryClient}>
-      <KeyForm recordings={{ ...ctx.listener, isConnected: true }} />
+      <KeyForm
+        recordings={{
+          listener: 'Orchard Ear',
+          origin: 'https://ear.orchard.test',
+          model: 'ear-2',
+          dollarsPerSecond: 0.000032,
+          dollarsPerQuestion: 0.009,
+          isConnected: true,
+        }}
+      />
     </QueryClientProvider>,
     { nixie: ctx.stub.nixie },
   );
@@ -86,7 +95,16 @@ test('it keeps a key you typed during a save, and does not say that nixie has it
 
   const page = render(
     <QueryClientProvider client={ctx.queryClient}>
-      <KeyForm recordings={{ ...ctx.listener, isConnected: true }} />
+      <KeyForm
+        recordings={{
+          listener: 'Orchard Ear',
+          origin: 'https://ear.orchard.test',
+          model: 'ear-2',
+          dollarsPerSecond: 0.000032,
+          dollarsPerQuestion: 0.009,
+          isConnected: true,
+        }}
+      />
     </QueryClientProvider>,
     { nixie: ctx.stub.nixie },
   );
@@ -113,7 +131,16 @@ test('it saves the key you typed during a save when you press Save again', async
 
   const page = render(
     <QueryClientProvider client={ctx.queryClient}>
-      <KeyForm recordings={{ ...ctx.listener, isConnected: true }} />
+      <KeyForm
+        recordings={{
+          listener: 'Orchard Ear',
+          origin: 'https://ear.orchard.test',
+          model: 'ear-2',
+          dollarsPerSecond: 0.000032,
+          dollarsPerQuestion: 0.009,
+          isConnected: true,
+        }}
+      />
     </QueryClientProvider>,
     { nixie: ctx.stub.nixie },
   );
@@ -142,9 +169,54 @@ test('it saves the key you typed during a save when you press Save again', async
   ]);
 });
 
-test('it keeps a key you typed during a save that fails, and the ID of the key it sent', async () => {
+test('it keeps a key you typed during a save that fails', async () => {
   const ctx = setupTest();
-  const recordings = { ...ctx.listener, isConnected: true };
+
+  const page = render(
+    <QueryClientProvider client={ctx.queryClient}>
+      <KeyForm
+        recordings={{
+          listener: 'Orchard Ear',
+          origin: 'https://ear.orchard.test',
+          model: 'ear-2',
+          dollarsPerSecond: 0.000032,
+          dollarsPerQuestion: 0.009,
+          isConnected: true,
+        }}
+      />
+    </QueryClientProvider>,
+    { nixie: ctx.stub.nixie },
+  );
+
+  ctx.stub.updateResult('recordings.connect', { kind: 'stopped', hasBegun: false });
+
+  const gate = ctx.stub.hold('recordings.connect');
+  const field = page.getByLabelText('Key');
+
+  await ctx.user.type(field, 'pear-pear-pear');
+  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+  await page.findByRole('button', { name: 'Saving…' });
+  await ctx.user.clear(field);
+  await ctx.user.type(field, 'plum-plum-plum');
+
+  gate.resolve();
+
+  await page.findByRole('alert');
+
+  expect(field).toHaveValue('plum-plum-plum');
+});
+
+test('it sends a key again under its ID after you typed another during a save that failed', async () => {
+  const ctx = setupTest();
+
+  const recordings = {
+    listener: 'Orchard Ear',
+    origin: 'https://ear.orchard.test',
+    model: 'ear-2',
+    dollarsPerSecond: 0.000032,
+    dollarsPerQuestion: 0.009,
+    isConnected: true,
+  };
 
   const page = render(
     <QueryClientProvider client={ctx.queryClient}>
@@ -167,9 +239,6 @@ test('it keeps a key you typed during a save that fails, and the ID of the key i
   gate.resolve();
 
   await page.findByRole('alert');
-
-  expect(field).toHaveValue('plum-plum-plum');
-
   await ctx.user.clear(field);
   await ctx.user.type(field, 'pear-pear-pear');
   await ctx.user.click(page.getByRole('button', { name: 'Save' }));
@@ -188,7 +257,16 @@ test('it no longer says that nixie has the key once another save fails', async (
 
   const page = render(
     <QueryClientProvider client={ctx.queryClient}>
-      <KeyForm recordings={{ ...ctx.listener, isConnected: true }} />
+      <KeyForm
+        recordings={{
+          listener: 'Orchard Ear',
+          origin: 'https://ear.orchard.test',
+          model: 'ear-2',
+          dollarsPerSecond: 0.000032,
+          dollarsPerQuestion: 0.009,
+          isConnected: true,
+        }}
+      />
     </QueryClientProvider>,
     { nixie: ctx.stub.nixie },
   );
@@ -210,7 +288,15 @@ test('it sends a key again under its ID within 2 minutes of no answer, while the
   const ctx = setupTest();
   let nowMs = 1_800_000_000_000;
   const nixie = { ...ctx.stub.nixie, now: () => nowMs };
-  const recordings = { ...ctx.listener, isConnected: false };
+
+  const recordings = {
+    listener: 'Orchard Ear',
+    origin: 'https://ear.orchard.test',
+    model: 'ear-2',
+    dollarsPerSecond: 0.000032,
+    dollarsPerQuestion: 0.009,
+    isConnected: false,
+  };
 
   const page = render(
     <QueryClientProvider client={ctx.queryClient}>
