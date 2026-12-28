@@ -1,11 +1,18 @@
 # 0074: Short IDs are global, minted by the kernel
 
 - Date: 2026-12-17
-- Updated: 2026-12-28
+- Updated: 2026-12-29
 - Decided by: the user
 - Status: decided
 
-## Decision
+## Outcome
+
+The kernel still mints global short IDs. The assistant's tools and scripts translate them to stored
+IDs and back. The typed client doesn't translate IDs. When an operation takes a stored ID, pass the
+client the one from the matching list or read result.
+[The event log](../architecture/platform/event-log.md#what-an-event-holds) describes both paths.
+
+## Decision at the time
 
 The kernel mints a short ID when an event first names a subject, records it in the envelope, and
 keeps it through rebuilds. A short ID is a three-letter type prefix, an underscore and 4 base-36
@@ -20,9 +27,6 @@ short IDs and back, so a feature doesn't handle short IDs. A feature may look on
 model wrote it inside text that nixie stores as written, such as a script. An erased subject's short
 ID resolves to "not found". Lookup takes the whole string. An imported short ID can have an
 underscore or omit it. Every new short ID includes the underscore.
-
-Before you call an operation, check
-[which IDs the typed client takes today](../architecture/platform/event-log.md).
 
 ## Why
 

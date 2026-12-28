@@ -1,11 +1,19 @@
 # 0059: The standard distribution's rules are the consent
 
 - Date: 2026-12-08
-- Updated: 2026-12-28
+- Updated: 2026-12-29
 - Decided by: the user
 - Status: decided
 
-## Decision
+## Outcome
+
+Your rules are still the consent, and rule changes have no general undo. To reverse one, edit,
+retire or restore the rule. The web client has a narrower "Undo" on an approved card:
+
+- It takes back only the rules that the card wrote.
+- A rule that you changed since can stay.
+
+## Decision at the time
 
 In the standard distribution, you give nixie standing consent through rules. nixie checks those
 rules without trying to prove that you asked for each action.
@@ -25,9 +33,7 @@ The standard distribution configures how nixie handles consent.
   changing the automatic lock each take a tap of their own.
 - A deny you write after your answer stops later attempts.
 - Only you can undo a change to a task definition.
-- Rule changes have no general undo. To reverse one, edit, retire or restore the rule. In the web
-  client, "Undo" on an approved card takes back only the rules that the card wrote. A rule that you
-  changed since can stay.
+- A rule change has no Undo action.
 
 nixie keeps your secrets from outsiders itself. When a secret would reach a place its binding
 doesn't name, nixie refuses or fails and tells you why, and never hands that check to you as a
