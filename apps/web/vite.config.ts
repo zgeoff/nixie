@@ -6,8 +6,9 @@ import { defineConfig } from 'vite';
 import { themeStorageKey } from './src/system/theme/theme-storage-key.ts';
 import { updateDocumentTheme } from './src/system/theme/update-document-theme.ts';
 
-// Puts the distribution's web entry in the page. WEB_ENTRY names it, relative to this folder, because
-// the client belongs to no distribution.
+// WEB_ENTRY names the distribution's web entry, relative to this folder, for a build and for vite dev.
+// The dev server has no API, so put your own proxy in front, on one origin: send /rpc, WebSockets
+// included, and /sign-in/return to nixie, and every other path to the dev server.
 const webEntry: Plugin = {
   name: 'web-entry',
   transformIndexHtml: {
