@@ -49,6 +49,13 @@ bun verify action script-reply --text 'Latin it is.'
 Press "Edit safety in The conversation" to replace the safety part, and "Reset safety in The
 conversation" to put it back.
 
+To check a custom task frame or layout, use one scheduled task at a time. Without the default
+introduction, `--as` and the task reply in `--task` can't
+[identify the task](feature-tasks.md#how-to-drive-it). Wait until no other request can take the
+reply. Queue one `script-reply --text 'Checked.'` without `--as`, then use `advance-to-task`. Read
+`bun verify model input` before the next turn. Reset the parts you changed before checking tasks in
+parallel.
+
 ## Gotchas
 
 - Name the text too when you click "Edit" or "Reset", such as "Reset Layout in Tasks". The prompts

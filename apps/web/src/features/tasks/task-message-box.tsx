@@ -30,7 +30,14 @@ export function TaskMessageBox(props: TaskMessageBoxProps): ReactNode {
   );
 
   const shown = entries.filter((entry) => entry.state !== 'sent');
-  const note = pickNote(entries.at(-1));
+
+  const note = pickNote(
+    entries.toSorted(
+      (first, second) =>
+        second.message.writtenAtMs - first.message.writtenAtMs ||
+        second.message.order - first.message.order,
+    )[0],
+  );
 
   return (
     <form

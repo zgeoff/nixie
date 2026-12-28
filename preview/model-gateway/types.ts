@@ -18,12 +18,12 @@ export type GatewayLog = (
   entry:
     | {
         event:
-          | 'upstream.failed'
           | 'upstream.body_failed'
           | 'upstream.stream_error'
           | 'counter.read_failed'
           | 'counter.write_failed';
       }
+    | { event: 'upstream.failed'; status?: number }
     | { event: 'upstream.refused'; status: number }
     | { event: 'count.cut_off'; replies: number }
     | { event: 'count.lost'; reason: ChargeReason | 'update_failed' | 'stored' }

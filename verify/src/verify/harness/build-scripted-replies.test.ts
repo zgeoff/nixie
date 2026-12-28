@@ -579,6 +579,20 @@ test('it runs a program, and sends the first file that the run wrote', () => {
   ]);
 });
 
+test('it refuses to reuse an older page when the last fetch was refused', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Tides.', webFetches: [{ lastPage: true, find: 'neap' }] },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'web_fetch', input: { linkID: 'L1' }, result: '{"pageID":"pag_a1"}' },
+    { name: 'web_fetch', input: { linkID: 'L2' }, result: 'Refused' },
+  ]);
+
+  expect(() => getReplyContent(replies[0], body)).toThrow('last fetch gave no page ID');
+});
+
 test('it searches the web, opens a hit, then reads on in the page that came', () => {
   const replies = buildScriptedReplies(
     {

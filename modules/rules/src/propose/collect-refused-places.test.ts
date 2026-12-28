@@ -4,7 +4,7 @@ import type { RuleBody } from '../types.ts';
 import { collectRefusedPlaces } from './collect-refused-places.ts';
 import type { RefusedPlaces } from './collect-refused-places.ts';
 
-test.each<[string, Omit<RuleBody, 'name' | 'ruling'>, RefusedPlaces]>([
+test.each<[string, Omit<RuleBody, 'name' | 'ruling'>, RefusedPlaces, string[]?]>([
   [
     'a listed address that a deny writes in capitals',
     { impact: { destinations: [{ kind: 'address', in: ['SAM@Shop.example'] }] } },
@@ -54,16 +54,17 @@ test.each<[string, Omit<RuleBody, 'name' | 'ruling'>, RefusedPlaces]>([
     { kinds: [], lines: [] },
   ],
   [
-    'nothing for a deny that ends some day',
+    'only a possible refusal for a deny that ends some day',
     { impact: { destinations: [{ kind: 'address' }] }, expiresAtMs: 9_000_000_000_000 },
     { kinds: [], lines: [] },
+    ['notebook.write'],
   ],
   [
     'nothing for a deny that also reads the price',
     { impact: { destinations: [{ kind: 'address' }], price: { over: 5 } } },
     { kinds: [], lines: [] },
   ],
-])('it names %s', (_title, fields, refused) => {
+])('it names %s', (_title, fields, refused, mayRefuse = []) => {
   const collected = collectRefusedPlaces({
     rules: [{ name: 'no', ruling: 'deny', ...fields }],
     actions: [buildMockRuledAction()],
@@ -81,7 +82,42 @@ test.each<[string, Omit<RuleBody, 'name' | 'ruling'>, RefusedPlaces]>([
     ],
   });
 
-  expect(collected).toStrictEqual(refused);
+  expect(collected).toStrictEqual({ ...refused, mayRefuse });
+});
+
+test.each<{
+  title: string;
+  fields: Pick<RuleBody, 'effects' | 'expiresAtMs'>;
+  mayRefuse: string[];
+}>([
+  {
+    title: 'only one effect is denied',
+    fields: { effects: ['page.send'] },
+    mayRefuse: ['page.click'],
+  },
+  { title: 'the deny ends later', fields: { expiresAtMs: 11 }, mayRefuse: ['page.click'] },
+  { title: 'the deny has ended', fields: { expiresAtMs: 10 }, mayRefuse: [] },
+])('it reports possible refusals separately when $title', (row) => {
+  const collected = collectRefusedPlaces({
+    rules: [
+      {
+        name: 'no posting',
+        ruling: 'deny',
+        ...row.fields,
+        impact: { destinations: [{ kind: 'host', in: ['pond.test'] }] },
+      },
+    ],
+    actions: [
+      buildMockRuledAction({
+        operation: 'page.click',
+        effects: ['page.fetch', 'page.send'],
+        atMs: 10,
+      }),
+    ],
+    places: [{ line: 'host pond.test', place: { kind: 'host', id: 'pond.test' } }],
+  });
+
+  expect(collected).toStrictEqual({ kinds: [], lines: [], mayRefuse: row.mayRefuse });
 });
 
 test('it names no place for an ask', () => {
@@ -93,7 +129,7 @@ test('it names no place for an ask', () => {
     ],
   });
 
-  expect(collected).toStrictEqual({ kinds: [], lines: [] });
+  expect(collected).toStrictEqual({ kinds: [], lines: [], mayRefuse: [] });
 });
 
 test('it names the tools that a deny refuses, when the task has others that it lets in', () => {
@@ -125,6 +161,7 @@ test('it names the tools that a deny refuses, when the task has others that it l
   });
 
   expect(collected).toStrictEqual({
+    mayRefuse: [],
     kinds: [{ place: 'address', tools: ['web.open'] }],
     lines: [{ place: 'host bank.test', tools: ['web.click'] }],
   });

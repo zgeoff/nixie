@@ -1,11 +1,13 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { buildRPCLink, clientHeaderName, readErrorStatus } from '@heynixie/contract';
 import type { ContractClient, ContractInputs } from '@heynixie/contract';
+import { field } from '@heynixie/kernel';
 import { createORPCClient } from '@orpc/client';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createHTTPTransport } from './create-http-transport.ts';
 import { createLiveFeeds } from './live/create-live-feeds.ts';
 import { createCapabilityStandIn } from './test-utils/create-capability-stand-in.ts';
@@ -115,6 +117,15 @@ function setupTest() {
 
         return { kind: 'done', actionID: 'action-6', value: { text: 'the seeds are in the shed' } };
       },
+    },
+    'example.save-file': {
+      listing: {
+        description: 'Saves a file and returns its ID.',
+        input: { type: 'object', properties: {} },
+        output: z.toJSONSchema(field.file(), { io: 'output' }),
+        refusal: null,
+      },
+      run: () => ({ kind: 'done', actionID: 'action-7', value: 'file-1' }),
     },
     'example.read-file': {
       listing: {
@@ -607,6 +618,7 @@ test("#operations.list lists the operations the session's capability reaches, wi
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
     ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
+    ['description', 'effects', 'input', 'operation', 'output', 'refusal'],
   ]);
 });
 
@@ -856,13 +868,16 @@ test.each([
   });
 });
 
-test('#operations.download refuses an operation whose output is no file with NOT_A_FILE, and runs nothing', async () => {
+test.each([
+  ['a file ID', 'example.save-file', {}],
+  ['an unmarked object', 'example.write', { text: 'hi' }],
+] as const)('#operations.download refuses %s before acting', async (_, operation, input) => {
   const ctx = setupTest();
 
   const signedIn = await ctx.signIn('code-1');
 
   const failure = await signedIn.client.operations
-    .download({ operation: 'example.write', input: { text: 'hi' } })
+    .download({ operation, input })
     .catch((error: unknown) => error);
 
   expect({ failure, acts: ctx.you.acts }).toStrictEqual({

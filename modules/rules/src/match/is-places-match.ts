@@ -1,3 +1,5 @@
+import { toMailAddress } from '@heynixie/mail-text';
+import { parseAddress } from '@heynixie/place-form';
 import { match } from 'ts-pattern';
 import { PLACE_LIST_NAME } from '../constants.ts';
 import type { HeldList, PlaceReach, RuledAction, RuledPlace } from '../types.ts';
@@ -82,7 +84,7 @@ function isListed(entry: Entry, id: string, lists: readonly HeldList[] | undefin
 
       return PLACE_LIST_NAME.test(name)
         ? lists?.some((list) => list.name === name) === true
-        : isWritten(pattern, id);
+        : isWritten(pattern, id) || (entry.kind === 'address' && isSameAddress(pattern, id));
     })
   );
 }
@@ -128,6 +130,13 @@ function isOriginMatch(pattern: string, id: string): boolean {
   return (
     isPatternMatch(wanted['site'] ?? '', `${url.protocol}//${url.hostname}`) &&
     isPatternMatch(port ?? usual, reached)
+  );
+}
+
+function isSameAddress(pattern: string, id: string): boolean {
+  return (
+    (toMailAddress(pattern) !== null && parseAddress(pattern) === id) ||
+    (toMailAddress(id) !== null && parseAddress(id) === pattern)
   );
 }
 

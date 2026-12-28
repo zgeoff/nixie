@@ -21,7 +21,21 @@ export function collectListedTasks(
 ): ListedTask[] {
   return tasks
     .map((task) => {
-      const own = events.filter((event) => isTaskEvent(event, task.taskID));
+      const runs = new Set<string>();
+
+      const own = events.filter((event) => {
+        const belongs = isTaskEvent(event, task.taskID);
+
+        if (event.subject.type !== 'tasks.run') {
+          return belongs;
+        }
+
+        if (belongs && event.kind === 'tasks.run-opened') {
+          runs.add(event.subject.id);
+        }
+
+        return belongs || runs.has(event.subject.id);
+      });
 
       return {
         lastSequence: own.at(-1)?.sequence ?? 0,

@@ -127,6 +127,18 @@ test('it leaves out a discarded message that another tab writes again', () => {
   expect(ctx.first.list()).toStrictEqual([]);
 });
 
+test('it removes the replacement when another tab discards the original ID', () => {
+  const ctx = setupTest();
+  const message = ctx.buildMessage('press-1', 1);
+
+  ctx.first.put(message);
+  ctx.first.put({ ...message, clientActionID: 'press-1.1', isChosen: true });
+  ctx.first.remove('press-1');
+  ctx.second.discard('press-1');
+
+  expect([...ctx.device.texts.keys()]).toStrictEqual([DISCARDS_KEY]);
+});
+
 test('it keeps the newest 500 discards', () => {
   const ctx = setupTest();
 

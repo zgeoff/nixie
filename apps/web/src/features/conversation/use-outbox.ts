@@ -15,6 +15,7 @@ export interface Outbox {
   readonly add: (message: ComposedMessage) => void;
   readonly send: (clientActionID: string) => void;
   readonly discard: (clientActionID: string) => void;
+  readonly lookAgain: () => void;
 
   // the words and the files in the composer that you have not sent yet
   readonly draft: Draft;
@@ -66,5 +67,6 @@ export function useOutbox(): Outbox {
     },
     send: unsent.send,
     discard: unsent.discard,
+    lookAgain: unsent.lookAgain,
   };
 }

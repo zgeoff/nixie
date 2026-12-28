@@ -46,9 +46,11 @@ export interface NixieClient {
 
   // What this session's press became, or null when none began. It never acts.
   readonly find: Find;
+
+  // Custom operations can return a file object with inline bytes.
   readonly download: Download;
 
-  // A file's bytes, through the file route rather than an operation.
+  // Standard operations return file IDs. Use the file route to read their bytes.
   readonly openFile: (fileID: string, options?: OpenFileOptions) => Promise<OpenedFile>;
 
   // Gives nixie a file's bytes the same way. A message names the file by the ID it comes back with.

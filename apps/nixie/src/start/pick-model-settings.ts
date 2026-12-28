@@ -321,9 +321,11 @@ function pickFromListedHome(
   const unwanted = LISTED_ALREADY.find((name) => settings[name] !== undefined);
 
   if (unwanted !== undefined) {
+    const advice = unwanted === 'NIXIE_MODEL_CREDENTIAL' ? '' : ' and set it there';
+
     return {
       kind: 'invalid',
-      issue: `NIXIE_HOME_MODELS lists the server that NIXIE_MODEL names, so unset ${unwanted} and set it there`,
+      issue: `NIXIE_HOME_MODELS lists the server that NIXIE_MODEL names, so unset ${unwanted}${advice}`,
     };
   }
 

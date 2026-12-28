@@ -59,6 +59,12 @@ user can read, message, change and stop it on its own page.
 
 ## How to drive it
 
+`script-reply --as` and the task reply in `--task` match the introduction in the system prompt, such
+as `You are "Quay log", a task working for `. If a custom task frame or layout omits that
+introduction, neither reply matches. To check the prompt, follow the
+[instructions map](feature-instructions.md#how-to-drive-it). Restore the default frame and layout
+before checking tasks in parallel.
+
 Queue a reply that creates two tasks, an ongoing one and an hourly one. Then send a message as the
 [chat map](feature-chat.md) says:
 

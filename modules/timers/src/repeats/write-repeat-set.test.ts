@@ -44,6 +44,10 @@ async function setupTest() {
     script,
     daily,
     repeatDuring: scheduled.timers.repeat,
+    isSameSchedule: () =>
+      host.read(scheduled.feature, (tx) =>
+        scheduled.timers.isSameSchedule(tx.wired, daily.key, daily.schedule),
+      ),
     repeat: (more: Partial<RepeatDraft> = {}) =>
       host.write(scheduled.feature, (tx) =>
         scheduled.timers.repeat(tx.wired, { ...daily, ...more }),
@@ -90,6 +94,48 @@ async function setupTest() {
       host.capability().actByName('kernel.forget', { subject: { type: 'garden.delivery', id } }),
   };
 }
+
+test('it keeps a skip when weekdays are reordered', async () => {
+  const ctx = await setupTest();
+
+  const repeat = { frequency: 'weekly', at: ['07:00'] } as const;
+
+  await ctx.repeat({
+    schedule: { ...ctx.daily.schedule, repeat: { ...repeat, byDay: ['wed', 'tue'] } },
+  });
+
+  await ctx.skip();
+
+  const next = await ctx.repeat({
+    schedule: { ...ctx.daily.schedule, repeat: { ...repeat, byDay: ['tue', 'wed'] } },
+  });
+
+  expect(next).toStrictEqual({ nextAtMs: Date.parse('2027-06-02T07:00Z') });
+});
+
+test('it keeps a postponement when months and month days are reordered', async () => {
+  const ctx = await setupTest();
+
+  const repeat = { frequency: 'yearly', at: ['07:00'] } as const;
+
+  await ctx.repeat({
+    schedule: {
+      ...ctx.daily.schedule,
+      repeat: { ...repeat, byMonth: [7, 6], byMonthDay: [2, 1] },
+    },
+  });
+
+  await ctx.postpone('2027-06-01T10:00Z');
+
+  const next = await ctx.repeat({
+    schedule: {
+      ...ctx.daily.schedule,
+      repeat: { ...repeat, byMonth: [6, 7], byMonthDay: [1, 2] },
+    },
+  });
+
+  expect(next).toStrictEqual({ nextAtMs: Date.parse('2027-06-01T10:00Z') });
+});
 
 test('it keeps the start date and a skip when the same schedule is set on another day', async () => {
   const ctx = await setupTest();
@@ -260,6 +306,17 @@ test('it comes from the next hour once an hourly schedule drops its start date',
   });
 
   expect(set).toStrictEqual({ nextAtMs: Date.parse('2027-06-01T01:00Z') });
+});
+
+test('it reports no match for a damaged schedule', async () => {
+  const ctx = await setupTest();
+
+  await ctx.repeat();
+  await ctx.damage();
+
+  const same = await ctx.isSameSchedule();
+
+  expect(same).toBe(false);
 });
 
 test('it takes the same schedule in place of one that is damaged', async () => {

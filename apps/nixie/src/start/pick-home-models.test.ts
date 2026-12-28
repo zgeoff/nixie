@@ -172,6 +172,23 @@ test('it refuses a first model whose server the list holds twice', () => {
   });
 });
 
+test('it tells the user to unset the credential kind for a listed server', () => {
+  const ctx = setupTest();
+
+  const picked = ctx.readPicked([ctx.attic], {
+    NIXIE_MODEL_API: ctx.attic.api,
+    NIXIE_MODEL: ctx.attic.model,
+    NIXIE_MODEL_EFFORT: 'high',
+    NIXIE_MODEL_CREDENTIAL: 'api_key',
+  });
+
+  expect(picked).toStrictEqual({
+    kind: 'invalid',
+    issue:
+      'NIXIE_HOME_MODELS lists the server that NIXIE_MODEL names, so unset NIXIE_MODEL_CREDENTIAL',
+  });
+});
+
 test('it refuses a second key file for a listed server', () => {
   const ctx = setupTest();
 

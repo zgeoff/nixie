@@ -96,6 +96,19 @@ test('it finds an item by a name that came from outside nixie', () => {
   });
 });
 
+test.each(['Refused', '{"color":"green"}'])(
+  'it rejects an ID found only in the call input when the result is %s',
+  (result) => {
+    const body = buildScriptedBody([{ name: 'kites_read', input: { kiteID: 'kte_1' }, result }]);
+
+    const replies = buildCallReplies({
+      calls: [{ name: 'kites_fly', input: { kiteID: { from: 'kites_read', field: 'kiteID' } } }],
+    });
+
+    expect(() => getReplyContent(replies[0], body)).toThrow('no result of kites_read holds kiteID');
+  },
+);
+
 test('it fails a call whose earlier result is missing', () => {
   const replies = buildCallReplies({
     calls: [{ name: 'kites_fly', input: { kiteID: { from: 'kites_add', field: 'kiteID' } } }],

@@ -8,6 +8,7 @@ import { buildCheckClient } from './build-check-client.ts';
 import { collectImageFailures } from './collect-image-failures.ts';
 import { enrolCheckDevice } from './enrol-check-device.ts';
 import { parseOperatorCode } from './parse-operator-code.ts';
+import { readClientPage } from './read-client-page.ts';
 import type { CheckConnection, RunResult, ServedObservations } from './types.ts';
 
 // Each container runs as a deployment should: read-only root, a tmpfs for SQLite's temp files, no
@@ -169,12 +170,14 @@ async function runServedCheck(image: string, args: readonly string[]): Promise<S
     `NIXIE_PORT=${String(port)}`,
   ];
 
-  let page = '';
+  let pageFailures = ['no client page'];
   let operations: readonly string[] = [];
   let refusedStatus: number | null = null;
 
   const run = await runUntilStopped(image, onHostNetwork, async (container) => {
-    page = await fetch(url).then((response) => response.text());
+    const page = await fetch(url);
+
+    pageFailures = await readClientPage(url, page, fetch);
 
     const token = await enrolCheckDevice(connection, {
       clientActionID: crypto.randomUUID(),
@@ -193,7 +196,7 @@ async function runServedCheck(image: string, args: readonly string[]): Promise<S
     refusedStatus = readErrorStatus(refused) ?? null;
   });
 
-  return { run, url, page, operations, refusedStatus };
+  return { run, url, pageFailures, operations, refusedStatus };
 }
 
 function readFreePort(): number {

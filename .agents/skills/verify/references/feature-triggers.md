@@ -23,17 +23,20 @@ Queue the task with the reply of its first task run. Then send a message as the
 bun verify action script-reply --text 'I will write them every hour.' --task '{"name":"Harbour log","brief":"Write down the tides.","reply":"Tides noted.","actions":[],"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}'
 ```
 
-Once the model has created the task, move the clock to the task's next time, and read what it did:
+Once the model has created the task, move the clock to the task's next start. Follow the link in the
+conversation to read the report on the task's page.
 
 ```wringer
 bun verify browser snapshot --until-text 'I will write them every hour.'
 bun verify action advance-to-task --name 'Harbour log'
+bun verify browser snapshot --until-text 'Received a message from the task “Harbour log”'
+bun verify browser click --role link --name 'Received a message from the task “Harbour log”'
 bun verify browser snapshot --until-text 'Tides noted.'
 bun verify task --name 'Harbour log'
 ```
 
-The report comes into the conversation, and starts no turn there. Find the task run, and the time it
-was due, on the task's page and under "Past runs".
+The report doesn't start a turn in the conversation. Find the task run and its due time on the
+task's page and under "Past runs".
 
 For the other triggers, change `when` in the JSON of `--task`:
 
