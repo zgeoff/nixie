@@ -25,7 +25,7 @@ test('it captures who said, asked and was asked what in the old installation', a
   const readRole = (actorID: string) => roles.get(actorID) ?? actorID;
 
   expect({
-    actors: seen.actors.map((actor) => actor.role).toSorted(),
+    actors: seen.actors.map((actor) => actor.role),
     conversation: seen.conversation.map((message) => ({
       from:
         message.author.kind === 'actor'

@@ -1,5 +1,6 @@
-import type { ActionResult, FindActor, KernelPorts, SubjectID } from '@heynixie/kernel';
+import type { ActionResult, KernelPorts, SubjectID } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import type { FindActor } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import type { RulesOptions } from '../create-rules.ts';
 import { createRules } from '../create-rules.ts';

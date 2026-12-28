@@ -167,10 +167,6 @@
 @heynixie/kernel DescriptionField.point.x
 @heynixie/kernel DescriptionField.point.y
 @heynixie/kernel DescriptionField.value
-@heynixie/kernel DirectoryEntry
-@heynixie/kernel DirectoryEntry.actor
-@heynixie/kernel DirectoryEntry.lifetime
-@heynixie/kernel DirectoryEntry.state
 @heynixie/kernel Effect
 @heynixie/kernel EndedAction
 @heynixie/kernel EndedAction.id
@@ -237,7 +233,6 @@
 @heynixie/kernel FeatureNetwork
 @heynixie/kernel FeatureNetwork.connect
 @heynixie/kernel FeatureNetwork.fetch
-@heynixie/kernel FindActor
 @heynixie/kernel ForgetResult
 @heynixie/kernel ForgetResult.erasedEvents
 @heynixie/kernel GrantOptions
@@ -273,6 +268,9 @@
 @heynixie/kernel HostPlan.features
 @heynixie/kernel HostPlan.findActor
 @heynixie/kernel HostPlan.listActors
+@heynixie/kernel HostPlan.listActors.actor
+@heynixie/kernel HostPlan.listActors.lifetime
+@heynixie/kernel HostPlan.listActors.state
 @heynixie/kernel HostPlan.log
 @heynixie/kernel HostPlan.network
 @heynixie/kernel HostPlan.onAnswered
@@ -382,11 +380,6 @@
 @heynixie/kernel KeyRing.fingerprint
 @heynixie/kernel KeyRing.unwrap
 @heynixie/kernel KeyRing.wrap
-@heynixie/kernel KnownActor
-@heynixie/kernel KnownActor.id
-@heynixie/kernel KnownActor.label
-@heynixie/kernel KnownActor.role
-@heynixie/kernel KnownActor.state
 @heynixie/kernel LateNotice
 @heynixie/kernel LateNotice.actionID
 @heynixie/kernel LateNotice.cause
@@ -405,11 +398,6 @@
 @heynixie/kernel LateNotice.question.withdrawnBy.kind
 @heynixie/kernel LateNotice.question.withdrawnBy.subject
 @heynixie/kernel LateNotice.result
-@heynixie/kernel ListActors
-@heynixie/kernel ListedActor
-@heynixie/kernel ListedActor.actor
-@heynixie/kernel ListedActor.lifetime
-@heynixie/kernel ListedActor.state
 @heynixie/kernel Listing
 @heynixie/kernel Listing.content
 @heynixie/kernel Listing.description
@@ -610,6 +598,10 @@
 @heynixie/kernel OperationsOf['kernel.activity'].state
 @heynixie/kernel OperationsOf['kernel.activity'].toMs
 @heynixie/kernel OperationsOf['kernel.actors']
+@heynixie/kernel OperationsOf['kernel.actors'].id
+@heynixie/kernel OperationsOf['kernel.actors'].label
+@heynixie/kernel OperationsOf['kernel.actors'].role
+@heynixie/kernel OperationsOf['kernel.actors'].state
 @heynixie/kernel OperationsOf['kernel.answer']
 @heynixie/kernel OperationsOf['kernel.answer'].by
 @heynixie/kernel OperationsOf['kernel.answer'].by.reason
@@ -1218,6 +1210,11 @@
 @heynixie/kernel startHost.reason
 @heynixie/kernel startHost.stopTimeoutMs
 @heynixie/kernel toBroughtReach
+@heynixie/kernel/test-utils DirectoryEntry
+@heynixie/kernel/test-utils DirectoryEntry.actor
+@heynixie/kernel/test-utils DirectoryEntry.lifetime
+@heynixie/kernel/test-utils DirectoryEntry.state
+@heynixie/kernel/test-utils FindActor
 @heynixie/kernel/test-utils InputOf
 @heynixie/kernel/test-utils OutputOf
 @heynixie/kernel/test-utils QuestionID
@@ -1286,6 +1283,9 @@
 @heynixie/kernel/test-utils TestHostOptions.findActor
 @heynixie/kernel/test-utils TestHostOptions.ids
 @heynixie/kernel/test-utils TestHostOptions.listActors
+@heynixie/kernel/test-utils TestHostOptions.listActors.actor
+@heynixie/kernel/test-utils TestHostOptions.listActors.lifetime
+@heynixie/kernel/test-utils TestHostOptions.listActors.state
 @heynixie/kernel/test-utils TestHostOptions.log
 @heynixie/kernel/test-utils TestHostOptions.network
 @heynixie/kernel/test-utils TestHostOptions.onAnswered

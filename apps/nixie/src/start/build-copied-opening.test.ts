@@ -321,7 +321,7 @@ test('it repeats no report and opens no second run when you resume a restored ol
   expect({
     requests: restored.started.scripted.requests.length,
     reports: after.conversation.filter(
-      (message) => message.state === 'present' && message.text?.startsWith('Report from') === true,
+      (message) => message.state === 'present' && message.text.startsWith('Report from'),
     ).length,
     runs: after.tasks.map((task) => task.run?.runID ?? null),
     cards: after.questions.map((question) => [question.id, question.actionID]),

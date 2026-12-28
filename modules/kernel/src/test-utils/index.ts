@@ -21,6 +21,8 @@ export { waitForQuiet } from './wait-for-quiet.ts';
 
 // Types of the kernel that only tests of other packages name.
 export type {
+  DirectoryEntry,
+  FindActor,
   InputOf,
   OutputOf,
   QuestionID,

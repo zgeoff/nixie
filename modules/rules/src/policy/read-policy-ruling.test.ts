@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { DirectoryEntry } from '@heynixie/kernel';
+import type { DirectoryEntry } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import type { RulesOptions } from '../create-rules.ts';
 import { startDeskHost } from '../test-utils/start-desk-host.ts';

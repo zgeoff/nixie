@@ -1,8 +1,9 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { defineFeature } from '@heynixie/kernel';
-import type { Actor, FindActor, Ruling, SubjectID, SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { Actor, Ruling, SubjectID, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import type { FindActor } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
