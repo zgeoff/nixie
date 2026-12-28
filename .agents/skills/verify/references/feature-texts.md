@@ -27,6 +27,7 @@ stand-in answers in place of the phone provider, so no real text goes out.
 
 ## How to drive it
 
+Use `local` for these steps. A preview has no text provider stand-in even with scripted replies.
 Read the stand-in's number and key, and type them on the page:
 
 ```wringer

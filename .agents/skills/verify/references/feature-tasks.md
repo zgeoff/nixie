@@ -37,17 +37,17 @@ user can read, message, change and stop it on its own page.
   skipped meanwhile.
 - notices: the conversation has a line for each task that the assistant scheduled, changed or
   removed, with "Undo".
-- file-handover: a task sends the user a file. Can't be driven: the model opening that file, because
-  no scripted reply opens one.
-- fresh-reader: a task starts with no persona. Can't be driven: a read of what it was sent, because
-  `model input` reads only the newest request.
+- file-handover: a task sends the user a file. To read it in another program, use the file's short
+  ID as in the [files map](feature-files.md).
+- fresh-reader: a task can start without a persona. Create a scheduled task with `tasks_create` in
+  `--tool-calls`. Set `"context":{"persona":false}` and `"report":"none"`. Queue its reply with
+  `--as`, advance to the task and read `bun verify model input` before another request replaces it.
 - interrupt: the user ends the task's current turn with "Interrupt", or with the host command
   `task-interrupt` and the task's ID. The task then waits for the user's next message. When the task
   isn't working, the command says so.
 - lapse: a card nobody answers lapses after 14 days, and the task goes on asking. Move the clock a
   day at a time, the most that `advance-clock` takes.
-- restored: a list of the tasks that a restore cut off. Can't be driven: no command restores a
-  backup.
+- restored: after a [backup restore](feature-backups.md), check the list of tasks it cut off.
 
 ## How a user reaches it
 
@@ -156,8 +156,10 @@ bun verify action script-reply --as 'Garden round' --text 'It counts.' --tool-ca
 - To undo a change of the assistant, press "Undo" on its line in the conversation. When a card
   covers the line, press "Dismiss" first.
 - To have a task send a file, start the test build with `NIXIE_VERIFY_CODE=1`, which needs Docker.
-  Create the hourly task of the [triggers map](feature-triggers.md), and let it run once, because
-  its first task run takes the `reply` in the JSON. Then queue this, and move the clock again:
+  In the hourly example from the [triggers map](feature-triggers.md), replace `"actions":[]` with
+  `"actions":["code_run","files_send"]` before creating Harbour log. Approve the grant if asked.
+  Advance to its first task run, which takes the `reply` in the JSON. With no other turns waiting,
+  queue the program for the next hour:
 
 ```wringer
 bun verify action script-reply --code-run '{"language":"bash","program":"mkdir -p out && echo high,low > out/tides.csv","send":true}' --text 'The tide table is ready.'
@@ -166,8 +168,8 @@ bun verify action advance-to-task --name 'Harbour log'
 
 ## Gotchas
 
-- A task that leaves `actions` out gets every tool a task may use, and with a trigger one card asks
-  for them all. `[]` names none, and needs no card.
+- Without `actions`, a task gets the task tools available to its creator. To delegate `tasks_create`
+  or `tasks_stop`, name each explicitly. `[]` grants neither and names no other tools.
 - The turns of a task run count each request to the model. A reply with one call in `--tool-calls`
   uses three, because the model searches for the tool first.
 - Give each `script-reply` a `--text`, also beside `--tool-calls`, because the command refuses one

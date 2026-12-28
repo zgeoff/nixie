@@ -26,8 +26,7 @@ each file that the model sends, as the [files map](feature-files.md) says.
 - note: a program reads a note that the call names, as a file of its current text.
 - page: a program reads a fetched page. nixie refuses a page that isn't stored any more, such as one
   that the user's "Start fresh" removed.
-- script: the model runs the same program from a script. Can't be driven: `action script-reply`
-  can't queue a script.
+- script: the model runs a program from a script.
 
 ## How a user reaches it
 
@@ -44,6 +43,13 @@ bun verify action script-reply --code-run '{"language":"bash","program":"echo $(
 bun verify browser snapshot --until-text 'I counted the herons.'
 bun verify conversation turn
 bun verify model received --text '42 herons'
+```
+
+To run the same program from a script, queue this reply instead of the direct call above. Send
+another message and check the output in `bun verify model input`.
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"execute","input":{"code":"return nixie.code.run({ language: \"bash\", program: \"echo $((6 * 7)) herons\" })"}}]}' --text 'I ran the script.'
 ```
 
 To check that the model sees a picture, queue the image of the [files map](feature-files.md) without

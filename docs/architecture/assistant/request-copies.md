@@ -19,9 +19,10 @@ check can still appear in a copy.
 
 ## Which requests leave a copy
 
-The installation needs a separate place to store copies. Its settings determine whether copying
-starts automatically. Once the user switches copying on or off on the Models page, that choice takes
-precedence.
+The Models page shows the controls only when the installation sets both `NIXIE_REQUEST_COPIES_DIR`
+and `NIXIE_REQUEST_COPIES`. Compose and Pulumi set only the directory by default. Setting
+`NIXIE_REQUEST_COPIES=off` lets the user turn copying on. With `NIXIE_REQUEST_COPIES=always`,
+copying starts automatically. A choice the user saves on the Models page takes precedence.
 
 A [turn](agent.md) can include several requests. Each copy describes one of them. A
 [question outside a turn](asks-and-reads.md) leaves no copy. A failure to save a copy, such as a

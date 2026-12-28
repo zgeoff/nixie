@@ -19,10 +19,10 @@ files in the order of their paths. The user can filter, open, download and forge
 - empty: with no files, the page says "No files yet."
 - forget: press "Forget" on a tile, then "Keep" to cancel or "Forget for good" to erase that file
   and its mark. You can still open the other files from the same code run.
-- uploads: a photo that the user sent in a message stays off the page. Can't be driven: the
-  browser's own file picker chooses the photo.
-- task-link: a file that a task made links to the task. Can't be driven: `action script-reply` can't
-  queue a code run in a task.
+- uploads: a photo that the user sent in a message stays off the page. Queue a reply and send a
+  photo with `bun verify action send-upload --path '<photo>' --text 'Here is the pier.'`.
+- task-link: open the file from the [task handover](feature-tasks.md) and follow its link to the
+  task.
 
 ## How a user reaches it
 

@@ -92,20 +92,21 @@ bun verify action answer-sends --as taken
 
 ### The mailbox of a deployed nixie
 
-After a release that touches mail, check that the user's nixie reads its mailbox. Set up the `prod`
-target as [the prod check](prod-check.md) says. Ask the user to send a mail to the assistant's
-address and to tell you when it went. Wait until 60 seconds have passed since then, and set
-`--since` to the time the mail went:
+After a release that touches mail, check the mailbox log for failures. Set up the `prod` target as
+[the prod check](prod-check.md) says. Ask the user to send a mail to the assistant's address and to
+tell you when it went. Wait until 60 seconds have passed since then, and set `--since` to the time
+the mail went:
 
 ```wringer
 bun verify prod mail --since 2027-03-09T04:30:00Z
 ```
 
-The command passes when the log shows that nixie reads the mailbox, and that no read failed since
-the time in `--since`. nixie writes one line when the reads start to work, and none for each later
-read that works. The command refuses a wait under 60 seconds, because nixie may not have read the
-mailbox again by then. The command needs a log at the level `info` or `debug` that goes back to the
-container's start, and reports `no health` without one.
+A pass means the last logged mailbox status was `running` and the log shows no read failure since
+`--since`. An earlier failure of the polling worker also fails the check if the log shows no
+recovery. nixie logs health changes, so the last status can predate the check. Even after the
+required 60 seconds, a pass cannot confirm that a poll succeeded or the message arrived during the
+wait. Use an `info` or `debug` log from the container's start. Without a mailbox health entry, the
+command reports `no health`.
 
 When it fails, report its message. When `mail.host_read_failed` is in the message, ask the user to
 look up the `reason` of that line. Don't read it yourself, because a reason can quote a mail.

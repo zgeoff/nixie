@@ -23,7 +23,8 @@ requests run on. The page is `/models`.
   takes one that the list lacks. Only a model that the user typed in has "Remove it", and nixie
   refuses to remove one that a choice names.
 - task models: a name for tasks, with its model and what it is for. The user can add, change and
-  remove one. Can't be driven further: no task can ask for one yet.
+  remove one. To use it, set `model` to that name in the input of `tasks_create` in `--tool-calls`,
+  as in the [tasks map](feature-tasks.md).
 - copies of requests: a switch for a day, for always or off. "Stop" leaves the copies there are.
   "Stop and delete the copies" removes them all after a confirmation, and while copies are off the
   button is "Delete the copies".
@@ -69,6 +70,9 @@ another model, and remove it then.
 
 To add a task model, press "Add a model for tasks", and fill in the name, the model and what it is
 for. "Change" and "Remove" are on its row.
+
+The test build sets `NIXIE_REQUEST_COPIES_DIR` and `NIXIE_REQUEST_COPIES=off`. With only the
+directory, as in the default Compose and Pulumi deployments, the controls are absent.
 
 Under "Copies of requests", press "Keep them for a day", and read when the copies stop. Send a
 message, and read that nixie kept a copy of its request. Then press "Stop":

@@ -50,8 +50,10 @@ bun verify action script-reply --text 'Thanks, I have your answer.'
 bun verify browser goto /
 bun verify browser click --role button --name 'Forget note'
 bun verify db query "select operation, state from kernel_actions where operation = 'notebook.forget' order by asked_at_ms desc limit 1"
-bun verify model received --text 'Your human approved it at'
+bun verify model received --text 'approved it at'
 ```
+
+Check the name before the approval time in `bun verify model input`. The preview uses Juniper Vale.
 
 A task's card has "Edit" and "Remember a permission", which a forget's card lacks. To hold one, take
 `tasks.create` out of the actions of the rule `allow-tasks`, as the [rules map](feature-rules.md)
