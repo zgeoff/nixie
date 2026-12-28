@@ -10,7 +10,7 @@ import { collectGrantChanges } from '../propose/collect-grant-changes.ts';
 import type { GrantChange, GrantChangeInput } from '../propose/collect-grant-changes.ts';
 import { collectRefusedPlaces } from '../propose/collect-refused-places.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
-import type { RuleBody, StoredRule, UseNames, WrittenRule } from '../types.ts';
+import type { MatchFields, RuleBody, StoredRule, UseNames, WrittenRule } from '../types.ts';
 import { collectPlaceReaches } from './collect-place-reaches.ts';
 import { TASK_RULE_WRITTEN_KIND } from './constants.ts';
 import type { takeBackGrantOutputSchema } from './constants.ts';
@@ -33,7 +33,11 @@ export interface GrantsDeps {
   readonly readZone: WiredReadPort<[], string>;
   readonly readUseNames: WiredReadPort<[], UseNames>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
-  readonly writeRestoredOffer: (tx: WriteTx<RulesScope>, subject: SubjectRef) => Promise<void>;
+  readonly writeRestoredOffer: (
+    tx: WriteTx<RulesScope>,
+    subject: SubjectRef,
+    restored: readonly MatchFields[],
+  ) => Promise<void>;
 }
 
 type TakenFrom = { readonly subject: SubjectRef } | { readonly actionID: string };
@@ -191,11 +195,11 @@ export function createGrants(deps: GrantsDeps): Grants {
     row: WrittenRow,
     has: Pick<TrimmedRule, 'effects' | 'places'>,
     earlier: readonly GrantHistoryEntry[],
-  ): Promise<boolean> => {
+  ): Promise<readonly MatchFields[]> => {
     const held = await readHeld(tx, row);
 
     if (held === null) {
-      return false;
+      return [];
     }
 
     const written =
@@ -214,16 +218,18 @@ export function createGrants(deps: GrantsDeps): Grants {
     const trimmed = pickVersionTrim(rule, earlier, written);
 
     if (trimmed.kind === 'leave') {
-      return false;
+      return [];
     }
 
-    const wasRestored =
-      earlier.length > 0 && !isDeepStrictEqual(trimmed, pickVersionTrim(rule, [], undefined));
+    const restored =
+      earlier.length === 0 || isDeepStrictEqual(trimmed, pickVersionTrim(rule, [], undefined))
+        ? []
+        : collectRestoredFields(rule);
 
     if (trimmed.kind === 'retire') {
       const retired = await items.retire(tx, head.item, head.version);
 
-      return wasRestored && retired.kind === 'applied';
+      return retired.kind === 'applied' ? restored : [];
     }
 
     const edited = await items.edit(tx, head.item, { base: head.version, body: trimmed.body });
@@ -246,7 +252,7 @@ export function createGrants(deps: GrantsDeps): Grants {
       },
     });
 
-    return wasRestored;
+    return restored;
   };
 
   return {
@@ -305,16 +311,14 @@ export function createGrants(deps: GrantsDeps): Grants {
       }));
 
       const has = { effects: current, places: grant.places };
-      let wasRestored = false;
+      const restored: MatchFields[] = [];
 
       for (const row of rows) {
-        const restored = await writeOneTrimmed(tx, row, has, earlier);
-
-        wasRestored ||= restored;
+        restored.push(...(await writeOneTrimmed(tx, row, has, earlier)));
       }
 
-      if (wasRestored) {
-        await deps.writeRestoredOffer(tx, subject);
+      if (restored.length > 0) {
+        await deps.writeRestoredOffer(tx, subject, restored);
       }
     },
     writeTakenBack: async (tx, from) => {
@@ -362,6 +366,18 @@ async function writeTakenOut(
       leavesSome: false,
     },
   });
+}
+
+function collectRestoredFields(rule: TrimmedRule): readonly MatchFields[] {
+  if (rule.change === 'added') {
+    return rule.current === null ? [] : [rule.current];
+  }
+
+  const granted = rule.granted?.except ?? [];
+
+  return granted
+    .slice(Math.max(0, granted.length - rule.blocks))
+    .filter((block) => (rule.current?.except ?? []).some((one) => isDeepStrictEqual(one, block)));
 }
 
 async function readWrittenRules(

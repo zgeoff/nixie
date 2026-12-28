@@ -38,7 +38,7 @@ interface GrantOfferRow {
   readonly subject_type: string;
   readonly subject_id: string;
 
-  // what led to the offer, as a JSON list of subjects
+  // What led to the offer and the fingerprints of any restored tools and places, as JSON.
   readonly cause: string;
 }
 

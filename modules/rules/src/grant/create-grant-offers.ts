@@ -1,7 +1,9 @@
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
 import type { RulesScope } from '../schema/rules-tables.ts';
+import type { MatchFields } from '../types.ts';
+import { collectWiderPlaces } from './collect-wider-places.ts';
 import { GRANT_OFFERED_KIND, GRANT_OFFER_CLOSED_KIND } from './constants.ts';
-import type { Grants } from './create-grants.ts';
+import type { Grants, GrantsDeps } from './create-grants.ts';
 import { toOfferSubject } from './to-offer-subject.ts';
 import type { Grant, GrantProposal } from './types.ts';
 
@@ -17,44 +19,87 @@ export interface GrantOffers {
     cause?: readonly SubjectRef[],
   ) => Promise<GrantProposal | null>;
 
+  readonly writeRestoredOffer: (
+    tx: WriteTx<RulesScope>,
+    subject: SubjectRef,
+    grant: Grant,
+    restored: readonly MatchFields[],
+  ) => Promise<void>;
+
   // Ends what is due for the subject, and closes its card.
   readonly writeOffersClosed: (tx: WriteTx<RulesScope>, subject: SubjectRef) => Promise<void>;
 }
 
+interface Offer {
+  readonly cause: readonly SubjectRef[];
+  readonly restored?: readonly MatchFields[];
+}
+
 // The card for a subject's rules, from the commit that offers it until the card is open. A later offer
 // for the same subject takes the place of the one before it, open card included.
-export function createGrantOffers(deps: Pick<Grants, 'readProposal'>): GrantOffers {
+export function createGrantOffers(
+  deps: Pick<Grants, 'readProposal'> & Pick<GrantsDeps, 'readEffects'>,
+): GrantOffers {
+  const writeOffer = async (
+    tx: WriteTx<RulesScope>,
+    subject: SubjectRef,
+    current: Grant,
+    offer: Offer,
+  ) => {
+    const replacesOffer = await writeOffersClosed(tx, subject);
+
+    const restored = replacesOffer ? undefined : offer.restored;
+
+    const grant =
+      restored === undefined
+        ? current
+        : readRestoredGrant(current, restored, (operation) =>
+            deps.readEffects(tx.wired, operation),
+          );
+
+    if (!grant.runsAgain || grant.operations.length === 0) {
+      return null;
+    }
+
+    const proposal = await deps.readProposal(tx, subject, grant);
+
+    if (proposal.changes.length === 0) {
+      return null;
+    }
+
+    await tx.append({
+      kind: GRANT_OFFERED_KIND,
+      subject: tx.newSubject('rules.grant-offer'),
+      clear: {
+        subjectType: subject.type,
+        subjectID: subject.id,
+        cause: offer.cause.map((one) => ({ type: one.type, id: one.id })),
+        ...(restored === undefined
+          ? {}
+          : {
+              restored: {
+                operations: grant.operations.map((operation) => tx.fingerprint(operation)),
+                places: grant.places.map((place) => tx.fingerprint(place)),
+              },
+            }),
+      },
+    });
+
+    return proposal;
+  };
+
   return {
-    writeOffersClosed,
-    writeOffer: async (tx, subject, grant, cause = []) => {
+    writeOffer: (tx, subject, grant, cause = []) => writeOffer(tx, subject, grant, { cause }),
+    writeRestoredOffer: async (tx, subject, grant, restored) => {
+      await writeOffer(tx, subject, grant, { cause: [subject], restored });
+    },
+    writeOffersClosed: async (tx, subject) => {
       await writeOffersClosed(tx, subject);
-
-      if (!grant.runsAgain || grant.operations.length === 0) {
-        return null;
-      }
-
-      const proposal = await deps.readProposal(tx, subject, grant);
-
-      if (proposal.changes.length === 0) {
-        return null;
-      }
-
-      await tx.append({
-        kind: GRANT_OFFERED_KIND,
-        subject: tx.newSubject('rules.grant-offer'),
-        clear: {
-          subjectType: subject.type,
-          subjectID: subject.id,
-          cause: cause.map((one) => ({ type: one.type, id: one.id })),
-        },
-      });
-
-      return proposal;
     },
   };
 }
 
-async function writeOffersClosed(tx: WriteTx<RulesScope>, subject: SubjectRef): Promise<void> {
+async function writeOffersClosed(tx: WriteTx<RulesScope>, subject: SubjectRef): Promise<boolean> {
   const due = await tx.db
     .selectFrom('rules_grant_offers')
     .select('offer_id')
@@ -70,5 +115,35 @@ async function writeOffersClosed(tx: WriteTx<RulesScope>, subject: SubjectRef): 
     });
   }
 
-  await tx.withdrawQuestions(toOfferSubject(subject));
+  const withdrawn = await tx.withdrawQuestions(toOfferSubject(subject));
+
+  return due.length > 0 || withdrawn > 0;
+}
+
+function readRestoredGrant(
+  grant: Grant,
+  restored: readonly MatchFields[],
+  readEffects: (operation: string) => readonly string[],
+): Grant {
+  const effects = new Set(restored.flatMap((fields) => fields.effects ?? []));
+
+  const places = restored.flatMap((fields) => {
+    const destinations = fields.impact?.destinations;
+
+    return destinations === undefined || destinations === 'none'
+      ? []
+      : destinations.flatMap((entry) =>
+          entry.in === undefined ? [entry.kind] : entry.in.map((id) => `${entry.kind} ${id}`),
+        );
+  });
+
+  const wider = new Set(collectWiderPlaces(grant.places, places));
+
+  return {
+    ...grant,
+    operations: grant.operations.filter((operation) =>
+      readEffects(operation).every((effect) => effects.has(effect)),
+    ),
+    places: grant.places.filter((place) => !wider.has(place)),
+  };
 }

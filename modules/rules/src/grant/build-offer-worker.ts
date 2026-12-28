@@ -1,7 +1,13 @@
 import type { Worker, WorkerContext } from '@heynixie/kernel';
+import { z } from 'zod';
 import { causeSchema } from '../schema/constants.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
-import { GRANT_OFFERED_KIND, GRANT_OFFER_CLOSED_KIND, GRANT_OPERATION } from './constants.ts';
+import {
+  GRANT_OFFERED_KIND,
+  GRANT_OFFER_CLOSED_KIND,
+  GRANT_OPERATION,
+  restoredGrantSchema,
+} from './constants.ts';
 import { toOfferSubject } from './to-offer-subject.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -31,21 +37,29 @@ export function buildOfferWorker(): Worker<RulesScope> {
   };
 }
 
+const offerSchema = z.object({ cause: causeSchema, restored: restoredGrantSchema.optional() });
+
 // The same offer asks once, so a round that nixie stopped in leaves the card to the next.
 async function runOffer(
   context: WorkerContext<RulesScope>,
   offer: RulesTables['rules_grant_offers'],
 ): Promise<void> {
   const subject = { type: offer.subject_type, id: offer.subject_id };
-  const cause = causeSchema.parse(JSON.parse(offer.cause));
+  const details = offerSchema.parse(JSON.parse(offer.cause));
 
-  const caused = await context.act(GRANT_OPERATION, { subject }, { once: offer.offer_id, cause });
+  const input =
+    details.restored === undefined ? { subject } : { subject, restored: details.restored };
+
+  const caused = await context.act(GRANT_OPERATION, input, {
+    once: offer.offer_id,
+    cause: details.cause,
+  });
 
   // What led to the offer was stopped before the card opened. The subject goes on, so nixie asks all
   // the same, under a key of its own because the first one can keep the refusal.
   const result =
     caused.kind === 'revoked'
-      ? await context.act(GRANT_OPERATION, { subject }, { once: `${offer.offer_id}:no-cause` })
+      ? await context.act(GRANT_OPERATION, input, { once: `${offer.offer_id}:no-cause` })
       : caused;
 
   if (result.kind === 'stopped') {

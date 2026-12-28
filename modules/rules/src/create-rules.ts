@@ -269,16 +269,16 @@ export function createRules(options: RulesOptions) {
     readZone,
     readUseNames,
     writeRule,
-    writeRestoredOffer: async (tx, subject) => {
+    writeRestoredOffer: async (tx, subject, restored) => {
       const grant = await options.grants?.read(tx.wired, subject);
 
       if (grant !== undefined && grant !== null) {
-        await offers.writeOffer(tx, subject, grant, [subject]);
+        await offers.writeRestoredOffer(tx, subject, grant, restored);
       }
     },
   });
 
-  const offers = createGrantOffers({ readProposal: grants.readProposal });
+  const offers = createGrantOffers({ readProposal: grants.readProposal, readEffects });
   const messages = 'messages' in kit.uses ? kit.uses.messages : null;
 
   const mandates = createMandates({
