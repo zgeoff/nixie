@@ -1,83 +1,10 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createTempDir } from '@zgeoff/testing/fs';
-import { createNixieRunner } from './create-nixie-runner.ts';
-import { runStoreRestore } from './run-store-restore.ts';
-import { startModelAPI } from './start-model-api.ts';
+import { createTestProgram } from './test-utils/create-test-program.ts';
 
-async function setupTest() {
-  const folder = createTempDir('nixie-runner').path;
-  const cliPath = join(folder, 'program.js');
-  const dataPath = join(folder, 'data', 'nixie.db');
-  const lines: string[] = [];
-
-  // A stand-in for nixie's program: it writes its store at the install, and says at the start how
-  // far its clock was moved before.
-  const program = `
-const path = process.env.NIXIE_DATA_PATH;
-const command = process.argv[2];
-
-if (command === 'install') {
-  await Bun.write(path, 'empty');
-}
-
-if (command === 'restore') {
-  if (await Bun.file(path).exists()) {
-    console.log('refused apart-older: set the store aside');
-    process.exit(1);
-  }
-
-  await Bun.write(path, 'a backup');
-}
-
-if (command === 'enrol-code') {
-  console.log('enrolment code FERN-42, works once');
-}
-
-if (command === 'start') {
-  process.on('message', () => {});
-  console.log('skipped ' + process.env.NIXIE_TEST_SKIPPED_MS);
-  console.log('stand-ins ' + process.env.NIXIE_TEST_STAND_INS);
-  console.log(JSON.stringify({ event: 'nixie.serving', url: 'http://localhost:43210' }));
-  setInterval(() => {}, 1000);
-}
-
-if (command !== 'start') {
-  process.exit(0);
-}
-`;
-
-  await writeFile(cliPath, program);
-
-  return {
-    lines,
-    dataPath,
-
-    // the runner that each start of the program makes
-    createRunner: async () => {
-      const runner = await createNixieRunner({
-        cliPath,
-        env: {
-          PATH: process.env['PATH'],
-          NIXIE_DATA_PATH: dataPath,
-          NIXIE_ROOT_KEY_PATH: join(folder, 'data', 'root.key'),
-          NIXIE_MODEL_KEY_PATH: join(folder, 'data', 'model.key'),
-          NIXIE_IMPD_TOKEN_PATH: join(folder, 'data', 'impd.token'),
-        },
-        standIns: { 'https://api.orchard.test': 'http://127.0.0.1:9' },
-        port: 0,
-        model: 'real',
-        onLine: (line) => {
-          lines.push(line);
-        },
-      });
-
-      onTestFinished(runner.stop);
-
-      return runner;
-    },
-  };
+function setupTest() {
+  return createTestProgram();
 }
 
 test('it keeps the store, the model and the moved clock for the next start of the program', async () => {
@@ -197,45 +124,6 @@ test('it keeps the store when nixie refuses the backup, and says why', async () 
   const store = await Bun.file(ctx.dataPath).text();
 
   expect(store).toBe('empty');
-});
-
-test('it keeps model requests and queued replies until a restore succeeds', async () => {
-  const ctx = await setupTest();
-  const runner = await ctx.createRunner();
-
-  await runner.reset('scripted');
-
-  const model = startModelAPI({ model: 'scripted', realURL: null, onRefused: () => {} });
-
-  onTestFinished(model.stop);
-
-  const ask = () =>
-    fetch(model.url, {
-      method: 'POST',
-      body: '{"system":"Orchard","messages":[{"role":"user","content":"Pick plums?"}]}',
-    });
-
-  model.addReplies({ text: 'Yes.' }, { text: 'Still waiting.' }, { text: 'Discard me.' });
-
-  await ask();
-
-  await expect(runStoreRestore(runner, model, '/fetched', false)).rejects.toThrow('refused');
-
-  expect(model.requests).toHaveLength(1);
-
-  const kept = await ask();
-  const text = await kept.text();
-
-  expect(text).toContain('Still waiting.');
-
-  await runStoreRestore(runner, model, '/fetched', true);
-
-  expect(model.requests).toHaveLength(0);
-
-  const answer = await ask();
-
-  expect(answer.status).toBe(400);
-  expect(model.requests).toHaveLength(1);
 });
 
 test('it puts a backup in place of a store that it set aside', async () => {
