@@ -2,6 +2,7 @@ import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -406,7 +407,12 @@ test('it opens the sign-in page without keeping its address in the mutation cach
   });
 
   expect(ctx.leave.mock.calls).toStrictEqual([['https://accounts.example/sign-in?state=pear']]);
-  expect(cache.getAll()[0]?.state.data).toBeUndefined();
+
+  const [mutation] = cache.getAll();
+
+  invariant(mutation !== undefined, 'the cache holds the sign-in mutation');
+
+  expect(mutation.state.data).toBeUndefined();
 });
 
 test('it stays on the page when you close the passkey sheet', async () => {

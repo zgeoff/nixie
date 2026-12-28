@@ -31,7 +31,7 @@ async function setupTest() {
 }
 
 test.skipIf(
-  process.env['NIXIE_RENDER_IMAGE'] === undefined && process.env['NIXIE_IMAGE'] === undefined,
+  process.env['NIXIE_RENDER_IMAGE'] === undefined || process.env['NIXIE_IMAGE'] === undefined,
 )(
   'it draws a widget at the requested width with the web client and renderer that ship',
   async () => {

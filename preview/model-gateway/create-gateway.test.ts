@@ -458,6 +458,33 @@ test.each([
     start: { cache_creation_input_tokens: 8 },
     updates: [{ cache_creation_input_tokens: 0, output_tokens: 1 }],
   },
+  {
+    start: { cache_creation_input_tokens: 8, cache_creation: { ephemeral_1h_input_tokens: 8 } },
+    updates: [
+      {
+        input_tokens: 107,
+        cache_creation_input_tokens: 0,
+        cache_creation: { ephemeral_1h_input_tokens: 0 },
+        output_tokens: 1,
+      },
+    ],
+  },
+  {
+    start: { cache_creation_input_tokens: 8, cache_creation: { ephemeral_1h_input_tokens: 8 } },
+    updates: [{ input_tokens: 108, cache_creation_input_tokens: 0, output_tokens: 1 }],
+  },
+  {
+    start: { cache_creation_input_tokens: 8, cache_creation: { ephemeral_1h_input_tokens: 8 } },
+    updates: [
+      { cache_creation: [] },
+      {
+        input_tokens: 108,
+        cache_creation_input_tokens: 0,
+        cache_creation: { ephemeral_1h_input_tokens: 0 },
+        output_tokens: 1,
+      },
+    ],
+  },
 ])('it estimates the entire reply when a cumulative token count falls, case %#', async (row) => {
   const ctx = setupTest('2026-03-30');
   const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
@@ -1362,6 +1389,19 @@ test.each([
 });
 
 test.each([
+  {
+    start: {
+      input_tokens: 97_000,
+      cache_creation_input_tokens: 2000,
+      cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 2000 },
+    },
+    update: {
+      input_tokens: 99_000,
+      cache_creation_input_tokens: 0,
+      cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 },
+    },
+    micros: 10_104,
+  },
   {
     start: { input_tokens: 97_000, cache_creation: { ephemeral_1h_input_tokens: 2000 } },
     update: { input_tokens: 99_000, cache_creation: { ephemeral_1h_input_tokens: 0 } },

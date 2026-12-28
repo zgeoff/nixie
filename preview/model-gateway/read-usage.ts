@@ -2,6 +2,8 @@ import { isRecord } from './is-record.ts';
 import type { Fields } from './types.ts';
 
 interface PromptBounds {
+  hasInput: boolean;
+  counts: ReturnType<typeof parseCounts>;
   decreased: boolean;
   total: number;
   input: number;
@@ -26,6 +28,16 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
   const writes = Math.max(previous?.writes ?? 0, currentWrites);
   const reportedHour = Math.max(previous?.reportedHour ?? 0, hour);
   const total = Math.max(previous?.total ?? 0, input + read + currentWrites);
+  const counts = parseCounts(fields, total, writes, reportedHour);
+
+  const reclassified =
+    previous?.hasInput === true &&
+    previous.counts !== null &&
+    counts !== null &&
+    previous.current.creation === previous.current.short + previous.current.hour &&
+    currentWrites === 0 &&
+    input - previous.input === previous.current.creation &&
+    read === previous.read;
 
   const decreased =
     previous !== undefined &&
@@ -33,12 +45,12 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
       input < previous.input ||
       read < previous.read ||
       output < previous.output ||
-      creation < previous.current.creation ||
+      (creation < previous.current.creation && !reclassified) ||
       (short !== 0 && short < previous.current.short) ||
       (hour !== 0 && hour < previous.current.hour));
 
   return {
-    counts: decreased ? null : parseCounts(fields, total, writes, reportedHour),
+    counts: decreased ? null : counts,
     decreased,
     input,
     read,
@@ -52,14 +64,6 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
       hasInput &&
       (seen ? seen.has('final') && seen.has('stop') : typeof fields['output_tokens'] === 'number'),
   };
-}
-
-function pickCount(value: unknown, fallback = 0): number {
-  return isCount(value) ? value : fallback;
-}
-
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 function parseCounts(fields: Fields, total: number, totalWrites: number, reportedHour: number) {
@@ -112,4 +116,12 @@ function parseCounts(fields: Fields, total: number, totalWrites: number, reporte
     short: totalWrites - billedHour,
     hour: billedHour,
   };
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function pickCount(value: unknown, fallback = 0): number {
+  return isCount(value) ? value : fallback;
 }
