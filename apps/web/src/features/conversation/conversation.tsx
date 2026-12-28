@@ -23,6 +23,7 @@ import { isWorking } from './is-working.ts';
 import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { RetryWaitContext } from './retry-wait-context.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
+import { useThreadChecks } from './threads/use-thread-checks.tsx';
 import { toMessageAnchor } from './to-message-anchor.ts';
 import { toTimelineMessage } from './to-timeline-message.ts';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
@@ -101,6 +102,7 @@ export function Conversation(props: ConversationProps): ReactNode {
     placed.messages.map((message) => toTimelineMessage(message, actors.youID)),
   );
 
+  const checks = useThreadChecks(CONVERSATION_THREAD_ID);
   const [sends, setSends] = useState(0);
 
   useShownThread(CONVERSATION_THREAD_ID);
@@ -222,6 +224,14 @@ export function Conversation(props: ConversationProps): ReactNode {
           </button>
         </p>
       ) : null}
+      {checks.isFailed ? (
+        <p className={notice} role="alert">
+          The status of checks did not load.{' '}
+          <button onClick={checks.retry} type="button">
+            Load it again
+          </button>
+        </p>
+      ) : null}
       {conversation.isEarlierLoading ? (
         <div className={overThread}>
           <p className={notice} role="status">
@@ -255,7 +265,12 @@ export function Conversation(props: ConversationProps): ReactNode {
             outbox.lookAgain(messageID);
           }}
           onSend={outbox.send}
-          renderNotesAfter={notes.renderAfter}
+          renderNotesAfter={(messageID) => (
+            <>
+              {checks.renderAfter(messageID)}
+              {notes.renderAfter(messageID)}
+            </>
+          )}
           previews={
             conversation.turn !== null &&
             conversation.turn.text.trim() !== '' &&

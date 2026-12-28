@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import type { Origin } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { MessageSource } from './message-source.tsx';
 import { ThreadMessageItem } from './thread-message-item.tsx';
 
 function setupTest() {
@@ -13,7 +14,9 @@ function setupTest() {
     render: (describeThread: () => Promise<Origin | null>) =>
       renderWithRouter(
         <ThreadMessageItem atMs={1200} messageID="msg-1" threadID="garden/bed-1">
-          <li>The bed is dug.</li>
+          <li>
+            The bed is dug. <MessageSource atMs={1200} threadID="garden/bed-1" />
+          </li>
         </ThreadMessageItem>,
         {
           nixie: stub.nixie,

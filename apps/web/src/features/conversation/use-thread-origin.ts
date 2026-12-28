@@ -35,7 +35,11 @@ export function useThreadOrigin(asked: SourceThread): ThreadOriginRead {
         answer.data?.to === undefined ? [] : [{ ...answer.data, to: answer.data.to }],
       );
 
-      return { origin, isPending: origin === null && answers.some((answer) => answer.isPending) };
+      // A query that failed goes back to pending as another line asks it again. Counting that would
+      // take the message off the page, then put it back to ask again, over and over.
+      const isAsking = answers.some((answer) => answer.isPending && answer.errorUpdateCount === 0);
+
+      return { origin, isPending: origin === null && isAsking };
     },
   });
 }

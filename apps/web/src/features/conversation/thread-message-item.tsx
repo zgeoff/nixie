@@ -23,7 +23,7 @@ export function ThreadMessageItem(props: ThreadMessageItemProps): ReactNode {
   const read = useThreadOrigin({ threadID: props.threadID, atMs: props.atMs });
   const origin = read.origin;
 
-  if (origin === null && !read.isPending) {
+  if (origin === null ? !read.isPending : origin.isBeside === true) {
     return props.children;
   }
 

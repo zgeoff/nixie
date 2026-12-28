@@ -1,6 +1,7 @@
 import type { AnyRoute } from '@tanstack/react-router';
-import { createRoute, useSearch } from '@tanstack/react-router';
+import { createRoute, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import invariant from 'tiny-invariant';
 import { readDone } from '../../system/act/read-done.ts';
 import type { WebModule } from '../../system/modules/types.ts';
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
@@ -13,20 +14,35 @@ import { Conversation } from './conversation.tsx';
 import { describeConversationFile } from './describe-conversation-file.ts';
 import { nameConversationSubject } from './name-conversation-subject.ts';
 import { readConversationSearch } from './read-conversation-search.ts';
+import { buildSendInput } from './threads/build-send-input.ts';
+import { describeConversationThread } from './threads/describe-conversation-thread.ts';
+import { ThreadPage } from './threads/thread-page.tsx';
+import { ThreadsPage } from './threads/threads-page.tsx';
 
 const post = buildMessageSend('conversation.post', buildPostInput);
+const THREAD_READS = ['conversation.find', 'conversation.history'] as const;
 
-// The conversation, on the home page, with the draft and the wait for its model kept above every page.
+// The conversation, on the home page, with the draft and the wait for its model kept above every page,
+// and every thread you can open beside it.
 export const conversationModule: WebModule<'conversation'> = {
   name: 'conversation',
-  nav: [{ label: 'Conversation', to: '/', exact: true }],
+  nav: [
+    { label: 'Conversation', to: '/', exact: true },
+    { label: 'Threads', to: '/threads' },
+  ],
   needs: ['conversation.read'],
   watches: [
     {
       eventKindPrefix: 'events.erased',
       subjectPrefixes: ['threads.', 'agent.', 'kernel.'],
-      operations: ['agent.turns'],
+      operations: ['agent.turns', ...THREAD_READS],
     },
+
+    // a message, a check that begins or ends, or a card changes how a thread stands
+    { eventKindPrefix: 'threads.', batch: true, operations: THREAD_READS },
+    { eventKindPrefix: 'conversation.', batch: true, operations: THREAD_READS },
+    { eventKindPrefix: 'agent.', batch: true, operations: THREAD_READS },
+    { eventKindPrefix: 'kernel.question-', operations: THREAD_READS },
   ],
   routes: (root: AnyRoute) => [
     createRoute({
@@ -34,6 +50,13 @@ export const conversationModule: WebModule<'conversation'> = {
       path: '/',
       validateSearch: readConversationSearch,
       component: ConversationRoute,
+    }),
+    createRoute({ getParentRoute: () => root, path: '/threads', component: ThreadsPage }),
+    createRoute({
+      getParentRoute: () => root,
+      path: '/threads/$threadID',
+      validateSearch: readConversationSearch,
+      component: ThreadRoute,
     }),
   ],
   subjects: { types: ['threads.thread', MESSAGE_SUBJECT_TYPE], name: nameConversationSubject },
@@ -78,7 +101,9 @@ export const conversationModule: WebModule<'conversation'> = {
         }
       },
     },
+    buildMessageSend('conversation.send', buildSendInput),
   ],
+  describeThread: describeConversationThread,
   Provider: ConversationProvider,
 };
 
@@ -86,4 +111,14 @@ function ConversationRoute(): ReactNode {
   const search = readConversationSearch(useSearch({ strict: false }));
 
   return <Conversation linkedMessageID={search.message} />;
+}
+
+function ThreadRoute(): ReactNode {
+  const params: Record<string, string | undefined> = useParams({ strict: false });
+  const threadID = params['threadID'];
+  const search = readConversationSearch(useSearch({ strict: false }));
+
+  invariant(threadID !== undefined, 'the thread route names a thread');
+
+  return <ThreadPage key={threadID} linkedMessageID={search.message} threadID={threadID} />;
 }
