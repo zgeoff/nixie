@@ -73,7 +73,12 @@ test.each([
     'files',
     [{ name: 'Tea' }, 'fileID', 'new', 'old', 'new'],
   ],
-  ['drive_search', { query: 'tea' }, 'files', [{ name: 'Tea' }, 'fileID', 'best', 'next', 'best']],
+  [
+    'coding_read',
+    { codingID: 'cod_1', notes: {} },
+    'notes',
+    [{ label: 'progress' }, 'text', 'new', 'old', 'new'],
+  ],
   ['log_read', { about: 'tea' }, 'entries', [{ who: 'user' }, 'messageID', 'best', 'next', 'best']],
   [
     'memory_list',
@@ -125,6 +130,8 @@ test.each([
 
 test.each([
   ['fields_list', {}],
+  ['drive_search', { query: 'tea' }],
+  ['drive_search', { query: 'tea', folderID: 'folder' }],
   ['screens_list', {}],
   ['memory_list', { state: 'ending' }],
   ['memory_recall', { itemIDs: ['mem_2', 'mem_1'] }],
@@ -216,6 +223,21 @@ test.each([
   ['actions_list', {}, [{ nextAfterSeq: 7 }, { afterSeq: 7 }, 'second']],
   ['calls_list', {}, [{ hasMore: true }, { before: 'first' }, 'first']],
   [
+    'coding_read',
+    { codingID: 'cod_1', notes: {} },
+    [{ kind: 'notes', next: '7.1' }, { notes: { before: '7.1' } }, 'first'],
+  ],
+  [
+    'coding_read',
+    { codingID: 'cod_1', notes: { before: '9.1' } },
+    [{ kind: 'notes', next: '7.1' }, { notes: { before: '7.1' } }, 'first'],
+  ],
+  [
+    'drive_search',
+    { folderID: 'folder' },
+    [{ accountID: 'acc_1', next: 'p2' }, { accountID: 'acc_1', after: 'p2' }, 'first'],
+  ],
+  [
     'gmail_search',
     { query: 'tea' },
     [{ accountID: 'acc_1', next: 'p2' }, { accountID: 'acc_1', after: 'p2' }, 'first'],
@@ -246,6 +268,94 @@ test.each([
   });
 
   expect(getReplyContent(reply, body)).toStrictEqual({ name: 'open', input: { value: expected } });
+});
+
+test('it rejects different matches from two pages of a Drive search with words', () => {
+  const body = buildScriptedBody([
+    {
+      name: 'drive_search',
+      input: { query: 'tea' },
+      result: '{"accountID":"acc_1","files":[{"name":"Tea","fileID":"fil_1"}],"next":"p2"}',
+    },
+    {
+      name: 'drive_search',
+      input: { query: 'tea', accountID: 'acc_1', after: 'p2' },
+      result: '{"accountID":"acc_1","files":[{"name":"Tea","fileID":"fil_2"}],"next":null}',
+    },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'drive_read',
+        input: { fileID: { from: 'drive_search', where: { name: 'Tea' }, field: 'fileID' } },
+      },
+    ],
+  });
+
+  expect(() => getReplyContent(reply, body)).toThrow('drive_search holds more than one fileID');
+});
+
+test('it takes the only match from two pages of a Drive search with words', () => {
+  const body = buildScriptedBody([
+    {
+      name: 'drive_search',
+      input: { query: 'tea' },
+      result:
+        '{"accountID":"acc_1","files":[{"name":"Cups","fileID":"fil_1"},{"name":"Tea","fileID":"fil_2"}],"next":"p2"}',
+    },
+    {
+      name: 'drive_search',
+      input: { query: 'tea', accountID: 'acc_1', after: 'p2' },
+      result: '{"accountID":"acc_1","files":[{"name":"Pots","fileID":"fil_3"}],"next":null}',
+    },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'drive_read',
+        input: { fileID: { from: 'drive_search', where: { name: 'Tea' }, field: 'fileID' } },
+      },
+    ],
+  });
+
+  expect(getReplyContent(reply, body)).toStrictEqual({
+    name: 'drive_read',
+    input: { fileID: 'fil_2' },
+  });
+});
+
+test.each([
+  { codingID: 'cod_1', notes: {} },
+  { codingID: 'cod_1', notes: { before: '6.1' } },
+  { codingID: 'cod_2', notes: { before: '7.1' } },
+  { codingID: 'cod_1', notes: { before: '7.1', label: 'blocked' } },
+  { codingID: 'cod_1', before: '7.1', notes: {} },
+])('it discards the notes of an earlier page after an unrelated read with %j', (input) => {
+  const body = buildScriptedBody([
+    {
+      name: 'coding_read',
+      input: { codingID: 'cod_1', notes: {} },
+      result: '{"kind":"notes","notes":[{"label":"decision","text":"Use oak"}],"next":"7.1"}',
+    },
+    {
+      name: 'coding_read',
+      input,
+      result: '{"kind":"notes","notes":[{"label":"progress","text":"Sanded"}],"next":null}',
+    },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'coding_steer',
+        input: { text: { from: 'coding_read', where: { label: 'decision' }, field: 'text' } },
+      },
+    ],
+  });
+
+  expect(() => getReplyContent(reply, body)).toThrow('no result of coding_read holds text');
 });
 
 test.each([

@@ -169,6 +169,18 @@ const CURSORS = [
 function isNextPage(previous: ToolResult, page: ToolResult): boolean {
   const ending = isRecord(previous.value) ? previous.value : {};
 
+  // A read of a coding session's notes holds its cursor inside notes.
+  if (page.name === 'coding_read') {
+    const notes = previous.input['notes'];
+    const before = ending['next'];
+
+    return (
+      isRecord(notes) &&
+      typeof before === 'string' &&
+      isDeepStrictEqual({ ...previous.input, notes: { ...notes, before } }, page.input)
+    );
+  }
+
   // A Google tool asks for the account of the page before beside its cursor.
   const account = ending['accountID'];
   const isSameAccount = account !== undefined && page.input['accountID'] === account;
@@ -212,7 +224,6 @@ function collectLists(pages: readonly ToolResult[]): readonly (readonly unknown[
 const BEST_FIRST = new Set([
   'calls_list',
   'coding_list',
-  'drive_search',
   'gmail_search',
   'images_list',
   'mail_list',
@@ -246,12 +257,15 @@ const BEST_LAST = new Set([
   'triggers_list',
 ]);
 
-// Where a list holds the item to take, or null when its order does not say.
+// Where a list holds the item to take, or null when its order does not say. A Drive search with words
+// sorts each page of matches by time, which hides which one matches best.
 function pickListOrder(result: ToolResult): 'best-first' | 'best-last' | null {
   const input = result.input;
 
   return match(result.name)
     .with('actions_list', () => (input['newestFirst'] === true ? 'best-first' : 'best-last'))
+    .with('coding_read', () => (input['notes'] === undefined ? null : 'best-first'))
+    .with('drive_search', () => (input['query'] === undefined ? 'best-first' : null))
     .with('log_read', () =>
       input['newestFirst'] === true || input['query'] !== undefined || input['about'] !== undefined
         ? 'best-first'
