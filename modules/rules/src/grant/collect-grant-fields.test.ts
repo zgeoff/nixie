@@ -14,6 +14,22 @@ function setupTest() {
   return { grant };
 }
 
+test('it lists the shop without suggesting that a frame limits the grant', () => {
+  const ctx = setupTest();
+
+  const fields = collectGrantFields({
+    ...ctx.grant,
+    operations: ['wallet.pay'],
+    places: ['host shop.test', 'payment-frame https://pay.test'],
+    settings: [],
+  });
+
+  expect(fields).toStrictEqual([
+    { label: 'Tools', value: 'wallet.pay' },
+    { label: 'Places', value: 'host shop.test' },
+  ]);
+});
+
 test('it lists the tools, the places and each setting of a first card', () => {
   const ctx = setupTest();
 

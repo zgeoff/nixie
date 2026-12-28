@@ -175,7 +175,6 @@ test.each([
   'https://api.anthropic.com.example.test',
   'https://api.anthropic.example.test',
   'https://api.anthropic.com:8443',
-  'https://api.anthropic.com/shed',
 ])('it refuses %s alone for a listed model, so its key goes to no other address', (baseURL) => {
   const full = setupTest().full;
 
@@ -192,6 +191,36 @@ test.each([
     kind: 'invalid',
     issue:
       'NIXIE_MODEL_BASE_URL gives the address of no provider that nixie knows, so set NIXIE_MODEL_CONTEXT_WINDOW too for a model server of your own, or unset NIXIE_MODEL_BASE_URL to use anthropic-key, with its key in NIXIE_MODEL_KEY_PATH',
+  });
+});
+
+test.each([
+  {
+    api: 'anthropic-messages',
+    model: 'claude-haiku-5-5',
+    baseURL: 'https://api.anthropic.com/shed',
+    provider: 'anthropic-key',
+  },
+  {
+    api: 'openai-responses',
+    model: 'gpt-5.5',
+    baseURL: 'https://api.openai.com/wrong',
+    provider: 'openai-key',
+  },
+])('it reports the wrong API path for $provider when the context window is omitted', (row) => {
+  const ctx = setupTest();
+
+  const settings = readNixieSettings({
+    ...ctx.full,
+    NIXIE_MODEL_API: row.api,
+    NIXIE_MODEL: row.model,
+    NIXIE_MODEL_BASE_URL: row.baseURL,
+    NIXIE_MODEL_CONTEXT_WINDOW: undefined,
+  }).settings;
+
+  expect(pickModelSettings(settings)).toStrictEqual({
+    kind: 'invalid',
+    issue: `NIXIE_MODEL_BASE_URL has the wrong API path for ${row.provider}, so set it to the address of your own server, or unset NIXIE_MODEL_BASE_URL to use ${row.provider}, with its key in NIXIE_MODEL_KEY_PATH`,
   });
 });
 
@@ -339,6 +368,17 @@ test.each([
       NIXIE_MODEL_CONTEXT_WINDOW: '',
     }),
     'no provider that nixie knows lists NIXIE_MODEL for NIXIE_MODEL_API and NIXIE_MODEL_CREDENTIAL, so correct them, or set NIXIE_MODEL_BASE_URL and NIXIE_MODEL_CONTEXT_WINDOW for a model server of your own',
+  ],
+  [
+    'refuses a wrong path on the listed provider even with a context window and no key',
+    (full: Record<string, string>) => ({
+      ...full,
+      NIXIE_MODEL_API: 'openai-responses',
+      NIXIE_MODEL: 'gpt-5.5',
+      NIXIE_MODEL_BASE_URL: 'https://api.openai.com/wrong',
+      NIXIE_MODEL_KEY_PATH: '',
+    }),
+    'NIXIE_MODEL_BASE_URL has the wrong API path for openai-key, so set it to the address of your own server, or unset NIXIE_MODEL_BASE_URL, NIXIE_MODEL_CONTEXT_WINDOW to use openai-key, with its key in NIXIE_MODEL_KEY_PATH',
   ],
   [
     'refuses the address of one provider for a model that another lists',

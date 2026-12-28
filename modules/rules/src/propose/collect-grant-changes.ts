@@ -259,6 +259,7 @@ function toComparableFields(fields: MatchFields): MatchFields {
   }
 
   const destinations = places
+    .filter((entry) => entry.kind !== 'payment-frame')
     .map((entry) => toComparableEntry(entry))
     .toSorted((left, right) => left.kind.localeCompare(right.kind));
 

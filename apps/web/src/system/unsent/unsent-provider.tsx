@@ -48,19 +48,25 @@ export function UnsentProvider(props: UnsentProviderProps): ReactNode {
     };
   }, [nixie, sender]);
 
-  // The browser can still hold a send whose action was forgotten before its answer arrived.
+  // The browser can still hold a send whose message or action was forgotten before its answer arrived.
   useEffect(
     () =>
       feed.subscribe((event) => {
         const eventKind = event.kind === 'event' ? event.event.eventKind : null;
 
-        if (
-          event.kind === 'opened' ||
-          (event.kind === 'event' &&
-            eventKind === 'events.erased' &&
-            event.event.subject.type === 'kernel.action')
-        ) {
+        if (event.kind === 'opened') {
           sender.lookAgain();
+        } else if (
+          event.kind === 'event' &&
+          (eventKind === 'events.erased' || event.event.erased)
+        ) {
+          const subject = event.event.subject;
+
+          if (subject.type === 'threads.message') {
+            sender.lookAgain(subject.id);
+          } else if (subject.type === 'kernel.action') {
+            sender.lookAgain(null);
+          }
         } else if (eventKind === 'kernel.action-settled') {
           sender.lookAtAsked();
         }

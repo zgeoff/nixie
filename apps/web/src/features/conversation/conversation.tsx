@@ -80,7 +80,7 @@ export function Conversation(props: ConversationProps): ReactNode {
   const shownWait = use(RetryWaitContext);
   const transcript = useTranscriptSwitch();
   const records = useTurnRecords(transcript.isOn, conversation.pageStarts);
-  const outbox = useSharedOutbox();
+  const outbox = useSharedOutbox(conversation);
   const actors = useActors();
   const line = useWorkingLine(CONVERSATION_THREAD_ID);
   const canListen = useCanListen();
@@ -252,7 +252,7 @@ export function Conversation(props: ConversationProps): ReactNode {
           onDiscard={outbox.discard}
           onForgotten={(messageID) => {
             conversation.onForgotten(messageID);
-            outbox.lookAgain();
+            outbox.lookAgain(messageID);
           }}
           onSend={outbox.send}
           renderNotesAfter={notes.renderAfter}

@@ -1,6 +1,16 @@
 import { expect, test } from 'bun:test';
 import { collectPlaceReaches } from './collect-place-reaches.ts';
 
+test('it grants no outside reach for a payment frame alone', () => {
+  expect(collectPlaceReaches(['payment-frame https://pay.test'])).toStrictEqual(['none']);
+});
+
+test('it grants the shop without adding a payment frame rule', () => {
+  const reaches = collectPlaceReaches(['host shop.test', 'payment-frame https://pay.test']);
+
+  expect(reaches).toStrictEqual(['none', [{ kind: 'host', in: ['shop.test'] }]]);
+});
+
 test('it covers only nixie itself for a task with no places', () => {
   expect(collectPlaceReaches([])).toStrictEqual(['none']);
 });

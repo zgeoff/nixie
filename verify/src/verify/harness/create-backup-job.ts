@@ -11,6 +11,7 @@ export interface BackupJobOptions {
 
   // the folder that nixie shares with the job
   readonly backupDir: string;
+  readonly filesDir: string;
 
   // where the two repositories go. A reset starts the next test with empty repositories.
   readonly storageDir: string;
@@ -37,6 +38,7 @@ export function createBackupJob(options: BackupJobOptions): BackupJob {
         PATH: process.env['PATH'] ?? '',
         NIXIE_BACKUP_RESTIC: restic,
         NIXIE_BACKUP_DIR: options.backupDir,
+        NIXIE_FILES_DIR: options.filesDir,
         NIXIE_BACKUP_DATA_REPOSITORY: join(options.storageDir, 'data'),
         NIXIE_BACKUP_DATA_PASSWORD: 'data-word',
         NIXIE_BACKUP_KEY_REPOSITORY: join(options.storageDir, 'keys'),

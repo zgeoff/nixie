@@ -177,7 +177,9 @@ test('it publishes an imported widget after you forget the original picture', as
   await ctx.actOnScreens('screens.edit-widget', {
     widgetID: 'tidewidget',
     revision: 2,
-    changes: [{ put: { path: 'index.html', text: '<p>Ebb tide</p>' } }],
+    changes: [
+      { put: { path: 'index.html', text: `<img src="pictures/${heron.picture.fileID}">` } },
+    ],
   });
 
   const before = await ctx.readPublishedRevision('tidewidget');
@@ -204,11 +206,14 @@ test('it publishes an imported widget after you forget the original picture', as
 
 test('it publishes an imported widget after you forget the message containing its photo', async () => {
   const ctx = await setupTest();
+  const heron = await ctx.readImage('img_heron1');
 
   await ctx.actOnScreens('screens.edit-widget', {
     widgetID: 'tidewidget',
     revision: 2,
-    changes: [{ put: { path: 'index.html', text: '<p>Ebb tide</p>' } }],
+    changes: [
+      { put: { path: 'index.html', text: `<img src="pictures/${heron.picture.fileID}">` } },
+    ],
   });
 
   const before = await ctx.readPublishedRevision('tidewidget');

@@ -55,6 +55,10 @@ The assistant needs to know how to use a tool. The user needs to know what this 
 would do. The feature supplies both accounts. A change to the second one can invalidate an approval
 even if the model would still make exactly the same call.
 
+When a feature supplies both an impact assessment and a card description, the kernel asks for the
+assessment first. It passes the same parsed input object to both. For a child task, the feature can
+then show the permissions it calculated from the parent, even when the request left them out.
+
 The user can quote a short ID from one [thread](../assistant/threads.md) in another. Each kind of
 item has a distinct prefix across the installation, so a reminder and a message can't share an ID.
 

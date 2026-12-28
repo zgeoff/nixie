@@ -125,9 +125,11 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       return { minutes: advance.minutes };
     },
     advanceToTask: async (task) => {
-      const tasks = await parts.readSession().app.readTasks();
+      const session = parts.readSession();
 
-      const move = pickTaskMove(tasks, task.name, readNowMs());
+      const tasks = await session.app.readTasks();
+
+      const move = pickTaskMove(tasks, task.name, readNowMs(), session.seen.events);
 
       if (move === null) {
         return { dueAt: null };

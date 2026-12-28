@@ -1118,6 +1118,50 @@ test.each([
   },
 );
 
+test.each([
+  ['time.skip', {}, '2027-06-07T02:00Z'],
+  ['time.postpone', { until: Date.parse('2027-06-07T01:30Z') }, '2027-06-07T01:30Z'],
+] as const)(
+  'it keeps %s and the open question when Monday is listed twice',
+  async (operation, input, next) => {
+    const ctx = await setupTest('2027-06-07T00:00Z');
+
+    const repeat = { frequency: 'hourly', byDay: ['mon'] };
+
+    const choreID = await ctx.create('time.repeats', { schedule: { repeat } });
+    const triggerID = await ctx.readWaitID(choreID);
+
+    await ctx.act(operation, { triggerID, ...input });
+
+    const held = await ctx.hold('time.skip', { triggerID });
+    const before = await ctx.readTimers();
+
+    const changed = await ctx.act('chores.change', {
+      choreID,
+      when: {
+        on: 'time.repeats',
+        match: { schedule: { repeat: { ...repeat, byDay: ['mon', 'mon'] } } },
+      },
+    });
+
+    const wait = await ctx.readWait(choreID);
+
+    expect({
+      changed: changed.kind,
+      held: held.kind,
+      cards: await ctx.countOpenCards(),
+      nextAtMs: wait?.nextAtMs,
+      timers: await ctx.readTimers(),
+    }).toStrictEqual({
+      changed: 'done',
+      held: 'asked',
+      cards: 1,
+      nextAtMs: Date.parse(next),
+      timers: before,
+    });
+  },
+);
+
 test('it drops a skip and closes the old card when one weekday changes', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 

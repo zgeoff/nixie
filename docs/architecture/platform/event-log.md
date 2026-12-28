@@ -32,6 +32,10 @@ The server records the event, its key, its subject and the changes to stored vie
 Otherwise an edit could appear to succeed and then disappear when the server rebuilt the notebook
 from the log.
 
+The assistant uses short IDs in tool calls. The typed client passes operation inputs through
+unchanged. When an operation takes a stored ID, callers get it from the corresponding list or read
+result. For example, `tasks.read` takes the `taskID` that `tasks.list` returns for that task.
+
 ## Erasing
 
 The user [forgets one item at a time](../../decisions/0072-forget-is-narrow.md). The server
@@ -111,8 +115,13 @@ the server marks events whose keys have gone as forgotten.
 ## Imported history
 
 Imported events can have gaps in their sequence numbers. An event that arrived erased stays erased
-through a rebuild. The user can forget an imported copy and keep the original, or the other way
-round.
+through a rebuild. If an import created a separate copy of an item the user can forget, the user can
+forget either copy and keep the other.
+
+Some stores also hold archive entries from the
+[one-time import](../../decisions/0075-v2-is-unaware-of-v1.md). No feature owns `history.record` or
+`history.thread`, so the kernel refuses to forget those entries individually. The log export
+includes them when present.
 
 ## Exporting the log
 

@@ -54,6 +54,10 @@ async function setupTest() {
     },
   });
 
+  let impactInput: object | undefined;
+
+  const drawnBeds = new Set<string>();
+
   const sow = kit.operation({
     description: 'Sows seeds in a bed.',
     input: z.object({ bed: z.string(), seeds: z.int() }),
@@ -88,6 +92,8 @@ async function setupTest() {
         .where('name', '=', input.bed)
         .executeTakeFirst();
 
+      impactInput = input;
+
       return {
         changesData: true,
         undoable: true,
@@ -96,10 +102,18 @@ async function setupTest() {
         uses: bed === undefined ? [] : [{ type: 'garden.bed', id: bed.bed_id }],
       };
     },
-    describe: (input) => ({
-      sentence: 'Sow seeds',
-      fields: [{ label: 'Bed', value: input.bed, edit: { path: ['bed'], kind: 'text' } }],
-    }),
+    describe: (input) => {
+      const bed = impactInput === input ? input.bed : 'missing impact';
+
+      drawnBeds.add(bed);
+
+      impactInput = undefined;
+
+      return {
+        sentence: 'Sow seeds',
+        fields: [{ label: 'Bed', value: input.bed, edit: { path: ['bed'], kind: 'text' } }],
+      };
+    },
     apply: (_tx, input) => done({ sown: input.seeds }),
   });
 
@@ -152,6 +166,7 @@ async function setupTest() {
 
   return {
     checks,
+    drawnBeds,
     ruling,
     capability,
     readSowRulingCount: () => asked.filter((input) => input.operation === 'garden.sow').length,
@@ -357,6 +372,37 @@ test('it never checks a call again when it is approved as it was', async () => {
   });
 
   expect(ctx.checks).toStrictEqual([]);
+});
+
+test('it checks impact on the same input before each drawing through approval with edits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dig('north', false);
+  await ctx.dig('south', false);
+
+  const question = await ctx.askToSow('north');
+
+  const answered = await ctx.capability.act('kernel.answer', {
+    ...question,
+    choice: 'approve',
+    edits: [{ path: ['bed'], value: 'south' }],
+  });
+
+  invariant(answered.kind === 'done', answered.kind);
+
+  expect({ beds: [...ctx.drawnBeds], answer: answered.value }).toStrictEqual({
+    beds: ['north', 'south'],
+    answer: {
+      kind: 'answered',
+      result: {
+        kind: 'done',
+        actionID: expect.any(String),
+        value: { sown: 3 },
+        sources: [],
+        edits: [{ path: ['bed'], label: 'Bed', value: 'south' }],
+      },
+    },
+  });
 });
 
 test('it checks an input the user edited again, and leaves the question open', async () => {

@@ -151,10 +151,31 @@ test('it checks standard operations in a client installed from the contract tarb
   `,
   );
 
-  const result = await $`tsc --noEmit --strict --module nodenext client.mts`
-    .cwd(consumer)
-    .quiet()
-    .nothrow();
+  const smokeTest = `
+    import assert from 'node:assert/strict';
+    import { buildNixieClient } from '@heynixie/contract';
+
+    const answer = { kind: 'done', value: { tasks: [] } };
+    async function answerRequest(url, init) {
+      const request = new Request(url, init);
+      assert.equal(request.url, 'https://api.example.org/rpc/operations/act');
+      assert.deepEqual((await request.json()).json, { operation: 'tasks.list', input: {} });
+      return Response.json({ json: answer });
+    }
+
+    const nixie = buildNixieClient({ baseURL: 'https://api.example.org', fetch: answerRequest });
+    assert.deepEqual(await nixie.act('tasks.list', {}), answer);
+  `;
+
+  const [result, loaded] = await Promise.all([
+    $`tsc --noEmit --strict --module nodenext client.mts`.cwd(consumer).quiet().nothrow(),
+    $`node --input-type=module --eval ${smokeTest}`.cwd(consumer).quiet().nothrow(),
+  ]);
+
+  expect({ exitCode: loaded.exitCode, errors: loaded.stderr.toString() }).toStrictEqual({
+    exitCode: 0,
+    errors: '',
+  });
 
   expect({ exitCode: result.exitCode, output: result.text() }).toStrictEqual({
     exitCode: 0,

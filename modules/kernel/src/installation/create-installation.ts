@@ -113,7 +113,7 @@ async function runCreation<
 
   const prepared =
     built.initialize === undefined
-      ? await openHostStore(plan, 'migrate', {})
+      ? await openHostStore(plan, 'setup', {})
       : await runSetup(plan, built.initialize, actors);
 
   if (prepared?.kind === 'refused') {

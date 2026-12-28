@@ -1,4 +1,4 @@
-import { toMailAddress } from '@heynixie/mail-text';
+import { MAIL_ADDRESS_PATTERN, toMailAddress } from '@heynixie/mail-text';
 import { match } from 'ts-pattern';
 import { PLACE_LIST_NAME } from '../constants.ts';
 import { collectRuleIssues } from '../match/collect-rule-issues.ts';
@@ -22,7 +22,7 @@ export interface KnownPlaces {
 // The places a grant may reach, each once and in the one form that rules compare, or why one of them is
 // no place. A line is a kind and a place, or a kind alone for any place of it.
 export function parseGrantPlaces(lines: readonly string[], known: KnownPlaces): ParsedGrantPlaces {
-  const places = new Set<string>();
+  const places = new Map<string, string>();
 
   for (const line of lines) {
     const read = parsePlace(line, known);
@@ -31,10 +31,14 @@ export function parseGrantPlaces(lines: readonly string[], known: KnownPlaces): 
       return read;
     }
 
-    places.add(read.place);
+    const key = read.place.normalize('NFC');
+
+    if (!places.has(key)) {
+      places.set(key, read.place);
+    }
   }
 
-  return { kind: 'parsed', places: collectWidest([...places]) };
+  return { kind: 'parsed', places: collectWidest([...places.values()]) };
 }
 
 // A kind, then a place with no break in it. Unicode counts the 2 joiners among the unseen marks.
@@ -144,7 +148,13 @@ function isAddress(id: string): boolean {
   const domain = id.slice(at + 1);
 
   if (id.includes('*')) {
-    return DOMAIN.test(normalizeHost(domain));
+    const local = id.slice(0, at);
+    const literal = local.replaceAll('*', '');
+
+    return (
+      (literal === '' ? local !== '' : MAIL_ADDRESS_PATTERN.test(`${literal}@mail.example`)) &&
+      DOMAIN.test(normalizeHost(domain))
+    );
   }
 
   const ascii = /[^ -~]/u.test(domain) ? normalizeHost(domain) : domain;

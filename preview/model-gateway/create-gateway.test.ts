@@ -1,17 +1,20 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runPreviewModelCheck } from '../../apps/nixie/src/image/run-preview-model-check.ts';
+import { createTestStack } from '../../apps/nixie/src/test-utils/create-test-stack.ts';
+import { startModelAPI } from '../../verify/src/verify/harness/start-model-api.ts';
 import { createGateway } from './create-gateway.ts';
 import { parseConfig } from './parse-config.ts';
 
 function setupTest(at: string) {
+  const stack = createTestStack();
   const settings = readFileSync(join(import.meta.dir, 'config.yaml'), 'utf8');
   const config = parseConfig(settings);
   const directory = mkdtempSync(join(tmpdir(), 'gateway-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(directory, { recursive: true, force: true });
   });
 
@@ -25,17 +28,24 @@ function setupTest(at: string) {
 
   const calls: string[] = [];
 
-  let reply: () => Response = () => {
+  let reply: (init: BunFetchRequestInit) => Response = () => {
     throw new Error(`Unexpected upstream request number ${calls.length}`);
   };
 
-  const send = (url: string) => {
+  const send = (url: string, init: BunFetchRequestInit) => {
     calls.push(url);
 
-    return Promise.resolve().then(() => reply());
+    return Promise.resolve().then(() => reply(init));
   };
 
-  const open = () => createGateway({ ...config, store }, send, () => now, writeLine);
+  const open = () => {
+    const gateway = createGateway({ ...config, store }, send, () => now, writeLine);
+
+    stack.defer(gateway.stop);
+
+    return gateway;
+  };
+
   const gateway = open();
 
   const post = (
@@ -57,6 +67,7 @@ function setupTest(at: string) {
   };
 
   return {
+    stack,
     config,
     lines,
     writeLine,
@@ -70,7 +81,7 @@ function setupTest(at: string) {
     setTime: (time: string) => {
       now = Date.parse(time);
     },
-    setReply: (next: () => Response) => {
+    setReply: (next: typeof reply) => {
       reply = next;
     },
   };
@@ -78,8 +89,6 @@ function setupTest(at: string) {
 
 test('it answers the preview model check on the Compose route without forwarding a model call', async () => {
   const ctx = setupTest('2026-03-30');
-
-  onTestFinished(ctx.gateway.stop);
 
   const env = {
     NIXIE_MODEL_BASE_URL: 'http://127.0.0.1:8082/preview',
@@ -94,6 +103,121 @@ test('it answers the preview model check on the Compose route without forwarding
 
   expect(compose).toMatchObject({ services: { nixie: { environment: env } } });
   expect(ctx.calls).toStrictEqual([]);
+});
+
+test('it streams a preview reply through verify and saves the reported spend for both periods', async () => {
+  const ctx = setupTest('2026-03-30');
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: ctx.gateway.answer });
+
+  ctx.stack.defer(() => server.stop(true));
+
+  const refused: string[] = [];
+
+  const model = startModelAPI({
+    model: 'real',
+    realURL: new URL('/preview', server.url).href,
+    onRefused: (reason) => {
+      refused.push(reason);
+    },
+  });
+
+  ctx.stack.defer(model.stop);
+
+  const body = {
+    model: ctx.config.model,
+    max_tokens: 32,
+    stream: true,
+    messages: [{ role: 'user', content: 'Which fruit is ripe?' }],
+  };
+
+  const first = 'data: {"type":"message_start","message":{"usage":{"input_tokens":100}}}\n\n';
+
+  const rest =
+    'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Plums."}}\n\n' +
+    'data: {"type":"message_delta","usage":{"output_tokens":4}}\n\n' +
+    'data: {"type":"message_stop"}\n\n';
+
+  const finish = Promise.withResolvers<void>();
+  const forwarded: Request[] = [];
+
+  ctx.stack.defer(finish.resolve);
+
+  ctx.setReply((init) => {
+    forwarded.push(new Request('http://localhost/v1/messages', init));
+
+    return new Response(
+      new ReadableStream({
+        async start(controller) {
+          controller.enqueue(new TextEncoder().encode(first));
+
+          await finish.promise;
+
+          controller.enqueue(new TextEncoder().encode(rest));
+          controller.close();
+        },
+      }),
+      { headers: { 'content-type': 'text/event-stream' } },
+    );
+  });
+
+  const response = await fetch(`${model.url}/v1/messages?beta=true`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify(body),
+  });
+
+  const chunks: Uint8Array[] = [];
+
+  await response.body?.pipeTo(
+    new WritableStream<Uint8Array>({
+      write(chunk) {
+        chunks.push(chunk);
+        finish.resolve();
+      },
+    }),
+  );
+
+  expect({
+    status: response.status,
+    contentType: response.headers.get('content-type'),
+    chunks,
+    text: Buffer.concat(chunks).toString('utf8'),
+  }).toStrictEqual({
+    status: 200,
+    contentType: 'text/event-stream',
+    chunks: expect.toSatisfyAll((chunk: unknown) => chunk instanceof Uint8Array),
+    text: first + rest,
+  });
+
+  expect(refused).toStrictEqual([]);
+  expect(model.requests).toStrictEqual([body]);
+
+  expect({
+    urls: ctx.calls,
+    version: forwarded[0]?.headers.get('anthropic-version'),
+    body: await forwarded[0]?.text(),
+  }).toStrictEqual({
+    urls: ['https://api.anthropic.com/v1/messages?beta=true'],
+    version: '2023-06-01',
+    body: JSON.stringify(body),
+  });
+
+  const day = {
+    start: '2026-03-30',
+    resetsAt: '2026-03-31T00:00:00.000Z',
+    micros: 12,
+    raise: null,
+    trippedAt: null,
+  };
+
+  const month = { ...day, start: '2026-03-01', resetsAt: '2026-04-01T00:00:00.000Z' };
+
+  expect(ctx.read()).toStrictEqual({
+    version: 4,
+    providers: { anthropic: { day, month } },
+    routes: { preview: { day, month } },
+    sandboxes: {},
+  });
 });
 
 test('it forwards bytes and query to a local stand-in without following redirects', async () => {
@@ -117,7 +241,7 @@ test('it forwards bytes and query to a local stand-in without following redirect
     },
   });
 
-  onTestFinished(() => upstream.stop(true));
+  ctx.stack.defer(() => upstream.stop(true));
 
   const gateway = createGateway(
     { ...ctx.config, store: ctx.store },
@@ -130,9 +254,11 @@ test('it forwards bytes and query to a local stand-in without following redirect
     ctx.writeLine,
   );
 
+  ctx.stack.defer(gateway.stop);
+
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: gateway.answer });
 
-  onTestFinished(() => server.stop(true));
+  ctx.stack.defer(() => server.stop(true));
 
   const response = await fetch(new URL('/preview/v1/messages?beta=true', server.url), {
     method: 'POST',
@@ -293,6 +419,54 @@ test('it passes split events through and charges the last delta once', async () 
   expect(text).toBe(parts.join(''));
   expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 12 } } } });
   expect(ctx.lines).toStrictEqual([]);
+});
+
+test.each([
+  { start: {}, updates: [{ output_tokens: 16 }, { output_tokens: 1 }] },
+  { start: {}, updates: [{ output_tokens: 16 }, { output_tokens: 1 }, { output_tokens: 18 }] },
+  { start: {}, updates: [{ input_tokens: 99, output_tokens: 1 }] },
+  {
+    start: { cache_read_input_tokens: 8 },
+    updates: [{ cache_read_input_tokens: 7, output_tokens: 1 }],
+  },
+  {
+    start: { cache_creation_input_tokens: 8 },
+    updates: [{ cache_creation_input_tokens: 7, output_tokens: 1 }],
+  },
+  {
+    start: { cache_creation: { ephemeral_5m_input_tokens: 8 } },
+    updates: [{ cache_creation: { ephemeral_5m_input_tokens: 7 }, output_tokens: 1 }],
+  },
+  {
+    start: { cache_creation: { ephemeral_1h_input_tokens: 8 } },
+    updates: [{ cache_creation: { ephemeral_1h_input_tokens: 7 }, output_tokens: 1 }],
+  },
+  {
+    start: { cache_creation_input_tokens: 8 },
+    updates: [{ cache_creation_input_tokens: 0, output_tokens: 1 }],
+  },
+])('it estimates the entire reply when a cumulative token count falls, case %#', async (row) => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+
+  const events = [
+    { type: 'message_start', message: { usage: { input_tokens: 100, ...row.start } } },
+    ...row.updates.map((usage) => ({ type: 'message_delta', usage })),
+    { type: 'message_stop' },
+  ];
+
+  const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
+
+  ctx.setReply(() => new Response(text, { headers: { 'content-type': 'text/event-stream' } }));
+
+  const response = await ctx.post(body);
+  const reply = await response.text();
+
+  expect(reply).toBe(text);
+
+  expect(ctx.read()).toMatchObject({
+    providers: { anthropic: { day: { micros: body.length + 4096 + 50 } } },
+  });
 });
 
 test('it counts a cancelled stream once without logging a provider failure', async () => {
@@ -1009,6 +1183,7 @@ test.each([
 test.each([
   { cache: {}, micros: 51_520 },
   { cache: { ephemeral_5m_input_tokens: 80, ephemeral_1h_input_tokens: null }, micros: 51_570 },
+  { cache: { ephemeral_1h_input_tokens: 2100 }, micros: 51_620 },
   { cache: { ephemeral_1h_input_tokens: 0 }, micros: 9904 },
 ])('it charges $micros micros after a partial cache update', async (row) => {
   const micros = row.micros;
