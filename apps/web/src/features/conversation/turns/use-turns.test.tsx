@@ -343,10 +343,24 @@ test('it shows no cancellation for an approval you rejected with the same note a
   expect(page.rendered.queryByText(/Cancelled/u)).toBeNull();
 });
 
-test('it names an approval in the line of its stop when the answer to its card arrives late', async () => {
+test('it names the approval that a stop cancelled while the page was open', async () => {
   const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
 
-  ctx.stub.updateValue('agent.turns', []);
+  const reads = () =>
+    ctx.stub.calls.filter(
+      (call) =>
+        call.operation === 'kernel.activity' && isRecord(call.input) && 'query' in call.input,
+    ).length;
+
+  await page.rendered.findByText('They are dry.');
+
+  page.open();
+
+  // the opened stream reads the history once more by itself
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
 
   ctx.stub.updateValueByInput('kernel.activity', (input) => ({
     records:
@@ -370,24 +384,6 @@ test('it names an approval in the line of its stop when the answer to its card a
     input: { kind: 'present', value: { sendIDs: [] } },
   });
 
-  const page = renderConversation(ctx.stub);
-
-  await page.rendered.findByText('Stopped.');
-
-  page.open();
-
-  // the opened stream reads the history once more by itself
-  await waitFor(() => {
-    expect(
-      ctx.stub.calls.filter(
-        (call) =>
-          call.operation === 'kernel.questions' &&
-          isRecord(call.input) &&
-          call.input['state'] === 'answered',
-      ),
-    ).toHaveLength(2);
-  });
-
   ctx.stub.updateValueByInput('kernel.questions', (input) =>
     isRecord(input) && input['state'] === 'answered'
       ? [
@@ -406,18 +402,63 @@ test('it names an approval in the line of its stop when the answer to its card a
       : [],
   );
 
-  page.tell(
-    buildMockWireEvent({
-      eventKind: 'kernel.question-answered',
-      subject: { type: 'kernel.question', id: 'question-1' },
-    }),
-  );
+  // one commit records the answer, then the stop
+  await act(() => {
+    page.tell(
+      buildMockWireEvent({
+        seq: 2,
+        eventKind: 'kernel.question-answered',
+        subject: { type: 'kernel.question', id: 'question-1' },
+      }),
+    );
+
+    page.tell(
+      buildMockWireEvent({
+        seq: 3,
+        eventKind: 'conversation.stopped',
+        subject: { type: 'conversation.stop', id: 'stop-event-1' },
+      }),
+    );
+
+    return Promise.resolve();
+  });
+
+  const line = await page.rendered.findByText('Stopped. Cancelled web.fetch.');
+
+  expect(line).toBeVisible();
+});
+
+test('it does not read the stop history again when you answer a card', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+
+  const reads = () =>
+    ctx.stub.calls.filter(
+      (call) =>
+        call.operation === 'kernel.activity' && isRecord(call.input) && 'query' in call.input,
+    ).length;
+
+  await page.rendered.findByText('They are dry.');
+
+  page.open();
 
   await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+
+  await act(() => {
+    page.tell(buildMockWireEvent({ seq: 2, eventKind: 'kernel.question-answered' }));
+
+    return Promise.resolve();
+  });
+
+  await act(() => {
     ctx.timer.advance(1000);
 
-    expect(page.rendered.getByText('Stopped. Cancelled web.fetch.')).toBeVisible();
+    return Promise.resolve();
   });
+
+  expect(reads()).toBe(2);
 });
 
 test('it offers a retry when the stop history fails to load', async () => {

@@ -132,7 +132,6 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
         operation: 'kernel.activity',
         shouldRead: (event) =>
           event.eventKind === 'conversation.stopped' ||
-          event.eventKind === 'kernel.question-answered' ||
           (event.eventKind === ERASED_EVENT_KIND && event.subject.type.startsWith('kernel.')),
         shouldBatch: (event) => event.eventKind !== 'conversation.stopped',
         isReading: () => queryClient.isFetching({ queryKey: stopsKey, type: 'active' }) > 0,
