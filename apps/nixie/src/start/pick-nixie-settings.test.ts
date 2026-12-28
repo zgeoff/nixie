@@ -1,8 +1,10 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { RULE_SETTINGS } from './constants.ts';
 import { pickNixieSettings } from './pick-nixie-settings.ts';
+import type { NixieSettings } from './pick-nixie-settings.ts';
+import type { NixiePlanOptions } from './types.ts';
 
 test.each(['install', 'start'] as const)(
   'it reads how nixie suggests rules, and how long mandates and cards last, for %s',
@@ -230,6 +232,12 @@ test('it starts with how many minutes one passkey tap covers', () => {
   );
 
   expect(picked).toMatchObject({ kind: 'picked', settings: { passkeyWindowMinutes: 3 } });
+});
+
+test('it types the minutes of one passkey tap as the plan does', () => {
+  expectTypeOf<Pick<NixieSettings, 'passkeyWindowMinutes'>>().toEqualTypeOf<
+    Pick<NixiePlanOptions, 'passkeyWindowMinutes'>
+  >();
 });
 
 test('it starts with the files folder set, so the files keep their bytes there', () => {

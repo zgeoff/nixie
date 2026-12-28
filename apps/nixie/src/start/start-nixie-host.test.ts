@@ -6,6 +6,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
@@ -13,11 +14,14 @@ import type { NixieCapabilities } from './build-nixie-capabilities.ts';
 import { buildNixie } from './build-nixie.ts';
 import { installNixieHost } from './install-nixie-host.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
+import { pickNixieSettings } from './pick-nixie-settings.ts';
 import { startNixieHost, startWiredHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 import { signInDevice } from './test-utils/sign-in-device.ts';
+import { startInlineNixie } from './test-utils/start-inline-nixie.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 import type { AddToNixie } from './test-utils/types.ts';
+import type { NixieParts } from './types.ts';
 
 function setupTest() {
   const stack = new AsyncDisposableStack();
@@ -119,6 +123,40 @@ function setupTest() {
       }
 
       return started;
+    },
+
+    // Starts an installed store from the environment, and returns what the distribution is built with.
+    startReadingParts: async (env: Readonly<Record<string, string>>) => {
+      await writeInstalledStore(folder);
+
+      const picked = pickNixieSettings(
+        readNixieSettings({
+          NIXIE_DATA_PATH: config.dataPath,
+          NIXIE_ROOT_KEY_PATH: config.rootKeyPath,
+          ...env,
+        }).settings,
+        'start',
+      );
+
+      invariant(picked.kind === 'picked', 'the settings are complete');
+
+      const built: NixieParts[] = [];
+
+      const started = await startInlineNixie(picked.settings, deps, {
+        buildNixie: (actors, parts) => {
+          built.push(parts);
+
+          return buildNixie(actors, parts);
+        },
+      });
+
+      invariant(started.kind === 'started', 'the installed store did not start');
+
+      stack.defer(async () => {
+        await started.nixie.stop({ graceMs: 0 });
+      });
+
+      return built;
     },
 
     // Starts on a conversation that fails to open, which is the last step of a start.
@@ -552,6 +590,14 @@ test('it warns you that the rules never decide your own action when you test a d
     kind: 'done',
     value: { issues: [expect.stringContaining('the rules never decide your own actions')] },
   });
+});
+
+test('it builds the distribution with the minutes of one passkey tap from the settings of a start', async () => {
+  const ctx = setupTest();
+
+  const built = await ctx.startReadingParts({ NIXIE_PASSKEY_WINDOW_MINUTES: '3' });
+
+  expect(built.map((parts) => parts.passkeyWindowMinutes)).toStrictEqual([3]);
 });
 
 // Leaving out rules, models or the conversation is a type error, because other parts call them.
