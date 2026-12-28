@@ -40,11 +40,11 @@ test('it lists operations with the browser cookie and keeps it on the next page'
 
     visits.push(signedIn);
 
-    const headers = new Headers({ 'content-type': 'text/html' });
+    const headers: Record<string, string> = { 'content-type': 'text/html' };
 
     if (!signedIn) {
-      headers.set('set-cookie', `${cookie}; Path=/; Secure; HttpOnly; SameSite=Lax`);
-      headers.set('cache-control', 'private, no-store');
+      headers['set-cookie'] = `${cookie}; Path=/; Secure; HttpOnly; SameSite=Lax`;
+      headers['cache-control'] = 'private, no-store';
     }
 
     return new Response(

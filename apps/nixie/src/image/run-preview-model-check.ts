@@ -33,12 +33,16 @@ export async function runPreviewModelCheck(
     body = await response.json();
   } catch (error) {
     if (error instanceof Error && error.name === 'TimeoutError') {
-      return refuse('timeout', response.status);
+      refuse('timeout', response.status);
+
+      return;
     }
 
     const reason = error instanceof SyntaxError ? 'parse error' : 'code error';
 
-    return refuse(reason, response.status);
+    refuse(reason, response.status);
+
+    return;
   }
 
   const expected = {

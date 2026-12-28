@@ -26,7 +26,7 @@ export async function runPreviewBrowserCheck(
     .find((line) => line.startsWith(`${sessionCookieName}=`))
     ?.split(';')[0];
 
-  if (!cookie || cookie === `${sessionCookieName}=`) {
+  if (cookie === undefined || cookie === '' || cookie === `${sessionCookieName}=`) {
     return { pageFailures: ['the preview served no session cookie on document navigation'] };
   }
 
@@ -46,7 +46,7 @@ export async function runPreviewBrowserCheck(
     failures.push(`the browser could not list operations with the preview session cookie${detail}`);
   }
 
-  if (!page.headers.get('cache-control')?.includes('no-store')) {
+  if (page.headers.get('cache-control')?.includes('no-store') !== true) {
     failures.push('the preview must serve a no-store page when signing in a browser');
   }
 

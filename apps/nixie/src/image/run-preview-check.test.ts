@@ -7,7 +7,9 @@ import { registerTestCleanup } from '@zgeoff/testing';
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'preview-check-'));
 
-  registerTestCleanup(() => rmSync(folder, { recursive: true, force: true }));
+  registerTestCleanup(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
 
   return { folder };
 }
