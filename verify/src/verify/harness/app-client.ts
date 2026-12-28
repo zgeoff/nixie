@@ -162,6 +162,11 @@ export async function createAppClient(
         client.act('instructions.edit', { prompt: 'persona', version: null, body: text }),
       );
 
+      // the user wrote one since the read
+      if (written.kind === 'refused' && written.refusal.kind === 'stale') {
+        return;
+      }
+
       requireDone(written);
     },
   };
