@@ -1,0 +1,337 @@
+import { expect, test } from 'bun:test';
+import type { ModelRequest } from '@heynixie/agent';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
+
+async function setupTest() {
+  const testHost = await startAssistantTestHost([], { isStoreInMemory: true });
+
+  const nixie = testHost.nixie;
+  const scripted = testHost.scripted;
+  const brief = 'Price the sailings with a bike.';
+
+  // Only the check's own transcript has the brief as a message to it.
+  const isCheckRequest = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'user' && message.text.includes(brief));
+
+  const readMainTexts = async () => {
+    const read = await nixie.you.act('conversation.read', {});
+
+    invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+    return read.value.map((message) => (message.state === 'present' ? message.text : null));
+  };
+
+  const readHistory = async (threadID: string) => {
+    const read = await nixie.you.act('conversation.history', { threadID });
+
+    invariant(read.kind === 'done' && 'items' in read.value, `the history ended ${read.kind}`);
+
+    return read.value;
+  };
+
+  const readOpenQuestions = async () => {
+    const read = await nixie.you.act('kernel.questions', { state: 'open' });
+
+    invariant(read.kind === 'done', `the questions read ended ${read.kind}`);
+
+    return read.value;
+  };
+
+  const readState = async (threadID: string) => {
+    const history = await readHistory(threadID);
+
+    return history.state;
+  };
+
+  const readTexts = async (threadID: string) => {
+    const history = await readHistory(threadID);
+
+    return history.items.map((message) => (message.state === 'present' ? message.text : null));
+  };
+
+  return {
+    nixie,
+    scripted,
+    isCheckRequest,
+    readHistory,
+    readMainTexts,
+    readOpenQuestions,
+    readState,
+    readTexts,
+
+    // Asks in the main chat for a comparison. The assistant starts it as a thread of its own, whose
+    // one change waits for your yes.
+    startCheck: async () => {
+      scripted.push(
+        {
+          when: (request) => !isCheckRequest(request),
+          toolUses: [
+            {
+              name: 'threads_create',
+              input: {
+                message: brief,
+                tools: ['instructions_edit'],
+              },
+            },
+          ],
+        },
+        {
+          when: isCheckRequest,
+          toolUses: [
+            {
+              name: 'instructions_edit',
+              input: {
+                prompt: 'session',
+                part: 'conversation',
+                version: null,
+                append: 'Quote each fare with the bike.',
+                reason: 'Fares without the bike mislead.',
+              },
+            },
+          ],
+        },
+        { when: isCheckRequest, text: 'That change waits for your yes.' },
+        { when: (request) => !isCheckRequest(request), text: 'I started a check.' },
+      );
+
+      await nixie.you.act('conversation.post', { text: 'Compare the Saturday sailings.' });
+
+      await waitFor(async () => {
+        const open = await readOpenQuestions();
+
+        expect(scripted.countLeft()).toBe(0);
+        expect(open).toHaveLength(1);
+      });
+
+      const found = await nixie.you.act('conversation.find', { originThreadID: 'conversation' });
+
+      invariant(found.kind === 'done', `the find ended ${found.kind}`);
+
+      const [thread] = found.value.items;
+
+      const [question] = await readOpenQuestions();
+
+      invariant(
+        thread !== undefined && question?.description.kind === 'drawn',
+        'one thread waits on one card',
+      );
+
+      return {
+        threadID: thread.threadID,
+        questionID: question.id,
+        version: question.description.version,
+        question,
+      };
+    },
+  };
+}
+
+test('it offers a check only the tools that its create named', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startCheck();
+
+  const offered = ctx.scripted.requests.find(ctx.isCheckRequest)?.tools.map((tool) => tool.name);
+
+  expect(offered).toContain('instructions_edit');
+  expect(offered).not.toContain('memory_remember');
+  expect(offered).not.toContain('notebook_write');
+  expect(offered).not.toContain('tasks_create');
+});
+
+test("it asks about a check's action as the assistant, under the check's own inbox", async () => {
+  const ctx = await setupTest();
+  const check = await ctx.startCheck();
+
+  const inboxes = check.question.cause.filter((subject) => subject.type === 'threads.thread');
+
+  expect({ actorID: check.question.actorID, inboxes }).toStrictEqual({
+    actorID: ctx.nixie.actors.assistant.id,
+    inboxes: [{ type: 'threads.thread', id: expect.stringMatching(/^conversation-inbox\//u) }],
+  });
+});
+
+test('it answers in a thread whose check waits for your yes, and keeps the card as it was', async () => {
+  const ctx = await setupTest();
+  const check = await ctx.startCheck();
+
+  ctx.scripted.push({ when: ctx.isCheckRequest, text: 'I will count the bike both ways.' });
+
+  await ctx.nixie.you.act('conversation.send', {
+    threadID: check.threadID,
+    message: 'Both ways, please.',
+  });
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts(check.threadID);
+
+    expect(texts).toContain('I will count the bike both ways.');
+  });
+
+  const history = await ctx.readHistory(check.threadID);
+  const [question] = await ctx.readOpenQuestions();
+  const main = await ctx.readMainTexts();
+
+  expect({
+    state: history.state,
+    cards: history.questionIDs,
+    questionID: question?.id,
+    version: question?.description.kind === 'drawn' ? question.description.version : null,
+    main,
+  }).toStrictEqual({
+    state: 'waiting',
+    cards: [check.questionID],
+    questionID: check.questionID,
+    version: check.version,
+    main: ['Compare the Saturday sailings.', 'I started a check.'],
+  });
+});
+
+test("it returns a finished check's result to the main chat, which may stay silent", async () => {
+  const ctx = await setupTest();
+  const check = await ctx.startCheck();
+
+  ctx.scripted.push(
+    { when: ctx.isCheckRequest, text: 'The morning boat is $42 with the bike.' },
+    {
+      when: (request) => !ctx.isCheckRequest(request),
+      toolUses: [{ name: 'turn_end_silently', input: {} }],
+    },
+  );
+
+  await ctx.nixie.you.act('kernel.answer', {
+    questionID: check.questionID,
+    choice: 'approve',
+    seenDescriptionVersion: check.version,
+  });
+
+  await waitFor(async () => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+
+    const state = await ctx.readState(check.threadID);
+
+    expect(state).toBe('finished');
+  });
+
+  const returned = ctx.scripted.requests.findLast((request) => !ctx.isCheckRequest(request));
+
+  expect(JSON.stringify(returned?.messages)).toContain('The morning boat is $42 with the bike.');
+
+  const main = await ctx.readMainTexts();
+
+  expect(main).toStrictEqual(['Compare the Saturday sailings.', 'I started a check.']);
+});
+
+test('it posts what the assistant says about a returned result in the main chat', async () => {
+  const ctx = await setupTest();
+  const check = await ctx.startCheck();
+
+  ctx.scripted.push(
+    { when: ctx.isCheckRequest, text: 'The morning boat is $42 with the bike.' },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'Take the morning boat.' },
+  );
+
+  await ctx.nixie.you.act('kernel.answer', {
+    questionID: check.questionID,
+    choice: 'approve',
+    seenDescriptionVersion: check.version,
+  });
+
+  await waitFor(async () => {
+    const main = await ctx.readMainTexts();
+
+    expect(main).toStrictEqual([
+      'Compare the Saturday sailings.',
+      'I started a check.',
+      'Take the morning boat.',
+    ]);
+  });
+});
+
+test('it continues the same history after a check finishes, and reports nothing again', async () => {
+  const ctx = await setupTest();
+  const check = await ctx.startCheck();
+
+  ctx.scripted.push(
+    { when: ctx.isCheckRequest, text: 'The morning boat is $42 with the bike.' },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'Take the morning boat.' },
+  );
+
+  await ctx.nixie.you.act('kernel.answer', {
+    questionID: check.questionID,
+    choice: 'approve',
+    seenDescriptionVersion: check.version,
+  });
+
+  await waitFor(async () => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+
+    const state = await ctx.readState(check.threadID);
+
+    expect(state).toBe('finished');
+  });
+
+  ctx.scripted.push({ text: 'The evening boat adds $12 for the bike.' });
+
+  await ctx.nixie.you.act('conversation.send', {
+    threadID: check.threadID,
+    message: 'Why is the evening boat dearer?',
+  });
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts(check.threadID);
+
+    expect(texts).toContain('The evening boat adds $12 for the bike.');
+  });
+
+  const followUp = ctx.scripted.requests.at(-1);
+
+  expect(followUp?.system).toContain('The morning boat is $42 with the bike.');
+
+  const texts = await ctx.readTexts(check.threadID);
+
+  expect(texts).toStrictEqual([
+    'Price the sailings with a bike.',
+    'That change waits for your yes.',
+    'The morning boat is $42 with the bike.',
+    'Why is the evening boat dearer?',
+    'The evening boat adds $12 for the bike.',
+  ]);
+
+  const main = await ctx.readMainTexts();
+
+  expect(main).toStrictEqual([
+    'Compare the Saturday sailings.',
+    'I started a check.',
+    'Take the morning boat.',
+  ]);
+});
+
+test("it gives the main chat's record read nothing from a check's inbox", async () => {
+  const ctx = await setupTest();
+  const check = await ctx.startCheck();
+
+  const inbox = check.question.cause.find((subject) => subject.type === 'threads.thread');
+
+  invariant(inbox !== undefined, 'the card names the check inbox');
+
+  ctx.scripted.push(
+    { toolUses: [{ name: 'log_read', input: { threadID: inbox.id } }] },
+    { text: 'I could not read it.' },
+  );
+
+  await ctx.nixie.you.act('conversation.post', { text: 'Read the check’s own log.' });
+
+  await waitFor(async () => {
+    const main = await ctx.readMainTexts();
+
+    expect(main).toContain('I could not read it.');
+  });
+
+  const result = JSON.stringify(ctx.scripted.requests.at(-1)?.messages.at(-1));
+
+  expect(result).toContain('There is no such thread.');
+  expect(result).not.toContain('That change waits for your yes.');
+});

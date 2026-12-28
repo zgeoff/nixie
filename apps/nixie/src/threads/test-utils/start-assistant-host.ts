@@ -120,6 +120,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const chat = createConversation({
+      readAgentID: () => Promise.resolve('usual'),
+      userIDs: [USER.id],
       renderSystem: () => Promise.resolve('You help your human.'),
       ownerName: 'your human',
       readZone,

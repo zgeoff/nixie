@@ -6,6 +6,7 @@ import { makeModelsContext } from '@heynixie/models';
 import type { TaskContext } from '@heynixie/tasks';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { TASKS_FEATURE } from '../start/constants.ts';
+import type { ThreadScope } from '../threads/make-thread-scope.ts';
 import { makeStatusContext } from './make-status-context.ts';
 import type { StatusContextOptions } from './make-status-context.ts';
 
@@ -20,6 +21,9 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
 
   // A fresh random ID, for the tags around each memory's words.
   readonly newID: () => string;
+
+  // What a thread reads of the user's own context.
+  readonly readScope: (wired: WiredRead, threadID: string) => Promise<ThreadScope>;
 
   // What a task's thread was given to read.
   readonly readTaskContext: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
@@ -45,6 +49,13 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
   const warnOfKey = makeModelsContext({ ownerName: needs.ownerName });
 
   return async (wired, feature, threadID) => {
+    const scope = await needs.readScope(wired, threadID);
+
+    // A blind review is told only what it was asked.
+    if (scope === 'blind') {
+      return [];
+    }
+
     if (feature !== TASKS_FEATURE) {
       const weekLine = await needs.readWeekLine(wired);
 

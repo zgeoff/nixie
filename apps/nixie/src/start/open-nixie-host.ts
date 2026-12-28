@@ -328,9 +328,7 @@ async function startNixie(
     // A message that comes before the key is kept would hear that its provider isn't connected.
     await nixie.built.modelChoice.waitForFirstKeys();
 
-    // A feature can send to the conversation from here on, before you first write in it.
-    await nixie.built.assistant.openConversation(host);
-
+    // Every thread of the conversation runs as the original agent, so it comes first.
     const original = await host.writePorts((wired) =>
       readAgentsInstalled(wired)
         ? nixie.built.assistant.agents.registerOriginal(wired)
@@ -340,6 +338,9 @@ async function startNixie(
     if (original?.kind === 'mismatched') {
       nixie.built.log('agents.original-mismatched', { agentID: original.agentID }, 'error');
     }
+
+    // A feature can send to the conversation from here on, before you first write in it.
+    await nixie.built.assistant.openConversation(host);
 
     sessions = await endRestoredSessions({
       restoredFrom: host.restoredFrom,

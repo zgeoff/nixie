@@ -16,9 +16,9 @@ import type {
   SummaryTarget,
   ThreadToolUses,
 } from '@heynixie/agent';
-import { CALL_PROMPT, SUMMARY_ROLE, isCallThreadID } from '@heynixie/calls';
+import { CALL_PROMPT, SUMMARY_ROLE } from '@heynixie/calls';
 import type { CodingOptions } from '@heynixie/coding';
-import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, collectFeatureNames, instructions } from '@heynixie/instructions';
@@ -44,8 +44,7 @@ import { WIDGET_SKILL } from '@heynixie/screens';
 import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
-import type { ThreadSkills } from '@heynixie/skills';
-import { pickTaskTools, pickToolName, toTaskID } from '@heynixie/tasks';
+import { toTaskID } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildNixieAgents } from '../agents/build-nixie-agents.ts';
@@ -72,9 +71,13 @@ import {
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import type { NixieTasksOptions } from '../tasks/build-nixie-tasks.ts';
+import { buildThreadWiring } from '../threads/build-thread-wiring.ts';
+import { makeReadListedSkills } from '../threads/make-read-listed-skills.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
+import { buildNixieConversation } from './build-nixie-conversation.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
+import { buildToolLists } from './build-tool-lists.ts';
 import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
@@ -157,9 +160,16 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
 
+  const agentThreads = buildThreadWiring({
+    assistantID: actors.assistant.id,
+    conversation: () => chatting,
+    registry: () => registry,
+  });
+
   // It delivers each late result.
   const threading = threads.create({
-    actorID: actors.assistant.id,
+    actorID: agentThreads.actorID,
+    canReadRecord: agentThreads.canReadRecord,
     userID: actors.owner.id,
     operationsFor: (kind) => [...reach.forKind(kind), ...listContextOperations()],
     isKindNamed: reach.isKindNamed,
@@ -217,29 +227,29 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const skilling = skills({
     isOwner,
 
-    // The conversation and a call have every skill that is on, and a task those it was given.
-    readListed: (wired, threadID): Promise<ThreadSkills> =>
-      threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
-        ? Promise.resolve('all')
-        : tasked.readTaskSkills(wired, threadID),
+    readListed: makeReadListedSkills({
+      readScope: agentThreads.readScope,
+      readTaskSkills: (wired, threadID) => tasked.readTaskSkills(wired, threadID),
+    }),
     included: [WIDGET_SKILL],
     renderOutsideText: (text) => renderOutsideText(text, newFence()),
   });
 
   const hostReads = buildHostReads(parts.clock);
 
-  const chatting = createConversation({
-    renderSystem: () => {
+  const chatting = buildNixieConversation({
+    actors,
+    readAgentID: agentThreads.readAgentID,
+    renderSession: () => {
       const system = instructing.renderSession({
         owner,
         features: collectFeatureNames(reach.forKind(CONVERSATION_FEATURE)),
       });
 
-      const whole = wakeAfterMs === null ? system : `${system}\n\n${IDLE_WAKE_SENTENCE}`;
-
-      return Promise.resolve(whole);
+      return wakeAfterMs === null ? system : `${system}\n\n${IDLE_WAKE_SENTENCE}`;
     },
     readPersona: instructing.readPersona,
+    listTools: () => toolLists.listThreadTools(),
     renderCompaction,
     ownerName,
     readZone,
@@ -308,6 +318,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       running.readThreadModel(wired, threadID),
     readTranscript: (wired, action): Promise<{ readonly openedSeq: number } | null> =>
       running.readTranscript(wired, action),
+    readScope: agentThreads.readScope,
     readTaskOwnNotes: (wired, threadID): Promise<boolean> =>
       tasked.readOwnNotesGrant(wired, threadID),
   });
@@ -370,30 +381,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const surfaces = needs.listSurfaces(execute);
-
-  const collectOperations = (features: readonly Feature[]) =>
-    Object.fromEntries(
-      [...features, threading.owner].flatMap((feature) => Object.entries(feature.operations)),
-    );
-
-  const listTools = () => {
-    const features = reach.listFeatures();
-
-    return pickTaskTools({
-      grantable: reach.listGrantable(),
-      usable: reach.forKind(TASKS_FEATURE),
-      triggers: NIXIE_TRIGGERS,
-      operations: collectOperations(features),
-      features,
-      surfaces,
-    });
-  };
+  const toolLists = buildToolLists({ ...reach, threadsFeature: threading.owner, surfaces });
 
   const registry = buildNixieAgents(actors, {
     ownerName,
     reach,
     surfaces,
-    collectOperations,
+    collectOperations: toolLists.collectOperations,
     memory: remembering.feature,
     lapseDays: (parts.ruleSettings ?? RULE_SETTINGS).lapseDays.action,
     readLimitsNaming: needs.ruling.readLimitsNaming,
@@ -410,12 +404,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const tasked = buildNixieTasks({
     threadID: CONVERSATION_THREAD_ID,
-    listTools,
+    listTools: toolLists.listTools,
     listTriggers,
     settingTools: TASK_SETTING_TOOLS,
     pickSkills: skilling.pickNamed,
     accounts: needs.taskAccounts,
-    toToolName: (operation) => pickToolName(operation, collectOperations(reach.listFeatures())),
+    toToolName: toolLists.toToolName,
     readPassed: telling.readPassed,
     renderSystem: (_wired, task) =>
       Promise.resolve(
@@ -480,6 +474,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       // The read that listed the sources has ended by the time the agent asks one.
       readSkills: (ask, signal) =>
         hostReads.read((wired) => skilling.catalog(wired, ask, signal), signal),
+      readScope: agentThreads.readScope,
       readTaskContext: tasked.readTaskContext,
       readWeekLine: momentKeeping.readWeekLine,
     }),
@@ -527,6 +522,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     openConversation: async (host: StartedHost) => {
       hostReads.bind(host);
 
+      await host.readPorts(agentThreads.readAgentID);
       await host.writePorts((wired) => chatting.open(wired));
     },
 
@@ -537,7 +533,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     agents: registry,
 
     listTaskTools: () =>
-      listTools().map((tool) => ({ name: tool.name, operation: tool.operation })),
+      toolLists.listTools().map((tool) => ({ name: tool.name, operation: tool.operation })),
     features: [
       registry.feature,
       chatting.feature,

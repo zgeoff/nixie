@@ -431,6 +431,14 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.retry': ['you'],
     'conversation.start-fresh': ['you'],
     'conversation.stop': ['you'],
+
+    // The threads you and the assistant work in.
+    'conversation.create': ['you', 'conversation'],
+    'conversation.send': ['you', 'conversation'],
+    'conversation.history': ['you', 'conversation'],
+    'conversation.find': ['you', 'conversation'],
+    'conversation.stop-check': ['you', 'conversation'],
+    'conversation.change-model': ['you', 'conversation'],
     'screens.remove': ['you'],
     'screens.forget-widget': ['you'],
     'skills.list': ['you'],

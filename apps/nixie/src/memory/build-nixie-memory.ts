@@ -7,7 +7,9 @@ import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
 import type { CountLinksTo, ReadLinksTo } from '@heynixie/notebook';
 import { findAskingThread } from '@heynixie/threads';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
+import { match } from 'ts-pattern';
 import type { NixieMemorySettings } from '../start/types.ts';
+import type { ThreadScope } from '../threads/make-thread-scope.ts';
 import { isFromUser } from './is-from-user.ts';
 import { probeOwnTurn } from './probe-own-turn.ts';
 import type { OwnTurnReads } from './probe-own-turn.ts';
@@ -29,6 +31,9 @@ export interface NixieMemoryNeeds
   readonly countLinksTo: CountLinksTo;
   readonly readMomentsOf: ReadMomentsOf;
   readonly settings: NixieMemorySettings;
+
+  // What a thread reads of the user's own context.
+  readonly readScope: (wired: WiredRead, threadID: string) => Promise<ThreadScope>;
 
   // Whether the task on a thread was given notes about the assistant itself.
   readonly readTaskOwnNotes: (wired: WiredRead, threadID: string) => Promise<boolean>;
@@ -87,12 +92,20 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
     },
     probeOwnTurn: (wired, action) => probeOwnTurn(needs, wired, action),
 
-    // The conversation writes the assistant's notes about itself, and so does a call, where the
-    // assistant talks with you too. A task does only when it was given that.
-    readOwnNotesGrant: (wired, threadID) =>
-      threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
-        ? Promise.resolve(true)
-        : needs.readTaskOwnNotes(wired, threadID),
+    // The conversation's threads write the assistant's notes about itself, and so does a call, where
+    // the assistant talks with you too. A task does only when it was given that.
+    readOwnNotesGrant: async (wired, threadID) => {
+      const scope = await needs.readScope(wired, threadID);
+
+      return match(scope)
+        .returnType<boolean | Promise<boolean>>()
+        .with('conversation', () => true)
+        .with('blind', () => false)
+        .with('other', () =>
+          isCallThreadID(threadID) ? true : needs.readTaskOwnNotes(wired, threadID),
+        )
+        .exhaustive();
+    },
   });
 }
 

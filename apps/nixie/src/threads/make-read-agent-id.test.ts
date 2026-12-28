@@ -27,12 +27,19 @@ async function setupTest() {
     await host.host.stop({ graceMs: 0 });
   });
 
+  const asked: string[] = [];
+
   const readAgentID = makeReadAgentID({
     assistantID: 'assistant',
-    readByActor: registry.readByActor,
+    readByActor: (wired, actorID) => {
+      asked.push(actorID);
+
+      return registry.readByActor(wired, actorID);
+    },
   });
 
   return {
+    asked,
     registerOriginal: () => host.host.writePorts((wired) => registry.registerOriginal(wired)),
     readAgentID: () => host.host.readPorts((wired) => readAgentID(wired)),
   };
@@ -57,4 +64,26 @@ test('it reads no agent ID before the assistant is registered', async () => {
   const agentID = await ctx.readAgentID();
 
   expect(agentID).toBeNull();
+});
+
+test('it reads the registry no more once it has the ID', async () => {
+  const ctx = await setupTest();
+
+  await ctx.registerOriginal();
+
+  const first = await ctx.readAgentID();
+  const second = await ctx.readAgentID();
+
+  expect({ second, asked: ctx.asked }).toStrictEqual({ second: first, asked: ['assistant'] });
+});
+
+test('it asks the registry again after finding no agent', async () => {
+  const ctx = await setupTest();
+
+  await ctx.readAgentID();
+  await ctx.registerOriginal();
+
+  const agentID = await ctx.readAgentID();
+
+  expect(agentID).toStrictEqual(expect.any(String));
 });
