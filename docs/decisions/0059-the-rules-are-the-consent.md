@@ -7,11 +7,11 @@
 
 ## Outcome
 
-Your rules are still the consent, and rule changes have no general undo. To reverse one, edit,
-retire or restore the rule. The web client has a narrower "Undo" on an approved card:
+Your rules are still the consent. Rule changes have no general undo. To reverse a change, edit,
+retire or restore the rule.
 
-- It takes back only the rules that the card wrote.
-- A rule that you changed since can stay.
+On an approved card in the web client, press "Undo" to take back only the rules that the card wrote.
+A rule that you changed after the approval can stay.
 
 ## Decision at the time
 

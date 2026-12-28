@@ -8,25 +8,27 @@
 ## Outcome
 
 The kernel still mints global short IDs. The assistant's tools and scripts translate them to stored
-IDs and back. The typed client doesn't translate IDs. When an operation takes a stored ID, pass the
-client the one from the matching list or read result.
+IDs and back.
+
+The implementation differs from the decision on one point: the typed client doesn't translate IDs.
+When an operation takes a stored ID, pass the client the one from the matching list or read result.
 [The event log](../architecture/platform/event-log.md#what-an-event-holds) describes both paths.
 
 ## Decision at the time
 
 The kernel mints a short ID when an event first names a subject, records it in the envelope, and
-keeps it through rebuilds. A short ID is a three-letter type prefix, an underscore and 4 base-36
-characters, such as `msg_3k9a`, unique across nixie. Start refuses a prefix that isn't three
-lowercase letters, and two kinds of subject that claim one prefix. The kernel claims `act` for
-actions and `qst` for questions.
-[Features and operations](../architecture/server/features.md#operations) explains why the prefixes
-have to differ.
+keeps it through rebuilds. Every short ID is unique across nixie. A newly minted one is a
+three-letter type prefix, an underscore and 4 base-36 characters, such as `msg_3k9a`. An imported
+one can have the underscore or omit it. Start refuses a prefix that isn't three lowercase letters,
+and two kinds of subject that claim one prefix. The kernel claims `act` for actions and `qst` for
+questions. [Features and operations](../architecture/server/features.md#operations) explains why the
+prefixes have to differ.
 
-You and the model share short IDs. The regular tools and the typed client translate full IDs to
-short IDs and back, so a feature doesn't handle short IDs. A feature may look one up itself when the
-model wrote it inside text that nixie stores as written, such as a script. An erased subject's short
-ID resolves to "not found". Lookup takes the whole string. An imported short ID can have an
-underscore or omit it. Every new short ID includes the underscore.
+You and the model share short IDs. The plan at the time was for both the regular tools and the typed
+client to translate stored IDs to short IDs and back, so that a feature wouldn't handle short IDs. A
+feature may look one up itself when the model wrote it inside text that nixie stores as written,
+such as a script. An erased subject's short ID resolves to "not found". Lookup takes the whole
+string.
 
 ## Why
 
