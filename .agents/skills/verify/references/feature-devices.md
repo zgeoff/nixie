@@ -50,6 +50,10 @@ bun verify browser click --role button --name 'Sign it out'
 
 ## Gotchas
 
-- The harness holds a session of its own, which the page lists as `verify harness`. The control API
-  and `proposals` stop working once you sign it out. Run `up --restart` before you check another
-  feature.
+- Devices lists the harness's own session as `verify harness`. If you sign it out or the session
+  expires after a long clock jump, the harness enrols again on the next `UNAUTHORIZED` response. It
+  retries the request once. A background request can bring the entry back before you run
+  `bun verify proposals`.
+- After 30 days of inactivity, the browser's session can expire too. If the enrolment form appears,
+  run `bun verify sign-in`. Check device names before signing one out. Devices can list the harness
+  and earlier test browsers whose sessions are still active.
