@@ -1,5 +1,7 @@
-import type { WriteTx } from '@heynixie/kernel';
+import { isDeepStrictEqual } from 'node:util';
+import type { JsonValue, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import type { z } from 'zod';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { Recent, ThreadsScope } from '../types.ts';
 import { pickWaitChange } from './pick-wait-change.ts';
@@ -43,9 +45,11 @@ export async function writeWaitSet(
 
   const standing = await readStandingWait(tx, draft);
 
+  const standingMatch = standing === null ? undefined : await readWaitMatch(tx, standing);
+
   const change = pickWaitChange({
     standing,
-    standingMatch: standing === null ? undefined : await readWaitMatch(tx, standing),
+    standingMatch,
     draft,
     nowMs: tx.nowMs,
   });
@@ -105,7 +109,15 @@ export async function writeWaitSet(
 
   const onWaitSet = offer.offering.options.onWaitSet;
 
-  if (onWaitSet !== undefined && change.tellsSource) {
+  if (
+    onWaitSet !== undefined &&
+    change.tellsSource &&
+    (change.waitID === null ||
+      standing?.broken !== null ||
+      standingMatch === undefined ||
+      offer.offering.options.readNextAtMs === undefined ||
+      !isSameTiming(offer.trigger.match, standingMatch, when.match))
+  ) {
     await offer.offering
       .getBinding()
       .runPort(tx.wired, (own) =>
@@ -119,4 +131,13 @@ export async function writeWaitSet(
     isNew: change.waitID === null,
     recent: await readRecent(tx, deps, offer, draft),
   };
+}
+
+// A source can give different spellings of a schedule the same meaning. Keep its pending
+// time without changing the match the waiter wrote or the window in which it hears a firing.
+function isSameTiming(schema: z.ZodType, before: JsonValue, after: JsonValue): boolean {
+  const kept = schema.safeParse(before);
+  const asked = schema.safeParse(after);
+
+  return kept.success && asked.success && isDeepStrictEqual(kept.data, asked.data);
 }

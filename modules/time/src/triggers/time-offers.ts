@@ -36,8 +36,47 @@ export const TIME_OFFERS = {
   },
   repeats: {
     description: 'A time comes again and again, such as 09:00 each weekday.',
-    match: repeatsMatch,
+    match: repeatsMatch.overwrite(toOrderedMatch),
     whileRunning: 'wait',
     message: came,
   },
 } as const;
+
+function toOrderedMatch(match: z.infer<typeof repeatsMatch>): z.infer<typeof repeatsMatch> {
+  const repeat = match.schedule.repeat;
+
+  const days = repeat.byDay?.map((day) =>
+    typeof day === 'string' || day.nth !== undefined ? day : day.day,
+  );
+
+  return {
+    schedule: {
+      ...match.schedule,
+      repeat: {
+        ...repeat,
+        interval: repeat.interval ?? 1,
+        ...(days === undefined ? {} : { byDay: days.toSorted(compareDays) }),
+        ...(repeat.byMonthDay === undefined
+          ? {}
+          : { byMonthDay: repeat.byMonthDay.toSorted((left, right) => left - right) }),
+        ...(repeat.byMonth === undefined
+          ? {}
+          : { byMonth: repeat.byMonth.toSorted((left, right) => left - right) }),
+        ...(repeat.at === undefined ? {} : { at: [...new Set(repeat.at)].toSorted() }),
+      },
+    },
+  };
+}
+
+type Day = NonNullable<z.infer<typeof repeatsMatch>['schedule']['repeat']['byDay']>[number];
+
+function compareDays(left: Day, right: Day): number {
+  const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const first = typeof left === 'string' ? { day: left } : left;
+  const second = typeof right === 'string' ? { day: right } : right;
+
+  return (
+    weekdays.indexOf(first.day) - weekdays.indexOf(second.day) ||
+    (first.nth ?? 0) - (second.nth ?? 0)
+  );
+}

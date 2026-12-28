@@ -911,6 +911,8 @@ test('it keeps the skipped time and timer key when a restarted wait reorders wee
 
   await ctx.restart();
 
+  const held = await ctx.hold('time.skip', { triggerID: await ctx.readWaitID(choreID) });
+
   await ctx.act('chores.change', {
     choreID,
     when: {
@@ -933,9 +935,53 @@ test('it keeps the skipped time and timer key when a restarted wait reorders wee
     },
   });
 
-  expect({ changed: changed.kind, timers: await ctx.readTimers() }).toStrictEqual({
+  const wait = await ctx.readWait(choreID);
+
+  expect({
+    changed: changed.kind,
+    timers: await ctx.readTimers(),
+    held: held.kind,
+    cards: await ctx.countOpenCards(),
+    match: wait?.match,
+  }).toStrictEqual({
     changed: 'done',
     timers: before,
+    held: 'asked',
+    cards: 1,
+    match: { schedule: { repeat: { frequency: 'weekly', byDay: ['wed', 'tue'], at: ['09:00'] } } },
+  });
+});
+
+test('it drops a skip and closes the old card when one weekday changes', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'weekly', byDay: ['wed', 'tue'], at: ['09:00'] } },
+  });
+
+  const triggerID = await ctx.readWaitID(choreID);
+
+  await ctx.act('time.skip', { triggerID });
+
+  const held = await ctx.hold('time.skip', { triggerID });
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: {
+      on: 'time.repeats',
+      match: {
+        schedule: { repeat: { frequency: 'weekly', byDay: ['tue', 'thu'], at: ['09:00'] } },
+      },
+    },
+  });
+
+  const wait = await ctx.readWait(choreID);
+  const cards = await ctx.countOpenCards();
+
+  expect({ held: held.kind, cards, nextAtMs: wait?.nextAtMs }).toStrictEqual({
+    held: 'asked',
+    cards: 0,
+    nextAtMs: Date.parse('2027-06-01T09:00Z'),
   });
 });
 
