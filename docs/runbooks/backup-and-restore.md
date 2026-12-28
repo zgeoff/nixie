@@ -6,9 +6,15 @@ before you move nixie to another disk. After you forget something,
 `nixie` command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH`, `NIXIE_FILES_DIR` and
 `NIXIE_BACKUP_DIR` as `nixie start`, except in the trial restore in
 [After a forget](#after-a-forget). Give that restore a data path and a files folder of its own, and
-no backup folder. When a `nixie` command can't go on, it prints `refused <reason>:` and the cause,
-and most refusals then say what to do. When `nixie start` refuses, read the same in the `reason` and
-`detail` of its `nixie.start_refused` log line.
+no backup folder.
+
+When `nixie start` refuses, look for the cause in its output:
+
+- For most wrong settings, read the `refused <reason>:` line.
+- For a few wrong settings, such as `NIXIE_WAKE_AFTER` without a model, read the end of the `usage:`
+  line. When that line names no cause, check that you set `NIXIE_DATA_PATH` and
+  `NIXIE_ROOT_KEY_PATH`.
+- For any other refusal, read the `reason` and `detail` of the `nixie.start_refused` log line.
 
 ## Back up
 
@@ -42,7 +48,8 @@ When the files folder doesn't exist yet, because nixie has kept no files, make a
 nixie puts a copy of its store in a folder every hour, and at once after you forget something. A
 separate program, `nixie-backup`, encrypts the copies with [restic](https://restic.net) and sends
 them to storage. It keeps the store's keys in a repository apart from the data, and only the newest
-keys, so no backup in storage opens what you forgot.
+keys. Once the job has sent the keys that nixie copied after you forgot something, no backup in
+storage opens what you forgot. Until then, a backup in storage can still bring it back.
 
 The [Compose](../guides/compose.md) and [Kubernetes](../guides/kubernetes.md) installs run both for
 you, so do only steps 2 and 4 here, and give the job its settings as those guides say.
@@ -210,8 +217,9 @@ these steps:
 
 1. Stop nixie, and move aside the store at `NIXIE_DATA_PATH`, with every file beside it whose name
    starts with the store's. nixie refuses a later backup while the restored store is in place.
-2. [Restore](#restore) the backup that you fetched. Anything you forgot after the newest backup in
-   storage comes back, so forget it again once nixie runs.
+2. [Restore](#restore) the backup that you fetched. What you forgot before nixie copied the newest
+   keys in storage stays forgotten. Anything you forgot after that can come back, so forget it again
+   once nixie runs.
 3. Delete the files that you moved aside once nixie runs on the backup you wanted. They hold the
    keys beside the data.
 
@@ -303,8 +311,9 @@ the text there. nixie never deletes such a folder. Replace your older ones yours
    ```
 
    Continue only if you see `warning: there is no store at <trial_folder>/nixie.db` and then
-   `refused unconfirmed:`. When the backup holds files, check that the destination is
-   `<trial_folder>/files`. Stop if the destination differs or a warning lists sets to remove.
+   `refused unconfirmed:`. When the backup holds files, check that the line between them adds the
+   files to `<trial_folder>/files`. Stop if it adds them to another folder, or if a warning lists
+   sets to remove.
 
 3. Run the same restore with `--yes`:
 
@@ -326,12 +335,17 @@ the text there. nixie never deletes such a folder. Replace your older ones yours
      nixie start
    ```
 
-   Expect: `running <trial_folder>/nixie.db`. The new backup restores, and opens with your root key.
-   When it prints an error in place of that line, keep your older backups. Fix what the error names,
-   delete `<trial_folder>`, and start again from step 1 with another new backup.
+   Expect: a log line with `"event":"nixie.running"` and `"dataPath":"<trial_folder>/nixie.db"`. You
+   then know that the new backup restores, and opens with your root key. When nixie prints an error
+   in place of that line, keep your older backups. Fix what the error names, delete
+   `<trial_folder>`, and start again from step 1 with another new backup.
 
-5. Press Ctrl+C to stop it. Expect: `stopped`. Then delete `<trial_folder>`, which holds a full copy
-   of your store and its keys.
+5. Press Ctrl+C to stop the trial.
+
+   Expect: a log line with `"event":"nixie.stopped"`.
+
+   Then delete `<trial_folder>`, which holds a full copy of your store and its keys.
+
 6. You can't restore a deleted backup, so check that you no longer need anything that only an older
    backup holds. Then delete every backup you made before the forget, with each copy you keep
    elsewhere, such as on another disk or in offsite storage.
