@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { GuestPage } from '@heynixie/computer-wire';
+import { CONTROL_CLOSE, CONTROL_OPEN } from '@heynixie/computer-wire';
 import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { buildFramePage } from '../test-utils/build-frame-page.ts';
@@ -547,20 +547,62 @@ test('it gives no picture and takes no act of a tab that holds a card, and still
     { reason: 'card-held' },
   ]);
 
-  // The read also holds the site's random port and float points, which can hold '4242' by chance,
-  // so a part of the card is looked for only in the fields that carry the page's own words.
-  expect(read).toMatchObject({
+  // The whole read is pinned, because its random port and float points can hold '4242' by chance,
+  // so a search of its JSON for a part of the card fails at random.
+  expect(read).toStrictEqual({
     kind: 'page',
     page: {
+      tab: 't1',
+      page: 1,
+      address: `${ctx.shop}/stays`,
+      status: 200,
+      title: '',
+      text: `${CONTROL_OPEN}E1${CONTROL_CLOSE}Pay${CONTROL_OPEN}E2${CONTROL_CLOSE}`,
+      controls: [
+        {
+          control: 'E1',
+          role: 'textbox',
+          name: 'Card number',
+          value: null,
+          address: null,
+          isPlainLink: false,
+          takesPassword: false,
+          form: 0,
+          frame: `${ctx.shop}/stays`,
+          depth: 0,
+          point: { x: expect.any(Number), y: expect.any(Number) },
+        },
+        {
+          control: 'E2',
+          role: 'button',
+          name: 'Pay',
+          value: null,
+          address: null,
+          isPlainLink: false,
+          takesPassword: false,
+          form: 0,
+          frame: `${ctx.shop}/stays`,
+          depth: 0,
+          point: { x: expect.any(Number), y: expect.any(Number) },
+        },
+      ],
+      fields: [
+        {
+          control: 'E1',
+          role: 'card-number',
+          origin: ctx.shop,
+          depth: 0,
+          postsTo: ctx.shop,
+          form: 0,
+          skipped: null,
+        },
+      ],
+      total: null,
+      challenge: null,
+      blocked: null,
       picture: null,
-      title: expect.toSatisfy((title: string) => !title.includes('4242')),
-      text: expect.toSatisfy((text: string) => !text.includes('4242')),
-      controls: expect.toSatisfyAll(
-        (control: GuestPage['controls'][number]) =>
-          !`${control.name} ${String(control.value)}`.includes('4242'),
-      ),
+      frames: [],
     },
+    isAtEnd: null,
   });
-
-  expect(JSON.stringify(read)).not.toMatch(/4242 ?4242 ?4242 ?4242/u);
 });
