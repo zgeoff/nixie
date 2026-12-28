@@ -18,6 +18,9 @@ export const DISK_FULL_PERCENT = 90;
 // How long the work under way may go on once a stop is asked for, before its signals abort.
 export const STOP_GRACE_MS = 30_000;
 
+// Its one agent, which no registry holds.
+export const AGENT_ID = 'small-assistant';
+
 // What the assistant calls you.
 export const OWNER_NAME = 'your human';
 
@@ -50,6 +53,14 @@ export const CALLERS = {
   'conversation.start-fresh': ['you'],
   'conversation.stop': ['you'],
   'conversation.quiet': ['conversation'],
+
+  // It keeps to the one conversation.
+  'conversation.create': [],
+  'conversation.send': [],
+  'conversation.history': [],
+  'conversation.find': [],
+  'conversation.stop-check': [],
+  'conversation.change-model': [],
   'reminders.set': ['you', 'conversation'],
   'reminders.list': ['you', 'conversation'],
   'reminders.edit': ['you', 'conversation'],

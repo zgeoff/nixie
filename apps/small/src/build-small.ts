@@ -19,6 +19,7 @@ import { secrets, withSecrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import {
+  AGENT_ID,
   APP_VERSION,
   CALLERS,
   LIMITS,
@@ -123,6 +124,8 @@ export function buildSmall(
   const words = createModelWords({ readZone, files: null });
 
   const chatting = createConversation({
+    readOriginalAgentID: () => Promise.resolve(AGENT_ID),
+    userIDs: [actors.owner.id, actors.host.id],
     renderSystem: () => Promise.resolve(SYSTEM_PROMPT),
     ownerName: OWNER_NAME,
     readZone,
