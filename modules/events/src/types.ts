@@ -441,9 +441,6 @@ export interface EventsTables {
   };
   events_derived: { event_id: string; name: string; producer: string; content: Uint8Array };
   events_short_ids: { short_id: string; subject_type: string; subject_id: string };
-
-  // Only a released migration writes it, for a marker that earlier releases kept.
-  events_last_forget: { id: number; seq: number };
   events_projections: {
     owner: string;
     name: string;
