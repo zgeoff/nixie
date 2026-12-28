@@ -72,7 +72,8 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
   return 'continue';
 }
 
-// Words go when someone forgets them, and when a result nixie kept grows too old.
+// An old result's expiry leaves a gap. A gap with any other cause comes from a forget in an earlier
+// release.
 async function readLossReason(run: StepRun): Promise<RenewalReason> {
   const lostIDs = collectLostRecords(run.records).map((record) => record.eventID);
 

@@ -58,7 +58,8 @@ export function buildMovePlan(rows: readonly LabelRow[], input: MoveTopicInput):
   const long = moves.find((move) => countCodePoints(move.toTopic) > MAX_TOPIC_LENGTH);
 
   if (long !== undefined) {
-    // It leaves out the sub-topic, which is the item's own words, so a forget has none to find here.
+    // It leaves out the sub-topic, which is the item's own words, because this refusal stays in the
+    // log after the item is forgotten.
     return refusePlan(
       'topic-too-long',
       `With its sub-topic, item ${long.row.shortID} would take a topic that is ${countCodePoints(long.toTopic) - MAX_TOPIC_LENGTH} characters over the limit of ${MAX_TOPIC_LENGTH}.`,

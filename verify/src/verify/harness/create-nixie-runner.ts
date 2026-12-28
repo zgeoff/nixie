@@ -39,7 +39,7 @@ export interface NixieRunnerOptions {
 }
 
 interface RestoreOptions {
-  // moves the store out of the way first, so nixie restores with the backup's own keys
+  // moves the store out of the way first, to simulate a restore onto a fresh installation
   readonly setsStoreAside: boolean;
 }
 
@@ -51,7 +51,7 @@ export interface NixieRunner {
   readonly reset: (model: ModelKind) => Promise<void>;
 
   // Puts the backup in the folder in place of the store. nixie must be down. A refused restore throws,
-  // and leaves the store as it was. Set the store aside first for a backup that is newer than it.
+  // and leaves the store as it was.
   readonly restore: (folder: string, options: RestoreOptions) => Promise<void>;
 
   // Starts nixie on its store and returns the address it names once it serves.

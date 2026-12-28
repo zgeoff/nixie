@@ -817,7 +817,7 @@ test('it fails the turn with the window of the model that refused the request, w
   });
 });
 
-test('it rebuilds for a forget first when a refusal for size waits too, then sends the request', () => {
+test('it rebuilds first for a forget that an older store recorded when a refusal for size waits too, then sends the request', () => {
   const ctx = setupTest();
   const refused = [ctx.input(), ctx.started(), ctx.failed('r-1', 'overflow')];
   const records = ctx.build(...refused, { kind: 'cleared', reason: 'forget' });
@@ -834,7 +834,7 @@ test('it rebuilds for a forget first when a refusal for size waits too, then sen
   ]);
 });
 
-test('it sends again after a forget that came once the rebuilt transcript was refused for its size', () => {
+test('it rebuilds again for a forget that an older store recorded after the rebuilt transcript was refused for its size', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -1643,7 +1643,7 @@ test('it ends the turn at the limit in place of a retry after a failed request',
   });
 });
 
-test('it ends the turn for the second refusal for size when that request reached the limit too, unless a forget or an interrupt came', () => {
+test('it ends the turn for the second refusal for size when that request reached the limit too, unless an older store recorded a forget, or an interrupt came', () => {
   const ctx = setupTest();
 
   const refused = [

@@ -19,8 +19,8 @@ const DESCRIPTION = [
   "It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.",
 ].join(' ');
 
-// The message keeps its place, its author and its time. A delivered copy leaves its source and names
-// it. The line of a fresh start holds no words, so there is no message to forget.
+// The message keeps its place, its author and its time. The record that a delivered message came from
+// stays. The line of a fresh start holds no words, so there is no message to forget.
 export function buildChatForget(
   kit: ChatKit,
   chat: ChatThread,

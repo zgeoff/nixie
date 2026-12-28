@@ -1227,7 +1227,7 @@ test('it refuses to export the log of a stopped nixie, and says to start it firs
   });
 });
 
-test('it backs up a stopped nixie by opening the store, and records the backup beside it', async () => {
+test('it backs up a stopped nixie by opening the store', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1395,7 +1395,7 @@ test('it leaves a hard link to the root key out of the backup of a stopped nixie
   });
 });
 
-test('it refuses a backup of a stopped nixie with a files folder while NIXIE_ROOT_KEY_PATH is unset, and writes no backup or record', async () => {
+test('it refuses a backup of a stopped nixie with a files folder while NIXIE_ROOT_KEY_PATH is unset, and writes no backup', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1424,7 +1424,7 @@ test('it refuses a backup of a stopped nixie with a files folder while NIXIE_ROO
   });
 });
 
-test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT_KEY_PATH names no file, and writes no backup or record', async () => {
+test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT_KEY_PATH names no file, and writes no backup', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1453,7 +1453,7 @@ test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT
   });
 });
 
-test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT_KEY_PATH names a folder, and writes no backup or record', async () => {
+test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT_KEY_PATH names a folder, and writes no backup', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1482,7 +1482,7 @@ test('it refuses a backup of a stopped nixie with a files folder when NIXIE_ROOT
   });
 });
 
-test('it refuses a backup when NIXIE_FILES_DIR names a folder that does not exist, and writes no backup or record', async () => {
+test('it refuses a backup when NIXIE_FILES_DIR names a folder that does not exist, and writes no backup', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1508,7 +1508,7 @@ test('it refuses a backup when NIXIE_FILES_DIR names a folder that does not exis
   });
 });
 
-test('it refuses a backup when NIXIE_FILES_DIR names a file, and writes no backup or record', async () => {
+test('it refuses a backup when NIXIE_FILES_DIR names a file, and writes no backup', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1598,7 +1598,7 @@ test('it refuses a backup with a files folder when saved.partial.partial exists,
 });
 
 test.each(['saved.partial', 'nixie.db.restoring', 'nixie.db.restore-keys', 'nixie.db.schema-7'])(
-  'it refuses a backup into %s, a name nixie keeps for itself, and makes no folder or record',
+  'it refuses a backup into %s, a name nixie keeps for itself, and makes no folder',
   async (name) => {
     const ctx = setupTest();
 

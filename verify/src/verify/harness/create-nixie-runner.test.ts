@@ -119,7 +119,7 @@ test('it keeps the store when nixie refuses the backup, and says why', async () 
 
   const restoring = runner.restore('/fetched', { setsStoreAside: false });
 
-  await expect(restoring).rejects.toThrow('refused apart-older: set the store aside');
+  await expect(restoring).rejects.toThrow('refused store-unreadable: move the store aside first');
 
   const store = await Bun.file(ctx.dataPath).text();
 

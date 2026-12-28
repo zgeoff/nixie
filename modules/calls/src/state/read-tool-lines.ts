@@ -11,8 +11,8 @@ export interface ToolLine {
 
 const words = z.object({ text: z.string() });
 
-// What the tools of a call gave back, oldest first, without what was forgotten and without the
-// instructions of a tool, which say nothing of the call.
+// What the tools of a call gave back, oldest first, without words that expired or that an earlier
+// release forgot, and without the instructions of a tool, which say nothing of the call.
 export async function readToolLines(
   tx: Pick<ReadTx<CallsScope>, 'db' | 'readPayloads'>,
   callID: string,

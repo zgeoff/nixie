@@ -80,7 +80,7 @@ async function setupTest() {
   };
 }
 
-test('it recovers missing task stops and transcript cleanup once after restoring an older copy', async () => {
+test('it recovers missing task stops and transcript cleanup once after restoring a legacy copy with later keys', async () => {
   const current: { feature?: ReturnType<typeof createTasks>['feature'] } = {};
 
   const ctx = await startTestDistribution((given) => {
@@ -141,7 +141,7 @@ test('it recovers missing task stops and transcript cleanup once after restoring
 
   invariant(sent.kind === 'done', 'the task asked its question');
 
-  // The newer keys erase both tasks, but the older copy lacks the stops and cleanup events.
+  // The later keys erase both tasks, but the legacy copy lacks the stops and cleanup events.
   await ctx.kernel.write(current.feature, async (tx) => {
     await tx.forget({ type: 'tasks.task', id: running.taskID });
     await tx.forget({ type: 'tasks.task', id: resting.taskID });

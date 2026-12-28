@@ -8,8 +8,8 @@ import { writeFailed } from './write-failed.ts';
 // No code lasts longer, whatever its provider says.
 const LONGEST_MS = 15 * 60_000;
 
-// Keeps the code that the provider gave, unless a disconnect or a forget ended the sign-in while the
-// provider answered.
+// Keeps the code that the provider gave, unless the sign-in ended while the provider answered, such
+// as by a disconnect.
 export async function writeStarted(
   tx: WriteTx<ModelsScope>,
   provider: string,

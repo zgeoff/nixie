@@ -39,7 +39,8 @@ export async function writeBrief(
     return;
   }
 
-  // It names the starter by its ID, so a forget of the starter leaves this task its brief.
+  // It names the starter by its ID, so the brief keeps none of the starter's words after the starter
+  // is forgotten.
   await parts.messages.deliver(tx.wired, brief.threadID, 'startedBrief', {
     ...delivery,
     value: { starterID: toSubjectID(starter, TASK_SUBJECT_TYPE), text },

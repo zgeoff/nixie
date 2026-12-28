@@ -3,8 +3,8 @@ import type { CopyMark } from '../types.ts';
 export type PairIssue = 'apart-older' | 'apart-other-line';
 
 // Why the rows kept apart don't fit the data, or null when they do. They fit data that is no newer
-// than them, when both stores were on one line of history at the data's position. Older rows would
-// bring back what was forgotten since, and another line's rows hold what that line kept or forgot.
+// than them, when both stores were on one line of history at the data's position. Older rows, or
+// another line's, can lack keys for events in the data, and the next start would erase those events.
 export function pickPairIssue(
   data: Pick<CopyMark, 'seq' | 'lines'>,
   apart: Pick<CopyMark, 'seq' | 'lines'>,

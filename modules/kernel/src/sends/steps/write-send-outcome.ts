@@ -73,8 +73,9 @@ async function writeOutcome(
   row: SendRow,
   ending: Ending,
 ): Promise<void> {
-  // A forget can take the action or its result while its attempt is out. The outcome still lands, so
-  // the fact of the send stays, but it keeps nothing of what the service answered.
+  // A forget can erase the action while its attempt is out, and an earlier store can have erased only
+  // its result. The outcome still lands, so the fact of the send stays, but it keeps nothing of what
+  // the service answered.
   const isForgotten = await readIsActionForgotten(
     deps.context.log,
     ktx,

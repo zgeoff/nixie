@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely';
 
-// Keeps what each record copies or quotes beside its row, and finds a thread's records of one kind.
-// The projection's new version fills the column of older rows.
+// Adds a column for what each record copied or quoted, which a later migration drops, and an index
+// that finds a thread's records of one kind.
 export async function addRecordReferences(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .alterTable('agent_records')

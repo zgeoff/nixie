@@ -33,7 +33,7 @@ test('it leaves out only the forgotten file when two share a maker', () => {
   expect(left).toStrictEqual({ files: [costs, beds, seeds], next: 41 });
 });
 
-test('it leaves out the forgotten file alone when the forget took no more', () => {
+test('it keeps the other file that the same order made', () => {
   const ctx = setupTest();
   const plan = ctx.buildFile('plan', { type: 'garden.order', id: 'order-1' });
   const costs = ctx.buildFile('costs', { type: 'garden.order', id: 'order-1' });

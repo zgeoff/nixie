@@ -602,7 +602,7 @@ test('it keeps the answer of a request that was out when something was forgotten
   await ctx.waitForRequests(2);
   await ctx.forgetSomething();
 
-  // The answer lands before any round has heard of the forget.
+  // The answer lands after the forget and before the next round.
   gate.resolve();
 
   await ctx.waitForLines(2);
