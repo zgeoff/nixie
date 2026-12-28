@@ -218,16 +218,20 @@ these steps:
 ## Make room for an upgrade
 
 Before nixie upgrades the store, it copies the store beside itself. Keep free space of 2.1 times the
-size of the store's data on the volume that holds the store: once for the copy, once for what the
-upgrade writes while it rebuilds the store, and a tenth to spare.
+size of the store's data on the volume that holds the store. The copy takes up to that size once.
+While the upgrade rebuilds the store, it can write as much again. The last tenth is for SQLite's log
+and for what a migration adds.
 
 nixie keeps the copy it just took and the newest earlier one, and deletes the others. When there is
-too little room for an upgrade, nixie deletes earlier copies first, oldest first, and the newest
-earlier one too when it must. It logs each one as `store.upgrade_copy_removed`. When all of them
-together wouldn't make enough room, nixie deletes none and refuses to start with the reason
-`no-room`. The `nixie.start_refused` log line says how many bytes the upgrade needs and how many are
-free. To upgrade, free that much space or give the volume more, then start the new release again.
-Until then, start the release you had: the refused start changed nothing in the store.
+too little room for an upgrade, nixie first deletes earlier copies, starting with the oldest, until
+there is enough. It deletes even the newest earlier one when it must. It logs each one as
+`store.upgrade_copy_removed`. When all of them together wouldn't make enough room, nixie deletes
+none and refuses to start with the reason `no-room`.
+
+Read how many bytes the upgrade needs, and how many are free, in the `nixie.start_refused` log line.
+To upgrade, free space or grow the volume until it has the bytes the upgrade needs free, then start
+the new release again. Until then, start the release you had: the refused start changed nothing in
+the store.
 
 ## Go back after an upgrade
 
