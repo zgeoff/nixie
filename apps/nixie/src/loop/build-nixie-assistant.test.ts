@@ -41,6 +41,14 @@ async function setupTest(replies: readonly ScriptedReply[]) {
   let nixie = testHost.nixie;
   const readYou = () => nixie.you;
 
+  const readTexts = async () => {
+    const read = await readYou().act('conversation.read', {});
+
+    invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+    return read.value.map((message) => (message.state === 'present' ? message.text : null));
+  };
+
   const coder = (threadID: string) =>
     nixie.host.capability(nixie.actors.assistant, ['code.run', 'code.send-file'], {
       cause: [{ type: 'threads.thread', id: threadID }],
@@ -73,7 +81,10 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     return set.value.reminderID;
   };
 
-  const answerOpenQuestion = async (choice: 'approve' | 'reject') => {
+  const answerOpenQuestion = async (
+    choice: 'approve' | 'reject' | 'later',
+    laterUntilMs?: number,
+  ) => {
     const questions = await readYou().act('kernel.questions', { state: 'open' });
 
     invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
@@ -85,6 +96,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     return readYou().act('kernel.answer', {
       questionID: question.id,
       choice,
+      ...(laterUntilMs === undefined ? {} : { laterUntilMs }),
       seenDescriptionVersion: question.description.version,
     });
   };
@@ -192,6 +204,22 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         choice,
         seenDescriptionVersion: held.version,
       }),
+    deferOpenQuestion: async (laterUntilMs: number) => {
+      const before = await nixie.host.readHeadSeq();
+      const answer = await answerOpenQuestion('later', laterUntilMs);
+
+      invariant(answer.kind === 'done', 'the question was not deferred');
+
+      const delivered = new AbortController();
+
+      for await (const event of readYou().follow(before, delivered.signal)) {
+        if (event.kind === 'kernel.notice-delivered') {
+          delivered.abort();
+
+          return;
+        }
+      }
+    },
     approveOpenQuestion: () => answerOpenQuestion('approve'),
     rejectOpenQuestion: () => answerOpenQuestion('reject'),
     writeNote: (title: string, body: string) => writeTestNote(testHost.nixie, { title, body }),
@@ -233,8 +261,25 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(switched.kind === 'done', `the switch ended ${switched.kind}`);
     },
-    post: async (text: string) => {
-      const posted = await readYou().act('conversation.post', { text });
+    uploadPicture: async (name: string, data: string) => {
+      const bytes = Buffer.from(data, 'base64');
+
+      const made = await readYou().act('files.upload', {
+        mediaType: 'image/png',
+        bytes: bytes.length,
+      });
+
+      invariant(made.kind === 'done', 'the upload was refused');
+
+      await nixie.files.writeUpload(made.value.file, { name, bytes });
+
+      return { file: made.value.file, data: await new Bun.Image(bytes).png().toBase64() };
+    },
+    post: async (
+      text: string,
+      options: Omit<Parameters<typeof nixie.you.act<'conversation.post'>>[1], 'text'> = {},
+    ) => {
+      const posted = await readYou().act('conversation.post', { text, ...options });
 
       invariant(posted.kind === 'done', `the owner's post ended ${posted.kind}`);
 
@@ -584,12 +629,17 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return read.value.filter((entry) => entry.kind === 'context').map((entry) => entry.text);
     },
-    readTexts: async () => {
-      const read = await readYou().act('conversation.read', {});
+    readTexts,
+    waitForReply: async (requestCount: number, reply: string) => {
+      await waitFor(() => {
+        expect(testHost.scripted.requests).toHaveLength(requestCount);
+      });
 
-      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+      await waitFor(async () => {
+        const texts = await readTexts();
 
-      return read.value.map((message) => (message.state === 'present' ? message.text : null));
+        expect(texts).toContain(reply);
+      });
     },
     readPagedTexts: async () => {
       const texts: (string | null)[] = [];
@@ -2923,4 +2973,204 @@ test('it asks for a summary in your words once you change that prompt', async ()
       /^<system-message type="compaction"[^>]*>\nSum up for your human in \d+ words\. Your human is busy\.\n- State no fact about your human as settled/u,
     ),
   });
+});
+
+test('it marks pasted and dropped words beside the pictures in the order you sent them', async () => {
+  const ctx = await setupTest([{ text: 'Noted.', gate: Promise.withResolvers<void>().promise }]);
+
+  const shelf = await ctx.uploadPicture(
+    'shelf.png',
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+  );
+
+  const tray = await ctx.uploadPicture(
+    'tray.png',
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  );
+
+  await ctx.post('Compare beans and peas.', {
+    pasted: [
+      { start: 8, end: 13, source: 'pasted' },
+      { start: 18, end: 22, source: 'dropped' },
+    ],
+    files: [shelf.file, tray.file],
+  });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const message = ctx.requests[0]?.messages.at(-1);
+
+  invariant(message?.role === 'user', 'the pictures came with a user message');
+
+  const lines = message.text.split('\n');
+
+  invariant(lines[2] !== undefined && lines[3] !== undefined, 'both pictures have a marker');
+
+  const block = ctx.readShortID(0, /<pasted id="(?<shortID>[a-f0-9]{12})">/u);
+
+  expect({ lines, pictures: message.pictures }).toStrictEqual({
+    lines: [
+      expect.stringMatching(/^<owner-message id="msg_\w+"[^>]*>$/u),
+      `Compare <pasted id="${block}">beans</pasted id="${block}"> and <dropped id="${block}-p2">peas</dropped id="${block}-p2">.`,
+      expect.stringMatching(/^<dropped-image id="[a-f0-9]+-1" n="1" file="fle_\w+"\/>$/u),
+      expect.stringMatching(/^<dropped-image id="[a-f0-9]+-2" n="2" file="fle_\w+"\/>$/u),
+      '</owner-message>',
+    ],
+    pictures: [
+      { marker: lines[2], mediaType: 'image/png', data: shelf.data },
+      { marker: lines[3], mediaType: 'image/png', data: tray.data },
+    ],
+  });
+});
+
+test('it returns the task report to the conversation under its own prompt', async () => {
+  const counted = Promise.withResolvers<void>();
+
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        { name: 'tasks_create', input: { name: 'Seed count', brief: 'Count the seed packets.' } },
+      ],
+    },
+    {
+      text: 'Twelve packets.',
+      when: (request) => request.system.includes('Seed count'),
+      gate: counted.promise,
+    },
+    { text: 'Counting.' },
+    { text: 'Done.', gate: Promise.withResolvers<void>().promise },
+  ]);
+
+  await ctx.editInstructions({ prompt: 'persona', version: null, body: 'You are Wren.' });
+  await ctx.post('How many packets?');
+  await ctx.waitForReply(3, 'Counting.');
+
+  counted.resolve();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const task = ctx.requests.find((request) => request.system.includes('Seed count'));
+  const resumed = ctx.requests.at(-1);
+
+  expect({
+    task: task?.system,
+    brief: task?.messages.at(-1),
+    conversation: resumed?.system,
+    report: resumed?.messages.at(-1),
+  }).toStrictEqual({
+    task: expect.stringMatching(
+      /^You are Wren\.\n\nYou are "Seed count", a task working for your human\.\n\nThe first line of your brief gives the goal\./u,
+    ),
+    brief: {
+      role: 'user',
+      text: expect.stringMatching(
+        /^<owner-message [^>]+>\nCount the seed packets\.\n<\/owner-message>$/u,
+      ),
+    },
+    conversation: ctx.requests[0]?.system,
+    report: {
+      role: 'user',
+      text: expect.stringMatching(
+        /^<system-message type="task-messages"[^>]*>\nReport from the task "Seed count" \(`tsk_\w+`\):\n\nTwelve packets\.\n/u,
+      ),
+    },
+  });
+});
+
+test('it carries the summary and the new question into the conversation after a forget', async () => {
+  const ctx = await setupTest([
+    { text: 'Noted.' },
+    {
+      text: 'Watered.',
+      usage: { inputTokens: 170_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 20 },
+    },
+    { text: 'The garden is watered.' },
+    { text: 'Dry.', gate: Promise.withResolvers<void>().promise },
+  ]);
+
+  const forgotten = await ctx.post('The blue pot hides a key.');
+
+  await ctx.waitForReply(1, 'Noted.');
+  await ctx.forget(forgotten);
+  await ctx.post('Water the garden.');
+  await ctx.waitForReply(2, 'Watered.');
+  await ctx.post('Will it rain?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const question = ctx.readUserTexts(2).at(-2);
+
+  invariant(question !== undefined, 'the summary request includes the pending question');
+
+  const resumed = ctx.readUserTexts(3);
+
+  expect({
+    forgotten: JSON.stringify(ctx.requests.slice(2)).includes('blue pot'),
+    question,
+    instruction: ctx.readLastUserText(2),
+    summary: resumed.filter((text) => text.startsWith('<system-message type="summary"')),
+    pending: resumed.filter((text) => text.includes('Will it rain?')),
+    last: ctx.readLastUserText(3),
+  }).toStrictEqual({
+    forgotten: false,
+    question: expect.stringMatching(/^<owner-message id="msg_\w+"[^>]*>\nWill it rain\?\n/u),
+    instruction: expect.stringMatching(/^<system-message type="compaction"/u),
+    summary: [expect.stringContaining('The garden is watered.')],
+    pending: [question],
+    last: question,
+  });
+});
+
+test('it shows the deferred proposal with your next message', async () => {
+  const gate = Promise.withResolvers<void>();
+
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'skills_write',
+          input: {
+            name: 'garden',
+            files: [
+              {
+                path: 'SKILL.md',
+                text: '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
+              },
+            ],
+          },
+        },
+      ],
+    },
+    { text: 'Checking.', gate: gate.promise },
+    { text: 'Done.', gate: Promise.withResolvers<void>().promise },
+  ]);
+
+  await ctx.writeAskRule('ask skills', 'skills.write');
+  await ctx.post('Save the skill.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const proposal = ctx.readShortID(1, /approval as `(?<shortID>qst_\w+)`/u);
+
+  await ctx.deferOpenQuestion(ctx.readNowMs() + 3_600_000);
+  await ctx.post('How many packets?');
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  expect(ctx.readUserTexts(2).slice(ctx.readUserTexts(1).length)).toStrictEqual([
+    expect.stringContaining(`Your human put off your proposal \`${proposal}\` until`),
+    expect.stringMatching(/^<owner-message [^>]+>\nHow many packets\?\n/u),
+  ]);
 });
