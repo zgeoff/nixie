@@ -52,6 +52,7 @@ the user to approve the same action again. When the assistant acts, even an allo
 require a [card](cards-and-answers.md) if it widens access. For instance, changing a rule can let
 the assistant do more in future. To skip that question, a matching permission must have been last
 written by the user and explicitly cover the widening or name each effect that requires a question.
+In the standard distribution no rule can skip the question about a new agent.
 
 Some reads supply context to the assistant without interrupting work to ask the user. The server
 skips such a read if a rule forbids it or if the server can't rule out a refusal.
