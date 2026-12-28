@@ -261,6 +261,12 @@
 @heynixie/kernel Host.stop.errors
 @heynixie/kernel Host.writePorts
 @heynixie/kernel HostPlan
+@heynixie/kernel HostPlan.canReadAction
+@heynixie/kernel HostPlan.canReadAction.actionID
+@heynixie/kernel HostPlan.canReadAction.actorID
+@heynixie/kernel HostPlan.canReadAction.cause
+@heynixie/kernel HostPlan.canReadAction.reads
+@heynixie/kernel HostPlan.canReadAction.sources
 @heynixie/kernel HostPlan.capabilities
 @heynixie/kernel HostPlan.capabilities.bringers
 @heynixie/kernel HostPlan.capabilities.callers
@@ -1275,6 +1281,7 @@
 @heynixie/kernel/test-utils TestHostOptions
 @heynixie/kernel/test-utils TestHostOptions.actors
 @heynixie/kernel/test-utils TestHostOptions.actors.role
+@heynixie/kernel/test-utils TestHostOptions.canReadAction
 @heynixie/kernel/test-utils TestHostOptions.capabilities
 @heynixie/kernel/test-utils TestHostOptions.capabilities.bringers
 @heynixie/kernel/test-utils TestHostOptions.capabilities.callers
