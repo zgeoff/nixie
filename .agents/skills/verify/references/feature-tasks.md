@@ -20,7 +20,7 @@ on its own page.
 - report: a task reports to the conversation or to the task that started it. With any trigger, the
   report waits for the recipient's next turn (`next-turn`). Without a trigger, it wakes the
   recipient (`wake`). Set `report` to override either default. With `none`, the report stays on the
-  task and the task that started it hears only that it ended.
+  task. A parent task gets only a notice that the child task ended.
 - card: one card asks for all that a task on a trigger, or an ongoing one, may do without asking
   again. The task works while the card waits, and asks about each action.
 - change: a change applies at once. One that gives the task more opens a card for what was added.
