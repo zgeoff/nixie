@@ -85,7 +85,11 @@ test.each<[string, Omit<RuleBody, 'name' | 'ruling'>, RefusedPlaces, string[]?]>
   expect(collected).toStrictEqual({ ...refused, mayRefuse });
 });
 
-test.each([
+test.each<{
+  title: string;
+  fields: Pick<RuleBody, 'effects' | 'expiresAtMs'>;
+  mayRefuse: string[];
+}>([
   {
     title: 'only one effect is denied',
     fields: { effects: ['page.send'] },
