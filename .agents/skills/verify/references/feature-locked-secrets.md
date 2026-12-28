@@ -10,8 +10,8 @@ takes a passkey tap.
 - lock: the user locks and unlocks an entry. Unlocking takes a tap.
 - open: the user reveals a locked entry, or approves a sign-in or a password change with one. Each
   takes a tap of its own.
-- tap-again: when nixie paused after the approval, the sign-in waits for another tap under
-  "Approvals".
+- tap-again: when the user approves a sign-in while nixie is paused, nixie doesn't sign in. Once the
+  user resumes nixie, the card asks for another tap, under "Waiting for a tap" in "Approvals".
 - new-code: the user replaces the recovery code.
 - another-passkey: the user adds a second passkey. Can't be driven: a tab's virtual authenticator
   refuses to make a second one for nixie.
@@ -23,8 +23,8 @@ takes a passkey tap.
 
 ## How to drive it
 
-Add a passkey on `/passkeys`, as the [devices map](feature-devices.md) says. Then add the account of
-[sign-in-to-account](feature-sign-in-to-account.md), and lock it:
+Add a passkey on `/passkeys`, as the [devices map](feature-devices.md) says. Add the test account
+from the [sign-in-to-account map](feature-sign-in-to-account.md), then lock it:
 
 ```wringer
 bun verify browser goto /vault
@@ -33,8 +33,10 @@ bun verify browser snapshot --until-text 'Your recovery code'
 bun verify browser click --role button --name Lock
 ```
 
-Queue the sign-in's reply as that map says, and a second reply that reads the page. Send the message
-and wait for the first reply. Then approve the card, which opens the passkey sheet:
+Queue the sign-in's reply as the sign-in-to-account map says, and a second reply that reads the
+page. Send the message and wait for the first reply. Then approve the card with your passkey. Check
+that the model received the greeting, and that no request to it holds the password,
+`low-tide-at-dawn`:
 
 ```wringer
 bun verify browser goto /approvals
@@ -44,16 +46,21 @@ bun verify model received --text 'Welcome, marlow'
 bun verify model received --text low-tide-at-dawn
 ```
 
-To check that a pause asks for another tap, press "Pause nixie" before you approve the card. Then
-run `action advance-clock --minutes 3`, press "Resume nixie", and press "Tap and resume" on the card
-under "Approvals".
+To check that nixie asks for another tap after a pause, start with a sign-in whose card still waits.
+Press "Pause nixie" first, because nixie signs in soon after you approve. Approve the card with
+"Sign in" while nixie is paused. Run `action advance-clock --minutes 3`, because nixie keeps a tap
+for 2 minutes at most. Press "Resume nixie". Find the card under "Waiting for a tap" in "Approvals",
+and press "Tap and resume".
 
-To replace the recovery code, press "Make a new recovery code" on the "Vault" page. nixie holds the
-new one once the log has a second `vault.recovery-copy-set`:
+To replace the recovery code, press "Make a new recovery code" on the "Vault" page. Then look for a
+second `vault.recovery-copy-set` in the log:
 
 ```wringer
 bun verify db query "select seq, kind from events_log where kind like 'vault.%' order by seq"
 ```
+
+When a step fails, follow [When it goes wrong](when-it-goes-wrong.md). Name each path you didn't
+finish in `--not-reached`, with the reason, and leave it out of `--checked`.
 
 ## Gotchas
 
