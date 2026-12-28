@@ -1,17 +1,20 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runPreviewModelCheck } from '../../apps/nixie/src/image/run-preview-model-check.ts';
+import { createTestStack } from '../../apps/nixie/src/test-utils/create-test-stack.ts';
+import { startModelAPI } from '../../verify/src/verify/harness/start-model-api.ts';
 import { createGateway } from './create-gateway.ts';
 import { parseConfig } from './parse-config.ts';
 
 function setupTest(at: string) {
+  const stack = createTestStack();
   const settings = readFileSync(join(import.meta.dir, 'config.yaml'), 'utf8');
   const config = parseConfig(settings);
   const directory = mkdtempSync(join(tmpdir(), 'gateway-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(directory, { recursive: true, force: true });
   });
 
@@ -25,17 +28,24 @@ function setupTest(at: string) {
 
   const calls: string[] = [];
 
-  let reply: () => Response = () => {
+  let reply: (init: BunFetchRequestInit) => Response = () => {
     throw new Error(`Unexpected upstream request number ${calls.length}`);
   };
 
-  const send = (url: string) => {
+  const send = (url: string, init: BunFetchRequestInit) => {
     calls.push(url);
 
-    return Promise.resolve().then(() => reply());
+    return Promise.resolve().then(() => reply(init));
   };
 
-  const open = () => createGateway({ ...config, store }, send, () => now, writeLine);
+  const open = () => {
+    const gateway = createGateway({ ...config, store }, send, () => now, writeLine);
+
+    stack.defer(gateway.stop);
+
+    return gateway;
+  };
+
   const gateway = open();
 
   const post = (
@@ -57,6 +67,7 @@ function setupTest(at: string) {
   };
 
   return {
+    stack,
     config,
     lines,
     writeLine,
@@ -70,7 +81,7 @@ function setupTest(at: string) {
     setTime: (time: string) => {
       now = Date.parse(time);
     },
-    setReply: (next: () => Response) => {
+    setReply: (next: typeof reply) => {
       reply = next;
     },
   };
@@ -78,8 +89,6 @@ function setupTest(at: string) {
 
 test('it answers the preview model check on the Compose route without forwarding a model call', async () => {
   const ctx = setupTest('2026-03-30');
-
-  onTestFinished(ctx.gateway.stop);
 
   const env = {
     NIXIE_MODEL_BASE_URL: 'http://127.0.0.1:8082/preview',
@@ -94,6 +103,109 @@ test('it answers the preview model check on the Compose route without forwarding
 
   expect(compose).toMatchObject({ services: { nixie: { environment: env } } });
   expect(ctx.calls).toStrictEqual([]);
+});
+
+test('it streams a preview reply through verify and saves the reported spend for both periods', async () => {
+  const ctx = setupTest('2026-03-30');
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: ctx.gateway.answer });
+
+  ctx.stack.defer(() => server.stop(true));
+
+  const refused: string[] = [];
+
+  const model = startModelAPI({
+    model: 'real',
+    realURL: new URL('/preview', server.url).href,
+    onRefused: (reason) => {
+      refused.push(reason);
+    },
+  });
+
+  ctx.stack.defer(model.stop);
+
+  const body = {
+    model: ctx.config.model,
+    max_tokens: 32,
+    stream: true,
+    messages: [{ role: 'user', content: 'Which fruit is ripe?' }],
+  };
+
+  const first = 'data: {"type":"message_start","message":{"usage":{"input_tokens":100}}}\n\n';
+
+  const rest =
+    'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Plums."}}\n\n' +
+    'data: {"type":"message_delta","usage":{"output_tokens":4}}\n\n' +
+    'data: {"type":"message_stop"}\n\n';
+
+  const finish = Promise.withResolvers<void>();
+  const forwarded: Request[] = [];
+
+  ctx.stack.defer(finish.resolve);
+
+  ctx.setReply((init) => {
+    forwarded.push(new Request('http://localhost/v1/messages', init));
+
+    return new Response(
+      new ReadableStream({
+        async start(controller) {
+          controller.enqueue(new TextEncoder().encode(first));
+
+          await finish.promise;
+
+          controller.enqueue(new TextEncoder().encode(rest));
+          controller.close();
+        },
+      }),
+      { headers: { 'content-type': 'text/event-stream' } },
+    );
+  });
+
+  const response = await fetch(`${model.url}/v1/messages?beta=true`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify(body),
+  });
+
+  const streamBody = response.body;
+
+  if (streamBody === null) {
+    throw new Error('Expected a streamed preview reply');
+  }
+
+  const reader = streamBody.getReader();
+
+  const decoder = new TextDecoder();
+
+  let text = '';
+
+  let chunk = await reader.read();
+
+  finish.resolve();
+
+  while (!chunk.done) {
+    if (!(chunk.value instanceof Uint8Array)) {
+      throw new TypeError('Expected bytes in the preview reply');
+    }
+
+    text += decoder.decode(chunk.value, { stream: true });
+
+    chunk = await reader.read();
+  }
+
+  const sent = await forwarded[0]?.text();
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toContain('text/event-stream');
+  expect(text + decoder.decode()).toBe(first + rest);
+  expect(refused).toStrictEqual([]);
+  expect(model.requests).toStrictEqual([body]);
+  expect(ctx.calls).toStrictEqual(['https://api.anthropic.com/v1/messages?beta=true']);
+  expect(forwarded[0]?.headers.get('anthropic-version')).toBe('2023-06-01');
+  expect(sent).toBe(JSON.stringify(body));
+
+  expect(ctx.read()).toMatchObject({
+    providers: { anthropic: { day: { micros: 12 }, month: { micros: 12 } } },
+  });
 });
 
 test('it forwards bytes and query to a local stand-in without following redirects', async () => {
@@ -117,7 +229,7 @@ test('it forwards bytes and query to a local stand-in without following redirect
     },
   });
 
-  onTestFinished(() => upstream.stop(true));
+  ctx.stack.defer(() => upstream.stop(true));
 
   const gateway = createGateway(
     { ...ctx.config, store: ctx.store },
@@ -130,9 +242,11 @@ test('it forwards bytes and query to a local stand-in without following redirect
     ctx.writeLine,
   );
 
+  ctx.stack.defer(gateway.stop);
+
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: gateway.answer });
 
-  onTestFinished(() => server.stop(true));
+  ctx.stack.defer(() => server.stop(true));
 
   const response = await fetch(new URL('/preview/v1/messages?beta=true', server.url), {
     method: 'POST',

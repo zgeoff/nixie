@@ -1,12 +1,10 @@
 import invariant from 'tiny-invariant';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { controlRoutes } from './control-routes.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 type RecordingQuestion = NonNullable<z.output<typeof controlRoutes.addReply.input>['askRecording']>;
 
-// A question about a recording. With no ID given, it names the last file that the request names, as
-// a model does after you send one.
 export function buildRecordingReplies(
   asked: RecordingQuestion,
   filter: Pick<ScriptedReply, 'when'> = {},
@@ -24,12 +22,35 @@ export function buildRecordingReplies(
   ];
 }
 
-function getLastFileID(body: ScriptedBody): string {
-  const fileID = JSON.stringify(body.messages ?? [])
-    .match(/\bfle_\w+/gu)
-    ?.at(-1);
+const textBlock = z.object({ type: z.literal('text'), text: z.string() });
 
-  invariant(fileID !== undefined, 'the request names no file');
+function getLastFileID(body: ScriptedBody): string {
+  let fileID: string | undefined;
+
+  for (const message of body.messages ?? []) {
+    if (message.role !== 'user') {
+      continue;
+    }
+
+    const blocks =
+      typeof message.content === 'string'
+        ? [{ type: 'text', text: message.content }]
+        : (z.array(z.unknown()).safeParse(message.content).data ?? []);
+
+    for (const block of blocks) {
+      const text = textBlock.safeParse(block).data?.text ?? '';
+
+      for (const owner of text.matchAll(/^<owner-message [^\n]*>\n.*?^<\/owner-message>/gmsu)) {
+        for (const marker of owner[0].matchAll(
+          /^<dropped-audio [^\n]*? file="(?<fileID>fle_\w+)"/gmu,
+        )) {
+          fileID = marker.groups?.['fileID'];
+        }
+      }
+    }
+  }
+
+  invariant(fileID !== undefined, 'the request names no recording');
 
   return fileID;
 }

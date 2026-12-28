@@ -109,7 +109,24 @@ test("it reads the user's newest message, then saves the memory and cites that m
   ]);
 });
 
-test('it rings, and passes words to the call that the request names last', () => {
+test('it passes words to a newly rung call before its notice arrives', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Done.', callBrief: 'The gate is open.' },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'calls_ring', input: { reason: 'The hens are out.' }, result: '{"callID":"cal_7m2k"}' },
+    { name: 'calls_list', input: {}, result: '{"callID":"cal_old"}' },
+  ]);
+
+  expect(getReplyContent(replies[1], body)).toStrictEqual({
+    name: 'calls_brief',
+    input: { callID: 'cal_7m2k', text: 'The gate is open.' },
+  });
+});
+
+test('it rings and passes words to the last call despite later mentions of other calls', () => {
   const replies = buildScriptedReplies(
     { text: 'Done.', callRing: 'The hens are out.', callBrief: 'The gate is open.' },
     { nowMs: () => 0 },
@@ -117,8 +134,23 @@ test('it rings, and passes words to the call that the request names last', () =>
 
   const body = {
     messages: [
-      { role: 'user', content: 'You started a call, cal_7m2k.' },
-      { role: 'user', content: 'You started a call, cal_9x4p. It runs on thr_b1ee.' },
+      {
+        role: 'user',
+        content:
+          '<system-message type="call" id="a" at="noon">\nRobin started a call, cal_7m2k.\n</system-message id="a">',
+      },
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'text',
+            text: '<system-message type="call" id="b" at="noon">\nRobin started a call, cal_9x4p. It runs on a thread of its own, thr_b1ee.\n</system-message id="b">',
+          },
+        ],
+      },
+      { role: 'user', content: 'What about cal_7m2k?' },
+      ...(buildScriptedBody([{ name: 'calls_list', input: {}, result: '{"callID":"cal_old"}' }])
+        .messages ?? []),
     ],
   };
 
@@ -712,7 +744,19 @@ test.each([
   expect(isConversationTurn({ system: row.system })).toBe(row.isTurn);
 });
 
-test('it searches for the listening tool, then asks about the last file that the request names', () => {
+test('it asks about an explicit recording without a message', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Rain.', askRecording: { fileID: 'fle_rain', question: 'What fell?' } },
+    { nowMs: () => 0 },
+  );
+
+  expect(getReplyContent(replies[1], {})).toStrictEqual({
+    name: 'recordings_ask',
+    input: { fileID: 'fle_rain', question: 'What fell?' },
+  });
+});
+
+test('it searches for the listening tool, then asks about the last recording the user sent', () => {
   const replies = buildScriptedReplies(
     { text: 'A tap drips.', askRecording: { question: 'What drips?', from: '0:05', to: '0:12' } },
     { nowMs: () => 0 },
@@ -720,8 +764,23 @@ test('it searches for the listening tool, then asks about the last file that the
 
   const body = {
     messages: [
-      { role: 'user', content: 'the picture fle_a1b2' },
-      { role: 'user', content: [{ type: 'text', text: 'the recording fle_c3d4, 0:12 long' }] },
+      {
+        role: 'user',
+        content:
+          '<owner-message from="Robin" sent="noon">\n<dropped-audio id="a-1" n="1" file="fle_old"/>\n</owner-message>',
+      },
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'text',
+            text: '<owner-message from="Robin" sent="noon">\n<dropped-audio id="b-1" n="1" file="fle_c3d4" duration="0:12"/>\n<dropped-image id="b-2" n="1" file="fle_pic"/>\n</owner-message>',
+          },
+        ],
+      },
+      { role: 'user', content: 'Compare it to fle_old.' },
+      ...(buildScriptedBody([{ name: 'files_send', input: {}, result: '{"fileID":"fle_other"}' }])
+        .messages ?? []),
     ],
   };
 
