@@ -31,7 +31,7 @@ export function createTaskRecovery(parts: TaskParts) {
 
         task?.runs.delete(threadID);
 
-        if (task?.isEnded && task.runs.size === 0) {
+        if (task?.isEnded === true && task.runs.size === 0) {
           pending.delete(taskID);
         }
       }
@@ -65,7 +65,7 @@ export function createTaskRecovery(parts: TaskParts) {
       pending.set(id, {
         threadID: typeof threadID === 'string' && isTaskThread(id, threadID) ? threadID : null,
         isEnded: false,
-        runs: pending.get(id)?.runs ?? new Map(),
+        runs: pending.get(id)?.runs ?? new Map<string, string>(),
       });
     }
 
@@ -92,7 +92,9 @@ export function createTaskRecovery(parts: TaskParts) {
     ],
     apply: remember,
     forget: remember,
-    clear: () => pending.clear(),
+    clear: () => {
+      pending.clear();
+    },
   };
 
   return {
@@ -101,7 +103,9 @@ export function createTaskRecovery(parts: TaskParts) {
       for (const [taskID, task] of pending.entries().take(limit)) {
         const subject = { type: TASK_SUBJECT_TYPE, id: taskID } as const;
 
-        tx.afterCommit(() => pending.delete(taskID));
+        tx.afterCommit(() => {
+          pending.delete(taskID);
+        });
 
         const isErased = await tx.readIsErased(subject);
 

@@ -28,7 +28,7 @@ export function SentMessageLine(props: SentMessageLineProps): ReactNode {
 
   const whole = useQuery({
     ...buildOperationQuery(nixie, 'tasks.read', { taskID: message.taskID }),
-    enabled: canLookUp && task?.isOngoing === true,
+    enabled: canLookUp && task.isOngoing,
   });
 
   // The page opens at the newest thread. Each start of a one-off has a thread of its own. An ongoing
@@ -47,7 +47,7 @@ export function SentMessageLine(props: SentMessageLineProps): ReactNode {
     ],
     queryFn: () =>
       task === undefined ? Promise.resolve(null) : readPastThread(nixie, message, task),
-    enabled: canLookUp && (task?.isOngoing === false || isReopened),
+    enabled: canLookUp && (!task.isOngoing || isReopened),
     gcTime: 0,
     refetchOnWindowFocus: false,
     staleTime: Number.POSITIVE_INFINITY,

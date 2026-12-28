@@ -1,5 +1,5 @@
 import type { OpenedFile } from '@heynixie/contract';
-import { isCancelledError, useMutation, useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { writeBlobDownload } from '../../system/utils/write-blob-download.ts';
 import type { NamedFile } from './types.ts';
@@ -19,7 +19,7 @@ export function useFileDownload(file: NamedFile): FileDownload {
 
   const download = useMutation({
     mutationFn: async () => {
-      const opened = await queryClient.fetchQuery({
+      const opened = await queryClient.query({
         queryKey: ['file', file.id, 'download'],
         queryFn: () => nixie.client.openFile(file.id),
         gcTime: 0,
@@ -41,6 +41,7 @@ export function useFileDownload(file: NamedFile): FileDownload {
       download.mutate();
     },
     isPending: download.isPending,
-    failure: isCancelledError(download.error) ? null : (download.error ?? download.data ?? null),
+    failure:
+      download.error instanceof CancelledError ? null : (download.error ?? download.data ?? null),
   };
 }

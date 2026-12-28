@@ -5,18 +5,14 @@ export function useBlobURL(blob: Blob | undefined): string | null {
   const [held, setHeld] = useState<{ blob: Blob; url: string } | null>(null);
 
   useEffect(() => {
-    if (blob === undefined) {
-      setHeld(null);
+    const next = blob === undefined ? null : { blob, url: URL.createObjectURL(blob) };
 
-      return;
-    }
-
-    const url = URL.createObjectURL(blob);
-
-    setHeld({ blob, url });
+    setHeld(next);
 
     return () => {
-      URL.revokeObjectURL(url);
+      if (next !== null) {
+        URL.revokeObjectURL(next.url);
+      }
     };
   }, [blob]);
 
