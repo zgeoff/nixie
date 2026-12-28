@@ -1,7 +1,12 @@
 import { isRecord } from './is-record.ts';
 import type { Fields } from './types.ts';
 
-interface PromptBounds {
+interface WriteSplit {
+  reportedHour: number;
+  reclassifiedShort: number;
+}
+
+interface PromptBounds extends WriteSplit {
   hasInput: boolean;
   counts: ReturnType<typeof parseCounts>;
   decreased: boolean;
@@ -11,7 +16,6 @@ interface PromptBounds {
   output: number;
   current: { creation: number; short: number; hour: number };
   writes: number;
-  reportedHour: number;
 }
 
 export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?: PromptBounds) {
@@ -28,16 +32,18 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
   const writes = Math.max(previous?.writes ?? 0, currentWrites);
   const reportedHour = Math.max(previous?.reportedHour ?? 0, hour);
   const total = Math.max(previous?.total ?? 0, input + read + currentWrites);
-  const counts = parseCounts(fields, total, writes, reportedHour);
 
   const reclassified =
     previous?.hasInput === true &&
     previous.counts !== null &&
-    counts !== null &&
     previous.current.creation === previous.current.short + previous.current.hour &&
     currentWrites === 0 &&
     input - previous.input === previous.current.creation &&
     read === previous.read;
+
+  const movedShort = reclassified ? previous.current.short : 0;
+  const reclassifiedShort = Math.max(previous?.reclassifiedShort ?? 0, movedShort);
+  const counts = parseCounts(fields, total, writes, { reportedHour, reclassifiedShort });
 
   const decreased =
     previous !== undefined &&
@@ -45,7 +51,7 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
       input < previous.input ||
       read < previous.read ||
       output < previous.output ||
-      (creation < previous.current.creation && !reclassified) ||
+      (creation < previous.current.creation && (!reclassified || counts === null)) ||
       (short !== 0 && short < previous.current.short) ||
       (hour !== 0 && hour < previous.current.hour));
 
@@ -58,6 +64,7 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
     current: { creation, short, hour },
     writes,
     reportedHour,
+    reclassifiedShort,
     total,
     hasInput,
     isFinal:
@@ -66,7 +73,7 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
   };
 }
 
-function parseCounts(fields: Fields, total: number, totalWrites: number, reportedHour: number) {
+function parseCounts(fields: Fields, total: number, totalWrites: number, split: WriteSplit) {
   const cache = fields['cache_creation'];
 
   if (cache !== undefined && cache !== null && !isRecord(cache)) {
@@ -105,7 +112,8 @@ function parseCounts(fields: Fields, total: number, totalWrites: number, reporte
   }
 
   // A later split can explain unclassified writes, but a zero cannot erase a reported hour count.
-  const billedHour = Math.max(reportedHour, totalWrites - short);
+  const knownShort = Math.max(short, split.reclassifiedShort);
+  const billedHour = Math.max(split.reportedHour, totalWrites - knownShort);
   const remaining = total - totalWrites;
   const billedInput = Math.min(input, remaining);
 

@@ -1469,6 +1469,56 @@ test.each([
 });
 
 test.each([
+  { short: 2000, hour: 0, later: [], micros: 9954 },
+  { short: 1200, hour: 800, later: [{ output_tokens: 10 }], micros: 10_015 },
+  {
+    short: 2000,
+    hour: 0,
+    later: [{ cache_creation: { ephemeral_1h_input_tokens: 400 } }],
+    micros: 10_024,
+  },
+  {
+    short: 1200,
+    hour: 800,
+    later: [{ cache_creation_input_tokens: 3000 }],
+    micros: 52_070,
+  },
+])('it retains known cache durations after writes move to input, case %#', async (row) => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+
+  const usage = {
+    input_tokens: 97_000,
+    cache_creation_input_tokens: 2000,
+    cache_creation: { ephemeral_5m_input_tokens: row.short, ephemeral_1h_input_tokens: row.hour },
+  };
+
+  const update = {
+    input_tokens: 99_000,
+    cache_creation_input_tokens: 0,
+    cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 },
+    output_tokens: 8,
+  };
+
+  const events = [
+    { type: 'message_start', message: { usage } },
+    { type: 'message_delta', usage: update },
+    ...row.later.map((delta) => ({ type: 'message_delta', usage: delta })),
+    { type: 'message_stop' },
+  ];
+
+  const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
+
+  ctx.setReply(() => new Response(text, { headers: { 'content-type': 'text/event-stream' } }));
+
+  const response = await ctx.post(body);
+
+  await response.text();
+
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: row.micros } } } });
+});
+
+test.each([
   { raise: null, trippedAt: '2026-03-30T10:00:00.000Z', monthLimit: 2 },
   { raise: 3, trippedAt: null, monthLimit: 4 },
 ])('it enforces configured limits on restart with legacy raise $raise', async (row) => {
