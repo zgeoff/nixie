@@ -56,6 +56,7 @@ declare module '@heynixie/contract' {
         readonly endedAtMs: number | null;
         readonly outcome: 'finished' | 'interrupted' | 'failed' | 'limit' | null;
         readonly replyID: string | null;
+        readonly isSilent: boolean;
         readonly tools: readonly {
           readonly name: string;
           readonly outcome:
@@ -1477,6 +1478,103 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Changes your model in this thread from the next turn. Other participants keep their models.
+    // effects: conversation.change-model
+    readonly 'conversation.change-model': {
+      readonly input: {
+        readonly threadID?: string;
+        readonly agentID?: string;
+        readonly model: {
+          readonly provider: string;
+          readonly model: string;
+          readonly effort?: string;
+          readonly cacheFor?: 'minutes' | 'hour';
+          readonly upstream?: string;
+        };
+      };
+      readonly output: {
+        readonly model: string;
+        readonly effective: 'next-turn';
+      };
+      readonly refusal: {
+        readonly kind: 'not-found' | 'unknown-model';
+      };
+    };
+
+    // Opens a thread, sends it the first message and returns threadID, startMessageID and returnOn. Use it when {{ owner.name }} asks you to check something elsewhere. To ask a follow-up in a thread, use threads_send.
+    // effects: conversation.create
+    readonly 'conversation.create': {
+      readonly input: {
+        readonly message: string;
+        readonly files?: readonly string[];
+        readonly pasted?: readonly {
+          readonly start: number;
+          readonly end: number;
+          readonly source: 'pasted' | 'dropped';
+        }[];
+        readonly zone?: string;
+        readonly writtenAtMs?: number;
+        readonly agentID?: string;
+        readonly model?: {
+          readonly provider: string;
+          readonly model: string;
+          readonly effort?: string;
+          readonly cacheFor?: 'minutes' | 'hour';
+          readonly upstream?: string;
+        };
+        readonly tools?: readonly string[];
+        readonly blind?: boolean;
+        readonly returnOn?: 'wake' | 'next-turn' | 'none';
+        readonly report?: {
+          readonly threadID: string;
+        };
+      };
+      readonly output: {
+        readonly threadID: string;
+        readonly startMessageID: string;
+        readonly returnOn: 'wake' | 'next-turn' | 'none';
+      };
+      readonly refusal:
+        | {
+            readonly kind:
+              | 'unavailable'
+              | 'unknown-agent'
+              | 'unknown-model'
+              | 'unknown-tool'
+              | 'conflicting'
+              | 'not-found';
+          }
+        | {
+            readonly kind: 'no-file' | 'too-many-files';
+            readonly fileID: string;
+          };
+    };
+
+    // Lists the threads you may see, newest change first, each with its threadID, subject, state and any final reply. Search by subject with query, or leave it out to list them all.
+    // effects: conversation.find
+    readonly 'conversation.find': {
+      readonly input: {
+        readonly query?: string;
+        readonly cursor?: string;
+        readonly originThreadID?: string;
+      };
+      readonly output: {
+        readonly items: readonly {
+          readonly threadID: string;
+          readonly subject: string;
+          readonly state: 'idle' | 'active' | 'waiting' | 'finished' | 'failed' | 'stopped';
+          readonly startMessageID?: string;
+          readonly messageID?: string;
+          readonly origin?: {
+            readonly threadID: string;
+            readonly messageID: string;
+          };
+        }[];
+        readonly next: string | null;
+      };
+      readonly refusal: never;
+    };
+
     // Forgets one message of this conversation, or the record and the result of one tool call of yours. It erases the selected record. Other records, including past model requests and transcripts, can still repeat those words. Use it when {{ owner.name }} asks you to forget something that was said or read here. It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.
     // effects: conversation.forget
     readonly 'conversation.forget': {
@@ -1499,6 +1597,124 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Reads the messages of a thread that you may see, oldest first, newest page first. Use messageID to read one message whole. A finished check can have no final reply.
+    // effects: conversation.history
+    readonly 'conversation.history': {
+      readonly input: {
+        readonly threadID: string;
+        readonly messageID?: string;
+        readonly cursor?: string;
+      };
+      readonly output:
+        | {
+            readonly threadID: string;
+            readonly subject: string;
+            readonly state: 'idle' | 'active' | 'waiting' | 'finished' | 'failed' | 'stopped';
+            readonly startMessageID?: string;
+            readonly messageID?: string;
+            readonly origin?: {
+              readonly threadID: string;
+              readonly messageID: string;
+            };
+            readonly questionIDs?: readonly string[];
+            readonly items: readonly (
+              | {
+                  readonly messageID: string;
+
+                  // field: time
+                  readonly atMs: number;
+                  readonly author: {
+                    readonly kind: 'actor';
+                    readonly actorID: string;
+                  };
+                  readonly state: 'present';
+
+                  // field: owner-text
+                  readonly text: string;
+                  readonly files?: readonly string[];
+                }
+              | {
+                  readonly messageID: string;
+
+                  // field: time
+                  readonly atMs: number;
+                  readonly author: {
+                    readonly kind: 'sender';
+                    readonly sender: string;
+                    readonly threadID?: string;
+                    readonly isAbout?: true;
+                  };
+                  readonly state: 'present';
+                  readonly text: string;
+                  readonly files?: readonly string[];
+                }
+              | {
+                  readonly messageID: string;
+
+                  // field: time
+                  readonly atMs: number;
+                  readonly author:
+                    | {
+                        readonly kind: 'actor';
+                        readonly actorID: string;
+                      }
+                    | {
+                        readonly kind: 'sender';
+                        readonly sender: string;
+                        readonly threadID?: string;
+                        readonly isAbout?: true;
+                      };
+                  readonly state: 'fresh-start';
+                }
+              | {
+                  readonly messageID: string;
+
+                  // field: time
+                  readonly atMs: number;
+                  readonly author:
+                    | {
+                        readonly kind: 'actor';
+                        readonly actorID: string;
+                      }
+                    | {
+                        readonly kind: 'sender';
+                        readonly sender: string;
+                        readonly threadID?: string;
+                        readonly isAbout?: true;
+                      };
+                  readonly state: 'forgotten';
+                }
+              | {
+                  readonly messageID: string;
+
+                  // field: time
+                  readonly atMs: number;
+                  readonly author:
+                    | {
+                        readonly kind: 'actor';
+                        readonly actorID: string;
+                      }
+                    | {
+                        readonly kind: 'sender';
+                        readonly sender: string;
+                        readonly threadID?: string;
+                        readonly isAbout?: true;
+                      };
+                  readonly state: 'damaged';
+                  readonly detail: string;
+                }
+            )[];
+            readonly next: string | null;
+          }
+        | {
+            readonly messageID: string;
+            readonly text: string;
+          };
+      readonly refusal: {
+        readonly kind: 'not-found';
+      };
+    };
+
     // Posts a message in the conversation.
     // effects: conversation.post
     readonly 'conversation.post': {
@@ -1518,10 +1734,14 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly messageID: string;
       };
-      readonly refusal: {
-        readonly kind: 'no-file' | 'too-many-files';
-        readonly fileID: string;
-      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-file' | 'too-many-files';
+            readonly fileID: string;
+          }
+        | {
+            readonly kind: 'unavailable';
+          };
     };
 
     // Reads the conversation a page at a time, oldest first. Pass newest for the last page, then the first message ID of a page as beforeMessageID for the page before it.
@@ -1632,7 +1852,47 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly kind: 'retrying';
       };
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'unavailable';
+      };
+    };
+
+    // Writes in a thread and returns the threadID and messageID. A message after the work there finished starts a follow-up in the same thread. To answer in the thread you are in, just reply.
+    // effects: conversation.send
+    readonly 'conversation.send': {
+      readonly input: {
+        readonly threadID: string;
+        readonly message: string;
+        readonly files?: readonly string[];
+        readonly pasted?: readonly {
+          readonly start: number;
+          readonly end: number;
+          readonly source: 'pasted' | 'dropped';
+        }[];
+        readonly zone?: string;
+        readonly writtenAtMs?: number;
+        readonly replyTo?: string;
+        readonly wait?: boolean;
+      };
+      readonly output: {
+        readonly threadID: string;
+        readonly messageID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind:
+              | 'not-found'
+              | 'unavailable'
+              | 'own-thread'
+              | 'wait-without-check'
+              | 'wait-without-recipient'
+              | 'wait-cycle'
+              | 'wait-withheld';
+          }
+        | {
+            readonly kind: 'no-file' | 'too-many-files';
+            readonly fileID: string;
+          };
     };
 
     // Starts the conversation fresh: the next turn has the memories and none of the messages before it. A tool call from before that ends later still brings its result. Every message stays, and nothing is erased.
@@ -1655,6 +1915,21 @@ declare module '@heynixie/contract' {
         readonly stopped: readonly string[];
       };
       readonly refusal: never;
+    };
+
+    // Stops the check that the indicated message started, and closes its open approvals. The thread stays open. Future scheduled checks are unaffected.
+    // effects: conversation.stop-check
+    readonly 'conversation.stop-check': {
+      readonly input: {
+        readonly threadID: string;
+        readonly messageID: string;
+      };
+      readonly output: {
+        readonly threadID: string;
+      };
+      readonly refusal: {
+        readonly kind: 'not-found' | 'stale';
+      };
     };
 
     // Issues a code that enrols one more device within 15 minutes. A retry with the same clientActionID replaces the code and keeps its expiry.
