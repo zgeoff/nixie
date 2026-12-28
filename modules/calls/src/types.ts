@@ -226,8 +226,6 @@ interface ToolUseRow {
   // How the use ended. gated: the tool's instructions came in its place. forgotten: its words went
   // before they were kept.
   kind: string;
-
-  // JSON: the subjects that its words copy, and the action that gave them.
 }
 
 export type CallsTables = SettingsTables<'calls', 'settings'> & {
