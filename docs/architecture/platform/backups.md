@@ -34,9 +34,10 @@ storage.
 
 Both databases carry the same mark, which names the copy, its position in the store's history and
 the number of keys. A restore refuses two files whose marks differ, and refuses keys whose number
-differs from the number in the mark. The server doesn't work out why a key is missing. A store
-restored from an old backup can lack keys that nobody forgot, and a backup of that store records the
-keys it has.
+differs from the number in the mark. The count checks the backup's structure: it shows that rows
+were lost, and doesn't prove which keys the rest are. The server doesn't work out why a key is
+missing. A store restored from an old backup can lack keys that nobody forgot, and a backup of that
+store records the keys it has.
 
 Backups from earlier releases carry no such count. Their keys could come from a later copy, so a
 restore checks that both copies share a history and that the keys aren't older than the data. It
