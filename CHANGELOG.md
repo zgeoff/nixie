@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.191.0](https://github.com/zgeoff/nixie/compare/v0.190.0...v0.191.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* isolate trial restores and keep form retries idempotent ([#2877](https://github.com/zgeoff/nixie/issues/2877))
+
+### Bug Fixes
+
+* isolate trial restores and keep form retries idempotent ([#2877](https://github.com/zgeoff/nixie/issues/2877)) ([95f4e3a](https://github.com/zgeoff/nixie/commit/95f4e3a8582a889e7eee1a2541d6ac4752e70221))
+
 ## [0.190.0](https://github.com/zgeoff/nixie/compare/v0.189.3...v0.190.0) (2026-12-28)
 
 
