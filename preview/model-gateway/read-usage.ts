@@ -2,6 +2,7 @@ import { isRecord } from './is-record.ts';
 import type { Fields } from './types.ts';
 
 interface PromptBounds {
+  total: number;
   input: number;
   read: number;
   output: number;
@@ -13,8 +14,8 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
   const hasInput = typeof fields['input_tokens'] === 'number' && (!seen || seen.has('start'));
   const cache = fields['cache_creation'];
   const split: Fields = isRecord(cache) ? cache : {};
-  const input = Math.max(previous?.input ?? 0, pickCount(fields['input_tokens']));
-  const read = Math.max(previous?.read ?? 0, pickCount(fields['cache_read_input_tokens']));
+  const input = pickCount(fields['input_tokens'], previous?.input);
+  const read = pickCount(fields['cache_read_input_tokens'], previous?.read);
   const output = Math.max(previous?.output ?? 0, pickCount(fields['output_tokens']));
   const short = pickCount(split['ephemeral_5m_input_tokens']);
   const hour = pickCount(split['ephemeral_1h_input_tokens']);
@@ -35,7 +36,7 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
     output,
     writes,
     reportedHour,
-    total: input + read + writes,
+    total: Math.max(previous?.total ?? 0, input + read + writes),
     hasInput,
     isFinal:
       hasInput &&
@@ -43,8 +44,8 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
   };
 }
 
-function pickCount(value: unknown): number {
-  return isCount(value) ? value : 0;
+function pickCount(value: unknown, fallback = 0): number {
+  return isCount(value) ? value : fallback;
 }
 
 function isCount(value: unknown): value is number {
