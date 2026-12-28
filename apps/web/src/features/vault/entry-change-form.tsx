@@ -20,7 +20,7 @@ export interface EntryChangeFormProps {
 export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
   const queryClient = useQueryClient();
   const entry = props.entry;
-  const press = useSecretPress('vault.edit', () => crypto.randomUUID());
+  const press = useSecretPress('vault.edit', () => crypto.randomUUID(), entry);
   const passwordInput = useRef<HTMLInputElement>(null);
 
   // null while you chose none, so a move made elsewhere shows

@@ -21,8 +21,12 @@ interface SecretPress<Name extends OperationName> extends Press<Name> {
 export function useSecretPress<Name extends OperationName>(
   name: Name,
   makeID?: () => string,
+
+  // What the page shows of the thing the press changes, compared by identity, so a press made once
+  // the page showed something newer takes a new ID. Never pass a field of the form.
+  shown?: unknown,
 ): SecretPress<Name> {
-  const pending = useRef<{ id: string; endedAtMs: number | null } | null>(null);
+  const pending = useRef<{ id: string; shown: unknown; endedAtMs: number | null } | null>(null);
 
   const reset = (): void => {
     pending.current = null;
@@ -50,7 +54,11 @@ export function useSecretPress<Name extends OperationName>(
 
     const kept = pending.current;
     const sinceEndMs = kept === null || kept.endedAtMs === null ? 0 : nixie.now() - kept.endedAtMs;
-    const retryID = sinceEndMs >= 0 && sinceEndMs < keptMs ? kept?.id : undefined;
+
+    const isKept =
+      kept !== null && Object.is(kept.shown, shown) && sinceEndMs >= 0 && sinceEndMs < keptMs;
+
+    const retryID = isKept ? kept.id : undefined;
     let id: string | undefined;
     let fields: InputOf<Name>;
     const buildsInput = isInputBuilder<Name>(input);
@@ -63,7 +71,7 @@ export function useSecretPress<Name extends OperationName>(
       fields = input;
     }
 
-    const press = id === undefined ? null : { id, endedAtMs: null };
+    const press = id === undefined ? null : { id, shown, endedAtMs: null };
 
     pending.current = press;
 
@@ -71,7 +79,7 @@ export function useSecretPress<Name extends OperationName>(
 
     const end = (keep: boolean): void => {
       if (press !== null && pending.current === press) {
-        pending.current = keep ? { id: press.id, endedAtMs: nixie.now() } : null;
+        pending.current = keep ? { id: press.id, shown, endedAtMs: nixie.now() } : null;
       }
     };
 
