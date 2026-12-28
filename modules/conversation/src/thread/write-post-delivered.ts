@@ -7,7 +7,7 @@ import type { PastedSpans } from '../chat/schema/pasted-spans-schema.ts';
 import type { ChatScope } from '../chat/types.ts';
 import type { ThreadParts } from './types.ts';
 
-export interface PostWords {
+interface PostWords {
   readonly message: string;
   readonly files?: readonly string[] | undefined;
   readonly pasted?: PastedSpans | undefined;

@@ -247,7 +247,12 @@ test("it asks before it opens, writes in or stops a check when your rule asks fo
     question.description.kind === 'drawn' ? question.description.value.sentence : null,
   );
 
-  expect({ wrote: wrote.kind, cards: cards.toSorted(), state, texts }).toStrictEqual({
+  expect({
+    wrote: wrote.kind,
+    cards: cards.toSorted((left, right) => (left ?? '').localeCompare(right ?? '')),
+    state,
+    texts,
+  }).toStrictEqual({
     wrote: 'done',
     cards: ['Start a thread', 'Stop a check', 'Write in a thread'],
     state: 'active',
@@ -548,7 +553,7 @@ test('it gives a blind review the built-in safety rules, and none of your contex
     main: markers.filter((marker) => main.includes(marker)),
     check: markers.filter((marker) => JSON.stringify(check).includes(marker)),
     tools: check?.tools.map((tool) => tool.name),
-    rules: rules.filter((rule) => check?.system.includes(rule)),
+    rules: rules.filter((rule) => check?.system.includes(rule) === true),
   }).toStrictEqual({
     seeded: ['done', 'done', 'done', 'done', 'done'],
     main: markers,

@@ -8,5 +8,3 @@ export const historyInput = z.object({
   messageID: z.string().optional().describe('One message to read whole.'),
   cursor: z.string().optional().describe('The next value of the page before, for older messages.'),
 });
-
-export type HistoryInput = z.infer<typeof historyInput>;

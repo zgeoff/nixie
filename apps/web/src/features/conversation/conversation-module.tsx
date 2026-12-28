@@ -1,5 +1,6 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, redirect, useParams, useSearch } from '@tanstack/react-router';
+import { isRecord } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import { readDone } from '../../system/act/read-done.ts';
@@ -60,9 +61,9 @@ export const conversationModule: WebModule<'conversation'> = {
 
       // the alias of the main conversation opens the page that the conversation has of its own
       beforeLoad: (options) => {
-        const params: Record<string, string | undefined> = options.params;
+        const params: unknown = options.params;
 
-        if (params['threadID'] === CONVERSATION_THREAD_ID) {
+        if (isRecord(params) && params['threadID'] === CONVERSATION_THREAD_ID) {
           const search = readConversationSearch(options.location.search);
 
           redirect({ to: '/', search, replace: true, throw: true });

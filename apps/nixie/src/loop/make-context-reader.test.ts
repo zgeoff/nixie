@@ -468,8 +468,6 @@ test('it reads no context source for a blind review', async () => {
     readScope: () => Promise.resolve('blind'),
   });
 
-  invariant(readContext, 'the distribution reads context');
-
   const host = await startTestHost({ features: [], actors: [{ id: 'owner', label: 'you' }] });
 
   onTestFinished(async () => {

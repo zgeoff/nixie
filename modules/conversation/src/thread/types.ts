@@ -13,7 +13,7 @@ export interface ModelSetting {
   readonly upstream?: string | undefined;
 }
 
-export interface ConversationDestination {
+interface ConversationDestination {
   // The public thread ID, or the conversation's own.
   readonly subject: string;
   readonly wake: boolean;

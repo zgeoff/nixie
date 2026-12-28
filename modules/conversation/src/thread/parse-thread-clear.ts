@@ -60,7 +60,7 @@ const SCHEMAS = {
   [THREAD_KINDS.waitReleased]: wait,
 } as const;
 
-export type ThreadKind = keyof typeof SCHEMAS;
+type ThreadKind = keyof typeof SCHEMAS;
 
 export type ThreadClearOf<Kind extends ThreadKind> = z.infer<(typeof SCHEMAS)[Kind]>;
 

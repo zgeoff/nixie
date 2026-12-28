@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const originSchema = z.object({ threadID: z.string(), messageID: z.string() });
+const originSchema = z.object({ threadID: z.string(), messageID: z.string() });
 
 export const summarySchema = z.object({
   threadID: z.string(),

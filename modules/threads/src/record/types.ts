@@ -37,7 +37,7 @@ export interface RecordPage {
 }
 
 // Who asks to read what was said, as the kernel knows the read's action.
-export interface RecordCaller {
+interface RecordCaller {
   readonly actorID: string;
   readonly cause: readonly SubjectRef[];
 }
