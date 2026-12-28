@@ -55,9 +55,10 @@ bun verify browser snapshot --until-text 'wave.png'
 ```
 
 Keep both short IDs from the same code run (`made_with_id`). The table has 9 bytes and the picture
-is a PNG. Forget the picture on the filtered page. Compare events by sequence number before and
-after. Only the picture's events should lose their payloads and change to `erased = 1`. Check that
-the full list still shows the table with its "Sent to you" mark.
+is a PNG. Forget the picture on the filtered page. Compare the original events by sequence number.
+Only the picture's events should lose their payloads and change to `erased = 1`. Look for a new
+`events.erased` row for the picture with `erased = 0`. Check that the full list still shows the
+table with its "Sent to you" mark.
 
 ```wringer
 bun verify db query "select made_with_id, short_id, media_type, bytes from files_files join events_short_ids on subject_id = file_id where subject_type = 'files.file' and made_with_type = 'code.run' order by saved_seq desc"
