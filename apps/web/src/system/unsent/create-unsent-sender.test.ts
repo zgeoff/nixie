@@ -21,7 +21,7 @@ function setupTest() {
     writtenAtMs: message.writtenAtMs,
   }));
 
-  const response: { gate?: Promise<void> } = {};
+  const response: { gate?: Promise<void>; write?: Promise<void> } = {};
 
   const stub = buildStubNixie({
     'conversation.post': { messageID: 'message-1' },
@@ -30,11 +30,25 @@ function setupTest() {
 
   // Opens the page in a tab, as a first visit, a reload or a second tab does.
   const openPage = (sessionID = 'session-1', page = buildStubPage(), pageTimer = timer) => {
+    const storage = device.buildTab();
+
     const sender = createUnsentSender({
       nixie: {
         ...stub.nixie,
         page: page.view,
-        storage: device.buildTab(),
+        storage: {
+          ...storage,
+          files: {
+            ...storage.files,
+            write: async (id, given) => {
+              if (response.write !== undefined) {
+                await response.write;
+              }
+
+              await storage.files.write(id, given);
+            },
+          },
+        },
         now: () => 1_800_000_000_000 + timer.now(),
         startTimer: pageTimer.startTimer,
         startLastingTimer: timer.startTimer,
@@ -87,6 +101,114 @@ function setupTest() {
     readIDs: () => new Set(stub.calls.map((call) => call.clientActionID)),
   };
 }
+
+test('it stops before posting when another tab signs in during an upload', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('files.upload');
+
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'Map',
+    files: [new File(['path'], 'map.txt')],
+  });
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(1);
+  });
+
+  ctx.stub.updateSession('session-2');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.signedOut).toStrictEqual(['session-1']);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(0);
+  expect(ctx.openPage('session-2').readStates()).toStrictEqual([['Map', 'held']]);
+});
+
+test('it releases the lock on discard and removes files written afterwards', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = Promise.withResolvers<void>();
+
+  ctx.response.write = gate.promise;
+
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'Map',
+    files: [new File(['path'], 'map.txt')],
+  });
+
+  const id = page.findID('Map');
+
+  await Promise.resolve();
+
+  const other = ctx.openPage();
+
+  other.add({ operation: 'conversation.post', about: null, text: 'Route' });
+  page.discard(id);
+
+  await waitFor(() => {
+    expect(other.readStates()).toStrictEqual([['Route', 'sent']]);
+  });
+
+  gate.resolve();
+
+  await gate.promise;
+
+  expect(ctx.device.files.has(id)).toBe(true);
+
+  await waitFor(() => {
+    expect(ctx.device.files.size).toBe(0);
+  });
+
+  expect(ctx.readPosted()).toStrictEqual([{ text: 'Route', writtenAtMs: 1_800_000_000_000 }]);
+  expect(ctx.stub.uploads).toStrictEqual([]);
+});
+
+test('it retries a lost approval lookup without posting again', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.updateResult('conversation.post', {
+    kind: 'asked',
+    actionID: 'action-1',
+    questionID: 'question-1',
+    shortID: 'q1',
+  });
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'asked']]);
+  });
+
+  ctx.stub.settlePress(page.findID('Water the ferns.'), {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { messageID: 'message-1' },
+  });
+
+  ctx.stub.hold('operations.find').reject(new TypeError('Failed to fetch'));
+  page.lookAtAsked();
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
+  ctx.stub.release('operations.find');
+  ctx.timer.advance(2000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(1);
+});
 
 test('it drops the sent copy when a forget may have reached it', async () => {
   const ctx = setupTest();
