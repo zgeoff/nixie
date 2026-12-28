@@ -8,6 +8,9 @@ export interface CopyFacts {
   readonly dataBytes: number;
   readonly freeBytes: number;
 
+  // Whether SQLite writes its temporary journals to the volume that holds the store.
+  readonly holdsJournals: boolean;
+
   // The copies beside the store, newest first.
   readonly copies: readonly SizedCopy[];
 }
@@ -22,15 +25,18 @@ export type CopyPlan =
       readonly mostFreeBytes: number;
     };
 
-// The upgrade after the copy can write every page of the data to SQLite's log before it clears that, so
-// it needs as much room again. The last tenth is for the log's own frames and for what a migration
-// adds.
+// The copy takes the size of the data, and a rebuild after it can write as much to SQLite's log. The
+// tenth is for the log's own frames and for what a migration adds.
 const ROOM_PER_BYTE = 2.1;
+
+// A rebuild runs in a savepoint, so SQLite saves each page that it changes to a journal as well.
+const JOURNAL_PER_BYTE = 1;
 
 // Which older copies must go before the store is copied, the oldest first and no more than the room
 // takes. A refusal removes none, because that would not help.
 export function pickCopyPlan(facts: CopyFacts): CopyPlan {
-  const neededBytes = Math.ceil(facts.dataBytes * ROOM_PER_BYTE);
+  const perByte = ROOM_PER_BYTE + (facts.holdsJournals ? JOURNAL_PER_BYTE : 0);
+  const neededBytes = Math.ceil(facts.dataBytes * perByte);
   const removed: SizedCopy[] = [];
   let freeBytes = facts.freeBytes;
 

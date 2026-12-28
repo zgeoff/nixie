@@ -218,9 +218,11 @@ these steps:
 ## Make room for an upgrade
 
 Before nixie upgrades the store, it copies the store beside itself. Keep free space of 2.1 times the
-size of the store's data on the volume that holds the store. The copy takes up to that size once.
-While the upgrade rebuilds the store, it can write as much again. The last tenth is for SQLite's log
-and for what a migration adds.
+size of the store's data on the volume that holds the store. The copy takes up to the size of the
+data. While the upgrade rebuilds the store, it can write as much again. The extra tenth of the
+data's size is for SQLite's log and for what a migration adds. When SQLite's temporary folder is on
+that volume too, as in the Compose recipe, keep 3.1 times the size free, because a rebuild can write
+as much there once more.
 
 nixie keeps the copy it just took and the newest earlier one, and deletes the others. When there is
 too little room for an upgrade, nixie first deletes earlier copies, starting with the oldest, until

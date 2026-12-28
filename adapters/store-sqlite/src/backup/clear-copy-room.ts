@@ -1,4 +1,3 @@
-import { statfsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { EVENTS_OWNER } from '@heynixie/events';
 import type { UpgradeRefusal } from '@heynixie/kernel';
@@ -7,6 +6,7 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 import { pickCopyPlan } from './pick-copy-plan.ts';
 import { readUpgradeCopies } from './read-upgrade-copies.ts';
+import { readVolume } from './read-volume.ts';
 import { removePartialCopies } from './remove-partial-copies.ts';
 import { removeUpgradeCopy } from './remove-upgrade-copy.ts';
 import type { UpgradeCopyRequest } from './types.ts';
@@ -19,17 +19,21 @@ export async function clearCopyRoom(
   // What a killed copy left takes room, and nothing can use it.
   removePartialCopies(request.dataPath);
 
-  const freeBytes = (request.readFreeBytes ?? readFreeBytes)(dirname(request.dataPath));
+  const volume = (request.readVolume ?? readVolume)(dirname(request.dataPath));
 
   const dataBytes = await readDataBytes(store);
 
-  const plan = pickCopyPlan({ dataBytes, freeBytes, copies: readUpgradeCopies(request.dataPath) });
+  const plan = pickCopyPlan({
+    dataBytes,
+    ...volume,
+    copies: readUpgradeCopies(request.dataPath),
+  });
 
   if (plan.kind === 'refused') {
     return {
       kind: 'refused',
       reason: 'no-room',
-      detail: `the upgrade needs ${String(plan.neededBytes)} bytes free on the volume that holds the store, and ${String(freeBytes)} are free, or ${String(plan.mostFreeBytes)} without the older upgrade copies: free some room, then start again`,
+      detail: `the upgrade needs ${String(plan.neededBytes)} bytes free on the volume that holds the store, and ${String(volume.freeBytes)} are free, or ${String(plan.mostFreeBytes)} without the older upgrade copies: free some room, then start again`,
     };
   }
 
@@ -38,12 +42,6 @@ export async function clearCopyRoom(
   }
 
   return null;
-}
-
-function readFreeBytes(folder: string): number {
-  const volume = statfsSync(folder);
-
-  return volume.bavail * volume.bsize;
 }
 
 const sizes = z.tuple([z.object({ bytes: z.number() })]);

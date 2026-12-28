@@ -89,7 +89,7 @@ async function setupTest() {
           why: fields['why'],
         });
       },
-      readFreeBytes: () => volume.freeBytes,
+      readVolume: () => ({ freeBytes: volume.freeBytes, holdsJournals: false }),
     });
 
   return {

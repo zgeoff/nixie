@@ -4,6 +4,7 @@ import type { HeldWriterLock, openWriterLock } from '../open-writer-lock.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import type { writeStoreCopy } from '../write-store-copy.ts';
 import type { readEveryByte } from './read-every-byte.ts';
+import type { Volume } from './read-volume.ts';
 import type { removeStagedSets } from './remove-staged-sets.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
 
@@ -13,8 +14,8 @@ export interface UpgradeCopyRequest {
   readonly ids: IDSource;
   readonly log: Log;
 
-  // How many bytes are free on the volume that holds the folder. Left out, it asks the volume.
-  readonly readFreeBytes?: (folder: string) => number;
+  // What the volume that holds the folder has free. Left out, it asks the volume.
+  readonly readVolume?: (folder: string) => Volume;
 }
 
 export interface BackupRestoreRequest {
