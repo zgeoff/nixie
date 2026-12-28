@@ -230,6 +230,8 @@ export interface KnownTurn {
 
   // What the turn waits for before it can reach its model, or null while it waits for nothing.
   waitsFor: ModelWait | null;
+
+  unpinnedRequestID?: string;
 }
 
 // One thread as the loop reads and answers it, for one step.
