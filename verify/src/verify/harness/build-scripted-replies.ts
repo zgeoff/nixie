@@ -41,7 +41,7 @@ export function buildScriptedReplies(
       : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
   const places = buildPlaceReplies(reply);
-  const notebook = buildNotebookReplies(reply, {});
+  const notebook = buildNotebookReplies(reply);
 
   const promptAppend =
     reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);

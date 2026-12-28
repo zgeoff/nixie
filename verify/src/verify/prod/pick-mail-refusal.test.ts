@@ -61,6 +61,20 @@ test('it keeps a later worker failure when a host error already failed a round',
   });
 });
 
+test('it counts an unresolved worker failure before the window and a separate failed read inside it', () => {
+  const log = [
+    '{"time":"2027-03-09T04:00:00.000Z","event":"mail.host_read_failed","failures":1}',
+    '{"time":"2027-03-09T04:00:00.001Z","event":"kernel.worker_failed","worker":"mail.poll","error":"Error"}',
+    '{"time":"2027-03-09T04:16:00.000Z","event":"mail.host_read_failed","failures":2}',
+  ].join('\n');
+
+  expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00Z'))).toStrictEqual({
+    state: { health: null, failedReads: 2 },
+    refusal:
+      '2 mailbox failure(s) in the check window or still unresolved: kernel.worker_failed, mail.host_read_failed',
+  });
+});
+
 test('it counts a failed read once when nixie logs a failure of the worker beside it', () => {
   const log = [
     '{"time":"2027-03-09T04:00:00.000Z","event":"trigger_source.health","source":"mail","health":"running"}',

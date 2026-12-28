@@ -612,6 +612,11 @@ test.each([
     conversation: [],
   },
   {
+    script: { as: 'Tides', forgetNote: 'nte_b2' },
+    expected: ['notebook_read', 'tool_search', 'notebook_forget', 'Ready.'],
+    conversation: [],
+  },
+  {
     script: {
       task: {
         name: 'Tides',

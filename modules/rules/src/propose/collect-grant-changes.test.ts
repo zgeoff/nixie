@@ -385,7 +385,7 @@ test.each([
     atMs: 0,
   });
 
-  const added = {
+  const added: NonNullable<RuleBody['except']>[number] = {
     effects: ['mail.file'],
     cause: ['tasks.run'],
     subjects: [subject],
