@@ -183,7 +183,7 @@ the tighter zones. A new app needs a place in the `distribution` or `client` zon
 needs an entry in `reserved-kinds.ts` too.
 
 A feature never depends on another feature or an adapter, so a distribution can leave any feature
-out. A feature declares each port it needs, and the distribution wires an implementation in. The
+out: a feature declares each port it needs, and the distribution wires an implementation in. The
 verify CLI checks nixie from outside and starts it by its path, so it depends on no feature and no
 app.
 
