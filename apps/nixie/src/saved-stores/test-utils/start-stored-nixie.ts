@@ -30,7 +30,7 @@ import { z } from 'zod';
 import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
-import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
+import { buildTestNixie } from '../../start/test-utils/build-test-nixie.ts';
 import type { NixieRuntime } from '../../types.ts';
 import { answerStoryMail } from './answer-story-mail.ts';
 import { answerStoryRequest } from './answer-story-request.ts';

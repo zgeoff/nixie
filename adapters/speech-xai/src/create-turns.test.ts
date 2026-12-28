@@ -4,20 +4,25 @@ import { createTurns } from './create-turns.ts';
 function setupTest() {
   const sent: string[] = [];
 
+  // Each message to the service, whole.
+  const messages: unknown[] = [];
+
   const turns = createTurns(
     (message) => {
       sent.push(message.type);
+      messages.push(message);
     },
     () => {
       sent.push('heard');
     },
   );
 
-  return { sent, turns };
+  return { sent, messages, turns };
 }
 
 test('it lets the service find the speech again in a silent gap before the next reply', () => {
-  const turns = setupTest().turns;
+  const ctx = setupTest();
+  const turns = ctx.turns;
 
   turns.startReply();
   turns.playAudio();
@@ -25,13 +30,15 @@ test('it lets the service find the speech again in a silent gap before the next 
   turns.requestReply(null);
   turns.startReply();
   turns.signal('drained');
-
-  expect(turns.isAutomatic()).toBeTrue();
-
   turns.playAudio();
   turns.signal('drained');
 
-  expect(turns.isAutomatic()).toBeFalse();
+  expect(ctx.messages).toStrictEqual([
+    { type: 'session.update', session: { turn_detection: null } },
+    { type: 'response.create' },
+    { type: 'session.update', session: { turn_detection: { type: 'server_vad' } } },
+    { type: 'session.update', session: { turn_detection: null } },
+  ]);
 });
 
 test('it commits a short interruption once, and asks for one reply to it', () => {
@@ -149,7 +156,12 @@ test.each(['cancel', 'commit'])(
     const before = sent.length;
 
     expect(turns.recover()).toBe(stage);
-    expect(turns.isAutomatic()).toBeTrue();
+
+    expect(ctx.messages.at(-1)).toStrictEqual({
+      type: 'session.update',
+      session: { turn_detection: { type: 'server_vad' } },
+    });
+
     expect(turns.recover()).toBeNull();
     expect(turns.committed()).toBeFalse();
     expect(turns.startReply()).toBeFalse();

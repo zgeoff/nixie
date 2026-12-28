@@ -18,8 +18,10 @@ export function ClientForm(props: ClientFormProps): ReactNode {
   const refresh = useGoogleRefresh();
 
   const save = useSecretSave('google.set-client', props.setup, {
-    onSaved: () => {
-      setClientSecret('');
+    onSaved: (saved) => {
+      if (clientSecret.trim() === saved.clientSecret) {
+        setClientSecret('');
+      }
     },
     refresh,
   });

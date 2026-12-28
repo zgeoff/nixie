@@ -167,9 +167,6 @@ export function createTurns(send: (command: Command) => void, heard: () => void)
     acceptsTools() {
       return !discarded && (mode === 'automatic' || mode === 'playing');
     },
-    isAutomatic() {
-      return mode === 'automatic';
-    },
 
     // Nothing is asked for, and nothing plays.
     isIdle() {

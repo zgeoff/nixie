@@ -7,9 +7,9 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { ConnectForm } from './connect-form.tsx';
 
-test('it drops a token that got no answer once the form is gone', async () => {
+function setupTest() {
   const user = userEvent.setup();
-  const stub = buildStubNixie({}, { 'mail.connect': { kind: 'stopped', hasBegun: false } });
+  const stub = buildStubNixie({});
 
   const queryClient = new QueryClient();
 
@@ -20,17 +20,63 @@ test('it drops a token that got no answer once the form is gone', async () => {
     { nixie: stub.nixie },
   );
 
-  await user.type(page.getByLabelText('Address'), 'nixie@mail.example');
-  await user.type(page.getByLabelText('API token'), 'pear-tree-gate');
-  await user.click(page.getByRole('button', { name: 'Connect' }));
-  await page.findByRole('alert');
+  return { user, stub, queryClient, page };
+}
 
-  page.unmount();
+test('it drops a token that got no answer once the form is gone', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('mail.connect', { kind: 'stopped', hasBegun: false });
+
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'nixie@mail.example');
+  await ctx.user.type(ctx.page.getByLabelText('API token'), 'pear-tree-gate');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect' }));
+  await ctx.page.findByRole('alert');
+
+  ctx.page.unmount();
 
   await waitFor(() => {
     expect({
-      saves: queryClient.getMutationCache().getAll().length,
-      presses: openPresses.get(stub.nixie),
+      saves: ctx.queryClient.getMutationCache().getAll().length,
+      presses: openPresses.get(ctx.stub.nixie),
     }).toStrictEqual({ saves: 0, presses: undefined });
   });
+});
+
+test('it empties the token once nixie has one you typed with spaces around it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('mail.connect', { mailboxID: 'mailbox-1' });
+
+  const token = ctx.page.getByLabelText('API token');
+
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'nixie@mail.example');
+  await ctx.user.type(token, ' pear-tree-gate ');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect' }));
+
+  await waitFor(() => {
+    expect(token).toHaveValue('');
+  });
+});
+
+test('it keeps a token you typed during a save', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('mail.connect', { mailboxID: 'mailbox-1' });
+
+  const gate = ctx.stub.hold('mail.connect');
+  const token = ctx.page.getByLabelText('API token');
+
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'nixie@mail.example');
+  await ctx.user.type(token, 'pear-tree-gate');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect' }));
+  await ctx.page.findByRole('button', { name: 'Connecting…' });
+  await ctx.user.clear(token);
+  await ctx.user.type(token, 'plum-tree-gate');
+
+  gate.resolve();
+
+  await ctx.page.findByRole('button', { name: 'Connect' });
+
+  expect(token).toHaveValue('plum-tree-gate');
 });

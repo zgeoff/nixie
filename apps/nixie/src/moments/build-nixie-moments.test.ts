@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import type { ScriptedProvider, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import type { OutputOf } from '@heynixie/contract';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import type { InputOf } from '@heynixie/kernel/test-utils';
 import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import type { NixieOperations } from '../start/build-nixie-features.ts';
 
 type ModelRequest = ScriptedProvider['requests'][number];
 
@@ -35,7 +37,7 @@ async function setupTest() {
     });
   };
 
-  return {
+  const ctx = {
     you,
     scripted,
     usedModels: testHost.usedModels,
@@ -130,6 +132,72 @@ async function setupTest() {
 
       return posted.value.messageID;
     },
+
+    // Has the model keep your message as a moment, and returns the moment's short ID.
+    keepMoment: async (text: string, title: string) => {
+      await ctx.turn(text, { name: 'log_read', input: {} }, 'Noted.');
+
+      const [first = null] = ctx.readShown('log_read', /(?<id>msg_[a-z0-9]{4})/u);
+
+      await ctx.turn(
+        'Keep that.',
+        { name: 'moments_keep', input: { first, last: first, title } },
+        'Kept.',
+      );
+
+      const [momentID = null] = ctx.readShown('moments_keep', /(?<id>mom_[a-z0-9]{4})/u);
+
+      invariant(momentID !== null, 'the model read the ID of the moment');
+
+      return momentID;
+    },
+
+    // Creates the task Garden plan, which starts in an hour, and returns its ID.
+    createPlanTask: async (
+      settings: Pick<InputOf<NixieOperations['tasks.create']>, 'actions' | 'context'>,
+    ) => {
+      const created = await you.act('tasks.create', {
+        name: 'Garden plan',
+        brief: 'Draw it.',
+        when: { on: 'time.at', match: { at: testHost.clock.now() + 3_600_000 } },
+        ...settings,
+      });
+
+      invariant(created.kind === 'done', `the task ended ${JSON.stringify(created)}`);
+
+      return created.value.taskID;
+    },
+
+    // Starts the task Garden plan, whose model opens the moment. Returns the moment tools the
+    // model was offered and the result it read.
+    runPlanTask: async (momentID: string) => {
+      const listRequests = () => scripted.requests.filter((request) => ctx.isOfPlanTask(request));
+
+      scripted.push(
+        {
+          toolUses: [{ name: 'moments_read', input: { momentID, include: 'all' } }],
+          when: ctx.isOfPlanTask,
+        },
+        { text: 'I tried to open it.', when: ctx.isOfPlanTask },
+        { text: 'Noted.', when: (request) => !ctx.isOfPlanTask(request) },
+      );
+
+      testHost.advanceClock(3_600_000);
+
+      await waitFor(() => {
+        expect(listRequests()).toHaveLength(2);
+      });
+
+      const [start, end] = listRequests();
+
+      return {
+        tools: (start?.tools ?? [])
+          .map((tool) => tool.name)
+          .filter((name) => name.startsWith('moments_'))
+          .toSorted(),
+        result: end?.messages.findLast((message) => message.role === 'result'),
+      };
+    },
     readOnlyMoment: async () => {
       const found = await you.act('moments.find', {});
 
@@ -160,6 +228,8 @@ async function setupTest() {
       return read.kind === 'done' ? JSON.stringify(read.value) : read.kind;
     },
   };
+
+  return ctx;
 }
 
 test('it keeps a stretch by the IDs that the model finds in the log, and still reads it whole after the results in it expired', async () => {
@@ -497,6 +567,115 @@ test('it lets the scheduled model find moments, read their thread and reflect on
     { title: 'Harvest', reflections: [{ text: 'Pick early.' }] },
   ]);
 });
+
+test.each([
+  ['with memory and no list of tools', {}],
+  ['with memory and a list that names the tool', { actions: ['moments_read'] }],
+])('it opens a kept moment for a task %s', async (_title, settings) => {
+  const ctx = await setupTest();
+  const momentID = await ctx.keepMoment('The beans want shade.', 'Shade');
+
+  await ctx.createPlanTask(settings);
+
+  const run = await ctx.runPlanTask(momentID);
+
+  expect(run).toStrictEqual({
+    tools: expect.arrayContaining(['moments_read']),
+    result: expect.objectContaining({
+      name: 'moments_read',
+      isError: false,
+      text: expect.stringContaining('The beans want shade.'),
+    }),
+  });
+});
+
+test.each([
+  [
+    'without memory and with no list of tools',
+    { context: { memory: false } },
+    [
+      'moments_edit',
+      'moments_find',
+      'moments_keep',
+      'moments_link',
+      'moments_reflect',
+      'moments_restore',
+      'moments_retire',
+      'moments_unlink',
+    ],
+  ],
+  ['without memory and with an empty list', { actions: [], context: { memory: false } }, []],
+  ['with memory and an empty list', { actions: [] }, []],
+  [
+    'with memory and a list that leaves the tool out',
+    { actions: ['moments_find'] },
+    ['moments_find'],
+  ],
+])('it opens no kept moment for a task %s', async (_title, settings, tools) => {
+  const ctx = await setupTest();
+  const momentID = await ctx.keepMoment('The beans want shade.', 'Shade');
+
+  await ctx.createPlanTask(settings);
+
+  const run = await ctx.runPlanTask(momentID);
+
+  expect(run).toStrictEqual({
+    tools,
+    result: expect.objectContaining({
+      name: 'moments_read',
+      isError: true,
+      text: expect.stringMatching(/^(?!.*beans want shade)/su),
+    }),
+  });
+});
+
+test('it opens no kept moment for a stored task that names the tool and has memory off', async () => {
+  const ctx = await setupTest();
+  const momentID = await ctx.keepMoment('The beans want shade.', 'Shade');
+  const taskID = await ctx.createPlanTask({ actions: ['moments_find', 'moments_read'] });
+
+  // A change of memory alone keeps the stored list, which still names the tool.
+  await ctx.you.act('tasks.change', { taskID, context: { memory: false } });
+
+  const stored = await ctx.you.act('tasks.read', { taskID });
+  const run = await ctx.runPlanTask(momentID);
+
+  expect({ stored, run }).toStrictEqual({
+    stored: expect.objectContaining({
+      value: expect.objectContaining({
+        actions: ['moments.find', 'moments.read'],
+        context: { persona: true, memory: false },
+      }),
+    }),
+    run: {
+      tools: ['moments_find'],
+      result: expect.objectContaining({
+        name: 'moments_read',
+        isError: true,
+        text: expect.stringMatching(/^(?!.*beans want shade)/su),
+      }),
+    },
+  });
+});
+
+test.each([['moments_read'], ['moments']])(
+  'it refuses to create a task without memory whose list names %s',
+  async (action) => {
+    const ctx = await setupTest();
+
+    const created = await ctx.you.act('tasks.create', {
+      name: 'Garden plan',
+      brief: 'Draw it.',
+      actions: [action],
+      context: { memory: false },
+    });
+
+    expect(created).toMatchObject({
+      kind: 'refused',
+      refusal: { kind: 'memory-tools', tools: ['moments_read'] },
+    });
+  },
+);
 
 test('it leaves what a model typed for a reflection in its stored transcript alone once you forget the moment, and keeps it in context', async () => {
   const ctx = await setupTest();

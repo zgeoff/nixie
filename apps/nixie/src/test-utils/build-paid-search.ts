@@ -1,6 +1,6 @@
 import { defineFeature, done } from '@heynixie/kernel';
 import { z } from 'zod';
-import type { AddToNixie } from '../start/test-utils/start-test-nixie.ts';
+import type { AddToNixie } from '../start/test-utils/types.ts';
 
 // A paid tool that stands in for web search, which costs the given dollars for each search, or an
 // unknown price for null. It says that it changes nothing, as a search does, and takes no charge back.

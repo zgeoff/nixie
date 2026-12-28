@@ -88,7 +88,8 @@ export const TASK_PLACE_KINDS = [
 ] as const;
 
 // The memory and skill operations that a task has by a setting of its own, and what comes with the tool
-// that starts a task. A list of tools has to name those that write memory.
+// that starts a task. Memory brings some of its tools to a task by itself. The others need memory and
+// also have to be named by the task's list of tools, when it has one.
 export const TASK_SETTING_TOOLS = {
   memoryReads: ['memory.recall', 'memory.list-unused'],
   memoryWrites: [
@@ -98,6 +99,10 @@ export const TASK_SETTING_TOOLS = {
     'memory.restore',
     'memory.pin',
     'memory.move-topic',
+
+    // This one only reads. Opening a kept moment needs memory, but it can't come by itself, because a
+    // task whose list of tools leaves it out would then get it.
+    'moments.read',
   ],
   skillReads: ['skills.read'],
   starterReads: ['models.list-for-tasks'],

@@ -20,7 +20,7 @@ import type { TestNote } from '../../notebook/test-utils/write-test-note.ts';
 import type { NixieHost } from '../../start/open-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
-import type { PickedSurfaces } from '../../start/test-utils/start-test-nixie.ts';
+import type { PickedSurfaces } from '../../start/test-utils/types.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';

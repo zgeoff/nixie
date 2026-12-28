@@ -23,8 +23,10 @@ export function ProviderForm(props: ProviderFormProps): ReactNode {
 
   const connect = useSecretSave('images.connect', provider, {
     mutationKey: SETTINGS_CHANGE_KEY,
-    onSaved: () => {
-      setKey('');
+    onSaved: (saved) => {
+      if (key.trim() === saved.key) {
+        setKey('');
+      }
     },
     refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('images.read-settings') }),

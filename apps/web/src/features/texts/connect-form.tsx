@@ -63,9 +63,17 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
   const isWhole = Object.values(draft).every((value) => value.trim() !== '');
 
   const connect = useSecretSave('texts.connect', props.number ?? null, {
-    onSaved: () => {
-      setDraft({ ...EMPTY, number: props.number ?? '' });
-      props.onClosed?.();
+    onSaved: (saved) => {
+      if (draft.keySecret.trim() !== saved.keySecret) {
+        return;
+      }
+
+      if (FIELDS.every((one) => draft[one.name].trim() === saved[one.name])) {
+        setDraft({ ...EMPTY, number: props.number ?? '' });
+        props.onClosed?.();
+      } else {
+        setDraft({ ...draft, keySecret: '' });
+      }
     },
     refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('texts.read-number') }),

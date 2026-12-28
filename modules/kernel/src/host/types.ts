@@ -527,8 +527,6 @@ export type StartResult<Ops extends OperationMap> =
         | 'no-room'
         | 'newer-store'
         | 'projection'
-        | 'prefix-clash'
-        | 'duplicate-feature'
         | 'not-installed'
         | 'partial'
         | 'already-installed'

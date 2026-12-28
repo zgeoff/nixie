@@ -11,9 +11,11 @@ each picture in one library, which the user browses on the Images page.
   from" link to the picture that an edit started from.
 - forget: "Forget", then "Forget for good", takes the picture and its words. An edit of it stays,
   with "Forgotten" on its link.
-- settings: under "Drawing settings", the user saves a key for each provider, chooses a model for
-  each profile and picks the default profile. The profile shows catalog prices when available. The
-  user can't edit prices here. The section stays open while no provider is connected.
+- settings: under "Drawing settings", the user saves a key for OpenAI, Google Gemini or Venice. The
+  section stays open while no provider is connected.
+- models: "Add model" opens a catalogue that the user searches and filters. Each model the user adds
+  becomes a profile, and the user presses the star on a profile to make it the default. The page
+  shows each model's catalogue price or "Price unknown", and the user can't edit it.
 - photo: the assistant asks before a photo of the user's goes to a provider. The approval card shows
   the photo.
 
@@ -47,6 +49,18 @@ bun verify browser click --role link --name 'Open Storm'
 ```
 
 To draw at Google, connect it on the page, and add `"profile":"google"` to the JSON of `--draw`.
+
+To draw at Venice, connect it on the page, then add a model from the catalogue:
+
+```wringer
+bun verify browser click --role button --name 'Add model'
+bun verify browser type --label 'Search models' --value 'z-image'
+bun verify browser click --role button --name Add
+bun verify browser snapshot --until-text 'venice-z-image-turbo'
+```
+
+Then add `"profile":"venice-z-image-turbo"` to the JSON of `--draw`, and leave out `edit`, because
+this model can't edit a picture.
 
 To see the card for a photo, queue a reply and send a photo. Then look up the photo's short ID, with
 the `data.file` that `send-upload` printed as `<file>`:

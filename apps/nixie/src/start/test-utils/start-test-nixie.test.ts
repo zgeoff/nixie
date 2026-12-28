@@ -10,7 +10,7 @@ import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
 import { buildShedFeature } from './build-shed-feature.ts';
 import { startTestNixie } from './start-test-nixie.ts';
-import type { AddToNixie } from './start-test-nixie.ts';
+import type { AddToNixie } from './types.ts';
 
 async function setupTest() {
   const stack = new AsyncDisposableStack();
