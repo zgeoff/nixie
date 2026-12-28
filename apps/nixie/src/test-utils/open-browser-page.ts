@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { toSettledResult } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 
 // How long one click waits for its button to sit still in view. Chrome needs 2 frames for that, so a
@@ -101,16 +102,22 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     });
   };
 
-  // Clicks as a person does, so a button that is hidden, transparent or covered fails the test. A
-  // late read can move the button out of view or from under the pointer, so each try finds it again,
-  // until the button hears a click. A click that leaves the page counts as heard.
+  // Clicks as a person does, so a button that is hidden, transparent or covered fails the test. Each
+  // try finds the button again until a click by hand reaches it, because a late read can move it or
+  // keep it off. The window hears the click before the page's own handlers can stop it.
   const clickButton = async (label: string): Promise<void> => {
     const script = `(() => {
       const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
       document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
+      globalThis.removeEventListener('click', globalThis.hearClickByTest, { capture: true });
       globalThis.isClickHeardByTest = false;
+      globalThis.hearClickByTest = (event) => {
+        if (!event.isTrusted || !button?.contains(event.target)) return;
+        globalThis.isClickHeardByTest = true;
+        globalThis.removeEventListener('click', globalThis.hearClickByTest, { capture: true });
+      };
+      globalThis.addEventListener('click', globalThis.hearClickByTest, { capture: true });
       button?.setAttribute('data-clicked-by-test', '');
-      button?.addEventListener('click', () => { globalThis.isClickHeardByTest = true; }, { capture: true, once: true });
       button?.scrollIntoView({ block: 'nearest' });
       return button !== undefined;
     })()`;
@@ -123,9 +130,12 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
 
         await view.click('[data-clicked-by-test]', { timeout: clickTryMs });
 
-        const isHeard: unknown = await view.evaluate('globalThis.isClickHeardByTest !== false');
+        // A read that fails met a page that was leaving, so the click left it.
+        const heard = await toSettledResult(
+          view.evaluate('globalThis.isClickHeardByTest !== false'),
+        );
 
-        expect(isHeard).toBe(true);
+        expect(heard.status === 'rejected' || heard.value === true).toBe(true);
       },
       { label },
     );
