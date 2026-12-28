@@ -33,6 +33,11 @@ The agent frames messages from nixie separately from the user's words. For examp
 to summarise the conversation comes from nixie even though it goes to the model as a user message.
 nixie cannot infer who authorised an action from the role on a message.
 
+## A turn with no reply
+
+The assistant can end any turn without more words, even a turn that answers a message from the user.
+nixie records that the silence is on purpose, so the client draws no notice for it.
+
 ## Where the provider's reply goes
 
 ```mermaid

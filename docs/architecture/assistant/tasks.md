@@ -49,7 +49,8 @@ When a turn ends, nixie checks whether questions, requests for answers or unread
 wake the task. It saves that decision together with the end of the turn. A restart between the two
 could otherwise strand a task with nothing left to wake it.
 
-The task can send its last reply as a report. If the task has no answer, nixie can tell its starter
-how the work ended. A failure on a scheduled start needs a separate notice because nobody is waiting
-for a reply. If the task that started the work has ended, the conversation can still hear about the
-failure.
+The task reports the reply of the turn that ends the task run. A reply that the assistant gives
+while the task run still waits is progress, and nixie never reports it. If the task has no answer,
+nixie can tell its starter how the work ended. A failure on a scheduled start needs a separate
+notice because nobody is waiting for a reply. If the task that started the work has ended, the
+conversation can still hear about the failure.
