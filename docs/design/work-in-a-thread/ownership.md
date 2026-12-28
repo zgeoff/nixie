@@ -74,8 +74,8 @@ type DirectoryEntry =
 ```
 
 The kernel supplies `Actor` and `SubjectRef`. A resolved worker holds no authority until the host
-issues it a capability. A held or stopped worker makes no model request and no tool call. Show you
-why it is held. Never fall back to the default agent.
+issues it a capability. A held or stopped worker makes no model request and no tool call. Show the
+reason it is held. Never fall back to the default agent.
 
 ### Identity and permission
 
@@ -199,6 +199,7 @@ the visible history from events, without creating deliveries or new IDs on a reb
   own tools for it. Leave it held otherwise.
 - Start each agent's context from messages it sent or received in that thread. Keep unknown authors
   unknown.
+- Keep the wake limit you set.
 - Keep the mark on messages that only you could see, and leave them out of every agent's lookup.
 - Post no reports, completion messages or upgrade notices, and wake nobody because of the upgrade.
   Keep failure notices, briefs and posts already in history as they are.
@@ -240,7 +241,7 @@ the visible history from events, without creating deliveries or new IDs on a reb
   approval from covering another.
 - **A message changes no permission.** An agent may act on another agent's message only where its
   own rules allow. Your existing ask and deny rules cover every agent by [default](#existing-rules),
-  so they still apply when it does.
+  so they still apply when an agent acts on one.
 - **Hold older work when no existing record enforces its limits.** Carrying the limits into ordinary
   turns would need a second set of permissions for each thread. The cost is that you must review
   narrowed tasks before they run again. From reading the code, a task's limits are stored with its

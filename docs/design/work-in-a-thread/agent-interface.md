@@ -48,7 +48,7 @@ Leave out the sentence about telling another thread when the agent doesn't have 
 
 ### In every thread
 
-> You are Rowan. You can read and write shared memory.
+> You are Rowan, in thread trip. You can read and write shared memory.
 >
 > Kit can read this thread and write here at any time. Kit sees the text you write outside tool
 > calls, including text before a call.
@@ -91,7 +91,7 @@ await nixie.reminders.set({
   name: 'Ferry fares',
   note: 'Compare the ferry fares with a bike. Send thread trip the best one.',
   when: { schedule: everyFridayAtNine },
-  threadID: 'fares', // Proposed: leave it out for a fresh thread each time.
+  threadID: 'fares', // Reuses this thread. Proposed: without it, each note opens a fresh one.
 });
 // → { reminderID: 'weekly', timing: 'every Friday at 09:00', next: [/* 3 times */] }
 ```
@@ -146,9 +146,9 @@ threads_change_model(model)
 reminders_set(name, note, when, agentID?, threadID?)
   Sets a reminder that comes once or repeats. Returns its reminderID, its time in
   words and its next 3 times. The note goes to one agent, you unless you set
-  agentID. Set threadID to have it come in that thread, where the agent must
-  already take part. Omit threadID to open a fresh thread each time, and put the
-  facts it needs in the note. Kit can see the note when it comes.
+  agentID. Set threadID to have it come in that thread, this one included. The
+  agent must already take part there. Omit threadID to open a fresh thread each
+  time, and put the facts it needs in the note. Kit can see the note when it comes.
 
 models_list(agentID?)
   Lists available models by name and purpose. Set agentID for the models you can
@@ -191,7 +191,7 @@ type Summary = {
 };
 type Page = { items: Summary[]; next: string | null };
 // An exact read returns one. Message holds the stored fields of a thread's message.
-type ReadMessage = Pick<Message, 'messageID' | 'author' | 'originThreadID'> & { text: string };
+type ReadMessage = Pick<Message, 'messageID' | 'author' | 'originThreadID' | 'text'>;
 ```
 
 - Take the author and origin on a read from the

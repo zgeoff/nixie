@@ -68,7 +68,7 @@ Use one assembly for every thread and every turn. The
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Shared guidance                   | Start with the editable explanation of nixie. Explain who wrote a message and how to treat pasted material, quotes and tool output.                                                                                                    |
 | Agent                             | Name the agent. Include its optional persona and instructions. State whether it can use shared memory.                                                                                                                                 |
-| Thread                            | Explain who sees the agent's text, what can interrupt it and how to end silently. Include guidance for enabled features.                                                                                                               |
+| Thread                            | Give the thread's ID. Explain who sees the agent's text, what can interrupt it and how to end silently. Include guidance for enabled features.                                                                                         |
 | Turn input, after the system text | Supply the actual tool definitions and ordered messages, each with its author and any other thread it came from. Include only messages and results that reached or came from this agent here, their summary, and its memory and files. |
 
 Let the user edit shared wording, layout, persona and agent instructions. Show generated facts about
@@ -86,7 +86,7 @@ separate prompts for calls and summarization.
 - Save edits for the next new turn. Pin the rendered text, source versions and tool definitions for
   that turn. Reuse them on restart subject to [access changes](ownership.md). If the transcript
   still opens with older definitions, replace those definitions at the turn boundary without losing
-  the messages this agent sent or received. Record the new opening with the rendered definitions
+  the context this agent has in the thread. Record the new opening with the rendered definitions
   before the first request that uses them. Never start a turn for a prompt edit alone.
 
 ## Inspect the input

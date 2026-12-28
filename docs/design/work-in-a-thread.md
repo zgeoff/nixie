@@ -34,7 +34,8 @@ leaves them out.
 ## Walkthrough
 
 Rowan and Slate are both in Trip. Rowan's tools include fare lookup, booking lookup, threads and
-reminders. Reading a booking needs your approval.
+reminders. Reading a booking needs your approval. The agents choose what to say and where, so your
+threads can read differently. Delivery, approvals and restarts always follow the contracts below.
 
 1. **Ask in Trip.** On Wednesday you ask Rowan to check the ferry fares now and each Friday. Rowan
    opens Ferry fares with a request for today's comparison, and sets a reminder there for the
@@ -47,7 +48,8 @@ reminders. Reading a booking needs your approval.
 4. **Restart, then approve.** The card still names the original action. Rowan reads the booking once
    and gets the result in Ferry fares.
 5. **Hear about it in Trip.** Rowan writes both fares in Ferry fares, sends the best one to Trip and
-   ends silently. You see one more message in Trip. Slate and Rowan each receive it there.
+   ends silently. You see one more message in Trip. Slate and Rowan each receive it there, and
+   either may reply.
 6. **Ask later.** On Monday you ask in Ferry fares why the evening boat was dearer. Rowan answers
    from the same context, with the same tools.
 
@@ -69,7 +71,7 @@ await nixie.reminders.set({
   name: 'Ferry fares',
   note: 'Compare the ferry fares with a bike. Send thread trip the best one.',
   when: { schedule: everyFridayAtNine },
-  threadID: fares.threadID, // Proposed: leave it out for a fresh thread each time.
+  threadID: fares.threadID, // Reuses this thread. Proposed: without it, each note opens a fresh one.
 });
 // → { reminderID: 'weekly', timing: 'every Friday at 09:00', next: [/* 3 times */] }
 
@@ -106,6 +108,7 @@ interface Message {
     | { readonly kind: 'user' }
     | { readonly kind: 'agent'; readonly agentID: string }
     | { readonly kind: 'reminder'; readonly reminderID: string };
+  readonly text: string; // For a reminder, today's wording: name, note, set time and any lateness.
   readonly originThreadID: string | null; // The thread the author wrote from, if another one.
   readonly replyTo: string | null;
   readonly recipientMembershipIDs: readonly string[]; // Who gets it as input. Others can read it.
@@ -138,7 +141,10 @@ interface ReminderDestination {
 - Let an agent with `threads_send` write to any ordinary thread. It needn't take part there, and
   writing there doesn't add it.
 - Deliver to everyone taking part when the message commits, including the same agent's context
-  there. Treat it as another agent's post, and count it toward the wake limit.
+  there. Treat it as another agent's post, and count it toward the wake limit. Count the first
+  message of a thread that an agent opens too.
+- Return a receipt that the message is stored. At the wake limit, wake nobody and show the notice to
+  you only.
 - Show the author and a link to the origin thread, so a recipient knows where to answer.
 - Never post an agent's reply, result or status in another thread for it. Never wake the agent that
   opened a thread because a turn there ended.
@@ -152,9 +158,9 @@ interface ReminderDestination {
   under a key made from the reminder and its due time. For a fresh thread, create the thread in that
   transaction too.
 - Show the note in the thread as a reminder. Never show it as your words, to you or to a model.
-- Refuse to set a reminder for a thread where the agent doesn't take part. If the agent has left by
-  the time the note is due, hold the reminder and tell you why. Never add the agent to the thread or
-  choose another one.
+- Refuse to set a reminder for a thread where the agent doesn't take part. If the agent has left or
+  the thread is gone by the time the note is due, hold the reminder and tell you why. Never add the
+  agent to the thread or choose another one.
 - Retry a delivery that fails. Never retry because the agent's work looks unfinished: nixie knows
   only that it delivered the note.
 - Deliver the next note on time, even if an action from the last one still waits.
@@ -169,8 +175,9 @@ interface ReminderDestination {
   own summaries of them. Keep other agents' tool results and instructions out.
 - Let an agent with a read tool look up any ordinary thread. A lookup wakes nobody and grants no
   tool, account, file or approval. [Reading limits](work-in-a-thread/ownership.md) still apply.
-- Choose the agent's model, instructions and tools again at the start of each turn. Your approved
-  change then takes effect on the next turn, in every thread.
+- Choose the agent's model, instructions and tools again at the start of each turn. A change to the
+  agent's settings takes effect on its next turn in every thread. A model chosen for one thread
+  changes only that agent there, and stays when the preferred model changes.
 
 ### Actions and approvals
 
@@ -204,10 +211,10 @@ interface ReminderDestination {
 ## Designer's calls and assumptions
 
 - **A new reminder opens a fresh thread unless it names one.** A weekly check then starts without
-  last week's discussion. For a reminder that belongs in a conversation, such as "remind me here at
-  six", the agent passes that thread's ID.
-- **A reminder waits for the draft, and a person's message interrupts it.** You are present when you
-  write. A note can wait for one reply.
+  last week's discussion. To keep using one thread, such as for "remind me here at six", the agent
+  passes that thread's ID.
+- **A reminder waits for the draft, and a person's message interrupts the draft.** You are present
+  when you write. A note can wait for one reply.
 - **Each agent has its own actor.** In the
   [calendar experiment](work-in-a-thread/spikes/independent-work/results.md#calendar), two agents
   that shared an actor also shared a permanent approval. A new actor also escaped restrictions that
@@ -238,8 +245,8 @@ These defaults are also proposed. Find the open choices in the
    no wake in Trip except from your request and those messages. Check the saved model inputs as well
    as the visible history.
 2. Crash before and after a fresh-thread reminder commits. Expect one thread and one note.
-3. Remove the agent from the thread before its reminder is due. Expect a held reminder, a notice to
-   you and no note in the thread.
+3. Remove one of two agents from a thread before its reminder is due. Expect a held reminder, a
+   notice to you and no note in the thread.
 4. Upgrade a store with an existing reminder and a recurring task limited to one tool. Expect the
    same destination for the reminder. Expect the task held and listed before you resume nixie, and
    no turn that gives its instructions wider tools.
@@ -255,7 +262,8 @@ These defaults are also proposed. Find the open choices in the
 
 Two agents can also book the same thing twice, because each booking has its own key. That can't
 always be undone, so keep the [proposed approval for each booking](work-in-a-thread/multiplayer.md)
-until you choose another protection.
+until you choose another protection. That rule covers only threads with several agents. In separate
+threads, each agent follows its own rules, and two bookings can still happen.
 
 ## Builder decides
 

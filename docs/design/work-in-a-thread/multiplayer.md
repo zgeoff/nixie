@@ -84,8 +84,8 @@ request. Never replay a tool solely because another participant spoke. If an age
 with unread posts, wake it once for the batch.
 
 The wake limit is the existing setting for how many times in a row agents can wake each other. It
-applies to posts from agents, including messages from another thread. Your post always interrupts
-and wakes.
+applies to posts from agents, including messages from another thread and the first message of a
+thread that an agent opens. Your post always interrupts and wakes.
 
 - Interrupt a draft for a peer's post only when the post would wake that agent. At the wake limit,
   let the draft finish. An approval answer or a due reminder never interrupts a draft.
@@ -94,15 +94,16 @@ and wakes.
 - Do not wait for everyone before publishing. Two agents can still commit replies before either
   reads the other's. Keep both and deliver each to the other agent. Show each live draft under its
   own author. Only committed messages reach peers.
-- Silence is a successful turn with no post. It wakes nobody. Preserve the configured wake limit
-  across restarts. Count one hop per peer reply, independent of audience size. Count a message from
-  another thread as a peer post, even from the same agent or in a thread with one agent. For a batch
-  of peer messages use the highest incoming count. This differs from the runner's current
-  lowest-count choice. Limit the change to peer posts.
-- A new human post or due reminder starts a new chain even in a mixed batch. A peer post, approval
-  answer, tool result, retry or internal timer keeps the existing count, including when a peer post
-  interrupts a draft. At the limit keep the message readable without waking a peer. Show the limit
-  notice to the person only. A pending tool can still finish.
+- Silence is a successful turn with no post. It wakes nobody.
+- Count one wake per agent's post, however many agents receive it. Count a message from another
+  thread the same way, even from the same agent or in a thread with one agent.
+- When several agents' posts arrive together, continue from the highest count. The runner uses the
+  lowest today. Change that only for agents' posts.
+- Start the count again at a new human post or a due reminder, even when an agent's post arrives
+  with it. Keep the count through an approval answer, a tool result, a retry, an internal timer and
+  a restart.
+- At the limit, keep the message readable without waking a peer. Show the limit notice to the person
+  only. A pending tool can still finish.
 
 ## One request to book, two agents ready
 

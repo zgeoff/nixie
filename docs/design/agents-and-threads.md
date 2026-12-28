@@ -118,8 +118,8 @@ approval first. An agent gains no permission by asking another agent to act, or 
 
 Ask Rowan to check the fares now and each Friday. Rowan starts today's comparison and sets a
 reminder for the Fridays. When it comes due, Rowan gets the note in Ferry fares and starts work,
-even if you're chatting there. You can see the note in the thread, marked as a reminder. A reminder
-can also open a fresh thread each time.
+even if you're chatting there. You can see the note in the thread, marked as a reminder. Rowan chose
+that thread when setting the reminder. The proposed default opens a fresh thread each time.
 
 Tell Rowan in Ferry fares when you want something different. You can interrupt a reply, cancel an
 action that waits for approval, or cancel the reminder. Each leaves the other two alone.
