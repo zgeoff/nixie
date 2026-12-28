@@ -70,9 +70,12 @@ function placeTurn(turn: Turn, input: PlaceTurnsInput): readonly Placed[] {
   const endText = formatTurnEnd(turn, cutIn !== -1);
   const cutText = input.cutTexts.get(turn.turnID);
 
-  // the totals follow the last tool, or stand alone for a turn that used none
+  // The totals follow the last tool, or stand alone for a turn that used none. A silent turn that used
+  // none leaves no line.
   const lines =
-    groups.length === 0 && !isRunning ? [{ spot: end, atMs: endedAtMs, tools: [] }] : groups;
+    groups.length === 0 && !isRunning && !turn.isSilent
+      ? [{ spot: end, atMs: endedAtMs, tools: [] }]
+      : groups;
 
   return [
     ...(turn.compaction === null

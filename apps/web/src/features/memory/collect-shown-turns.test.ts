@@ -8,6 +8,7 @@ test('it lists the memories that each turn was shown, and leaves out a turn that
     endedAtMs: null,
     outcome: null,
     replyID: null,
+    isSilent: false,
     tools: [],
     context: null,
     failedSummaries: 0,

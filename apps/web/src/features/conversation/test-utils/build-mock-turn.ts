@@ -8,6 +8,7 @@ export function buildMockTurn(overrides: Partial<Turn> = {}): Turn {
     endedAtMs: 1_800_000_002_000,
     outcome: 'finished',
     replyID: 'msg-2',
+    isSilent: false,
     tools: [],
     context: null,
     failedSummaries: 0,

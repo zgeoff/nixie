@@ -72,6 +72,27 @@ test('it tells what a turn did, with no words', async () => {
   });
 });
 
+test('it tells a turn that ended silently from one with an empty reply', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] }, { text: '' });
+
+  await ctx.say('Dig.');
+  await ctx.settle();
+  await ctx.say('Dig again.');
+  await ctx.settle();
+
+  const turns = await ctx.readTurns();
+
+  expect(turns).toMatchObject({
+    kind: 'done',
+    value: [
+      { outcome: 'finished', isSilent: true, tools: [] },
+      { outcome: 'finished', isSilent: false },
+    ],
+  });
+});
+
 test('it leaves out the turns that ended by the time, and keeps the one that is open', async () => {
   const ctx = await setupTest();
 

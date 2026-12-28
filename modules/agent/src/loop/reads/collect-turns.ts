@@ -75,17 +75,22 @@ function collectFailedSummaries(
 
 function pickEnd(
   records: readonly LoopRecord[],
-): Pick<TurnView, 'endedAtMs' | 'outcome' | 'replyID'> {
+): Pick<TurnView, 'endedAtMs' | 'outcome' | 'replyID' | 'isSilent'> {
   const ended = records.findLast((record) => record.kind === 'turn-ended');
 
   if (ended?.kind !== 'turn-ended') {
-    return { endedAtMs: null, outcome: null, replyID: null };
+    return { endedAtMs: null, outcome: null, replyID: null, isSilent: false };
   }
 
   const answer = records.findLast((record) => record.kind === 'message');
   const reply = answer?.kind === 'message' && answer.stop !== 'tool_uses' ? answer.reply : null;
 
-  return { endedAtMs: ended.atMs, outcome: ended.outcome, replyID: reply?.id ?? null };
+  return {
+    endedAtMs: ended.atMs,
+    outcome: ended.outcome,
+    replyID: reply?.id ?? null,
+    isSilent: ended.silent,
+  };
 }
 
 function pickContext(records: readonly LoopRecord[]): TurnView['context'] {

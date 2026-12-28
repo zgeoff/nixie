@@ -124,6 +124,17 @@ test('it gives a turn that used no tool a line of totals above its reply', () =>
   expect(placed).toStrictEqual([['question', [{ tools: [], hasTotals: true }]]]);
 });
 
+test('it leaves no line for a turn that ended silently and used no tool', () => {
+  const ctx = setupTest();
+
+  const placed = ctx.place({
+    messages: [ctx.question],
+    turns: [buildMockTurn({ startedAtMs: 1010, endedAtMs: 1500, replyID: null, isSilent: true })],
+  });
+
+  expect(placed).toStrictEqual([]);
+});
+
 test('it shows the tools of a turn that runs, with no totals yet', () => {
   const ctx = setupTest();
 

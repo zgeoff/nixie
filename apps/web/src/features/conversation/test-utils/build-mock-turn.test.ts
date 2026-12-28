@@ -8,6 +8,7 @@ test('it builds a finished turn with each override', () => {
     endedAtMs: 1_800_000_002_000,
     outcome: 'finished',
     replyID: null,
+    isSilent: false,
     tools: [],
     context: null,
     failedSummaries: 0,

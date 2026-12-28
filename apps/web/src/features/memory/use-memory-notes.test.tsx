@@ -36,6 +36,7 @@ function setupTest() {
     endedAtMs,
     outcome: null,
     replyID: null,
+    isSilent: false,
     tools: [],
     context: null,
     failedSummaries: 0,

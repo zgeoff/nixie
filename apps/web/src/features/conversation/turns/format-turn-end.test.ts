@@ -17,6 +17,10 @@ test.each([
 ] as const)(
   'it words a turn that ended as %p with the reply %p and a cut-in %p',
   (outcome, replyID, hasCutIn, expected) => {
-    expect(formatTurnEnd({ outcome, replyID }, hasCutIn)).toBe(expected);
+    expect(formatTurnEnd({ outcome, replyID, isSilent: false }, hasCutIn)).toBe(expected);
   },
 );
+
+test('it says nothing of a turn that ended silently on purpose', () => {
+  expect(formatTurnEnd({ outcome: 'finished', replyID: null, isSilent: true }, false)).toBeNull();
+});

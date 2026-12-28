@@ -2,13 +2,15 @@ import { match } from 'ts-pattern';
 import type { Turn } from './types.ts';
 
 // How a turn ended, when you need to know. A failed turn shows no line, because the message under it
-// says why it failed.
+// says why it failed, and a turn that was silent on purpose needs none.
 export function formatTurnEnd(
-  turn: Pick<Turn, 'outcome' | 'replyID'>,
+  turn: Pick<Turn, 'outcome' | 'replyID' | 'isSilent'>,
   hasCutIn: boolean,
 ): string | null {
   return match(turn.outcome)
-    .with('finished', () => (turn.replyID === null ? 'This turn ended with no reply.' : null))
+    .with('finished', () =>
+      turn.replyID === null && !turn.isSilent ? 'This turn ended with no reply.' : null,
+    )
     .with('interrupted', () => (hasCutIn ? 'Your message cut in.' : 'You interrupted this turn.'))
     .with(
       'limit',
