@@ -21,7 +21,7 @@ the sections below say.
 
 | Suite                                                                                                            | What it checks                                                                         |
 | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| [`build-imp-port.imp.test.ts`](../../adapters/sandbox-imp/src/port/build-imp-port.imp.test.ts)                   | impd itself: sleep and wake keep files, no network, and a reverse forward over a sleep |
+| [`build-imp-port.imp.test.ts`](../../adapters/sandbox-imp/src/port/build-imp-port.imp.test.ts)                   | impd preserves files, network isolation and a reverse forward across sleep and wake    |
 | [`start-imp-runtime.imp.test.ts`](../../adapters/sandbox-imp/src/runtime/start-imp-runtime.imp.test.ts)          | answers, isolation, disposal after use and reuse of persistent sandboxes               |
 | [`start-sandboxes-host.imp.test.ts`](../../apps/nixie/src/sandboxes/test-utils/start-sandboxes-host.imp.test.ts) | a nixie killed at each of six points of an image change leaves one imp, with its files |
 
@@ -84,9 +84,9 @@ Before the first release, also check these by hand:
 
 ## Clean up
 
-An interrupted test can leave imps behind. List them first. Remove only imps you can identify as
-belonging to that test. A name starting with `nixie-sbx-` or `nixie-test-` alone doesn't identify
-the test. A running nixie uses `nixie-sbx-` too.
+An interrupted test can leave imps behind. List them first. Remove only imps you know belong to that
+test. A name starting with `nixie-sbx-` or `nixie-test-` alone doesn't identify the test. A running
+nixie uses `nixie-sbx-` too.
 
 ```bash
 impz list

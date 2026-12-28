@@ -54,18 +54,17 @@ working directory holds the file in `data.endpoints.db` of `bun verify status`. 
 `kill -9`, and the harness starts it again on the same data.
 
 On a fresh local install, the harness adds, uses and revokes a passkey to connect a tool server. The
-Passkeys page can list that removed key beside "You have no passkey yet." The harness can show the
-case with no live key. It can't show the case where nobody ever added one.
+Passkeys page can list that removed key beside "You have no passkey yet." You can test what happens
+when no live key remains. You can't test an install that never had a passkey.
 
-Before adding a passkey, record the last event sequence:
+Before adding a passkey, record the last event sequence number.
 
 ```wringer
 bun verify db query "select coalesce(max(seq), 0) as baseline from events_log"
 ```
 
-Open `/passkeys` and add a passkey with a code from the host, as the
-[devices map](feature-devices.md) says. Lock the browser and open it again. Replace `<baseline>`
-with the number you recorded:
+On `/passkeys`, [add a passkey](feature-devices.md) with a code from the host. Lock the browser and
+open it again. Replace `<baseline>` with the number you recorded.
 
 ```wringer
 bun verify browser click --role button --name 'Lock now'

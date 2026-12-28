@@ -31,7 +31,7 @@ follow [Run nixie with Compose](compose.md).
    pulumi config set --secret sandboxToken
    ```
 
-   For the S3 example, enter the access key ID and secret access key for both repositories:
+   For the S3 example, enter the access key ID and secret access key for both repositories.
 
    ```bash
    pulumi config set --secret storageKeyID
@@ -130,16 +130,15 @@ wrote since the upgrade.
    `pulumi up --refresh`, and skip the steps below.
 
 2. Do steps 1 to 5 of [Restore a backup](#restore-a-backup), with the `image` of the new release for
-   `<nixie_image>`, that folder as `<copy_folder>` after `--from`, and omit the whole
-   `initContainers` section. Use the copy folder in both commands. To cancel, delete the restore pod
-   and leave nixie stopped.
+   `<nixie_image>`, and omit the whole `initContainers` section. In both commands, use that folder
+   as `<copy_folder>` after `--from`. To cancel, delete the restore pod and leave nixie stopped.
 
    Expect: a last line that starts with `restored /data/nixie.db from <copy_folder>`.
 
 3. In your program, put back the old component version, the old `image`, and each setting that you
    changed for the new release.
 4. Delete the restore pod, then start the old release with Pulumi. Never run `kubectl scale` here,
-   because it would start the new release, which upgrades the store again:
+   because it would start the new release, which upgrades the store again.
 
    ```bash
    kubectl --namespace nixie delete pod nixie-restore &&
@@ -162,13 +161,13 @@ wrote since the upgrade.
 
 ## Restore a backup
 
-A restore replaces the store, and loses what nixie wrote since the backup. On a new cluster,
-[install](#install) with the saved root key and passwords. Give the installation read-only access to
-the repositories until you verify the restore. Otherwise the empty installation can replace the keys
-you need. Stop the old installation before you start the replacement.
+When you restore a backup, you replace the store and lose everything nixie wrote since the backup.
+On a new cluster, [install](#install) with the saved root key and passwords. Give the installation
+read-only access to the repositories until you verify the restore. Otherwise the empty installation
+can replace the keys you need. Stop the old installation before you start the replacement.
 
-1. Stop nixie and its backup job. When the cluster you lost still runs, stop both there too, because
-   a backup job that goes on can replace the keys in storage that you restore from:
+1. Stop nixie and its backup job. If the old cluster still runs, stop both there too. A backup job
+   on either cluster can overwrite the keys you need for the restore.
 
    ```bash
    kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":true}}'
@@ -243,11 +242,11 @@ you need. Stop the old installation before you start the replacement.
    kubectl --namespace nixie wait --for=condition=Ready pod/nixie-restore --timeout=30m
    ```
 
-   Stop if either command fails. If the pod disappears, the fetched copy goes with it. A replacement
-   pod needs a fresh preview before you confirm.
+   Stop if either command fails. If the pod disappears, the fetched copy goes with it. If you
+   replace the pod, preview the restore again before you confirm.
 
    On a new cluster only, check that the claim holds just the installation you can discard. Move its
-   store aside once so nixie can use the keys from the backup:
+   store aside once so nixie can use the keys from the backup.
 
    ```bash
    kubectl --namespace nixie exec nixie-restore -c restore -- sh -ec '
@@ -262,7 +261,7 @@ you need. Stop the old installation before you start the replacement.
    If the move fails or you lose the connection, leave nixie stopped. Inspect both folders. Continue
    only when `aside` holds the entire empty store and no `nixie.db*` remains in `/data`.
 
-4. Preview the restore in the same pod:
+4. Preview the restore in the same pod.
 
    ```bash
    kubectl --namespace nixie exec nixie-restore -c restore -- nixie restore --from /restore/newest
@@ -296,7 +295,7 @@ you need. Stop the old installation before you start the replacement.
    both folders. On success, skip step 5. Keep the replacement cluster's backups suspended so the
    empty store can't replace your backup keys.
 
-5. Only when you accept every warning, confirm in that same pod:
+5. Confirm in the same pod only if you accept every warning.
 
    ```bash
    kubectl --namespace nixie exec nixie-restore -c restore -- nixie restore --from /restore/newest --yes
@@ -308,7 +307,7 @@ you need. Stop the old installation before you start the replacement.
 
 6. For a copy from before an upgrade, return to step 3 of
    [Go back to the copy from before an upgrade](#go-back-to-the-copy-from-before-an-upgrade).
-   Otherwise delete the pod, then start nixie only after deletion succeeds:
+   Otherwise delete the pod, then start nixie only after deletion succeeds.
 
    ```bash
    kubectl --namespace nixie delete pod nixie-restore &&
@@ -323,7 +322,7 @@ you need. Stop the old installation before you start the replacement.
    until you resume. Then press **Resume nixie** in the banner, or run `nixie resume` in the pod as
    step 6 of [Install](#install) runs `nixie enrol-code`.
 
-8. After a restore on a new cluster, restore write access to both repositories. Restart backups:
+8. After a restore on a new cluster, restore write access to both repositories. Restart backups.
 
    ```bash
    kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
