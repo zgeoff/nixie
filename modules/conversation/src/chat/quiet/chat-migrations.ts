@@ -1,5 +1,6 @@
 import type { Migration } from '@heynixie/kernel';
 import { sql } from 'kysely';
+import { THREAD_MIGRATION } from '../../thread/thread-migration.ts';
 
 export const CHAT_MIGRATIONS: readonly Migration[] = [
   {
@@ -26,4 +27,5 @@ export const CHAT_MIGRATIONS: readonly Migration[] = [
         send_id TEXT PRIMARY KEY) STRICT`.execute(db);
     },
   },
+  THREAD_MIGRATION,
 ];

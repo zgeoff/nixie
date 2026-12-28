@@ -5,6 +5,7 @@ import type { KernelPorts, Policy } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import type { ConversationCaller } from '../thread/types.ts';
 import { buildPlainSurface } from './build-plain-surface.ts';
 import { buildYard, createYardJobs } from './build-yard.ts';
 import { createTestConversation } from './create-test-conversation.ts';
@@ -21,11 +22,17 @@ const turnSchema = z.object({ outcome: z.string().nullable(), tools: z.array(too
 const turnsSchema = z.array(turnSchema);
 const THREAD = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
 
+type TalkHostOptions = Pick<
+  TestConversationOptions,
+  'renderCompaction' | 'renderSystem' | 'checkModel' | 'findToolOperations'
+> & {
+  // Operations every thread may call, beside the yard's.
+  readonly operations?: readonly string[];
+};
+
 // The conversation on a host whose workers run, with a scripted model that can dig, post letters and
 // ask to forget. A test restarts it or crashes it, and goes on with the same model and the same jobs.
-export async function startTalkHost(
-  options: Pick<TestConversationOptions, 'renderCompaction'> = {},
-) {
+export async function startTalkHost(options: TalkHostOptions = {}) {
   const owner = { id: 'owner', label: 'Owner' };
   const assistant = { id: 'assistant', label: 'Assistant' };
   const scripted = buildScriptedProvider();
@@ -53,7 +60,12 @@ export async function startTalkHost(
       assistantID: assistant.id,
       scripted,
       surfaces: [buildPlainSurface()],
-      operationsFor: () => ['yard.dig', 'yard.mail', 'conversation.forget'],
+      operationsFor: () => [
+        'yard.dig',
+        'yard.mail',
+        'conversation.forget',
+        ...(options.operations ?? []),
+      ],
       onUpdate: (update) => {
         updates.push(update.kind);
       },
@@ -66,6 +78,8 @@ export async function startTalkHost(
       policy: built.guardPolicy(decide),
       outbox: built.outbox,
       open: built.open,
+      readInbox: built.readInbox,
+      canReadRecord: built.canReadRecord,
     };
   };
 
@@ -226,5 +240,11 @@ export async function startTalkHost(
       testHost = await testHost.crash(parts.features, parts.services);
     },
     readOpenedLog: () => testHost.readOpenedLog(),
+
+    // The ports the distribution wires, as it asks them.
+    readInbox: (inboxID: string) =>
+      testHost.write(parts.features[0], (tx) => parts.readInbox(tx.wired, inboxID)),
+    canReadRecord: (caller: ConversationCaller, inboxID: string) =>
+      testHost.write(parts.features[0], (tx) => parts.canReadRecord(tx.wired, caller, inboxID)),
   };
 }

@@ -36,6 +36,13 @@ export interface TestConversationOptions {
 
   // Hears what a page that follows the conversation is told. Left out, nobody does.
   readonly onUpdate?: WriteUpdate;
+
+  // The system prompt of each inbox. Left out, one line for every inbox.
+  readonly renderSystem?: CreateConversationOptions['renderSystem'];
+
+  // What the threads ask of the distribution. Left out, no model and no tool name is known.
+  readonly checkModel?: CreateConversationOptions['checkModel'];
+  readonly findToolOperations?: CreateConversationOptions['findToolOperations'];
 }
 
 // The conversation with the services it runs on, for the test of a package that writes or reads it.
@@ -47,7 +54,9 @@ export function createTestConversation(options: TestConversationOptions) {
   const readZone = () => Promise.resolve(zone);
 
   const chat = createConversation({
-    renderSystem: () => Promise.resolve('Answer briefly.'),
+    agentID: options.assistantID,
+    userIDs: [options.ownerID],
+    renderSystem: options.renderSystem ?? (() => Promise.resolve('Answer briefly.')),
     ownerName: 'Robin',
     readZone,
     wordForUser: () => Promise.resolve(null),
@@ -55,6 +64,10 @@ export function createTestConversation(options: TestConversationOptions) {
     ...(options.renderCompaction === undefined
       ? {}
       : { renderCompaction: options.renderCompaction }),
+    ...(options.checkModel === undefined ? {} : { checkModel: options.checkModel }),
+    ...(options.findToolOperations === undefined
+      ? {}
+      : { findToolOperations: options.findToolOperations }),
   });
 
   const modelRead =
@@ -103,6 +116,9 @@ export function createTestConversation(options: TestConversationOptions) {
     // Opens the conversation's thread, as each start of nixie does.
     open: chat.open,
     guardPolicy: chat.guardPolicy,
+    isInboxID: chat.isInboxID,
+    readInbox: chat.readInbox,
+    canReadRecord: chat.canReadRecord,
     outbox: service.outbox,
 
     // Every request the model got, in order.

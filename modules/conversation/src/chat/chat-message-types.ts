@@ -60,6 +60,37 @@ const wentQuiet = threads.messages.type({
       : `The conversation has been quiet since ${String(shown.lastMessageAtMs)}.`,
 });
 
+// What an agent wrote into a thread from another one. It speaks for nobody but that agent's work.
+const sent = threads.messages.type({
+  hasWords: true,
+  value: z.object({
+    text: z.string(),
+    fileIDs: fileIDs.exactOptional(),
+
+    // The thread it was written in, and the thread of whoever wrote it, which an answer goes to.
+    threadID: z.string(),
+    fromThreadID: z.string(),
+  }),
+  formatWords: (shown) =>
+    shown.fromThreadID === shown.threadID
+      ? `Written in thread ${shown.threadID}:\n${shown.text}`
+      : `From thread ${shown.fromThreadID}, written in thread ${shown.threadID}:\n${shown.text}`,
+});
+
+// How work that this thread asked for, or waited on, came out. The user's own view leaves it out.
+const returned = threads.messages.type({
+  isForThread: true,
+  value: z.object({
+    threadID: z.string(),
+    state: z.enum(['finished', 'failed', 'stopped']),
+    text: z.string().exactOptional(),
+  }),
+  formatWords: (shown) =>
+    shown.text === undefined
+      ? `The check in thread ${shown.threadID} ${shown.state}. It has no reply.`
+      : `The check in thread ${shown.threadID} ${shown.state}:\n${shown.text}`,
+});
+
 // The conversation's own messages, by the name each is delivered under.
 export const CHAT_MESSAGE_TYPES = {
   posted,
@@ -68,4 +99,6 @@ export const CHAT_MESSAGE_TYPES = {
   retried,
   startedFresh,
   wentQuiet,
+  sent,
+  returned,
 } as const;

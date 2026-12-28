@@ -1,12 +1,29 @@
 import { agent } from '@heynixie/agent';
-import type { ModelTurnEnd } from '@heynixie/agent';
+import type { ModelThreads, ModelTurnEnd } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SubjectRef, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
+import invariant from 'tiny-invariant';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import { INBOX_PREFIX } from '../thread/constants.ts';
+import { makeSystemReader } from '../thread/make-system-reader.ts';
+import { buildChangeModel } from '../thread/operations/build-change-model.ts';
+import { buildThreadCreate } from '../thread/operations/build-thread-create.ts';
+import { buildThreadFind } from '../thread/operations/build-thread-find.ts';
+import { buildThreadHistory } from '../thread/operations/build-thread-history.ts';
+import { buildThreadSend } from '../thread/operations/build-thread-send.ts';
+import { buildThreadStopCheck } from '../thread/operations/build-thread-stop-check.ts';
+import { readConversationInbox } from '../thread/read-conversation-inbox.ts';
+import { readIsRecordReadable } from '../thread/read-is-record-readable.ts';
+import { readInboxRow } from '../thread/state/read-inbox-row.ts';
+import { THREAD_PROJECTION } from '../thread/thread-projection.ts';
+import type { ConversationCaller, ThreadParts } from '../thread/types.ts';
+import { writeRepliesPublished } from '../thread/write-replies-published.ts';
+import { writeReplyNoted } from '../thread/write-reply-noted.ts';
+import { writeTurnEnded } from '../thread/write-turn-ended.ts';
 import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
 import { buildChatForget } from './operations/build-chat-forget.ts';
@@ -49,16 +66,28 @@ interface QuietWait {
   readonly subjects: readonly SubjectRef[];
 }
 
-// The user's conversation with the assistant: one thread, which a model runs for as long as the
-// installation lasts. The thread keeps the only copy of each message.
+// How many of the conversation's threads run at once, unless the distribution says.
+const DEFAULT_SLOTS = 4;
+
+// The user's conversation with the assistant and the threads it works in. One runner runs them all,
+// with a runner thread for the main chat and one for each participant's work in another thread. Each
+// keeps the only copy of its messages.
 export function createConversation(options: CreateConversationOptions) {
   const renderCompaction = options.renderCompaction;
   const readPersona = options.readPersona;
 
   const chat = agent.modelThreads.use<ChatScope>({
-    slots: 1,
-    renderSystem: (tx) => options.renderSystem(tx.wired),
-    ...(readPersona === undefined ? {} : { readPersona: (tx) => readPersona(tx.wired) }),
+    slots: options.slots ?? DEFAULT_SLOTS,
+    renderSystem: makeSystemReader(options, (): Pick<ModelThreads, 'readRecord'> => chat),
+    ...(readPersona === undefined
+      ? {}
+      : {
+          readPersona: async (tx, threadID) => {
+            const inbox = await readOwnInbox(tx, threadID);
+
+            return readPersona(tx.wired, inbox);
+          },
+        }),
     ...(renderCompaction === undefined
       ? {}
       : {
@@ -66,7 +95,23 @@ export function createConversation(options: CreateConversationOptions) {
             renderCompaction(tx.wired, threadID, summary),
         }),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
-    onTurnEnded: (tx, end) => writeFailure(tx, end),
+    onReplied: async (tx, reply) => {
+      await writeReplyNoted(tx, reply);
+    },
+    onRequestEnded: async (tx, end) => {
+      const inbox = await readInboxRow(tx, end.threadID);
+
+      if (inbox !== undefined) {
+        await writeRepliesPublished(tx, threadParts, inbox, end.turnID);
+      }
+
+      return 'go-on';
+    },
+    onTurnEnded: async (tx, end) => {
+      const failureID = await writeFailure(tx, end);
+
+      await writeTurnEnded(tx, threadParts, end, failureID);
+    },
   });
 
   const kit = defineFeature<ChatTables>()({
@@ -74,6 +119,9 @@ export function createConversation(options: CreateConversationOptions) {
     subjects: {
       window: { shortIDPrefix: 'win', forget: 'plain' },
       stop: { shortIDPrefix: 'cvs', forget: 'never' },
+      thread: { shortIDPrefix: 'cvt', forget: 'plain' },
+      membership: { shortIDPrefix: 'cvm', forget: 'plain' },
+      assignment: { shortIDPrefix: 'cva', forget: 'plain', identifiesWork: true },
     },
     migrations: CHAT_MIGRATIONS,
     uses: {
@@ -100,17 +148,30 @@ export function createConversation(options: CreateConversationOptions) {
     },
   });
 
-  const writeFailure = async (tx: WriteTx<ChatScope>, end: ModelTurnEnd): Promise<void> => {
+  const writeFailure = async (
+    tx: WriteTx<ChatScope>,
+    end: ModelTurnEnd,
+  ): Promise<string | null> => {
     if (end.failure === null) {
-      return;
+      return null;
     }
 
-    await kit.uses.messages.deliver(tx.wired, end.threadID, 'failed', {
+    const delivered = await kit.uses.messages.deliver(tx.wired, end.threadID, 'failed', {
       key: `failed/${end.turnID}`,
       value: { text: end.failure.text, turnID: end.turnID },
 
       wake: false,
     });
+
+    return delivered.kind === 'accepted' ? delivered.messageID : null;
+  };
+
+  const readOwnInbox = async (tx: ReadTx<ChatScope>, threadID: string) => {
+    const inbox = await readConversationInbox(tx, options, threadID);
+
+    invariant(inbox !== null, 'the runner runs only the inboxes of this feature');
+
+    return inbox;
   };
 
   const readIsOpen = async (wired: WiredRead) => {
@@ -252,6 +313,7 @@ export function createConversation(options: CreateConversationOptions) {
   };
 
   const parts: ChatThread = {
+    threadID: CONVERSATION_THREAD_ID,
     open,
     readMessages,
     deliver: kit.uses.messages.deliver,
@@ -263,17 +325,34 @@ export function createConversation(options: CreateConversationOptions) {
       chat.forgetMessage(wired, CONVERSATION_THREAD_ID, messageID),
   };
 
+  const threadParts: ThreadParts = {
+    options,
+    chat,
+    messages: kit.uses.messages,
+    main: parts,
+  };
+
   const feature = kit.feature({
     about: 'forget for good a message of this conversation, or a tool call of yours.',
     operations: {
       'conversation.post': buildChatPost(kit, parts, options),
-      'conversation.read': buildChatRead(kit, parts, options),
-      'conversation.forget': buildChatForget(kit, parts, options),
+      'conversation.read': buildChatRead(kit, threadParts),
+      'conversation.forget': buildChatForget(kit, parts, options, threadParts),
       'conversation.retry': buildChatRetry(kit, parts, options),
       'conversation.start-fresh': buildChatStartFresh(kit, parts),
       'conversation.stop': buildChatStop(kit, parts),
+      'conversation.create': buildThreadCreate(kit, threadParts),
+      'conversation.send': buildThreadSend(kit, threadParts),
+      'conversation.history': buildThreadHistory(kit, threadParts),
+      'conversation.find': buildThreadFind(kit, threadParts),
+      'conversation.stop-check': buildThreadStopCheck(kit, threadParts),
+      'conversation.change-model': buildChangeModel(kit, threadParts),
     },
-    projections: [kit.projection(QUIET_PROJECTION), kit.projection(STOPPED_PROJECTION)],
+    projections: [
+      kit.projection(QUIET_PROJECTION),
+      kit.projection(STOPPED_PROJECTION),
+      kit.projection(THREAD_PROJECTION),
+    ],
   });
 
   return {
@@ -285,5 +364,17 @@ export function createConversation(options: CreateConversationOptions) {
     // Opens the conversation's thread when nothing has yet. An installation does it first, so a
     // feature can send to the conversation before the user writes.
     open: kit.port((tx) => open(tx.wired)),
+
+    // Whether a runner thread is one of the conversation's.
+    isInboxID: (threadID: string) =>
+      threadID === CONVERSATION_THREAD_ID || threadID.startsWith(INBOX_PREFIX),
+
+    // What one of its runner threads is for, for the distribution's actor, model and context wiring.
+    readInbox: kit.readPort((tx, inboxID: string) => readConversationInbox(tx, options, inboxID)),
+
+    // Whether a caller may read the runner record of one of its threads.
+    canReadRecord: kit.readPort((tx, caller: ConversationCaller, inboxID: string) =>
+      readIsRecordReadable(tx, options, caller, inboxID),
+    ),
   };
 }

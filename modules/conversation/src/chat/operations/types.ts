@@ -11,6 +11,8 @@ import type { ChatScope } from '../types.ts';
 
 // What the operations do with the conversation's thread.
 export interface ChatThread {
+  // The runner thread these read and write.
+  readonly threadID: string;
   readonly open: (wired: WiredTx) => Promise<void>;
 
   // Nothing while no thread is open.
@@ -31,5 +33,5 @@ export interface ChatThread {
 
 // A look at the store for the action that runs.
 export interface AskedTx extends ReadTx<ChatScope> {
-  readonly action: Pick<ActionOrigin, 'cause'>;
+  readonly action: Pick<ActionOrigin, 'actor' | 'cause'>;
 }

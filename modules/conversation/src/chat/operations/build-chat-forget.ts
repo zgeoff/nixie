@@ -1,15 +1,18 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { WiredRead } from '@heynixie/kernel';
+import type { ReadTx, WiredRead } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import { readCaller } from '../../thread/read-caller.ts';
+import { readForgetThread } from '../../thread/read-forget-thread.ts';
+import type { ThreadParts } from '../../thread/types.ts';
 import { forgetInput, forgetOutput } from '../schema/forget-input.ts';
 import type { ForgetInput, Forgotten } from '../schema/forget-input.ts';
 import { forgetRefusal } from '../schema/forget-refusal.ts';
-import type { ChatKit, CreateConversationOptions } from '../types.ts';
+import type { ChatKit, ChatScope, CreateConversationOptions } from '../types.ts';
 import { pickForgetTarget } from './pick-forget-target.ts';
 import { readGone } from './read-gone.ts';
 import { readMessageWords } from './read-message-words.ts';
 import { readOwnCall } from './read-own-call.ts';
-import type { ChatThread } from './types.ts';
+import type { AskedTx, ChatThread } from './types.ts';
 import { writeMessageForgotten } from './write-message-forgotten.ts';
 
 const DESCRIPTION = [
@@ -23,9 +26,36 @@ const DESCRIPTION = [
 // it. The line of a fresh start holds no words, so there is no message to forget.
 export function buildChatForget(
   kit: ChatKit,
-  chat: ChatThread,
+  main: ChatThread,
   options: Pick<CreateConversationOptions, 'ownerName' | 'readToolUses' | 'wordForUser'>,
+  threads: ThreadParts,
 ) {
+  // The thread that holds a message, which is the main chat's for any other target.
+  const readHolder = async (tx: AskedTx, input: ForgetInput): Promise<ChatThread> => {
+    const target = pickForgetTarget(input);
+
+    if (target.kind !== 'message') {
+      return main;
+    }
+
+    const caller = await readCaller(tx, threads.options, {
+      actorID: tx.action.actor.id,
+      cause: tx.action.cause,
+    });
+
+    return readForgetThread(tx, threads, main, { messageID: target.messageID, caller });
+  };
+
+  // The card is the user's, who may read every message.
+  const readCardText = async (tx: ReadTx<ChatScope>, messageID: string): Promise<string> => {
+    const holder = await readForgetThread(tx, threads, main, {
+      messageID,
+      caller: { kind: 'user' },
+    });
+
+    return readShownText(holder, options, tx.wired, messageID);
+  };
+
   return kit.operation({
     description: DESCRIPTION,
     toolName: 'conversation_forget',
@@ -38,6 +68,7 @@ export function buildChatForget(
         .with({ kind: 'not-found' }, () => 'There is nothing with that ID to forget.')
         .exhaustive(),
     check: async (input, tx) => {
+      const chat = await readHolder(tx, input);
       const gone = await readGone(chat, options, tx, pickForgetTarget(input));
 
       return gone === null ? undefined : refuse(gone);
@@ -58,7 +89,9 @@ export function buildChatForget(
           fields: [
             {
               label: 'Message',
-              value: await readShownText(chat, options, tx.wired, target.messageID),
+
+              // The card is the user's, who may read every message.
+              value: await readCardText(tx, target.messageID),
             },
           ],
           approveLabel: 'Forget',
@@ -70,9 +103,11 @@ export function buildChatForget(
         }))
         .exhaustive(),
     apply: async (tx, input) => {
-      await chat.open(tx.wired);
+      await main.open(tx.wired);
 
       const target = pickForgetTarget(input);
+
+      const chat = await readHolder(tx, input);
 
       // A card can wait for days, so it looks again.
       const gone = await readGone(chat, options, tx, target);
@@ -95,13 +130,6 @@ export function buildChatForget(
   });
 }
 
-function pickSubject(input: ForgetInput) {
-  return match(pickForgetTarget(input))
-    .with({ kind: 'message' }, (target) => ({ type: 'threads.message', id: target.messageID }))
-    .with({ kind: 'call' }, (target) => ({ type: 'kernel.action', id: target.actionID }))
-    .exhaustive();
-}
-
 const GONE = 'gone, or already forgotten';
 
 async function readShownText(
@@ -119,6 +147,13 @@ async function readShownText(
   return message.state === 'damaged'
     ? 'could not be opened'
     : readMessageWords(wired, message, options);
+}
+
+function pickSubject(input: ForgetInput) {
+  return match(pickForgetTarget(input))
+    .with({ kind: 'message' }, (target) => ({ type: 'threads.message', id: target.messageID }))
+    .with({ kind: 'call' }, (target) => ({ type: 'kernel.action', id: target.actionID }))
+    .exhaustive();
 }
 
 const CALL_STAYS =

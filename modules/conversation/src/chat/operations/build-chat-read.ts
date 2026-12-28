@@ -1,25 +1,15 @@
 import { done } from '@heynixie/kernel';
-import type { WiredRead } from '@heynixie/kernel';
-import type { RecordQuery, RecordedMessage } from '@heynixie/threads';
-import { match } from 'ts-pattern';
+import type { RecordQuery } from '@heynixie/threads';
 import { z } from 'zod';
-import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
+import { readCaller } from '../../thread/read-caller.ts';
+import { readLegacyPage } from '../../thread/read-legacy-page.ts';
+import type { ThreadParts } from '../../thread/types.ts';
 import { messageSchema } from '../schema/message-schema.ts';
-import type { ConversationMessage } from '../schema/message-schema.ts';
 import { findReadIssue, readInput } from '../schema/read-input.ts';
 import type { ReadInput } from '../schema/read-input.ts';
-import type { ChatKit, CreateConversationOptions } from '../types.ts';
-import { parsePostedFiles } from './parse-posted-files.ts';
-import { pickMessageAuthor } from './pick-message-author.ts';
-import { pickMessageText } from './pick-message-text.ts';
-import { readMessageWords } from './read-message-words.ts';
-import type { ChatThread } from './types.ts';
+import type { ChatKit } from '../types.ts';
 
-export function buildChatRead(
-  kit: ChatKit,
-  chat: ChatThread,
-  options: Pick<CreateConversationOptions, 'wordForUser'>,
-) {
+export function buildChatRead(kit: ChatKit, threads: ThreadParts) {
   return kit.operation({
     description:
       'Reads the conversation a page at a time, oldest first. Pass newest for the last page, then the first message ID of a page as beforeMessageID for the page before it.',
@@ -29,10 +19,14 @@ export function buildChatRead(
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Read the conversation', fields: [] }),
     apply: async (tx, input) => {
-      const page = await chat.readMessages(tx.wired, toRecordQuery(input));
-      const shown = await Promise.all(page.map((message) => readShown(tx.wired, message, options)));
+      const caller = await readCaller(tx, threads.options, {
+        actorID: tx.action.actor.id,
+        cause: tx.action.cause,
+      });
 
-      return done(shown);
+      const page = await readLegacyPage(tx, threads, caller, toRecordQuery(input));
+
+      return done(page);
     },
   });
 }
@@ -48,50 +42,4 @@ function toRecordQuery(input: ReadInput): RecordQuery {
     ...(input.forgotten === undefined ? {} : { isForgotten: input.forgotten }),
     limit: input.limit ?? DEFAULT_LIMIT,
   };
-}
-
-async function readShown(
-  wired: WiredRead,
-  message: RecordedMessage,
-  options: Pick<CreateConversationOptions, 'wordForUser'>,
-): Promise<ConversationMessage> {
-  const author = pickMessageAuthor(message);
-  const head = { messageID: message.id, atMs: message.atMs };
-
-  if (CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
-    return { ...head, author, state: 'fresh-start' };
-  }
-
-  if (message.state === 'forgotten') {
-    return { ...head, author, state: 'forgotten' };
-  }
-
-  if (message.state === 'damaged') {
-    return { ...head, author, state: 'damaged', detail: 'nixie could not open what it says' };
-  }
-
-  const own = pickMessageText(message);
-
-  const words = await readMessageWords(wired, message, options);
-
-  const fileIDs = own === null ? undefined : parsePostedFiles(message.value);
-  const files = fileIDs === undefined ? {} : { files: fileIDs };
-
-  return match(author)
-    .returnType<ConversationMessage>()
-    .with({ kind: 'actor' }, (actor) => ({
-      ...head,
-      author: actor,
-      state: 'present',
-      text: words,
-      ...files,
-    }))
-    .with({ kind: 'sender' }, (sender) => ({
-      ...head,
-      author: sender,
-      state: 'present',
-      text: words,
-      ...files,
-    }))
-    .exhaustive();
 }

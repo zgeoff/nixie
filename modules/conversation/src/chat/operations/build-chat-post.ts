@@ -87,7 +87,11 @@ export function buildChatPost(
 
       invariant(delivered.kind === 'accepted', 'the conversation never ends');
 
-      await writeCutIn(tx.wired, chat, options);
+      await writeCutIn(
+        tx.wired,
+        { threadID: CONVERSATION_THREAD_ID, interrupt: (wired) => chat.interrupt(wired) },
+        options,
+      );
 
       return done<PostOutput>({ messageID: delivered.messageID });
     },

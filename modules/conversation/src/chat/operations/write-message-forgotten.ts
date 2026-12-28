@@ -1,11 +1,10 @@
 import { toSentenceStart } from '@heynixie/agent';
 import { done, refuse } from '@heynixie/kernel';
 import type { WriteTx } from '@heynixie/kernel';
-import { CONVERSATION_THREAD_ID } from '../../constants.ts';
+import { findAskingThread } from '@heynixie/threads';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
 import type { Forgotten } from '../schema/forget-input.ts';
 import type { ChatScope, CreateConversationOptions } from '../types.ts';
-import { isAskedByAssistant } from './is-asked-by-assistant.ts';
 import type { AskedTx, ChatThread } from './types.ts';
 
 // Erases a message, and tells the assistant that the user did. The assistant reads the result of a
@@ -22,8 +21,8 @@ export async function writeMessageForgotten(
     return refuse(forgotten);
   }
 
-  if (!isAskedByAssistant(tx)) {
-    await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'forgotten', {
+  if (findAskingThread(tx.action.cause) !== chat.threadID) {
+    await chat.deliver(tx.wired, chat.threadID, 'forgotten', {
       key: `forgotten/${messageID}`,
       value: CHAT_MESSAGE_TYPES.forgotten.value.parse({
         messageID,
