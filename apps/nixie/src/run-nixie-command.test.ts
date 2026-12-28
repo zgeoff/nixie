@@ -1699,7 +1699,7 @@ test('it says what a restore loses before it asks for --yes, and without it chan
   });
 });
 
-test('it warns that a restore with no store brings back what you forgot, before it asks for --yes, and without it changes nothing', async () => {
+test('it says that no store is there to replace and that what you forgot can come back, before it asks for --yes, and without it changes nothing', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1714,7 +1714,7 @@ test('it warns that a restore with no store brings back what you forgot, before 
   expect({ code, lines: ctx.lines.slice(2), folder: ctx.readFolder() }).toStrictEqual({
     code: 2,
     lines: [
-      `warning: there is no store at ${ctx.dataPath}, so the restore uses the keys in the backup, and anything you forgot after the backup can come back`,
+      `warning: there is no store at ${ctx.dataPath}, so the restore replaces nothing; anything you forgot after the backup can come back`,
       expect.stringMatching(/^refused unconfirmed: /u),
     ],
     folder: before,

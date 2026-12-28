@@ -1086,7 +1086,7 @@ test("it restores with the backup's own keys when no store is at the data path, 
     ended: 'held',
     lines: [
       expect.stringMatching(
-        /^warning: there is no store at .*anything you forgot after the backup can come back$/u,
+        /^warning: there is no store at .*, so the restore replaces nothing; anything you forgot after the backup can come back$/u,
       ),
     ],
     gone: false,
@@ -1411,7 +1411,7 @@ test('it refuses while the store is not a database, and says how to move it asid
   expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused store-unreadable: .*; to restore, move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal, and anything you forgot after the backup can come back$/u,
+      /^refused store-unreadable: .*; to restore, move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal; anything you forgot after the backup can come back$/u,
     ),
     leftovers: [],
   });
@@ -2184,7 +2184,7 @@ test('it says to move the link too when the data path is one', async () => {
   expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /move the store aside first with the link at .*nixie\.db and every file whose path starts with .*elsewhere\.db, such as .*elsewhere\.db-wal, and/u,
+      /move the store aside first with the link at .*nixie\.db and every file whose path starts with .*elsewhere\.db, such as .*elsewhere\.db-wal; anything you forgot after the backup can come back$/u,
     ),
   });
 });

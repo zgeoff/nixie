@@ -161,7 +161,7 @@ function buildDamageRefusal(work: RestoreWork, storeFiles: string, reason: strin
   return {
     kind: 'refused',
     reason: 'store-unreadable',
-    detail: `${dataPath}: ${reason}; to restore, move the store aside first with ${storeFiles}, and anything you forgot after the backup can come back`,
+    detail: `${dataPath}: ${reason}; to restore, move the store aside first with ${storeFiles}; anything you forgot after the backup can come back`,
   };
 }
 

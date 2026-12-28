@@ -47,9 +47,9 @@ export function WidgetForget(props: WidgetForgetProps): ReactNode {
   return (
     <div aria-label={`Forget ${widget.name}`} className={pageStyles.confirmation} role="group">
       <span>
-        This erases every revision of {widget.name} and its taps for good.{' '}
+        This erases every revision of {widget.name} and its files for good.{' '}
         {names.length === 0 ? null : `These instances go with it: ${names.join(', ')}. `}
-        {BACKUPS_KEEP_FORGOTTEN_TEXT}
+        What its pages sent and past messages stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
       </span>
       <button
         disabled={forget.isPending}

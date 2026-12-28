@@ -143,7 +143,7 @@ async function runRestoreSteps(
   if (hasKeys) {
     const warning = hasLive
       ? `warning: the restore replaces the store at ${request.dataPath} with the backup in ${from}, and what nixie wrote since the backup is lost; anything you forgot after the backup can come back`
-      : `warning: there is no store at ${request.dataPath}, so the restore uses the keys in the backup, and anything you forgot after the backup can come back`;
+      : `warning: there is no store at ${request.dataPath}, so the restore replaces nothing; anything you forgot after the backup can come back`;
 
     request.warn(warning);
   } else {
