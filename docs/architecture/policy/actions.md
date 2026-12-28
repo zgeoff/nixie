@@ -33,8 +33,9 @@ tool the task has.
 
 The user can add agents beside the assistant. Each one asks under its own identity, so activity can
 still name it after the user retires it. The user approves the tools an agent gets, and no rule can
-add to them. The kernel ties every request to the agent that made it. Once the user retires that
-agent, its waiting questions close and the kernel refuses anything more it asks for.
+add to them. Without that approval, an agent can only read what its turn needs and withdraw its own
+requests. The kernel ties every request to the agent that made it. Once the user retires that agent,
+its waiting questions close and the kernel refuses anything more it asks for.
 
 The kernel keeps the caller's limits with a waiting action or a queued [send](sends.md). A later
 change to the thread that asked can't give the action more power while it waits. If the operation

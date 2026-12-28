@@ -20,6 +20,9 @@ flowchart TD
 An [action](actions.md) reaches the rules only if the caller can request that kind of work. The
 rules can narrow a task's access. They can't give it a tool it never had.
 
+A rule that asks or refuses for the assistant also limits each agent the user adds. A rule that
+allows something for the assistant alone gives those agents nothing.
+
 ## What one rule covers
 
 A rule that refuses an action wins over one that asks, and a rule that asks wins over one that
