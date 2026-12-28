@@ -53,8 +53,8 @@ interface PicturePoint {
   readonly y: number;
 }
 
-// One line of a card: words, a form with no words yet, HTML as it will look, or a stored file, whose
-// forget withdraws the question.
+// A card line can show words, a form, HTML or a stored file. Forgetting the file leaves the
+// question open. The operation can check for the missing file again at approval.
 export type DescriptionField =
   | { readonly label: string; readonly value: string; readonly edit?: FieldEdit }
   | { readonly label: string; readonly edit: FieldEdit }

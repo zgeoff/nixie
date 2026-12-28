@@ -205,9 +205,7 @@ function isWokenBy(loop: WorkerLoop, commit: Commit): boolean {
   return (
     kinds.some((kind) => commit.kinds.has(kind)) ||
     subjectTypes.some((type) => commit.subjectTypes.has(type)) ||
-    (forgets === true
-      ? commit.forgottenTypes.size > 0
-      : forgets.some((type) => commit.forgottenTypes.has(type)))
+    forgets.some((type) => commit.forgottenTypes.has(type))
   );
 }
 

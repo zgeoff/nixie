@@ -269,11 +269,11 @@ async function setupTest() {
       );
     },
     readHeadSeq: () => testHost.read(garden, (tx) => tx.readHeadSeq()),
-    readBedState: (bedID: string) =>
+    readBedState: (bedID: string, eventID: string) =>
       testHost.read(garden, async (tx) => ({
         state: await tx.readSubjectState({ type: 'garden.bed', id: bedID }),
         isErased: await tx.readIsErased({ type: 'garden.bed', id: bedID }),
-        lastForgetSeq: await tx.readLastForgetSeq(),
+        payload: await tx.readPayload(eventID),
       })),
     forgetThenFail: (bedID: string) =>
       testHost.write(garden, async (tx) => {
@@ -408,7 +408,7 @@ test('#forget takes over a subject whose dropped event has damaged clear fields'
   await seedDamagedClear(ctx.store, planted.eventID);
 
   const result = await ctx.forget(planted.subject.id);
-  const bed = await ctx.readBedState(planted.subject.id);
+  const bed = await ctx.readBedState(planted.subject.id, planted.eventID);
 
   expect({ result, state: bed.state }).toStrictEqual({
     result: {
@@ -667,7 +667,7 @@ test('#dropWords erases the words and keeps the result that read them, even afte
   const keptResult = await ctx.readSettledPayload(looked);
 
   const afterDrop = {
-    ...(await ctx.readBedState(planted.subject.id)),
+    ...(await ctx.readBedState(planted.subject.id, planted.eventID)),
     result: keptResult?.kind,
     kinds: await ctx.readPayloadKinds([planted.eventID, cutting.eventID]),
   };
@@ -676,7 +676,7 @@ test('#dropWords erases the words and keeps the result that read them, even afte
   const goneResult = await ctx.readSettledPayload(looked);
 
   const afterForget = {
-    ...(await ctx.readBedState(planted.subject.id)),
+    ...(await ctx.readBedState(planted.subject.id, planted.eventID)),
     result: goneResult?.kind,
     kinds: await ctx.readPayloadKinds([planted.eventID, cutting.eventID]),
   };
@@ -686,7 +686,7 @@ test('#dropWords erases the words and keeps the result that read them, even afte
     afterDrop: {
       state: 'present',
       isErased: false,
-      lastForgetSeq: 0,
+      payload: { kind: 'erased', why: 'dropped' },
       result: 'present',
       kinds: ['erased', 'present'],
     },
@@ -694,7 +694,7 @@ test('#dropWords erases the words and keeps the result that read them, even afte
     afterForget: {
       state: 'erased',
       isErased: true,
-      lastForgetSeq: expect.any(Number),
+      payload: { kind: 'erased', why: 'forget' },
       result: 'present',
       kinds: ['erased', 'present'],
     },

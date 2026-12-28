@@ -855,7 +855,6 @@
 @heynixie/kernel ReadTx.readIsErased
 @heynixie/kernel ReadTx.readIsWhole
 @heynixie/kernel ReadTx.readLastCredited
-@heynixie/kernel ReadTx.readLastForgetSeq
 @heynixie/kernel ReadTx.readOpenActionCounts
 @heynixie/kernel ReadTx.readOpenQuestions
 @heynixie/kernel ReadTx.readOpenQuestions.seenAtMs

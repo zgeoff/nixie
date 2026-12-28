@@ -170,10 +170,6 @@ export interface ReadTx<S extends Scope> {
   // The seq of the log's newest event.
   readonly readHeadSeq: () => Promise<number>;
 
-  // The seq of the last forget, or 0 if none.
-  // Expiry and dropping words leave it unchanged.
-  readonly readLastForgetSeq: () => Promise<number>;
-
   // Whether these projections of this feature hold every event of their kinds. While one doesn't, a
   // row that isn't there may come back at the next start, so nothing is ended for good because it is
   // missing. Name only those whose rows decide.

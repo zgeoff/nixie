@@ -36,7 +36,6 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readAttachment: (eventID, attachmentID) => openAttachment(tx, scope, eventID, attachmentID),
     readIsErased: (subject) => scope.log.readIsErased(tx, subject),
     readHeadSeq: () => scope.log.readHeadSeq(tx),
-    readLastForgetSeq: () => scope.log.readLastForgetSeq(tx),
     readIsWhole: (projections) => scope.log.readIsWhole(tx, scope.feature, projections),
     readExpired: (eventIDs) => readExpired(tx, scope, eventIDs),
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
