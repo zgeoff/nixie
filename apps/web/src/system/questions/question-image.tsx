@@ -27,27 +27,38 @@ const PICTURE_TYPES: ReadonlySet<string> = new Set([
 export function QuestionImage(props: QuestionImageProps): ReactNode {
   const field = props.field;
 
+  if (field.facts === undefined) {
+    return formatFileLine(field);
+  }
+
+  return <KnownFile field={field} isPicture={PICTURE_TYPES.has(field.facts.type)} />;
+}
+
+interface KnownFileProps extends QuestionImageProps {
+  readonly isPicture: boolean;
+}
+
+function KnownFile(props: KnownFileProps): ReactNode {
+  const field = props.field;
+
   const erased = useQuery<boolean>({
     queryKey: ['erased-file', field.file.id],
     enabled: false,
     gcTime: Infinity,
   });
 
-  if (field.facts === undefined) {
-    return formatFileLine(field);
+  if (erased.data === true) {
+    return formatFileLine({ label: field.label, file: field.file });
   }
 
-  const shown = erased.data === true ? { label: field.label, file: field.file } : field;
-  const isPicture = PICTURE_TYPES.has(field.facts.type);
-
-  if (isPicture && field.point !== undefined) {
-    return erased.data === true ? formatFileLine(shown) : <LoadedImage field={field} />;
+  if (props.isPicture && field.point !== undefined) {
+    return <LoadedImage field={field} />;
   }
 
   return (
     <>
-      {isPicture && erased.data !== true ? <LoadedImage field={field} /> : null}
-      <FileLine field={shown} />
+      {props.isPicture ? <LoadedImage field={field} /> : null}
+      <FileLine field={field} />
     </>
   );
 }

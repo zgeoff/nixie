@@ -70,7 +70,7 @@ function setupTest() {
   };
 }
 
-test('it drops only the erased picture and reads its size again without the files page', async () => {
+test('it drops only the erased picture without reopening the file for its size', async () => {
   const ctx = setupTest();
 
   const rendered = ctx.renderCards(() =>
@@ -87,12 +87,6 @@ test('it drops only the erased picture and reads its size again without the file
 
   const before = other.getAttribute('src');
 
-  ctx.updateResult('files.open', {
-    kind: 'refused',
-    actionID: 'action-1',
-    refusal: { kind: 'no-file' },
-  });
-
   ctx.streams.opened[0]?.push({
     kind: 'event',
     event: buildMockWireEvent({
@@ -106,11 +100,11 @@ test('it drops only the erased picture and reads its size again without the file
   expect(rendered.container).not.toHaveTextContent('beds.png');
   expect(rendered.queryByRole('img', { name: /beds.png/u })).toBeNull();
 
-  ctx.timer.advance(burstQuietMs);
-
-  await waitFor(() => {
-    expect(ctx.calls.filter((call) => call.operation === 'files.open')).toHaveLength(3);
+  await act(() => {
+    ctx.timer.advance(burstQuietMs);
   });
+
+  expect(ctx.calls.filter((call) => call.operation === 'files.open')).toHaveLength(2);
 
   expect(rendered.getAllByRole('img').map((image) => image.getAttribute('src'))).toStrictEqual([
     before,
