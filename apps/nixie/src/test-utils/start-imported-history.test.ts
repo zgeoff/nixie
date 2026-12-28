@@ -93,7 +93,9 @@ test('it forgets an imported run and still recognizes both files as code outputs
 
   const after = [await ctx.probeCodeFile('meterraw01'), await ctx.probeCodeFile('meterlog01')];
 
-  expect({ before, forgotten, after }).toStrictEqual({
+  const photo = await ctx.probeCodeFile('fle_5ypf');
+
+  expect({ before, forgotten, after, photo }).toStrictEqual({
     before: [true, true],
     forgotten: {
       kind: 'done',
@@ -103,6 +105,7 @@ test('it forgets an imported run and still recognizes both files as code outputs
       value: { kind: 'forgotten', erasedEvents: 1 },
     },
     after: [true, true],
+    photo: false,
   });
 });
 
@@ -178,7 +181,7 @@ test('it publishes an imported widget after you forget the original picture', as
   });
 
   const before = await ctx.readPublishedRevision('tidewidget');
-  const read = await ctx.forgetImage(heron.imageID);
+  const read = await ctx.forgetAndReadImage(heron.imageID);
 
   const published = await ctx.actOnScreens('screens.publish-widget', {
     widgetID: 'tidewidget',

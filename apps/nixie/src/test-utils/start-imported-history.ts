@@ -202,7 +202,7 @@ export async function startImportedHistory() {
       return read.value;
     },
 
-    forgetImage: async (imageID: string) => {
+    forgetAndReadImage: async (imageID: string) => {
       const forgotten = await nixie.host
         .capability(nixie.actors.owner, ['images.forget'])
         .act('images.forget', { imageID: field.id('images.image').parse(imageID) });
