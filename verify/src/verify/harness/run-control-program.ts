@@ -56,6 +56,10 @@ export interface ControlProgramOptions {
   // where the real model answers, or null for the scripted model alone
   readonly realModelURL: string | null;
 
+  // The persona of each new store that the real model answers, or null for none. A store on the
+  // scripted model gets none, so a check there sees nixie as it ships.
+  readonly realModelPersona: string | null;
+
   // what nixie was built from, or null when the build can't tell
   readonly commit: string | null;
 
@@ -251,6 +255,10 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     const app = await createAppClient(nixie.readLocalURL(), nixie.issueCode, (url, init) =>
       fetch(url, init),
     );
+
+    if (options.realModelPersona !== null && nixie.readModel() === 'real') {
+      await app.writeFirstPersona(options.realModelPersona);
+    }
 
     return { app, seen: { sequence: 0, events: [] } };
   };

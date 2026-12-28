@@ -39,7 +39,7 @@ export function buildCountedStream(
     const event = parseJSONOrNull(text);
 
     if (!isRecord(event)) {
-      started ||= text.trim() !== '[DONE]';
+      started = true;
 
       return;
     }

@@ -3,12 +3,12 @@ import { buildCallReplies } from './build-call-replies.ts';
 import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
 import { getReplyContent } from './test-utils/get-reply-content.ts';
 
-test('it takes the newest skill change from a bare list', () => {
+test('it takes the newest widget from a bare list', () => {
   const body = buildScriptedBody([
     {
-      name: 'skills_notices',
+      name: 'screens_list_widgets',
       input: {},
-      result: '[{"name":"Tea","changeID":"new"},{"name":"Tea","changeID":"old"}]',
+      result: '[{"name":"Tea","widgetID":"new"},{"name":"Tea","widgetID":"old"}]',
     },
   ]);
 
@@ -16,12 +16,14 @@ test('it takes the newest skill change from a bare list', () => {
     calls: [
       {
         name: 'open',
-        input: { changeID: { from: 'skills_notices', where: { name: 'Tea' }, field: 'changeID' } },
+        input: {
+          widgetID: { from: 'screens_list_widgets', where: { name: 'Tea' }, field: 'widgetID' },
+        },
       },
     ],
   });
 
-  expect(getReplyContent(reply, body)).toStrictEqual({ name: 'open', input: { changeID: 'new' } });
+  expect(getReplyContent(reply, body)).toStrictEqual({ name: 'open', input: { widgetID: 'new' } });
 });
 
 test.each([
@@ -50,14 +52,11 @@ test.each([
   ],
   ['log_read', {}, 'entries', [{ who: 'user' }, 'messageID', 'old', 'new', 'new']],
   ['log_read', { query: 'Tea' }, 'entries', [{ who: 'user' }, 'messageID', 'new', 'old', 'new']],
-  ['instructions_versions', {}, 'versions', [{ actorID: 'you' }, 'version', 2, 3, 3]],
   ['tasks_list', {}, 'tasks', [{ name: 'Tea' }, 'taskID', 'old', 'new', 'new']],
   ['coding_list', {}, 'sessions', [{ name: 'Tea' }, 'codingID', 'new', 'old', 'new']],
   ['gmail_search', {}, 'messages', [{ subject: 'Tea' }, 'messageID', 'new', 'old', 'new']],
   ['mail_list', {}, 'mails', [{ subject: 'Tea' }, 'mailID', 'new', 'old', 'new']],
-  ['memory_notices', {}, 'notices', [{ actorID: 'you' }, 'noticeID', 'new', 'old', 'new']],
   ['results_read', {}, 'results', [{ name: 'Tea' }, 'actionID', 'new', 'old', 'new']],
-  ['tasks_notices', {}, 'notices', [{ name: 'Tea' }, 'changeID', 'new', 'old', 'new']],
   ['tasks_runs', {}, 'runs', [{ taskID: 'tea' }, 'runID', 'new', 'old', 'new']],
   ['texts_list', {}, 'texts', [{ from: 'Tea' }, 'textID', 'new', 'old', 'new']],
   ['actions_list', {}, 'records', [{ tool: 'tea' }, 'actionID', 'old', 'new', 'new']],
@@ -80,12 +79,6 @@ test.each([
     [{ label: 'progress' }, 'text', 'new', 'old', 'new'],
   ],
   ['log_read', { about: 'tea' }, 'entries', [{ who: 'user' }, 'messageID', 'best', 'next', 'best']],
-  [
-    'memory_list',
-    { state: 'forgotten' },
-    'items',
-    [{ kind: 'forgotten' }, 'itemID', 'new', 'old', 'new'],
-  ],
   ['memory_recall', {}, 'items', [{ topic: 'tea' }, 'itemID', 'new', 'old', 'new']],
   [
     'memory_recall',
@@ -133,7 +126,6 @@ test.each([
   ['drive_search', { query: 'tea' }],
   ['drive_search', { query: 'tea', folderID: 'folder' }],
   ['screens_list', {}],
-  ['memory_list', { state: 'ending' }],
   ['memory_recall', { itemIDs: ['mem_2', 'mem_1'] }],
   ['memory_recall', { topic: 'tea' }],
 ])(

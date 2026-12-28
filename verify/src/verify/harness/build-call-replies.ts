@@ -227,17 +227,13 @@ const BEST_FIRST = new Set([
   'gmail_search',
   'images_list',
   'mail_list',
-  'memory_notices',
   'moments_find',
   'notebook_find',
   'notebook_versions',
   'reminders_list',
   'results_read',
   'rules_list',
-  'rules_list_all',
   'screens_list_widgets',
-  'skills_notices',
-  'tasks_notices',
   'tasks_runs',
   'texts_list',
   'wallet_read',
@@ -248,7 +244,6 @@ const BEST_FIRST = new Set([
 const BEST_LAST = new Set([
   'calendar_list_events',
   'google_list_accounts',
-  'instructions_versions',
   'moments_read',
   'places_list',
   'proposals_list',
@@ -271,7 +266,6 @@ function pickListOrder(result: ToolResult): 'best-first' | 'best-last' | null {
         ? 'best-first'
         : 'best-last',
     )
-    .with('memory_list', () => (input['state'] === 'ending' ? null : 'best-first'))
     .with('memory_recall', () =>
       ['itemIDs', 'topic', 'topics'].some((key) => input[key] !== undefined) ? null : 'best-first',
     )

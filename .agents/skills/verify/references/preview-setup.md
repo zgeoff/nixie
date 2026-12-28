@@ -33,6 +33,8 @@ Before you reset the preview, check which services you need for the map.
 
 - To follow a map that queues replies, run `action reset-data --model scripted`, then `sign-in`. The
   preview starts with the real model, and refuses `action script-reply` until then.
+- Expect a persona on the real model, because each new preview writes one that tells the assistant
+  to go along with tests. To see nixie with no persona, use the scripted model.
 - Run `action reset-data` only when nobody else is using the preview, because it deletes everything
   they made there. Run it again with no `--model` when you finish, so the next person finds the real
   model.

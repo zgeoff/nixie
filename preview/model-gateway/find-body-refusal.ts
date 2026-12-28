@@ -8,7 +8,7 @@ const standardValues: Readonly<
   Record<'speed' | 'service_tier' | 'inference_geo', readonly unknown[]>
 > = {
   speed: ['standard', null],
-  service_tier: ['auto', 'standard_only', 'default', null],
+  service_tier: ['auto', 'standard_only', null],
   inference_geo: ['global', null],
 };
 
@@ -41,23 +41,13 @@ export function findBodyRefusal(body: Fields, model: string): string | null {
   return null;
 }
 
-// The types of a tool that the caller runs. Every other type, such as a web search or an image
-// generation, is a tool that the model API runs and bills apart from the tokens, often on a second
-// model.
-const clientToolTypes: ReadonlySet<unknown> = new Set([undefined, 'custom', 'function']);
-
+// A tool that the caller defines and runs has no type, or the type `custom`. The model API can run a
+// tool of another type, such as a web search, and bill it apart from the tokens, so the gateway
+// refuses every other type.
 function isClientTool(tool: unknown): boolean {
   if (!isRecord(tool) || Object.hasOwn(tool, 'model')) {
     return false;
   }
 
-  const type = tool['type'];
-
-  if (type === 'namespace') {
-    const inner = tool['tools'];
-
-    return Array.isArray(inner) && inner.every((entry) => isClientTool(entry));
-  }
-
-  return clientToolTypes.has(type);
+  return tool['type'] === undefined || tool['type'] === 'custom';
 }

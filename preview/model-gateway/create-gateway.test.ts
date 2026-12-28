@@ -323,8 +323,12 @@ test.each([
 });
 
 test.each([
-  { tools: [{ type: 'namespace', tools: [{ type: 'web_search' }] }] },
+  { tools: [{ type: 'web_search_20250305', name: 'web_search' }] },
+  { tools: [{ type: 'function', name: 'pick_plums' }] },
+  { tools: [{ type: 'namespace', tools: [{ name: 'pick_plums' }] }] },
+  { tools: [{ name: 'pick_plums', model: 'other' }] },
   { service_tier: 'priority' },
+  { service_tier: 'default' },
   { models: [] },
   { fallbacks: [] },
   { route: 'alternate' },
@@ -338,6 +342,21 @@ test.each([
 
   expect(response.status).toBe(400);
   expect(ctx.calls).toStrictEqual([]);
+});
+
+test.each([
+  { tools: [{ name: 'pick_plums' }, { type: 'custom', name: 'wash_plums' }] },
+  { service_tier: 'auto' },
+  { service_tier: 'standard_only' },
+])('it forwards priced options %j', async (fields) => {
+  const ctx = setupTest('2026-03-30');
+
+  ctx.setReply(() => Response.json({ usage: { input_tokens: 100, output_tokens: 4 } }));
+
+  const response = await ctx.post(JSON.stringify({ model: ctx.config.model, ...fields }));
+
+  expect(response.status).toBe(200);
+  expect(ctx.calls).toStrictEqual(['https://api.anthropic.com/v1/messages']);
 });
 
 test('it tells the caller to remove the provider override', async () => {
@@ -595,6 +614,26 @@ test('it records an error-only stream without logging its text or charging it', 
 
   expect(ctx.read()).toMatchObject({ routes: { preview: { day: { micros: 0 } } } });
   expect(ctx.lines).toStrictEqual(['{"event":"upstream.stream_error"}']);
+});
+
+test('it estimates the charge of an error stream that also holds data other than JSON', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+
+  ctx.setReply(
+    () =>
+      new Response('data: {"type":"error"}\n\ndata: [DONE]\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      }),
+  );
+
+  const response = await ctx.post(body);
+
+  await response.text();
+
+  expect(ctx.read()).toMatchObject({
+    routes: { preview: { day: { micros: body.length + 4096 + 50 } } },
+  });
 });
 
 test('it logs a failed request and its bound without request or exception contents', async () => {
