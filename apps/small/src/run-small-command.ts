@@ -56,7 +56,9 @@ export async function runSmallCommand(io: SmallCommandIO): Promise<number> {
     env: io.env,
     prefix: 'SMALL_',
     schema: smallSettings,
-    elsewhere: {},
+    elsewhere: {
+      SMALL_BACKUP_DIR: 'scheduled backups have stopped, so remove this setting',
+    },
   });
 
   if (read.kind === 'refused') {

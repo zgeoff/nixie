@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
@@ -42,4 +42,16 @@ test('it flushes the folder above, then the folder once the restored files have 
     { folder: ctx.path, names: ['files', 'saved'] },
     { folder: ctx.to, names: ['fle-1'] },
   ]);
+});
+
+test('it lets no other user read a restored file when something opened the backup to all', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(ctx.from);
+  writeFileSync(join(ctx.from, 'fle-1'), 'a picture of the beans');
+  chmodSync(join(ctx.from, 'fle-1'), 0o644);
+
+  await ctx.writeMissing();
+
+  expect(statSync(join(ctx.to, 'fle-1')).mode & 0o777).toBe(0o600);
 });

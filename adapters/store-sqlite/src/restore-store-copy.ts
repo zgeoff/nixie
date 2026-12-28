@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite';
-import { copyFileSync, existsSync, renameSync, rmSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, renameSync, rmSync } from 'node:fs';
 import { COPY_MARK_TABLE, writeJoined } from '@heynixie/storage';
 import type { Joined } from '@heynixie/storage';
 import { Kysely } from 'kysely';
@@ -50,6 +50,9 @@ export async function restoreStoreCopy(
   }
 
   copyFileSync(request.dataPath, partial);
+
+  // What carried the backup here can have opened its files to other users, and the copy takes that mode.
+  chmodSync(partial, 0o600);
 
   const db = new Kysely<unknown>({
     dialect: buildSqliteWorkerDialect(partial, { secureDelete: true }),

@@ -180,7 +180,7 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
       return {
         kind: 'refused',
         reason: 'files-missing',
-        detail: `${filesDir}, which NIXIE_FILES_DIR names, lacks ${String(missing)} of the ${String(kept.length)} files that nixie keeps; put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again`,
+        detail: `${filesDir}, which NIXIE_FILES_DIR names, lacks ${String(missing)} of the ${String(kept.length)} files that nixie keeps; if you forgot something while the backup ran, back up again; if you restored an older copy, forget again what you forgot after it; otherwise put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again`,
       };
     }
 

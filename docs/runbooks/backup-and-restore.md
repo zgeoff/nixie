@@ -223,7 +223,9 @@ When `nixie start` refuses a store because of the release you changed to, read h
 
 When the new release started, and turned out bad later, you can still go back to the copy from
 before the upgrade. You then lose everything nixie wrote since the upgrade. These copies include the
-store and keys but omit the separate files folder. Keep that folder in place.
+store and keys but omit the separate files folder. Keep that folder in place. Once nixie runs,
+forget again anything you forgot after the upgrade. A forgotten file comes back without its
+contents, and `nixie backup` refuses with `files-missing` until you forget that file again.
 
 Earlier releases removed `keys.db` from upgrade copies after a successful start. Leave such a copy
 beside its store under its original name. The restore can use the keys that store still holds if its

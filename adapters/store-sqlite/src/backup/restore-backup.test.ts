@@ -1246,6 +1246,24 @@ test('it restores a newer backup over a store previously restored from an older 
   });
 });
 
+test('it lets no other user read the restored store when something opened the backup to all', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const saved = join(ctx.dataPath, '..', 'saved');
+
+  chmodSync(join(saved, 'nixie.db'), 0o644);
+  chmodSync(join(saved, 'keys.db'), 0o644);
+
+  const ended = await ctx.restore('saved');
+
+  expect({ ended, mode: statSync(ctx.dataPath).mode & 0o777 }).toStrictEqual({
+    ended: 'held',
+    mode: 0o600,
+  });
+});
+
 test('it restores a complete backup without taking any keys from another installation', async () => {
   const ctx = setupTest();
   const other = join(ctx.dataPath, '..', 'other.db');
