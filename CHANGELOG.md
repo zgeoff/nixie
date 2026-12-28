@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.195.0](https://github.com/zgeoff/nixie/compare/v0.194.2...v0.195.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* leave backup schedules to the deployment, narrow forget
+
+### Features
+
+* leave backup schedules to the deployment, narrow forget ([5865938](https://github.com/zgeoff/nixie/commit/586593813c5fc397907ac680c624e74ab8da5e75))
+
+
+### Bug Fixes
+
+* send recordings with the right type in verification ([#2902](https://github.com/zgeoff/nixie/issues/2902)) ([62b7860](https://github.com/zgeoff/nixie/commit/62b7860e51c06536a4b2facec99fda0c32dadb19))
+
 ## [0.194.2](https://github.com/zgeoff/nixie/compare/v0.194.1...v0.194.2) (2026-12-28)
 
 
