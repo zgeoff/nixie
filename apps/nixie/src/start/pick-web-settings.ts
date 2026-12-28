@@ -42,7 +42,15 @@ export function pickWebSettings(
     }),
     search: toExactOptional({
       dollars: priceMicros === undefined ? undefined : priceMicros / MICROS_PER_DOLLAR,
-      address: apiURL === undefined ? undefined : `${apiURL}/search`,
+      address: apiURL === undefined ? undefined : toSearchAddress(apiURL),
     }),
   };
+}
+
+function toSearchAddress(apiURL: string): string {
+  const address = new URL(apiURL);
+
+  address.pathname = `${address.pathname.replace(/\/+$/u, '')}/search`;
+
+  return address.href;
 }
