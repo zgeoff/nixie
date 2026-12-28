@@ -130,13 +130,13 @@ same thread and assignment. Deduplicate each return by completed assignment and 
 a status with no message. Mark deliveries as read in the same transaction that saves the turn input.
 If a context read fails, leave them unread.
 
-When the user switches agents, keep the result with the original recipient. Show the user a link
-back beside the original request, outside every agent's context. Follow-ups can read their own
-permitted thread history. Carry no cross-thread lookup rights into a replacement assignment without
-an explicit grant. If the recipient has ended, keep the outcome with the work. Only a message
-explicitly addressed to a standing instruction goes to its next occurrence. A scheduled failure
-still needs a notice to the user. Recheck access on resumption and never recover missing context
-from saved provider requests.
+When [membership changes](multiplayer.md#contracts-for-review), keep the result with the original
+recipient. Show the user a link back beside the original request, outside every agent's context.
+Follow-ups can read their own permitted thread history. Carry no cross-thread lookup rights into a
+replacement assignment without an explicit grant. If the recipient has ended, keep the outcome with
+the work. Only a message explicitly addressed to a standing instruction goes to its next occurrence.
+A scheduled failure still needs a notice to the user. Recheck access on resumption and never recover
+missing context from saved provider requests.
 
 ## Checks for the integrated build
 
@@ -147,8 +147,8 @@ from saved provider requests.
    approval, prior reply or failed request keeps its own outcome.
 4. Talk about the tandem first, then compact the chat. With a full context budget, recover both
    fares by lookup without starting another comparison.
-5. Switch to a reviewer. Neither the automatic context nor an unrelated lookup by ID or search
-   reveals the comparison. Switch back and recover the result.
+5. Invite a reviewer after the comparison. Confirm that the earlier result stays out of its context,
+   direct reads and search. The original agent can still recover it.
 6. Choose a report the caller may read and return its reference. A retry creates no second post.
    Reject a private report combined with a wake before starting. Ask for progress twice while
    approval is pending. Expect one card.

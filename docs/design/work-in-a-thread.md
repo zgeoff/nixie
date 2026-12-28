@@ -7,14 +7,15 @@ to the same agent in Ferry fares. You need only the thread ID.
 ## Decisions
 
 - [A conversation can outlive the work in it](../decisions/0081-conversation-and-work.md).
+- [Agents can participate together](../decisions/0082-agents-join-a-thread.md).
 - One agent can work in many places. Choosing a different model keeps the agent.
 - Agents share nixie's memory when you enable it for them. Each can work with memory off.
 
 ## Shape
 
 Give each independent conversation its own durable thread. Use the same operation whether a person,
-an agent or a scheduled check opens it. Keep one selected agent at a time. Inside the host, an
-assignment binds one agent, its limits and a runner inbox to that thread for as long as the agent
+an agent or a scheduled check opens it. Give each participant an independent inbox. Inside the host,
+an assignment binds one agent, its limits and a runner inbox to that thread for as long as the agent
 needs them. A thread can outlive many assignments.
 
 ```mermaid
@@ -23,18 +24,18 @@ flowchart LR
   you[You] -->|include a bike| fares
   fares -->|current recipient| check[Check inbox]
   card[Approval] -->|original action| check
-  check -->|private report once| trip[Trip]
+  check -->|private report once| private[Only you in Trip]
   you -->|ask about the inn| trip
-  trip -->|before switch| usual[Usual agent inbox]
-  trip -->|switch to reviewer| review[Reviewer inbox]
+  trip -->|shared post| usual[Usual agent inbox]
+  trip -->|same shared post| review[Reviewer inbox]
   fares -->|post after completion| next[Follow-up inbox]
 ```
 
 | Thread you open              | Who receives the post | Internal assignment | Runner inbox |
 | ---------------------------- | --------------------- | ------------------- | ------------ |
-| Trip before switching        | Usual agent           | Chat                | a            |
+| Trip after invitation        | Usual agent           | Chat                | a            |
 | Ferry fares on Friday        | Usual agent           | Friday check        | b            |
-| Trip after switching         | Reviewer              | Review              | c            |
+| Trip after invitation        | Reviewer              | Chat                | c            |
 | Ferry fares after completion | Usual agent           | Follow-up           | d            |
 
 The [earlier experiment](work-in-a-thread/spikes/independent-work/results.md#friday) tested separate
@@ -43,7 +44,7 @@ follow-up above are proposed behaviour.
 
 | Question                    | Where to find the answer                                                                             |
 | --------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Who said it?                | The message keeps its author and origin, even after a switch.                                        |
+| Who said it?                | The message keeps its author and origin, even after someone leaves.                                  |
 | Who acted?                  | The action records its actor and what led to the action.                                             |
 | What can they do?           | The capability for this work limits operations. Rules decide whether a reachable action may proceed. |
 | What did the model receive? | The turn links the work to its requests, including the model actually used.                          |
@@ -52,23 +53,23 @@ follow-up above are proposed behaviour.
 
 ## Walkthrough
 
-For this example, you choose a blind review and a report only you can read. Start the check fresh.
-Give it no way to write shared memory or publish private material elsewhere.
+For this example, you invite a reviewer to Trip and choose a report only you can read. Start the
+check fresh. Give it no way to write shared memory or publish private material elsewhere.
 
 1. **Schedule from Trip.** Choose a fresh thread each Friday. The check can request access to one
-   account. It cannot read your calendar. Trip can.
+   account. It cannot read your calendar. Your usual agent in Trip can.
 2. **Open Ferry fares.** Ask the agent to include a bike while it waits for approval. Keep the
    original pending action unchanged. If the new request needs a different action, ask for that
    separately. Keep discussing your calendar in Trip.
-3. **Switch agents in Trip.** Give a blind reviewer only the quote. A post accepted before the
-   switch stays with its original recipient. The schedule and the card in Ferry fares stay with your
-   usual agent.
+3. **Invite a reviewer to Trip.** Share the original quote. Both participants receive your next
+   question and can answer concurrently. Neither inherits the other's account access. The schedule
+   and its pending approval stay with your usual agent.
 4. **Restart and approve.** The card identifies the original action in Ferry fares. Repeat delivery
    and check that the read happens once. A cancelled check rejects a stale answer. A send already
    underway may still finish.
 5. **Read the report.** Only you see it in Trip. The reviewer cannot retrieve it by ID, search or
-   attachment. Switching back restores the usual agent's permitted chat context without the private
-   report. The link takes you to Ferry fares.
+   attachment. Your usual agent's chat in Trip cannot retrieve it either. The link takes you to
+   Ferry fares.
 6. **Ask a follow-up.** Write in Ferry fares after the check finishes. Use the same thread and
    permitted history with a new assignment. The reply stays in Ferry fares. Next Friday starts
    another thread even if you are still talking in this one.
@@ -88,11 +89,11 @@ const weekly = await schedules.create({
 // When Friday comes, the schedule links to the resulting thread.
 await threads.send({ threadID: 'fares', message: 'Include a bike both ways.' });
 // → { threadID: 'fares', messageID: 'm1' }
-await threads.switchAgent({
+const joined = await threads.addAgent({ threadID: 'trip', agentID: reviewer.id, share: [figures] });
+await threads.send({
   threadID: 'trip',
-  agentID: reviewer.id,
-  share: [figures],
-  blind: true,
+  membershipVersion: joined.membershipVersion,
+  message: 'What do you both think of that quote?',
 });
 
 // After Friday's check finishes, the same call reaches the same history.
@@ -101,23 +102,30 @@ await threads.send({ threadID: 'fares', message: 'Why was the evening boat deare
 await schedules.send({ scheduleID: weekly.scheduleID, message: 'Next week include a trailer.' });
 ```
 
-The client retries with the same action key. The host supplies the sender and resolves the recipient
-inside the write transaction. Only internal calls take assignment or inbox IDs.
+The client supplies the membership version shown when composing (omitted in the single-agent
+examples) and retries with the same action key. The host supplies the sender and resolves the
+recipients inside the write transaction. Only internal calls take assignment or inbox IDs.
 
 ```ts
 // The conversation owns the visible thread and each publication.
 interface Thread {
   readonly threadID: string;
-  readonly selectedAgentID: string;
-  readonly selectedAssignmentID: string | null;
+  readonly membershipVersion: number;
+  readonly participants: readonly Participant[];
+}
+interface Participant {
+  readonly membershipID: string;
+  readonly agentID: string;
+  readonly chatAssignmentID: string | null;
+  readonly checkAssignmentID: string | null;
 }
 interface Publication {
   readonly threadID: string;
   readonly messageID: string;
-  readonly readerAssignmentIDs: readonly string[];
+  readonly readerMembershipIDs: readonly string[]; // Empty for a report only you can read.
 }
 
-// The host binds each accepted message to a recipient exactly once.
+// The host records each eligible recipient once per message.
 interface Delivery {
   readonly messageID: string;
   readonly assignmentID: string;
@@ -126,6 +134,7 @@ interface Assignment {
   readonly assignmentID: string;
   readonly threadID: string;
   readonly inboxID: string;
+  readonly membershipID: string;
   readonly agentID: string;
   readonly scheduleID: string | null;
   readonly originMessageID: string | null;
@@ -137,22 +146,21 @@ interface Assignment {
 
 ### Send before and after completion
 
-- Look up the retry key before resolving the recipient. Opening a thread reads history. Sending to
-  the selected agent joins its current assignment. Wake a waiting check to read the post without
-  resolving its approval. Serialize acceptance with completion. If a post commits first, consume it
-  before finishing. If completion commits first, start a follow-up. Retrying the same post never
-  does both.
-- A follow-up keeps the selected agent, thread model, permitted messages and any tighter limits,
+- Resolve the retry key before looking up [participants](work-in-a-thread/multiplayer.md). Opening a
+  thread reads history. For each intended reader, deliver the post to its active check if present,
+  otherwise its chat. Deliver once to that participant. Serialize acceptance with completion. If the
+  post commits first, consume it before finishing. Otherwise start a follow-up for that reader. A
+  retry never does both. A post can wake a waiting check without approving it.
+- A follow-up keeps that participant's identity, model, permitted messages and any tighter limits,
   including blind review and delegation restrictions. Recheck current access. Never renew a spent
   budget, expired grant or one-time approval. If the agent cannot act, keep the history readable and
   explain why. Never silently fall back to another agent.
 - Record the predecessor on a continuation. Allow read access by reference to the predecessor's
   permitted conversation messages in this thread, including its own earlier continuations. Check the
-  same agent, current limits and source on every read. Never expand original reader lists. Exclude
-  user-only publications, other agents' unshared history, raw results and private files. Starting a
-  blind review sets no predecessor, even if that agent has worked here before. On an ordinary switch
-  back, resume that agent's permitted chat. If it needs a new assignment, continue from its last
-  ordinary assignment in this thread, never a blind review.
+  same membership, current limits and source on every read. Never expand original reader lists.
+  Exclude user-only publications, other agents' unshared history, raw results and private files.
+  Starting a blind review sets no predecessor, even if that agent has worked here before. A new
+  membership starts without a predecessor.
 - Do not carry over a completed check's trigger, approval, return or report. A follow-up is ordinary
   chat. Keep a later answer to an old action with its original assignment. A new message cannot
   revive a stopped action.
@@ -161,9 +169,8 @@ interface Assignment {
 - Apply existing overlap choices only to an unfinished occurrence of that schedule. With `count`,
   deliver the trigger to the active check. With `wait`, defer it. With `skip`, ignore it. Keep the
   scheduler's existing exceptions for idle checks. Chat alone never counts as an overlapping check.
-- For any thread, allow the user to switch while another agent still has outstanding actions.
-  Preserve those actions and recipients. Keep one current recipient for new posts. A check starts in
-  its own thread. It can reuse that thread on later firings.
+- Adding a participant never redirects accepted messages, pending approvals or returns. A check
+  starts in its own thread. It can reuse that thread on later firings.
 
 ### When a check comes due during chat
 
@@ -177,18 +184,16 @@ check back.
   [existing retry key](work-in-a-thread/ownership.md#commit-and-replay). A new occurrence has its
   own assignment and inbox in the same visible thread. Give it the permitted history and its
   scheduled limits. Never mix a chat reply and a scheduled report in one turn.
-- If you're chatting with the scheduled agent when the firing commits, route new posts to the check.
-  Show the active check beside the message box. “Include a bike” now goes to the check. Leave
-  earlier posts with their original recipient. Restore the previous chat when the check ends unless
-  you switched in the meantime. Apply the same history limits as a follow-up. Never copy raw tool
-  results. If no chat existed, the next post starts a follow-up as usual.
+- For the scheduled participant only, route new chat posts to the check while it is active. Show the
+  active check beside the message box. Other participants receive the shared post in their own
+  inboxes. Leave earlier deliveries intact. Restore the scheduled participant's chat when the check
+  ends if they still belong to the thread. Apply the same history limits as a follow-up. Never copy
+  raw tool results. If no chat existed, the next post starts a follow-up as usual.
 - An approval or wait belongs only to the assignment that requested it. Either assignment may resume
   when its answer arrives. Only the check's own outstanding work keeps the occurrence open. An
   unread chat post or pending chat approval never defers the firing.
-- Use the selection at firing, even if you switched away and back earlier. If you've selected a
-  different agent, keep the scheduled agent and address new posts to the chosen agent. Use **Reply**
-  on the scheduled message to address the active check. Exclude its inputs and results from a blind
-  reviewer's context and searches. Neither agent needs to wait for the other's turn in this case.
+- Deliver the trigger only to the scheduled participant. Adding another agent never gives it the
+  brief, account or permission to perform the check.
 - Only the check's final reply can supply its report. The explanation about bikes stays in Ferry
   fares. After a restart, redelivering the firing cannot create a second check, duplicate the report
   or swallow the question.
@@ -200,13 +205,13 @@ check back.
 - The conversation service records a post once, with its author and any pasted spans. It commits the
   post and its addressed deliveries together. Deduplicate each delivery by message and work.
 - Give an agent only its own work and the messages you or an authorized sender give that work.
-  Record the readers on each publication. A switch or redirect never adds readers to existing
-  messages. For this check the list in Trip is empty. Even your usual agent's chat cannot read the
-  published report.
+  Record the reader memberships on each publication. Joining or redirecting never adds readers to
+  existing messages. For this check the list in Trip is empty. Even your usual agent's chat cannot
+  read the published report.
 - Choose who gets a report when you set up the work. Keep the existing choices to wake the
-  recipient, deliver on its next turn or keep the result with the work. Never follow the current
-  speaker by default. Showing you a report alone creates no agent delivery.
-- When you explicitly share, grant the receiving assignment access to the selected message by
+  recipient, deliver on its next turn or keep the result with the work. Never infer recipients from
+  who spoke last. Showing you a report alone creates no agent delivery.
+- When you explicitly share, grant the receiving membership access to the selected message by
   reference. This leaves the original publication unchanged. If the source goes away, the reference
   carries no text of its own. Independent records keep
   [their own contents](../decisions/0072-forget-is-narrow.md).
@@ -216,7 +221,7 @@ check back.
   Publishing for you, adding to an agent's next context and waking that agent are separate choices.
 - Check access when selecting context and when retrieving a message, search result, tool result or
   file by ID.
-- A blind review always starts fresh, even for a returning reviewer. Whether you delegate or switch,
+- A blind review always starts fresh, even for a returning reviewer. Open a separate thread and
   disable persona and memory for that assignment even if the agent normally uses both. Give it only
   your question, selected material and required instructions. Exclude prior work from retrieval. The
   agent's saved settings stay intact.
@@ -275,8 +280,8 @@ destination. That definition holds the standing instruction. Each new scheduled 
 task run. Keep one scheduler and one way to record a firing. Ordinary chat needs neither a task
 definition nor a schedule.
 
-**Keep delivery separate from execution.** The conversation service selects the recipient. The work
-service records the assignment and its authority. Read the report destination from the standing
+**Keep delivery separate from execution.** The conversation service resolves the recipients. The
+work service records the assignment and its authority. Read the report destination from the standing
 instruction when starting a check and keep that destination with the assignment. A conversation ID
 never doubles as a second execution thread in an
 [action's cause](../decisions/0065-a-cause-is-a-list-of-subject-references.md). Scripts already use
@@ -358,7 +363,7 @@ The following choices make the examples concrete. They are proposals for the
 | Choose another destination for news          | Route new notices there. Keep existing assignments, access to uploads and the default agent unchanged.                                                                                       |
 | Create or clone an agent                     | Show its model, persona, memory setting and requested access together. Copy configuration only. You grant only the access you explicitly approve. Never copy personal rules or pending work. |
 | Approve an agent's request to create another | Approve the displayed configuration and limits together. Consent to creation gives neither agent permission to exceed those limits.                                                          |
-| Switch to an agent for the first time        | Offer selected messages as quotes. Share nothing by default. Returning to an existing ordinary chat resumes it.                                                                              |
+| Add another agent                            | Keep everyone already there. Share future posts and only the earlier messages you select.                                                                                                    |
 | Redirect a recurring report                  | Apply the change to future starts only. Only you can broaden the audience. Keep the outcome on the work if a recipient can no longer receive it.                                             |
 | Retire an agent                              | Choose another default first if necessary. Show affected work and schedules. Stop that agent's active work, withdraw its questions and disable future starts. Never reassign them silently.  |
 | Open an incomplete historical request        | Mark gaps in place. Keep saved input apart from reconstructed text and never fill a gap with today's settings.                                                                               |

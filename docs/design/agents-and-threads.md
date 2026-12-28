@@ -54,18 +54,37 @@ Follow the [Friday walkthrough](work-in-a-thread.md#walkthrough) through a resta
 [decision to separate history from execution](../decisions/0081-conversation-and-work.md) still
 applies.
 
-## Try a model or switch agents
+## Invite another agent
+
+Choose **Add agent** in Trip. Add a reviewer you already use elsewhere. Both agents can answer, work
+in parallel or say nothing. You keep talking in the same place.
+
+```text
+Trip                                Rowan · Slate     [+ Add agent]
+
+You     Can we picnic by the lake tomorrow?
+Rowan   The park notice says the lakeside shelter is open.
+Slate   Rain starts at noon. I'd take the shelter over the ridge.
+You     Slate, what about the morning?
+Slate   Dry until noon.
+```
+
+The last question reaches both agents. Rowan decides there's nothing to add. Select either reply to
+see that agent's model input. Removing Slate leaves the conversation and Rowan's work intact. With
+one agent, keep the ordinary chat controls.
+
+See [who can read, reply and act](work-in-a-thread/multiplayer.md). For an independent opinion,
+start a separate blind review before sharing the group's conclusions.
+
+## Try a model or ask for a blind review
 
 ```ts
 // Client calls. Try a model elsewhere, then use it in Trip.
 const trial = await threads.create({ message: 'Compare these routes.', model: candidate });
-await threads.changeModel({ threadID: trip.id, model: candidate });
+await threads.changeModel({ threadID: trip.id, agentID: rowan.id, model: candidate });
 // An agent can change only its current thread, using nixie.threads.changeModel({ model }).
 
-// Switch who answers in the trial, sharing only the selected quote.
-await threads.switchAgent({ threadID: trial.threadID, agentID: reviewer.id, share: [quote] });
-
-// Or ask the reviewer separately. Use the ID from the approved creation.
+// Ask the reviewer separately. Use the ID from the approved creation.
 await threads.create({
   agentID: reviewer.id,
   blind: true,
@@ -75,9 +94,8 @@ await threads.create({
 // → { threadID: 'review', startMessageID: 'quote', returnOn: 'none' }
 ```
 
-Changing the model in Trip keeps your agent and history. The trial keeps its own settings. Switching
-agents changes who receives your next message. Earlier messages and actions keep their authors. You
-can switch back.
+Changing Rowan's model in Trip keeps the same agent and history. Slate and the trial keep their own
+model choices.
 
 For an independent opinion, supply the original figures yourself. A brief written by your usual
 agent could give away its conclusion. Open the review thread to discuss the corrected total of $94
@@ -104,9 +122,8 @@ the assistant would take. If you ask the assistant to keep the answer for later,
 result next time you write without interrupting you when the answer arrives.
 
 A schedule can start a fresh thread each Friday or reuse one thread. If you keep chatting in Ferry
-fares until Friday's check comes due, the check arrives in that same thread on schedule. If you've
-switched agents, the scheduled agent still does the check. Use **Reply** on the check to write to
-that agent directly.
+fares until Friday's check comes due, the check arrives in that same thread on schedule. Only the
+scheduled agent receives the trigger. Everyone can keep talking.
 
 Write in Ferry fares for an answer now. Choose **Leave for next check** on the schedule to send a
 note once next Friday. Edit the schedule to change every future check.
@@ -158,11 +175,11 @@ still read. Editing today's prompt never rewrites yesterday's request. When you
 [forget a message](../decisions/0072-forget-is-narrow.md), a saved request or a transcript can still
 contain the words of that message.
 
-## Scope
+## Proposed scope
 
-You address one agent at a time in a thread. Other work can still report there. Keep the
+[Several agents can participate together](../decisions/0082-agents-join-a-thread.md). Keep the
 conversation page and add controls where you use them. Leave the following out of scope.
 
-- Several agents talking together
+- Multiple human users, private side messages inside a group and a moderator
 - Private memory per agent
 - A visual redesign of the client

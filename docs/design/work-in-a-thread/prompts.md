@@ -50,10 +50,12 @@ Use the existing versioned instruction editor, history, reset and approval flow.
 check on an edit. Validate and render the preview exactly as you would a real turn. Keep drafts and
 rendered text out of the action log. On a stale edit, keep the draft and show what changed before
 saving again. Reject invalid templates and mismatched targets before rendering. Reserve the rendered
-preview, reset and historical inspection for the user. Check that the selected agent owns the
-assignment or standing instruction. For an agent, use the existing list, read, version and edit
-operations scoped to permitted sources. Include the target, scope, old and proposed text and safety
-effects when an edit needs your approval. Apply the distribution's rules to each target. For
+preview, reset and historical inspection for the user.
+
+Check that the agent belongs to the thread and performs the chosen assignment or scheduled check.
+For an agent, use the existing list, read, version and edit operations scoped to permitted sources.
+Include the target, scope, old and proposed text and safety effects when an edit needs your
+approval. Apply the distribution's rules to each target. For
 [review](https://linear.app/zgeoff/issue/GEO-3088), I recommend requiring your approval before an
 agent changes shared guidance. Only you can answer an approval.
 
@@ -98,6 +100,11 @@ Turn on **Show what the model was sent**. Keep the ordinary conversation on the 
 show one selectable plain-text dump, starting with the input behind the latest reply. Select an
 earlier reply to move the right pane. Keep the selection steady as new messages arrive. Use the
 existing conversation page and basic controls.
+
+In a [shared thread](multiplayer.md), identify the author and model above the input. Two agents
+answering the same post can see different messages. Select a reply to see only that agent's request.
+Show which peer messages arrived after the request started outside the saved body. Keep concurrent
+drafts and silent turns separate by author.
 
 For example, the agent looks up a fare and then replies. Open the second request, including the tool
 result and everything sent with it. The reply itself came afterwards. If the first request produced

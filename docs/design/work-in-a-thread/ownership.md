@@ -1,7 +1,7 @@
 # Who owns each fact when an agent works
 
-You can change the agent answering a conversation while the previous agent waits for approval
-elsewhere. Keep the new recipient, the original action and the place to report separate. Follow
+Several agents can answer the same post while a scheduled check waits for approval. Keep each
+recipient, the original action and the place to report separate. Follow
 [the Friday walkthrough](../work-in-a-thread.md#walkthrough) to see how the proposal works. We
 [tested the runner and rule matcher](spikes/independent-work/results.md) in separate hosts.
 
@@ -25,15 +25,15 @@ flowchart LR
 
 ### Where each change belongs
 
-| Who writes              | What stays there                                                              | What another caller can ask for              |
-| ----------------------- | ----------------------------------------------------------------------------- | -------------------------------------------- |
-| Agent profiles          | Stable agent and actor IDs, versioned settings and retirement                 | Resolve the agent for this assignment        |
-| Conversation            | Thread ID, selected agent, publications and addressed deliveries              | Post, switch, share or read a permitted page |
-| Host binding            | Assignment, inbox address, limits, origin, destination and completion receipt | Start, inspect or stop one assignment        |
-| Existing task scheduler | Instruction versions, waits, firings and messages between starts              | Start an occurrence or change future starts  |
-| Existing thread runner  | Ordered inbox, delivery keys, wake state, interrupt and step recovery         | Deliver, wake, take or interrupt             |
-| Agent loop              | Turn, transcript, summary, model choice and request references                | Resume a turn or inspect its inputs          |
-| Kernel                  | Actor on the action, cause, question, answer, retry key and send outcome      | Act through a capability or answer a card    |
+| Who writes              | What stays there                                                              | What another caller can ask for                      |
+| ----------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Agent profiles          | Stable agent and actor IDs, versioned settings and retirement                 | Resolve the agent for this assignment                |
+| Conversation            | Thread ID, membership, publications and addressed deliveries                  | Post, invite, remove, share or read a permitted page |
+| Host binding            | Assignment, inbox address, limits, origin, destination and completion receipt | Start, inspect or stop one assignment                |
+| Existing task scheduler | Instruction versions, waits, firings and messages between starts              | Start an occurrence or change future starts          |
+| Existing thread runner  | Ordered inbox, delivery keys, wake state, interrupt and step recovery         | Deliver, wake, take or interrupt                     |
+| Agent loop              | Turn, transcript, summary, model choice and request references                | Resume a turn or inspect its inputs                  |
+| Kernel                  | Actor on the action, cause, question, answer, retry key and send outcome      | Act through a capability or answer a card            |
 
 ### Keep the runner small
 
@@ -72,7 +72,7 @@ independent check a visible thread. A tool call by itself needs none.
 
 ## Contracts
 
-Use the [post, switch and report contracts](../work-in-a-thread.md#contracts-for-review) at the
+Use the [post, invitation and report contracts](../work-in-a-thread.md#contracts-for-review) at the
 conversation boundary. Inside the host, resolve the authenticated worker from its inbox. Never
 accept an actor ID or a list of allowed operations from a model call. Names here are provisional.
 
@@ -214,7 +214,7 @@ capabilities.
 
 | When                     | What commits together                                           | What a repeat does                                                      |
 | ------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| You post                 | Author, message, position and addressed deliveries              | Return the same message and recipients, even after a switch             |
+| You post                 | Author, message, position and addressed deliveries              | Return the same message and recipients, even after a membership change  |
 | A trigger fires          | Firing outcome, assignment and first delivery when starting     | Resume or return the recorded outcome                                   |
 | A worker takes a message | Reading position and input to the turn                          | Resume the unfinished step without consuming another assignment's input |
 | You answer               | Versioned answer and transition of the original action          | Return the closed state without acting twice                            |
@@ -238,9 +238,9 @@ prompt, memory writes, summaries, search and attachment grants to other work. A 
 forgotten source returns no text. A separately retained model request can still contain quoted words
 under [the forgetting decision](../../decisions/0072-forget-is-narrow.md).
 
-Keep each blind review separate even if the reviewer is already in the thread. A normal switch back
-resumes the chosen agent's ordinary chat when it still exists and is permitted. Switching does not
-retarget a question, a script, a scheduled occurrence or an accepted post.
+Each [participant](multiplayer.md) gets an independent assignment and reading position. Check
+current membership and the audience recorded at publication. Removing an agent never reroutes an
+approval, script or private return. Never admit another agent to a blind review.
 
 ## What the design must leave possible
 
@@ -252,7 +252,6 @@ the [design brief](https://linear.app/zgeoff/issue/GEO-3088).
 | Inspect a pending proposal          | Derive tool availability from the assignment's capability. Check which proposals it may read separately from whether it may withdraw one. Only you can answer an approval after you authenticate. |
 | Acknowledge a post with a reaction  | Give the event an author and a reference to the message. Recording it need not publish a text reply or wake anyone.                                                                               |
 | Fork a conversation                 | Give the new work a separate context from a chosen point. Reading permitted history grants no ownership of pending actions, approvals or budgets. Shared memory can still affect both branches.   |
-| Address two agents                  | Keep one original post and separate delivery and reading state for each assignment. When one agent reads the post, leave the other agent's reading position unchanged.                            |
 | Silence reminders for part of a day | Distinguish when a reminder falls due from whether to deliver it now and whether to wake an agent. Keep recurrence and exceptions independent of agent identity.                                  |
 | Mark a note private                 | Hide it from your ordinary view but keep a deliberate way for you to open it. Decide separately which agents may read it.                                                                         |
 
@@ -291,9 +290,11 @@ An ended task with readable history can accept a follow-up through a fresh inbox
 ended runner, restore forgotten words or reinstate the old trigger. For a schedule that has never
 fired, keep the schedule alone until the first start.
 
-Keep the old inbox for an active occurrence until it finishes. Use a new inbox for the next
-assignment. For continuing work, carry forward only permitted context. Record each mapping once and
-replay it from events. Never allocate replacement IDs during a projection rebuild.
+Give each migrated thread one membership for its recorded agent. Never create another participant
+from a quoted name or a reply reference. Keep the old inbox for an active occurrence until it
+finishes. Use a new inbox for the next assignment. For continuing work, carry forward only permitted
+context. Record each mapping once and replay it from events. Never allocate replacement IDs during a
+projection rebuild.
 
 For each existing conversation, task and script, compare the following before upgrade and after two
 projection rebuilds.
