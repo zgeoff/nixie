@@ -1,14 +1,15 @@
 # How work reaches a conversation
 
-On Friday the fare check asks for approval. You carry on planning the trip, switch to a reviewer and
+On Friday the fare check asks for approval. You carry on planning the trip, start a blind review and
 restart nixie before answering. The check still gets its answer. The reviewer gets only the material
 you chose to share. Use this walkthrough to judge the proposed boundaries behind
 [one agent working in many threads](agents-and-threads.md).
 
-The proposal uses separate inboxes on the existing runner. That keeps the calendar question out of
-the fare check even when one kernel actor handles both. A separate
-[permission example](#which-rules-follow-an-agent) tests whether distinct agents also need distinct
-kernel actors.
+Give each assignment its own inbox on the existing runner. The
+[Friday experiment](work-in-a-thread/spikes/independent-work/results.md#friday) kept chat and check
+independent that way. The [calendar experiment](#which-rules-follow-an-agent) supports one kernel
+actor per distinct agent. Review [who owns each fact](work-in-a-thread/ownership.md) for the
+proposed contracts and recovery rules.
 
 ## Decisions
 
@@ -31,12 +32,13 @@ assignments use separate inboxes. The letters stand for three different inbox ID
 
 ```mermaid
 flowchart LR
-  post[New post] -->|addressed to| chat[Trip chat]
+  post[Post before switch] -->|recipient at acceptance| chat[Trip chat]
   friday[Friday schedule] --> check[Fare check]
   card[Answer to an approval] -->|original action| check
   chat -->|reply| history[Trip history]
   check -->|report| history
   history -->|Switch agents and share a quote| review[Independent review]
+  next[Post after switch] --> review
   review -->|reply| history
 ```
 
@@ -87,7 +89,7 @@ Names and signatures are provisional. The host supplies the authenticated caller
 choose who signed its own action.
 
 ```ts
-// The conversation resolves the recipient when it accepts the post.
+// The client supplies the same action key on every retry of this post.
 const post = await conversation.post({ threadID: trip.id, text: 'Check the dates.' });
 // → { messageID: 'm1', workID: 'chat' }
 
@@ -104,7 +106,8 @@ const weekly = await work.schedule({
 const check = await work.start({ instructionID: weekly.instructionID, firingID: friday });
 // → { workID: 'check', agentID: 'usual' }
 
-// A switch returns the new chat assignment. Earlier IDs still name the original work.
+// A blind review starts fresh. Share only the quote and question.
+// The review cannot use memory, prior chat, earlier files or results, even through search.
 await conversation.switchAgent({
   threadID: trip.id,
   agentID: reviewer.id,
@@ -234,20 +237,22 @@ keep the agent on each message and distinguish the actor from the model.
 | One assistant actor and a separate agent subject in each cause | Match the specific agent when offering or applying a personal rule. Restrict earlier assistant-only rules before enabling a second agent. |
 | One actor per agent                                            | Keep the existing caller match. Resolve new actors at runtime and preserve their IDs across restarts.                                     |
 
-**I recommend a distinct actor for each agent.** Keep the installed assistant's ID for the original
-agent even if you change the default. Under a shared actor, adding the reviewer to the cause still
-lets a rule for the assistant match. Rules that apply to everyone still apply.
+**Use a distinct actor for each agent.** In the
+[calendar cases](work-in-a-thread/spikes/independent-work/results.md#calendar), the same assistant
+actor let the reviewer use an existing permanent permission. Adding an agent to a rule's task
+subjects let either subject match. With separate actors, the caller and task had to match together.
+A new actor also missed restrictions that named only the original assistant. Preserve
+[those restrictions](work-in-a-thread/ownership.md#existing-rules) before activating another agent.
+Rules that apply to everyone still apply.
 
 Today the host recognizes actors installed at startup. In this proposal the agent feature owns
 profiles. A trusted host registers an identity when creation succeeds under the distribution's
 policy and resolves it again after restart. A failed or refused creation leaves no usable actor.
 Retiring the agent prevents new assignments and preserves its historical identity. Never reuse that
-ID for a clone. The kernel needs only the identity, not the persona or model.
+ID for a clone. The kernel needs only the identity.
 
 Registration grants no tools. The host issues a capability for the assigned actor and work. If it
-cannot resolve the actor, it grants nothing. It never substitutes the default agent. The Friday
-example works without this extension. Compare both representations against the same calendar rule
-before choosing.
+cannot resolve the actor, it grants nothing. It never substitutes the default agent.
 
 ### Delegation
 
@@ -283,6 +288,22 @@ pending questions. Keep old references readable. Rebuild visible history from re
 event order. Never assign an unknown historical author to today's default agent. Replaying a store
 must produce no new posts, approvals, reports or sends. A restored store
 [stays held until you resume it](../decisions/0079-a-restored-store-starts-held.md).
+
+## Proposed defaults for review
+
+The following choices make the examples concrete. They are proposals for the
+[design review](https://linear.app/zgeoff/issue/GEO-3088).
+
+| When you…                                    | Proposed behaviour                                                                                                                                                                           |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start a new installation                     | Start with one ordinary agent. Use the first conversation for news that has no other destination.                                                                                            |
+| Choose another destination for news          | Route new notices there. Keep existing assignments, access to uploads and the default agent unchanged.                                                                                       |
+| Create or clone an agent                     | Show its model, persona, memory setting and requested access together. Copy configuration only. You grant only the access you explicitly approve. Never copy personal rules or pending work. |
+| Approve an agent's request to create another | Approve the displayed configuration and limits together. Consent to creation gives neither agent permission to exceed those limits.                                                          |
+| Switch to an agent for the first time        | Offer selected messages as quotes. Share nothing by default. Returning to an existing ordinary chat resumes it.                                                                              |
+| Redirect a recurring report                  | Apply the change to future starts only. Only you can broaden the audience. Keep the outcome on the work if a recipient can no longer receive it.                                             |
+| Retire an agent                              | Choose another default first if necessary. Show affected work and schedules. Stop that agent's active work, withdraw its questions and disable future starts. Never reassign them silently.  |
+| Open an incomplete historical request        | Mark gaps in place. Keep saved input apart from reconstructed text and never fill a gap with today's settings.                                                                               |
 
 ## Builder decides
 

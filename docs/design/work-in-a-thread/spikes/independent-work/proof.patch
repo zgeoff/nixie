@@ -1,0 +1,817 @@
+diff --git a/modules/kernel/src/host/create-host.ts b/modules/kernel/src/host/create-host.ts
+index 60987f1358..daefc4db1b 100644
+--- a/modules/kernel/src/host/create-host.ts
++++ b/modules/kernel/src/host/create-host.ts
+@@ -79,7 +79,18 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
+   const areas = parts.opened.parts;
+   const plan = parts.plan;
+
+-  const actorIDs = new Set([...parts.actors.values()].map((actor) => actor.id));
++  const resolveIdentity = (id: string) => {
++    const installed = [...parts.actors.values()].find((entry) => entry.id === id);
++    const registered = plan.resolveIdentity?.(id);
++    if (installed && registered) {
++      throw new Error('duplicate actor');
++    }
++    const resolved = registered ?? (installed && { actor: installed, lifetime: null });
++    if (!resolved || resolved.actor.id !== id) {
++      throw new Error(`the actor ${id} is not installed in this host`);
++    }
++    return resolved;
++  };
+
+   const causeTypes = collectCauseTypes(plan.features);
+
+@@ -119,16 +130,18 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
+     cause: Parameters<Host<Ops>['capability']>[2],
+     options: GrantOptions = {},
+   ) => {
+-    if (!actorIDs.has(actor.id)) {
+-      throw new Error(`the actor ${actor.id} is not installed in this host`);
+-    }
++    const resolved = resolveIdentity(actor.id);
++    const refs = cause?.cause ?? [];
++    const lifetime = resolved.lifetime;
++    const already =
++      lifetime && refs.some((ref) => ref.type === lifetime.type && ref.id === lifetime.id);
+
+     return createCapability(
+       { actions: parts.opened.actions, context, env: parts.opened.env, causeTypes },
+       {
+-        actor,
++        actor: resolved.actor,
+         reach,
+-        cause: cause?.cause ?? [],
++        cause: lifetime && !already ? [...refs, lifetime] : refs,
+         onlyUses: options.onlyUses ?? [],
+         run: options.run ?? null,
+         inspection: cause?.inspection === true,
+@@ -250,11 +263,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
+       running.workers = startWorkerLoops(loops, loopsDeps);
+     },
+     capability: (actorID, reach, cause, options) => {
+-      const actor = [...parts.actors.values()].find((candidate) => candidate.id === actorID);
+-
+-      if (actor === undefined) {
+-        throw new Error(`the actor ${actorID} is not installed in this host`);
+-      }
++      const actor = resolveIdentity(actorID).actor;
+
+       return grant(actor, reach, { cause }, options);
+     },
+diff --git a/modules/kernel/src/host/types.ts b/modules/kernel/src/host/types.ts
+index 5d5801010f..ceb1b003ed 100644
+--- a/modules/kernel/src/host/types.ts
++++ b/modules/kernel/src/host/types.ts
+@@ -378,6 +378,7 @@ export interface HostPlan<
+   Services extends readonly Service[] = readonly Service[],
+ > {
+   readonly features: Features;
++  readonly resolveIdentity?: (id: string) => { actor: Actor; lifetime: SubjectRef } | undefined;
+
+   // The services this distribution turns on; none when left out.
+   readonly services?: Services;
+diff --git a/modules/kernel/src/test-utils/start-test-host.ts b/modules/kernel/src/test-utils/start-test-host.ts
+index e02ef6035e..78a0ab55c5 100644
+--- a/modules/kernel/src/test-utils/start-test-host.ts
++++ b/modules/kernel/src/test-utils/start-test-host.ts
+@@ -92,6 +92,7 @@ export interface TestHostOptions<
+   // Cuts the host's own secrets from each payload the log keeps; nothing by default.
+   readonly scrubPayload?: ScrubPayload;
+   readonly actors?: readonly TestActor[];
++  readonly resolveIdentity?: HostPlan<Features, Services>['resolveIdentity'];
+   readonly startMs?: number;
+
+   // Receives each late notice; by default the test outbox records it and delivers.
+@@ -293,6 +294,7 @@ async function startOnStore<
+
+   const plan: HostPlan<Features, Services> = {
+     features: options.features,
++    ...(options.resolveIdentity ? { resolveIdentity: options.resolveIdentity } : {}),
+     ...(options.services === undefined ? {} : { services: options.services }),
+     capabilities: options.capabilities ?? buildTestCapabilities(options.features, options.services),
+     policy: options.policy ?? allowAll,
+diff --git a/modules/rules/src/test-utils/start-desk-host.test.ts b/modules/rules/src/test-utils/start-desk-host.test.ts
+index 4bcb623d85..009cc73981 100644
+--- a/modules/rules/src/test-utils/start-desk-host.test.ts
++++ b/modules/rules/src/test-utils/start-desk-host.test.ts
+@@ -1,6 +1,61 @@
+ import { expect, test } from 'bun:test';
++import { z } from 'zod';
++import { ruleBodySchema } from '../schema/rule-body-schema.ts';
+ import { startDeskHost } from './start-desk-host.ts';
+
++test.each([
++  ['ask', 'allow', 'asked'],
++  ['deny', 'allow', 'denied'],
++  ['allow', 'deny', 'denied'],
++  ['allow', 'ask', 'asked'],
++  ['ask', 'deny', 'denied'],
++  ['ask', 'ask', 'asked'],
++  ['deny', 'ask', 'denied'],
++  ['deny', 'deny', 'denied'],
++  ['allow', 'allow', 'done'],
++] as const)(
++  'it combines the originating %s and recipient %s on a delegated read',
++  async (origin, recipient, expected) => {
++    const ctx = await startDeskHost();
++    const reviewer = await ctx.register();
++    const tasks = [
++      { type: 'desk.line', id: 'weekly' },
++      { type: 'desk.line', id: 'review' },
++    ];
++    const first = await ctx.writeRule({
++      name: 'Origin',
++      actors: ['assistant'],
++      subjects: tasks.slice(0, 1),
++      effects: ['calendar.lookup'],
++      ruling: origin,
++    });
++    const second = await ctx.writeRule({
++      name: 'Recipient',
++      actors: [reviewer.id],
++      subjects: tasks.slice(1),
++      effects: ['calendar.lookup'],
++      ruling: recipient,
++    });
++    expect([first.kind, second.kind]).toStrictEqual(['done', 'done']);
++    await ctx.crash();
++    const caller = ctx.testHost.host.capability(
++      { id: reviewer.id, label: 'Reviewer' },
++      ['calendar.lookup'],
++      { cause: tasks.slice(1) },
++    );
++    const result = await caller.act('calendar.lookup', { calendar: 'Studio' });
++    expect(result.kind).toBe(expected);
++    if (result.kind === 'asked') {
++      await ctx.crash();
++      const answer = await ctx.answer(result, 'approve');
++      expect(answer).toMatchObject({
++        kind: 'done',
++        value: { kind: 'answered', result: { kind: 'done', value: reviewer.id } },
++      });
++    }
++  },
++);
++
+ test('it runs a command once you approve its card', async () => {
+   const desk = await startDeskHost();
+   const asked = await desk.assistant.act('desk.run', { command: 'git status' });
+@@ -12,3 +67,169 @@ test('it runs a command once you approve its card', async () => {
+     cards: [],
+   });
+ });
++
++test.each(['ask', 'deny'] as const)(
++  'it checks an existing %s before and after switching actors',
++  async (ruling) => {
++    const ctx = await startDeskHost();
++    const common = await ctx.writeRule({
++      name: 'Calendar for everyone',
++      ruling: 'allow',
++      effects: ['calendar.lookup'],
++    });
++    expect(common.kind).toBe('done');
++    const restricted = await ctx.writeRule({
++      name: 'Special case',
++      ruling,
++      effects: ['calendar.lookup'],
++      actors: ['assistant'],
++    });
++    expect(restricted.kind).toBe('done');
++    const reviewer = await ctx.register();
++    await ctx.crash();
++    const readAs = (id: string) =>
++      ctx.testHost.host
++        .capability({ id, label: 'Reader' }, ['calendar.lookup'])
++        .act('calendar.lookup', { calendar: 'Studio' });
++    const original = await readAs('assistant');
++    const separate = await readAs(reviewer.id);
++    const expected = ruling === 'ask' ? 'asked' : 'denied';
++    expect([original.kind, separate.kind]).toStrictEqual([expected, 'done']);
++  },
++);
++
++test.each([
++  'shared-migrated',
++  'shared-combined',
++  'distinct-combined',
++  'shared-legacy',
++  'distinct-legacy',
++])('it checks the existing grant under %s', async (mode) => {
++  const ctx = await startDeskHost();
++  const usual = await ctx.register();
++  const task = { type: 'desk.line', id: 'weekly' };
++  const readCalendar = (actorID: string, agentID: string, weekly: boolean) =>
++    ctx.testHost.host
++      .capability({ id: actorID, label: 'Caller' }, ['calendar.lookup'], {
++        cause: [{ type: 'calendar.agent', id: agentID }, ...(weekly ? [task] : [])],
++      })
++      .act('calendar.lookup', { calendar: 'Observatory' });
++  const first = await readCalendar('assistant', usual.id, true);
++  if (first.kind !== 'asked') {
++    throw new Error(first.kind);
++  }
++  const always = z.object({ always: ruleBodySchema }).parse(first.reason?.detail).always;
++  const combined = mode.endsWith('combined');
++  const shared = mode.startsWith('shared');
++  const previous = combined ? { ...always, subjects: [task] } : always;
++  const written = await ctx.writeRule(previous);
++  expect(written.kind).toBe('done');
++  await ctx.answer(first, 'approve');
++  const rules = await ctx.you.actByName('rules.list', {});
++  if (rules.kind !== 'done') {
++    throw new Error(rules.kind);
++  }
++  if (mode === 'shared-migrated' || mode === 'shared-combined') {
++    const [prior] = z.array(z.object({ rule: z.string(), version: z.number() })).parse(rules.value);
++    if (!prior) {
++      throw new Error('missing rule');
++    }
++    const edited = await ctx.you.actByName('rules.change', {
++      kind: 'edit',
++      rule: prior.rule,
++      base: prior.version,
++      body: { ...previous, subjects: combined ? [task, usual] : [usual] },
++    });
++    expect(edited.kind).toBe('done');
++  }
++  await ctx.crash();
++  const reviewer = await ctx.register();
++  const results = [];
++  for (const [actor, agent] of [
++    ['assistant', usual.id],
++    [shared ? 'assistant' : reviewer.id, reviewer.id],
++  ] as const) {
++    for (const weekly of [true, false]) {
++      const result = await readCalendar(actor, agent, weekly);
++      results.push(result.kind);
++      if (result.kind === 'asked') {
++        await ctx.answer(result, 'reject');
++      }
++    }
++  }
++  const expected: Record<string, string[]> = {
++    'shared-legacy': ['done', 'done', 'done', 'done'],
++    'distinct-legacy': ['done', 'done', 'asked', 'asked'],
++    'shared-migrated': ['done', 'done', 'asked', 'asked'],
++    'shared-combined': ['done', 'done', 'done', 'asked'],
++    'distinct-combined': ['done', 'asked', 'asked', 'asked'],
++  };
++  const outcomes = expected[mode];
++  if (!outcomes) {
++    throw new Error('unexpected scenario');
++  }
++  expect(results).toStrictEqual(outcomes);
++});
++
++test.each(['shared', 'scoped', 'distinct'])(
++  'it checks calendar permission for %s',
++  async (mode) => {
++    const ctx = await startDeskHost();
++    const installed = { id: 'assistant', label: 'Assistant' };
++    const readCalendar = (actorID: string, agentID: string) =>
++      ctx.testHost.host
++        .capability({ id: actorID, label: 'Caller' }, ['calendar.lookup'], {
++          cause: [{ type: 'calendar.agent', id: agentID }],
++        })
++        .act('calendar.lookup', { calendar: 'Museum hours' });
++    expect(() => readCalendar('unregistered', 'unregistered')).toThrow('not installed');
++    const usual = await ctx.register();
++    const first = await readCalendar(installed.id, usual.id);
++    expect(first.kind).toBe('asked');
++    if (first.kind !== 'asked') {
++      throw new Error(first.kind);
++    }
++    const always = z.object({ always: ruleBodySchema }).parse(first.reason?.detail).always;
++    const personal = mode === 'scoped' ? { ...always, subjects: [usual] } : always;
++    const saved = await ctx.writeRule(personal);
++    expect(saved.kind).toBe('done');
++    await ctx.answer(first, 'approve');
++    const other = await ctx.register();
++    const secondActor = mode === 'distinct' ? other.id : installed.id;
++    for (const phase of ['running', 'restarted']) {
++      if (phase === 'restarted') {
++        await ctx.crash();
++      }
++      const original = await readCalendar(installed.id, usual.id);
++      const reviewer = await readCalendar(secondActor, other.id);
++      expect(original).toMatchObject({ kind: 'done', value: installed.id });
++      const expectedRuling = mode === 'shared' ? 'done' : 'asked';
++      expect(reviewer.kind).toBe(expectedRuling);
++      if (reviewer.kind === 'asked') {
++        const answer = await ctx.answer(reviewer, 'approve');
++        expect(answer).toMatchObject({
++          kind: 'done',
++          value: { result: { kind: 'done', value: secondActor } },
++        });
++      }
++    }
++    if (mode === 'distinct') {
++      const active = ctx.testHost.host.capability(
++        { id: other.id, label: 'Reviewer' },
++        ['calendar.lookup'],
++        { cause: [] },
++      );
++      const pending = await active.act('calendar.lookup', { calendar: 'Estuary' });
++      expect(pending.kind).toBe('asked');
++      await ctx.retire(other.id);
++      expect(active.stopped.aborted).toBe(true);
++      const pendingCards = await ctx.readCards();
++      expect(pendingCards).toHaveLength(0);
++      expect(() => readCalendar(other.id, other.id)).toThrow('not installed');
++      await ctx.crash();
++      const restoredCards = await ctx.readCards();
++      expect(restoredCards).toHaveLength(0);
++      expect(() => readCalendar(other.id, other.id)).toThrow('not installed');
++    }
++  },
++);
+diff --git a/modules/rules/src/test-utils/start-desk-host.ts b/modules/rules/src/test-utils/start-desk-host.ts
+index 957f2dbcb2..116b32bd55 100644
+--- a/modules/rules/src/test-utils/start-desk-host.ts
++++ b/modules/rules/src/test-utils/start-desk-host.ts
+@@ -1,6 +1,8 @@
+ import type { ActionResult, KernelPorts, SubjectID } from '@heynixie/kernel';
++import { defineFeature, done } from '@heynixie/kernel';
+ import { startTestHost } from '@heynixie/kernel/test-utils';
+ import invariant from 'tiny-invariant';
++import { z } from 'zod';
+ import type { RulesOptions } from '../create-rules.ts';
+ import { createRules } from '../create-rules.ts';
+ import type { ConsentOptions } from '../policy/types.ts';
+@@ -38,6 +40,46 @@ export async function startDeskHost(settings: DeskOptions = {}) {
+
+   // Everything a process builds as it starts, so a crash can start the next one on new parts.
+   const createParts = () => {
++    const registered = new Set<string>();
++    const calendar = defineFeature<object>()({
++      name: 'calendar',
++      subjects: { agent: { shortIDPrefix: 'agt', forget: 'plain' } },
++      migrations: [],
++    });
++    const calendarInput = z.object({ calendar: z.string() });
++    const calendarFeature = calendar.feature({
++      operations: {
++        'calendar.lookup': calendar.operation({
++          description: 'Read one calendar.',
++          input: calendarInput,
++          content: [],
++          output: z.string(),
++          impact: () => ({
++            changesData: false,
++            undoable: false,
++            destinations: [],
++            widensAccess: false,
++          }),
++          describe: () => ({ sentence: 'Read calendar', fields: [] }),
++          apply: (tx) => Promise.resolve(done(tx.action.actor.id)),
++        }),
++      },
++      inMemory: [
++        {
++          name: 'calendar-agents',
++          kinds: ['calendar.registered', 'calendar.retired'],
++          apply: (event) => {
++            if (event.kind === 'calendar.registered') {
++              registered.add(event.subject.id);
++            } else {
++              registered.delete(event.subject.id);
++            }
++          },
++          clear: () => registered.clear(),
++          forget: () => {},
++        },
++      ],
++    });
+     const rules = createRules({
+       maxMandateHours: 24,
+       grants: null,
+@@ -65,12 +107,13 @@ export async function startDeskHost(settings: DeskOptions = {}) {
+     });
+
+     const features = [
++      calendarFeature,
+       rules.feature,
+       buildDeskFeature({ tried, ran, outage }),
+       buildTestFetch({ moves, contacted }),
+     ] as const;
+
+-    return { rules, features };
++    return { rules, features, calendarFeature, registered };
+   };
+
+   interface Running {
+@@ -86,11 +129,42 @@ export async function startDeskHost(settings: DeskOptions = {}) {
+   const testHost = await startTestHost({
+     features: running.parts.features,
+     actors: [YOU, ASSISTANT],
++    resolveIdentity: (id) =>
++      running.parts.registered.has(id)
++        ? { actor: { id, label: 'Reviewer' }, lifetime: { type: 'calendar.agent', id } }
++        : undefined,
+     ...(ports === undefined ? {} : { ports }),
+-    policy: (wired, input) => {
++    policy: async (wired, input) => {
+       running.onJudged(input.operation);
+-
+-      return running.parts.rules.policy(wired, input);
++      const judge = running.parts.rules.policy;
++      const recipient = await judge(wired, input);
++
++      // In the fixture, the weekly assignment delegates to the review assignment.
++      if (
++        input.operation !== 'calendar.lookup' ||
++        !input.cause.some((ref) => ref.type === 'desk.line' && ref.id === 'review')
++      ) {
++        return recipient;
++      }
++      const origin = await judge(wired, {
++        ...input,
++        actor: ASSISTANT,
++        cause: [{ type: 'desk.line', id: 'weekly' }],
++      });
++      if (origin.kind === 'deny') {
++        return origin;
++      }
++      if (recipient.kind === 'deny') {
++        return recipient;
++      }
++      const ask = origin.kind === 'ask' ? origin : recipient;
++      if (ask.kind !== 'ask') {
++        return ask;
++      }
++      return {
++        ...ask,
++        reason: { text: 'Approve one delegated read', credits: ask.reason.credits },
++      };
+     },
+     onAnswered: (wired, answered) => running.parts.rules.recordAnswer(wired, answered),
+     startMs: Date.UTC(2031, 2, 3, 9),
+@@ -162,6 +236,17 @@ export async function startDeskHost(settings: DeskOptions = {}) {
+     get testHost() {
+       return open.testHost;
+     },
++    register: () =>
++      open.testHost.write(running.parts.calendarFeature, async (tx) => {
++        const agent = tx.newSubject('calendar.agent');
++        await tx.append({ kind: 'calendar.registered', subject: agent });
++        return agent;
++      }),
++    retire: (id: string) =>
++      open.testHost.write(running.parts.calendarFeature, async (tx) => {
++        await tx.stopCause({ type: 'calendar.agent', id });
++        await tx.append({ kind: 'calendar.retired', subject: { type: 'calendar.agent', id } });
++      }),
+     get rules() {
+       return running.parts.rules;
+     },
+diff --git a/modules/threads/src/test-utils/build-desk.ts b/modules/threads/src/test-utils/build-desk.ts
+index da1805a0c6..f687f97e94 100644
+--- a/modules/threads/src/test-utils/build-desk.ts
++++ b/modules/threads/src/test-utils/build-desk.ts
+@@ -28,6 +28,13 @@ interface DeskTurnEnd {
+ }
+
+ export interface DeskTables {
++  desk_trip: {
++    seq: number;
++    entry: string;
++    inbox: string;
++    message: string | null;
++    audience: string | null;
++  };
+   desk_records: {
+     event_id: string;
+     seq: number;
+@@ -109,6 +116,13 @@ export function buildDesk(options: DeskOptions) {
+       session: { shortIDPrefix: 'ses', forget: 'plain' },
+     },
+     migrations: [
++      {
++        name: 'create-trip',
++        up: async (db) => {
++          await sql`CREATE TABLE desk_trip (seq INTEGER PRIMARY KEY, entry TEXT UNIQUE NOT NULL,
++            inbox TEXT NOT NULL, message TEXT, audience TEXT) STRICT`.execute(db);
++        },
++      },
+       {
+         name: 'create-records',
+         up: async (db) => {
+@@ -233,7 +247,13 @@ export function buildDesk(options: DeskOptions) {
+       });
+
+       if (next.text !== '') {
+-        await tx.say({ text: next.text });
++        const message = await tx.say({ text: next.text });
++        if (threadID === 'chat' || threadID === 'review') {
++          await writeTrip(tx, { entry: message, inbox: threadID, message, audience: threadID });
++        }
++        if (threadID === 'check' && next.text === 'Fare checked') {
++          await publish(tx, threadID, message);
++        }
+       }
+     });
+
+@@ -271,6 +291,28 @@ export function buildDesk(options: DeskOptions) {
+     return true;
+   };
+
++  const route = async (tx: WriteTx<DeskScope>) => {
++    const last = await tx.db
++      .selectFrom('desk_trip')
++      .selectAll()
++      .where('message', 'is', null)
++      .orderBy('seq', 'desc')
++      .executeTakeFirst();
++    return last?.inbox;
++  };
++  const publish = async (tx: WriteTx<DeskScope>, inbox: string, message: string) => {
++    const prior = await tx.db
++      .selectFrom('desk_trip')
++      .selectAll()
++      .where('entry', '=', 'report')
++      .executeTakeFirst();
++    if (prior) {
++      return prior.message;
++    }
++    const closed = (await route(tx)) === 'closed';
++    await writeTrip(tx, { entry: 'report', inbox, message, audience: closed ? 'local' : null });
++    return message;
++  };
+   const feature = kit.feature({
+     operations: {
+       // The user's client and a screen both post here, each as its own actor, from a session that
+@@ -289,7 +331,11 @@ export function buildDesk(options: DeskOptions) {
+         apply: async (tx, input) => {
+           const session = tx.action.cause.find((subject) => subject.type === 'desk.session');
+
+-          await messages.deliver(tx.wired, input.threadID, 'text', {
++          const target = input.threadID === 'trip' ? await route(tx) : input.threadID;
++          if (!target || target === 'closed') {
++            throw new Error('no open destination');
++          }
++          const result = await messages.deliver(tx.wired, target, 'text', {
+             key: tx.action.id,
+             value: {
+               text: input.words,
+@@ -301,11 +347,35 @@ export function buildDesk(options: DeskOptions) {
+             from: { action: tx.action },
+           });
+
++          if (input.threadID === 'trip' && result.kind === 'accepted' && !result.isRepeat) {
++            await writeTrip(tx, {
++              entry: result.messageID,
++              inbox: target,
++              message: result.messageID,
++              audience: target,
++            });
++          }
+           return done(null);
+         },
+       }),
+     },
+     projections: [
++      kit.projection({
++        name: 'trip',
++        version: 1,
++        kinds: ['desk.published'],
++        reset: async (db) => {
++          await db.deleteFrom('desk_trip').execute();
++        },
++        apply: async (db, event) => {
++          const entry = tripEntry.parse(event.clear);
++          await db
++            .insertInto('desk_trip')
++            .values({ seq: event.seq, ...entry })
++            .execute();
++        },
++        forget: async () => {},
++      }),
+       kit.projection({
+         name: 'records',
+         version: 2,
+@@ -337,6 +407,28 @@ export function buildDesk(options: DeskOptions) {
+     feature,
+     messages,
+     work,
++    publish,
++    selectChat: (tx: WriteTx<DeskScope>, inbox: string) =>
++      writeTrip(tx, { entry: tx.newID(), inbox, message: null, audience: null }),
++    history: async (tx: WriteTx<DeskScope>, reader: string | null) => {
++      const rows = await tx.db.selectFrom('desk_trip').selectAll().orderBy('seq').execute();
++      const entries = [];
++      for (const row of rows) {
++        if (
++          !row.message ||
++          row.audience === 'local' ||
++          (reader !== null && reader !== row.audience)
++        ) {
++          continue;
++        }
++        const [item] = await work.readRecord(tx.wired, row.inbox, {
++          messageID: row.message,
++          limit: 1,
++        });
++        entries.push({ id: row.message, author: item?.from, content: item?.value });
++      }
++      return entries;
++    },
+
+     // Begins a run that the desk's own subject names.
+     begin: (wired: WiredTx, threadID: string, runID: string) =>
+@@ -346,6 +438,12 @@ export function buildDesk(options: DeskOptions) {
+   };
+ }
+
++const tripEntry = z.object({
++  entry: z.string(),
++  inbox: z.string(),
++  message: z.string().nullable(),
++  audience: z.string().nullable(),
++});
+ function writeRecord(tx: WriteTx<DeskScope>, record: z.infer<typeof recordSchema>) {
+   return tx.append({
+     kind: 'desk.recorded',
+@@ -409,6 +507,10 @@ function readRecords(tx: Pick<WriteTx<DeskScope>, 'db'>, threadID: string) {
+     .execute();
+ }
+
++function writeTrip(tx: WriteTx<DeskScope>, entry: z.infer<typeof tripEntry>) {
++  return tx.append({ kind: 'desk.published', subject: tx.newSubject('desk.record'), clear: entry });
++}
++
+ async function readTranscript(tx: Pick<WriteTx<DeskScope>, 'db'>, threadID: string) {
+   const records = await readRecords(tx, threadID);
+
+diff --git a/modules/threads/src/threads.test.ts b/modules/threads/src/threads.test.ts
+index fe1731a028..0b3f804b84 100644
+--- a/modules/threads/src/threads.test.ts
++++ b/modules/threads/src/threads.test.ts
+@@ -275,6 +275,7 @@ async function setupTest(
+     clock: first.clock,
+     parts: () => current.parts,
+     inDesk,
++    readOpenQuestions,
+     tell,
+     act: (operation: string, input: unknown) =>
+       running.host.capability().actByName(operation, input),
+@@ -473,5 +474,158 @@ async function setupTest(
+   };
+ }
+
++test.each(['approve', 'cancel', 'close', 'forget'])(
++  'it routes the Friday check under %s',
++  async (mode) => {
++    const ctx = await setupTest();
++    const desk = () => ctx.parts().desk;
++    const choose = (inbox: string) => ctx.inDesk((tx) => desk().selectChat(tx, inbox));
++    const history = (reader: string | null = null) =>
++      ctx.inDesk((tx) => desk().history(tx, reader));
++    const post = async (text: string) => {
++      const posted = await ctx.postAs('user', text, 'phone', 'trip');
++      expect(posted.kind).toBe('done');
++    };
++    ctx.askAbout('yard.plant');
++    ctx.script.model = buildScript({
++      'heard: check fare': {
++        text: '',
++        calls: [{ id: 'check-cost', operation: 'yard.plant', input: { seed: 'restricted fare' } }],
++      },
++      'the user: check calendar': {
++        text: '',
++        calls: [{ id: 'check-day', operation: 'yard.dig', input: { bed: 'departure' } }],
++      },
++      'the user: total of three fares at 28 and a fee of 10': { text: '94' },
++      'the user: try calendar': {
++        text: '',
++        calls: [{ id: 'blocked', operation: 'yard.dig', input: { bed: 'arrival' } }],
++      },
++      'late check-cost: {"kind":"done","value":"planted restricted fare"}': {
++        text: 'Fare checked',
++      },
++    });
++    await ctx.openDesk('chat');
++    await ctx.openDesk('review');
++    await ctx.beginDesk('review', { runID: 'reviewer', operations: [] });
++    await ctx.openDesk('check');
++    await ctx.beginDesk('check', { runID: 'friday', operations: ['yard.plant'] });
++    await choose('chat');
++    await ctx.tell('check', 'check fare');
++    await ctx.tell('check', 'check fare');
++    await ctx.runDesk();
++    const [card] = await ctx.readOpenQuestions();
++    if (card?.description.kind !== 'drawn') {
++      throw new Error('missing approval');
++    }
++    const approval = {
++      questionID: card.id,
++      choice: 'approve',
++      seenDescriptionVersion: card.description.version,
++    };
++    await post('check calendar');
++    await choose('review');
++    await post('total of three fares at 28 and a fee of 10');
++    for (let step = 0; step < 3; step++) {
++      await ctx.runDesk();
++    }
++    expect(ctx.outside.digs).toStrictEqual(['departure']);
++    const firstReview = await ctx.readTranscript('review');
++    expect(firstReview).toStrictEqual([
++      'the user: total of three fares at 28 and a fee of 10',
++      '94',
++    ]);
++    const before = await history();
++    expect(before).toHaveLength(4);
++    await ctx.restart();
++    const restored = await history();
++    expect(restored).toStrictEqual(before);
++    if (mode === 'cancel') {
++      await ctx.stopDesk('check', 'ended');
++    }
++    if (mode === 'close') {
++      await choose('closed');
++    }
++    const result = await ctx.act('kernel.answer', approval);
++    expect(result).toMatchObject({
++      kind: 'done',
++      value: {
++        kind: mode === 'cancel' ? 'closed' : 'answered',
++        result: { kind: mode === 'cancel' ? 'withdrawn' : 'done' },
++      },
++    });
++    const repeated = await ctx.act('kernel.answer', approval);
++    expect(repeated).toMatchObject({
++      kind: 'done',
++      value: { kind: 'closed', result: { kind: mode === 'cancel' ? 'withdrawn' : 'done' } },
++    });
++    for (let step = 0; step < 3; step++) {
++      await ctx.runDue();
++      await ctx.runDesk();
++    }
++    const expectedActions = mode === 'cancel' ? 0 : 1;
++    expect(ctx.outside.plants).toHaveLength(expectedActions);
++    const privateLog = await ctx.readTranscript('check');
++    const publicLog = await history();
++    expect(JSON.stringify(publicLog)).not.toContain('restricted fare');
++    if (mode !== 'cancel') {
++      expect(privateLog.at(-1)).toBe('Fare checked');
++      const [last] = await ctx.readRecord({ limit: 1, isNewest: true }, 'check');
++      if (!last) {
++        throw new Error('missing record');
++      }
++      const retryID = await ctx.inDesk((tx) => desk().publish(tx, 'check', last.id));
++      expect(retryID).toBe(last.id);
++      if (mode === 'forget') {
++        await ctx.forgetMessage(last.id, 'check');
++      }
++    }
++    const expectedMessages = mode === 'approve' || mode === 'forget' ? 5 : 4;
++    expect(publicLog).toHaveLength(expectedMessages);
++    if (mode !== 'close') {
++      await post('try calendar');
++      await ctx.runDesk();
++      const review = await ctx.readTranscript('review');
++      expect(review.filter((line) => line.includes('unreachable'))).toHaveLength(1);
++    }
++    await choose('chat');
++    if (mode !== 'cancel') {
++      const [report] = await ctx.readRecord({ limit: 1, isNewest: true }, 'check');
++      if (!report) {
++        throw new Error('missing record');
++      }
++      const secondRetryID = await ctx.inDesk((tx) => desk().publish(tx, 'check', report.id));
++      expect(secondRetryID).toBe(report.id);
++    }
++    await ctx.restart();
++    await post('continue planning');
++    await ctx.runDesk();
++    expect(ctx.outside.digs).toStrictEqual(['departure']);
++    const resumedChat = await ctx.readTranscript('chat');
++    expect(resumedChat.join(' ')).toContain('dug departure');
++    for (const reader of ['chat', 'review']) {
++      const view = await history(reader);
++      expect(JSON.stringify(view)).not.toContain('Fare checked');
++      const privateInput = await ctx.readTranscript(reader);
++      expect(privateInput.join(' ')).not.toContain('restricted fare');
++    }
++    const after = await history();
++    const expectedReports = mode === 'approve' ? 1 : 0;
++    expect(JSON.stringify(after).split('Fare checked').length - 1).toBe(expectedReports);
++    for (let step = 0; step < 2; step++) {
++      await ctx.markTablesStale();
++      await ctx.restart();
++      await ctx.runDue();
++      await ctx.runDesk();
++      const rebuilt = await history();
++      expect(rebuilt).toStrictEqual(after);
++      const actionsAfterRestart = mode === 'cancel' ? 0 : 1;
++      expect(ctx.outside.plants).toHaveLength(actionsAfterRestart);
++      const remaining = await ctx.readOpenQuestions();
++      expect(remaining).toHaveLength(0);
++    }
++  },
++);
++
+ test('it hears a message, acts once, and answers', async () => {
+   const ctx = await setupTest();

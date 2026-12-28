@@ -13,6 +13,9 @@ with one agent. Names are provisional. We track
 
 ## Who does the work
 
+See the [implementation proposal](work-in-a-thread/README.md) for the contracts, experiments and
+decision behind these examples.
+
 You start with one default agent and no preset persona. Each thread keeps its own history. The agent
 never receives another thread's history automatically.
 

@@ -1,0 +1,248 @@
+# Who owns each fact when an agent works
+
+You can change the agent answering a conversation while the previous agent waits for approval
+elsewhere. Keep the new recipient, the original action and the place to report separate. Follow
+[the Friday walkthrough](../work-in-a-thread.md#walkthrough) to see how the proposal works. We
+[tested the runner and rule matcher](spikes/independent-work/results.md) in separate hosts.
+
+## Shape
+
+```mermaid
+flowchart LR
+  instruction[Standing instruction] --> assignment[Assignment]
+  chat[Conversation] -->|post| assignment
+  assignment --> inbox[Runner inbox]
+  agent[Agent identity] -->|resolve actor| grant[Capability]
+  assignment -->|limits and cause| grant
+  inbox --> turn[Turn]
+  turn -->|request| grant
+  grant --> action[Kernel action]
+  action -->|result| inbox
+  turn -->|publish reply| chat
+  turn -->|final result| assignment
+  assignment -->|record receipt and publish report| chat
+```
+
+### Where each change belongs
+
+| Who writes              | What stays there                                                              | What another caller can ask for              |
+| ----------------------- | ----------------------------------------------------------------------------- | -------------------------------------------- |
+| Agent profiles          | Stable agent and actor IDs, versioned settings and retirement                 | Resolve the agent for this assignment        |
+| Conversation            | Participants, selected chat assignment, publications and addressed deliveries | Post, switch, share or read a permitted page |
+| Work                    | Assignment, inbox address, limits, origin, destination and completion receipt | Start, inspect or stop one assignment        |
+| Existing task scheduler | Instruction versions, waits, firings and messages between starts              | Start an occurrence or change future starts  |
+| Existing thread runner  | Ordered inbox, delivery keys, wake state, interrupt and step recovery         | Deliver, wake, take or interrupt             |
+| Agent loop              | Turn, transcript, summary, model choice and request references                | Resume a turn or inspect its inputs          |
+| Kernel                  | Actor on the action, cause, question, answer, retry key and send outcome      | Act through a capability or answer a card    |
+
+You don't need a separate package for each responsibility. Keep conversation and scheduling
+independent. Each asks through a port that it declares. Wire the ports in the distribution. Keep the
+work that changes state inside the transaction of the feature or service that owns it.
+
+## Contracts
+
+Use the [post, switch and report contracts](../work-in-a-thread.md#contracts-for-review) at the
+conversation boundary. Inside the host, resolve the authenticated worker from its inbox. Never
+accept an actor ID or a list of allowed operations from a model call. Names here are provisional.
+
+```ts
+// The host asks within the transaction that starts a step.
+const binding = await work.resolve(tx, { inboxID: 'b', workID: 'check' });
+// → { kind: 'active', agentID: 'usual', actorID: 'assistant', grantID: 'g1' }
+// or { kind: 'held', reason: 'missing-identity' } or { kind: 'stopped' }
+
+// The kernel directory can name a retired actor in history.
+const entry = directory.findActor('reviewer');
+// → { state: 'retired', actor: { id: 'reviewer', label: 'Reviewer' } }
+
+// The kernel issues a capability only for an active entry.
+type DirectoryEntry =
+  | { state: 'active'; actor: Actor; lifetime: SubjectRef | null }
+  | { state: 'retired'; actor: Actor }
+  | { state: 'missing' };
+
+// Work owns this result. IDs stand for references to durable records.
+type Binding =
+  | { kind: 'active'; agentID: string; actorID: string; grantID: string }
+  | { kind: 'held'; reason: 'missing-identity' | 'inconsistent-binding' }
+  | { kind: 'stopped' };
+```
+
+The kernel supplies `Actor` and `SubjectRef`. Only a permanently installed actor can omit a
+lifetime. The binding identifies whose work may proceed. It grants no authority itself. The host
+checks the assignment's limits and resolves the actor before it issues a capability. Missing,
+retired or mismatched identities stop the step before any model request or tool call. A background
+job never falls back to the default agent.
+
+### Identity and permission
+
+- Keep the original assistant actor for the original agent. Create a fresh actor for a clone. An
+  edit, model trial or change of default never changes either ID.
+- Commit creation and the agent-to-actor mapping together. Build the host lookup from committed
+  events and rebuild it before workers start. A denied creation or failed transaction registers no
+  actor. Refuse duplicate IDs to avoid shadowing an installed actor.
+- Use the actor in caller rules, audit records, grant offers and action lookups. Keep the agent and
+  model on the authored reply. Do not infer the speaker of an old message from today's recipient.
+- Include independent references for the agent, grant and assignment in the cause. For a script,
+  keep the executing inbox and caller in their existing order. Never insert the visible conversation
+  as another runner thread.
+- Stop a superseded grant through the kernel so an outstanding capability cannot survive a
+  withdrawal. A replacement grant cannot increase the starting limits of active work.
+- For delegation, check entitlement under both the originating work and the recipient. If either
+  denies, refuse. If either requires consent, keep that requirement on the delegated action. One
+  approval covers only the action shown. The recipient cannot spend against a fresh budget to evade
+  an inherited limit.
+
+The kernel owns one actor directory for activity, questions and capability creation. Keep installed
+actors in their existing records. Extend the directory with a trusted provider of committed agent
+registrations. The agent feature owns the profile and its registration events. Expose both sources
+through the same actor listing. Include retired identities for display, but exclude them from
+capability creation. Rebuild the directory before processing work after a restore or import.
+
+The host attaches the registration's lifetime subject to every capability it issues for that actor,
+including when the caller supplies no cause. Retiring the agent stops this subject in the retirement
+transaction. A cached capability must stop too.
+
+### Existing rules
+
+Keep personal approvals for the original assistant on its actor. Preserve rules without an actor
+restriction for everyone they cover. Before activating a second agent, inspect existing restrictions
+that name the original actor. Also inspect exceptions and conditions that could make a previously
+restricted action permissible under another actor.
+
+The proposed default is to preserve existing ask and deny restrictions across agents. Show the
+affected rules when you authorize the first additional agent. Require an explicit choice before
+narrowing their coverage. If the existing rule cannot be translated without changing its meaning,
+keep the new agent inactive until you settle that rule. Never silently apply a broader allowance.
+Record the chosen scope so future agents follow it too.
+
+### Changes during work
+
+Use the distribution's allowed operations for assistants as the outer limit for each new agent. Give
+the agent only the subset you approve. A creation card distinguishes settings from access and lists
+each requested grant. Your approval grants only the access shown. If no grants appear, creation
+grants none. An agent cannot grant itself access by editing its profile. A connected server's new
+tools stay out of existing assignments unless an existing grant explicitly covers that server and
+the distribution permits them.
+
+At the start of an assignment capture the agent, the instruction version, the permitted operations,
+account and destination limits and inherited budgets. Each step intersects those limits with current
+access. New access requires a new assignment. The user can continue in the same visible
+conversation.
+
+Check today's rules on each new action within those limits. A permanent approval can therefore cover
+a later action in an open chat, but it cannot add a tool. For delegated work, keep the original
+grant references after the parent finishes. Check every inherited limit and charge each distinct
+budget once per action. Stopping a grant revokes the work that depends on it. Never create a
+standing rule for the caller from a recipient's approval.
+
+Pin the model, rendered instructions and tool definitions when the turn opens. On restart, resume
+that turn with its recorded choices. When you replace a grant with a narrower one, stop the old
+grant, withdraw its questions and abandon sends the kernel can still cancel. Interrupt the affected
+turn and resume only under the replacement, with a context rebuilt from permitted sources. With no
+replacement, stop dependent work. Keep recording outcomes of sends already underway on their
+original actions.
+
+### Delegated actions
+
+Today's policy input carries one actor. Work records the ordered delegation chain and the authority
+references for each link. A trusted policy adapter reads that chain from the assignment, checks each
+link through the existing rules engine and returns one decision. The model never supplies the chain.
+If a link cannot be resolved, hold the action. Reevaluate the same chain for the initial request,
+the answer and each send attempt. Combine the reasons and keep the earliest expiry when more than
+one caller requires consent.
+
+For each caller in the chain evaluate the proposed action under that caller's own identity and the
+cause of the assignment that delegated it. Evaluate the recipient under its own assignment. Keep the
+chain for audit and revocation. Never pool the callers' subjects into one list for rule matching. A
+rule for one task could otherwise apply to another.
+
+If an approval is needed, show the performing agent, the originating work and which limits require
+the question. Offer a single approval only for delegated actions. Change permanent rules separately.
+Normal completion leaves the inherited limits in force. Cancelling an occurrence revokes its
+dependent work but leaves the schedule intact. Retiring the originating agent revokes its grants,
+including those used by other agents on its behalf. Independent work by those agents continues.
+
+Keep the name recorded at the time beside each authored reply. Let the user inspect the current name
+and retirement state through history. The host resolves only active identities when issuing new
+capabilities.
+
+### Commit and replay
+
+| When                     | What commits together                                              | What a repeat does                                                      |
+| ------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| You post                 | Author, message, position and addressed deliveries                 | Return the same message and recipients, even after a switch             |
+| A trigger fires          | Firing outcome, assignment and first delivery when starting        | Resume or return the recorded outcome                                   |
+| A worker takes a message | Reading position and input to the turn                             | Resume the unfinished step without consuming another assignment's input |
+| You answer               | Versioned answer and transition of the original action             | Return the closed state without acting twice                            |
+| Work finishes            | Final reply reference, report outcome and publication if permitted | Return the receipt even after closure or forgetting                     |
+| You interrupt            | Target turn and interruption state                                 | Leave other assignments and future starts alone                         |
+
+Use the stable client action key for a post. For a scheduled start use the instruction and firing
+identity. A report has one receipt per assignment and destination choice captured at start. Reuse
+the original action and send keys during recovery. An uncertain outside effect follows
+[the existing send decision](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md).
+
+### Reading a conversation
+
+Store the message text once. Keep a reference in the publication and one in each addressed delivery.
+On a read, check the requesting work's access to the source. Apply the same check before returning
+search hits, quoted messages, tool results, summaries, files or context to a model. A known message
+ID confers no access.
+
+The conversation's history can contain a report only you can read. Exclude it from the chat's
+prompt, memory writes, summaries, search and attachment grants to other work. A reference to a
+forgotten source returns no text. A separately retained model request can still contain quoted words
+under [the forgetting decision](../../decisions/0072-forget-is-narrow.md).
+
+Keep each blind review separate even if the reviewer is already in the thread. A normal switch back
+resumes the chosen agent's ordinary chat when it still exists and is permitted. Switching does not
+retarget a question, a script, a scheduled occurrence or an accepted post.
+
+## Compatibility
+
+Use existing IDs for old inboxes. Record the default agent's mapping to the installed assistant.
+Preserve task and task run subjects in existing causes so rules, stops and late results keep
+working. Never rewrite old event payloads or released migrations. Add versioned projections that can
+rebuild the public history without manufacturing new deliveries.
+
+| Before upgrade                           | How to resolve the original work                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Main conversation                        | Keep its runner address and original assistant. Give the visible history a separate ID.                 |
+| Continuing task with several occurrences | Match the recorded task run as well as the old inbox. Give each occurrence its own assignment.          |
+| Fresh task                               | Match the specific task run and its inbox. Leave messages between starts on the instruction.            |
+| Active script or late reply              | Follow the original action and recorded caller. Preserve the old key, limits and result recipient.      |
+| Incomplete attribution                   | Hold pending work. Display the historical origin that is known. Never guess from the latest occurrence. |
+
+Keep the old inbox for an active occurrence until it finishes. Use a new inbox for the next
+assignment. For continuing work, carry forward only permitted context. Record each mapping once and
+replay it from events. Never allocate replacement IDs during a projection rebuild.
+
+For each existing conversation, task and script, compare the following before upgrade and after two
+projection rebuilds.
+
+- The original record order, message origins and missing words agree. Keep unknown authors unknown.
+- Open questions retain their action, version and recipient. Pending sends retain their keys.
+- A held restore stays quiet. Resuming it cannot replay a completed report or create a second
+  occurrence.
+- A missing mapping holds the affected work for inspection. No other agent inherits it.
+- If the old record cannot establish the starting grant, account limits or remaining budget, hold
+  that work too. Never substitute the agent's current, possibly wider access.
+
+## Decisions
+
+Keep [the conversation separate from execution](../../decisions/0081-conversation-and-work.md). Keep
+the kernel's [capability checks](../../decisions/0064-capabilities-decide-reach.md) and
+[action causes](../../decisions/0065-a-cause-is-a-list-of-subject-references.md).
+
+## Designer's calls and assumptions
+
+Use the existing runner and scheduler. Prefer one actor per deliberate agent. The
+[calendar cases](spikes/independent-work/results.md#calendar) distinguish this choice from sharing
+the assistant actor. Before release, repeat the checks with the proposed host lookup, delegation
+rules and real agent loop together.
+
+## Builder decides
+
+Choose internal names, indexes and fixture layout. Keep the
+[public names and user choices](https://linear.app/zgeoff/issue/GEO-3088) for review.
