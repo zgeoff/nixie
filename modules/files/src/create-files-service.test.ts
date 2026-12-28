@@ -142,7 +142,7 @@ test('it refuses to forget the storage record separately from the file', async (
   });
 });
 
-test('it keeps a saved file readable and in both backup lists after replaying an erased stage', async () => {
+test('it keeps a saved file readable and in the list a backup checks after replaying an erased stage', async () => {
   const host = await startFilesHost();
   const file = await host.writeFile('home', {});
 
@@ -152,7 +152,6 @@ test('it keeps a saved file readable and in both backup lists after replaying an
 
   expect({
     read: await host.service.readThreadFile.readBytes('home', file),
-    kept: await host.readKeptIDs(host.host.clock.now() + 1),
     folder: await listKeptInFolder(host.host.store),
   }).toStrictEqual({
     read: {
@@ -160,7 +159,6 @@ test('it keeps a saved file readable and in both backup lists after replaying an
       file: { id: file, name: 'beds.csv', mediaType: 'text/csv', bytes: 7, durationMs: null },
       bytes: new TextEncoder().encode('beans,4'),
     },
-    kept: [file],
     folder: [file],
   });
 });
@@ -358,25 +356,6 @@ test("it gives a file's facts inside a check to a thread that may open it, and s
     null,
     { kind: 'damaged' },
   ]);
-});
-
-test('#listKept gives each file saved before the moment and still kept', async () => {
-  const host = await startFilesHost();
-  const kept = await host.writeFile('home', {});
-  const part = await host.writeFile(null, {}, { isListed: false });
-  const forgotten = await host.writeFile('home', {});
-
-  await host.forgetFile(forgotten);
-
-  host.host.clock.advance(1000);
-
-  const copiedAtMs = host.host.clock.now();
-
-  await host.writeFile('home', {});
-
-  const ids = await host.readKeptIDs(copiedAtMs);
-
-  expect(ids).toStrictEqual([kept, part]);
 });
 
 test('#readPicture gives a cut-off JPEG that code wrote as a whole picture', async () => {

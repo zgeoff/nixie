@@ -1,7 +1,6 @@
 import type { AgentService } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { DevicesService } from '@heynixie/devices';
-import type { FilesService } from '@heynixie/files';
 import type {
   Actor,
   Description,
@@ -31,7 +30,6 @@ export interface Given {
     readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
     readonly hasPasskeyEnded: WiredReadPort<[passkeyID: string], boolean>;
   };
-  readonly files: Pick<FilesService, 'listKept'>;
   readonly secrets: Pick<SecretsService, 'scanText' | 'scrubText' | 'unsealing'>;
   readonly agent: Pick<AgentService, 'openTools' | 'wordForUser'>;
 }

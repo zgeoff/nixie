@@ -16,6 +16,14 @@ test('it lists each saved file, and leaves out one that was forgotten', async ()
   expect(listed).toStrictEqual([kept]);
 });
 
+test('it lists a saved file that the list of files hides', async () => {
+  const host = await startFilesHost();
+  const part = await host.writeFile(null, {}, { isListed: false });
+  const listed = await listKeptInFolder(host.host.store);
+
+  expect(listed).toStrictEqual([part]);
+});
+
 test("it leaves out a file whose bytes nixie's own store holds", async () => {
   const host = await startFilesHost();
   const outside = await host.writeFile('home', {});

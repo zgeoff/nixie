@@ -38,8 +38,6 @@ import { FILES_MIGRATIONS } from './schema/files-migrations.ts';
 import { FILES_PROJECTION } from './state/files-projection.ts';
 import { findOwningThread } from './state/find-owning-thread.ts';
 import type { OpenRules } from './state/probe-can-open.ts';
-import { readKeptFileIDs } from './state/read-kept-file-ids.ts';
-import type { KeptAsked } from './state/read-kept-file-ids.ts';
 import { readOpenFile } from './state/read-open-file.ts';
 import { readPrivateFiles } from './state/read-private-files.ts';
 import { readSavedFile } from './state/read-saved-file.ts';
@@ -103,10 +101,6 @@ export interface FilesService extends Service<typeof FILES_SERVICE, FilesOwner> 
 
   // For the host plan, so a card names the file it shows.
   readonly readFileFacts: WiredReadPort<[file: SubjectRef], CardFacts | null>;
-
-  // For a backup's check, which asks about the moment its copy was made: the ID of every file saved
-  // before then and still kept.
-  readonly listKept: WiredReadPort<[asked: KeptAsked], readonly string[]>;
 }
 
 interface StoredBytes {
@@ -527,7 +521,6 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return saved?.kind === 'saved' ? { name: saved.info.name, type: saved.info.mediaType } : null;
     }),
-    listKept: kit.readPort(readKeptFileIDs),
     start: (uses, context) => {
       running.context = context;
 

@@ -231,10 +231,6 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
 
         return { files: rows, opens };
       }),
-    readKeptIDs: (savedBeforeMs: number) =>
-      running.host.host.readPorts((wired) =>
-        current.parts.service.listKept(wired, { savedBeforeMs }),
-      ),
     seedDamagedFile: async (fileID: string) => {
       const eventID = await readEventID(fileID, FILE_KINDS.saved);
 
