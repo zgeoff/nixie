@@ -1,7 +1,6 @@
 import type {
   JsonObject,
   Migration,
-  NewEvent,
   Projection,
   ReadTx,
   Scope,
@@ -185,8 +184,6 @@ export interface CheckRefusal {
 }
 
 export interface ChangeOptions {
-  readonly references?: readonly Reference[];
-
   // the feature's own envelope fields; the key versions is the helpers' own
   readonly clear?: JsonObject;
 }
@@ -291,7 +288,5 @@ export interface VersionedUndo<
     options?: ChangeOptions,
   ) => Promise<VersionsResult<Body>>;
 }
-
-export type Reference = NonNullable<NewEvent['references']>[number];
 
 export type ProjectedEvent = Parameters<Projection<object>['apply']>[1];

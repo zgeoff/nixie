@@ -24,8 +24,6 @@ export function buildVersionOptions(facts: VersionFacts): ChangeOptions {
   const body = facts.body;
 
   return {
-    // Undo otherwise copies older versions' clear citations. Sources belong in the sealed body.
-    references: [],
     clear: {
       [MEMORY_CLEAR_KEY]: {
         subject: body.subject,

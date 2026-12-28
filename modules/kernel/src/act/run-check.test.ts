@@ -10,7 +10,7 @@ import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { ActionResult, PolicyInput } from '../types.ts';
 
 interface GardenTables {
-  readonly garden_beds: { name: string; bed_id: string; is_full: number };
+  readonly garden_beds: { name: string; bed_id: string; event_id: string; is_full: number };
 }
 
 async function setupTest() {
@@ -31,6 +31,7 @@ async function setupTest() {
             .createTable('garden_beds')
             .addColumn('name', 'text', (column) => column.primaryKey())
             .addColumn('bed_id', 'text', (column) => column.notNull())
+            .addColumn('event_id', 'text', (column) => column.notNull())
             .addColumn('is_full', 'integer', (column) => column.notNull())
             .execute(),
       },
@@ -72,11 +73,13 @@ async function setupTest() {
 
       const bed = await tx.db
         .selectFrom('garden_beds')
-        .select('is_full')
+        .select(['event_id', 'is_full'])
         .where('name', '=', input.bed)
         .executeTakeFirst();
 
       if (bed?.is_full === 1) {
+        await tx.readPayload(bed.event_id);
+
         return refuse({ kind: 'full' as const });
       }
 
@@ -127,14 +130,16 @@ async function setupTest() {
     apply: async (db, event) => {
       const dug = z.object({ name: z.string(), isFull: z.boolean() }).parse(event.clear);
 
+      const row = {
+        bed_id: event.subject.id,
+        event_id: event.eventID,
+        is_full: dug.isFull ? 1 : 0,
+      };
+
       await db
         .insertInto('garden_beds')
-        .values({ name: dug.name, bed_id: event.subject.id, is_full: dug.isFull ? 1 : 0 })
-        .onConflict((conflict) =>
-          conflict
-            .column('name')
-            .doUpdateSet({ bed_id: event.subject.id, is_full: dug.isFull ? 1 : 0 }),
-        )
+        .values({ name: dug.name, ...row })
+        .onConflict((conflict) => conflict.column('name').doUpdateSet(row))
         .execute();
     },
     forget: async (db) => {
@@ -442,4 +447,41 @@ test('it checks an input the user edited again, and leaves the question open', a
   const open = await ctx.readOpenQuestions();
 
   expect(open).toHaveLength(1);
+});
+
+test('it shows in activity what the check of an edited approval read before it refused', async () => {
+  const ctx = await setupTest();
+
+  await ctx.dig('north', false);
+
+  const full = await ctx.fill('south');
+  const question = await ctx.askToSow('north');
+
+  const answered = await ctx.capability.act('kernel.answer', {
+    ...question,
+    choice: 'approve',
+    edits: [{ path: ['bed'], value: 'south' }],
+  });
+
+  const activity = await ctx.capability.act('kernel.activity', { about: full.subject });
+
+  invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
+  invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
+
+  expect({
+    answer: answered.value.kind,
+    records: activity.value.records.map((record) => [record.operation, record.sources]),
+  }).toStrictEqual({
+    answer: 'not-run',
+    records: [
+      [
+        'kernel.answer',
+        [
+          { type: 'kernel.question', id: question.questionID },
+          { type: 'kernel.action', id: expect.any(String) },
+          { type: 'garden.bed', id: full.subject.id },
+        ],
+      ],
+    ],
+  });
 });

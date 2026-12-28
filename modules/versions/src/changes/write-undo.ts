@@ -1,9 +1,9 @@
+import type { JsonObject } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { toJsonBody } from '../json/to-json-body.ts';
 import { pickUndoStep } from '../steps/pick-undo-step.ts';
 import type { UndoStep, UndoTarget } from '../steps/pick-undo-step.ts';
-import { parseVersionLinks } from '../tables/parse-version-links.ts';
-import type { VersionLinks } from '../tables/parse-version-links.ts';
+import { parseFeatureClear } from '../tables/parse-feature-clear.ts';
 import { readItemRow } from '../tables/read-item-row.ts';
 import { readUndoFacts } from '../tables/read-undo-facts.ts';
 import type { UndoFacts } from '../tables/read-undo-facts.ts';
@@ -70,7 +70,7 @@ function buildUndoTarget(facts: UndoFacts | null, row: ItemRow | null): UndoTarg
   };
 }
 
-// An edit's reversal carries back the references and clear fields of the version it restores.
+// An edit's reversal carries back the feature's clear fields of the version it restores.
 type Reversal<Body> =
   | {
       readonly kind: 'ready';
@@ -78,7 +78,7 @@ type Reversal<Body> =
       readonly version: number;
       readonly body: Body | null;
       readonly flag: { readonly name: string; readonly on: boolean } | null;
-      readonly links: VersionLinks | null;
+      readonly clear: JsonObject;
     }
   | { readonly kind: 'missing' }
   | { readonly kind: 'refused'; readonly code: string; readonly message: string }
@@ -101,7 +101,7 @@ async function readReversal<Body>(
         version: row.version,
         body: null,
         flag: null,
-        links: null,
+        clear: {},
       }))
       .with({ kind: 'flag' }, (flag) => ({
         kind: 'ready',
@@ -109,7 +109,7 @@ async function readReversal<Body>(
         version: row.version,
         body: null,
         flag: { name: flag.name, on: flag.on },
-        links: null,
+        clear: {},
       }))
       .exhaustive();
   }
@@ -135,7 +135,7 @@ async function readReversal<Body>(
     version: row.version + 1,
     body: earlier.item.body,
     flag: null,
-    links: parseVersionLinks(earlierRow),
+    clear: parseFeatureClear(earlierRow),
   };
 }
 
@@ -176,8 +176,7 @@ async function writeReversal<Body>(
     body: reversal.body === null ? null : toJsonBody(reversal.body),
     flag: reversal.flag,
     undoes: changeID,
-    references: options.references ?? reversal.links?.references ?? [],
-    clear: options.clear ?? reversal.links?.clear ?? {},
+    clear: options.clear ?? reversal.clear,
   });
 
   return readApplied(writer, context, envelope);

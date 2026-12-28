@@ -376,18 +376,11 @@ test('it reverses an edit with a new version that holds the body before the edit
   });
 });
 
-test('it carries back the references and clear fields of the version an undo restores', async () => {
+test('it carries back the clear fields of the version an undo restores', async () => {
   const ctx = await setupTest();
 
   const writeResult = await ctx.write((tx) =>
-    ctx.beds.write(
-      tx,
-      { name: 'herbs', plants: ['basil'] },
-      {
-        references: [{ role: 'about', target: { type: 'garden.plot', id: 'plot-north' } }],
-        clear: { provenance: 'owner' },
-      },
-    ),
+    ctx.beds.write(tx, { name: 'herbs', plants: ['basil'] }, { clear: { provenance: 'owner' } }),
   );
 
   const first = getApplied(writeResult);
@@ -410,7 +403,6 @@ test('it carries back the references and clear fields of the version an undo res
       provenance: 'owner',
       versions: { change: 'edit', version: 3, undoes: edited.changeID },
     },
-    references: [{ role: 'about', target_type: 'garden.plot', target_id: 'plot-north' }],
   });
 });
 
@@ -561,18 +553,11 @@ test('it lists every item once across pages, in the order of the whole list, tie
   expect(pages).toStrictEqual([...whole]);
 });
 
-test('it puts the feature references and clear fields on the event beside its own', async () => {
+test('it puts the feature clear fields on the event beside its own', async () => {
   const ctx = await setupTest();
 
   const writeResult = await ctx.write((tx) =>
-    ctx.beds.write(
-      tx,
-      { name: 'herbs', plants: ['basil'] },
-      {
-        references: [{ role: 'about', target: { type: 'garden.plot', id: 'plot-north' } }],
-        clear: { provenance: 'owner' },
-      },
-    ),
+    ctx.beds.write(tx, { name: 'herbs', plants: ['basil'] }, { clear: { provenance: 'owner' } }),
   );
 
   const written = getApplied(writeResult);
@@ -582,7 +567,6 @@ test('it puts the feature references and clear fields on the event beside its ow
   expect(event).toStrictEqual({
     kind: 'garden.bed-written',
     clear: { provenance: 'owner', versions: { change: 'write', version: 1 } },
-    references: [{ role: 'about', target_type: 'garden.plot', target_id: 'plot-north' }],
   });
 });
 

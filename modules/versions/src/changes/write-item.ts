@@ -44,7 +44,6 @@ export async function writeItem<Body>(
     flag: null,
     flags: options.flags === undefined ? [] : [...new Set(options.flags)],
     undoes: null,
-    references: options.references ?? [],
     clear: options.clear ?? {},
   });
 

@@ -496,8 +496,8 @@ export interface Answerer {
   // The cause of the work that answers.
   readonly cause: readonly SubjectRef[];
 
-  // Collects what the reason of an approval that did not run can quote. Left out when no record keeps
-  // the answer's result.
+  // Collects what Activity shows nixie read before it found that an approval could not run. Left out
+  // when no record keeps the answer's result.
   readonly reads?: SubjectRef[];
 }
 

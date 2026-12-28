@@ -84,7 +84,6 @@ export async function writeEdit<Body>(
     body: parsed.sealed,
     flag: null,
     undoes: null,
-    references: options.references ?? [],
     clear: options.clear ?? {},
   });
 
