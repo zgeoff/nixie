@@ -7,6 +7,7 @@ import { CODE_STORY } from './code-story.ts';
 import { CODING_STORY } from './coding-story.ts';
 import { COMPUTER_STORY } from './computer-story.ts';
 import { CONVERSATION_STORY } from './conversation-story.ts';
+import { CONVERSATION_THREADS_STORY } from './conversation-threads-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
 import { GOOGLE_STORY } from './google-story.ts';
@@ -81,6 +82,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   TIMERS_STORY,
   TIME_STORY,
   CONVERSATION_STORY,
+  CONVERSATION_THREADS_STORY,
   TASKS_STORY,
   TASK_CARDS_STORY,
   TASK_TIMES_STORY,

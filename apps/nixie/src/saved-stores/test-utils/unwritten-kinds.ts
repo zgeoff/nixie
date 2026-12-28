@@ -9,6 +9,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
   'agents.agent-flagged': 'no operation or worker flags an agent',
   'code.run-imported': 'nixie reads this event from older stores and no longer writes it',
+  'conversation.model-chosen':
+    'the standard distribution names no model that a thread may choose, so it refuses each choice',
   'instructions.prompt-flagged': 'no operation or worker flags a prompt',
   'instructions.prompt-restored': 'no operation or worker restores a prompt',
   'instructions.prompt-retired': 'no operation or worker retires a prompt',
