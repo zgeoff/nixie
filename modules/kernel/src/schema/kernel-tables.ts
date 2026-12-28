@@ -90,7 +90,7 @@ export interface KernelTables
     created_at_ms: number;
     activated_at_ms: number | null;
 
-    // JSON: the import summary activation recorded, as the import gave it.
+    // Older installations may carry a summary that startup leaves untouched.
     summary: string | null;
   };
   readonly kernel_actors: {

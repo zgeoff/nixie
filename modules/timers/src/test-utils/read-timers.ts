@@ -6,7 +6,7 @@ import { TIMERS_SERVICE } from '../service/attach-key.ts';
 import type { TimersTables } from '../types.ts';
 
 // One timer as a test reads it. Its key starts with the feature that set it.
-export interface TimerLine {
+interface TimerLine {
   readonly key: string;
   readonly dueAtMs: number;
   readonly nextTryAtMs: number;

@@ -8,7 +8,7 @@ export function pickFirstTime(when: ReminderWhen, nowMs: number, zone: string): 
     return when.at;
   }
 
-  const next = pickNextFire('first', when, nowMs, pickReminderZone(when, zone));
+  const next = pickNextFire('first', when.schedule, nowMs, pickReminderZone(when, zone));
 
   return next?.scheduledFor ?? null;
 }

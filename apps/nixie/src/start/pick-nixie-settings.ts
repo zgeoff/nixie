@@ -1,12 +1,12 @@
 import { toExactOptional } from '@zgeoff/std';
-import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
-import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickLoopSettings } from './pick-loop-settings.ts';
 import { pickMailSettings } from './pick-mail-settings.ts';
 import type { NixieMailSettings } from './pick-mail-settings.ts';
 import { pickMemorySettings } from './pick-memory-settings.ts';
+import { pickModelSettings } from './pick-model-settings.ts';
+import type { NixieModelSettings } from './pick-model-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';

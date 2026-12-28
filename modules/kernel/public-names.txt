@@ -1198,9 +1198,6 @@
 @heynixie/kernel startHost.reason
 @heynixie/kernel startHost.stopTimeoutMs
 @heynixie/kernel toBroughtReach
-@heynixie/kernel/test-utils ImportSummary
-@heynixie/kernel/test-utils ImportSummary.manifest
-@heynixie/kernel/test-utils ImportSummary.sourceFingerprint
 @heynixie/kernel/test-utils InputOf
 @heynixie/kernel/test-utils OutputOf
 @heynixie/kernel/test-utils QuestionID

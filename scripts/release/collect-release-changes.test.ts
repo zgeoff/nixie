@@ -33,12 +33,12 @@ test('it lists each migration and setting that came, and each setting that went'
   });
 });
 
-test('it lists nothing for the first release', () => {
+test('it keeps the previous tag when nothing changed', () => {
   const ctx = setupTest();
   const now = ctx.build(['garden 0 create-beds aa11'], ['port']);
 
-  expect(collectReleaseChanges(now, null)).toStrictEqual({
-    since: null,
+  expect(collectReleaseChanges(now, { ...now, tag: 'v1.2.2' })).toStrictEqual({
+    since: 'v1.2.2',
     migrations: [],
     addedSettings: [],
     removedSettings: [],

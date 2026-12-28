@@ -1,7 +1,6 @@
 import type { AppendDraft, JsonObject, JsonValue, SubjectRef } from '../types.ts';
 
-// The owner segment follows the feature name rule. Later segments may carry hyphens and
-// underscores, such as an imported kind kept close to its source name.
+// Only segments after the owner may contain hyphens and underscores.
 const KIND_PATTERN = /^[a-z][a-z0-9]*(?:\.[a-z0-9_-]+)+$/u;
 
 // A subject type is its owner's name and one segment, such as reminders.reminder.

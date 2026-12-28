@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
-import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
+import { pickModelSettings } from './pick-model-settings.ts';
 
 function setupTest() {
   const attic = {

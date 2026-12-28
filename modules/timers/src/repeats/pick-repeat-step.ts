@@ -38,7 +38,7 @@ export function pickRepeatStep(facts: DueRepeatFacts): RepeatStep {
 
   const newest = pickDueFire({
     key: repeat.key,
-    timing: { schedule: facts.schedule },
+    schedule: facts.schedule,
     afterMs: moved?.scheduledFor ?? pickCountedFromMs(repeat),
     handledKey: moved?.dedupeKey ?? repeat.handled_key,
     zone: facts.zone,

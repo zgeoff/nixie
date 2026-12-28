@@ -25,16 +25,6 @@ test.each([
     credential: { kind: 'claude_plan' },
   },
   {
-    name: 'a ChatGPT plan',
-    overrides: {
-      api: 'openai-responses',
-      credential: 'chatgpt_plan',
-      accountID: 'acct-1',
-      planType: 'plus',
-    },
-    credential: { kind: 'chatgpt_plan', accountID: 'acct-1', planType: 'plus' },
-  },
-  {
     name: 'an http base URL on the loopback address',
     overrides: { baseURL: 'http://127.0.0.1:8080' },
     credential: { kind: 'api_key' },
@@ -102,7 +92,22 @@ test.each([
   {
     name: 'a ChatGPT plan with no account',
     overrides: { api: 'openai-responses', credential: 'chatgpt_plan' },
-    issue: 'needs accountID and planType',
+    issue: 'sign in to your ChatGPT plan',
+  },
+  {
+    name: 'a ChatGPT plan with account details',
+    overrides: {
+      api: 'openai-responses',
+      credential: 'chatgpt_plan',
+      accountID: 'acct-1',
+      planType: 'plus',
+    },
+    issue: 'sign in to your ChatGPT plan',
+  },
+  {
+    name: 'an unknown credential',
+    overrides: { credential: 'unknown' },
+    issue: 'set credential to api_key or claude_plan',
   },
 ])('it refuses $name, and says how to fix it', (row) => {
   const ctx = setupTest(row.overrides);

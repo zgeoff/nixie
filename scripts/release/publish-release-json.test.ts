@@ -28,6 +28,11 @@ async function setupTest() {
   writeFileSync(summaryPath, '');
 
   const repo = await createGitRepo(env, [
+    { message: 'start the garden', files: { 'beds.txt': 'peas' } },
+    {
+      message: 'record settings',
+      files: { 'apps/nixie/config.schema.json': '{"properties":{}}' },
+    },
     {
       message: 'feat: add beds',
       files: {
@@ -75,6 +80,7 @@ async function setupTest() {
     folder,
     assetsPath,
     repoPath: repo.path,
+    runGit: (...args: string[]) => runGit(repo.path, env, args),
     runScript: (name: string, extra: Readonly<Record<string, string>> = {}, cwd = repo.path) =>
       run([process.execPath, join(import.meta.dir, name)], {
         cwd,
@@ -142,6 +148,49 @@ test.each([
   });
 
   expect(result.stderr).toContain(detail);
+});
+
+test('it publishes nothing when the current tag is the only release tag', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runGit('tag', '-d', 'v1.2.2');
+
+  const result = await ctx.runScript('publish-release-json.ts');
+
+  expect({ exitCode: result.exitCode, uploads: ctx.readUploads() }).toStrictEqual({
+    exitCode: 1,
+    uploads: [],
+  });
+});
+
+test.each(['HEAD~2', 'HEAD~3'])('it refuses missing release files at %s', async (revision) => {
+  const ctx = await setupTest();
+
+  await ctx.runGit('tag', '-f', 'v1.2.2', revision);
+
+  const result = await ctx.runScript('publish-release-json.ts');
+
+  expect({ exitCode: result.exitCode, uploads: ctx.readUploads() }).toStrictEqual({
+    exitCode: 1,
+    uploads: [],
+  });
+});
+
+test('it compares a rehearsal with the release before the tagged commit', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runGit('tag', 'v0.0.0-rehearsal');
+
+  await ctx.runScript('publish-release-json.ts', {
+    TAG: 'v0.0.0-rehearsal',
+    VERSION: '0.0.0-rehearsal',
+  });
+
+  expect(ctx.readRelease()).toMatchObject({
+    since: 'v1.2.2',
+    migrations: [{ owner: 'garden', name: 'add-notes' }],
+    settings: { added: ['origin'], removed: ['hue'] },
+  });
 });
 
 test('it stops before release.json when an upload fails, and a rerun uploads only the rest', async () => {

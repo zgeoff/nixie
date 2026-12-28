@@ -40,7 +40,7 @@ export function activateInstallation(
     const missing = plan.actors.find((role) => !roles.has(role.role));
 
     if (missing !== undefined) {
-      return refuse('actors', `stage an actor for the role ${missing.role} before activating`);
+      return refuse('actors', `the installation has no actor for the role ${missing.role}`);
     }
 
     await db

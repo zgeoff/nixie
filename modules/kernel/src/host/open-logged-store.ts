@@ -41,9 +41,6 @@ export interface OpenPoints {
   // Runs before an upgrade changes a store, on one with migrations to run, or with a projection that
   // another version built.
   readonly beforeUpgrade?: () => Promise<void>;
-
-  // Test-only: runs after the migrations commit and before the installation's transaction.
-  readonly afterMigrations?: () => Promise<void>;
 }
 
 // Refuses a store that a newer release wrote, then migrates. One transaction then checks and writes
@@ -104,8 +101,6 @@ export async function openLoggedStore(
   if (migrated.kind === 'refused') {
     return buildMigrateRefusal(migrated);
   }
-
-  await points.afterMigrations?.();
 
   const copy = request.step === 'start' ? await plan.store.readCopyMark() : null;
 

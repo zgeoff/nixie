@@ -45,7 +45,7 @@ export interface NewEvent<Payload extends JsonObject = JsonObject> {
 export type PayloadOpened =
   | { readonly kind: 'present'; readonly payload: JsonObject }
 
-  // why is null for an event imported as already erased, which reads as forgotten.
+  // A missing erasure reason counts as a forget.
   | { readonly kind: 'erased'; readonly why: WhyErased | null }
   | { readonly kind: 'damaged'; readonly detail: string };
 

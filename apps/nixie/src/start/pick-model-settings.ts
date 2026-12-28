@@ -9,9 +9,9 @@ import {
 import type { FirstModel } from '@heynixie/models';
 import { isOneOf } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { pickHomeModels } from '../start/pick-home-models.ts';
-import type { ListedHomeModel } from '../start/pick-home-models.ts';
 import type { NixieEnvSettings } from '../types.ts';
+import { pickHomeModels } from './pick-home-models.ts';
+import type { ListedHomeModel } from './pick-home-models.ts';
 
 interface HomeModel {
   readonly profile: ProviderProfile;
@@ -119,6 +119,14 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
           kind: 'invalid',
           issue: `a sandbox host needs all of ${SANDBOX_REQUIRED.join(', ')}, so set ${unset.join(', ')} too`,
         };
+  }
+
+  if (settings.NIXIE_MODEL_CREDENTIAL === 'chatgpt_plan') {
+    return {
+      kind: 'invalid',
+      issue:
+        'NIXIE_MODEL_CREDENTIAL cannot configure a ChatGPT plan. Unset NIXIE_MODEL_API and press "Connect" beside "ChatGPT plan" on the "Models" page to sign in.',
+    };
   }
 
   const missing = REQUIRED.filter((name) => settings[name] === undefined);

@@ -55,12 +55,7 @@ function pickOpening(match: QuietMatch, zone: string, afterMs: number): number |
       ? ({ frequency: 'daily', at: [match.from] } as const)
       : ({ frequency: 'weekly', at: [match.from], byDay: match.byDay } as const);
 
-  const next = pickNextFire(
-    'opens',
-    { schedule: { repeat, zone, catchUp: 'once' } },
-    afterMs,
-    zone,
-  );
+  const next = pickNextFire('opens', { repeat, zone, catchUp: 'once' }, afterMs, zone);
 
   return next?.scheduledFor ?? null;
 }
@@ -72,7 +67,7 @@ function pickClosing(match: QuietMatch, zone: string, opensAtMs: number): number
 
   const next = pickNextFire(
     'closes',
-    { schedule: { repeat: { frequency: 'daily', at: [match.to] }, zone, catchUp: 'once' } },
+    { repeat: { frequency: 'daily', at: [match.to] }, zone, catchUp: 'once' },
     afterMs,
     zone,
   );

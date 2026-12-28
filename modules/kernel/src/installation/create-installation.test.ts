@@ -155,13 +155,11 @@ async function setupTest() {
     start: (...additional: Feature[]) =>
       startInstalledHost(store, { ...opening, features: [orchard, ...additional] }),
     seed: {
-      importSummary: () =>
+      summary: (summary: string) =>
         opened.withWriteTransaction(async (tx) => {
           await KERNEL_OWNER.toTables(tx)
             .updateTable('kernel_installation')
-            .set({
-              summary: JSON.stringify({ sourceFingerprint: 'source-41', manifest: { rows: 3 } }),
-            })
+            .set({ summary })
             .execute();
         }),
     },
@@ -458,7 +456,9 @@ test('#openInstallation keeps the actors and summary of an existing migrated sto
   const ctx = await setupTest();
   const created = await ctx.create();
 
-  await ctx.seed.importSummary();
+  const summary = '{ "archive": 7, "unknown": [true] }';
+
+  await ctx.seed.summary(summary);
 
   const opened = await ctx.open();
   const installation = await ctx.readInstallation();
@@ -468,7 +468,7 @@ test('#openInstallation keeps the actors and summary of an existing migrated sto
     summary: installation?.summary,
   }).toStrictEqual({
     actors: created.kind === 'created' && created.actors,
-    summary: { sourceFingerprint: 'source-41', manifest: { rows: 3 } },
+    summary,
   });
 });
 

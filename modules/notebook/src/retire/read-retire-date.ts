@@ -26,11 +26,9 @@ export function pickDayStart(date: string, zone: string): number {
   const fire = pickNextFire(
     'retire',
     {
-      schedule: {
-        repeat: { frequency: 'daily', starts: date, at: ['00:00'] },
-        zone,
-        catchUp: 'once',
-      },
+      repeat: { frequency: 'daily', starts: date, at: ['00:00'] },
+      zone,
+      catchUp: 'once',
     },
     Date.parse(`${date}T00:00:00Z`) - 2 * DAY_MS,
     zone,

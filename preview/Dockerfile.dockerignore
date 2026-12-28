@@ -21,3 +21,4 @@
 **/e2e
 **/.env
 **/.env.*
+apps/nixie/src/test-utils/fixtures/imported
