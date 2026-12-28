@@ -1,4 +1,3 @@
-export { SANDBOX_HOST_WORKER } from './constants.ts';
 export { sandboxes } from './sandboxes.ts';
 export type { SandboxesOptions } from './create-sandboxes-service.ts';
 

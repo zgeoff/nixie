@@ -27,7 +27,7 @@ export async function writeRepeatSet(
     return writeRepeatKept(tx, { existing, kept, draft });
   }
 
-  const afterMs = Math.min(draft.afterMs ?? tx.nowMs, tx.nowMs);
+  const afterMs = tx.nowMs;
   const schedule = toFilledSchedule(draft.schedule, formatLocalDate(buildZoneParts(afterMs, zone)));
 
   if (typeof existing?.timer_key === 'string') {
