@@ -72,6 +72,10 @@ export function startToolServer(options: ToolServerOptions): ToolServer {
   };
 
   const answerRequest = async (request: Request): Promise<Response> => {
+    if (running.state === 'off') {
+      return new Response('closed', { status: 503 });
+    }
+
     const pathname = new URL(request.url).pathname;
 
     if (pathname.startsWith('/.well-known/oauth-protected-resource')) {
@@ -94,10 +98,6 @@ export function startToolServer(options: ToolServerOptions): ToolServer {
         token_type: 'Bearer',
         expires_in: 3600,
       });
-    }
-
-    if (running.state === 'off') {
-      return new Response('closed', { status: 503 });
     }
 
     if (request.headers.get('authorization') !== `Bearer ${TOKEN}`) {

@@ -8,6 +8,7 @@ import { systemClock } from '@zgeoff/std';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
 import { startSignInDoor } from '../../mcp/test-utils/start-sign-in-door.ts';
+import type { NixieHost } from '../../start/open-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startInlineNixie } from '../../start/test-utils/start-inline-nixie.ts';
 import { stopTestNixie } from '../../start/test-utils/stop-test-nixie.ts';
@@ -29,7 +30,8 @@ async function setupTest() {
   };
 
   return {
-    connect: async () => {
+    server,
+    withHost: async (run: (nixie: NixieHost) => Promise<void>) => {
       const started = await startInlineNixie(
         { ...files, homeZone: 'UTC' },
         {
@@ -46,9 +48,7 @@ async function setupTest() {
       invariant(started.kind === 'started');
 
       try {
-        const setup = await connectToolServer(started.nixie, server);
-
-        await setup.signOut();
+        await run(started.nixie);
       } finally {
         await stopTestNixie(started.nixie);
       }
@@ -74,6 +74,7 @@ async function setupTest() {
             steps: events
               .filter((event) =>
                 [
+                  'devices.passkey-added',
                   'mcp.connected',
                   'mcp.sign-in-found',
                   'mcp.sign-in-began',
@@ -95,13 +96,18 @@ async function setupTest() {
 test('it signs in through native operations and retires the setup device and passkey', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect();
+  await ctx.withHost(async (nixie) => {
+    const setup = await connectToolServer(nixie, ctx.server);
+
+    await setup.signOut();
+  });
 
   const history = await ctx.readHistory();
 
   expect(history).toStrictEqual({
     origins: ['native'],
     steps: [
+      'devices.passkey-added',
       'mcp.connected',
       'mcp.sign-in-found',
       'mcp.sign-in-began',
@@ -110,4 +116,37 @@ test('it signs in through native operations and retires the setup device and pas
       'devices.passkey-ended',
     ],
   });
+});
+
+test('it retires the setup device and passkey when discovery describes another server', async () => {
+  const ctx = await setupTest();
+
+  await ctx.withHost(async (nixie) => {
+    const other = { ...ctx.server, url: `${ctx.server.url}/other` };
+
+    await expect(connectToolServer(nixie, other)).rejects.toThrow('discovery ended');
+  });
+
+  const history = await ctx.readHistory();
+
+  expect(history).toStrictEqual({
+    origins: ['native'],
+    steps: ['devices.passkey-added', 'mcp.connected', 'devices.revoked', 'devices.passkey-ended'],
+  });
+});
+
+test('it revokes the setup passkey even when the device can no longer sign out', async () => {
+  const ctx = await setupTest();
+
+  await ctx.withHost(async (nixie) => {
+    const setup = await connectToolServer(nixie, ctx.server);
+
+    await nixie.hostCommands.act('devices.sign-out-all', {});
+
+    await expect(setup.signOut()).rejects.toThrow('the setup device stayed signed in');
+  });
+
+  const history = await ctx.readHistory();
+
+  expect(history.steps.at(-1)).toBe('devices.passkey-ended');
 });

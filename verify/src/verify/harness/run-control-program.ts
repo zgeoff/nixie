@@ -341,10 +341,11 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
     await runRestart({
       beforeStart: async () => {
+        toolServer.update('on');
+
         await nixie.reset(kind);
 
         model.reset(kind);
-        toolServer.update('on');
         signIn?.update('waiting');
         coding.reset();
         mail?.reset();

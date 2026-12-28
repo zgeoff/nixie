@@ -112,17 +112,18 @@ test('it stops the host that replaced its own before the folder goes', async () 
   await testHost.nixie.stop({ graceMs: 0 });
 
   const isFolderThere: boolean[] = [];
+  const folder = testHost.folder;
 
   testHost.replaceHost({
     stop: () => {
-      isFolderThere.push(existsSync(testHost.folder));
+      isFolderThere.push(existsSync(folder));
 
       return Promise.resolve();
     },
   });
 
   onTestFinished(() => {
-    expect({ isFolderThere, isFolderLeft: existsSync(testHost.folder) }).toStrictEqual({
+    expect({ isFolderThere, isFolderLeft: existsSync(folder) }).toStrictEqual({
       isFolderThere: [true],
       isFolderLeft: false,
     });

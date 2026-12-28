@@ -11,9 +11,19 @@ export async function connectToolServer(
 ) {
   const issuer = new URL(server.url).origin;
 
+  await using cleanup = new AsyncDisposableStack();
+
   const device = await signInDevice(nixie, 'Tool server setup');
 
   const sessionID = device.sessionID;
+  const passkeys = cleanup.use(new AsyncDisposableStack());
+
+  cleanup.defer(async () => {
+    const ended = await nixie.youOn(sessionID).act('devices.sign-out', {});
+
+    invariant(ended.kind === 'done', 'the setup device stayed signed in');
+  });
+
   const browser = nixie.youOn(sessionID);
 
   const authenticator = await createTestAuthenticator();
@@ -34,6 +44,14 @@ export async function connectToolServer(
   });
 
   invariant(added.kind === 'added', `no passkey was added: ${added.kind}`);
+
+  passkeys.defer(async () => {
+    const revoked = await nixie.hostCommands.act('devices.revoke-passkey', {
+      passkeyID: added.passkeyID,
+    });
+
+    invariant(revoked.kind === 'done', 'the setup passkey stayed active');
+  });
 
   const tap = async (
     host: NixieHost,
@@ -96,19 +114,7 @@ export async function connectToolServer(
 
   invariant(finished.kind === 'finished', `the callback ended ${finished.kind}`);
 
-  return {
-    sessionID,
-    tap,
-    signOut: async () => {
-      const ended = await browser.act('devices.sign-out', {});
+  const session = cleanup.move();
 
-      invariant(ended.kind === 'done', 'the setup device stayed signed in');
-
-      const revoked = await nixie.hostCommands.act('devices.revoke-passkey', {
-        passkeyID: added.passkeyID,
-      });
-
-      invariant(revoked.kind === 'done', 'the setup passkey stayed active');
-    },
-  };
+  return { sessionID, tap, signOut: () => session.disposeAsync() };
 }
