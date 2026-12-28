@@ -22,10 +22,18 @@ test('it opens the alias of the main conversation on the conversation’s own pa
   expect(ctx.router.state.location.href).toBe('/?message=msg-1');
 });
 
-test('it keeps any other thread on a thread’s page', async () => {
-  const ctx = setupTest('/threads/thread-1');
+test.each([
+  '/',
+  '/?message=msg-1',
+  '/threads',
+  '/threads/thread-1',
+  '/threads/thread-1?message=msg-1',
+])('it keeps the address %s', async (address) => {
+  const ctx = setupTest(address);
 
   await ctx.router.load();
 
-  expect(ctx.router.state.location.href).toBe('/threads/thread-1');
+  const matched = ctx.router.state.matches.at(-1)?.routeId;
+
+  expect([ctx.router.state.location.href, matched === '__root__']).toStrictEqual([address, false]);
 });

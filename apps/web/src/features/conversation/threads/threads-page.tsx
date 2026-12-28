@@ -4,6 +4,7 @@ import { buildOperationKey } from '../../../system/act/build-operation-query.ts'
 import { runRead } from '../../../system/act/run-read.ts';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { formatThreadState } from './format-thread-state.ts';
 import { formatThreadSubject } from './format-thread-subject.ts';
@@ -13,7 +14,7 @@ import type { ThreadSummary } from './types.ts';
 
 const FIRST_PAGE: string | null = null;
 
-// Every thread you can open, the newest change first.
+// Every thread you can open: the original conversation, then the others, the newest change first.
 export function ThreadsPage(): ReactNode {
   const nixie = useNixieClient();
 
@@ -28,16 +29,19 @@ export function ThreadsPage(): ReactNode {
     getNextPageParam: (page) => page.next,
   });
 
-  const summaries = (threads.data?.pages ?? []).flatMap((page) => page.items);
+  // The original conversation has a row of its own below, so the list shows it once even if nixie finds
+  // it too.
+  const others = (threads.data?.pages ?? [])
+    .flatMap((page) => page.items)
+    .filter((summary) => summary.threadID !== CONVERSATION_THREAD_ID);
 
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Threads</h1>
       <StartThreadForm />
-      {threads.isPending ? <p className={pageStyles.muted}>Loading the threads…</p> : null}
       {threads.isError ? (
         <p role="alert">
-          The threads did not load. {describeRequestError(threads.error)}{' '}
+          The other threads did not load. {describeRequestError(threads.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {
@@ -49,14 +53,18 @@ export function ThreadsPage(): ReactNode {
           </button>
         </p>
       ) : null}
-      {threads.isSuccess && summaries.length === 0 ? (
-        <p className={pageStyles.muted}>No threads yet.</p>
-      ) : null}
       <ul aria-label="Threads" className={pageStyles.list}>
-        {summaries.map((summary) => (
+        <li className={pageStyles.row}>
+          <ThreadLink threadID={CONVERSATION_THREAD_ID}>Conversation</ThreadLink>
+        </li>
+        {others.map((summary) => (
           <ThreadRow key={summary.threadID} summary={summary} />
         ))}
       </ul>
+      {threads.isPending ? <p className={pageStyles.muted}>Loading the other threads…</p> : null}
+      {threads.isSuccess && others.length === 0 && !threads.hasNextPage ? (
+        <p className={pageStyles.muted}>No other threads yet.</p>
+      ) : null}
       {threads.hasNextPage ? (
         <button
           className={pageStyles.button}

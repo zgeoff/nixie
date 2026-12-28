@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test';
 import { pickNavEntries } from './pick-nav-entries.ts';
 
-test('it puts the home page first, then the system pages, then the other modules in build order', () => {
+test('it puts the entry that holds the home page first, then the system pages, then the other modules in build order', () => {
   expect(
     pickNavEntries([
       { name: 'garden', nav: [{ label: 'Garden', to: '/garden' }] },
-      { name: 'porch', nav: [{ label: 'Porch', to: '/', exact: true }] },
+      { name: 'porch', nav: [{ label: 'Porch', to: '/porch', holdsHome: true }] },
       { name: 'shed', nav: [{ label: 'Shed', to: '/shed' }] },
     ]),
   ).toStrictEqual([
-    { label: 'Porch', to: '/', exact: true },
+    { label: 'Porch', to: '/porch', holdsHome: true },
     { label: 'Approvals', to: '/approvals' },
     { label: 'Activity', to: '/activity' },
     { label: 'Garden', to: '/garden' },

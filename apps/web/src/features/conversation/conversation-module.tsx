@@ -24,14 +24,11 @@ import { ThreadsPage } from './threads/threads-page.tsx';
 const post = buildMessageSend('conversation.post', buildPostInput);
 const THREAD_READS = ['conversation.find', 'conversation.history'] as const;
 
-// The conversation, on the home page, with the draft and the wait for its model kept above every page,
-// and every thread you can open beside it.
+// Every thread you can open, from one list. The original conversation is the home page, with the draft
+// and the wait for its model kept above every page.
 export const conversationModule: WebModule<'conversation'> = {
   name: 'conversation',
-  nav: [
-    { label: 'Conversation', to: '/', exact: true },
-    { label: 'Threads', to: '/threads' },
-  ],
+  nav: [{ label: 'Threads', to: '/threads', holdsHome: true }],
   needs: ['conversation.read'],
   watches: [
     {

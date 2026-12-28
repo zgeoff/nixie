@@ -41,7 +41,10 @@ export interface LiveWatch {
 export interface NavEntry {
   readonly label: string;
   readonly to: string;
-  readonly exact?: boolean;
+
+  // Whether the module's pages include the home page, at /. One entry at most. The bar puts it first,
+  // and marks it as the current page there too.
+  readonly holdsHome?: true;
 }
 
 // A note a module places in a thread's timeline by time, such as a change made during a turn.

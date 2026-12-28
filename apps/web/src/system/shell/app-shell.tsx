@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
@@ -8,6 +8,7 @@ import { FailureNotice } from '../failures/failure-notice.tsx';
 import { LockNotice } from '../lock/lock-notice.tsx';
 import { LockNow } from '../lock/lock-now.tsx';
 import { ModuleNotices } from '../modules/module-notices.tsx';
+import type { NavEntry } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { RetryNotice } from '../session/retry-notice.tsx';
 import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
@@ -62,18 +63,6 @@ const menuButton = css({
   fontSize: 'sm',
   paddingBlock: '1',
   paddingInline: '3',
-});
-
-const navLink = css({
-  borderBottomWidth: '2px',
-  borderColor: 'transparent',
-  color: 'text',
-  flexShrink: '0',
-  fontSize: 'sm',
-  paddingBlock: '1',
-  whiteSpace: 'nowrap',
-  _hover: { color: 'link' },
-  _currentPage: { borderColor: 'link', color: 'link', fontWeight: 'semibold' },
 });
 
 const drawer = css({
@@ -157,14 +146,7 @@ export function AppShell(props: AppShellProps): ReactNode {
       <header className={bar}>
         <nav aria-label="Main" className={barNav}>
           {entries.map((entry) => (
-            <Link
-              activeOptions={{ exact: entry.exact === true }}
-              className={navLink}
-              key={entry.to}
-              to={entry.to}
-            >
-              {entry.label}
-            </Link>
+            <NavLink entry={entry} key={entry.to} />
           ))}
         </nav>
         <CatchUpNotice />
@@ -212,15 +194,7 @@ export function AppShell(props: AppShellProps): ReactNode {
             <ThemePicker />
             <nav aria-label="Main" className={drawerNav}>
               {entries.map((entry) => (
-                <Link
-                  activeOptions={{ exact: entry.exact === true }}
-                  className={navLink}
-                  key={entry.to}
-                  onClick={closeDrawer}
-                  to={entry.to}
-                >
-                  {entry.label}
-                </Link>
+                <NavLink entry={entry} key={entry.to} onFollow={closeDrawer} />
               ))}
             </nav>
           </div>
@@ -271,5 +245,39 @@ export function AppShell(props: AppShellProps): ReactNode {
         {isStatusSettled ? props.children : null}
       </div>
     </div>
+  );
+}
+
+interface NavLinkProps {
+  readonly entry: NavEntry;
+  readonly onFollow?: () => void;
+}
+
+const navLink = css({
+  borderBottomWidth: '2px',
+  borderColor: 'transparent',
+  color: 'text',
+  flexShrink: '0',
+  fontSize: 'sm',
+  paddingBlock: '1',
+  whiteSpace: 'nowrap',
+  _hover: { color: 'link' },
+  _currentPage: { borderColor: 'link', color: 'link', fontWeight: 'semibold' },
+});
+
+function NavLink(props: NavLinkProps): ReactNode {
+  const entry = props.entry;
+  const isAtHome = useRouterState({ select: (state) => state.location.pathname === '/' });
+
+  // the link marks itself on its own address and the ones below it, which the home page is not
+  return (
+    <Link
+      {...(isAtHome && entry.holdsHome === true ? { 'aria-current': 'page' } : {})}
+      className={navLink}
+      onClick={props.onFollow}
+      to={entry.to}
+    >
+      {entry.label}
+    </Link>
   );
 }
