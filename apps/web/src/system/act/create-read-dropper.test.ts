@@ -109,3 +109,21 @@ test('it keeps a shown read that the page leaves after a new answer', async () =
 
   expect(ctx.queryClient.getQueryData<string>(['beds'])).toBe('new words');
 });
+
+test('it lets a page with its own live reader finish a pending request', async () => {
+  const ctx = setupTest();
+  const reply = Promise.withResolvers<string>();
+  const queryKey = ['beds', 'north'];
+  const options = { queryKey, meta: { hasLiveReader: true }, queryFn: () => reply.promise };
+
+  const observer = new QueryObserver(ctx.queryClient, options);
+
+  onTestFinished(observer.subscribe(() => {}));
+
+  const pending = ctx.queryClient.query(options);
+
+  ctx.dropper.dropOldReads(['beds']);
+  reply.resolve('A row of lavender');
+
+  await expect(pending).resolves.toBe('A row of lavender');
+});

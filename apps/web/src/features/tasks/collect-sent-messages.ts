@@ -4,11 +4,10 @@ import { MESSAGE_OPERATION, TASK_SUBJECT_TYPE, THREAD_SUBJECT_TYPE } from './con
 import type { SentMessage } from './types.ts';
 
 // Each message that the assistant sent to a task from the conversation, from nixie's record of its
-// actions. A forget of the task or of the message takes the words of the record, so one that lost them
-// is left out.
+// actions. Only forgetting the sending action removes its summary.
 export function collectSentMessages(records: readonly ActionRecord[]): readonly SentMessage[] {
   return records.flatMap((record) => {
-    const sources = record.sources === 'untraced' ? [] : record.sources;
+    const sources = record.sources;
     const taskID = sources.find((source) => source.type === TASK_SUBJECT_TYPE)?.id;
     const field = record.summary?.fields.find((shown) => shown.label === 'Task');
 

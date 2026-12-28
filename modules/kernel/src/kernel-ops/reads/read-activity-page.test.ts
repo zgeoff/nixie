@@ -810,7 +810,7 @@ test('it says that a send you dropped after a lost attempt may have gone', async
   const sends: unknown = await ctx.readSends();
 
   expect(sends).toStrictEqual([
-    { sendID: expect.any(String), outcome: 'abandoned', mayHaveGone: true, sources: [] },
+    { sendID: expect.any(String), outcome: 'abandoned', mayHaveGone: true },
   ]);
 });
 

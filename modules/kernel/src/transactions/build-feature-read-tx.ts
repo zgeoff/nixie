@@ -34,9 +34,9 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readPayload: (eventID) => openPayload(tx, scope, eventID),
     readPayloads: (eventIDs) => openPayloads(tx, scope, eventIDs),
     readAttachment: (eventID, attachmentID) => openAttachment(tx, scope, eventID, attachmentID),
-    readIsErased: (subject, afterSeq) => scope.log.readIsErased(tx, subject, afterSeq),
+    readIsErased: (subject) => scope.log.readIsErased(tx, subject),
     readHeadSeq: () => scope.log.readHeadSeq(tx),
-    readLastForgetSeq: (types) => scope.log.readLastForgetSeq(tx, types),
+    readLastForgetSeq: () => scope.log.readLastForgetSeq(tx),
     readIsWhole: (projections) => scope.log.readIsWhole(tx, scope.feature, projections),
     readExpired: (eventIDs) => readExpired(tx, scope, eventIDs),
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
@@ -293,11 +293,13 @@ async function readOwnActions(
     );
   }
 
-  const read = await scope.readActions(tx, { operation, limit });
+  const actions = await scope.readActions(tx, { operation, limit });
 
-  scope.reads?.push(...read.drawnOn);
+  for (const action of actions) {
+    scope.reads?.push({ type: 'kernel.action', id: action.id });
+  }
 
-  return read.actions;
+  return actions;
 }
 
 // A hold's reason is its owner's words, so a feature sees only the holds on all of nixie and those

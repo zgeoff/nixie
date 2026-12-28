@@ -17,17 +17,6 @@ export function buildShortIDs(opened: OpenedKernel): ShortIDs {
 
   return {
     readShortID: (subject, wired) => readIn(wired, (tx) => log.readShortID(tx, subject)),
-    resolve: (shortID, wired) =>
-      readIn(wired, async (tx) => {
-        const subject = await log.resolveShortID(tx, shortID);
-
-        if (subject === null) {
-          return null;
-        }
-
-        const erased = await log.readIsErased(tx, subject);
-
-        return erased ? null : subject;
-      }),
+    resolve: (shortID, wired) => readIn(wired, (tx) => log.resolveShortID(tx, shortID)),
   };
 }

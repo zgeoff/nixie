@@ -1,5 +1,6 @@
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
+import { isSendAway } from '../../sends/is-send-away.ts';
 import type { ForgetRefusal } from '../../types.ts';
 
 interface RefusedForget {
@@ -7,11 +8,9 @@ interface RefusedForget {
   readonly refusal: ForgetRefusal;
 }
 
-// Why the user can't forget the subject, or null when they can. Every record of the kernel's own but
-// an action holds no words that don't go with their action.
 export async function readForgetRefusal(
   ktx: KernelReadTx,
-  context: Pick<KernelContext, 'forgetKinds' | 'log'>,
+  context: Pick<KernelContext, 'forgetKinds' | 'log' | 'operations'>,
   named: SubjectRef,
 ): Promise<RefusedForget | null> {
   const subject = { type: named.type, id: named.id };
@@ -27,30 +26,29 @@ export async function readForgetRefusal(
     return { kind: 'refused', refusal: { code: 'kept-by-nixie', subject } };
   }
 
-  const isKnown = await readIsKnown(ktx, context, subject);
+  const isKnown = await context.log.probeHeld(ktx.tx, subject);
 
-  return isKnown ? null : { kind: 'refused', refusal: { code: 'unknown-subject', subject } };
-}
-
-// A subject with no event of its own can still name the cause of work.
-async function readIsKnown(
-  ktx: KernelReadTx,
-  context: Pick<KernelContext, 'log'>,
-  subject: SubjectRef,
-): Promise<boolean> {
-  const isHeld = await context.log.probeHeld(ktx.tx, subject);
-
-  if (isHeld) {
-    return true;
+  if (!isKnown) {
+    return { kind: 'refused', refusal: { code: 'unknown-subject', subject } };
   }
 
-  const caused = await ktx.db
-    .selectFrom('kernel_action_causes')
-    .select('action_id')
-    .where('subject_type', '=', subject.type)
-    .where('subject_id', '=', subject.id)
-    .limit(1)
-    .executeTakeFirst();
+  // The kernel owns the action itself. A send can also have private files.
+  // A tool server may have disconnected while the feature that ran it is still here.
+  if (subject.type === 'kernel.action') {
+    const send = await ktx.db
+      .selectFrom('kernel_sends')
+      .select(['operation', 'brought_by'])
+      .where('action_id', '=', subject.id)
+      .executeTakeFirst();
 
-  return caused !== undefined;
+    if (send !== undefined && isSendAway(context.operations, send)) {
+      const feature = send.brought_by ?? send.operation.slice(0, send.operation.indexOf('.'));
+
+      return { kind: 'refused', refusal: { code: 'never-forgotten', subject, endedBy: feature } };
+    }
+  } else if (!context.operations.hasFeature(owner)) {
+    return { kind: 'refused', refusal: { code: 'never-forgotten', subject, endedBy: owner } };
+  }
+
+  return null;
 }

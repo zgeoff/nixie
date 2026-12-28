@@ -267,7 +267,7 @@ test('it charges nothing once another card of the same name took the place of th
   expect(ctx.countCharges()).toBe(0);
 });
 
-test('it keeps a page whose total changed, types nothing and keeps no purchase', async () => {
+test('it saves no checkout page or purchase when the total changes before typing', async () => {
   const ctx = await setupTest();
 
   ctx.checkouts.show({ viewID: 'vue_1', nowShows: '9.00 EUR', text: 'Pay 9.00 EUR' });
@@ -283,12 +283,51 @@ test('it keeps a page whose total changed, types nothing and keeps no purchase',
   }).toMatchObject({
     result: { kind: 'refused', refusal: { kind: 'total-changed' } },
     typed: [],
-    kept: ['<p>Pay 9.00 EUR</p>'],
+    kept: [],
     purchases: [],
   });
 });
 
-test('it keeps the checkout record when only the refused action is forgotten', async () => {
+test('it drops the pending item when the user forgets a queued payment', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1' });
+
+  await ctx.you().act('kernel.pause', {});
+
+  const pending = await ctx.assistant().act(
+    'wallet.pay',
+    {
+      viewID: 'vue_1',
+      submit: 'E9',
+      amount: { value: '8.00', currency: 'EUR' },
+      item: 'a folding easel',
+    },
+    { waitForOutcomeMs: 0 },
+  );
+
+  invariant(pending.kind === 'sending', pending.kind);
+
+  const forgotten = await ctx.you().act('kernel.forget', {
+    subject: { type: 'kernel.action', id: pending.actionID },
+  });
+
+  await ctx.you().act('kernel.resume', {});
+
+  await waitForQuiet();
+
+  const words = await ctx.readWords();
+  const wallet = await ctx.readWallet();
+
+  expect({
+    result: forgotten.kind,
+    charges: ctx.countCharges(),
+    purchases: wallet.purchases,
+    kept: words.includes('folding easel'),
+  }).toStrictEqual({ result: 'done', charges: 0, purchases: [], kept: false });
+});
+
+test('it keeps the refused input only in the payment action', async () => {
   const ctx = await setupTest();
 
   ctx.checkouts.show({ viewID: 'vue_1', nowShows: '9.00 EUR', text: 'Pay 9.00 EUR' });
@@ -311,8 +350,8 @@ test('it keeps the checkout record when only the refused action is forgotten', a
     before: { hasItem: before.words.includes('marrows'), files: before.files },
     after: { hasItem: words.includes('marrows'), files: ctx.countKeptFiles() },
   }).toStrictEqual({
-    before: { hasItem: true, files: 1 },
-    after: { hasItem: true, files: 1 },
+    before: { hasItem: true, files: 0 },
+    after: { hasItem: false, files: 0 },
   });
 });
 

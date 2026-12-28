@@ -1,6 +1,7 @@
 import type { WebModule } from '../../system/modules/types.ts';
 import { CODE_RUN_OPERATION, CODE_RUN_SUBJECT_TYPE } from './constants.ts';
 import { describeCodeFile } from './describe-code-file.ts';
+import { ForgetRun } from './forget-run.tsx';
 import { markCodeFiles } from './mark-code-files.ts';
 
 // The programs nixie runs. They have no page of their own: a card shows one before it runs, and the
@@ -11,8 +12,8 @@ export const codeModule: WebModule<'code'> = {
 
   // nixie keeps no name for a run, so a page shows its ID
   subjects: { types: [CODE_RUN_SUBJECT_TYPE], name: () => Promise.resolve(null) },
-  forgets: (subject) => ({ operation: 'code.forget', input: { run: subject.id } }),
   describeFile: describeCodeFile,
+  SourceControl: ForgetRun,
   markFiles: markCodeFiles,
   erasingOperations: ['code.forget'],
   programOperations: [CODE_RUN_OPERATION],

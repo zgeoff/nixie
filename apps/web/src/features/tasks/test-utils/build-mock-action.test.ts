@@ -13,6 +13,6 @@ test('it builds an action with a send only when it is given how far one is', () 
 
   expect({ asked: asked.sends, sending: sending.sends }).toStrictEqual({
     asked: [],
-    sending: [{ sendID: 'a-2/send', outcome: 'pending', state: 'queued', sources: [] }],
+    sending: [{ sendID: 'a-2/send', outcome: 'pending', state: 'queued' }],
   });
 });

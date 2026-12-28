@@ -46,7 +46,6 @@ async function setupTest() {
     toolUseID: 'use-1',
     name: 'execute',
     input: { code: 'return 1' },
-    seen: [],
     seenItems: [],
     loaded: null,
     signal: new AbortController().signal,

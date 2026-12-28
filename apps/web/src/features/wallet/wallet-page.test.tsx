@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
-import { fireEvent, waitFor } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
 import { buildMockActionRecord } from '../../system/test-utils/build-mock-action-record.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { buildMockWallet } from './test-utils/build-mock-wallet.ts';
 import type { PurchaseDetail, ShownPurchase } from './types.ts';
 import { WalletPage } from './wallet-page.tsx';
 
@@ -13,6 +14,7 @@ type SeedPurchase = Partial<ShownPurchase> & Partial<PurchaseDetail>;
 function setupTest() {
   const stub = buildStubNixie({
     'wallet.mark-not-charged': {},
+    'wallet.forget': {},
     'kernel.activity': {
       records: [
         buildMockActionRecord({
@@ -240,19 +242,84 @@ test('it marks an unconfirmed purchase as never charged, and shows that you did'
   ]);
 });
 
-test('it links to the page of the cards, and has no button that forgets a purchase', async () => {
+test('it forgets what you bought only after confirmation and keeps the shop and amount', async () => {
   const ctx = setupTest();
 
   ctx.setPurchases([{}]);
 
   const rendered = ctx.render();
 
-  await rendered.findByRole('list', { name: 'Purchases' });
+  const button = await rendered.findByRole('button', { name: 'Forget item' });
 
-  expect({
-    cards: rendered.getByRole('link', { name: 'Vault' }).getAttribute('href'),
-    buttons: rendered.queryAllByRole('button'),
-  }).toStrictEqual({ cards: '/cards', buttons: [] });
+  expect(rendered.getByRole('link', { name: 'Vault' })).toHaveAttribute('href', '/cards');
+
+  await ctx.user.click(button);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Keep' }));
+
+  expect(ctx.stub.calls.filter((call) => call.operation === 'wallet.forget')).toStrictEqual([]);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Forget item' }));
+
+  expect(rendered.getByRole('group', { name: 'Forget item' })).toHaveTextContent(
+    'The shop, date and amounts stay.',
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+  await rendered.findByText('Something you forgot');
+
+  expect(rendered.getByRole('list', { name: 'Purchases' })).toHaveTextContent(
+    'shop.example, 28.31 USD',
+  );
+
+  expect(rendered.queryByText('Replacement kettle')).toBeNull();
+
+  expect(ctx.stub.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([
+    {
+      operation: 'wallet.forget',
+      input: { purchaseID: 'purchase-0' },
+      clientActionID: expect.any(String),
+    },
+  ]);
+});
+
+test('it lets you forget an older purchase without changing the newest one', async () => {
+  const ctx = setupTest();
+  const newest = buildMockWallet('New watering can');
+  const older = buildMockWallet('Trellis');
+  const [purchase] = older.purchases;
+
+  invariant(purchase !== undefined, 'the wallet holds one purchase');
+
+  ctx.stub.updateValueByInput('wallet.read', (input) =>
+    typeof input === 'object' && input !== null && 'before' in input
+      ? {
+          ...older,
+          purchases: [{ ...purchase, purchaseID: 'older' }],
+        }
+      : { ...newest, next: 'purchase-1' },
+  );
+
+  const rendered = ctx.render();
+
+  const more = await rendered.findByRole('button', { name: 'Older purchases' });
+
+  await ctx.user.click(more);
+
+  const item = await rendered.findByText('Trellis');
+
+  const row = item.closest('li');
+
+  invariant(row !== null, 'one row per purchase');
+
+  await ctx.user.click(within(row).getByRole('button', { name: 'Forget item' }));
+  await ctx.user.click(within(row).getByRole('button', { name: 'Forget for good' }));
+  await rendered.findByText('Something you forgot');
+
+  expect(rendered.getByText('New watering can')).toBeVisible();
+
+  expect(ctx.stub.calls.find((call) => call.operation === 'wallet.forget')?.input).toStrictEqual({
+    purchaseID: 'older',
+  });
 });
 
 test('it loads the purchases again when you press the button after a failed read', async () => {

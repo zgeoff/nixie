@@ -161,7 +161,7 @@ function pickAbandonedText(by: AbandonedBy, ownerName: string): LateSettledText 
     .with('owner', () => buildFailed(`${ownerName} dropped it`))
     .with('ruling', () => buildFailed('a rule refused it'))
     .with('stop', () => buildFailed('the work it belonged to stopped'))
-    .with('forget', () => buildFailed('something it was about was forgotten'))
+    .with('forget', () => buildFailed('a record was forgotten'))
     .exhaustive();
 }
 
@@ -175,7 +175,7 @@ function pickWithdrawnText(proposal: string, by: WithdrawnBy): LateNoticeText {
       ),
     )
     .with({ kind: 'forget' }, () =>
-      outcome(`Something ${proposal} was about was forgotten, so it did not run.`),
+      outcome(`nixie withdrew ${proposal} when a record was forgotten, so it did not run.`),
     )
     .with({ kind: 'stop' }, { kind: 'asker' }, () =>
       outcome(`${toSentenceStart(proposal)} was withdrawn, so it did not run.`),

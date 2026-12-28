@@ -392,7 +392,7 @@ test.each([
   { name: 'an ordinary note', isPrivate: false },
   { name: 'a private note', isPrivate: true },
 ])(
-  "it erases the words of $name from the user's transcript once the user forgets the note the model read",
+  "it keeps the words of $name in the user's transcript after the user forgets the note the model read",
   async (row) => {
     const ctx = await setupTest();
 

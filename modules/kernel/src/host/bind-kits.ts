@@ -123,7 +123,7 @@ function buildServiceBinding(
 }
 
 // A port acts as its caller: the caller's actor and time, and inside an action, the action's reads
-// and writes, so forgetting what a port opened reaches the action's result.
+// and writes, so Activity includes what the port opened or changed.
 export function buildPortScope(
   feature: string,
   deps: KitBindingDeps,

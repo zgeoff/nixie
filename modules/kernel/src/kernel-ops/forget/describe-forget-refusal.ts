@@ -10,12 +10,12 @@ export function describeForgetRefusal(refusal: ForgetRefusal): string {
     .with(
       { code: 'kept-by-nixie' },
       () =>
-        `nixie can't forget ${type} ${id}, because it is one of nixie's own records. Forget the action it belongs to.`,
+        `nixie can't forget ${type} ${id}. Forgetting the action closes its pending work, but the question and any send keep their own records.`,
     )
     .with(
       { code: 'never-forgotten' },
       (ended) =>
-        `nixie can't forget ${type} ${id}, because it must be ended. The ${ended.endedBy} feature ends it.`,
+        `Use the ${ended.endedBy} feature to remove ${type} ${id}. If you left it out, install it again first.`,
     )
     .exhaustive();
 }

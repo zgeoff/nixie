@@ -26,7 +26,7 @@ const FORGETS_MEMORY = {
   widensAccess: false,
 } as const;
 
-// Erases every event of each item, and every event that copies it, all in one transaction or none.
+// Erases every version of the selected items in one transaction.
 // It opens no words, so an item that can't be read can still be forgotten. nixie answers nothing
 // while the transaction runs, so the page and the reset command ask for one item at a time.
 export function buildForget(): Operation<

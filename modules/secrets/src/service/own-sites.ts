@@ -67,8 +67,6 @@ export async function writeSitesDrop(tx: WriteTx<ServiceScope>, ref: SecretRef):
 }
 
 // Seals them beside the secret, in place of what was kept. A client secret among those is forgotten.
-// Any other only lose their words, because a forget would take the record of each action that read
-// them, and with it the action that lets a sign-in renew.
 export async function writeOwnSites(
   tx: WriteTx<ServiceScope>,
   ref: SecretRef,

@@ -118,8 +118,6 @@ export interface MomentOwnTables {
   moments_stretches: {
     moment_id: string;
     thread_id: string;
-    first_seq: number;
-    last_seq: number;
     kept_at_ms: number;
 
     // Where the moment was kept in the log, which orders a list.

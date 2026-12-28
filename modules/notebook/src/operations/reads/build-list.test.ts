@@ -91,7 +91,6 @@ test('it reads a damaged note as unknown everywhere, and hides no other note beh
   const listed = await ctx.asOwner('notebook.list', {});
   const found = await ctx.asAssistant('notebook.find', { query: 'beans' });
   const linked = await ctx.asAssistant('notebook.read', { noteID: good.noteID });
-  const linking = await ctx.asOwner('notebook.list-linking', { subject: letter });
 
   await ctx.forgetLetter(letter);
 
@@ -133,7 +132,6 @@ test('it reads a damaged note as unknown everywhere, and hides no other note beh
     listed: listed.notes.map((note) => note.noteID),
     found: found.notes.map((note) => note.noteID),
     linked: linked.kind === 'note' ? linked.links?.map((shown) => shown.title) : null,
-    linking: linking.notes,
     broken,
     refused,
     target,
@@ -141,7 +139,6 @@ test('it reads a damaged note as unknown everywhere, and hides no other note beh
     listed: [good.noteID],
     found: [good.noteID],
     linked: [null],
-    linking: [],
     broken: { links: [], total: 0 },
     refused: refused.map(() => ({ kind: 'not-found' })),
     target: { kind: 'no-target' },

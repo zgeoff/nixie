@@ -7,6 +7,7 @@ import { buildOperationKey, buildOperationQuery } from '../act/build-operation-q
 import { runRead } from '../act/run-read.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { AfterForgetLines } from '../forget/after-forget-lines.tsx';
+import { useWebModules } from '../modules/use-web-modules.ts';
 import { CardFieldList } from '../questions/card-field-list.tsx';
 import { ClippedText } from '../text/clipped-text.tsx';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -42,6 +43,7 @@ const muted = css({ color: 'textMuted' });
 // A failed read hides what came before it, since a forget may have been what set it off.
 export function ActionContents(props: ActionContentsProps): ReactNode {
   const nixie = useNixieClient();
+  const modules = useWebModules();
   const input = { actionID: props.actionID };
 
   // It stays here because the read starts over on a forget, which takes the control away.
@@ -99,6 +101,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
 
   const standing = isAsked && !isWaiting ? { ...read.data, result: null } : read.data;
   const shown = formatActionContents(standing);
+  const done = standing.result?.kind === 'done' ? standing.result : null;
 
   // The page may hold the record a moment longer than a forgotten action keeps its words.
   const summary = read.data.input.kind === 'forgotten' ? null : (props.summary ?? null);
@@ -116,6 +119,21 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
       <CardFieldList fields={fields} renderField={(field) => field.value} />
       <ContentsSection contents={shown.input} title="Input" />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
+      {props.shows === 'input-and-result' &&
+        done?.sources?.map((subject) => {
+          const SourceControl = modules.find(
+            (module) => module.subjects?.types.includes(subject.type) === true,
+          )?.SourceControl;
+
+          return SourceControl === undefined ? null : (
+            <SourceControl
+              key={subject.id}
+              subject={subject}
+              shownBy="kernel.result"
+              result={done.value}
+            />
+          );
+        })}
       {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (
         <ActionForgetControl
           actionID={props.actionID}

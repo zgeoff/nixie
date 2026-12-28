@@ -143,7 +143,9 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
         operation: 'agent.turns',
         shouldRead: (event) =>
           (event.eventKind === ERASED_EVENT_KIND &&
-            ['agent.thread', 'kernel.action', 'threads.message'].includes(event.subject.type)) ||
+            ((event.subject.type === 'agent.thread' &&
+              event.subject.id === CONVERSATION_THREAD_ID) ||
+              ['kernel.action', 'threads.message'].includes(event.subject.type))) ||
           (event.subject.id === CONVERSATION_THREAD_ID && event.eventKind.startsWith('agent.')),
         shouldBatch: () => true,
         isReading: (event) =>
@@ -152,14 +154,15 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
       }),
       feed.addReader({
         operation: 'kernel.activity',
-        shouldRead: () => true,
+        shouldRead: (event) =>
+          event.eventKind !== ERASED_EVENT_KIND || event.subject.type === 'kernel.action',
         read: (event) => {
           if (event === null) {
             return readAgain(queryClient, turnActionsKey);
           }
 
           if (event.eventKind === ERASED_EVENT_KIND) {
-            return dropActionWords(queryClient);
+            return dropActionWords(queryClient, event.subject.id, turnActionsKey);
           }
 
           batcher.schedule('kernel.activity');

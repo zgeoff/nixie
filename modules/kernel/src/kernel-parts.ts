@@ -10,7 +10,7 @@ import type {
   ActionsRequest,
   EditedCheck,
   ForgetRequest,
-  ReadActions,
+  OwnAction,
   StoredInput,
   TouchedSubjects,
   WaitMarks,
@@ -146,7 +146,10 @@ export interface FeatureTxScope {
     tx: ReadTransaction,
     about: QuestionsAbout,
   ) => Promise<OpenQuestions>;
-  readonly readActions: (tx: ReadTransaction, request: ActionsRequest) => Promise<ReadActions>;
+  readonly readActions: (
+    tx: ReadTransaction,
+    request: ActionsRequest,
+  ) => Promise<readonly OwnAction[]>;
   readonly rejectHeldApprovals: (
     tx: WriteTransaction,
     cause: SubjectRef,

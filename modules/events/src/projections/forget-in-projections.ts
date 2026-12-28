@@ -20,9 +20,10 @@ export async function forgetInProjection(
   tx: WriteTransaction,
   projection: BoundProjection,
   envelope: EventEnvelope,
+  isReplaying = false,
 ): Promise<void> {
   if (envelope.isClearLost !== true) {
-    await projection.forget(tx, envelope);
+    await projection.forget(tx, envelope, isReplaying);
 
     return;
   }
@@ -32,7 +33,7 @@ export async function forgetInProjection(
   try {
     await tx.withSavepoint(async (inner) => {
       try {
-        await projection.forget(inner, envelope);
+        await projection.forget(inner, envelope, isReplaying);
       } catch (error) {
         refusal = isStoreFailure(error) ? undefined : error;
         throw error;

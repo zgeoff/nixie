@@ -6,15 +6,15 @@ test('it lists the queued actions a stop cancels and the started ones that run o
   const lines = formatStopPreview([
     buildMockActionRecord({
       operation: 'mail.send',
-      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued' }],
     }),
     buildMockActionRecord({
       operation: 'calendar.create',
-      sends: [{ sendID: 'send-2', outcome: 'pending', state: 'queued', sources: [] }],
+      sends: [{ sendID: 'send-2', outcome: 'pending', state: 'queued' }],
     }),
     buildMockActionRecord({
       operation: 'web.fetch',
-      sends: [{ sendID: 'send-3', outcome: 'pending', state: 'attempting', sources: [] }],
+      sends: [{ sendID: 'send-3', outcome: 'pending', state: 'attempting' }],
     }),
   ]);
 
@@ -27,7 +27,7 @@ test('it lists the queued actions a stop cancels and the started ones that run o
 
 test('it warns about later approvals even when nothing was queued', () => {
   const lines = formatStopPreview([
-    buildMockActionRecord({ sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }] }),
+    buildMockActionRecord({ sends: [{ sendID: 'send-1', outcome: 'done' }] }),
   ]);
 
   expect(lines).toStrictEqual([
@@ -40,7 +40,7 @@ test('it counts one queued action in the singular', () => {
   const lines = formatStopPreview([
     buildMockActionRecord({
       operation: 'mail.send',
-      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued' }],
     }),
   ]);
 

@@ -28,6 +28,6 @@ export function buildMockAction(action: MockAction): ActionRecord {
     sends:
       action.state === undefined
         ? []
-        : [{ sendID: `${action.id}/send`, outcome: 'pending', state: action.state, sources: [] }],
+        : [{ sendID: `${action.id}/send`, outcome: 'pending', state: action.state }],
   };
 }

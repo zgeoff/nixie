@@ -43,7 +43,7 @@ function setupTest() {
     AfterForget: () => <p>The garden keeps a copy for a week.</p>,
   };
 
-  // stands for a module that wrote some of the files, and forgets them together
+  // stands for a module that wrote some of the files
   const runsModule: WebModule<string> = {
     name: 'runs',
     subjects: { types: ['code.run'], name: () => Promise.resolve(null) },
@@ -52,7 +52,6 @@ function setupTest() {
         file.madeWith?.type === 'code.run'
           ? {
               label: 'A code run wrote it',
-              forgetNote: 'Forgetting it forgets the whole code run.',
             }
           : null;
 
@@ -145,7 +144,7 @@ function setupTest() {
   };
 }
 
-test('it shows the name, type, size and origin of a file, and that a forget takes its whole code run', async () => {
+test('it shows the name, type, size and origin of a file', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
@@ -160,12 +159,11 @@ test('it shows the name, type, size and origin of a file, and that a forget take
   expect(tile).toHaveTextContent('plan.csv');
   expect(tile).toHaveTextContent('csv · 2.0 KiB');
   expect(tile).toHaveTextContent('From the garden · A code run wrote it');
-  expect(tile).toHaveTextContent('Forgetting it forgets the whole code run.');
 });
 
-test('it takes no forget before the tile says what else the forget takes', async () => {
+test('it lets you forget a file while its origin is loading', async () => {
   const ctx = setupTest();
-  const answer = Promise.withResolvers<{ label: string; forgetNote: string }>();
+  const answer = Promise.withResolvers<{ label: string }>();
 
   ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
 
@@ -175,14 +173,11 @@ test('it takes no forget before the tile says what else the forget takes', async
 
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 
-  const wasDisabled = forget.hasAttribute('disabled');
-
-  answer.resolve({ label: 'A slow run wrote it', forgetNote: 'The slow run goes too.' });
-
-  await rendered.findByText('The slow run goes too.');
-
-  expect(wasDisabled).toBeTrue();
   expect(forget).toBeEnabled();
+
+  answer.resolve({ label: 'A slow run wrote it' });
+
+  await rendered.findByText('A slow run wrote it');
 });
 
 test('it says nothing of a code run on a file that came with a message', async () => {
@@ -195,7 +190,7 @@ test('it says nothing of a code run on a file that came with a message', async (
 
   const tile = await rendered.findByRole('listitem', { name: 'plan.csv' });
 
-  expect(tile).not.toHaveTextContent('whole code run');
+  expect(tile).not.toHaveTextContent('A code run wrote it');
 });
 
 test('it marks each file that was sent to you, and asks once for each page', async () => {
@@ -262,7 +257,7 @@ test('it explains what stays before you forget a file', async () => {
 
   const rendered = ctx.renderPage();
 
-  await rendered.findByText('Forgetting it forgets the whole code run.');
+  await rendered.findByText(/A code run wrote it/u);
   await user.click(rendered.getByRole('button', { name: 'Forget' }));
 
   expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(

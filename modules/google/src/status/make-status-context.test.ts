@@ -36,7 +36,6 @@ async function setupTest() {
           text: '',
           zone: 'UTC',
           epoch: 'epoch-1',
-          given: [],
           givenItems: [],
           contextWindow: 100_000,
           model: 'pear-1',
@@ -63,8 +62,8 @@ test('it says nothing while every account works', async () => {
 
 test('it opens a transcript with a line on an account that is broken, and how to speak of it', async () => {
   const ctx = await setupTest();
-  const accountID = await ctx.connect(ctx.robin);
 
+  await ctx.connect(ctx.robin);
   await ctx.breakGrant();
 
   const blocks = await ctx.read({ opening: 'first' });
@@ -73,7 +72,6 @@ test('it opens a transcript with a line on an account that is broken, and how to
     {
       title: 'Google accounts',
       text: "The Google account robin@library.example doesn't work. Google ended its sign-in, so only a new sign-in helps. It broke at Tue 2 Mar 2027, 09:00, UTC. It last worked at Mon 1 Mar 2027, 09:00, UTC. Wren can sign in to it again on the Google page, at /google. Tell Wren about an account when a request needs it or Wren asks. Tell of a long break once, when the news says so. Mention a sign-in that ends soon only when it matters to the request or Wren asks. Say each of these once in a session.",
-      sources: [{ type: 'google.account', id: accountID }],
       isStatus: true,
     },
   ]);
@@ -108,18 +106,15 @@ test('it asks for a new sign-in as soon as the end of the last one is past', asy
 
 test('it tells a stretch of background work of each account once, as an ordinary block', async () => {
   const ctx = await setupTest();
-  const accountID = await ctx.connect(ctx.robin);
 
+  await ctx.connect(ctx.robin);
   await ctx.breakGrant();
 
   const first = await ctx.read({ run: 'run-1' });
   const second = await ctx.read({ run: 'run-1' });
   const next = await ctx.read({ run: 'run-2' });
 
-  expect(first).toMatchObject([
-    { title: 'Google accounts', sources: [{ type: 'google.account', id: accountID }] },
-  ]);
-
+  expect(first).toMatchObject([{ title: 'Google accounts' }]);
   expect(first[0]).not.toHaveProperty('isStatus');
   expect(second).toStrictEqual([]);
   expect(next).toHaveLength(1);

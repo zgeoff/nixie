@@ -13,7 +13,6 @@ export interface ActionLine {
   readonly who: string;
   readonly what: string;
   readonly rulings: readonly RulingLine[];
-  readonly marks: readonly string[];
 }
 
 // One action as plain words, from what the kernel recorded in the clear. A send whose outcome is
@@ -38,7 +37,6 @@ export function formatActionRecord(
         credits: entry.ruling.reason.credits.map((credit) => credit.item),
       })),
     ),
-    marks: record.sources === 'untraced' ? ['sources untraced'] : [],
   };
 }
 

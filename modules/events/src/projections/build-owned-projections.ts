@@ -36,6 +36,6 @@ function bindProjection<Tables extends { readonly [K in keyof Tables]: object }>
     mustForget,
     reset: (tx) => projection.reset(owner.toTables(tx)),
     apply: (tx, event) => projection.apply(owner.toTables(tx), event),
-    forget: (tx, event) => projection.forget(owner.toTables(tx), event),
+    forget: (tx, event, isReplaying) => projection.forget(owner.toTables(tx), event, isReplaying),
   };
 }

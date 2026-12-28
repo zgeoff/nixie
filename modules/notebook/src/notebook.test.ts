@@ -33,7 +33,7 @@ async function setupTest() {
   await ctx.forgetLetter(letter);
   await ctx.indexAll();
 
-  return { ...ctx, open, secret, list, letter };
+  return { ...ctx, open, secret, list };
 }
 
 type Ctx = Awaited<ReturnType<typeof setupTest>>;
@@ -55,14 +55,6 @@ test.each([
   ['notebook.list-broken-links', () => ({})],
   ['notebook.walk', (ctx: Ctx) => ({ noteID: ctx.open.noteID, hops: 3 })],
   ['notebook.walk', (ctx: Ctx) => ({ noteID: ctx.secret.noteID })],
-  [
-    'notebook.list-linking',
-    (ctx: Ctx) => ({ subject: { type: 'notebook.note', id: ctx.open.noteID } }),
-  ],
-  [
-    'notebook.list-linking',
-    (ctx: Ctx) => ({ subject: { type: 'letters.letter', id: ctx.letter.id } }),
-  ],
 ] as const)('it shows the user no word and no ID of a private note in %s', async (name, build) => {
   const ctx = await setupTest();
   const result = await ctx.owner().actByName(name, build(ctx));
@@ -172,16 +164,6 @@ test('it keeps earlier words of a private note in activity or in a kept result o
     before: ['SECRETBODY', 'SECRETEND', 'SECRETTAG', 'SECRETTITLE'],
     after: before,
   });
-});
-
-test('it lists no note that links to a private note', async () => {
-  const ctx = await setupTest();
-
-  const subject = { type: 'notebook.note', id: ctx.secret.noteID } as const;
-
-  const linking = await ctx.asOwner('notebook.list-linking', { subject });
-
-  expect(linking).toStrictEqual({ notes: [] });
 });
 
 test.each(['owner', 'assistant'] as const)(

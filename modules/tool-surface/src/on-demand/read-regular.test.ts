@@ -241,7 +241,6 @@ async function setupTest() {
         name: 'home_plan',
         input,
         threadID: 'home/1',
-        seen: [],
         seenItems: [],
         loaded: null,
         signal: new AbortController().signal,

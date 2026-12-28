@@ -5,16 +5,15 @@ import type { EventLog } from '../core-tier/types.ts';
 import type { KernelReadTx } from '../kernel-parts.ts';
 import type { ActionID } from '../types.ts';
 import { pickActionInput } from './read-action-input.ts';
-import type { ActionsRequest, OwnAction, ReadActions } from './types.ts';
+import type { ActionsRequest, OwnAction } from './types.ts';
 
-// The newest actions of one operation first, at most the limit, each with what its record holds,
-// and the subjects each one with an input drew on. Two actions asked in one millisecond keep the
-// order they started in.
+// Lists the newest actions of one operation first. Actions in the same millisecond
+// keep the order they started in.
 export async function readActions(
   log: EventLog,
   ktx: KernelReadTx,
   request: ActionsRequest,
-): Promise<ReadActions> {
+): Promise<readonly OwnAction[]> {
   const rows = await ktx.db
     .selectFrom('kernel_actions')
     .select([
@@ -33,7 +32,7 @@ export async function readActions(
     .execute();
 
   if (rows.length === 0) {
-    return { actions: [], drawnOn: [] };
+    return [];
   }
 
   const payloads = await log.readPayloads(ktx.tx, [
@@ -46,7 +45,7 @@ export async function readActions(
     rows.map((row) => row.action_id),
   );
 
-  const actions = rows.map((row): OwnAction => {
+  return rows.map((row): OwnAction => {
     const started = payloads.get(row.started_event_id);
     const edited = row.input_event_id === null ? null : payloads.get(row.input_event_id);
 
@@ -63,21 +62,6 @@ export async function readActions(
       input: pickActionInput(started, edited).input,
     };
   });
-
-  const withInput = actions
-    .filter((action) => action.input.kind === 'present')
-    .map((action) => action.id);
-
-  const drawnOn =
-    withInput.length === 0
-      ? []
-      : await ktx.db
-          .selectFrom('kernel_action_sources')
-          .select(['subject_type as type', 'subject_id as id'])
-          .where('action_id', 'in', withInput)
-          .execute();
-
-  return { actions, drawnOn };
 }
 
 interface LatestQuestion {

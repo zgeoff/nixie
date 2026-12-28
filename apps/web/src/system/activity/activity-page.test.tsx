@@ -59,11 +59,15 @@ function setupTest() {
       startTimer: timer.startTimer,
     },
     user: userEvent.setup(),
-    pushEvent: (eventKind: string, clear: Readonly<Record<string, boolean>> = {}) => {
+    pushEvent: (
+      eventKind: string,
+      clear: Readonly<Record<string, boolean>> = {},
+      id = 'action-1',
+    ) => {
       streams.opened[0]?.push({
         kind: 'event',
         event: buildMockWireEvent({
-          subject: { type: 'kernel.action', id: 'subject-1' },
+          subject: { type: 'kernel.action', id },
           eventKind,
           clear,
         }),
@@ -178,7 +182,7 @@ test('it lists a send that nixie gave up on, but may have sent, as maybe sent', 
         buildMockActionRecord({
           summary: { sentence: 'Order the bulbs', fields: [] },
           result: 'sent',
-          sends: [{ sendID: 'send-1', outcome: 'abandoned', mayHaveGone: true, sources: [] }],
+          sends: [{ sendID: 'send-1', outcome: 'abandoned', mayHaveGone: true }],
         }),
       ],
       nextAfterSeq: 1,
@@ -311,7 +315,7 @@ test('it shows the site that a send contacts once you open its row, and no line 
           ],
         },
         result: 'sent',
-        sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'done' }],
       }),
     ],
     nextAfterSeq: 1,
@@ -440,7 +444,37 @@ test('it says that an open row was forgotten as soon as it is', async () => {
   );
 });
 
-test('it hides what an open row held as soon as something is forgotten, while it reads the row again', async () => {
+test('it keeps an open result while a different action is forgotten', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('nine', { exact: false });
+
+  const before = ctx.countReads();
+
+  ctx.stub.hold('kernel.result');
+  ctx.pushEvent('events.erased', {}, 'different');
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBeGreaterThan(0);
+  });
+
+  ctx.timer.advance(burstQuietMs);
+
+  expect(rendered.getByText('nine', { exact: false })).toBeVisible();
+  expect(ctx.countReads()).toBe(before);
+});
+
+test('it hides what an open row held as soon as its action is forgotten, while it reads the row again', async () => {
   const ctx = setupTest();
 
   const rendered = renderWithRouter(

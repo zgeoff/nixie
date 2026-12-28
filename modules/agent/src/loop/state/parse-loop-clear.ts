@@ -97,7 +97,6 @@ const cursor = z.object({ messageID: z.string() });
 
 const context = z.object({
   turnID: z.string(),
-  sources: z.array(subjectRef),
   shownItems,
   zone,
   afterRequestID: z.string().exactOptional(),

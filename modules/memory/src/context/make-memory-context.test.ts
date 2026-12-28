@@ -41,7 +41,6 @@ async function setupTest() {
           zone: 'UTC',
           changed: [],
           epoch: 'epoch-1',
-          given: [],
           givenItems: carried.flatMap((block) => block.shownItems ?? []),
           contextWindow: 0,
           model: 'orchard-large',
@@ -72,7 +71,6 @@ test("it hands the model loop a pinned block whose shown items match the loop's 
       text: expect.stringMatching(
         /\nAbout Robin:\n- <memory-text fence="(?<fence>[^"]+)">\nName is Robin\n<\/memory-text fence="\k<fence>">\n {2}\S+ v1 · 8 May · Robin wrote it · from a letter$/u,
       ),
-      sources: [{ type: 'memory.item', id: pinned.itemID }],
       shownItems: [
         'memory-pinned:all@0',
         expect.stringMatching(/^memory-news:all@\d+$/u),

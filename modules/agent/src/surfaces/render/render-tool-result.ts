@@ -82,7 +82,7 @@ export function renderToolResult(result: ActionResult, view: ResultView): Render
     }))
     .with({ kind: 'withdrawn', by: { kind: 'forget' } }, () => ({
       isError: true,
-      text: `Something this call was about was forgotten before ${owner} answered, so it did not run.`,
+      text: `A record was forgotten before ${owner} answered, so it did not run.`,
     }))
     .with({ kind: 'withdrawn' }, () => ({
       isError: true,

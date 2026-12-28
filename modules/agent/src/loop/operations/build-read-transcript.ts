@@ -39,7 +39,7 @@ export function buildReadTranscript(kit: FeatureKit<LoopScope>) {
 
       const records = all.slice(-(input.limit ?? DEFAULT_LIMIT));
 
-      // A forget of what a tool use read erases its result alone, and the input is part of the same call.
+      // Hide the input alongside an expired result, even across the page boundary.
       const forgottenInputs = new Set(
         collectCalls(all).flatMap((call) =>
           call.ended?.erased === true ? [call.input.eventID] : [],

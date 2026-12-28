@@ -9,11 +9,14 @@ import { buildMockMessage } from '../features/conversation/test-utils/build-mock
 import { renderConversation } from '../features/conversation/test-utils/render-conversation.tsx';
 import { FilesPage } from '../features/files/files-page.tsx';
 import { InstructionsPage } from '../features/instructions/instructions-page.tsx';
+import { MomentPage } from '../features/moments/moment-page.tsx';
+import { buildMockMomentRead } from '../features/moments/test-utils/build-mock-moment-read.ts';
 import { RemindersPage } from '../features/reminders/reminders-page.tsx';
 import { RulesPage } from '../features/rules/rules-page.tsx';
 import { buildMockListedRule } from '../features/rules/test-utils/build-mock-listed-rule.ts';
 import { TasksPage } from '../features/tasks/tasks-page.tsx';
 import { buildMockTask } from '../features/tasks/test-utils/build-mock-task.ts';
+import { ActionContents } from '../system/activity/action-contents.tsx';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
 import { burstQuietMs } from '../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../system/live/live-provider.tsx';
@@ -31,6 +34,7 @@ import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
 import { UnsentProvider } from '../system/unsent/unsent-provider.tsx';
 import {
+  buildMomentsModule,
   buildNotebookModule,
   codeModule,
   conversationModule,
@@ -42,6 +46,44 @@ import {
   rulesModule,
   tasksModule,
 } from './index.ts';
+
+test('it forgets a task message in a moment even when the conversation is installed', async () => {
+  const user = userEvent.setup();
+  const memory = { module: 'memory', type: 'memory.item', to: '/memory' };
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'moments.read': buildMockMomentRead({ threadID: 'tasks/task-1' }),
+    'kernel.forget': { erasedEvents: 1 },
+  });
+
+  const streams = buildLiveStreams();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <MomentPage memory={memory} momentID="moment-1" />
+    </LiveProvider>,
+    {
+      modules: [conversationModule, buildMomentsModule({ memory })],
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+    },
+  );
+
+  const message = await rendered.findByText('Which bed gets water first?');
+
+  const row = message.closest('li') ?? rendered.container;
+
+  await user.click(within(row).getByRole('button', { name: 'Forget' }));
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  expect(stub.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([
+    {
+      operation: 'kernel.forget',
+      input: { subject: { type: 'threads.message', id: 'message-1' } },
+      clientActionID: expect.any(String),
+    },
+  ]);
+});
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(
@@ -475,7 +517,14 @@ test.each<{
   });
 });
 
-test('it forgets a code output without forgetting the program', async () => {
+test.each([
+  {
+    button: 'Forget',
+    operation: 'kernel.forget',
+    input: { subject: { type: 'files.file', id: 'file-1' } },
+  },
+  { button: 'Forget run', operation: 'code.forget', input: { run: 'run-1' } },
+])('it uses only $operation when you press $button on a code output', async (row) => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -496,6 +545,7 @@ test('it forgets a code output without forgetting the program', async () => {
       next: null,
     },
     'kernel.forget': { erasedEvents: 1 },
+    'code.forget': { kind: 'forgotten', erasedEvents: 1 },
   });
 
   const rendered = renderWithRouter(<FilesPage kind={undefined} onKind={() => {}} />, {
@@ -503,19 +553,69 @@ test('it forgets a code output without forgetting the program', async () => {
     modules: [filesModule, codeModule],
   });
 
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
+  const forget = await rendered.findByRole('button', { name: row.button });
 
   await user.click(forget);
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  if (row.operation === 'code.forget') {
+    await waitFor(() => {
+      expect(rendered.queryByRole('button', { name: 'Forget run' })).toBeNull();
+    });
+
+    expect(rendered.getByRole('listitem', { name: 'plan.csv' })).toBeVisible();
+  }
 
   const changes = stub.calls.filter((call) => call.clientActionID !== undefined);
 
   expect(changes).toStrictEqual([
     {
-      operation: 'kernel.forget',
-      input: { subject: { type: 'files.file', id: 'file-1' } },
+      operation: row.operation,
+      input: row.input,
       clientActionID: expect.any(String),
     },
+  ]);
+});
+
+test('it lets you forget a run with no listed files from the tool result', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.result': {
+      input: { kind: 'present', value: {} },
+      result: {
+        kind: 'done',
+        actionID: 'action-1',
+        value: { kind: 'ran', run: 'run-1', stdout: 'Nine pots.' },
+        sources: [
+          { type: 'code.run', id: 'another-run' },
+          { type: 'code.run', id: 'run-1' },
+        ],
+      },
+    },
+    'code.forget': { kind: 'forgotten', erasedEvents: 1 },
+  });
+
+  const rendered = render(
+    <ActionContents actionID="action-1" shows="input-and-result" offersForget />,
+    { nixie: stub.nixie, modules: [codeModule] },
+  );
+
+  const button = await rendered.findByRole('button', { name: 'Forget run' });
+
+  await user.click(button);
+
+  expect(rendered.getByRole('group', { name: 'Forget run' })).toHaveTextContent(
+    'Saved files and tool results stay.',
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+  await rendered.findByText('Run forgotten.');
+
+  expect(rendered.getByText(/Nine pots/u)).toBeVisible();
+
+  expect(stub.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([
+    { operation: 'code.forget', input: { run: 'run-1' }, clientActionID: expect.any(String) },
   ]);
 });
 

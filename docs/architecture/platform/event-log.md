@@ -48,7 +48,8 @@ Other records keep their contents. If the assistant has read the note, a tool re
 
 Forgetting a reminder cancels its schedule. A message it delivered yesterday stays in the
 conversation. Forgetting an action itself withdraws its pending questions and abandons its pending
-sends.
+sends. If you leave a feature out of your installation, add it back before forgetting its records.
+Otherwise nixie could lose the account it needs to revoke a sign-in or leave a schedule running.
 
 The server can also remove content for other reasons. When an old action result expires, the server
 also removes the send outcome and records marked as quoting that result. A

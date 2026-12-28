@@ -16,10 +16,10 @@ each file that the model sends, as the [files map](feature-files.md) says.
   input files. The closed part "What nixie will run" opens to show the program.
 - activity: the code run's row on the "Activity" page opens to show the program, then what it
   printed.
-- forget: the user forgets a code run that wrote a file on the Files page, as the
-  [files map](feature-files.md) says.
-- forgotten-input: the user forgets a file that a program read. What the program printed goes, and
-  the files it wrote stay.
+- forget: forget a file on the [Files page](feature-files.md). You can still open its code run.
+  Press "Forget run" and confirm. Check that the other files from the run stay.
+- forgotten-input: forget a file that a program read. Check that you can still read the output and
+  open the files it wrote.
 - skill: a program reads the files of each skill that the call names, under `/skills/`. nixie
   refuses a skill that isn't on the list of the thread that asks, such as one that the user switched
   off.
@@ -53,16 +53,11 @@ its `send`. Then find the picture beside the result in the input of the turn's n
 bun verify model input
 ```
 
-To check a forgotten input, have a first program write and send a file, and a second one read it and
-write a file of its own, as the [files map](feature-files.md) says. Forget the first file on the
-Files page, and see that the second program's file stays. Then open the second program's row on the
-activity page, and see that its result is forgotten:
-
-```wringer
-bun verify browser goto /activity
-bun verify browser click --role button --name '▸ Run a bash program in a sandbox with no network → done'
-bun verify browser snapshot --until-text 'was forgotten'
-```
+To check a forgotten input, have one program [write and send a file](feature-files.md). Have a
+second program read the file and write one of its own. Forget the first file on the Files page.
+Check that the second file stays. Open the Activity page with `bun verify browser goto /activity`
+and run `bun verify browser snapshot`. Both code runs can have the same label. Open the newer code
+run with `bun verify browser click --ref <ref>`. Check that you can still read its output.
 
 To check a fetched page as an input, fetch one as the [web map](feature-web.md) says, and take the
 page's ID from `model input`. Queue a program that reads the page, and send a message:

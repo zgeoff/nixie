@@ -85,10 +85,7 @@ export function createWebPages(options: WebOptions) {
       'web.connect': kit.operation(buildConnect(keys, options.search)),
       'web.disconnect': kit.operation(buildDisconnect(keys, options.search)),
     },
-    projections: [
-      kit.projection(buildPagesProjection(pauses.clear)),
-      kit.projection(LINKS_PROJECTION),
-    ],
+    projections: [kit.projection(buildPagesProjection()), kit.projection(LINKS_PROJECTION)],
   });
 
   return {

@@ -1493,46 +1493,43 @@ test.each<{ when: string; asks: string[]; replies: string[]; answers: 'approve'[
     replies: ['I asked you.', 'Planted.'],
     answers: ['approve'],
   },
-])(
-  'it keeps no context given for the change of an action $when once what it changed is forgotten',
-  async (row) => {
-    const ctx = await setupTest({
-      asks: row.asks,
-      contextSources: [
-        (query) =>
-          Promise.resolve(
-            query.changed.map((change) => ({
-              title: 'Earlier plantings',
-              text: `Earlier you grew ${change.text} by the north wall.`,
-              sources: [],
-            })),
-          ),
-      ],
-    });
+])('it keeps context for an action $when after forgetting the item it changed', async (row) => {
+  const ctx = await setupTest({
+    asks: row.asks,
+    contextSources: [
+      (query) =>
+        Promise.resolve(
+          query.changed.map((change) => ({
+            title: 'Earlier plantings',
+            text: `Earlier you grew ${change.text} by the north wall.`,
+            sources: [],
+          })),
+        ),
+    ],
+  });
 
-    ctx.script(
-      { toolUses: [{ name: 'yard_plant', input: { seed: 'marigolds' } }] },
-      ...row.replies.map((text) => ({ text })),
-    );
+  ctx.script(
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'marigolds' } }] },
+    ...row.replies.map((text) => ({ text })),
+  );
 
-    await ctx.post({ text: 'Plant what we chose.' });
-    await Promise.all(row.answers.map((choice) => ctx.answer(choice)));
-    await ctx.settle();
+  await ctx.post({ text: 'Plant what we chose.' });
+  await Promise.all(row.answers.map((choice) => ctx.answer(choice)));
+  await ctx.settle();
 
-    const before = await ctx.readKindsHolding('marigolds by the north wall');
+  const before = await ctx.readKindsHolding('marigolds by the north wall');
 
-    await ctx.act('kernel.forget', { subject: { type: 'yard.seed', id: 'marigolds' } });
+  await ctx.act('kernel.forget', { subject: { type: 'yard.seed', id: 'marigolds' } });
 
-    const after = await ctx.readKindsHolding('marigolds by the north wall');
+  const after = await ctx.readKindsHolding('marigolds by the north wall');
 
-    expect({ before, after }).toStrictEqual({
-      before: ['agent.context'],
-      after: ['agent.context'],
-    });
-  },
-);
+  expect({ before, after }).toStrictEqual({
+    before: ['agent.context'],
+    after: ['agent.context'],
+  });
+});
 
-test('it erases what a source gave for two approved actions once what one of them changed is forgotten, and keeps the other result', async () => {
+test('it keeps context for both approved actions after forgetting one item they changed', async () => {
   const heard: Changed[][] = [];
 
   const ctx = await setupTest({

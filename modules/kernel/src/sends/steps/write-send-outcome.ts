@@ -120,6 +120,22 @@ async function writeOutcome(
     payload: ended.answer === null ? pickOutcomePayload(scrubbed) : {},
   });
 
+  // An earlier store could erase only the result. The action still needs a final state
+  // in that case, with the service's answer removed.
+  const isActionErased = isForgotten
+    ? await deps.context.log.readIsErased(ktx.tx, { type: 'kernel.action', id: row.action_id })
+    : false;
+
+  if (isActionErased) {
+    // Keep the fact that the send ended without giving the forgotten action a new result.
+    ktx.afterCommit(() => {
+      deps.waiters.resolve(row.send_id, scrubbed);
+      deps.context.failures.clearSend(toTagged<ActionID>(row.action_id));
+    });
+
+    return;
+  }
+
   await writeEndedResult(ktx, deps, row, { outcome: scrubbed, ...ended });
 }
 

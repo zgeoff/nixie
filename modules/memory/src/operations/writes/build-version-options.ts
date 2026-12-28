@@ -1,6 +1,5 @@
-import type { SubjectRef } from '@heynixie/kernel';
 import type { ChangeOptions } from '@heynixie/versions';
-import { CITES_ROLE, MEMORY_CLEAR_KEY } from '../../constants.ts';
+import { MEMORY_CLEAR_KEY } from '../../constants.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
 import type { MemoryClear, Provenance, VersionWriter } from '../../types.ts';
 
@@ -21,13 +20,10 @@ export interface VersionFacts {
   readonly moveID?: string;
 }
 
-// The options of a change to a version's content: a cites reference to each source, and the clear
-// facts that memory's projection reads.
 export function buildVersionOptions(facts: VersionFacts): ChangeOptions {
   const body = facts.body;
 
   return {
-    references: body.sources.map((target: SubjectRef) => ({ role: CITES_ROLE, target })),
     clear: {
       [MEMORY_CLEAR_KEY]: {
         subject: body.subject,

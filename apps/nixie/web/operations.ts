@@ -340,7 +340,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Forgets the record of a code run and what it printed. Files it wrote and messages that sent them stay.
+    // Forgets the run and its private output files. The action result keeps the output it shows. Files the program wrote and messages that sent them stay.
     // effects: code.forget
     readonly 'code.forget': {
       readonly input: {
@@ -1311,7 +1311,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the files that features saved, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. It leaves out uploads and files whose record is damaged, unless you pass file or madeWith. A damaged one then has no name.
+    // Lists the files that features saved, the last saved first, each with its name, type and size, when it was saved and what it was made with. Pass the next of a page as after for the page that follows. It leaves out uploads and files whose record is damaged, unless you pass file. A damaged one then has no name.
     // effects: files.list
     readonly 'files.list': {
       readonly input: {
@@ -1320,10 +1320,6 @@ declare module '@heynixie/contract' {
 
         // field: id of files.file
         readonly file?: string;
-        readonly madeWith?: {
-          readonly type: string;
-          readonly id: string;
-        };
         readonly limit: number;
         readonly after?: number;
       };
@@ -2062,12 +2058,10 @@ declare module '@heynixie/contract' {
             readonly type: string;
             readonly id: string;
           }[];
-          readonly sources:
-            | readonly {
-                readonly type: string;
-                readonly id: string;
-              }[]
-            | 'untraced';
+          readonly sources: readonly {
+            readonly type: string;
+            readonly id: string;
+          }[];
           readonly result:
             | 'done'
             | 'refused'
@@ -2092,10 +2086,6 @@ declare module '@heynixie/contract' {
             readonly state?: 'queued' | 'waiting-answer' | 'attempting' | 'working';
             readonly mayHaveGone?: true;
             readonly tooLate?: true;
-            readonly sources: readonly {
-              readonly type: string;
-              readonly id: string;
-            }[];
           }[];
         }[];
         readonly nextAfterSeq: number;
@@ -4413,28 +4403,6 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists the memory items that cite a record, the newest first, and how many there are.
-    // effects: memory.list-citing
-    readonly 'memory.list-citing': {
-      readonly input: {
-        // field: subject
-        readonly subject: {
-          readonly type: string;
-          readonly id: string;
-        };
-      };
-      readonly output: {
-        readonly items: readonly {
-          // field: id of memory.item
-          readonly itemID: string;
-          readonly shortID: string;
-          readonly gist: string;
-        }[];
-        readonly count: number;
-      };
-      readonly refusal: never;
-    };
-
     // Lists memory items that have not come up for a while, those that never came up first, each with its gist, topic and how often it came up. Use it when you tidy your memory, to find items to retire or to merge. since says when the counts start, so an item older than that may have come up before. An unused item can still be true, so read it with memory_recall before you retire it.
     // effects: memory.list-unused
     readonly 'memory.list-unused': {
@@ -5402,7 +5370,6 @@ declare module '@heynixie/contract' {
         }[];
         readonly next: string | null;
         readonly isMeaningReady: boolean;
-        readonly lastForgetSeq?: number;
       };
       readonly refusal: never;
     };
@@ -5493,23 +5460,6 @@ declare module '@heynixie/contract' {
             readonly kind: 'stale';
             readonly version: number;
           };
-    };
-
-    // Lists the moments whose stretch has a message or a tool use, and says whether any moment keeps the words of a tool use.
-    // effects: moments.list-holding
-    readonly 'moments.list-holding': {
-      readonly input: {
-        // field: subject
-        readonly subject: {
-          readonly type: string;
-          readonly id: string;
-        };
-      };
-      readonly output: {
-        readonly momentIDs: readonly string[];
-        readonly hasToolUses: boolean;
-      };
-      readonly refusal: never;
     };
 
     // Writes {{ owner.name }}'s own note on a moment, in place of the one before.
@@ -5879,40 +5829,6 @@ declare module '@heynixie/contract' {
           };
         }[];
         readonly total: number;
-      };
-      readonly refusal: never;
-    };
-
-    // Lists the notes that link to a record.
-    // effects: notebook.list-linking
-    readonly 'notebook.list-linking': {
-      readonly input: {
-        // field: subject
-        readonly subject: {
-          readonly type: string;
-          readonly id: string;
-        };
-      };
-      readonly output: {
-        readonly notes: readonly (
-          | {
-              readonly kind: 'note';
-
-              // field: id of notebook.note
-              readonly noteID: string;
-              readonly title: string;
-              readonly types: readonly (
-                | 'supersedes'
-                | 'disputes'
-                | 'part-of'
-                | 'cites'
-                | 'related'
-              )[];
-            }
-          | {
-              readonly kind: 'private';
-            }
-        )[];
       };
       readonly refusal: never;
     };

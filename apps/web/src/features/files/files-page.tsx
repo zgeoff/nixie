@@ -50,8 +50,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const kind = props.kind;
-
-  // the last forget on this page, whose file has left the list
+  const [forgottenOrigins, setForgottenOrigins] = useState<ReadonlySet<string>>(new Set());
   const [forgotten, setForgotten] = useState<true | null>(null);
 
   const listed = useInfiniteQuery({
@@ -130,6 +129,11 @@ export function FilesPage(props: FilesPageProps): ReactNode {
           <FileTile
             file={file}
             key={file.file}
+            isOriginForgotten={file.madeWith !== null && forgottenOrigins.has(file.madeWith.id)}
+            onOriginForgotten={(id) => {
+              setForgottenOrigins((previous) => new Set(previous).add(id));
+              setForgotten(true);
+            }}
             mark={marks.get(file.file) ?? null}
             onForgotten={() => {
               setForgotten(true);

@@ -46,7 +46,7 @@ function setupTest() {
       streams.opened[0]?.push({
         kind: 'event',
         event: buildMockWireEvent({
-          subject: { type: 'kernel.action', id: 'subject-1' },
+          subject: { type: 'kernel.action', id: 'action-1' },
           eventKind,
         }),
       });
@@ -795,7 +795,7 @@ test.each([true, false])(
   },
 );
 
-test('it takes the words off a card you answered once what they quote is forgotten', async () => {
+test('it takes the words off a card you answered once the action itself is forgotten', async () => {
   const ctx = setupTest();
   const timer = buildStubTimer();
 

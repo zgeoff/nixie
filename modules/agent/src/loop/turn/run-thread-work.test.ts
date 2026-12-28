@@ -1166,7 +1166,7 @@ test("it shows a tool use's words in the owner's transcript even after the owner
   ]);
 });
 
-test('it keeps sources but withholds shown items between calls in one reply', async () => {
+test('it withholds shown items between calls in one reply', async () => {
   const ctx = await setupTest({
     tools: [
       {
@@ -1197,13 +1197,10 @@ test('it keeps sources but withholds shown items between calls in one reply', as
   await ctx.say('How do I keep ferns?');
   await ctx.settle();
 
-  expect(ctx.uses.map((use) => ({ seen: use.seen, seenItems: use.seenItems }))).toStrictEqual([
-    { seen: [], seenItems: [] },
-    { seen: [{ type: 'skills.skill', id: 'ferns' }], seenItems: [] },
-  ]);
+  expect(ctx.uses.map((use) => use.seenItems)).toStrictEqual([[], []]);
 });
 
-test('it hands each tool use the sources and shown items of the results the model holds, after a restart too', async () => {
+test('it hands each tool use the shown items of the results the model holds, after a restart too', async () => {
   const ctx = await setupTest({
     tools: [
       {
@@ -1239,17 +1236,7 @@ test('it hands each tool use the sources and shown items of the results the mode
   await ctx.say('And again?');
   await ctx.settle();
 
-  expect(ctx.uses.map((use) => ({ seen: use.seen, seenItems: use.seenItems }))).toStrictEqual([
-    { seen: [], seenItems: [] },
-    { seen: [{ type: 'skills.skill', id: 'ferns' }], seenItems: [] },
-    {
-      seen: [
-        { type: 'skills.skill', id: 'ferns' },
-        { type: 'skills.skill', id: 'ferns' },
-      ],
-      seenItems: ['skills:ferns@3'],
-    },
-  ]);
+  expect(ctx.uses.map((use) => use.seenItems)).toStrictEqual([[], [], ['skills:ferns@3']]);
 });
 
 test('it keeps an earlier tool result and its shown items when the source goes', async () => {

@@ -62,4 +62,5 @@ bun verify browser snapshot --until-text 'Time to look at the bees.'
   call takes a day at most, so a weekly repeat can take 7 calls.
 - nixie reads a schedule's times in the user's zone, which it takes from the browser.
 - To forget the message that a reminder put into the conversation, press its own "Forget", as the
-  [chat map](feature-chat.md) says. A forget on the reminders page erases that message too.
+  [chat map](feature-chat.md) says. You can still read a delivered message after you forget the
+  reminder.

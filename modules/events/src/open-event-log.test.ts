@@ -5,6 +5,7 @@ import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { openLocalKeyRing } from './crypto/open-local-key-ring.ts';
 import { EVENTS_OWNER } from './log/events-owner.ts';
+import { readQuotes } from './log/read-quotes.ts';
 import { openEventLog } from './open-event-log.ts';
 import { buildOwnedProjections } from './projections/build-owned-projections.ts';
 import { KEYED_OWNER, buildKeyedProjection } from './test-utils/build-keyed-projection.ts';
@@ -628,56 +629,6 @@ test('it reports a subject as erased only once every event of it is erased', asy
     beforeAny: false,
     afterOne: false,
     afterBoth: true,
-  });
-});
-
-test('it reports a subject as erased after a seq only when one of its events was erased after it', async () => {
-  const ctx = await setupTest();
-
-  const subject = { type: 'notes.note', id: 'n-1' };
-  const by = { actorID: 'actor-a', atMs: 2 };
-
-  const writeNote = (eventID: string) =>
-    ctx.write((tx) =>
-      ctx.log.append(tx, {
-        eventID,
-        atMs: 1,
-        actorID: 'actor-a',
-        kind: 'notes.written',
-        subject,
-        payload: {},
-      }),
-    );
-
-  const readErasedAfter = (seq: number) => ctx.read((tx) => ctx.log.readIsErased(tx, subject, seq));
-
-  const written = await writeNote('e-1');
-
-  await ctx.write((tx) => ctx.log.erase(tx, { subject }, by));
-
-  const firstErasedSeq = await ctx.read((tx) => ctx.log.readHeadSeq(tx));
-  const sinceWritten = await readErasedAfter(written.seq);
-
-  await ctx.write((tx) => ctx.log.erase(tx, { subject }, by));
-
-  const sinceErased = await readErasedAfter(firstErasedSeq);
-
-  await writeNote('e-2');
-
-  const whileWrittenAgain = await readErasedAfter(written.seq);
-
-  await ctx.write((tx) => ctx.log.erase(tx, { subject }, by));
-
-  expect({
-    sinceWritten,
-    sinceErased,
-    whileWrittenAgain,
-    sinceErasedAgain: await readErasedAfter(firstErasedSeq),
-  }).toStrictEqual({
-    sinceWritten: true,
-    sinceErased: false,
-    whileWrittenAgain: false,
-    sinceErasedAgain: true,
   });
 });
 
@@ -2239,7 +2190,7 @@ test('#readQuotes lists the events not yet erased that quote the subject, and no
     await ctx.log.erase(tx, { eventID: 'e-gone' }, { actorID: 'owner-1', atMs: 9 });
   });
 
-  const quotes = await ctx.read((tx) => ctx.log.readQuotes(tx, { type: 'notes.note', id: 'n-1' }));
+  const quotes = await ctx.read((tx) => readQuotes(tx, { type: 'notes.note', id: 'n-1' }));
 
   expect(quotes).toStrictEqual(['e-quote']);
 });
@@ -2271,7 +2222,7 @@ test('#eraseQuotes erases what quotes the subject, and what quotes a subject lef
     return ctx.log.eraseQuotes(
       tx,
       { type: 'notes.note', id: 'n-1' },
-      { actorID: 'system/kernel', atMs: 9 },
+      { actorID: 'system/kernel', atMs: 9, why: 'expiry' },
     );
   });
 
@@ -2305,7 +2256,7 @@ test('#eraseQuotes returns the subject type of each event it erases, and not the
     return ctx.log.eraseQuotes(
       tx,
       { type: 'notes.bed', id: 'b-1' },
-      { actorID: 'system/kernel', atMs: 9 },
+      { actorID: 'system/kernel', atMs: 9, why: 'expiry' },
     );
   });
 
@@ -2348,10 +2299,10 @@ test('#eraseQuotes leaves a damaged event that quotes the subject, erases the ot
   const subject = { type: 'notes.note', id: 'n-1' };
 
   const quoting = await ctx.write((tx) =>
-    ctx.log.eraseQuotes(tx, subject, { actorID: 'system/kernel', atMs: 9 }),
+    ctx.log.eraseQuotes(tx, subject, { actorID: 'system/kernel', atMs: 9, why: 'expiry' }),
   );
 
-  const left = await ctx.read((tx) => ctx.log.readQuotes(tx, subject));
+  const left = await ctx.read((tx) => readQuotes(tx, subject));
 
   expect({ quoting, left }).toStrictEqual({
     quoting: {

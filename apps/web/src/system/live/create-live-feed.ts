@@ -28,7 +28,7 @@ interface LiveReader {
 
   // Drops erased words immediately. The read follows the burst, as it does for a reader
   // that batches erases but leaves the drop to the operation's watcher.
-  readonly dropErased?: () => void;
+  readonly dropErased?: (event: WireEvent) => void;
 
   // The page may have missed an erase while the stream was away.
   readonly dropOld?: () => void;
@@ -195,7 +195,7 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
     }
 
     if (isErase) {
-      reader.dropErased?.();
+      reader.dropErased?.(event);
     }
 
     if (isErase || needsGuard) {

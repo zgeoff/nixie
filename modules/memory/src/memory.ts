@@ -11,7 +11,6 @@ import { buildMemoryItems } from './items/build-memory-items.ts';
 import { buildNotices } from './operations/notices/build-notices.ts';
 import { buildUndo } from './operations/notices/build-undo.ts';
 import { buildContext } from './operations/reads/build-context.ts';
-import { buildListCiting } from './operations/reads/build-list-citing.ts';
 import { buildListUnused } from './operations/reads/build-list-unused.ts';
 import { buildList } from './operations/reads/build-list.ts';
 import { buildReadVersions } from './operations/reads/build-read-versions.ts';
@@ -78,7 +77,6 @@ export function memory(options: MemoryOptions) {
       'memory.move-topic': kit.operation(buildMoveTopic(parts)),
       'memory.list-unused': kit.operation(buildListUnused(parts)),
       'memory.list': kit.operation(buildList(parts)),
-      'memory.list-citing': kit.operation(buildListCiting(parts)),
       'memory.read-versions': kit.operation(buildReadVersions(parts)),
     },
     projections: [

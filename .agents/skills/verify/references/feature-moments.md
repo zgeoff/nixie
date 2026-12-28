@@ -18,10 +18,8 @@ note to it, and a model can add a reflection.
   link".
 - retired: a moment that the assistant retired leaves the list. "Show retired moments" brings it
   back.
-- forget: when the user forgets a message from the page, the moment shows a gap there. While any
-  moment keeps a tool use, the forget of a message, a tool use or one memory says that a kept tool
-  use can still hold the words. "Forget this moment" lists what goes and asks the user to confirm.
-  Afterwards the page says what the backups still keep, and the conversation stays.
+- forget: forget a message from the page and check for a gap in the moment. Press "Forget this
+  moment" and confirm. You can still open the conversation.
 
 ## How a user reaches it
 

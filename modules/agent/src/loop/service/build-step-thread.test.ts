@@ -102,7 +102,6 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
     toolUseID: 'use-1',
     name: 'garden_dig',
     input: {},
-    seen: [],
     seenItems: [],
     loaded: null,
     signal: new AbortController().signal,

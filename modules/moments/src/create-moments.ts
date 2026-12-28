@@ -11,7 +11,6 @@ import { buildFind } from './operations/build-find.ts';
 import { buildForget } from './operations/build-forget.ts';
 import { buildKeep } from './operations/build-keep.ts';
 import { buildLink } from './operations/build-link.ts';
-import { buildListHolding } from './operations/build-list-holding.ts';
 import { buildNote } from './operations/build-note.ts';
 import { buildRead } from './operations/build-read.ts';
 import { buildReflect } from './operations/build-reflect.ts';
@@ -67,7 +66,6 @@ export function createMoments(options: MomentOptions) {
         'moments.read': buildRead(parts),
         'moments.note': buildNote(parts),
         'moments.remove-reflection': buildRemoveReflection(parts),
-        'moments.list-holding': buildListHolding(parts),
         'moments.find-items': buildFindItems(parts),
         'moments.forget': buildForget(parts),
       },

@@ -9,6 +9,7 @@ import type { ForgetCall, SubjectRef } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import type { OperationName } from '../types.ts';
+import { BACKUPS_KEEP_FORGOTTEN_TEXT } from './constants.ts';
 
 export interface ForgetConfirmationProps {
   readonly subject: SubjectRef;
@@ -52,7 +53,9 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
 
   return (
     <div aria-label={props.label} className={pageStyles.confirmation} role="group">
-      <span>{props.question} Other records and past conversations stay.</span>
+      <span>
+        {props.question} Other records and past conversations stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}
+      </span>
       <button
         disabled={isCatchingUp || forget.isPending}
         onClick={() => {

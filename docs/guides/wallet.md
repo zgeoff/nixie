@@ -48,6 +48,6 @@ Cancel a subscription with the shop first. Then ask the assistant to mark the su
 cancelled. Ask the assistant which payments still repeat to check that it left the subscription out.
 "Wallet" still shows how often the original payment repeated.
 
-To erase the item from "Wallet", open the tools in the conversation where the assistant made the
-payment. Select the payment. Press "Forget", then "Forget for good". "Wallet" keeps the shop, date
-and amounts so the totals stay accurate.
+Open "Wallet" and find the purchase. Use "Older purchases" if you need to go further back. Press
+"Forget item", then "Forget for good". You can still see the shop, date and amounts. The totals stay
+accurate. Forgetting the payment tool call in the conversation removes a separate record.

@@ -62,7 +62,7 @@ function setupTest() {
 
     return (
       <>
-        <button type="button" onClick={() => void dropActionWords(queryClient)}>
+        <button type="button" onClick={() => void dropActionWords(queryClient, late.id)}>
           Forget action
         </button>
         <button
@@ -83,10 +83,10 @@ function setupTest() {
     timer,
     user: userEvent.setup(),
     late,
-    tell: (eventKind: string) => {
+    tell: (eventKind: string, type = 'tasks.task', id = 'subject-1') => {
       streams.opened[0]?.push({
         kind: 'event',
-        event: buildMockWireEvent({ subject: { type: 'tasks.task', id: 'subject-1' }, eventKind }),
+        event: buildMockWireEvent({ subject: { type, id }, eventKind }),
       });
     },
     render: (threadID: string) =>
@@ -190,21 +190,24 @@ test('it drops forgotten action words while the page still reads earlier message
   });
 });
 
-test('it takes a line away once its message or its task is forgotten', async () => {
-  const ctx = setupTest();
-  const rendered = ctx.render('conversation');
+test.each(['tasks.task', 'threads.message', 'kernel.action'])(
+  'it leaves the sent line in place after an unrelated %s is forgotten',
+  async (type) => {
+    const ctx = setupTest();
+    const rendered = ctx.render('conversation');
 
-  await rendered.findByRole('link', { name: /Seed prices/u });
+    await rendered.findByRole('link', { name: /Seed prices/u });
 
-  ctx.stub.updateValue('kernel.activity', buildMockActivityPage([{ ...ctx.late, summary: null }]));
-  ctx.tell('events.erased');
+    ctx.stub.hold('kernel.activity');
+    ctx.tell('events.erased', type);
 
-  await waitFor(() => {
+    await ctx.user.click(rendered.getByRole('button', { name: 'Show earlier messages' }));
+
     ctx.timer.advance(burstQuietMs);
 
-    expect(rendered.queryByRole('link')).toBeNull();
-  });
-});
+    expect(rendered.getByRole('link', { name: /Seed prices/u })).toBeVisible();
+  },
+);
 
 test('it takes a forgotten name away while it still reads for earlier messages', async () => {
   const ctx = setupTest();
@@ -218,7 +221,7 @@ test('it takes a forgotten name away while it still reads for earlier messages',
 
   expect(rendered.getByRole('link', { name: /Seed prices/u })).toBeVisible();
 
-  ctx.tell('events.erased');
+  ctx.tell('events.erased', 'kernel.action', ctx.late.id);
 
   await waitFor(() => {
     expect(rendered.queryByRole('link')).toBeNull();

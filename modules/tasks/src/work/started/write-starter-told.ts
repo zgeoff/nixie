@@ -102,15 +102,12 @@ export async function writeStarterTold(
     : await readAnsweredAsks(tx, starter.task_id, { isUser: false, asked: task.task_id });
 
   const isWaking = told.wake || asks.length > 0;
-
-  // A copy of what was forgotten would take the news with it.
-  const isForgotten = told.news.kind === 'ended' && told.news.name === null;
   const run = told.run;
 
   const delivery = {
     key: told.key,
     wake: isWaking,
-    ...(run === null || isForgotten ? {} : { from: { thread: run.thread_id } }),
+    ...(run === null ? {} : { from: { thread: run.thread_id } }),
   };
 
   const delivered = await match(told.news)
@@ -162,11 +159,6 @@ async function writeNewsKept(
   told: ToldStarter,
 ): Promise<void> {
   const news = told.news;
-
-  // Its next start would read words that a forget took.
-  if (news.kind === 'ended' && news.name === null) {
-    return;
-  }
 
   const text = match(news)
     .with({ kind: 'report' }, (one) => one.text)

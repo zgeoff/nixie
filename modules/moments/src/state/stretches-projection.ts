@@ -18,7 +18,7 @@ import { parseToolUseClear } from './parse-tool-use-clear.ts';
 // forget, and takes the moment's rows with it.
 export const stretchesProjection: Projection<MomentTables> = {
   name: 'stretches',
-  version: 2,
+  version: 3,
   kinds: [WRITTEN_KIND, EDITED_KIND, TOOL_USE_KEPT_KIND, LINKED_KIND, UNLINKED_KIND],
   reset: async (db) => {
     const own = toOwnTables(db);
@@ -63,8 +63,6 @@ async function writeStretch(db: Transaction<MomentOwnTables>, event: EventEnvelo
     .values({
       moment_id: event.subject.id,
       thread_id: clear.threadID,
-      first_seq: clear.firstSeq,
-      last_seq: clear.lastSeq,
       kept_at_ms: event.atMs,
       kept_seq: event.seq,
       edited_at_ms: null,
@@ -82,8 +80,6 @@ async function updateStretch(
   await db
     .updateTable('moments_stretches')
     .set({
-      first_seq: clear.firstSeq,
-      last_seq: clear.lastSeq,
       edited_at_ms: event.atMs,
       reflection_count: clear.reflectionCount,
     })

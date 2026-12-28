@@ -9,7 +9,10 @@ import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { PROVIDER_KEEPS_FORGOTTEN_TEXT } from '../../system/forget/constants.ts';
+import {
+  BACKUPS_KEEP_FORGOTTEN_TEXT,
+  PROVIDER_KEEPS_FORGOTTEN_TEXT,
+} from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -164,8 +167,8 @@ function ForgetQuestion(props: ForgetQuestionProps): ReactNode {
     <span role="status">Counting what nixie remembers…</span>
   ) : (
     <span>
-      Forget everything in memory? {formatCount(props.count)} will go, with every version. Only a
-      backup can bring them back. Copies in messages, replies, notes and summaries stay.{' '}
+      Forget everything in memory? {formatCount(props.count)} will go, with every version. Copies in
+      messages, replies, notes and summaries stay. {BACKUPS_KEEP_FORGOTTEN_TEXT}{' '}
       {PROVIDER_KEEPS_FORGOTTEN_TEXT}
     </span>
   );

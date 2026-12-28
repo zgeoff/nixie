@@ -18,7 +18,7 @@ function setupTest() {
   };
 }
 
-test('it gives the conversation the catalog with each skill as a source and one shown item', async () => {
+test('it gives the conversation the catalog as one shown item', async () => {
   const ctx = setupTest();
 
   const blocks = await ctx.catalog(
@@ -30,10 +30,6 @@ test('it gives the conversation the catalog with each skill as a source and one 
     {
       title: 'Skills',
       text: expect.stringContaining('- garden: Plans a vegetable bed.'),
-      sources: [
-        { type: 'skills.skill', id: 'garden' },
-        { type: 'skills.skill', id: 'orchard' },
-      ],
       shownItems: [buildShownCatalog(ctx.skills)],
     },
   ]);
@@ -126,7 +122,6 @@ test('it gives a thread with a list only the skills it names, and says which are
           !text.includes('- garden: ') &&
           text.includes("so you can't read them: attic, cellar. Say so in your report."),
       ),
-      sources: [{ type: 'skills.skill', id: 'orchard' }],
       shownItems: [expect.stringMatching(/^skills-catalog:[0-9a-f]{64}@1$/u)],
     },
   ]);
@@ -143,8 +138,8 @@ test('it leaves a skill that is off out of the catalog of every thread but one t
   const all = await catalog({ ...query, listed: 'all' }, signal);
   const named = await catalog({ ...query, listed: ['garden'] }, signal);
 
-  expect({ all, named: named.map((block) => block.sources) }).toStrictEqual({
+  expect({ all, named: named.map((block) => block.shownItems) }).toStrictEqual({
     all: [],
-    named: [[{ type: 'skills.skill', id: 'garden' }]],
+    named: [[buildShownCatalog([garden])]],
   });
 });

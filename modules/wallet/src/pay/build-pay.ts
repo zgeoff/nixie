@@ -131,29 +131,25 @@ export function buildPay<View extends CheckoutView>(kit: WalletKit, plan: PayOpt
         const sent = outcome.kind === 'done' ? outcome.sent : null;
         const mayHavePaid = outcome.kind === 'done' || outcome.mayHaveGone === true;
 
-        if (sent === null && mayHavePaid) {
-          await writeUnconfirmedEnd(tx, plan, intent);
+        if (sent === null || sent.kind === 'unsent') {
+          // Keep the item only when a purchase could have gone through.
+          await (sent === null && mayHavePaid
+            ? writeUnconfirmedEnd(tx, plan, intent)
+            : tx.dropWords({ type: ITEM_SUBJECT_TYPE, id: intent.itemID }));
+
+          return sent?.refusal;
         }
 
-        const recordSent = async (attempt: PayAttempt) => {
-          if (attempt.kind !== 'paid' && attempt.page !== null) {
-            await plan.files.save(tx.wired, attempt.page, {
-              madeWith: { type: ITEM_SUBJECT_TYPE, id: intent.itemID },
-              isListed: false,
-            });
-          }
+        if (sent.kind === 'unconfirmed' && sent.page !== null) {
+          await plan.files.save(tx.wired, sent.page, {
+            madeWith: { type: ITEM_SUBJECT_TYPE, id: intent.itemID },
+            isListed: false,
+          });
+        }
 
-          if (attempt.kind === 'unsent') {
-            return attempt.refusal;
-          }
+        await writePurchased(tx, intent, sent.kind);
 
-          await writePurchased(tx, intent, attempt.kind);
-
-          return done(buildPayOutput(intent, attempt, plan.ownerName));
-        };
-
-        // With nothing sent, the call ends as the kernel says.
-        return sent === null ? undefined : recordSent(sent);
+        return done(buildPayOutput(intent, sent, plan.ownerName));
       },
     },
   });

@@ -20,7 +20,7 @@ export function buildForgetRun(): Operation<
 > {
   return {
     description:
-      'Forgets the record of a code run and what it printed. Files it wrote and messages that sent them stay.',
+      'Forgets the run and its private output files. The action result keeps the output it shows. Files the program wrote and messages that sent them stay.',
     input: forgetRunInput,
     output: forgetRunOutput,
     refusal: notFound,
@@ -37,12 +37,6 @@ export function buildForgetRun(): Operation<
         .executeTakeFirst();
 
       if (run === undefined) {
-        return refuse({ kind: 'not-found' } as const);
-      }
-
-      const isForgotten = await tx.readIsErased({ type: RUN_SUBJECT_TYPE, id: input.run });
-
-      if (isForgotten) {
         return refuse({ kind: 'not-found' } as const);
       }
 

@@ -286,7 +286,6 @@ const recordSend = z.object({
   state: z.enum(['queued', 'waiting-answer', 'attempting', 'working']).exactOptional(),
   mayHaveGone,
   tooLate,
-  sources: subjectRefs,
 });
 
 const actionRecord = z.object({
@@ -299,7 +298,7 @@ const actionRecord = z.object({
   atMs,
   rulings: z.array(recordRuling),
   reads: subjectRefs,
-  sources: z.union([subjectRefs, z.literal('untraced')]),
+  sources: subjectRefs,
   result: z.union([resultKind, z.literal('preparing')]),
   earlierShortID: z.string().exactOptional(),
   sends: z.array(recordSend),

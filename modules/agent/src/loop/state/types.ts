@@ -11,8 +11,7 @@ import type { ToolUseOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
-// What cut a request off before it ended: a restart of nixie, a forget of something it held, or the
-// user's interrupt.
+// Older transcripts also record requests interrupted when the user forgot a source.
 export type RequestCut = 'restart' | 'forget' | 'user';
 
 // Why a transcript opened.
@@ -137,7 +136,6 @@ export type LoopRecord = RecordBase &
     | ({
         readonly kind: 'context';
         readonly turnID: string;
-        readonly sources: readonly SubjectRef[];
         readonly shownItems: readonly string[];
 
         // The request whose answer's tools changed something, for what the sources gave after them. Left

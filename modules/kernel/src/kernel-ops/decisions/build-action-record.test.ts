@@ -114,7 +114,7 @@ test.each([
 
   const sends: unknown = buildActionRecord(facts).sends;
 
-  expect(sends).toStrictEqual([{ sendID: 's-1', outcome, sources: [] }]);
+  expect(sends).toStrictEqual([{ sendID: 's-1', outcome }]);
 });
 
 test.each(['queued', 'waiting-answer', 'attempting', 'working'] as const)(
@@ -127,7 +127,7 @@ test.each(['queued', 'waiting-answer', 'attempting', 'working'] as const)(
 
     const sends: unknown = buildActionRecord(facts).sends;
 
-    expect(sends).toStrictEqual([{ sendID: 's-1', outcome: 'pending', state, sources: [] }]);
+    expect(sends).toStrictEqual([{ sendID: 's-1', outcome: 'pending', state }]);
   },
 );
 
@@ -141,9 +141,7 @@ test('it says that an abandoned send may have gone when its outcome says so', ()
 
   const sends: unknown = buildActionRecord(facts).sends;
 
-  expect(sends).toStrictEqual([
-    { sendID: 's-1', outcome: 'abandoned', mayHaveGone: true, sources: [] },
-  ]);
+  expect(sends).toStrictEqual([{ sendID: 's-1', outcome: 'abandoned', mayHaveGone: true }]);
 });
 
 test('it shows an action that has not settled as preparing', () => {

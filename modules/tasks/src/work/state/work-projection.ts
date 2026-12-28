@@ -1,7 +1,7 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
-import { TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskChangeRow, TaskItemRow, TasksTables } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { parseAskKeys } from './parse-ask-keys.ts';
@@ -24,7 +24,7 @@ const TABLES = [
 // go with the event that created it.
 export const WORK_PROJECTION: Projection<TasksTables> = {
   name: 'work',
-  version: 3,
+  version: 4,
   kinds: Object.values(TASK_KINDS),
   reset: async (db) => {
     for (const table of TABLES) {
@@ -442,7 +442,17 @@ async function applyModelTaken(db: TasksDb, runID: string, model: string | null)
   }
 }
 
-async function forgetWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> {
+async function forgetWorkEvent(
+  db: TasksDb,
+  event: EventEnvelope,
+  isReplaying = false,
+): Promise<void> {
+  if (isReplaying && event.subject.type === RUN_SUBJECT_TYPE) {
+    await applyWorkEvent(db, event);
+
+    return;
+  }
+
   if (event.kind !== TASK_KINDS.created) {
     return;
   }

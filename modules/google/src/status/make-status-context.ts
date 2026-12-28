@@ -2,7 +2,6 @@ import { formatMessageTime, toSentenceStart } from '@heynixie/agent';
 import type { ContextSource } from '@heynixie/agent';
 import type { z } from 'zod';
 import { renderBreak } from '../accounts/render-break.ts';
-import { ACCOUNT_SUBJECT_TYPE } from '../constants.ts';
 import type { GoogleOptions } from '../types.ts';
 import { statusOutput } from './build-read-status.ts';
 
@@ -36,7 +35,6 @@ export function makeStatusContext(options: Pick<GoogleOptions, 'ownerName'>): Co
     const block = {
       title: 'Google accounts',
       text: [...lines, renderRules(options.ownerName)].join(' '),
-      sources: accounts.map((account) => ({ type: ACCOUNT_SUBJECT_TYPE, id: account.accountID })),
     };
 
     return query.opening === null ? [block] : [{ ...block, isStatus: true as const }];

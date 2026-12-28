@@ -29,8 +29,6 @@ export function buildForgetEntry(kit: KernelOpsKit): KernelOperationEntry {
       return refused ?? undefined;
     },
 
-    // A subject of a feature that is left out lets nothing more through, because none of its actions
-    // can run.
     impact: (request) => ({
       ...FORGET_IMPACT,
       widensAccess: kit.context.forgetKinds.get(request.subject.type) === 'widens',

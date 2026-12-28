@@ -64,4 +64,19 @@ export const MOMENT_MIGRATIONS: readonly Migration[] = [
       await db.schema.alterTable('moments_tool_uses').addColumn('subject_id', 'text').execute();
     },
   },
+  {
+    name: 'drop-reverse-stretch-lookups',
+    up: async (db) => {
+      await db.schema.dropIndex('moments_tool_uses_action').execute();
+      await db.schema.dropIndex('moments_stretches_thread').execute();
+      await db.schema.alterTable('moments_stretches').dropColumn('first_seq').execute();
+      await db.schema.alterTable('moments_stretches').dropColumn('last_seq').execute();
+
+      await db.schema
+        .createIndex('moments_stretches_by_thread')
+        .on('moments_stretches')
+        .column('thread_id')
+        .execute();
+    },
+  },
 ];

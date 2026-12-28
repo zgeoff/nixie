@@ -16,9 +16,6 @@ export type PayAttempt =
       // Nothing was typed.
       readonly kind: 'unsent';
       readonly refusal: Refused;
-
-      // a copy of the page, stored and not yet a file, or null when nixie could make none
-      readonly page: StagedFile | null;
     }
   | {
       readonly kind: 'paid';
@@ -45,7 +42,7 @@ export async function runPayAttempt<View extends CheckoutView>(
   const ready = await context.read((tx) => readReadyPayment(plan, tx, intent));
 
   if (ready.kind === 'refused') {
-    return { kind: 'unsent', refusal: ready, page: null };
+    return { kind: 'unsent', refusal: ready };
   }
 
   const request = buildFillRequest(plan, ready, intent, context);
@@ -83,17 +80,15 @@ export async function runPayAttempt<View extends CheckoutView>(
   }
 
   if (report.kind === 'stopped') {
-    const page = await readFailedPage(plan, ready.view, context.signal);
-
     return report.hasFilled
       ? {
           kind: 'unconfirmed',
           reason:
             'nixie stopped after it began to type the card and before it pressed pay, so the page may have sent the card on its own',
           text: report.page?.text ?? null,
-          page,
+          page: await readFailedPage(plan, ready.view, context.signal),
         }
-      : { kind: 'unsent', refusal: buildStopRefusal(report.at), page };
+      : { kind: 'unsent', refusal: buildStopRefusal(report.at) };
   }
 
   const landing = state.landing;

@@ -990,7 +990,7 @@ test('it keeps the name of a forgotten task out of every data file', async () =>
   });
 });
 
-test('it writes the places of a task to no data file in clear, and keeps none once you forget it', async () => {
+test('it seals task places and keeps the action description when the task goes', async () => {
   const ctx = await setupTest();
 
   const old = 'address marker-ann@shop.example';
@@ -1021,7 +1021,7 @@ test('it writes the places of a task to no data file in clear, and keeps none on
   });
 });
 
-test('it keeps no place of a forgotten task whose rules you agreed to', async () => {
+test('it keeps the sealed action description after forgetting a task with approved rules', async () => {
   const ctx = await setupTest({ isRuled: true });
 
   const old = 'address marker-ann@shop.example';
@@ -1524,7 +1524,7 @@ test('it refuses a change that no start of the task would ever work by', async (
   });
 });
 
-test('it erases the last error of a failed run once you forget the task', async () => {
+test('it keeps the failed run’s error and the model input when you forget the task', async () => {
   const ctx = await setupTest();
 
   ctx.script(
@@ -1542,7 +1542,7 @@ test('it erases the last error of a failed run once you forget the task', async 
 
   expect({ before, after: await ctx.readKindsHolding('scarlet') }).toStrictEqual({
     before: expect.arrayContaining(['tasks.run-ended']),
-    after: expect.arrayContaining(['agent.input']),
+    after: expect.arrayContaining(['agent.input', 'tasks.run-ended']),
   });
 });
 
@@ -1571,7 +1571,7 @@ test('it refuses a change that comes as a one-off works from its only start time
   expect(changed).toMatchObject({ refusal: { kind: 'no-next-start' } });
 });
 
-test('it leaves none of the briefs of a task that was changed twice once you forget it', async () => {
+test('it erases each version of a forgotten task and keeps the actions that changed it', async () => {
   const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
@@ -1590,6 +1590,8 @@ test('it leaves none of the briefs of a task that was changed twice once you for
   await ctx.act('tasks.forget', { taskID });
 
   const after = await ctx.readKindsHolding('marker-brief');
+
+  expect(after.filter((kind) => kind.startsWith('tasks.'))).toStrictEqual([]);
 
   expect({ before, after }).toStrictEqual({
     before: expect.arrayContaining(['tasks.created', 'tasks.changed']),
@@ -1766,6 +1768,8 @@ test('it erases what a resting one-off was sent once you forget it', async () =>
 
   const read = await ctx.attempt('tasks.read', { taskID });
   const after = await ctx.readKindsHolding('marker-skip');
+
+  expect(after).not.toContain('tasks.message-kept');
 
   expect({ before, read, after }).toMatchObject({
     before: expect.arrayContaining(['tasks.message-kept']),

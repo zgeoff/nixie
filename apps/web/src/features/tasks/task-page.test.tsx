@@ -1052,7 +1052,7 @@ test('it opens the delivered message even after the sending turn has left the tu
   });
 });
 
-test('it removes the words a task sent while the read after a forget is pending', async () => {
+test('it removes the words a task sent when the sending action is forgotten', async () => {
   const ctx = setupTest(buildMockWholeTask());
 
   ctx.stub.updateValue(
@@ -1060,6 +1060,7 @@ test('it removes the words a task sent while the read after a forget is pending'
     buildMockActivityPage([
       buildMockActionRecord({
         operation: 'tasks.send',
+        id: 'sent-1',
         cause: [{ type: 'threads.thread', id: 'tasks/task-1' }],
         atMs: 150,
         summary: {
@@ -1081,7 +1082,7 @@ test('it removes the words a task sent while the read after a forget is pending'
     kind: 'event',
     event: buildMockWireEvent({
       eventKind: 'events.erased',
-      subject: { type: 'tasks.task', id: 'subject-1' },
+      subject: { type: 'kernel.action', id: 'sent-1' },
     }),
   });
 

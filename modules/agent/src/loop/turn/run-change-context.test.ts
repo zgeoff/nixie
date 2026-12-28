@@ -69,7 +69,7 @@ test('it asks each source once for all that one answer changed, and brings the b
   const ctx = await setupTest();
 
   ctx.script.sources = [
-    ctx.buildSource([{ title: 'Memories', text: 'Robin reads letters on Sundays.', sources: [] }]),
+    ctx.buildSource([{ title: 'Memories', text: 'Robin reads letters on Sundays.' }]),
   ];
 
   ctx.scriptModel(
@@ -100,7 +100,7 @@ test('it asks each source once for all that one answer changed, and brings the b
   });
 });
 
-test('#addRelatedMemory keeps the earlier context after forgetting the memory', async () => {
+test('#addRelatedMemory keeps the earlier context after forgetting a message', async () => {
   const ctx = await setupTest();
   const hi = await ctx.say('Hi.', false);
 
@@ -109,7 +109,6 @@ test('#addRelatedMemory keeps the earlier context after forgetting the memory', 
       {
         title: 'Memories',
         text: 'Robin reads letters on Sundays.',
-        sources: [{ type: 'threads.message', id: hi }],
       },
     ]),
   ];
@@ -136,8 +135,7 @@ test.each([
   { title: 'fails', answer: () => Promise.reject(new Error('the shelf is locked')) },
   {
     title: 'gives what no record can hold',
-    answer: () =>
-      Promise.resolve([{ title: 'Notes', text: 'Peas.', sources: [], render: () => 'Peas.' }]),
+    answer: () => Promise.resolve([{ title: 'Notes', text: 'Peas.', render: () => 'Peas.' }]),
   },
   { title: 'takes over 3 seconds', answer: () => new Promise<never>(() => {}) },
 ])(
@@ -147,9 +145,7 @@ test.each([
 
     ctx.script.sources = [
       (query) => (query.changed.length === 0 ? Promise.resolve([]) : row.answer()),
-      ctx.buildSource([
-        { title: 'Memories', text: 'Robin reads letters on Sundays.', sources: [] },
-      ]),
+      ctx.buildSource([{ title: 'Memories', text: 'Robin reads letters on Sundays.' }]),
     ];
 
     ctx.scriptModel({ toolUses: [ctx.remind('Post the letter')] }, { text: 'It is set.' });
@@ -245,7 +241,7 @@ test('it stops asking when the user interrupts as a source reads', async () => {
   }).toStrictEqual({ signals: [true], count: 1, log: ['turn interrupted'] });
 });
 
-test('it keeps a block when the user forgets its source during the read', async () => {
+test('it keeps a block when the user forgets a message during the read', async () => {
   const ctx = await setupTest();
   const hi = await ctx.say('Hi.', false);
 
@@ -261,7 +257,6 @@ test('it keeps a block when the user forgets its source during the read', async 
         {
           title: 'Memories',
           text: 'Robin reads letters on Sundays.',
-          sources: [{ type: 'threads.message', id: hi }],
         },
       ];
     },
@@ -335,7 +330,7 @@ test('it keeps the shown items as they were checked, whatever the source does wi
         shownItems.push('words that nobody checked');
       });
 
-      return Promise.resolve([{ title: 'Memories', text: 'Peas.', sources: [], shownItems }]);
+      return Promise.resolve([{ title: 'Memories', text: 'Peas.', shownItems }]);
     },
   ];
 

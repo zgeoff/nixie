@@ -83,8 +83,7 @@ test('it leaves a record that names the task, the message and when the message c
 
   const record = await ctx.readActivity();
 
-  const sources = record.sources === 'untraced' ? [] : record.sources;
-  const messageID = sources.find((source) => source.type === 'threads.message')?.id ?? '';
+  const messageID = record.sources.find((source) => source.type === 'threads.message')?.id ?? '';
 
   const message = await ctx.readMessage(messageID);
 
@@ -129,8 +128,7 @@ test.each(['threads.message', 'tasks.task'])(
     if (type === 'tasks.task') {
       await ctx.owner.act('tasks.forget', { taskID: created.taskID });
     } else {
-      const sources = before.sources === 'untraced' ? [] : before.sources;
-      const subject = sources.find((source) => source.type === type);
+      const subject = before.sources.find((source) => source.type === type);
 
       invariant(subject !== undefined, 'the record names the message');
 

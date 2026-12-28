@@ -32,7 +32,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: false,
       record: buildMockActionRecord({
         result: 'refused',
-        sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'done' }],
       }),
     },
     expected: { kind: 'refused', actionID: 'action-1', refusal: null, sentence: 'No such seed.' },
@@ -49,7 +49,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
-        sends: [{ sendID: 'send-1', outcome: 'pending', state: 'attempting', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'pending', state: 'attempting' }],
       }),
     },
     expected: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
@@ -66,7 +66,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: false,
       record: buildMockActionRecord({
         result: 'sending',
-        sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued' }],
       }),
     },
     expected: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
@@ -83,7 +83,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
-        sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'done' }],
       }),
     },
     expected: {
@@ -104,7 +104,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: false,
       record: buildMockActionRecord({
         result: 'done',
-        sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'done' }],
       }),
     },
     expected: { kind: 'done', actionID: 'action-1', value: null },
@@ -121,7 +121,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: false,
       record: buildMockActionRecord({
         result: 'refused',
-        sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'done' }],
       }),
     },
     expected: { kind: 'refused', actionID: 'action-1', refusal: null },
@@ -138,7 +138,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
-        sends: [{ sendID: 'send-1', outcome: 'failed', mayHaveGone: true, sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'failed', mayHaveGone: true }],
       }),
     },
     expected: {
@@ -181,7 +181,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: true,
       record: buildMockActionRecord({
         result: 'sent',
-        sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'done' }],
       }),
     },
     expected: {
@@ -216,7 +216,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
-        sends: [{ sendID: 'send-1', outcome: 'unknown', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'unknown' }],
       }),
     },
     expected: {
@@ -237,7 +237,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
-        sends: [{ sendID: 'send-1', outcome: 'abandoned', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'abandoned' }],
       }),
     },
     expected: {
@@ -258,7 +258,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
       isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
-        sends: [{ sendID: 'send-1', outcome: 'failed', sources: [] }],
+        sends: [{ sendID: 'send-1', outcome: 'failed' }],
       }),
     },
     expected: {

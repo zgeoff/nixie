@@ -9,7 +9,7 @@ export interface SkillsContextOptions {
 }
 
 // The model loop's context reader for the skill catalog. It gives a thread's model the catalog once,
-// and again only when a compaction or a forget drops it, or when the skills change.
+// and again only when the model drops it from context, or when the skills change.
 export function skillsContext(
   options: SkillsContextOptions,
 ): (query: ListedCatalogQuery, signal: AbortSignal) => Promise<readonly CatalogBlock[]> {
@@ -44,7 +44,6 @@ function collectCatalogBlocks(
         {
           title: 'Skills',
           text: catalog,
-          sources: skills.flatMap((skill) => skill.item ?? []),
           shownItems: [shownItem],
         },
       ];

@@ -74,6 +74,10 @@ export function writeNewAction(
 ): Promise<ActionResult | RunOutside> {
   return withWriteSkippingWait(deps, async (ktx, marks) => {
     if (action.claimed !== null) {
+      if (action.run.signal.aborted) {
+        return { kind: 'failed', actionID: action.claimed.actionID, reason: FORGOTTEN_REASON };
+      }
+
       return writeAfterStart(deps, ktx, { ...action.claimed, marks }, action);
     }
 
@@ -350,16 +354,6 @@ async function writeAtCommit(
   const action = commit.action;
   const prepared = commit.prepared;
 
-  // A forget that committed after the prepare outranks the commit's ruling.
-  if (action.run.signal.aborted) {
-    return writeSettled(
-      ktx,
-      actionID,
-      { kind: 'failed', actionID, reason: FORGOTTEN_REASON },
-      prepared.reads,
-    );
-  }
-
   const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed: action.installed,
     asker: action.request,
@@ -422,7 +416,6 @@ async function writeAtCommit(
     prepared: prepared.value,
     reads: prepared.reads,
     marks: commit.started.marks,
-    run: action.run,
   });
 }
 

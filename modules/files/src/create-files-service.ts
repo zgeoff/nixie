@@ -40,7 +40,6 @@ import { findOwningThread } from './state/find-owning-thread.ts';
 import type { OpenRules } from './state/probe-can-open.ts';
 import { readKeptFileIDs } from './state/read-kept-file-ids.ts';
 import type { KeptAsked } from './state/read-kept-file-ids.ts';
-import { readMadeWith } from './state/read-made-with.ts';
 import { readOpenFile } from './state/read-open-file.ts';
 import { readSavedFile } from './state/read-saved-file.ts';
 import type { DamagedRecord, SavedFile } from './state/read-saved-file.ts';
@@ -383,7 +382,6 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return readContents(saved, toFileRead);
     },
-    readMadeWith: kit.readPort(readMadeWith),
   };
 
   const checkInputFiles = makeCheckInputFiles({ heldFiles, readForAsker, readSaved });
@@ -510,22 +508,21 @@ export function createFilesService(options: FilesOptions): FilesService {
     readThreadFile,
     web,
 
-    // An upload is saved only as the message that holds it is delivered, so the card of that message
-    // names it from what the upload said.
+    // The saving feature may keep a private file for a kernel action. The file's
+    // declared owner and visibility distinguish it from a separately saved copy.
     readPrivateFiles: kit.readPort(async (tx, item: SubjectRef) => {
-      const owner = item.type.split('.')[0] ?? item.type;
-
       const rows = await tx.db
         .selectFrom('files_files')
         .select('file_id')
         .where('made_with_type', '=', item.type)
         .where('made_with_id', '=', item.id)
-        .where('feature', '=', owner)
         .where('is_listed', '=', 0)
         .execute();
 
       return rows.map((row) => ({ type: FILE_SUBJECT_TYPE, id: row.file_id }));
     }),
+
+    // Before delivery, the approval card can only name an upload from its staged metadata.
     readFileFacts: kit.readPort(async (tx, file: SubjectRef) => {
       const held = file.type === FILE_SUBJECT_TYPE ? heldFiles.get(file.id) : undefined;
 

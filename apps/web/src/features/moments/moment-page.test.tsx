@@ -22,7 +22,6 @@ function setupTest() {
   const stub = buildStubNixie({
     'kernel.actors': [],
     'moments.read': buildMockMomentRead(),
-    'moments.list-holding': { momentIDs: ['moment-1'], hasToolUses: false },
     'moments.edit': { version: 2 },
     'moments.note': { version: 2 },
     'moments.remove-reflection': { version: 2 },

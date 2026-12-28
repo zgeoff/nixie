@@ -291,7 +291,7 @@ function buildNewPlaceReason(places: readonly string[]): Ruling['reason'] {
 }
 
 // What the user filled in when the attempt before asked, read back at each claim, after a restart
-// too. A forget of the action erases it, and the next attempt then reads nothing.
+// too. The send keeps its answer when the action is forgotten.
 async function readGiven(
   ktx: KernelWriteTx,
   deps: SendsDeps,

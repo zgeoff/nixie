@@ -39,12 +39,6 @@ export function buildMomentsModule(options: MomentsModuleOptions): WebModule<'mo
     ],
     subjects: { types: [MOMENT_SUBJECT_TYPE], name: nameMomentSubject },
 
-    // Runs only when nixie couldn't say what goes. A moment that changed since it was kept is then
-    // refused as stale, so nothing that you didn't see is forgotten.
-    forgets: (subject) => ({
-      operation: 'moments.forget',
-      input: { momentID: subject.id, version: 1 },
-    }),
     erasingOperations: ['moments.forget'],
     useTimelineNotes: useMomentNotices,
   };

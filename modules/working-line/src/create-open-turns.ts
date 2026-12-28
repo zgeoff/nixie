@@ -46,7 +46,6 @@ export function createOpenTurns(
   const openTurn = (threadID: string, turnID: string): OpenTurn => {
     const before = turns.get(threadID);
 
-    // A forget starts the turn over under the ID it had.
     if (before?.turnID === turnID) {
       return before;
     }

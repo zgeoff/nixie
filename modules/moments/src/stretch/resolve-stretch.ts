@@ -35,7 +35,7 @@ export async function resolveStretch(
 }
 
 // The place of a message or a tool use on the thread, or null when the thread has no such one.
-export async function readEdgeSeq(
+async function readEdgeSeq(
   wired: WiredRead,
   reads: EdgeReads,
   threadID: string,

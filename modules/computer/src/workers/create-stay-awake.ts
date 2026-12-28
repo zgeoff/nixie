@@ -1,5 +1,10 @@
 import type { NextWake, ReadTx, Worker } from '@heynixie/kernel';
-import { AWAKE_AFTER_USE_MS, COMPUTER_KINDS, DESKTOP_SUBJECT_TYPE } from '../constants.ts';
+import {
+  AWAKE_AFTER_USE_MS,
+  COMPUTER_KINDS,
+  DESKTOP_SUBJECT_TYPE,
+  VIEW_SUBJECT_TYPE,
+} from '../constants.ts';
 import { askHandBack } from '../control/ask-hand-back.ts';
 import { tellThread } from '../control/tell-thread.ts';
 import type { LiveHolder } from '../control/types.ts';
@@ -61,7 +66,7 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
         COMPUTER_KINDS.takenOver,
         COMPUTER_KINDS.asked,
       ],
-      forgets: true,
+      forgets: [VIEW_SUBJECT_TYPE, 'kernel.action'],
     },
     work: async (context): Promise<NextWake> => {
       await endTakeOver(plan, kept, context);
@@ -260,8 +265,6 @@ function noteUse(plan: StayAwakePlan, kept: Kept, facts: Facts): void {
   }
 }
 
-// Forgetting the conversation behind the newest opening lets the desktop go, so that conversation's
-// pages don't stay open.
 function noteOpening(kept: Kept, facts: Facts): void {
   if (facts.openingSeq < kept.openingSeq) {
     kept.endedSeq = kept.usedSeq;

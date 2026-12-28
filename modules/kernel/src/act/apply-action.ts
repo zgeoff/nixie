@@ -15,8 +15,6 @@ import type {
 import { buildActionOrigin } from './build-action-origin.ts';
 import { collectSources, collectTouched } from './collect-sources.ts';
 import type { Touched } from './collect-sources.ts';
-import { FORGOTTEN_REASON } from './constants.ts';
-import type { CauseRun } from './create-cause-grants.ts';
 import { describeError } from './describe-error.ts';
 import { drawDescription } from './draw-description.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
@@ -54,7 +52,6 @@ export interface ApplyRequest {
   // What prepare read, which counts among the action's reads.
   readonly reads: readonly SubjectRef[];
   readonly marks: WaitMarks;
-  readonly run: CauseRun;
 }
 
 interface Done {
@@ -93,15 +90,6 @@ export async function applyAction(
 
   if (stopped !== null) {
     return writeSettled(ktx, request.actionID, { kind: 'revoked', cause: stopped }, request.reads);
-  }
-
-  if (request.run.signal.aborted) {
-    return writeSettled(
-      ktx,
-      request.actionID,
-      { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON },
-      request.reads,
-    );
   }
 
   const sends = deps.parts().sends;

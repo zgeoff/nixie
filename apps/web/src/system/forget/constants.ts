@@ -1,5 +1,5 @@
 export const BACKUPS_KEEP_FORGOTTEN_TEXT =
-  "Backups you've already made keep it until you delete them.";
+  'Backups you made yourself can still contain it. nixie refreshes managed backups if enabled.';
 
 export const PROVIDER_KEEPS_FORGOTTEN_TEXT =
   'The model provider keeps anything nixie already sent it.';

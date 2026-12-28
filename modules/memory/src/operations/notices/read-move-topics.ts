@@ -11,8 +11,7 @@ export interface MoveTopics {
   readonly to: string;
 }
 
-// What each of these moves named, by its action, from the action's own record. A forget of an item
-// that moved takes that record's words, and the notice then names no topic.
+// What each of these moves named, by its action, from the action's own record.
 export async function readMoveTopics(
   tx: ReadTx<MemoryScope>,
   labels: MemoryLabels,

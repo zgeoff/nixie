@@ -406,7 +406,7 @@ test('it keeps the final words when a tool reply arrives without a tool preview'
   expect(page.rendered.getAllByText('Checking.')).toHaveLength(1);
 });
 
-test('it replaces both saved replies once when a forget restarts the same turn', async () => {
+test('it replaces both saved replies once when a new preview starts for the same turn', async () => {
   const ctx = setupTest();
   const page = renderConversation(ctx.stub);
   const turn = { threadID: 'conversation', turnID: 'turn-1' };

@@ -123,5 +123,5 @@ function buildStatus(core: ContextOutput['core']): readonly ContextBlock[] {
   return [
     `Pinned memory: ${formatItemCount(core.items)}`,
     `Pinned memory tokens: ${core.tokens} of ${core.budgetTokens}`,
-  ].map((text) => ({ title: 'Status', text, sources: [], isStatus: true }));
+  ].map((text) => ({ title: 'Status', text, isStatus: true }));
 }

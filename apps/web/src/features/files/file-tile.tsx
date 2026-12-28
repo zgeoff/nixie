@@ -6,6 +6,7 @@ import { formatFileSize } from '../../system/files/format-file-size.ts';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
+import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatFileName } from '../../system/subjects/format-file-name.ts';
@@ -25,8 +26,9 @@ export interface FileTileProps {
   // what a module says of the file, such as "Sent to you"
   readonly mark: string | null;
 
-  // The second argument is true when every file made with this one went too.
   readonly onForgotten: () => void;
+  readonly isOriginForgotten: boolean;
+  readonly onOriginForgotten: (id: string) => void;
 }
 
 const tile = css({
@@ -46,8 +48,13 @@ export function FileTile(props: FileTileProps): ReactNode {
   const file = props.file;
   const name = formatFileName(file.name);
   const named = { id: file.file, name };
-  const asked = useFileOrigins(file);
-  const forgetNote = asked.origins.find((origin) => origin.forgetNote !== undefined)?.forgetNote;
+  const origins = useFileOrigins(file);
+  const madeWith = file.madeWith;
+
+  const SourceControl = useWebModules().find(
+    (module) => madeWith !== null && module.subjects?.types.includes(madeWith.type) === true,
+  )?.SourceControl;
+
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
 
@@ -61,11 +68,18 @@ export function FileTile(props: FileTileProps): ReactNode {
       <span className={pageStyles.muted}>
         Saved <ShownTime atMs={file.savedAtMs} />
       </span>
-      <FileOrigins origins={asked.origins} />
-      {props.mark === null ? null : <span className={pageStyles.muted}>{props.mark}</span>}
-      {isForgetting || forgetNote === undefined ? null : (
-        <p className={pageStyles.muted}>{forgetNote}</p>
+      <FileOrigins origins={origins} />
+      {SourceControl === undefined ||
+      madeWith === null ||
+      props.isOriginForgotten ||
+      isForgetting ? null : (
+        <SourceControl
+          subject={madeWith}
+          shownBy="files.list"
+          onForgotten={props.onOriginForgotten}
+        />
       )}
+      {props.mark === null ? null : <span className={pageStyles.muted}>{props.mark}</span>}
       {isForgetting ? (
         <ForgetConfirmation
           label="Forget this file"
@@ -82,7 +96,7 @@ export function FileTile(props: FileTileProps): ReactNode {
           <Download file={named} />
           <button
             className={pageStyles.button}
-            disabled={isCatchingUp || asked.isPending}
+            disabled={isCatchingUp}
             onClick={() => {
               setForgetting(true);
             }}

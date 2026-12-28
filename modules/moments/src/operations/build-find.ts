@@ -1,18 +1,15 @@
 import { done, field } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
 import type { QueryVector } from '@heynixie/search';
-import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
+import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
 import { z } from 'zod';
 import {
-  ACTION_TYPE,
   DEFAULT_FIND_LIMIT,
   MAX_FIND_LIMIT,
   MAX_QUERY_LENGTH,
-  MESSAGE_TYPE,
   MIN_SIMILARITY,
   MOMENT_TYPE,
   READS_MOMENTS,
-  TOOL_USE_TYPE,
 } from '../constants.ts';
 import { toMomentID } from '../to-moment-id.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
@@ -75,10 +72,6 @@ const findOutput = z.strictObject({
 
   // false when a search went by words alone.
   isMeaningReady: z.boolean(),
-
-  // Where the newest forget that can affect an export stands in the log. A reader of many pages starts again when
-  // it moved, so it holds no forgotten words. No thread gets it.
-  lastForgetSeq: z.int().exactOptional(),
 });
 
 export function buildFind(
@@ -101,19 +94,6 @@ export function buildFind(
     apply: async (tx, input, vector) => {
       const limit = input.limit ?? DEFAULT_FIND_LIMIT;
 
-      const forgets =
-        findAskingThread(tx.action.cause) === null
-          ? {
-              lastForgetSeq: await tx.readLastForgetSeq([
-                MOMENT_TYPE,
-                MESSAGE_TYPE,
-                TOOL_USE_TYPE,
-                ACTION_TYPE,
-                ...parts.options.linksTo,
-              ]),
-            }
-          : {};
-
       if (vector === null) {
         const rows = await selectStretches(tx, input)
           .$if(input.after !== undefined, (select) =>
@@ -130,7 +110,6 @@ export function buildFind(
           moments: await readFound(tx, parts, page),
           next: rows.length > limit && last !== undefined ? String(last.kept_seq) : null,
           isMeaningReady: true,
-          ...forgets,
         });
       }
 
@@ -183,7 +162,6 @@ export function buildFind(
         moments,
         next: null,
         isMeaningReady: found.mode === 'hybrid' && found.fallback === undefined,
-        ...forgets,
       });
     },
   });

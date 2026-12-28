@@ -32,8 +32,6 @@ export async function writeRunClosed(
     await tx.append({
       ...ended,
       payload: { text: failure.text, lastError: failure.lastError ?? null },
-
-      // The error can quote the task's words, so a forget of the task erases it too.
     });
   }
 

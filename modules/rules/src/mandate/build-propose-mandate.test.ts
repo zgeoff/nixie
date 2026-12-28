@@ -165,8 +165,15 @@ test('it shows each rule on the card in plain words, with its condition and its 
   });
 });
 
-test('it writes every rule, each ending with the mandate, when you say yes', async () => {
+test('it writes every rule with the approved deadline and leaves proposal history out of the result sources', async () => {
   const ctx = await setupTest();
+
+  await ctx.propose({
+    title: 'Earlier request',
+    rules: [{ ruling: 'allow', effects: ['notebook.tag'] }],
+  });
+
+  await ctx.answer('reject');
 
   await ctx.propose({
     title: 'Notes today',
@@ -186,7 +193,11 @@ test('it writes every rule, each ending with the mandate, when you say yes', asy
   expect(answered.value.result).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    sources: [expect.anything(), expect.anything(), expect.anything()],
+    sources: [
+      { type: 'rules.rule', id: expect.any(String) },
+      { type: 'rules.rule', id: expect.any(String) },
+      { type: 'rules.mandate', id: expect.any(String) },
+    ],
     value: {
       mandate: expect.stringMatching(/^man_/u),
       expiresAtMs: Date.parse('2031-03-03T13:00:00Z'),

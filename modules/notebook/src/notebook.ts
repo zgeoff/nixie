@@ -7,7 +7,6 @@ import { noteForgotten } from './messages/note-forgotten.ts';
 import { NOTEBOOK_NOTES } from './notes/notebook-notes.ts';
 import { buildFind } from './operations/reads/build-find.ts';
 import { buildListBrokenLinks } from './operations/reads/build-list-broken-links.ts';
-import { buildListLinking } from './operations/reads/build-list-linking.ts';
 import { buildList } from './operations/reads/build-list.ts';
 import { buildOpenPrivate } from './operations/reads/build-open-private.ts';
 import { buildRead } from './operations/reads/build-read.ts';
@@ -76,7 +75,6 @@ export function notebook(options: NotebookOptions) {
       'notebook.restore': kit.operation(buildChangeState('restore')),
       'notebook.forget': kit.operation(buildForget(parts)),
       'notebook.open-private': kit.operation(buildOpenPrivate()),
-      'notebook.list-linking': kit.operation(buildListLinking()),
     },
     projections: [
       kit.projection(NOTEBOOK_NOTES.projection),

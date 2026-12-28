@@ -246,7 +246,7 @@ test('it finishes a forget when a projection throws, and starts with a damaged r
   });
 });
 
-test('it finishes a forget with the feature left out, and lists its projection until the feature is back', async () => {
+test('it lists a missing table projection after a forget until the projection returns', async () => {
   const orchard = buildTestOrchard({ isForgetBroken: false });
 
   const host = await startTestHost({ features: [orchard] });
@@ -255,7 +255,9 @@ test('it finishes a forget with the feature left out, and lists its projection u
     tx.append({ kind: 'orchard.planted', subject: tx.newSubject('orchard.tree') }),
   );
 
-  const without = await host.restart([]);
+  const without = await host.restart([
+    { ...buildTestOrchard({ isForgetBroken: false }), projections: [] },
+  ]);
 
   const forgotten = await without
     .capability()
@@ -282,7 +284,7 @@ test('it finishes a forget with the feature left out, and lists its projection u
   });
 });
 
-test('it starts after a forget with the feature left out and a damaged record beside it', async () => {
+test('it rebuilds a returning projection after a forget with a damaged record beside it', async () => {
   const orchard = buildTestOrchard({ isForgetBroken: false });
 
   const host = await startTestHost({ features: [orchard], onCommitHookError: () => {} });
@@ -296,7 +298,9 @@ test('it starts after a forget with the feature left out and a damaged record be
 
   await seedDamagedPayload(host.store, plum.eventID);
 
-  const without = await host.restart([]);
+  const without = await host.restart([
+    { ...buildTestOrchard({ isForgetBroken: false }), projections: [] },
+  ]);
 
   const forgotten = await without
     .capability()

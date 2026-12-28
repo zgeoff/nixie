@@ -1,7 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { DAY_MS, LIST_PAGE, MEMORY_ITEM_TYPE, READS_MEMORY } from '../../constants.ts';
+import { DAY_MS, LIST_PAGE, READS_MEMORY } from '../../constants.ts';
 import { listUnusedInput } from '../../inputs/list-unused-input.ts';
 import type { ListUnusedInput } from '../../inputs/list-unused-input.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
@@ -58,12 +58,6 @@ export function buildListUnused(
       const start = input.after === undefined ? 0 : Number(input.after);
       const end = start + LIST_PAGE;
       const page = unused.slice(start, end);
-
-      // Opens the words it shows, so a forget of an item finds this answer.
-      await parts.items.readMany(
-        tx,
-        page.map((item) => ({ type: MEMORY_ITEM_TYPE, id: item.row.itemID })),
-      );
 
       const first = await tx.db
         .selectFrom('memory_usage')

@@ -119,9 +119,8 @@ export interface ProjectedEvent extends EventEnvelope {
   readonly data: JsonObject;
 }
 
-// A projection over a feature's own tables. It sees each appended event of the kinds it lists, in
-// the appending transaction, and gives the same rows live as in a rebuild. forget leaves what apply
-// then forget would leave at the event's place in seq order.
+// Rebuilding must give the same rows as live updates. During replay the projection hasn't
+// seen the erased event yet, so restore any state it keeps from the clear fields.
 export interface Projection<Tables extends { readonly [K in keyof Tables]: object }> {
   readonly name: string;
 
@@ -133,7 +132,11 @@ export interface Projection<Tables extends { readonly [K in keyof Tables]: objec
   // Deletes every row the projection wrote.
   readonly reset: (db: Transaction<Tables>) => Promise<void>;
   readonly apply: (db: Transaction<Tables>, event: ProjectedEvent) => Promise<void>;
-  readonly forget: (db: Transaction<Tables>, event: EventEnvelope) => Promise<void>;
+  readonly forget: (
+    db: Transaction<Tables>,
+    event: EventEnvelope,
+    isReplaying?: boolean,
+  ) => Promise<void>;
 }
 
 // One owner's projections with their tables hidden, so owners with different tables share one list.
@@ -154,7 +157,11 @@ export interface BoundProjection {
   readonly mustForget: boolean;
   readonly reset: (tx: WriteTransaction) => Promise<void>;
   readonly apply: (tx: WriteTransaction, event: ProjectedEvent) => Promise<void>;
-  readonly forget: (tx: WriteTransaction, event: EventEnvelope) => Promise<void>;
+  readonly forget: (
+    tx: WriteTransaction,
+    event: EventEnvelope,
+    isReplaying?: boolean,
+  ) => Promise<void>;
 }
 
 // A memory projection that threw, which gets no later event until a restart replays it.
@@ -292,7 +299,7 @@ export interface EventLog {
   ) => Promise<EraseResult>;
 
   // The seq of the log's record of the last forget, or 0 when nothing was ever forgotten.
-  readLastForgetSeq: (tx: ReadTransaction, types?: readonly string[]) => Promise<number>;
+  readLastForgetSeq: (tx: ReadTransaction) => Promise<number>;
 
   // Whether each named table projection of the owner holds every event of its kinds. false from the
   // write in which one skipped an event, until a start rebuilds it whole. Throws for a name that the
@@ -320,9 +327,8 @@ export interface EventLog {
   ) => Promise<ReadonlyMap<string, PayloadRead>>;
   readAttachment: (tx: ReadTransaction, attachmentID: string) => Promise<AttachmentRead>;
 
-  // True when the subject has events, every one is erased, and not all were dropped. With afterSeq,
-  // true only when one of them was erased after that seq, so it still had words then.
-  readIsErased: (tx: ReadTransaction, subject: SubjectRef, afterSeq?: number) => Promise<boolean>;
+  // True when the subject has events, every one is erased, and not all were dropped.
+  readIsErased: (tx: ReadTransaction, subject: SubjectRef) => Promise<boolean>;
 
   // The seq of the newest event, erased events and the log's own records included, or 0 when the
   // log is empty.
@@ -339,16 +345,13 @@ export interface EventLog {
   // The subject's own events not yet erased, in seq order. Opens none, so it lists a damaged one too.
   readPresent: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;
 
-  // The events not yet erased that quote the subject, in seq order.
-  readQuotes: (tx: ReadTransaction, subject: SubjectRef) => Promise<readonly string[]>;
-
   // Erases each event that quotes the subject, then each that quotes the subject of an event erased
   // this way, once that subject has no event left with words of its own, as a thread has. Skips a
   // damaged event, and one whose erase throws while the store works.
   eraseQuotes: (
     tx: WriteTransaction,
     subject: SubjectRef,
-    by: Eraser,
+    by: Eraser & { readonly why: 'expiry' },
   ) => Promise<EraseQuotesResult>;
 
   // The subject a short ID names, or null when none does or the subject is erased.

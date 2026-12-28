@@ -67,7 +67,6 @@ export function ActionRow(props: ActionRowProps): ReactNode {
         {causeNames.length === 0 ? null : (
           <span className={muted}> · for {causeNames.join(', then ')}</span>
         )}
-        {line.marks.length === 0 ? null : <span className={muted}> · {line.marks.join(', ')}</span>}
         {line.rulings.map((ruling, index) => (
           <RulingText key={index} ruling={ruling} />
         ))}

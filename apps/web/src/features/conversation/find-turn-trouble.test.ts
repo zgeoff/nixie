@@ -99,7 +99,7 @@ test('it finds a turn that failed after the newest fresh start', () => {
   });
 });
 
-test('it still finds a failed turn once a forget cleared the transcript to rebuild it', () => {
+test('it still finds a failed turn in an older transcript that recorded a clear after a forget', () => {
   const ctx = setupTest();
   const records = [ctx.input, ctx.failedTurn, ctx.clearedToRebuild];
 

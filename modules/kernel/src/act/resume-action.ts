@@ -20,7 +20,6 @@ import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
-import { pickUnforgottenRuling } from './pick-unforgotten-ruling.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readIsActionForgotten } from './read-is-action-forgotten.ts';
@@ -77,7 +76,7 @@ interface Approval {
   readonly installed: InstalledOperation;
   readonly input: Extract<ActInput, { kind: 'parsed' }>;
 
-  // A forget of the action, or of a subject its cause holds, cuts off the approved work once.
+  // Forgetting this action cuts off its approved work.
   readonly run: CauseRun;
 }
 
@@ -135,7 +134,6 @@ async function runApproval(
       phase: 'before-prepare',
       ruling: judged.ruling,
       cardContacts: judged.cardContacts,
-      run: approval.run,
     });
   }
 
@@ -175,14 +173,7 @@ async function runApproval(
   });
 
   if (prepared.kind === 'stopped' && !deps.context.signal.aborted) {
-    return writeResume(deps, request, { isClaimed: true, approved }, (ktx) =>
-      writeSettled(
-        ktx,
-        request.actionID,
-        { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON },
-        [],
-      ),
-    );
+    return { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON };
   }
 
   if (prepared.kind === 'stopped') {
@@ -208,7 +199,6 @@ async function runApproval(
       inputDigest,
       prepared,
       isClaimed,
-      run: approval.run,
     }),
   );
 }
@@ -219,7 +209,6 @@ interface RefusedAnswer {
   readonly phase: 'before-prepare' | 'commit';
   readonly ruling: Deny;
   readonly cardContacts: CardContacts;
-  readonly run: CauseRun;
 }
 
 // An answer refused before anything began runs nothing and leaves the question open; the
@@ -236,15 +225,17 @@ async function writeRefusedAnswer(
     // The input was read before the action began to run, so only the log tells of every forget of it.
     const isActionForgotten = await readIsActionForgotten(deps.context.log, ktx, request.actionID);
 
-    const ruled = pickUnforgottenRuling(refused, isActionForgotten);
+    if (isActionForgotten) {
+      return;
+    }
 
     await writeRuled(ktx, {
       actionID: request.actionID,
       position: await readRulingCount(ktx, request.actionID),
       check: request.check.kind,
       phase: refused.phase,
-      ruling: ruled.ruling,
-      contacts: ruled.cardContacts.contacts,
+      ruling: refused.ruling,
+      contacts: refused.cardContacts.contacts,
       routine: false,
     });
   });
@@ -398,6 +389,10 @@ async function writeResume(
 ): Promise<ResumeResult> {
   try {
     return await withWriteSkippingWait(deps, async (ktx, marks) => {
+      if (plan.approved.run.signal.aborted) {
+        return { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON };
+      }
+
       const claim = plan.isClaimed
         ? null
         : await writeClaim(deps, ktx, marks, { request, approved: plan.approved });
@@ -425,7 +420,6 @@ async function writeResume(
         phase: 'commit',
         ruling: error.ruling,
         cardContacts: error.cardContacts,
-        run: plan.approved.run,
       });
     }
 
@@ -459,7 +453,6 @@ interface Approved {
 
   // The question is already claimed, so no better answer can come to it.
   readonly isClaimed: boolean;
-  readonly run: CauseRun;
 }
 
 async function writeApproved(
@@ -470,16 +463,6 @@ async function writeApproved(
 ): Promise<ResumeResult> {
   const request = approved.request;
   const view = approved.view;
-
-  // A forget that committed after the prepare outranks every later ruling.
-  if (approved.run.signal.aborted) {
-    return writeSettled(
-      ktx,
-      request.actionID,
-      { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON },
-      approved.prepared.reads,
-    );
-  }
 
   const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed: approved.installed,
@@ -542,6 +525,5 @@ async function writeApproved(
     prepared: approved.prepared.value,
     reads: approved.prepared.reads,
     marks,
-    run: approved.run,
   });
 }

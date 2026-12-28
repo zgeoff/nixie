@@ -77,7 +77,7 @@ test.each([
   [
     'was forgotten',
     { kind: 'forget', subject: { type: 'garden.bed', id: 'b-1' } },
-    'Something your call to garden_prune was about was forgotten, so it did not run.',
+    'nixie withdrew your call to garden_prune when a record was forgotten, so it did not run.',
   ],
 ] as const)(
   'it says why a held call was withdrawn when what it is about %s',

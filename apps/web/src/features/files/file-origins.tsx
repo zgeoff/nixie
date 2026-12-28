@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import type { FileOrigin } from '../../system/modules/types.ts';
+import type { Origin } from '../../system/modules/types.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 
 export interface FileOriginsProps {
-  readonly origins: readonly FileOrigin[];
+  readonly origins: readonly Origin[];
 }
 
 // Where the file came from, with a line from each module that can say.

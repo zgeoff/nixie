@@ -19,26 +19,6 @@ test('it lists the newest first, a page at a time', async () => {
   ]);
 });
 
-test('it reports forgets of linked item types and messages to the exporter and tells no thread', async () => {
-  const ctx = await startMomentHost();
-  const plant = await ctx.plant();
-  const message = await ctx.post('Harvest the peas.');
-  const before = await ctx.readList({});
-
-  await ctx.you('garden.pull', { plant });
-
-  const linked = await ctx.readList({});
-
-  await ctx.you('kernel.forget', { subject: message });
-
-  const after = await ctx.readList({});
-  const own = await ctx.actAs('home', 'moments.find', {});
-
-  expect(linked.lastForgetSeq).toBeGreaterThan(before.lastForgetSeq ?? Infinity);
-  expect(after.lastForgetSeq).toBeGreaterThan(linked.lastForgetSeq ?? Infinity);
-  expect(own).toHaveProperty('value', { moments: [], next: null, isMeaningReady: true });
-});
-
 test('it searches titles, notes and reflections by words, and says that meaning is not ready', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('How is the bean bed?');
@@ -187,7 +167,6 @@ test.each([
         ]
       : [],
     next: null,
-    lastForgetSeq: 0,
     isMeaningReady: false,
   });
 });
@@ -218,7 +197,6 @@ test('it ranks a match in both fields above a newer match in one after a rebuild
       },
     ],
     next: null,
-    lastForgetSeq: 0,
     isMeaningReady: false,
   });
 });
@@ -251,7 +229,6 @@ test('it fills the page past a match damaged after indexing', async () => {
       },
     ],
     next: null,
-    lastForgetSeq: 0,
     isMeaningReady: false,
   });
 });

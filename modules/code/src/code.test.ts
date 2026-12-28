@@ -1296,7 +1296,7 @@ test('it opens a file of a forgotten run after a rebuild of its tables from the 
   expect(opened).toMatchObject({ kind: 'done' });
 });
 
-test('it answers a second forget of the same run as not found', async () => {
+test('it forgets a known run again without erasing anything else', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek');
 
@@ -1304,11 +1304,7 @@ test('it answers a second forget of the same run as not found', async () => {
 
   const again = await ctx.user.actByName('code.forget', { run: written.run });
 
-  expect(again).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'not-found' },
-  });
+  expect(again).toMatchObject({ kind: 'done', value: { kind: 'forgotten', erasedEvents: 0 } });
 });
 
 test('it completes a run when the program that made its input file is forgotten', async () => {
@@ -1397,7 +1393,7 @@ test('it keeps what a run printed once the user forgets a file it read, and keep
     opened: 'done',
     forgotten: 'done',
     reopened: 'done',
-    again: 'refused',
+    again: 'done',
   });
 });
 

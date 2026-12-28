@@ -96,7 +96,7 @@ test('it keeps context that was read for a message forgotten in the meantime', a
       async (query) => {
         await ctx.hold();
 
-        return [{ title: 'Garden', text: `On ${query.text}`, sources: [] }];
+        return [{ title: 'Garden', text: `On ${query.text}` }];
       },
     ],
   });
@@ -136,9 +136,8 @@ test('it keeps the context that a reader already gathered before a forget', asyn
       {
         title: 'Shed',
         text: 'The code is 4417.',
-        sources: [{ type: 'threads.message', id: secret }],
       },
-      { title: 'Garden', text: 'The beans are up.', sources: [] },
+      { title: 'Garden', text: 'The beans are up.' },
     ];
   });
 
@@ -178,7 +177,6 @@ test('it keeps the context that quotes something forgotten before the reader rea
       {
         title: 'Shed',
         text: 'One message was forgotten. The beans are up.',
-        sources: [{ type: 'threads.message', id: secret }],
       },
     ]),
   );
@@ -215,7 +213,6 @@ test('it keeps the context that quotes something forgotten while an earlier read
         {
           title: 'Shed',
           text: 'One message was forgotten. The beans are up.',
-          sources: [{ type: 'threads.message', id: secret }],
         },
       ]),
   );

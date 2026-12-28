@@ -102,8 +102,7 @@ interface Keyed {
   readonly run: CauseRun;
 }
 
-// A wait for another call under the key ends only on a stop: a forget during it cuts off this
-// action once it begins.
+// Waiting for another call under the key ends only on a stop.
 async function runStarted(
   deps: ActDeps,
   flights: OnceFlights,
@@ -213,11 +212,7 @@ async function runNew(
   );
 
   if (judged.kind === 'stopped') {
-    const stop = await readStop(deps, request);
-
-    return stop.kind === 'stopped' && isForgotten(deps, keyed.run)
-      ? writeForgotten(deps, { ...common, routine: false })
-      : stop;
+    return readStop(deps, request);
   }
 
   const routine = isRoutine(request, judged, installed.isLook === true);
@@ -300,9 +295,8 @@ async function writeActionOrStop(deps: ActDeps, action: NewAction): Promise<Acti
   });
 }
 
-// The prepare began and was called off. A stopped cause records the action as revoked, a forget in
-// its cause as failed, and a caller that gave up with a claim as called off, so activity shows work
-// that may have reached outside. A host that stops leaves its claim for the next start to settle.
+// Record a stopped cause as revoked, and a caller that gave up as called off. A host
+// that stops leaves its claim for the next start to settle.
 async function writeCalledOff(
   deps: ActDeps,
   action: Omit<NewAction, 'before'>,
@@ -318,8 +312,8 @@ async function writeCalledOff(
     return writeActionOrStop(deps, { ...action, before: { kind: 'revoked', cause } });
   }
 
-  if (isForgotten(deps, action.run)) {
-    return writeForgotten(deps, action);
+  if (action.run.signal.aborted && action.claimed !== null) {
+    return { kind: 'failed', actionID: action.claimed.actionID, reason: FORGOTTEN_REASON };
   }
 
   if (action.claimed !== null) {
@@ -330,19 +324,6 @@ async function writeCalledOff(
   }
 
   return { kind: 'stopped', hasBegun };
-}
-
-function isForgotten(deps: ActDeps, run: CauseRun): boolean {
-  return run.signal.aborted && !deps.context.signal.aborted;
-}
-
-// A forget cut the action off: it keeps nothing, and the caller hears it failed, so its thread goes
-// on and nothing calls it again.
-function writeForgotten(deps: ActDeps, action: Omit<NewAction, 'before'>): Promise<ActionResult> {
-  return writeActionOrStop(deps, {
-    ...action,
-    before: { kind: 'failed', reason: FORGOTTEN_REASON, reads: [] },
-  });
 }
 
 // An operation with no prepare does nothing outside the store, so a stop at its commit look leaves

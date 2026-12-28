@@ -1,8 +1,6 @@
-import type { SubjectRef } from '@heynixie/kernel';
-import { ALL_PINS_SHOWN, MEMORY_ITEM_TYPE, SHOWN_NEWS_PREFIX } from '../constants.ts';
+import { ALL_PINS_SHOWN, SHOWN_NEWS_PREFIX } from '../constants.ts';
 import type { ToldPin } from '../inputs/context-input.ts';
 import type { ContextOutput } from '../operations/reads/build-context.ts';
-import { listIndexItems } from '../topics/list-index-items.ts';
 import { renderIndex } from '../topics/render-index.ts';
 import type { RecalledItem } from '../types.ts';
 import { formatItemCount } from './format-item-count.ts';
@@ -19,7 +17,6 @@ export type ContextItems = Omit<ContextOutput, 'searchMode' | 'fallback'>;
 export interface MemoryContextBlock {
   readonly title: string;
   readonly text: string;
-  readonly sources: readonly SubjectRef[];
   readonly shownItems: readonly string[];
 
   // The type that the block takes in a transcript that it opens.
@@ -81,7 +78,6 @@ function buildPinsBlock(output: ContextItems, view: ContextView): readonly Memor
       title: 'Pinned memory',
       text,
       ...(told === null ? { opensAs: 'pinned-memory' } : {}),
-      sources: toSources(output.pinned),
       shownItems: [
         ...(told === null ? [ALL_PINS_SHOWN] : []),
 
@@ -157,10 +153,6 @@ function renderChangedPin(
   ];
 }
 
-function toSources(items: readonly { readonly itemID: string }[]): readonly SubjectRef[] {
-  return items.map((item) => ({ type: MEMORY_ITEM_TYPE, id: item.itemID }));
-}
-
 function buildIndexBlock(output: ContextItems, view: ContextView): readonly MemoryContextBlock[] {
   const index = { topics: output.index, leftOut: output.indexLeftOut };
 
@@ -171,7 +163,6 @@ function buildIndexBlock(output: ContextItems, view: ContextView): readonly Memo
           title: 'Memory index',
           text: renderIndex(index, view.ownerName),
           opensAs: 'memory-index',
-          sources: toSources(listIndexItems(output.index)),
           shownItems: [],
         },
       ];
@@ -186,7 +177,6 @@ function buildNewsBlock(output: ContextItems, view: ContextView): readonly Memor
         {
           title: 'Memory news',
           text: renderNews(news, view),
-          sources: toSources(news.filter((item) => item.change !== 'forgotten')),
           shownItems: [
             ...news.flatMap((item) =>
               item.wordsVersion === null ? [] : [toShownMemory(item.itemID, item.wordsVersion)],
@@ -208,7 +198,6 @@ function buildMatchesBlock(
         {
           title,
           text: lines.join('\n'),
-          sources: toSources(items),
           shownItems: items.map((item) => toShownMemory(item.itemID, item.wordsVersion)),
         },
       ];
