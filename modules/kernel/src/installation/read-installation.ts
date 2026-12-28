@@ -62,7 +62,7 @@ function parseImportSummary(text: string): ImportSummary {
   return parsed.input;
 }
 
-export function isImportSummary(value: unknown): value is ImportSummary {
+function isImportSummary(value: unknown): value is ImportSummary {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
   }

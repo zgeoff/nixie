@@ -197,7 +197,6 @@ export async function startKernelHost<
     {
       step: options.step,
       declared: plan.actors,
-      imported: [],
       nowMs: plan.clock.now(),
       ids: plan.ids,
     },

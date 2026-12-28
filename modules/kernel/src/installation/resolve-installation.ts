@@ -1,19 +1,18 @@
 import type { WriteTransaction } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import type { EventLog } from '../core-tier/types.ts';
-import type { ActorRole, ImportedActor } from '../host/types.ts';
+import type { ActorRole } from '../host/types.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import type { Actor, IDSource } from '../types.ts';
 import { pickActorChanges } from './pick-actor-changes.ts';
 import { pickInstallationGate } from './pick-installation-gate.ts';
 import { pickInstallationState } from './pick-installation-state.ts';
 import { readInstallationFacts } from './read-installation-facts.ts';
-import type { InstallationRefusal, InstallationStep } from './types.ts';
+import type { InstallationRefusal, InstallationStep, StoredActor } from './types.ts';
 
 export interface InstallationRequest {
   readonly step: InstallationStep;
   readonly declared: readonly ActorRole[];
-  readonly imported: readonly ImportedActor[];
   readonly nowMs: number;
   readonly ids: IDSource;
 }
@@ -53,7 +52,6 @@ export async function resolveInstallation(
 
   const changes = pickActorChanges({
     declared: request.declared,
-    imported: request.imported,
     stored,
     recorded: facts.row?.actors ?? [],
   });
@@ -102,7 +100,7 @@ export async function resolveInstallation(
 
   const actors = await writeActorChanges(tx, request, {
     stored,
-    written: [...changes.insert, ...minted],
+    written: minted,
     relabel: changes.relabel,
   });
 
@@ -110,8 +108,8 @@ export async function resolveInstallation(
 }
 
 interface ActorWrites {
-  readonly stored: readonly ImportedActor[];
-  readonly written: readonly ImportedActor[];
+  readonly stored: readonly StoredActor[];
+  readonly written: readonly StoredActor[];
   readonly relabel: readonly ActorRole[];
 }
 

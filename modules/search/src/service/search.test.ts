@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
-import { defineFeature } from '@heynixie/kernel';
+import { createInstallation, defineFeature } from '@heynixie/kernel';
 import type { Service, SubjectRef } from '@heynixie/kernel';
 import {
+  buildTestPlan,
   createTestIDs,
   manualClock,
-  stageImport,
   startTestHost,
 } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
@@ -339,17 +339,20 @@ test('it closes the keyword indexes that staging opened, once the distribution c
 
   const store = await createTestStore([]);
 
-  await stageImport(store, {
+  const created = await createInstallation(store, {
     keyRing: openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 3)),
     clock: manualClock(0),
     ids: createTestIDs(),
     roles: { owner: 'Owner' },
-    features: [buildSearchGarden().feature],
-    services: [service],
+    build: () => ({
+      plan: buildTestPlan({ features: [buildSearchGarden().feature], services: [service] }),
+      imports: [],
+    }),
   });
 
   await service.close();
 
+  expect(created.kind).toBe('created');
   expect(ctx.opened.slice(before)).toStrictEqual([{ closed: true }, { closed: true }]);
 });
 

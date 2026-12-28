@@ -1,9 +1,8 @@
-import type { EventLog } from '../core-tier/types.ts';
 import { addUseProjections } from '../host/add-use-projections.ts';
 import { collectFeatures } from '../host/collect-features.ts';
 import { collectServices } from '../host/collect-services.ts';
 import { openLoggedStore } from '../host/open-logged-store.ts';
-import type { Actor, Feature, KernelPlan, StartResult } from '../types.ts';
+import type { Feature, KernelPlan, StartResult } from '../types.ts';
 
 export type StagePlan = Pick<
   KernelPlan<readonly Feature[]>,
@@ -12,9 +11,6 @@ export type StagePlan = Pick<
 
 export interface StagedFeatures {
   readonly kind: 'staged';
-  readonly installationID: string;
-  readonly log: EventLog;
-  readonly actors: ReadonlyMap<string, Actor>;
 }
 
 // On a staged installation: checks every feature and service, then migrates their tables with no
@@ -42,7 +38,6 @@ export async function stageFeatures(
     {
       step: 'conversion',
       declared: plan.actors,
-      imported: [],
       nowMs: plan.clock.now(),
       ids: plan.ids,
     },
@@ -55,8 +50,5 @@ export async function stageFeatures(
 
   return {
     kind: 'staged',
-    installationID: opened.installation.installationID,
-    log: opened.log,
-    actors: opened.installation.actors,
   };
 }

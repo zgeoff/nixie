@@ -8,7 +8,7 @@ import invariant from 'tiny-invariant';
 import { ACTIONS_PROJECTION } from '../act/actions-projection.ts';
 import type { JsonObject, Store } from '../core-tier/types.ts';
 import { createInstallation } from '../installation/create-installation.ts';
-import { createTestIDs } from '../test-utils/create-test-ids.ts';
+import { createTestIDs, withActorIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
 import type { ActionID } from '../types.ts';
@@ -58,7 +58,7 @@ async function setupTest() {
 
     const created = await createInstallation(older, {
       ...platform,
-      importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+      ids: withActorIDs(ids, ['owner']),
       build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
     });
 

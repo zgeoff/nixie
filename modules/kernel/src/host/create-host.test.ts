@@ -11,7 +11,7 @@ import { defineFeature } from '../feature-kit/define-feature.ts';
 import { createInstallation } from '../installation/create-installation.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import { createTestIDs } from '../test-utils/create-test-ids.ts';
+import { createTestIDs, withActorIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan } from '../test-utils/start-installed-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
@@ -278,7 +278,7 @@ function setupTest() {
           {
             ...opening,
             build: () => ({ plan: buildTestPlan({ features }), imports: [] }),
-            importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+            ids: withActorIDs(ids, ['owner']),
           },
         );
       }

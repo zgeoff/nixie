@@ -6,28 +6,17 @@ import { buildStoredPayload } from '../log/build-stored-payload.ts';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { findDraftIssue } from '../log/find-draft-issue.ts';
 import { findKeyRingIssue } from '../log/find-key-ring-issue.ts';
-import { readAttachmentOf, readEnvelope, readPayloadOf } from '../log/read-envelope.ts';
+import { readEnvelope, readPayloadOf } from '../log/read-envelope.ts';
 import type { EventRecord } from '../log/write-event-record.ts';
 import { writeEventRecord } from '../log/write-event-record.ts';
 import { applyToProjections } from '../projections/apply-to-projections.ts';
 import { forgetInProjections } from '../projections/forget-in-projections.ts';
 import { writeAbsentProjectionsStale } from '../projections/write-absent-projections-stale.ts';
-import type {
-  AttachmentDraft,
-  EventEnvelope,
-  EventLog,
-  JsonObject,
-  Reference,
-  SubjectRef,
-} from '../types.ts';
+import type { EventEnvelope, EventLog, JsonObject, Reference, SubjectRef } from '../types.ts';
 
 interface ImportedContent {
   readonly kind: 'present';
   readonly payload: JsonObject;
-  readonly attachments?: readonly AttachmentDraft[];
-
-  // A random ID the source already gave this event's key. Leave it out to mint one.
-  readonly keyID?: string;
 }
 
 // An event the source had already erased: it keeps its envelope and has no payload or attachments.
@@ -36,12 +25,9 @@ interface ImportedErasure {
   readonly erasedAtMs: number | null;
 }
 
-// One event from an earlier system, with the identity, time and order it had there.
+// One event from an earlier system, with the identity and time it had there.
 export interface ImportRecord {
   readonly eventID: string;
-
-  // Gaps are allowed, and each must be above every seq already in the log. Leave it out to take the next.
-  readonly seq?: number;
   readonly atMs: number;
   readonly actorID: string;
   readonly kind: string;
@@ -52,12 +38,7 @@ export interface ImportRecord {
   readonly content: ImportedContent | ImportedErasure;
 }
 
-export type ImportRefusal =
-  | 'native-events'
-  | 'invalid'
-  | 'conflict'
-  | 'out-of-order'
-  | 'reserved-kind';
+export type ImportRefusal = 'native-events' | 'invalid' | 'conflict' | 'reserved-kind';
 
 export type ImportResult =
   | { readonly kind: 'imported'; readonly imported: number; readonly skipped: number }
@@ -171,10 +152,6 @@ async function writeImportBatch(
 
 const RESERVED_PREFIX = 'events.';
 
-// Every later event takes the next seq, and each seq must stay a safe integer to be read back, so
-// an import keeps below 2^48 and leaves the space above it to native events.
-const MAX_IMPORTED_SEQ = 2 ** 48;
-
 function refuseInvalidRecord(record: ImportRecord): void {
   const content = record.content;
   const recordEventID = typeof record.eventID === 'string' ? record.eventID : null;
@@ -213,22 +190,10 @@ function refuseInvalidRecord(record: ImportRecord): void {
     references: record.references ?? [],
     payload: content.kind === 'present' ? content.payload : {},
     ...(record.clear === undefined ? {} : { clear: record.clear }),
-    attachments: content.kind === 'present' ? (content.attachments ?? []) : [],
   });
 
   if (issue !== undefined) {
     throw new ImportRefusedError('invalid', recordEventID, issue);
-  }
-
-  if (
-    record.seq !== undefined &&
-    (!Number.isSafeInteger(record.seq) || record.seq < 1 || record.seq >= MAX_IMPORTED_SEQ)
-  ) {
-    throw new ImportRefusedError(
-      'invalid',
-      record.eventID,
-      `set seq to a whole number from 1 to ${MAX_IMPORTED_SEQ - 1}, or leave it out`,
-    );
   }
 
   if (
@@ -242,17 +207,11 @@ function refuseInvalidRecord(record: ImportRecord): void {
       'set erasedAtMs to whole milliseconds, or null when unknown',
     );
   }
-
-  const keyID: unknown = content.kind === 'present' ? content.keyID : undefined;
-
-  if (keyID !== undefined && (typeof keyID !== 'string' || keyID === '')) {
-    throw new ImportRefusedError(
-      'invalid',
-      record.eventID,
-      'set keyID to a non-empty string, or leave it out',
-    );
-  }
 }
+
+// Every later event takes the next seq, and each seq must stay a safe integer to be read back, so
+// an import keeps below 2^48 and leaves the space above it to native events.
+const MAX_IMPORTED_SEQ = 2 ** 48;
 
 async function writeImportedRecord(
   tx: WriteTransaction,
@@ -268,63 +227,11 @@ async function writeImportedRecord(
 
   const head = headRow?.seq ?? 0;
 
-  if (record.seq !== undefined && record.seq <= head) {
-    throw new ImportRefusedError(
-      'out-of-order',
-      record.eventID,
-      `seq ${record.seq} is not above the log's last seq ${head}`,
-    );
-  }
-
-  if (record.seq === undefined && head + 1 >= MAX_IMPORTED_SEQ) {
+  if (head + 1 >= MAX_IMPORTED_SEQ) {
     throw new ImportRefusedError(
       'invalid',
       record.eventID,
       `the next seq would reach ${MAX_IMPORTED_SEQ}, the space kept for native events`,
-    );
-  }
-
-  const attachments = record.content.kind === 'present' ? (record.content.attachments ?? []) : [];
-
-  const taken =
-    attachments.length === 0
-      ? undefined
-      : await db
-          .selectFrom('events_attachments')
-          .select('attachment_id')
-          .where(
-            'attachment_id',
-            'in',
-            attachments.map((attachment) => attachment.attachmentID),
-          )
-          .executeTakeFirst();
-
-  const takenAttachment = taken === undefined ? undefined : { attachmentID: taken.attachment_id };
-
-  if (takenAttachment !== undefined) {
-    throw new ImportRefusedError(
-      'conflict',
-      record.eventID,
-      `attachment ${takenAttachment.attachmentID} already belongs to another event in the log`,
-    );
-  }
-
-  const keyID = record.content.kind === 'present' ? record.content.keyID : undefined;
-
-  const takenKey =
-    keyID === undefined
-      ? undefined
-      : await db
-          .selectFrom('events_keys')
-          .select('key_id')
-          .where('key_id', '=', keyID)
-          .executeTakeFirst();
-
-  if (keyID !== undefined && takenKey !== undefined) {
-    throw new ImportRefusedError(
-      'conflict',
-      record.eventID,
-      `key ${keyID} already belongs to another event in the log`,
     );
   }
 
@@ -388,14 +295,12 @@ function toEventRecord(record: ImportRecord): EventRecord {
       ? {
           kind: 'present',
           payload: buildStoredPayload(content.payload),
-          attachments: content.attachments ?? [],
-          keyID: content.keyID ?? null,
+          attachments: [],
         }
       : { kind: 'erased', erasedAtMs: content.erasedAtMs };
 
   return {
     eventID: record.eventID,
-    seq: record.seq ?? null,
     atMs: record.atMs,
     actorID: record.actorID,
     kind: record.kind,
@@ -425,7 +330,6 @@ function readDifference(
 ): Promise<string | undefined> {
   const envelopeChecks: readonly [string, boolean][] = [
     ['origin', existing.origin === 'imported'],
-    ['seq', record.seq === undefined || existing.seq === record.seq],
     ['timestamp', existing.atMs === record.atMs],
     ['actor', existing.actorID === record.actorID],
     ['kind', existing.kind === record.kind],
@@ -486,42 +390,11 @@ async function readContentDifference(
     return sameErasure ? undefined : 'erasure';
   }
 
-  if (content.keyID !== undefined) {
-    const stored = await EVENTS_OWNER.toTables(tx)
-      .selectFrom('events_log')
-      .select('key_id')
-      .where('event_id', '=', record.eventID)
-      .executeTakeFirst();
-
-    if (stored?.key_id !== content.keyID) {
-      return 'key ID';
-    }
-  }
-
   const payload = await readPayloadOf(tx, internals.keyRing, record.eventID);
 
   if (payload.kind !== 'present' || !isSameJson(payload.payload, content.payload)) {
     return 'payload';
   }
 
-  const attachments = content.attachments ?? [];
-  const storedIDs = existing.attachments.map((attachment) => attachment.attachmentID);
-  const givenIDs = attachments.map((attachment) => attachment.attachmentID);
-
-  if (!isSameJson(storedIDs, givenIDs)) {
-    return 'attachments';
-  }
-
-  for (const attachment of attachments) {
-    const stored = await readAttachmentOf(tx, internals.keyRing, attachment.attachmentID);
-
-    if (
-      stored.kind !== 'present' ||
-      !Buffer.from(stored.bytes).equals(Buffer.from(attachment.bytes))
-    ) {
-      return 'attachments';
-    }
-  }
-
-  return undefined;
+  return existing.attachments.length === 0 ? undefined : 'attachments';
 }

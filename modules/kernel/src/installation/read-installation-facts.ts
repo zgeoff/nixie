@@ -1,14 +1,18 @@
 import type { WriteTransaction } from '@heynixie/storage';
 import { z } from 'zod';
 import type { EventLog } from '../core-tier/types.ts';
-import type { ImportedActor } from '../host/types.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-import type { InstallationFacts, InstallationRefusal, RecordedActor } from './types.ts';
+import type {
+  InstallationFacts,
+  InstallationRefusal,
+  RecordedActor,
+  StoredActor,
+} from './types.ts';
 
 export interface StoredInstallation {
   readonly kind: 'read';
   readonly facts: InstallationFacts;
-  readonly stored: readonly ImportedActor[];
+  readonly stored: readonly StoredActor[];
 }
 
 const DAMAGED_DETAIL =

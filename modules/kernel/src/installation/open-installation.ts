@@ -55,7 +55,7 @@ export async function openInstallation<const Role extends string>(
 ): Promise<OpenedInstallation<Role> | InstallationRefused> {
   const held = buildHeldInstallation(store, opening, opening);
 
-  const resolved = await resolveKernelInstallation(held, 'start', []);
+  const resolved = await resolveKernelInstallation(held, 'start');
 
   if (resolved.kind === 'refused') {
     return resolved;
