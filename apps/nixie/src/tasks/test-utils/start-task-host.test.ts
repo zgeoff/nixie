@@ -1470,6 +1470,61 @@ test('it refuses a change that changes nothing, one of a task that ended, and on
   ]);
 });
 
+test('it makes a change card stale when a different account takes the same name', async () => {
+  const ctx = await setupTest({ asks: ['tasks.change'] });
+  const taskID = await ctx.createTask({ name: 'Sort', brief: 'Sort letters.', when: ctx.daily });
+
+  ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Letters', connectedAtMs: 0 });
+
+  await ctx.attempt('tasks.change', { taskID, accounts: ['Letters'] });
+
+  const [card] = await ctx.readQuestions();
+
+  invariant(card?.description.kind === 'drawn');
+
+  ctx.accounts.shift();
+
+  ctx.accounts.push({
+    type: 'post.box',
+    id: 'blue',
+    name: 'Letters',
+    connectedAtMs: ctx.clock.now(),
+  });
+
+  const answer = await ctx.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  expect(answer).toStrictEqual({ kind: 'stale', current: expect.anything() });
+});
+
+test('it refuses a replacement account connected after the change was requested', async () => {
+  const ctx = await setupTest({ asks: ['tasks.change'] });
+  const taskID = await ctx.createTask({ name: 'Sort', brief: 'Sort letters.', when: ctx.daily });
+
+  ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Letters', connectedAtMs: 0 });
+
+  await ctx.attempt('tasks.change', { taskID, accounts: ['Letters'] });
+  await ctx.pass(60_000);
+
+  ctx.accounts.shift();
+
+  ctx.accounts.push({
+    type: 'post.box',
+    id: 'blue',
+    name: 'Letters',
+    connectedAtMs: ctx.clock.now(),
+  });
+
+  await ctx.answer('approve');
+
+  const task = await ctx.act('tasks.read', { taskID });
+
+  expect(task).toMatchObject({ accounts: [] });
+});
+
 test('it shows each part of a change before and after on the card', async () => {
   const ctx = await setupTest({ asks: ['tasks.change'] });
 

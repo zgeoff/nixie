@@ -58,7 +58,13 @@ function* walkElapsed(
         continue;
       }
 
-      cursor = pickHoursStart(schedule.hours, parts, offsetAt) - 1;
+      const openingMs = pickHoursStart(schedule.hours, parts, offsetAt);
+
+      // A backward change can reopen the window or put its first opening behind us.
+      cursor =
+        openingMs <= candidate || offsetAt(openingMs) < offsetAt(candidate)
+          ? candidate
+          : openingMs - 1;
     } else {
       cursor = buildLocalInstant(addDays(parts, 1), 0, offsetAt) - 1;
     }

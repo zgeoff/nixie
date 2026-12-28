@@ -96,6 +96,21 @@ test.each([
     ],
   },
   {
+    name: 'the clock returns to the allowed minutes',
+    schedule: {
+      repeat: { frequency: 'minutely', interval: 15, starts: '2026-11-01' },
+      zone: 'America/New_York',
+      hours: { from: '01:00', until: '01:30' },
+    },
+    after: '2026-11-01T05:15:00Z',
+    expected: [
+      ['2026-11-01T05:30:00.000Z', 'bell|2026-11-01T05:30:00.000Z'],
+      ['2026-11-01T06:00:00.000Z', 'bell|2026-11-01T06:00:00.000Z'],
+      ['2026-11-01T06:15:00.000Z', 'bell|2026-11-01T06:15:00.000Z'],
+      ['2026-11-01T06:30:00.000Z', 'bell|2026-11-01T06:30:00.000Z'],
+    ],
+  },
+  {
     name: 'weekly times outside hours',
     schedule: {
       repeat: {

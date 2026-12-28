@@ -15,6 +15,29 @@ function setupTest() {
   };
 }
 
+test('it counts missed minutes when the clock repeats the opening time', () => {
+  const due = pickDueFire({
+    key: 'bell',
+    schedule: buildSchedule({
+      repeat: { frequency: 'minutely', interval: 15, starts: '2026-11-01' },
+      hours: { from: '01:15', until: '01:30' },
+      zone: 'America/New_York',
+    }),
+    afterMs: Date.parse('2026-11-01T05:45:00Z'),
+    nowMs: Date.parse('2026-11-01T06:30:00Z'),
+    zone: 'America/New_York',
+  });
+
+  expect(due).toStrictEqual({
+    kind: 'fire',
+    missedCount: 1,
+    slot: {
+      scheduledFor: Date.parse('2026-11-01T06:30:00Z'),
+      dedupeKey: 'bell|2026-11-01T06:30:00.000Z',
+    },
+  });
+});
+
 test.each([
   [
     'a slot not yet due',

@@ -229,6 +229,20 @@ test('it writes tool overrides and mounts a model key from settings Pulumi resol
   ]);
 });
 
+test('it refuses a second origin before registering resources', async () => {
+  await setupTest();
+
+  expect(() =>
+    createNixie('nixie', {
+      ...buildTestNixieArgs(),
+      settings: { origin: output('https://other.example.org') },
+    }),
+  ).toThrowWithMessage(
+    Error,
+    "settings can't take origin: give origin only as a component argument",
+  );
+});
+
 test('it refuses a secret file whose key names no setting', async () => {
   await setupTest();
 
