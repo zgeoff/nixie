@@ -230,7 +230,7 @@ test.each([
   },
 );
 
-test('#startFresh brings nothing back when a forget reaches the old transcript, or rebuilds the new one', async () => {
+test('#startFresh brings nothing back when a message from before or after the fresh start is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.script(
