@@ -92,6 +92,23 @@ async function setupTest() {
     built,
     create: (imports: readonly Import<'owner' | 'assistant'>[]) =>
       createInstallation(store, creation(imports)),
+    createWithPendingSend: (sendID: string) => {
+      // Replay rebuilds the sends table. Seed after replay and before the startup sweep.
+      const pending = buildTestService({
+        key: 'outbox',
+        start: () => ({
+          ready: opened.withWriteTransaction((tx) => seedStartedSend(tx, sendID, 'orchard.post')),
+        }),
+      });
+
+      return createInstallation(store, {
+        ...opening,
+        build: () => ({
+          plan: { ...buildTestPlan({ features: [orchard] }), services: [pending.service] },
+          imports: [waitForQuiet],
+        }),
+      });
+    },
 
     // The pantry service's shelves, which a read refuses while the table is missing.
     readShelves: () =>
@@ -343,9 +360,7 @@ test('#createInstallation keeps a worker idle until the first normal start', asy
 test('#createInstallation leaves a pending send untouched during setup', async () => {
   const ctx = await setupTest();
 
-  await ctx.create([
-    (into) => into.write((tx) => seedStartedSend(tx, 'send-seeded-1', 'orchard.post')),
-  ]);
+  await ctx.createWithPendingSend('send-seeded-1');
 
   const state = await ctx.readSendState('send-seeded-1');
 
@@ -430,9 +445,7 @@ test('#createInstallation migrates each service owner before activation', async 
 test('#start sweeps a started send left on the staged store after activation', async () => {
   const ctx = await setupTest();
 
-  await ctx.create([
-    (into) => into.write((tx) => seedStartedSend(tx, 'send-seeded-1', 'orchard.post')),
-  ]);
+  await ctx.createWithPendingSend('send-seeded-1');
 
   const started = await ctx.start();
 

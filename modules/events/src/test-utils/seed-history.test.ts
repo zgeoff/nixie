@@ -11,7 +11,7 @@ import type { HistoryRecord } from './seed-history.ts';
 
 async function setupTest() {
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
-  const ids = { uuid: () => crypto.randomUUID() };
+  const ids = { uuid: () => crypto.getRandomValues(new Uint8Array(16)).toHex() };
   const notes = buildNotesProjection(1);
 
   const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER]);
