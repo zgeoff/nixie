@@ -135,14 +135,18 @@ function foldEvent(held: Fields, event: Fields, seen: Set<string>): Fields {
     return held;
   }
 
-  const previousOutput = held['output_tokens'];
-  const output = usage['output_tokens'];
+  const totals = [
+    'input_tokens',
+    'output_tokens',
+    'cache_read_input_tokens',
+    'cache_creation_input_tokens',
+  ];
 
-  if (typeof previousOutput === 'number' && typeof output === 'number' && output < previousOutput) {
-    seen.add('decreasing-output');
+  if (totals.some((key) => hasDecreased(held[key], usage[key]))) {
+    seen.add('decreasing-usage');
   }
 
-  if (delta && typeof output === 'number') {
+  if (delta && typeof usage['output_tokens'] === 'number') {
     seen.add('final');
   }
 
@@ -151,10 +155,20 @@ function foldEvent(held: Fields, event: Fields, seen: Set<string>): Fields {
   const merged = { ...held, ...buildUpdates(usage) };
 
   if (isRecord(previous) && isRecord(cache)) {
+    const lifetimes = ['ephemeral_5m_input_tokens', 'ephemeral_1h_input_tokens'];
+
+    if (lifetimes.some((key) => cache[key] !== 0 && hasDecreased(previous[key], cache[key]))) {
+      seen.add('decreasing-usage');
+    }
+
     merged['cache_creation'] = { ...previous, ...buildUpdates(cache) };
   }
 
   return merged;
+}
+
+function hasDecreased(previous: unknown, current: unknown): boolean {
+  return typeof previous === 'number' && typeof current === 'number' && current < previous;
 }
 
 function buildUpdates(fields: Fields): Fields {

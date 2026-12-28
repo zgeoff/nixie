@@ -24,6 +24,14 @@ test('it writes each setting, and the path of each secret file, as nixie reads t
   });
 });
 
+test('it omits undefined settings and lets a secret file supply their value', () => {
+  const text = buildConfigText({ owner_name: undefined, impd_token_path: undefined }, [
+    'impd_token_path',
+  ]);
+
+  expect(text).toBe('"impd_token_path": "/run/secrets/impd-token"\n');
+});
+
 test('it refuses a top-level key in both settings and secretFiles without repeating its value', () => {
   const settings = { impd_token_path: '/custom/token' };
 

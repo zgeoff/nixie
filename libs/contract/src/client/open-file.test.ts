@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { toSettledResult } from '@zgeoff/std';
 import { readErrorStatus } from '../errors/read-error-status.ts';
 import type { NixieLinkOptions } from '../link/build-rpc-link.ts';
 import { openFile } from './open-file.ts';
@@ -117,9 +118,9 @@ test('it returns missing when the route holds no bytes for the file', async () =
 test.each([423, 507])('it preserves HTTP %i when the open request fails', async (status) => {
   const ctx = setupTest(() => new Response(null, { status }));
 
-  const result = await ctx.open('fle_3k9a').catch(readErrorStatus);
+  const result = await toSettledResult(ctx.open('fle_3k9a'));
 
-  expect(result).toBe(status);
+  expect(result.status === 'rejected' && readErrorStatus(result.reason)).toBe(status);
 });
 
 test.each([

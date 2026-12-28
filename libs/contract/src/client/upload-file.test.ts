@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { toSettledResult } from '@zgeoff/std';
 import { readErrorStatus } from '../errors/read-error-status.ts';
 import { uploadFile } from './upload-file.ts';
 
@@ -71,9 +72,9 @@ test.each([{ status: 403 }, { status: 422 }])(
 test.each([413, 431])('it preserves HTTP %i when the upload request fails', async (status) => {
   const ctx = setupTest(() => new Response(null, { status }));
 
-  const result = await ctx.upload(new File(['seed'], 'notes.txt')).catch(readErrorStatus);
+  const result = await toSettledResult(ctx.upload(new File(['seed'], 'notes.txt')));
 
-  expect(result).toBe(status);
+  expect(result.status === 'rejected' && readErrorStatus(result.reason)).toBe(status);
 });
 
 test.each([

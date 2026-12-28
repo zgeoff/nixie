@@ -5,7 +5,7 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>) {
   const hasInput = typeof fields['input_tokens'] === 'number' && (!seen || seen.has('start'));
 
   return {
-    counts: seen?.has('decreasing-output') ? null : parseCounts(fields),
+    counts: seen?.has('decreasing-usage') ? null : parseCounts(fields),
     hasInput,
     isFinal:
       hasInput &&

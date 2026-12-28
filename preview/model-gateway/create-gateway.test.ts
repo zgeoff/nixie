@@ -409,32 +409,53 @@ test('it passes split events through and charges the last delta once', async () 
   expect(ctx.lines).toStrictEqual([]);
 });
 
-test.each([{ outputs: [16, 1] }, { outputs: [16, 1, 18] }])(
-  'it estimates the entire reply when cumulative output falls, case %#',
-  async (row) => {
-    const ctx = setupTest('2026-03-30');
-    const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
-
-    const events = [
-      { type: 'message_start', message: { usage: { input_tokens: 100 } } },
-      ...row.outputs.map((output) => ({ type: 'message_delta', usage: { output_tokens: output } })),
-      { type: 'message_stop' },
-    ];
-
-    const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
-
-    ctx.setReply(() => new Response(text, { headers: { 'content-type': 'text/event-stream' } }));
-
-    const response = await ctx.post(body);
-    const reply = await response.text();
-
-    expect(reply).toBe(text);
-
-    expect(ctx.read()).toMatchObject({
-      providers: { anthropic: { day: { micros: body.length + 4096 + 50 } } },
-    });
+test.each([
+  { start: {}, updates: [{ output_tokens: 16 }, { output_tokens: 1 }] },
+  { start: {}, updates: [{ output_tokens: 16 }, { output_tokens: 1 }, { output_tokens: 18 }] },
+  { start: {}, updates: [{ input_tokens: 99, output_tokens: 1 }] },
+  {
+    start: { cache_read_input_tokens: 8 },
+    updates: [{ cache_read_input_tokens: 7, output_tokens: 1 }],
   },
-);
+  {
+    start: { cache_creation_input_tokens: 8 },
+    updates: [{ cache_creation_input_tokens: 7, output_tokens: 1 }],
+  },
+  {
+    start: { cache_creation: { ephemeral_5m_input_tokens: 8 } },
+    updates: [{ cache_creation: { ephemeral_5m_input_tokens: 7 }, output_tokens: 1 }],
+  },
+  {
+    start: { cache_creation: { ephemeral_1h_input_tokens: 8 } },
+    updates: [{ cache_creation: { ephemeral_1h_input_tokens: 7 }, output_tokens: 1 }],
+  },
+  {
+    start: { cache_creation_input_tokens: 8 },
+    updates: [{ cache_creation_input_tokens: 0, output_tokens: 1 }],
+  },
+])('it estimates the entire reply when a cumulative token count falls, case %#', async (row) => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+
+  const events = [
+    { type: 'message_start', message: { usage: { input_tokens: 100, ...row.start } } },
+    ...row.updates.map((usage) => ({ type: 'message_delta', usage })),
+    { type: 'message_stop' },
+  ];
+
+  const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
+
+  ctx.setReply(() => new Response(text, { headers: { 'content-type': 'text/event-stream' } }));
+
+  const response = await ctx.post(body);
+  const reply = await response.text();
+
+  expect(reply).toBe(text);
+
+  expect(ctx.read()).toMatchObject({
+    providers: { anthropic: { day: { micros: body.length + 4096 + 50 } } },
+  });
+});
 
 test('it counts a cancelled stream once without logging a provider failure', async () => {
   const ctx = setupTest('2026-03-30');
@@ -1150,6 +1171,7 @@ test.each([
 test.each([
   { cache: {}, micros: 51_520 },
   { cache: { ephemeral_5m_input_tokens: 80, ephemeral_1h_input_tokens: null }, micros: 51_570 },
+  { cache: { ephemeral_1h_input_tokens: 2100 }, micros: 51_620 },
   { cache: { ephemeral_1h_input_tokens: 0 }, micros: 9904 },
 ])('it charges $micros micros after a partial cache update', async (row) => {
   const micros = row.micros;

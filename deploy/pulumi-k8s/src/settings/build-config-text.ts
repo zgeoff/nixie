@@ -4,20 +4,23 @@ import { buildSecretFileName } from './build-secret-file-name.ts';
 import { parseSecretFileKey } from './parse-secret-file-key.ts';
 import type { EntryField } from './parse-secret-file-key.ts';
 
-type Settings = Readonly<Record<string, NixieSetting>>;
+type Settings = Readonly<Record<string, NixieSetting | undefined>>;
 
 // The text of nixie's config.yaml, with one key on each line. Each value is JSON, which YAML reads as
 // the same value, so a text that looks like a number stays a text.
 export function buildConfigText(settings: Settings, secretFileKeys: readonly string[]): string {
   const paths: (readonly [string, string])[] = [];
-  const filled: Record<string, NixieSetting> = { ...settings };
+
+  const filled = Object.fromEntries(
+    Object.entries(settings).filter(([, value]) => value !== undefined),
+  );
 
   for (const key of secretFileKeys) {
     const path = `${SECRETS_PATH}/${buildSecretFileName(key)}`;
     const target = parseSecretFileKey(key);
 
     if (target === null) {
-      if (Object.hasOwn(settings, key)) {
+      if (Object.hasOwn(filled, key)) {
         throw new Error(
           `secretFiles can't take ${key}: settings already has ${key}, so leave one of them out`,
         );
