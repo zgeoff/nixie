@@ -57,6 +57,7 @@ export async function writeLocalNixie(options: LocalNixieOptions) {
   const backupJob = createBackupJob({
     programPath: join(root, 'apps', 'backup-job', 'src', 'main.ts'),
     backupDir,
+    filesDir: env.NIXIE_FILES_DIR,
     storageDir: join(dataFolder, 'storage'),
   });
 

@@ -166,45 +166,57 @@ test('it streams a preview reply through verify and saves the reported spend for
     body: JSON.stringify(body),
   });
 
-  const streamBody = response.body;
+  const chunks: Uint8Array[] = [];
 
-  if (streamBody === null) {
-    throw new Error('Expected a streamed preview reply');
-  }
+  await response.body?.pipeTo(
+    new WritableStream<Uint8Array>({
+      write(chunk) {
+        chunks.push(chunk);
+        finish.resolve();
+      },
+    }),
+  );
 
-  const reader = streamBody.getReader();
+  expect({
+    status: response.status,
+    contentType: response.headers.get('content-type'),
+    chunks,
+    text: Buffer.concat(chunks).toString('utf8'),
+  }).toStrictEqual({
+    status: 200,
+    contentType: 'text/event-stream',
+    chunks: expect.toSatisfyAll((chunk: unknown) => chunk instanceof Uint8Array),
+    text: first + rest,
+  });
 
-  const decoder = new TextDecoder();
-
-  let text = '';
-
-  let chunk = await reader.read();
-
-  finish.resolve();
-
-  while (!chunk.done) {
-    if (!(chunk.value instanceof Uint8Array)) {
-      throw new TypeError('Expected bytes in the preview reply');
-    }
-
-    text += decoder.decode(chunk.value, { stream: true });
-
-    chunk = await reader.read();
-  }
-
-  const sent = await forwarded[0]?.text();
-
-  expect(response.status).toBe(200);
-  expect(response.headers.get('content-type')).toContain('text/event-stream');
-  expect(text + decoder.decode()).toBe(first + rest);
   expect(refused).toStrictEqual([]);
   expect(model.requests).toStrictEqual([body]);
-  expect(ctx.calls).toStrictEqual(['https://api.anthropic.com/v1/messages?beta=true']);
-  expect(forwarded[0]?.headers.get('anthropic-version')).toBe('2023-06-01');
-  expect(sent).toBe(JSON.stringify(body));
 
-  expect(ctx.read()).toMatchObject({
-    providers: { anthropic: { day: { micros: 12 }, month: { micros: 12 } } },
+  expect({
+    urls: ctx.calls,
+    version: forwarded[0]?.headers.get('anthropic-version'),
+    body: await forwarded[0]?.text(),
+  }).toStrictEqual({
+    urls: ['https://api.anthropic.com/v1/messages?beta=true'],
+    version: '2023-06-01',
+    body: JSON.stringify(body),
+  });
+
+  const day = {
+    start: '2026-03-30',
+    resetsAt: '2026-03-31T00:00:00.000Z',
+    micros: 12,
+    raise: null,
+    trippedAt: null,
+  };
+
+  const month = { ...day, start: '2026-03-01', resetsAt: '2026-04-01T00:00:00.000Z' };
+
+  expect(ctx.read()).toStrictEqual({
+    version: 4,
+    providers: { anthropic: { day, month } },
+    routes: { preview: { day, month } },
+    sandboxes: {},
   });
 });
 
