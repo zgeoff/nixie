@@ -121,8 +121,14 @@ async function setupTest() {
     return answerSeen(card, choice);
   };
 
+  const offerGrant = (grant: Grant, cause?: readonly SubjectRef[], probeCoverage?: boolean) =>
+    testHost.host.writePorts((wired) =>
+      rules.offerGrant(wired, subject, grant, cause, probeCoverage),
+    );
+
   return {
     first,
+    offerGrant,
     grants,
     runCards,
     answer,
@@ -130,7 +136,7 @@ async function setupTest() {
     offer: (grant: Grant, cause?: readonly SubjectRef[]) => {
       grants.set('tidy', grant);
 
-      return testHost.host.writePorts((wired) => rules.offerGrant(wired, subject, grant, cause));
+      return offerGrant(grant, cause);
     },
     stopBed: (id: string) => testHost.host.writePorts((wired) => stopBed(wired, id)),
     trim: (grant: Grant) =>
@@ -239,6 +245,48 @@ test('it keeps a due restoration restricted when the settings change', async () 
   const added = card.description.value.fields.filter((field) => field.label === 'Added tools');
 
   expect(added).toStrictEqual([{ label: 'Added tools', value: 'garden.weed' }]);
+});
+
+test('it offers a new tool after probing coverage with a restored card open', async () => {
+  const ctx = await setupTest();
+
+  const approved = { ...ctx.first, operations: ['garden.sow', 'garden.weed'] };
+  const current = { ...approved, had: ctx.first };
+
+  await ctx.offer(approved);
+  await ctx.answer('approve');
+  await ctx.settle(current, ctx.first);
+
+  const [restored] = await ctx.runCards();
+
+  invariant(restored?.description.kind === 'drawn');
+
+  await ctx.offerGrant(current, [], true);
+  await ctx.offer({ ...current, operations: [...current.operations, 'garden.dig'] });
+
+  const [card] = await ctx.runCards();
+
+  invariant(card?.description.kind === 'drawn');
+
+  const added = card.description.value.fields.filter((field) => field.label === 'Added tools');
+
+  expect(added).toStrictEqual([{ label: 'Added tools', value: 'garden.weed, garden.dig' }]);
+});
+
+test('it suppresses a refresh when the open card has no basis', async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer(ctx.first);
+
+  const [card] = await ctx.runCards();
+
+  invariant(card?.description.kind === 'drawn');
+
+  ctx.grants.delete('tidy');
+
+  const offered = await ctx.offerGrant(ctx.first);
+
+  expect({ offered, cards: await ctx.runCards() }).toStrictEqual({ offered: null, cards: [] });
 });
 
 test('it opens no card, then or later, when a rule of yours refuses it', async () => {

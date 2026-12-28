@@ -13,10 +13,10 @@ import type { OfferedRules } from './to-offered-rules.ts';
 export async function writeOffer(
   tx: WriteTx<TasksScope>,
   parts: Pick<TaskParts, 'options'>,
-  task: TaskItem & { readonly isWider?: boolean },
+  task: TaskItem,
 
   // that of the action which made the offer due
-  cause: readonly SubjectRef[],
+  ...[cause, probeCoverage = false]: [cause: readonly SubjectRef[], probeCoverage?: boolean]
 ): Promise<OfferedRules | null> {
   const rules = parts.options.rules;
 
@@ -24,14 +24,15 @@ export async function writeOffer(
     return null;
   }
 
-  const grant = { ...(await readOpenGrant(tx, parts, task)), isWider: task.isWider === true };
+  const grant = await readOpenGrant(tx, parts, task);
+
   const subject = { type: TASK_SUBJECT_TYPE, id: task.task_id };
 
   // A task outlives the one that started or changed it, so a pause or a forget of that one must not
   // reach the card. The card of the conversation's own task pops up there.
   const cardCause = findTaskID(cause) === undefined ? cause : [subject];
 
-  const proposal = await rules.offer(tx.wired, subject, grant, cardCause);
+  const proposal = await rules.offer(tx.wired, subject, grant, cardCause, probeCoverage);
 
   return toOfferedRules(proposal);
 }

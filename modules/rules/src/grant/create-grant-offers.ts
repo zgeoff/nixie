@@ -21,8 +21,9 @@ export interface GrantOffers {
     subject: SubjectRef,
     grant: Grant,
 
-    // what led to the offer, which its card names; left out, nothing did
-    cause?: readonly SubjectRef[],
+    // The card names what led to the offer. Before widening a grant, probe coverage of the
+    // whole current grant and clear any restriction on a restored offer. A refresh keeps it.
+    ...args: [cause?: readonly SubjectRef[], probeCoverage?: boolean]
   ) => Promise<GrantProposal | null>;
 
   readonly writeRestoredOffer: (
@@ -49,10 +50,10 @@ export function createGrantOffers(
   const writeOffer = async (
     tx: WriteTx<RulesScope>,
     subject: SubjectRef,
-    current: Grant & { readonly isWider?: boolean },
-    offer: Offer,
+    current: Grant,
+    ...[offer, probeCoverage = false]: [offer: Offer, probeCoverage?: boolean]
   ) => {
-    const previous = await writeOffersClosed(tx, subject, current.isWider !== true);
+    const previous = await writeOffersClosed(tx, subject, !probeCoverage);
 
     const restored = previous === null ? offer.restored : undefined;
     const restriction = previous?.restored;
@@ -106,7 +107,8 @@ export function createGrantOffers(
   };
 
   return {
-    writeOffer: (tx, subject, grant, cause = []) => writeOffer(tx, subject, grant, { cause }),
+    writeOffer: (tx, subject, grant, ...[cause = [], probeCoverage]) =>
+      writeOffer(tx, subject, grant, { cause }, probeCoverage),
     writeRestoredOffer: async (tx, subject, grant, restored) => {
       await writeOffer(tx, subject, grant, { cause: [subject], restored });
     },

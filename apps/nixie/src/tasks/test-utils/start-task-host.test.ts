@@ -3154,6 +3154,48 @@ test.each([
   });
 });
 
+test('it offers a new tool alongside the tool on an open restored card', async () => {
+  const ctx = await setupTest({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Lilies',
+    brief: 'Plant lilies.',
+    when: ctx.daily,
+    actions: ['yard_plant', 'shed_paint'],
+  });
+
+  await ctx.answer('approve');
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Lilies') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, actions: ['yard_plant'] });
+  await ctx.act('tasks.change', { taskID, actions: ['yard_plant', 'shed_paint'] });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const [restored] = await ctx.readQuestions();
+
+  invariant(restored?.operation === 'rules.grant');
+
+  await ctx.act('tasks.change', { taskID, actions: ['yard_plant', 'shed_paint', 'shed_order'] });
+
+  const [card] = await ctx.readQuestions();
+
+  invariant(card?.description.kind === 'drawn');
+
+  const added = card.description.value.fields.filter((field) => field.label === 'Added tools');
+
+  expect(added).toStrictEqual([{ label: 'Added tools', value: 'shed.order, shed.paint' }]);
+});
+
 test('it keeps a declined tool off a restored card after an account change', async () => {
   const ctx = await setupTest({ isRuled: true });
 

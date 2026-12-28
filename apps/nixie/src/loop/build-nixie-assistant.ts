@@ -425,8 +425,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     otherWork: [sessions.otherWork],
     ...(parts.taskRunners === undefined ? {} : { slots: parts.taskRunners }),
     rules: {
-      offer: (wired, task, grant, cause) =>
-        needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, cause),
+      offer: (wired, task, grant, ...args) =>
+        needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, ...args),
       takeBack: needs.ruling.takeBackGrant,
       trim: needs.ruling.trimGrant,
       parsePlaces: needs.ruling.parseGrantPlaces,

@@ -184,8 +184,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       isOwner: (actor) => actor.id === USER.id,
       findPrice: () => Promise.resolve(prices.dollarsEach),
       rules: {
-        offer: (wired, task, grant, cause) =>
-          rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }, cause),
+        offer: (wired, task, grant, ...args) =>
+          rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }, ...args),
         takeBack: rules.takeBackGrant,
         trim: rules.trimGrant,
         parsePlaces: rules.parseGrantPlaces,

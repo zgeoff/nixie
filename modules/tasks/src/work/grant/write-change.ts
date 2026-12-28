@@ -61,9 +61,7 @@ export async function writeChange(
 
   // Nothing left to ask of what the task had means that the user's rules cover all of it.
   const uncovered =
-    isMore && wasRunAgain
-      ? await writeOffer(tx, parts, { ...before, isWider: true }, change.cause)
-      : null;
+    isMore && wasRunAgain ? await writeOffer(tx, parts, before, change.cause, true) : null;
 
   const wasCovered =
     isMore && wasRunAgain && uncovered === null ? before.definition : before.covered;
