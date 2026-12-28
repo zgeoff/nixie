@@ -4,6 +4,7 @@ import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
 import { ModelFacts } from './model-facts.tsx';
 import type { ImagesSettings } from './types.ts';
 import { useImagesChange } from './use-images-change.ts';
@@ -61,15 +62,10 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
 
     saving.run({
       profiles: {
-        ...props.settings.profiles,
+        ...buildUnpricedProfiles(props.settings.profiles),
         [name.trim()]: {
           provider,
           model: model.trim(),
-          ...(provider === profile.provider &&
-          model.trim() === profile.model &&
-          profile.dollars !== undefined
-            ? { dollars: profile.dollars }
-            : {}),
           ...(unlisted && references !== '' ? { editReferences: Number(references) } : {}),
         },
       },
@@ -198,7 +194,7 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
                     Object.entries(props.settings.profiles).filter(([key]) => key !== props.name),
                   );
 
-                  saving.run({ profiles });
+                  saving.run({ profiles: buildUnpricedProfiles(profiles) });
                 }}
               >
                 Confirm removal

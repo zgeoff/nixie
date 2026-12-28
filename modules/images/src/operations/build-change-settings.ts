@@ -13,7 +13,9 @@ const changeSettingsInput = z.strictObject({
     .describe('The name of the profile that a draw takes when it names none.'),
   profiles: profilesField
     .optional()
-    .describe('Every profile by its name, in place of those before.'),
+    .describe(
+      'Every profile by its name, in place of those before. Leave out dollars, because a price sent here is ignored. A saved price stays while the name, provider and model of its profile stay the same.',
+    ),
 });
 
 const changeSettingsRefusal = z.discriminatedUnion('kind', [

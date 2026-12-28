@@ -33,5 +33,40 @@ check that request too. See [which tools the model can use](../architecture/assi
 1. In `apps/nixie/src/saved-stores/test-utils/`, add a story to `STORY_PARTS` that exercises the
    operations and workers that write events. Name the operations that read them.
 2. For a kind of event the story can't write, give the reason in `UNWRITTEN_KINDS`.
-3. Run `bun run stores:save`. Review and commit the changes in `apps/nixie/saved-stores/` with the
-   feature.
+3. Run `bun run stores:save`. It runs the whole story and records the shape of each event in
+   `shapes.txt`, one line per shape.
+4. Look in `apps/nixie/saved-stores/` for numbered folders, such as `0001`. Review the diff there as
+   the matching section below says, then commit it with the feature.
+
+### Before the first saved store
+
+With no numbered folder, the command rewrites `shapes.txt` with only the shapes the story writes now
+and saves no store. Save store `0001` only when the user asks for it, never as part of adding a
+feature.
+
+Review each removed line, because the tests catch only some of them. A test fails when the last line
+of a kind goes while a projection or a worker still names that kind, unless `UNWRITTEN_KINDS` gives
+a reason. No test fails when another line of the kind remains, or when no projection or worker names
+the kind. Find out why the line went:
+
+- **The story no longer reaches that case.** Restore that part of the story and run the command
+  again.
+- **You changed the event.** Compare the removed line with the added line of the same kind, and
+  check that they differ only as you intended. An installed nixie can still hold the old shape, and
+  no saved store tests it. Check that the projections and workers that read the event still accept
+  it.
+- **You removed the event or one of its cases.** Check that nixie can still open and rebuild a store
+  that holds the old events. If you meant to remove the last line of a kind that a projection or a
+  worker still names, give the reason in `UNWRITTEN_KINDS`. Give no reason for a kind that neither
+  names, because the test rejects it.
+
+### After the first saved store
+
+Once a numbered folder exists, the command only adds. When the story writes a new shape, expect
+added lines in `shapes.txt` and one new numbered folder, which holds the store of each story part
+that wrote a new shape. Otherwise, expect no changes. Restore any line or saved store that the diff
+shows as removed.
+
+A test opens every saved store with the current code, rebuilds its projections and compares the
+answers with the saved ones. If an older store fails, the current code no longer reads it as it did
+when the store was saved.
