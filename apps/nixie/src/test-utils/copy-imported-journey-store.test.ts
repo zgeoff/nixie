@@ -2,8 +2,9 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
-import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { openInlineStore, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -36,7 +37,7 @@ async function setupTest() {
 
   stack.defer(() => rm(folder, { recursive: true, force: true }));
 
-  const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
+  const clock = buildJourneyClock(Date.UTC(2026, 11, 28, 12));
 
   return {
     clock,
@@ -180,10 +181,17 @@ test('it keeps you signed in with the same user ID after an imported store resta
   expect(names).toIncludeSameMembers(shipped.map((rule) => rule.name));
 });
 
-test('it lets the model recall and retire imported memory without replaying messages after restart', async () => {
+test('it rebuilds imported history and lets the model recall and retire memory without repeating messages after restart', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
+  const store = await openInlineStore(imported.dataPath, { log: throwHookFailure });
+
+  try {
+    await seedStaleProjections(store);
+  } finally {
+    await store.close();
+  }
 
   const question = 'Which plant gets water on Thursdays?';
 
@@ -244,8 +252,9 @@ test('it lets the model recall and retire imported memory without replaying mess
   await waitFor(async () => {
     const texts = await ctx.readConversation(first.you);
 
-    expect(texts.slice(-2)).toStrictEqual([
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+    expect(texts.slice(-3)).toStrictEqual([
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 12 days 10 h late.',
+      `Report from the task "${reachable.job.name}":\n\nNoted.`,
       'Noted.',
     ]);
   });
@@ -311,12 +320,17 @@ test('it lets the model recall and retire imported memory without replaying mess
     return [readBlock(item.text), item.state, versions];
   });
 
+  const firstConversation = model.requests.find((body) => body.includes('Call the plumber'));
+
+  invariant(firstConversation);
+
   expect({
-    pinnedInFirstRequest: (model.requests[0] ?? '').includes(
+    repeatsKeptMessage: firstConversation.includes(reachable.messages.kept),
+    pinnedInFirstRequest: firstConversation.includes(
       String.raw`>\n${reachable.memory.pinned}\n</memory-text`,
     ),
-    isOnPinnedClock: /Wed 16 Dec, 12:\d\d, UTC/u.test(model.requests[0] ?? ''),
-    summaryInFirstRequest: (model.requests[0] ?? '').includes(
+    isOnPinnedClock: /Mon 28 Dec, 12:\d\d, UTC/u.test(firstConversation),
+    summaryInFirstRequest: firstConversation.includes(
       'Summary two (latest): tomatoes at seven; the owner asked nixie not to keep one detail.',
     ),
     every: everyItems,
@@ -328,6 +342,7 @@ test('it lets the model recall and retire imported memory without replaying mess
     afterRestart,
     requestsAfterRestart: model.requests.length - requestsBeforeRestart,
   }).toStrictEqual({
+    repeatsKeptMessage: false,
     pinnedInFirstRequest: true,
     isOnPinnedClock: true,
     summaryInFirstRequest: true,
@@ -351,9 +366,10 @@ test('it lets the model recall and retire imported memory without replaying mess
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
-      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
+      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 12 days 10 h late.',
+      `Report from the task "${reachable.job.name}":\n\nNoted.`,
       'Noted.',
       question,
       'The fern is retired.',
@@ -519,7 +535,6 @@ test('it lets the model read imported notes, tasks and reminders through its reg
       ['Plumber', 'delivered'],
       ['Kiln', 'delivered'],
       ['Bins', 'delivered'],
-      ['Starter', 'delivered'],
     ],
     modelReadLength: 29,
     isReadAsYouRead: true,
@@ -530,9 +545,10 @@ test('it lets the model read imported notes, tasks and reminders through its reg
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
-      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
+      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 12 days 10 h late.',
+      `Report from the task "${reachable.job.name}":\n\nNoted.`,
       'Noted.',
       question,
       'Here is the plan.',
@@ -591,12 +607,21 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   const tasks = await you.act('tasks.list', {});
   const reminders = await you.act('reminders.list', {});
 
+  invariant(tasks.kind === 'done');
+
+  const weekly = tasks.value.tasks.find((task) => task.name === reachable.job.name);
+
+  invariant(weekly);
+
+  const history = await you.act('tasks.runs', { taskID: weekly.taskID });
+
+  invariant(history.kind === 'done');
+
   expect({
     questions: questions.kind === 'done' ? questions.value : questions.kind,
-    taskNames:
-      tasks.kind === 'done'
-        ? tasks.value.tasks.map((task) => task.name ?? '').toSorted()
-        : tasks.kind,
+    taskNames: tasks.value.tasks.map((task) => task.name ?? '').toSorted(),
+    runs: history.value.runs.map((run) => run.startedBy),
+    nextAtMs: weekly.nextAtMs,
     reminders:
       reminders.kind === 'done'
         ? reminders.value.reminders.map((reminder) => [reminder.name, reminder.state])
@@ -606,21 +631,23 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   }).toStrictEqual({
     questions: [],
     taskNames: [reachable.tasks.held, reachable.tasks.open, reachable.job.name],
+    runs: [{ on: 'time.repeats', dueAtMs: Date.UTC(2026, 11, 26, 9), isLate: true }],
+    nextAtMs: Date.UTC(2027, 0, 2, 9),
     reminders: [
       ['Chimney', 'scheduled'],
       ['Plumber', 'delivered'],
       ['Kiln', 'delivered'],
       ['Bins', 'delivered'],
-      ['Starter', 'delivered'],
     ],
     beforeRestart: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
-      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
+      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 12 days 10 h late.',
+      `Report from the task "${reachable.job.name}":\n\nNoted.`,
       'Noted.',
     ],
     afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],
@@ -687,6 +714,97 @@ test('it runs the imported task after restart on Saturday at 09:00 and schedules
     runs: [[{ on: 'time.repeats', dueAtMs, isLate: false }, 'done', 'Seeds checked.']],
     state: 'waiting',
     nextDue: Date.UTC(2027, 0, 9, 9),
+  });
+});
+
+test('it limits Gmail searches to the account of the imported task', async () => {
+  const ctx = await setupTest();
+  const reachable = await ctx.readReachable();
+  const imported = await ctx.copyImport('journey');
+
+  const question = 'Find the bulb order.';
+
+  const answer: JourneyTurn = (body) => {
+    if (body.includes(question) && readModelToolResult(body, 'toolu_search') === null) {
+      return buildSearchTurn(['gmail_search'])(body);
+    }
+
+    if (body.includes(question) && !body.includes('toolu_market')) {
+      return {
+        blocks: [
+          {
+            type: 'tool_use',
+            name: 'gmail_search',
+            id: 'toolu_market',
+            input: { query: 'bulbs', accountID: marketID },
+          },
+          {
+            type: 'tool_use',
+            name: 'gmail_search',
+            id: 'toolu_allotment',
+            input: { query: 'bulbs', accountID: allotmentID },
+          },
+        ],
+        stopReason: 'tool_use',
+      };
+    }
+
+    return { blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' };
+  };
+
+  const model = createJourneyResponder(Array.from({ length: 10 }, () => answer));
+
+  const journey = await ctx.startDirect(imported, model);
+  const listed = await journey.you.act('tasks.list', {});
+  const accounts = await journey.you.act('google.list-accounts', {});
+
+  invariant(listed.kind === 'done' && accounts.kind === 'done');
+
+  const held = listed.value.tasks.find((task) => task.name === reachable.tasks.held);
+
+  const market = accounts.value.accounts.find(
+    (account) => account.address === 'market@bothy.example',
+  );
+
+  const allotment = accounts.value.accounts.find(
+    (account) => account.address === reachable.tasks.account,
+  );
+
+  invariant(held && market && allotment);
+
+  const marketID = market.accountID;
+  const allotmentID = allotment.accountID;
+
+  // The import has no saved message IDs. A search checks the account without needing one.
+  const changed = await journey.you.act('tasks.change', {
+    taskID: held.taskID,
+    actions: [...held.tools, 'gmail_search'],
+  });
+
+  invariant(changed.kind === 'done');
+
+  const posted = await journey.you.act('tasks.post', { to: held.taskID, text: question });
+
+  invariant(posted.kind === 'done' && held.nextAtMs !== null);
+
+  ctx.clock.advance(held.nextAtMs - ctx.clock.now());
+
+  const request = await waitFor(() => {
+    const found = model.requests.find((body) => body.includes('toolu_market'));
+
+    expect(found).toBeString();
+
+    return found;
+  });
+
+  invariant(request);
+
+  expect({
+    market: readModelToolResult(request, 'toolu_market'),
+    allotment: readModelToolResult(request, 'toolu_allotment'),
+  }).toStrictEqual({
+    market: expect.stringContaining('No Google account is connected that this work may use.'),
+    allotment: expect.stringContaining('Google ended the sign-in of this account.'),
   });
 });
 

@@ -29,7 +29,7 @@ export function buildScriptedReplies(
   reply: z.output<typeof controlRoutes.addReply.input>,
   clock: Pick<WaitClock, 'nowMs'>,
 ): ScriptedReply[] {
-  const forConversation = pickMatch(reply);
+  const turn = pickMatch(reply);
   const memory = reply.memory === undefined ? [] : buildMemoryReplies(reply.memory);
 
   const ruleCondition =
@@ -41,7 +41,7 @@ export function buildScriptedReplies(
       : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
   const places = buildPlaceReplies(reply);
-  const notebook = buildNotebookReplies(reply, forConversation);
+  const notebook = buildNotebookReplies(reply, {});
 
   const promptAppend =
     reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
@@ -52,16 +52,13 @@ export function buildScriptedReplies(
       : [];
 
   const serverTool = reply.serverTool === undefined ? [] : buildServerToolReplies(reply.serverTool);
-
-  const calls =
-    reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls, forConversation);
-
+  const calls = reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls);
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
   const computer = reply.computer === undefined ? [] : buildComputerReplies(reply.computer);
   const draw = reply.draw === undefined ? [] : buildImageReplies(reply.draw);
   const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
 
-  const replies = addToolSearches(named, [
+  const parent = addToolSearches(named, [
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
@@ -87,14 +84,23 @@ export function buildScriptedReplies(
       : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
     {
       text: reply.text,
-      ...forConversation,
       ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
     },
-    ...(reply.workingLine === undefined
-      ? []
-      : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
-    ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
+
+  const replies: ScriptedReply[] = [];
+
+  for (const entry of parent) {
+    replies.push({ ...entry, ...turn });
+  }
+
+  if (reply.workingLine !== undefined) {
+    replies.push({ text: reply.workingLine, when: isWorkingLineRequest });
+  }
+
+  if (reply.task !== undefined) {
+    replies.push(...addToolSearches([], buildTaskTurn(reply.task)));
+  }
 
   const firstCall = replies.findIndex((queued) => 'toolUse' in queued);
   const call = replies[firstCall];
@@ -112,10 +118,15 @@ function pickMatch(
   const name = reply.as;
 
   if (name !== undefined) {
-    return { when: (body) => hasText(body.system, `You are "${name}", a task`) };
+    return { when: buildTaskMatch(name) };
   }
 
   return reply.task === undefined ? {} : { when: isConversationTurn };
+}
+
+function buildTaskMatch(name: string) {
+  return (body: ScriptedBody) =>
+    !isWorkingLineRequest(body) && hasText(body.system, `You are "${name}", a task working for `);
 }
 
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
@@ -128,11 +139,12 @@ function buildTaskStart(task: TaskScript): ScriptedReply {
       name: 'tasks_create',
       input: persona === 'none' ? { ...start, context: { persona: false } } : start,
     },
-    when: isConversationTurn,
   };
 }
 
 function buildTaskTurn(task: TaskScript): ScriptedReply[] {
+  const isTaskTurn = buildTaskMatch(task.name);
+
   return [
     ...(task.memory === undefined ? [] : buildMemoryReplies(task.memory, isTaskTurn)),
     ...(task.askRecording === undefined
@@ -140,10 +152,6 @@ function buildTaskTurn(task: TaskScript): ScriptedReply[] {
       : buildRecordingReplies(task.askRecording, { when: isTaskTurn })),
     { text: task.reply, when: isTaskTurn },
   ];
-}
-
-function isTaskTurn(body: ScriptedBody): boolean {
-  return !isConversationTurn(body) && !isWorkingLineRequest(body);
 }
 
 // Only the prompt of a task says that it is one. The ask for a working line is no turn.

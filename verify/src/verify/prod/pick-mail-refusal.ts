@@ -7,9 +7,7 @@ export interface MailState {
   readonly failedReads: number;
 }
 
-// How the assistant's mailbox does, and why the check fails, or null when nixie reads the mailbox and
-// no read failed since the time. Only the event names leave the log, because the reason of a failure
-// can quote a mail.
+// A failure reason can quote mail, so only known states and event names leave the log.
 export function pickMailRefusal(
   logText: string,
   sinceMs: number,
@@ -17,9 +15,12 @@ export function pickMailRefusal(
   const lines = logText.split('\n').flatMap((line) => parseLogLine(line) ?? []);
 
   // nixie writes a line only when the health changes, so the last one can be older than the time
-  const health =
+  const reported =
     lines.findLast((line) => line.event === 'trigger_source.health' && line.source === 'mail')
       ?.health ?? null;
+
+  const health =
+    reported === 'running' || reported === 'unhealthy' || reported === 'stopped' ? reported : null;
 
   const failed = collectFailures(lines, sinceMs);
   const state = { health, failedReads: failed.length };
@@ -29,7 +30,7 @@ export function pickMailRefusal(
 
     return {
       state,
-      refusal: `${String(failed.length)} read(s) of the mailbox failed since the check mail went, as these lines of the log say: ${events}`,
+      refusal: `${String(failed.length)} mailbox failure(s) in the check window or still unresolved: ${events}`,
     };
   }
 
@@ -52,21 +53,38 @@ const WORKER_EVENTS: ReadonlySet<string> = new Set([
   'kernel.worker_recovered',
 ]);
 
+// The host and worker log separately without a shared round ID. Limit pairing to nearby lines.
+const MAX_PAIR_DELAY_MS = 1000;
+
 function collectFailures(lines: readonly LogLine[], sinceMs: number): readonly LogLine[] {
   const isSince = (line: LogLine) => Date.parse(line.time ?? '') >= sinceMs;
-  const reads = lines.filter((line) => FAILED_EVENTS.has(line.event) && isSince(line));
-
-  // nixie writes a line for the worker beside each of these, so counting both would count one twice
-  if (reads.length > 0) {
-    return reads;
-  }
 
   const rounds = lines.filter(
-    (line) => line.worker === 'mail.poll' && WORKER_EVENTS.has(line.event),
+    (line) =>
+      FAILED_EVENTS.has(line.event) ||
+      (line.worker === 'mail.poll' && WORKER_EVENTS.has(line.event)),
   );
 
-  // a failure that repeats writes one line, so the last one still holds however old it is
-  return rounds.filter(
-    (line) => line.event === 'kernel.worker_failed' && (isSince(line) || line === rounds.at(-1)),
-  );
+  const lastWorker = rounds.findLast((line) => WORKER_EVENTS.has(line.event));
+
+  return rounds.filter((line, index) => {
+    if (FAILED_EVENTS.has(line.event)) {
+      return isSince(line);
+    }
+
+    if (line.event !== 'kernel.worker_failed' || (!isSince(line) && line !== lastWorker)) {
+      return false;
+    }
+
+    // A host error fails its worker round. An unreadable message lets the round continue.
+    const previous = rounds[index - 1];
+
+    if (previous?.event !== 'mail.host_read_failed' || !isSince(previous)) {
+      return true;
+    }
+
+    const delayMs = Date.parse(line.time ?? '') - Date.parse(previous.time ?? '');
+
+    return !(delayMs >= 0 && delayMs <= MAX_PAIR_DELAY_MS);
+  });
 }

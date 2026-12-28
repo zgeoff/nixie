@@ -601,6 +601,44 @@ test('it searches the web, opens a hit, then reads on in the page that came', ()
   ]);
 });
 
+test.each([
+  {
+    script: {
+      as: 'Tides',
+      memory: 'Check the pier.',
+      codeRun: { language: 'bash' as const, program: 'echo tide' },
+    },
+    expected: ['log_read', 'memory_remember', 'tool_search', 'code_run', 'Ready.'],
+    conversation: [],
+  },
+  {
+    script: {
+      task: {
+        name: 'Tides',
+        brief: 'Check the pier.',
+        memory: 'Use the pier.',
+        askRecording: { question: 'When is high tide?' },
+        reply: 'High at noon.',
+      },
+    },
+    expected: ['log_read', 'memory_remember', 'tool_search', 'recordings_ask', 'High at noon.'],
+    conversation: ['tool_search', 'tasks_create', 'Ready.'],
+  },
+])('it reserves $expected for Tides when another scheduled task asks first', (row) => {
+  const replies = buildScriptedReplies({ text: 'Ready.', ...row.script }, { nowMs: () => 0 });
+
+  const collectReplies = (system: string) =>
+    replies
+      .filter((reply) => reply.when?.({ system: [{ type: 'text', text: system }] }) !== false)
+      .map((reply) => ('toolUse' in reply ? reply.toolUse.name : reply.text));
+
+  expect({
+    other: collectReplies('You are "Birds", a task working for Wren.'),
+    conversation: collectReplies('You are nixie.'),
+    own: collectReplies('You are "Tides", a task working for Wren.'),
+  }).toStrictEqual({ other: [], conversation: row.conversation, own: row.expected });
+});
+
 test('it makes the calls as one task before its reply, and answers no other thread', () => {
   const replies = buildScriptedReplies(
     {
