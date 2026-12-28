@@ -3111,14 +3111,16 @@ test('it carries the summary and the new question into the conversation after a 
   const resumed = ctx.readUserTexts(3);
 
   expect({
-    forgotten: JSON.stringify(ctx.requests.slice(2)).includes('blue pot'),
+    keepsMessageDuringSummary: ctx.readUserTexts(2).some((text) => text.includes('blue pot')),
+    keepsMessageAfterSummary: resumed.some((text) => text.includes('blue pot')),
     question,
     instruction: ctx.readLastUserText(2),
     summary: resumed.filter((text) => text.startsWith('<system-message type="summary"')),
     pending: resumed.filter((text) => text.includes('Will it rain?')),
     last: ctx.readLastUserText(3),
   }).toStrictEqual({
-    forgotten: false,
+    keepsMessageDuringSummary: true,
+    keepsMessageAfterSummary: true,
     question: expect.stringMatching(/^<owner-message id="msg_\w+"[^>]*>\nWill it rain\?\n/u),
     instruction: expect.stringMatching(/^<system-message type="compaction"/u),
     summary: [expect.stringContaining('The garden is watered.')],

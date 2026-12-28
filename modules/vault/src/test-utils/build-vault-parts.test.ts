@@ -231,7 +231,7 @@ async function setupTest() {
       ...stamp(2000),
       kind: 'timers.set',
       subject: { type: 'timers.timer', id: 'vault/entry-0' },
-      references: [{ role: 'copies', target: { type: 'vault.entry', id: 'entry-0' } }],
+      references: [{ role: 'serves', target: { type: 'vault.entry', id: 'entry-0' } }],
       content: {
         kind: 'present',
         payload: { key: 'vault/entry-0', topic: 'vault', dueAtMs: 9000, payload: {} },
