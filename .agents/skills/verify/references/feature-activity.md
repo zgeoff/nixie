@@ -2,7 +2,7 @@
 
 The Activity page shows each action that nixie took, with its words and the rule behind it. During a
 long turn, the conversation shows one short line about what the assistant is doing. After the turn,
-you can open each tool it used, and forget what the tool was given and what came back.
+you can open each tool it used, and forget the action's input and result.
 
 ## Sub-features
 
@@ -14,7 +14,8 @@ you can open each tool it used, and forget what the tool was given and what came
   the note is private. An opened row also says when a program waits for the user's approval, and
   when an approved program has not finished. An opened row has no "Forget".
 - forget: in the conversation, press "Used 1 tool" under a turn that ended, open a tool, and press
-  "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list, and its words go.
+  "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list. Check that Activity
+  hides the action's input and result.
 - working-line: beside the spinner, a line appears in a turn that has used a tool and is 6 seconds
   old. The line disappears when a card waits or the turn ends.
 
@@ -45,7 +46,9 @@ Forget an earlier message while the turn is held. Check that the turn continues.
 
 After the turn, stay on the page. Wait for "The count is in.", then click "Used 4 tools" and a
 "notebook_write" by their refs, because each button's name starts with an arrow. Press "Forget",
-then "Forget for good". Then find the same action on the Activity page, under its operation's name:
+then "Forget for good". Open the note in Notebook and check its text is unchanged. Check the
+transcript still holds the tool call. Find the action by its ID in Activity and confirm its details
+are gone:
 
 ```wringer
 bun verify browser goto /activity

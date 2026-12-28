@@ -31,7 +31,8 @@ so the assistant can decide whether to ask again.
 - A rerun continues the original execution. With fresh data, the script could take another branch
   after you answer a question.
 - You can mean to send the same thing twice, such as a test email.
-- Reading again after a forget would either change the script's path or keep what you forgot.
+- Repeating a call after you forget the action could run it twice. Forgetting an item the action
+  read leaves the action's own result available for replay until it expires.
 
 ## Rejected alternatives
 
