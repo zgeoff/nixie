@@ -36,8 +36,10 @@ Before you reset the preview, check which services you need for the map.
 - Run `action reset-data` only when nobody else is using the preview, because it deletes everything
   they made there. Run it again with no `--model` when you finish, so the next person finds the real
   model.
-- Switching models leaves the other services in place. Use `local` for the stand-ins in the
-  [recordings map](feature-recordings.md) and the [texts map](feature-texts.md).
+- A scripted reset on `preview` leaves the real web service in place. Skip searches and fetches
+  there because they can send live requests. Use `local` with the scripted model for the stand-ins
+  in the [web map](feature-web.md), [recordings map](feature-recordings.md) and
+  [texts map](feature-texts.md).
 - The gateway refuses real model requests once spending reaches $2 for the UTC day or $2 for the UTC
   month. It records charges after replies, so requests already in progress can take spending over
   either limit. A new preview starts at zero. To keep checking, switch to scripted replies.

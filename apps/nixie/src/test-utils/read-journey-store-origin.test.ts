@@ -94,32 +94,32 @@ async function setupTest() {
   };
 }
 
-test('it reads a fresh install as fresh, so an imported journey on it fails its check', async () => {
+test('it rejects a fresh install as an activated import', async () => {
   const ctx = await setupTest();
   const store = await ctx.writeFresh();
-  const origin = await ctx.readOrigin(store.dataPath);
+  const activatedImport = await ctx.readOrigin(store.dataPath);
 
-  expect(origin).toStrictEqual({ kind: 'fresh' });
+  expect(activatedImport).toBe(false);
 });
 
 test('it identifies an activated import and keeps its owner ID', async () => {
   const ctx = await setupTest();
   const store = await ctx.copyImport();
-  const origin = await ctx.readOrigin(store.dataPath);
+  const activatedImport = await ctx.readOrigin(store.dataPath);
   const owner = await ctx.readOwner(store);
 
-  expect({ origin, ownerID: owner.id }).toStrictEqual({
-    origin: { kind: 'imported' },
+  expect({ activatedImport, ownerID: owner.id }).toStrictEqual({
+    activatedImport: true,
     ownerID: '5846ae12-9b9a-4e11-a626-16ef25970908',
   });
 });
 
-test('it reads an unfinished installation as staged, never as fresh', async () => {
+test('it rejects an unfinished installation as an activated import', async () => {
   const ctx = await setupTest();
 
   await ctx.stage();
 
-  const origin = await ctx.readOrigin(ctx.dataPath);
+  const activatedImport = await ctx.readOrigin(ctx.dataPath);
 
-  expect(origin).toStrictEqual({ kind: 'staged' });
+  expect(activatedImport).toBe(false);
 });

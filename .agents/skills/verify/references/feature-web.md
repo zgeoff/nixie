@@ -23,6 +23,10 @@ pastes the search key on the "Web search" page, `/web-search`.
 
 ## How to drive it
 
+Run these checks only on `local` with the scripted model. On `preview`, even a scripted reply can
+send a real search or fetch. On `local`, use only the search service and the two sites in
+[Gotchas](#gotchas).
+
 Save a key first. To have the search service refuse each search, save `refused-key`. To have it ask
 nixie to wait a minute, save `limited-key`. Searches work with any other key:
 

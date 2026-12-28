@@ -73,11 +73,12 @@ To change the port or the address on this host, edit `.env`, and change `origin`
 ## Put a proxy in front
 
 nixie speaks plain HTTP, and needs an HTTPS origin for any address but `localhost`. Point your proxy
-at `NIXIE_BIND` and `NIXIE_PORT` from `.env`, and turn these on:
+at `NIXIE_BIND` and `NIXIE_PORT` from `.env`.
 
-- WebSocket upgrades, because every page reads live changes over one;
-- HTTP/2 to the browser, because a browser opens only six HTTP/1.1 connections to an address, and
-  each nixie window holds one.
+- Turn off response buffering. Each page reads live changes from a streaming `fetch` response.
+- Enable HTTP/2 or HTTP/3 to the browser so tabs can share a connection. On HTTP/1.1 each open
+  stream takes a connection, so hidden tabs close their streams.
+- Allow WebSocket upgrades for features such as calls and the live desktop.
 
 nixie reads its address from `origin` alone, and trusts no forwarded header.
 

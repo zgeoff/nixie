@@ -18,6 +18,28 @@ async function setupTest() {
 }
 
 test.each([
+  {
+    image: 'apps/backup-job',
+    files: [
+      'adapters/computer-guest/src/main.ts',
+      'adapters/draw-chromium/src/main.ts',
+      'apps/backup-job/src/main.ts',
+      'apps/nixie/src/main.ts',
+      'bun.lock',
+      'modules/book/package.json',
+    ],
+  },
+  {
+    image: 'apps/nixie',
+    files: [
+      'adapters/computer-guest/src/main.ts',
+      'adapters/draw-chromium/src/main.ts',
+      'apps/backup-job/src/main.ts',
+      'apps/nixie/src/main.ts',
+      'bun.lock',
+      'modules/book/package.json',
+    ],
+  },
   { image: 'guests/code', files: [] },
   {
     image: 'guests/computer',
@@ -32,6 +54,8 @@ test.each([
     files: [
       'adapters/computer-guest/src/main.ts',
       'adapters/draw-chromium/src/main.ts',
+      'apps/backup-job/src/main.ts',
+      'apps/nixie/src/main.ts',
       'bun.lock',
       'modules/book/package.json',
       'preview/run-preview.ts',
@@ -48,6 +72,9 @@ test.each([
   for (const path of [
     'adapters/computer-guest/src/main.ts',
     'adapters/draw-chromium/src/main.ts',
+    'apps/backup-job/src/main.ts',
+    'apps/nixie/src/main.ts',
+    'apps/nixie/src/test-utils/fixtures/imported/example.db.gz',
     'apps/nixie/src/test-utils/fixtures/imported/files/example',
     'bun.lock',
     'modules/book/package.json',

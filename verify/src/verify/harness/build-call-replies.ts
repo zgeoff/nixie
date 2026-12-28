@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { z } from 'zod';
@@ -60,11 +61,22 @@ type EarlierResult = z.output<typeof earlierResultSchema>;
 
 // The call input can identify a result, but only the result can supply the field.
 function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
-  const items = collectToolResults(body, earlier.from).flatMap((result) =>
+  const wanted = Object.entries(earlier.where ?? {});
+  const results = collectToolResults(body, earlier.from);
+  const latest = results.at(-1);
+  const output = latest?.value;
+
+  const selected =
+    latest &&
+    isRecord(output) &&
+    Object.hasOwn(output, earlier.field) &&
+    wanted.every(([key]) => Object.hasOwn(latest.input, key) && !Object.hasOwn(output, key))
+      ? results.findLast((result) => wanted.every(([key, value]) => result.input[key] === value))
+      : latest;
+
+  const items = collectPages(results, selected).flatMap((result) =>
     listItems(result, earlier.field),
   );
-
-  const wanted = Object.entries(earlier.where ?? {});
 
   const found = items
     .filter((item) => isRecord(item))
@@ -79,6 +91,41 @@ function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
   );
 
   return found[earlier.field];
+}
+
+function collectPages(results: ToolResult[], selected: ToolResult | undefined): ToolResult[] {
+  if (selected === undefined) {
+    return [];
+  }
+
+  const pages = [selected];
+  let page = selected;
+
+  for (let index = results.indexOf(selected) - 1; index >= 0; index--) {
+    const previous = results[index];
+    const after = page.input['after'];
+    const value = page.value;
+
+    if (
+      !isRecord(value) ||
+      (typeof after !== 'string' && typeof after !== 'number') ||
+      !previous ||
+      !isRecord(previous.value) ||
+      previous.value['next'] !== after ||
+      !isDeepStrictEqual({ ...previous.input, after }, page.input) ||
+      !Object.entries(previous.value).some(
+        ([key, items]) => Array.isArray(items) && Array.isArray(value[key]),
+      )
+    ) {
+      break;
+    }
+
+    pages.unshift(previous);
+
+    page = previous;
+  }
+
+  return pages;
 }
 
 function listItems(result: ToolResult, field: string): readonly unknown[] {

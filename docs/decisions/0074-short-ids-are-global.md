@@ -1,7 +1,7 @@
 # 0074: Short IDs are global, minted by the kernel
 
 - Date: 2026-12-17
-- Updated: 2026-12-26
+- Updated: 2026-12-28
 - Decided by: the user
 - Status: decided
 
@@ -18,8 +18,14 @@ have to differ.
 You and the model share short IDs. The regular tools and the typed client translate full IDs to
 short IDs and back, so a feature doesn't handle short IDs. A feature may look one up itself when the
 model wrote it inside text that nixie stores as written, such as a script. An erased subject's short
-ID resolves to "not found". Lookup takes the whole string, so a short ID imported from v1, which has
-no underscore, still resolves, and a new ID never takes its shape.
+ID resolves to "not found". Lookup takes the whole string. An imported short ID can have an
+underscore or omit it.
+
+## Current client behavior
+
+The typed client still differs from this decision. When you call an operation that takes a stored
+ID, pass the ID you got from its list or read operation. The client sends that value unchanged. The
+assistant can use short IDs in [tool calls](../architecture/platform/event-log.md).
 
 ## Why
 

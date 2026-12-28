@@ -61,11 +61,8 @@ const readSchema = z.looseObject({ version: z.string() });
 
 // The edit names the version that the model read, so the model reads the skill first.
 function getReadVersion(body: ScriptedBody, name: string): string {
-  const read = collectToolResults(body, 'skills_read').findLast(
-    (result) => result.input['name'] === name,
-  );
-
-  const found = readSchema.safeParse(read?.value).data;
+  const read = collectToolResults(body, 'skills_read').at(-1);
+  const found = read?.input['name'] === name ? readSchema.safeParse(read.value).data : undefined;
 
   invariant(found !== undefined, `the request holds no read of the skill ${name}`);
 

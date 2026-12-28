@@ -53,12 +53,13 @@ function buildNoteWrites(notebook: NonNullable<NotebookScript['notebook']>): Scr
 const writtenSchema = z.looseObject({ noteID: z.string() });
 
 function getWrittenNoteID(body: ScriptedBody, title: string, isPrivate: boolean): string {
-  const write = collectToolResults(body, 'notebook_write').findLast(
-    (result) =>
-      result.input['title'] === title && (result.input['isPrivate'] === true) === isPrivate,
-  );
+  const position = isPrivate ? -1 : -2;
+  const write = collectToolResults(body, 'notebook_write').at(position);
 
-  const written = writtenSchema.safeParse(write?.value).data;
+  const written =
+    write?.input['title'] === title && (write.input['isPrivate'] === true) === isPrivate
+      ? writtenSchema.safeParse(write.value).data
+      : undefined;
 
   invariant(written !== undefined, `the request holds no written note "${title}"`);
 
@@ -81,11 +82,10 @@ function buildNoteForget(noteID: string): ScriptedReply[] {
 const readSchema = z.looseObject({ version: z.int() });
 
 function getReadVersion(body: ScriptedBody, noteID: string): number {
-  const read = collectToolResults(body, 'notebook_read').findLast(
-    (result) => result.input['noteID'] === noteID,
-  );
+  const read = collectToolResults(body, 'notebook_read').at(-1);
 
-  const found = readSchema.safeParse(read?.value).data;
+  const found =
+    read?.input['noteID'] === noteID ? readSchema.safeParse(read.value).data : undefined;
 
   invariant(found !== undefined, `the request holds no read of the note ${noteID}`);
 

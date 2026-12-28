@@ -3,6 +3,17 @@ import { buildComputerReplies } from './build-computer-replies.ts';
 import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
 import { getReplyContent } from './test-utils/get-reply-content.ts';
 
+test.each(['browser_read', 'browser_click'])('it refuses %s after a failed second open', (use) => {
+  const [reply] = buildComputerReplies([{ use }]);
+
+  const body = buildScriptedBody([
+    { name: 'computer_browser_open', input: {}, result: '{"tabID":"t1","viewID":"v1"}' },
+    { name: 'computer_browser_open', input: {}, result: 'Refused' },
+  ]);
+
+  expect(() => getReplyContent(reply, body)).toThrow(/the computer/u);
+});
+
 test('it names the view, the tab and the control that the computer last showed', () => {
   const replies = buildComputerReplies([
     { use: 'browser_open', input: { url: 'http://tide-shop.example/' } },

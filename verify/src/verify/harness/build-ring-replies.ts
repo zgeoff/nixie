@@ -54,7 +54,10 @@ function getLastCallID(body: ScriptedBody): string {
           'calls_ring',
         ).at(-1);
 
-        callID = ringResult.safeParse(result?.value).data?.callID ?? callID;
+        if (result !== undefined) {
+          callID = ringResult.safeParse(result.value).data?.callID;
+        }
+
         continue;
       }
 

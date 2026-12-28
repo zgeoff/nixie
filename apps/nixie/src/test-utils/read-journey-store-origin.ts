@@ -3,32 +3,18 @@ import { openSqliteStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 
-export type JourneyStoreOrigin =
-  | { readonly kind: 'fresh' }
-  | { readonly kind: 'staged' }
-  | { readonly kind: 'imported' };
-
-// Whether the store at dataPath came from a fresh install, an unfinished installation, or an
-// activated import. An imported journey checks this before it starts, so a store that fell back to
-// a fresh install fails the journey.
-export async function readJourneyStoreOrigin(dataPath: string): Promise<JourneyStoreOrigin> {
+export async function readJourneyStoreOrigin(dataPath: string): Promise<boolean> {
   const opened = await openSqliteStore(dataPath, { log: throwHookFailure });
 
   invariant(opened.kind === 'opened', `the journey store did not open: ${opened.kind}`);
 
-  let installation: Awaited<ReturnType<typeof readInstallation>>;
-
   try {
-    installation = await readInstallation(opened.store);
+    const installation = await readInstallation(opened.store);
+
+    invariant(installation !== null, 'the journey store holds no installation');
+
+    return installation.state === 'active' && installation.summary !== null;
   } finally {
     await opened.store.close();
   }
-
-  invariant(installation !== null, 'the journey store holds no installation');
-
-  if (installation.state === 'staged') {
-    return { kind: 'staged' };
-  }
-
-  return installation.summary === null ? { kind: 'fresh' } : { kind: 'imported' };
 }
