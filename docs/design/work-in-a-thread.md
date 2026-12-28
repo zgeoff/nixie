@@ -156,20 +156,42 @@ interface Assignment {
 - Do not carry over a completed check's trigger, approval, return or report. A follow-up is ordinary
   chat. Keep a later answer to an old action with its original assignment. A new message cannot
   revive a stopped action.
-- A continuing schedule reuses a dedicated thread. Between checks, a direct post starts ordinary
-  chat. At the next firing, end that chat assignment only if idle and select the check in the same
-  transaction. Refuse later replies to the ended assignment. Keep late results with their original
-  source. Afterward a new post continues from the check.
-- Treat an unread delivery, active turn, pending action or wait as busy. If the chat is busy or the
-  selected agent at firing differs from the scheduled agent, open a new dedicated thread for this
-  and future checks. Leave the old chat untouched. Show the new thread on the schedule. Switching
-  away and back alone doesn't move a schedule.
+- For a [schedule that reuses a thread](#when-a-check-comes-due-during-chat), deliver the check
+  there even during a conversation.
 - Apply existing overlap choices only to an unfinished occurrence of that schedule. With `count`,
   deliver the trigger to the active check. With `wait`, defer it. With `skip`, ignore it. Keep the
-  scheduler's existing exceptions for idle checks. Never deliver a trigger to ordinary chat.
+  scheduler's existing exceptions for idle checks. Chat alone never counts as an overlapping check.
 - For any thread, allow the user to switch while another agent still has outstanding actions.
-  Preserve those actions and recipients. Keep one current recipient for new posts. Don't create an
-  independent background check inside the chat that requested it.
+  Preserve those actions and recipients. Keep one current recipient for new posts. A check starts in
+  its own thread. It can reuse that thread on later firings.
+
+### When a check comes due during chat
+
+At 08:59 you ask why bikes cost extra. At 09:00 the weekly check comes due while the agent is
+answering. Deliver the scheduled message once in Ferry fares, in the same order as other inputs. Let
+the agent finish the reply already in progress. For the same agent, take ready inputs in recorded
+order. A waiting action becomes ready when its answer arrives. Newer chat messages cannot push the
+check back.
+
+- Record the firing and its delivery together using the
+  [existing retry key](work-in-a-thread/ownership.md#commit-and-replay). A new occurrence has its
+  own assignment and inbox in the same visible thread. Give it the permitted history and its
+  scheduled limits. Never mix a chat reply and a scheduled report in one turn.
+- If you're chatting with the scheduled agent when the firing commits, route new posts to the check.
+  Show the active check beside the message box. “Include a bike” now goes to the check. Leave
+  earlier posts with their original recipient. Restore the previous chat when the check ends unless
+  you switched in the meantime. Apply the same history limits as a follow-up. Never copy raw tool
+  results. If no chat existed, the next post starts a follow-up as usual.
+- An approval or wait belongs only to the assignment that requested it. Either assignment may resume
+  when its answer arrives. Only the check's own outstanding work keeps the occurrence open. An
+  unread chat post or pending chat approval never defers the firing.
+- Use the selection at firing, even if you switched away and back earlier. If you've selected a
+  different agent, keep the scheduled agent and address new posts to the chosen agent. Use **Reply**
+  on the scheduled message to address the active check. Exclude its inputs and results from a blind
+  reviewer's context and searches. Neither agent needs to wait for the other's turn in this case.
+- Only the check's final reply can supply its report. The explanation about bikes stays in Ferry
+  fares. After a restart, redelivering the firing cannot create a second check, duplicate the report
+  or swallow the question.
 
 ### Messages and context
 

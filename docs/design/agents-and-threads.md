@@ -103,11 +103,13 @@ You can [pick up an overnight comparison](work-in-a-thread/continuity.md) by ask
 the assistant would take. If you ask the assistant to keep the answer for later, it can use the
 result next time you write without interrupting you when the answer arrives.
 
-A schedule can start a fresh thread each Friday or reuse a dedicated thread, including its permitted
-chat history. If you're still chatting there or have switched agents when the check starts, the
-schedule moves to a fresh thread and leaves your chat alone. Write in last Friday's thread for an
-answer now. Choose **Leave for next check** on the schedule to send a note once next Friday. Edit
-the schedule to change every future check.
+A schedule can start a fresh thread each Friday or reuse one thread. If you keep chatting in Ferry
+fares until Friday's check comes due, the check arrives in that same thread on schedule. If you've
+switched agents, the scheduled agent still does the check. Use **Reply** on the check to write to
+that agent directly.
+
+Write in Ferry fares for an answer now. Choose **Leave for next check** on the schedule to send a
+note once next Friday. Edit the schedule to change every future check.
 
 You can keep chatting while the agent checks fares. You can interrupt a reply, stop the current
 check or cancel future checks separately.

@@ -72,9 +72,14 @@ For a fresh weekly check with a private report, replace the last paragraph with 
 > check starts fresh. Call turn_end_silently last to finish without more text. A silent finish posts
 > no report.
 
-For a schedule that keeps one thread, replace both sentences about finishing and starting fresh.
+For a [schedule that reuses a thread](../work-in-a-thread.md#when-a-check-comes-due-during-chat),
+use this paragraph instead.
 
-> When nothing remains pending, this check ends. The next check keeps the permitted context.
+> Read the scheduled message to see what to check. You may receive it while you're talking with Kit
+> here. Kit alone receives the check's final reply in the trip chat. Keep ordinary chat replies
+> here. You can read new messages while waiting for approval. When this check has nothing pending,
+> it finishes. Call turn_end_silently last to finish without more text. A silent finish posts no
+> report.
 
 For a deferred return, say “Your final reply waits in your trip chat until you next read the chat.”
 For no return or post, say “Your reply stays here.” Omit any promise to send a status when there is
@@ -158,8 +163,9 @@ threads_stop(threadID, messageID)
 schedules_create(when, message, agentID?, model?, tools?, reuseThread?, returnOn?, report?)
   Sets up a check and returns scheduleID and version. Supply a trigger and
   the message for each check. Each start opens a fresh thread unless you set
-  reuseThread. Results wait for your next turn by default. Use the same
-  delivery choices and tool limits as threads_create.
+  reuseThread. Then checks arrive there even during chat. Results wait for
+  your next turn by default. Use the same delivery choices and tool limits
+  as threads_create.
 
 schedules_list(cursor?)
   Lists permitted schedules with IDs, versions, triggers and links to checks.
@@ -243,9 +249,10 @@ type Reply = { messageID: string; text: string };
 - Keep [return and lookup](continuity.md#contracts) separate from posting a report. Give the agent
   permitted thread addresses for its callers and correspondents. A delivery address grants no read
   access. A reply to an existing message must stay with the original recipient across a switch.
-  Resolve replyTo from the permitted message and its sender. If the original assignment has ended,
-  reject the reply. Never wake a replacement. A new post goes to the selected agent. Keep quotes,
-  origin and authorship distinct from permission.
+  Resolve replyTo from the permitted message and its sender. For a scheduled start message, target
+  the check it started. If the original assignment has ended, reject the reply. Never wake a
+  replacement. A new post goes to the selected agent. Keep quotes, origin and authorship distinct
+  from permission.
 - For an explicit wait, keep one existing pending question per pair of assignments. Release once on
   the recipient's next message back or completion. The model judges whether it got an answer. Only a
   check that would otherwise finish needs a wait. Reject self, cycles, inactive recipients and
