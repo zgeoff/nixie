@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { GuestPage } from '@heynixie/computer-wire';
 import { ignoreRejection } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { buildFramePage } from '../test-utils/build-frame-page.ts';
@@ -546,6 +547,20 @@ test('it gives no picture and takes no act of a tab that holds a card, and still
     { reason: 'card-held' },
   ]);
 
-  expect(read).toMatchObject({ kind: 'page', page: { picture: null } });
-  expect(JSON.stringify(read)).not.toInclude('4242');
+  // The read also holds the site's random port and float points, which can hold '4242' by chance,
+  // so a part of the card is looked for only in the fields that carry the page's own words.
+  expect(read).toMatchObject({
+    kind: 'page',
+    page: {
+      picture: null,
+      title: expect.toSatisfy((title: string) => !title.includes('4242')),
+      text: expect.toSatisfy((text: string) => !text.includes('4242')),
+      controls: expect.toSatisfyAll(
+        (control: GuestPage['controls'][number]) =>
+          !`${control.name} ${String(control.value)}`.includes('4242'),
+      ),
+    },
+  });
+
+  expect(JSON.stringify(read)).not.toMatch(/4242 ?4242 ?4242 ?4242/u);
 });
