@@ -260,8 +260,9 @@ function findTurnStop(
     : null;
 }
 
-// The end of a turn whose rebuilt transcript was refused for its size too, or null. A forget may have
-// taken the oversized record, so its rebuild goes first and the request again.
+// The end of a turn whose rebuilt transcript was refused for its size too, or null. When the transcript
+// has lost words since, the oversized record may be among them, so another rebuild goes first and the
+// request again.
 function pickRefusalEnd(
   records: readonly LoopRecord[],
   turn: readonly LoopRecord[],
@@ -281,7 +282,8 @@ function pickRefusalEnd(
   });
 }
 
-// Expiry can leave a gap in a transcript. Imported history may already carry a request to rebuild.
+// Imported history may already carry a request to rebuild. Lost words give 'forget' here, whatever took
+// them, because only the log knows which of them expired. The rebuild asks it and records the cause.
 function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null {
   const window = collectWindow(records);
 

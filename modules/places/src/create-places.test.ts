@@ -263,7 +263,7 @@ test.each<[string, (ctx: Awaited<ReturnType<typeof startPlacesHost>>) => Promise
     (ctx) => ctx.assistant.act('places.propose-contact', { place: 'Sam@orchard.example' }),
   ],
 ])(
-  'it closes and erases the card that asks %s once you forget the place',
+  'it leaves open the card that asks you %s once you forget the place',
   async (_title, propose) => {
     const ctx = await startPlacesHost();
     const placeID = await ctx.mark('sam@orchard.example');

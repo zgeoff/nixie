@@ -39,7 +39,7 @@ export async function readLinksTo(
 
   const shownIDs = [...new Set(linking.flatMap((entry) => entry.shown))];
 
-  // Opens only the titles it shows, so a forget of one of those moments finds the answer.
+  // Opens only the titles it shows, so activity lists no other moment as read.
   const reads = await parts.items.readMany(
     tx,
     shownIDs.map((id) => ({ type: MOMENT_TYPE, id })),

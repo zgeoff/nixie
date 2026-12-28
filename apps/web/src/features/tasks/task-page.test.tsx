@@ -493,7 +493,7 @@ test('it lists the places that a rule refuses, with no card to answer', async ()
   expect(offer).not.toBeInTheDocument();
 });
 
-test('it says what a forget takes with it before you confirm', async () => {
+test('it says that other records stay before you confirm a forget', async () => {
   const ctx = setupTest(buildMockWholeTask());
   const rendered = ctx.render();
 

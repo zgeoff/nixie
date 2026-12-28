@@ -94,7 +94,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       provider: { shortIDPrefix: 'prv', forget: 'never' },
       'sign-in': { shortIDPrefix: 'msi', forget: 'never' },
 
-      // A copy goes with what it quotes, and never takes that with it.
+      // A forget of a message leaves each copy that quotes it. The user deletes the copies all at once.
       copy: { shortIDPrefix: 'cpy', forget: 'never' },
     },
     migrations: MODELS_MIGRATIONS,

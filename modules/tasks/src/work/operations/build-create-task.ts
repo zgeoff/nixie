@@ -147,7 +147,7 @@ export function buildCreateTask(
 
 // The card shows all that the create asks for, because you can give it another name there, which makes a
 // new task of it. When it repeats a task, the card says what that one keeps. Only a create with a when
-// can repeat a task, so any other opens none, and a forget of one leaves its card.
+// can repeat a task, so any other opens none.
 async function readCard(
   tx: ReadTx<TasksScope>,
   parts: TaskParts,

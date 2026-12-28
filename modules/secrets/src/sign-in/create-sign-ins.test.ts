@@ -879,7 +879,7 @@ test('it waits for a removal of the same account to be told, then refuses the si
   });
 });
 
-test('it takes the sign-in away with a forget of the action that asked for it', async () => {
+test('it refuses to finish a sign-in once you forget the action that asked for it, and sends no code', async () => {
   const ctx = await setupTest();
   const begun = await ctx.connect();
 

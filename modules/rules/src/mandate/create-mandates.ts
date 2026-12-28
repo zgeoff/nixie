@@ -12,7 +12,7 @@ import { parseMandateInput } from './parse-mandate-input.ts';
 export interface MandateNews {
   readonly mandateID: SubjectID<'rules.mandate'>;
 
-  // the proposal, whose forget erases the title in the news too
+  // the proposal, whose forget takes the title from later news and leaves the news already told
   readonly actionID: string;
   readonly event: 'started' | 'ended' | 'expired';
   readonly title: string | null;

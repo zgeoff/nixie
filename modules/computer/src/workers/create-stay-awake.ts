@@ -27,8 +27,8 @@ export interface StayAwakePlan extends HandBackPlan {
 interface Kept {
   desktop: Desktop | null;
 
-  // Where the last use stood when nixie started, the guest ended or its opening was forgotten. No use
-  // up to there keeps the desktop awake.
+  // Where the last use stood when nixie started, the guest ended or the row of the newest opening went.
+  // No use up to there keeps the desktop awake.
   endedSeq: number;
 
   // Of the last use, as a round last read it, or 0.

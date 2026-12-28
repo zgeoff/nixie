@@ -4,8 +4,8 @@ import { PROVIDER_KINDS, SIGN_IN_KINDS } from '../constants.ts';
 import type { ModelsTables, SignInRow } from '../types.ts';
 import { parseSignInClear } from './parse-sign-in-clear.ts';
 
-// A row lives as long as the words its event seals, so a forget of the action that asked ends the
-// sign-in.
+// A row lives as long as the words its event seals. A forget of the action that asked leaves both, so
+// the sign-in goes on.
 export const SIGN_INS_PROJECTION: Projection<ModelsTables> = {
   name: 'sign-ins',
   version: 1,

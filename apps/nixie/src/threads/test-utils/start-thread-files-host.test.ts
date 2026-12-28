@@ -212,7 +212,7 @@ test('it keeps the words of a message whose file was forgotten', async () => {
   });
 });
 
-test('it forgets an upload with the message that brought it, and keeps a file made elsewhere', async () => {
+test('it keeps an upload and a file made elsewhere once the message that brought them is forgotten', async () => {
   const ctx = await setupTest();
   const painted = await ctx.paint('job');
   const uploaded = await ctx.upload('wren.png');

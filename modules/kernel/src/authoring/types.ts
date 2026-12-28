@@ -54,7 +54,7 @@ interface PicturePoint {
 }
 
 // One line of a card: words, a form with no words yet, HTML as it will look, or a stored file, whose
-// forget withdraws the question.
+// forget leaves the question open.
 export type DescriptionField =
   | { readonly label: string; readonly value: string; readonly edit?: FieldEdit }
   | { readonly label: string; readonly edit: FieldEdit }

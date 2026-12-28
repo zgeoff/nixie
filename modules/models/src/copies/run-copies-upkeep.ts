@@ -5,9 +5,9 @@ import { COPY_KINDS, COPY_SUBJECT_TYPE } from './constants.ts';
 import type { RequestCopies } from './create-request-copies.ts';
 import { writeCopyEvent } from './write-copy-event.ts';
 
-// Removes the copies that were forgotten or deleted, that a crash cut or that are too old, with their
-// keys. Until the user lets a restored store go on, the bytes may be the original's, so it ages out
-// none, and only the records of copies that aren't there go.
+// Removes the copies that the user deleted, that a crash cut or that are too old, with their keys.
+// Until the user lets a restored store go on, the bytes may be the original's, so it ages out none, and
+// only the records of copies that aren't there go.
 export async function runCopiesUpkeep(
   copies: RequestCopies,
   context: WorkerContext<ModelsScope>,

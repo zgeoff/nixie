@@ -14,7 +14,7 @@ interface Kept {
 }
 
 // Keeps notes, pages and skills in sealed events, and lends their words to a program, as the
-// notebook, web fetches and skills would. A forget of one takes what a program read of it.
+// notebook, web fetches and skills would. A forget of one leaves what a program already read of it.
 export function createDesk() {
   const kit = defineFeature<object>()({
     name: 'desk',

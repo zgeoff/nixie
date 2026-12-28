@@ -76,7 +76,8 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
   return 'continue';
 }
 
-// Words go when someone forgets them, and when a result nixie kept grows too old.
+// Words go when a result that nixie kept grows too old, and when the user forgets the whole transcript.
+// A forget of one message leaves them, but in an older store it may have erased single records.
 async function readLossReason(run: StepRun): Promise<RenewalReason> {
   const lostIDs = collectLostRecords(run.records).map((record) => record.eventID);
 

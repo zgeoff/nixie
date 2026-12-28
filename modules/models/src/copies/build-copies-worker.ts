@@ -16,7 +16,7 @@ export function buildCopiesWorker(
     everyMs: UPKEEP_EVERY_MS,
     backOffMs: UPKEEP_BACK_OFF_MS,
 
-    // A forget runs in a pause, and copies grow old in one too.
+    // Deleted copies and old ones go in a pause too.
     runsWhileHeld: true,
     wakesOn: { kinds: [COPY_KINDS.kept, COPY_KINDS.dropped] },
     work: async (context) => {

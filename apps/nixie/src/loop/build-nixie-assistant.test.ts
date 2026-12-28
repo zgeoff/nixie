@@ -2675,7 +2675,7 @@ test.each([
   },
 );
 
-test('it keeps no result with the words of a subject that was forgotten, written and forgotten again', async () => {
+test('it keeps a result with the words of a subject that was forgotten, written and forgotten again', async () => {
   const ctx = await setupTest([]);
 
   // Every change of the models' settings sits under one subject, so a change after a forget writes

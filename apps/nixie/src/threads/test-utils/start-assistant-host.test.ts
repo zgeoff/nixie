@@ -760,7 +760,7 @@ test('it marks the parts of a passed on message that were pasted', async () => {
   );
 });
 
-test('it looks at one part of a picture again, and forgets the look with the file', async () => {
+test('it looks at one part of a picture again, and sends no picture of it once the file is forgotten', async () => {
   const ctx = await setupTest();
   const file = await ctx.upload('beans.png');
 
