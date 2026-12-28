@@ -137,3 +137,41 @@ test('it gives work started after a check has ended no other tool of a server', 
     same: { kind: 'done' },
   });
 });
+
+test('it names no other chat to a blind review, in its brief or after it', async () => {
+  const ctx = await setupTest();
+
+  const blind = 'Shared memory and persona are off.';
+
+  ctx.script(
+    { text: 'Fine by me.', when: (request) => request.system.includes(blind) },
+    { text: 'Still fine.', when: (request) => request.system.includes(blind) },
+  );
+
+  ctx.scriptMain({ text: 'Noted.' }, { text: 'Noted again.' });
+
+  const chat = ctx.agentAt('conversation');
+
+  const created = await chat.act('conversation.create', { message: 'Judge this.', blind: true });
+
+  await ctx.settle();
+
+  invariant(created.kind === 'done', 'the chat started the review');
+
+  await chat.act('conversation.send', {
+    threadID: created.value.threadID,
+    message: 'Judge that too.',
+  });
+
+  await ctx.settle();
+
+  const given = ctx.requests
+    .filter((request) => request.system.includes(blind))
+    .map((request) => JSON.stringify(request.messages));
+
+  expect({
+    requests: given.length,
+    hasBrief: given.at(-1)?.includes('Judge that too.'),
+    namesChat: given.some((messages) => messages.includes('thread conversation')),
+  }).toStrictEqual({ requests: 2, hasBrief: true, namesChat: false });
+});

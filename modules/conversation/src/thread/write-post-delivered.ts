@@ -5,6 +5,7 @@ import { writeCutIn } from '../chat/operations/write-cut-in.ts';
 import { isPastedPlaced } from '../chat/schema/is-pasted-placed.ts';
 import type { PastedSpans } from '../chat/schema/pasted-spans-schema.ts';
 import type { ChatScope } from '../chat/types.ts';
+import { readInboxRow } from './state/read-inbox-row.ts';
 import type { ThreadParts } from './types.ts';
 
 interface PostWords {
@@ -40,19 +41,7 @@ export function writePostDelivered(
   return match(post.sender)
     .returnType<Promise<Delivered>>()
     .with(null, () => writeUserPost(tx, parts, post, fileIDs))
-    .otherwise((sender) =>
-      parts.messages.deliver(tx.wired, post.inboxID, 'sent', {
-        key: post.action.id,
-        value: {
-          text: words.message,
-          ...(fileIDs === null ? {} : { fileIDs }),
-          threadID: post.threadID,
-          fromThreadID: sender.threadID,
-        },
-        wake: true,
-        from: { thread: sender.inboxID },
-      }),
-    );
+    .otherwise((sender) => writeAgentPost(tx, parts, { ...post, sender }, fileIDs));
 }
 
 async function writeUserPost(
@@ -96,4 +85,31 @@ async function writeUserPost(
   }
 
   return delivered;
+}
+
+// A post that an agent's inbox wrote.
+type AgentPost = Post & { readonly sender: NonNullable<Post['sender']> };
+
+async function writeAgentPost(
+  tx: WriteTx<ChatScope>,
+  parts: ThreadParts,
+  post: AgentPost,
+  fileIDs: string[] | null,
+): Promise<Delivered> {
+  const recipient = await readInboxRow(tx, post.inboxID);
+
+  // Blind work is told of no other thread, so what reaches it names only the one it was written in.
+  const fromThreadID = recipient?.is_blind === 1 ? post.threadID : post.sender.threadID;
+
+  return parts.messages.deliver(tx.wired, post.inboxID, 'sent', {
+    key: post.action.id,
+    value: {
+      text: post.words.message,
+      ...(fileIDs === null ? {} : { fileIDs }),
+      threadID: post.threadID,
+      fromThreadID,
+    },
+    wake: true,
+    from: { thread: post.sender.inboxID },
+  });
 }
