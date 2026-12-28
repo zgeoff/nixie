@@ -16,18 +16,18 @@ use restic in [ship-backups.test.ts](../../../../apps/backup-job/e2e/ship-backup
 
 ## Name a fault point
 
-Pass `start` of
-[`createFaultNixie`](../../../../apps/nixie/src/test-utils/recover/create-fault-nixie.ts) a fault
-point, written `<moment>:<event kind>`, such as `before-commit:threads.delivered`. nixie kills
-itself with SIGKILL at the first commit of a transaction that appends an event of that kind.
+Pass a fault point to `start` on the test build from
+[`createFaultNixie`](../../../../apps/nixie/src/test-utils/recover/create-fault-nixie.ts). Write it
+as `<moment>:<event kind>`, such as `before-commit:threads.delivered`. nixie kills itself with
+SIGKILL at the first commit of a transaction that appends an event of that kind.
 
-- Use the kind stored in `events_log`. For a posted message, `conversation.posted` is the message
-  type.
+- Use the event kind from `events_log`. For a posted message, use `threads.delivered`.
+  `conversation.posted` is the message type.
 - Use `before-commit` to lose the transaction. nixie dies before it sends the commit to SQLite.
 - Use `after-commit` to keep the transaction and lose everything after it. nixie dies after SQLite
   commits, before its own code gets SQLite's answer.
-- Pick an event kind that nothing appends before the work you want to cut, because only the first
-  match kills nixie. Enrolling a device and posting a message append events too.
+- Pick an event kind that first occurs during the work you want to interrupt, because only the first
+  match kills nixie. When you enroll a device or post a message, nixie appends events too.
 - To kill nixie at a moment that no commit marks, such as while a program runs in a sandbox, start
   it with `null`. Wait for the moment from outside, then call `stop('SIGKILL')` on its handle, and
   check that it returns 137.

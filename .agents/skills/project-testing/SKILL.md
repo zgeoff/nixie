@@ -82,7 +82,8 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 | `*.imp.test.ts`, which need a real impd                 | `bun run test:imp <file>`     | 60 s  | `main.yml`, as `test-imp`, daily or by name |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests | `bun run test <file>`         | 5 s   | every pull request, `main.yml`              |
 
-- For backup shipping, [set `NIXIE_RESTIC_BINARY`](./references/e2e-lane.md#ship-backups).
+- To test backup shipping outside CI,
+  [set `NIXIE_RESTIC_BINARY`](./references/e2e-lane.md#ship-backups).
 - Put a test that must kill nixie, or that only the real nixie can prove, in `apps/nixie/e2e/`.
   Write a test that starts a whole nixie in the test's own process as a unit test, unless it needs
   Docker, Chrome or impd.
@@ -95,11 +96,10 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
   request or push runs it. Before you run an imp test from your own machine, set up an impd and the
   variables as the same runbook says. Put a test of what a sandbox's guest runs or reaches in the
   imp lane, because `startHostImpd` runs each guest command on the host.
-- Expect one test in
+- To run every test in
   [`build-code-feature.docker.test.ts`](../../../apps/nixie/src/code/build-code-feature.docker.test.ts)
-  to skip, because it needs the code image. The `images` job in `main.yml` runs it on the image that
-  job built. To run it, set `NIXIE_CODE_IMAGE` to a local build of
-  [the code image](../../../guests/code/Dockerfile).
+  on [the code image](../../../guests/code/Dockerfile), set `NIXIE_CODE_IMAGE` to your build.
+  Otherwise the pandas test skips. CI uses the release image.
 - Leave the related unit tests to the pre-push hook, which runs them for the files you push. When
   the hook reports that `origin/main` is missing, run `git fetch origin main` and push again.
 - Run each test command from the repo root, because only the root

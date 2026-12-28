@@ -125,8 +125,8 @@ Move the conversation back to "Your own model server", and the waiting turn goes
 
 ## Gotchas
 
-- For a queued answer on either target, choose "Your own model server" in scripted mode. Only on
-  `local` does the scripted model also answer for OpenRouter with a made-up key.
+- For a queued answer on either target, choose "Your own model server" in scripted mode. With a
+  made-up OpenRouter key, the scripted model answers for OpenRouter only on `local`.
 - The stand-in for the ChatGPT plan runs no model, so a message on it gets no answer while the
   sign-in stands.
 - The snapshot is long, because it lists every model of every provider. Read it from its evidence
