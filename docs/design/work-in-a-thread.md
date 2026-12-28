@@ -98,17 +98,17 @@ const post = await conversation.post({ threadID: trip.id, text: 'Check the dates
 // → { messageID: 'm1', workID: 'chat' }
 
 // You choose a report for yourself, with no delivery to an agent.
-const weekly = await work.schedule({
+const weekly = await work.start({
   when: everyFriday,
   agentID: usual.id,
   brief: 'Check the ferry fares.',
   tools: [fareLookup], // Leave out calendar access and memory writes.
   returnOn: 'none',
-  report: { threadID: trip.id, readerWorkIDs: [], wake: false },
+  report: { threadID: trip.id },
 });
-// → { instructionID: 'weekly' }
+// → { instructionID: 'weekly', state: 'scheduled', returnOn: 'none' }
 
-// The scheduler starts an occurrence for the same agent.
+// Internal call. The scheduler starts an occurrence for the same agent.
 const check = await work.startOccurrence({ instructionID: weekly.instructionID, firingID: friday });
 // → { workID: 'check', agentID: 'usual' }
 
@@ -122,7 +122,7 @@ await conversation.switchAgent({
 });
 // → { chatWorkID: 'review' }
 
-// The worker publishes the final reply under the assignment's capability.
+// Internal call. Publish a final reply under the assignment's capability.
 await work.report({ workID: check.workID, messageID: summary });
 // → { threadID: 'trip', messageID: 'm2', readerWorkIDs: [] }
 ```

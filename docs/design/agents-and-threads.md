@@ -11,6 +11,8 @@ architecture. The
 with one agent. Names are provisional. We track
 [open choices in Linear](https://linear.app/zgeoff/issue/GEO-3088).
 
+Read [the proposed default prompts and tools](work-in-a-thread/agent-interface.md) together.
+
 ## Who does the work
 
 See the [implementation proposal](work-in-a-thread/README.md) for the contracts, experiments and
@@ -34,18 +36,20 @@ flowchart LR
 ## Try a model or switch agents
 
 ```ts
+// Client calls. Only the user can target another chat for a model change.
 const trial = await conversation.open({ model: candidate });
 // → { id: 'trial', chatWorkID: 'experiment' }
 await work.changeModel({ workID: trip.chatWorkID, model: candidate });
 await conversation.switchAgent({ threadID: trial.id, agentID: anotherAgent.id, share: [] });
 
 // To get a separate review as in the diagram, delegate instead of switching.
-const reviewer = await agents.create({ name: 'Reviewer', persona: null, memory: false });
-await work.delegate({
-  agentID: reviewer.id,
+// Use the ID from the completed creation, after any approval.
+const reviewer = { agentID: 'reviewer' };
+await work.start({
+  agentID: reviewer.agentID,
   blind: true,
   brief: 'Check the total of $96 for three $28 fares and one $10 booking fee.',
-  reportTo: trip.id,
+  report: { threadID: trip.id },
 });
 // → { workID: 'fare-review', threadID: 'review-thread' }
 ```
@@ -56,9 +60,9 @@ their original authors.
 
 In the diagram you delegate the review. The reviewer works in a new thread and reports the corrected
 total of $94 to the trip thread. In the [Friday example](work-in-a-thread.md#walkthrough) you switch
-agents to keep talking to the reviewer in the trip thread. Both start fresh work. For a blind
-review, supply the original figures and question yourself. A brief written by your usual agent could
-give away its conclusion.
+agents to keep talking to the reviewer in the trip thread. In both examples, the reviewer starts
+fresh. For a blind review, supply the original figures and question yourself. A brief written by
+your usual agent could give away its conclusion.
 
 When you start a thread without naming an agent, your default agent receives the post. When an agent
 starts work without naming another agent, it continues as itself. Opening a thread never creates an
@@ -108,7 +112,8 @@ For example, an agent might read these words about nixie.
 > Each time you work, nixie assembles the context available to you and sends it to a model.
 > Different threads can use different models.
 >
-> Your identity, persona and access to shared memory are independent of those threads and models.
+> Changing threads or models doesn't change your identity. A piece of work can limit your use of
+> persona or shared memory.
 >
 > Other agents may also exist in nixie. Each has its own identity and configuration.
 

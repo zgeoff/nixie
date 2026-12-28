@@ -101,7 +101,7 @@ extra model request to demand a reply.
 
 ```ts
 await work.find({ query: 'Saturday sailings' });
-// → { items: [{ workID: 'fares', state: 'finished', messageID: 'r1' }], next: null }
+// → { items: [{ workID: 'fares', subject: 'Saturday sailings', state: 'finished', messageID: 'r1' }], next: null }
 
 await work.read({ workID: 'fares', messageID: 'r1' });
 // → { messageID: 'r1', text: 'Morning $42. Evening $48. Both include the bike.' }
@@ -113,9 +113,9 @@ await work.read({ workID: 'fares', messageID: 'r1' });
   input. Give the agent the subject, current state and a reference. Keep changing facts out of the
   system prompt. No diary, polling loop or briefing model is needed.
 - Filter before counting, ranking or paging. Scope this lookup to permitted work linked to the
-  asking chat assignment. A link alone grants no access to a result kept with the work or published
-  for the user alone. Return the newest changes first. Omit the query to browse. A shared identity
-  alone never grants access. A blind review gets no such list.
+  asking assignment. A link alone grants no access to a result kept with the work or published for
+  the user alone. Return the newest changes first. Omit the query to browse. A shared identity alone
+  never grants access. A blind review gets no such list.
 - Resolve the exact message named in a read. Distinguish unavailable results from unfinished work
   only for authorized readers. Check [proposal access](ownership.md#a-concrete-tool-check)
   separately before including a waiting reason or card.
