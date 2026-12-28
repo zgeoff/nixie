@@ -204,8 +204,40 @@ test("it shows your rules for the assistant on a new agent's card, as they bind 
   expect(question.description.value.fields).toStrictEqual([
     { label: 'Shared memory', value: 'Off' },
     { label: 'Tools', value: 'None' },
+    { label: 'With no tool', value: expect.stringContaining('Google accounts') },
     { label: 'Also bound by', value: 'Deny reminders.set.' },
   ]);
+});
+
+test('it words a condition about the assistant on the card by its name, never its ID', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({
+    name: 'quiet-assistant',
+    ruling: 'deny',
+    effects: ['reminders.set'],
+    condition: `actor == "${nixie.actors.assistant.id}"`,
+    note: 'The assistant sets none.',
+  });
+
+  await nixie.host
+    .capability(nixie.actors.assistant, ['agents.create'])
+    .act('agents.create', { name: 'Slate' });
+
+  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+  const [question] = questions.value;
+
+  invariant(question?.description.kind === 'drawn', 'the card has its description');
+
+  expect(question.description.value.fields).toContainEqual({
+    label: 'Also bound by',
+    value: 'Deny reminders.set, when its condition holds. Condition: `actor` is "the assistant"',
+  });
 });
 
 test('it makes the agent once you approve what a rule of yours would have allowed', async () => {
@@ -578,6 +610,88 @@ test('it refuses a new name for the first agent, so every list reads its one nam
     listed: [first],
     actor: { ...nixie.actors.assistant, role: 'assistant' },
   });
+});
+
+test.each([['tasks_create'], ['tasks_change'], ['tasks_message']])(
+  'it gives no agent %s, whose task would act as the assistant with tools of its own',
+  async (tool) => {
+    const ctx = await setupTest();
+
+    const created = await ctx.readRunning().nixie.you.act('agents.create', {
+      name: 'Slate',
+      tools: [tool],
+    });
+
+    expect(created).toStrictEqual(
+      expect.objectContaining({
+        kind: 'refused',
+        refusal: expect.objectContaining({ kind: 'unknown-tools', tools: [tool] }),
+      }),
+    );
+  },
+);
+
+test.each([
+  ['a tool the agent has', ['reminders_set'], 'done'],
+  ['a tool the agent lacks', [], 'denied'],
+] as const)(
+  'it holds what runs under your assistant for an agent to its tools, for %s',
+  async (_case, tools, expected) => {
+    const ctx = await setupTest();
+    const agent = await ctx.createAgent({ tools });
+
+    const nixie = ctx.readRunning().nixie;
+
+    const read = await nixie.host.readPorts((wired) =>
+      ctx.readRunning().built.built.assistant.agents.readAgent(wired, agent.agentID),
+    );
+
+    invariant(read.kind === 'active' && read.identity.lifetime, 'the new agent has a lifetime');
+
+    // A script of the agent runs as your assistant, with the agent's lifetime in its cause.
+    const working = nixie.host.capability(nixie.actors.assistant, ['reminders.set'], {
+      cause: [read.identity.lifetime],
+    });
+
+    const set = await working.act('reminders.set', {
+      name: 'Gate',
+      note: 'Oil the gate',
+      when: { at: systemClock.now() + 3_600_000 },
+    });
+
+    expect(set.kind).toBe(expected);
+  },
+);
+
+test("it asks about what runs for an agent as the agent's own call would be asked", async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  // A rule that lets your assistant alone forget a note.
+  await ctx.writeRule({
+    name: 'assistant-forgets',
+    ruling: 'allow',
+    effects: ['notebook.forget'],
+    actors: [nixie.actors.assistant.id],
+  });
+
+  const read = await nixie.host.readPorts((wired) =>
+    ctx.readRunning().built.built.assistant.agents.readAgent(wired, agent.agentID),
+  );
+
+  invariant(read.kind === 'active' && read.identity.lifetime, 'the new agent has a lifetime');
+
+  const note = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' });
+
+  invariant(note.kind === 'done', 'the note is written');
+
+  const forgot = await nixie.host
+    .capability(nixie.actors.assistant, ['notebook.forget'], { cause: [read.identity.lifetime] })
+    .act('notebook.forget', { noteID: note.value.noteID, version: 1 });
+
+  expect(forgot.kind).toBe('asked');
 });
 
 test('it knows each agent and its actor again at the next start', async () => {

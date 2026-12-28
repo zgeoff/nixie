@@ -18,6 +18,9 @@ interface GrantRequest {
   readonly tools: readonly string[];
   readonly memory: boolean;
   readonly permitted: readonly PermittedTool[];
+
+  // What reaches the shared memory, so a tool that runs one needs it.
+  readonly memoryOperations: readonly string[];
   readonly requester: Requester;
 }
 
@@ -30,7 +33,8 @@ export type PickedGrant =
       readonly available: readonly string[];
     }
   | { readonly kind: 'beyond-your-access'; readonly tools: readonly string[] }
-  | { readonly kind: 'no-shared-memory' };
+  | { readonly kind: 'no-shared-memory' }
+  | { readonly kind: 'needs-shared-memory'; readonly tools: readonly string[] };
 
 // The operations behind the tools asked for, each permitted and within what the requester holds.
 export function pickGrant(request: GrantRequest): PickedGrant {
@@ -40,42 +44,51 @@ export function pickGrant(request: GrantRequest): PickedGrant {
     return { kind: 'unknown-requester' };
   }
 
-  const byName = new Map(request.permitted.map((tool) => [tool.toolName, tool.operation]));
+  const byName = new Map(request.permitted.map((tool) => [tool.toolName, tool]));
 
   const names = [...new Set(request.tools)];
   const unknown = names.filter((name) => !byName.has(name));
 
+  const isMemoryTool = (tool: PermittedTool) =>
+    [tool.operation, ...(tool.covers ?? [])].some((operation) =>
+      request.memoryOperations.includes(operation),
+    );
+
+  // What the requester could give, so a refusal never offers a tool that the next call would refuse.
+  const isGivable = (tool: PermittedTool) =>
+    match(requester)
+      .with({ kind: 'owner' }, () => true)
+      .with(
+        { kind: 'agent' },
+        (agent) =>
+          agent.mayUse(tool.operation) &&
+          (agent.ownOperations === null || agent.ownOperations.includes(tool.operation)) &&
+          (agent.hasSharedMemory || !isMemoryTool(tool)),
+      )
+      .exhaustive();
+
   if (unknown.length > 0) {
-    return { kind: 'unknown-tools', tools: unknown, available: [...byName.keys()].toSorted() };
+    const available = request.permitted.filter(isGivable).map((tool) => tool.toolName);
+
+    return { kind: 'unknown-tools', tools: unknown, available: available.toSorted() };
   }
 
-  const asked = names.flatMap((name) => {
-    const operation = byName.get(name);
+  const asked = names.flatMap((name) => byName.get(name) ?? []);
+  const beyond = asked.filter((tool) => !isGivable(tool));
 
-    return operation === undefined ? [] : [{ name, operation }];
-  });
+  if (beyond.length > 0) {
+    return { kind: 'beyond-your-access', tools: beyond.map((tool) => tool.toolName) };
+  }
 
-  return match(requester)
-    .returnType<PickedGrant>()
-    .with({ kind: 'owner' }, () => toGranted(asked))
-    .with({ kind: 'agent' }, (agent) => {
-      const beyond = asked.filter(
-        (tool) =>
-          !agent.mayUse(tool.operation) ||
-          (agent.ownOperations !== null && !agent.ownOperations.includes(tool.operation)),
-      );
+  if (request.memory && requester.kind === 'agent' && !requester.hasSharedMemory) {
+    return { kind: 'no-shared-memory' };
+  }
 
-      if (beyond.length > 0) {
-        return { kind: 'beyond-your-access', tools: beyond.map((tool) => tool.name) };
-      }
+  const needing = request.memory ? [] : asked.filter((tool) => isMemoryTool(tool));
 
-      return request.memory && !agent.hasSharedMemory
-        ? { kind: 'no-shared-memory' }
-        : toGranted(asked);
-    })
-    .exhaustive();
-}
+  if (needing.length > 0) {
+    return { kind: 'needs-shared-memory', tools: needing.map((tool) => tool.toolName) };
+  }
 
-function toGranted(asked: readonly { readonly operation: string }[]): PickedGrant {
   return { kind: 'granted', operations: asked.map((tool) => tool.operation).toSorted() };
 }

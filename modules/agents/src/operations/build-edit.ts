@@ -156,6 +156,7 @@ async function readEditPlan(
           tools: input.tools,
           memory: input.memory ?? current.sharedMemory,
           permitted: parts.options.listPermitted(),
+          memoryOperations: parts.options.memoryOperations,
           requester: { kind: 'owner' },
         });
 

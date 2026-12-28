@@ -31,7 +31,9 @@ const modelSchema = z
 
 const memorySchema = z
   .boolean()
-  .describe('true lets the agent read and write shared memory. Left out, it is off.');
+  .describe(
+    'true lets the agent use shared memory, through the memory tools you name in tools and whatever its turns begin with. Left out, it is off.',
+  );
 
 const toolsSchema = z
   .array(z.string().min(1))
@@ -131,6 +133,7 @@ export const agentRefusalSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('unknown-tools'), tools: namesSchema, available: namesSchema }),
   z.strictObject({ kind: z.literal('beyond-your-access'), tools: namesSchema }),
   z.strictObject({ kind: z.literal('no-shared-memory') }),
+  z.strictObject({ kind: z.literal('needs-shared-memory'), tools: namesSchema }),
   z.strictObject({ kind: z.literal('missing') }),
   z.strictObject({ kind: z.literal('retired') }),
   z.strictObject({ kind: z.literal('unreadable') }),

@@ -23,7 +23,7 @@ export function buildCreate(
       'Creates a new agent, with an identity of its own, and returns its agentID.',
       'Use it when {{ owner.name }} wants another agent to work with them or for them.',
       'The new agent gets no tools and no shared memory unless you ask for them here.',
-      "Ask only for tools that you have yourself and that the agent needs. You can't change them afterwards.",
+      'Ask only for tools that you have yourself and that the agent needs. Only {{ owner.name }} can change them afterwards.',
     ].join(' '),
     input: createInputSchema,
     output: registeredOutputSchema,
@@ -39,12 +39,12 @@ export function buildCreate(
     describe: async (input, tx) => {
       const inherited = await parts.options.readInheritedRules?.(
         tx.wired,
-        parts.options.originalActor.id,
+        parts.options.originalActor,
       );
 
       return {
         sentence: `Create an agent named ${input.name}`,
-        fields: describeAgentFields(toDraft(input), inherited ?? []),
+        fields: describeAgentFields(toDraft(input), parts.options, inherited ?? []),
         approveLabel: 'Create',
       };
     },

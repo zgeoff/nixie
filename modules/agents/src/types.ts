@@ -31,9 +31,16 @@ export interface AgentsOptions {
   // What reaches the shared memory, which an agent with shared memory off can't use.
   readonly memoryOperations: readonly string[];
 
-  // The words of each of the user's rules that holds the named actor back by naming it, and so holds
-  // an added agent back too. The card for a new agent shows them. Left out, it shows none.
-  readonly readInheritedRules?: WiredReadPort<[actorID: string], readonly string[]>;
+  // What keptOperations let an agent do, as whole sentences that the card for a new agent shows,
+  // because it does that with no tool. Left out, the card says nothing of it.
+  readonly keptAccess?: string;
+
+  // The words of each of the user's rules that holds the actor back by naming it, and so holds an
+  // added agent back too. The card for a new agent shows them. Left out, it shows none.
+  readonly readInheritedRules?: WiredReadPort<
+    [actor: Pick<Actor, 'id' | 'label'>],
+    readonly string[]
+  >;
 
   // Makes a request for a new agent by anyone but the user wait for their yes, though the policy
   // allows it. questionLimitMs is how long that question waits when a rule would have let the

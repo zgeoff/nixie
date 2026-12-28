@@ -35,8 +35,6 @@ import { MANDATE_OPENED_KIND } from './mandate/constants.ts';
 import { createMandates } from './mandate/create-mandates.ts';
 import { mandateNews } from './mandate/mandate-news.ts';
 import { readRuleMandates } from './mandate/read-rule-mandates.ts';
-import { renderCondition } from './mandate/render-condition.ts';
-import { renderRuleWords } from './mandate/render-rule-words.ts';
 import { toMandateMoment } from './mandate/to-mandate-moment.ts';
 import { toRuleWords } from './mandate/to-rule-words.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
@@ -48,6 +46,7 @@ import type { NamedUse } from './policy/read-names-by-short-id.ts';
 import { readPolicyRuling } from './policy/read-policy-ruling.ts';
 import { readUses } from './policy/read-uses.ts';
 import { readWordsZone } from './policy/read-words-zone.ts';
+import { renderLimitWords } from './policy/render-limit-words.ts';
 import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectNamedUses } from './propose/collect-named-uses.ts';
 import { buildAnswersProjection } from './schema/build-answers-projection.ts';
@@ -517,20 +516,17 @@ export function createRules(options: RulesOptions) {
 
     // The words of each of your rules that asks or refuses by naming the actor, for the card that adds
     // an actor which those rules bind too.
-    readLimitsNaming: kit.readPort(async (tx, actorID: string): Promise<readonly string[]> => {
-      const stored = await readStoredRules(tx, 'active');
-      const zone = await readWordsZone(readZone, tx.wired);
-      const names = await readUseNames(tx.wired);
+    readLimitsNaming: kit.readPort(
+      async (tx, actor: Pick<Actor, 'id' | 'label'>): Promise<readonly string[]> => {
+        const stored = await readStoredRules(tx, 'active');
+        const zone = await readWordsZone(readZone, tx.wired);
+        const names = await readUseNames(tx.wired);
 
-      return pickLimitsNaming(stored, actorID, tx.nowMs).map((body) => {
-        const words = renderRuleWords(body, zone, 'plain', names);
-        const condition = body.condition;
-
-        return condition === undefined
-          ? words
-          : `${words} Condition: ${renderCondition({ condition, note: body.note })}`;
-      });
-    }),
+        return pickLimitsNaming(stored, actor.id, tx.nowMs).map((body) =>
+          renderLimitWords(body, { actor, zone, names }),
+        );
+      },
+    ),
 
     // Whether nixie would let more through for some action that uses the second thing in place of the
     // first, so moving something from one group to the other widens access.

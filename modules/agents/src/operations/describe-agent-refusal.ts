@@ -8,8 +8,13 @@ export function describeAgentRefusal(refusal: AgentRefusal, ownerName: string): 
     .with({ kind: 'name-taken' }, () => 'That name is in use. Choose another.')
     .with({ kind: 'unknown-tools' }, (unknown) =>
       unknown.available.length === 0
-        ? `No agent can be given ${unknown.tools.join(', ')}, or any other tool. Ask for no tools.`
-        : `No agent can be given ${unknown.tools.join(', ')}. Ask only for: ${unknown.available.join(', ')}.`,
+        ? `You can't give ${unknown.tools.join(', ')}, or any other tool. Ask for no tools.`
+        : `You can't give ${unknown.tools.join(', ')}. Ask only for: ${unknown.available.join(', ')}.`,
+    )
+    .with(
+      { kind: 'needs-shared-memory' },
+      (needs) =>
+        `These need shared memory: ${needs.tools.join(', ')}. Ask for shared memory, or leave them out.`,
     )
     .with(
       { kind: 'beyond-your-access' },

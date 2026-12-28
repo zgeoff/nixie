@@ -137,6 +137,10 @@ declare module '@heynixie/contract' {
             readonly kind: 'no-shared-memory';
           }
         | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
+          }
+        | {
             readonly kind: 'missing';
           }
         | {
@@ -164,7 +168,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Creates a new agent, with an identity of its own, and returns its agentID. Use it when {{ owner.name }} wants another agent to work with them or for them. The new agent gets no tools and no shared memory unless you ask for them here. Ask only for tools that you have yourself and that the agent needs. You can't change them afterwards.
+    // Creates a new agent, with an identity of its own, and returns its agentID. Use it when {{ owner.name }} wants another agent to work with them or for them. The new agent gets no tools and no shared memory unless you ask for them here. Ask only for tools that you have yourself and that the agent needs. Only {{ owner.name }} can change them afterwards.
     // effects: agents.create
     readonly 'agents.create': {
       readonly input: {
@@ -201,6 +205,10 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
           }
         | {
             readonly kind: 'missing';
@@ -270,6 +278,10 @@ declare module '@heynixie/contract' {
             readonly kind: 'no-shared-memory';
           }
         | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
+          }
+        | {
             readonly kind: 'missing';
           }
         | {
@@ -329,6 +341,10 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
           }
         | {
             readonly kind: 'missing';
@@ -417,6 +433,10 @@ declare module '@heynixie/contract' {
             readonly kind: 'no-shared-memory';
           }
         | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
+          }
+        | {
             readonly kind: 'missing';
           }
         | {
@@ -479,6 +499,10 @@ declare module '@heynixie/contract' {
             readonly kind: 'no-shared-memory';
           }
         | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
+          }
+        | {
             readonly kind: 'missing';
           }
         | {
@@ -538,6 +562,10 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
           }
         | {
             readonly kind: 'missing';

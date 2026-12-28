@@ -6,7 +6,7 @@ import type { AgentsReadTx } from './types.ts';
 export async function readAgent(
   tx: AgentsReadTx,
   parts: AgentReadParts,
-  selection: Exclude<AgentSelection, { readonly kind: 'all' }>,
+  selection: Exclude<AgentSelection, { readonly kind: 'all' | 'lifetimes' }>,
 ): Promise<StoredAgent | null> {
   const [stored] = await readAgents(tx, parts, selection);
 

@@ -17,7 +17,8 @@ export interface AgentReadParts {
 export type AgentSelection =
   | { readonly kind: 'all' }
   | { readonly kind: 'agent'; readonly agentID: string }
-  | { readonly kind: 'actor'; readonly actorID: string };
+  | { readonly kind: 'actor'; readonly actorID: string }
+  | { readonly kind: 'lifetimes'; readonly lifetimeIDs: readonly string[] };
 
 export interface StoredAgent {
   readonly row: IdentityRow;
@@ -40,6 +41,7 @@ export async function readAgents(
     .with({ kind: 'all' }, () => registered)
     .with({ kind: 'agent' }, (one) => registered.where('agent_id', '=', one.agentID))
     .with({ kind: 'actor' }, (one) => registered.where('actor_id', '=', one.actorID))
+    .with({ kind: 'lifetimes' }, (some) => registered.where('lifetime_id', 'in', some.lifetimeIDs))
     .exhaustive();
 
   const rows = await selected.execute();

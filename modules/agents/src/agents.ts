@@ -12,6 +12,8 @@ import type { AgentsParts } from './operations/types.ts';
 import { pickCreationRuling } from './policy/pick-creation-ruling.ts';
 import { readAccessRefusal } from './policy/read-access-refusal.ts';
 import { readCeiling } from './policy/read-ceiling.ts';
+import { readDelegators } from './policy/read-delegators.ts';
+import type { DelegatedWork } from './policy/read-delegators.ts';
 import { createAgentDirectory } from './state/create-agent-directory.ts';
 import { createAgentVersions } from './state/create-agent-versions.ts';
 import { IDENTITY_MIGRATION } from './state/identity-migration.ts';
@@ -87,6 +89,9 @@ export function agents(options: AgentsOptions) {
     readCeiling: kit.readPort((tx, actorID: string) =>
       readCeiling(tx, options.originalActor, actorID),
     ),
+
+    // For the rules: each agent that the action is done for while another actor takes it.
+    readDelegators: kit.readPort((tx, asked: DelegatedWork) => readDelegators(tx, parts, asked)),
 
     // Records the original agent under the installed assistant, once. Call it at each start.
     registerOriginal: kit.port((tx): Promise<OriginalRegistration> =>

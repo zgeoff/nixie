@@ -221,6 +221,12 @@ export function buildNixieFeatures(
       readAgentsInstalled(wired)
         ? assistant.agents.readCeiling(wired, actorID)
         : Promise.resolve(null),
+
+    // What runs for an added agent under another actor is judged under the agent too.
+    readCallers: (wired, input) =>
+      readAgentsInstalled(wired)
+        ? assistant.agents.readDelegators(wired, input)
+        : Promise.resolve([]),
     grants: {
       read: async (wired, subject): Promise<Grant | null> => {
         const grant = await assistant.readTaskGrant(wired, subject);

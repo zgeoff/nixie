@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
-import type { Actor } from '@heynixie/kernel';
+import type { Actor, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -62,19 +62,26 @@ async function setupTest() {
     ),
   });
 
-  const you = testHost.host.capability(owner, ['agents.create']);
+  const you = testHost.host.capability(owner, ['agents.create', 'agents.edit']);
 
   return {
-    actInShed: async (actor: Actor, operation: ShedOperation) => {
-      const result = await testHost.host.capability(actor, [operation]).act(operation, {});
+    actInShed: async (
+      actor: Actor,
+      operation: ShedOperation,
+      cause: readonly SubjectRef[] = [],
+    ) => {
+      const working = testHost.host.capability(actor, [operation], { cause });
+
+      const result = await working.act(operation, {});
 
       return result.kind === 'denied' ? result.reason.text : result.kind;
     },
     assistant,
+    you,
 
-    // The actor of a new agent with these tools and no shared memory.
-    createAgent: async (tools: readonly string[]) => {
-      const created = await you.act('agents.create', { name: 'Slate', tools: [...tools] });
+    // A new agent with these tools.
+    createAgent: async (tools: readonly string[], memory = false) => {
+      const created = await you.act('agents.create', { name: 'Slate', tools: [...tools], memory });
 
       invariant(created.kind === 'done', () => `the create ended ${JSON.stringify(created)}`);
 
@@ -82,9 +89,13 @@ async function setupTest() {
         registry.readAgent(wired, created.value.agentID),
       );
 
-      invariant(read.kind === 'active', 'the new agent is active');
+      invariant(read.kind === 'active' && read.identity.lifetime, 'the new agent is active');
 
-      return read.identity.actor;
+      return {
+        agentID: created.value.agentID,
+        actor: read.identity.actor,
+        lifetime: read.identity.lifetime,
+      };
     },
   };
 }
@@ -97,18 +108,35 @@ test.each([
 ] as const)('it holds an agent to its profile for %s', async (_name, operation, expected) => {
   const ctx = await setupTest();
   const agent = await ctx.createAgent(['shed_open']);
-  const outcome = await ctx.actInShed(agent, operation);
+  const outcome = await ctx.actInShed(agent.actor, operation);
 
   expect(outcome).toBe(expected);
 });
 
-test('it keeps the shared memory from an agent with memory off, a tool it was given included', async () => {
+test('it keeps the shared memory from an agent whose memory you turn off', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent(['shed_recall']);
-  const outcome = await ctx.actInShed(agent, 'shed.recall');
+  const agent = await ctx.createAgent(['shed_recall'], true);
+
+  await ctx.you.act('agents.edit', { agentID: agent.agentID, version: 1, memory: false });
+
+  const outcome = await ctx.actInShed(agent.actor, 'shed.recall');
 
   expect(outcome).toBe('the agent has no shared memory');
 });
+
+test.each([
+  ['a tool the agent has', 'shed.open', 'done'],
+  ['a tool the agent lacks', 'shed.sell', "it is not among the agent's tools"],
+] as const)(
+  'it holds what the assistant runs for an agent to the profile, for %s',
+  async (_name, operation, expected) => {
+    const ctx = await setupTest();
+    const agent = await ctx.createAgent(['shed_open']);
+    const outcome = await ctx.actInShed(ctx.assistant, operation, [agent.lifetime]);
+
+    expect(outcome).toBe(expected);
+  },
+);
 
 test("it leaves the installed assistant to the distribution's policy", async () => {
   const ctx = await setupTest();

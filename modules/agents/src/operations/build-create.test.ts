@@ -13,19 +13,44 @@ function setupTest() {
       originalActor: given.assistant,
       installedActors: [given.owner, given.assistant],
       listPermitted: () => [{ operation: 'agents.list', toolName: 'agents_list' }],
-      keptOperations: [],
-      memoryOperations: [],
+      keptOperations: ['notes.recall'],
+      keptAccess: 'It reads the weather.',
+      memoryOperations: ['notes.recall'],
 
       // Only the first assistant's rules are asked for.
-      readInheritedRules: (_wired, actorID) =>
-        Promise.resolve(inherited.filter(() => actorID === 'assistant')),
+      readInheritedRules: (_wired, actor) =>
+        Promise.resolve(inherited.filter(() => actor.id === 'assistant')),
     });
 
     return { features: [registry.feature] as const };
   });
 }
 
-test('it shows the rules that hold the first agent back, after the tools asked for', async () => {
+test('it shows shared memory as read in each turn, which needs no tool', async () => {
+  const ctx = await setupTest();
+
+  ctx.hold('agents.create');
+
+  await ctx.assistant.attempt('agents.create', { name: 'Slate', memory: true });
+
+  const [card] = await ctx.readOpenCards();
+
+  invariant(card, 'the request raised a card');
+
+  expect(card.description).toStrictEqual({
+    sentence: 'Create an agent named Slate',
+    fields: [
+      { label: 'Shared memory', value: 'On, and read as each of its turns begins' },
+      { label: 'Tools', value: 'None' },
+      { label: 'With no tool', value: 'It reads the weather.' },
+      { label: 'Also bound by', value: 'Never open the shed.' },
+      { label: 'Also bound by', value: 'Ask before posting.' },
+    ],
+    approveLabel: 'Create',
+  });
+});
+
+test('it shows what the agent does with no tool, and the rules that hold it back', async () => {
   const ctx = await setupTest();
 
   ctx.hold('agents.create');
@@ -41,6 +66,7 @@ test('it shows the rules that hold the first agent back, after the tools asked f
     fields: [
       { label: 'Shared memory', value: 'Off' },
       { label: 'May use', value: 'agents_list' },
+      { label: 'With no tool', value: 'It reads the weather.' },
       { label: 'Also bound by', value: 'Never open the shed.' },
       { label: 'Also bound by', value: 'Ask before posting.' },
     ],

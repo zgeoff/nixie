@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { readAgent } from '../state/read-agent.ts';
 import type { AgentReadParts } from '../state/read-agents.ts';
+import { readDoneFor } from '../state/read-done-for.ts';
 import type { AgentsReadTx } from '../state/types.ts';
 import type { AgentRead, AgentsOptions } from '../types.ts';
 
@@ -12,21 +13,33 @@ interface AccessParts {
     Pick<AgentsOptions, 'keptOperations' | 'memoryOperations'>;
 }
 
-// Why the profile of the agent that acts keeps it from the operation, or null. It limits only the
-// agents that the registry added, and allows nothing by itself.
+// Why the profile of the agent that acts, or of one the work is done for, refuses the operation, or
+// null. An agent's script runs under the assistant's name, so the actor alone doesn't say whose work
+// it is.
 export async function readAccessRefusal(
   tx: AgentsReadTx,
   parts: AccessParts,
-  asked: Pick<PolicyInput, 'actor' | 'operation'>,
+  asked: Pick<PolicyInput, 'actor' | 'operation' | 'cause'>,
 ): Promise<string | null> {
-  const stored = await readAgent(tx, parts, { kind: 'actor', actorID: asked.actor.id });
+  const acting = await readAgent(tx, parts, { kind: 'actor', actorID: asked.actor.id });
+  const doneFor = await readDoneFor(tx, parts, asked.cause);
 
-  if (stored === null) {
-    return null;
+  for (const stored of [...(acting === null ? [] : [acting]), ...doneFor]) {
+    const refusal = pickAgentRefusal(stored.read, asked.operation, parts.options);
+
+    if (refusal !== null) {
+      return refusal;
+    }
   }
 
-  const read = stored.read;
+  return null;
+}
 
+function pickAgentRefusal(
+  read: AgentRead,
+  operation: string,
+  options: AccessParts['options'],
+): string | null {
   invariant(read.kind !== 'missing', 'a registered agent is never missing');
 
   return match(read)
@@ -34,9 +47,7 @@ export async function readAccessRefusal(
     .with({ kind: 'retired' }, () => 'the agent is retired')
     .with({ kind: 'forgotten' }, () => 'the agent is forgotten')
     .with({ kind: 'held' }, () => "the agent's settings can't be read")
-    .with({ kind: 'active' }, (active) =>
-      pickProfileRefusal(active, asked.operation, parts.options),
-    )
+    .with({ kind: 'active' }, (active) => pickProfileRefusal(active, operation, options))
     .exhaustive();
 }
 

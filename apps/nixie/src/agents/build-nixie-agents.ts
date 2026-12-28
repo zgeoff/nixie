@@ -1,7 +1,13 @@
 import type { AgentSurface } from '@heynixie/agent';
 import { agents } from '@heynixie/agents';
-import type { Feature, WiredReadPort } from '@heynixie/kernel';
-import { AGENT_KEPT_OPERATIONS, CONVERSATION_FEATURE, NIXIE_TRIGGERS } from '../start/constants.ts';
+import type { Actor, Feature, WiredReadPort } from '@heynixie/kernel';
+import {
+  AGENT_KEPT_ACCESS,
+  AGENT_KEPT_OPERATIONS,
+  AGENT_WITHHELD_OPERATIONS,
+  CONVERSATION_FEATURE,
+  NIXIE_TRIGGERS,
+} from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 import { pickAssistantTools } from './pick-assistant-tools.ts';
 
@@ -23,7 +29,7 @@ interface NixieAgentsNeeds {
   readonly lapseDays: number;
 
   // The words of each rule that holds an actor back by naming it.
-  readonly readLimitsNaming: WiredReadPort<[actorID: string], readonly string[]>;
+  readonly readLimitsNaming: WiredReadPort<[actor: Pick<Actor, 'id' | 'label'>], readonly string[]>;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -39,19 +45,22 @@ export function buildNixieAgents(
     originalActor: actors.assistant,
     installedActors: Object.values(actors),
 
-    // The tools the assistant has now are the most an agent may be given.
+    // The tools the assistant has now, without those withheld, are the most an agent may be given.
     listPermitted: () => {
       const features = needs.reach.listFeatures();
 
-      return pickAssistantTools({
+      const tools = pickAssistantTools({
         column: needs.reach.forKind(CONVERSATION_FEATURE),
         triggers: NIXIE_TRIGGERS,
         operations: needs.collectOperations(features),
         features,
         surfaces: needs.surfaces,
       });
+
+      return tools.filter((tool) => !AGENT_WITHHELD_OPERATIONS.includes(tool.operation));
     },
     keptOperations: AGENT_KEPT_OPERATIONS,
+    keptAccess: AGENT_KEPT_ACCESS,
     memoryOperations: Object.keys(needs.memory.operations),
 
     // The rules that bind the assistant bind each added agent too, so its card shows them.
