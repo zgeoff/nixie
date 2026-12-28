@@ -28,6 +28,16 @@ Other news can arrive before the assistant starts work and join the same wake-up
 A wait can't grant access. A task can listen only for events that nixie offers it and that whoever
 started the task could let it receive. If a feature disappears, a wait for its news can fall silent.
 
+## What one thread can read of another
+
+The user can ask in the conversation why a task chose a shop, because the thread that started some
+work can read what was said there. It doesn't work the other way round. A task that reads mail from
+strangers can't look up what the user told the assistant in the conversation.
+
+When the assistant opens a check with only a few tools, the check also starts without what the other
+tools would have shown it. A check that can't use memory gets no pinned memory, and one that can't
+open skills never hears which skills exist.
+
 ## Who gets the next step
 
 The runner marks what it read, and nixie keeps track of an unfinished step. A restart after the read

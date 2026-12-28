@@ -2,6 +2,7 @@ import type { AgentSurface } from '@heynixie/agent';
 import type { Feature } from '@heynixie/kernel';
 import { pickTaskTools, pickToolName } from '@heynixie/tasks';
 import { CONVERSATION_FEATURE, NIXIE_TRIGGERS, TASKS_FEATURE } from '../start/constants.ts';
+import { CONTEXT_COVERS } from './constants.ts';
 
 export interface ToolListNeeds {
   readonly forKind: (kind: string) => readonly string[];
@@ -47,7 +48,11 @@ export function buildToolLists(needs: ToolListNeeds) {
     listThreadTools: () => {
       const column = needs.forKind(CONVERSATION_FEATURE);
 
-      return listColumnTools(CONVERSATION_FEATURE, column, column);
+      return listColumnTools(CONVERSATION_FEATURE, column, column).map((tool) =>
+        Object.assign(tool, {
+          covers: [...(tool.covers ?? []), ...(CONTEXT_COVERS[tool.operation] ?? [])],
+        }),
+      );
     },
     toToolName: (operation: string) =>
       pickToolName(operation, collectOperations(needs.listFeatures())),

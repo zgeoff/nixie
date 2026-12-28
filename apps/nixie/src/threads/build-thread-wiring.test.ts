@@ -1,0 +1,455 @@
+import { expect, test } from 'bun:test';
+import type { ModelRequest } from '@heynixie/agent';
+import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
+import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
+import { openTestProcess } from '@heynixie/script-replay/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+
+async function setupTest() {
+  const testHost = await startAssistantTestHost([], {
+    isStoreInMemory: true,
+    scripts: { runtime: createFakeRuntime().runtime, process: await openTestProcess() },
+  });
+
+  const nixie = testHost.nixie;
+  const scripted = testHost.scripted;
+  const briefs = { check: 'Price the sailings.', inner: 'Price one crossing.' };
+  const taskName = 'Audit the day';
+
+  // Only the thread that was sent a brief has it as a message to it.
+  const isCheck = (request: ModelRequest) =>
+    request.messages.some(
+      (message) => message.role === 'user' && message.text.includes(briefs.check),
+    );
+
+  const isInner = (request: ModelRequest) =>
+    request.messages.some(
+      (message) => message.role === 'user' && message.text.includes(briefs.inner),
+    );
+
+  const isTask = (request: ModelRequest) => request.system.includes(taskName);
+
+  const isMain = (request: ModelRequest) =>
+    !isCheck(request) && !isInner(request) && !isTask(request);
+
+  const waitForScript = () =>
+    waitFor(() => {
+      expect(scripted.countLeft()).toBe(0);
+    });
+
+  const listToolNames = (when: (request: ModelRequest) => boolean) =>
+    scripted.requests
+      .find(when)
+      ?.tools.map((tool) => tool.name)
+      .toSorted();
+
+  return {
+    nixie,
+    isCheck,
+    isMain,
+    isTask,
+
+    // The tools that the thread was offered as it began.
+    listCheckTools: () => listToolNames(isCheck),
+    listInnerTools: () => listToolNames(isInner),
+    listTaskTools: () => listToolNames(isTask),
+
+    // All that the thread's first request says, or what its newest one says.
+    readFirstWords: (when: (request: ModelRequest) => boolean) =>
+      JSON.stringify(scripted.requests.find(when)?.messages),
+    readLastWords: (when: (request: ModelRequest) => boolean) =>
+      JSON.stringify(scripted.requests.findLast(when)?.messages),
+
+    // What each tool answered, as the thread's newest request holds them.
+    readResults: (when: (request: ModelRequest) => boolean) =>
+      (scripted.requests.findLast(when)?.messages ?? []).flatMap((message) =>
+        message.role === 'result' ? [message.text] : [],
+      ),
+
+    // Has the main chat say something, which its record then holds.
+    postToMain: async (text: string) => {
+      scripted.push({ when: isMain, text: 'Noted.' });
+
+      await nixie.you.act('conversation.post', { text });
+
+      await waitForScript();
+    },
+
+    // Has the main chat use one tool, in a turn of its own.
+    useInMain: async (toolUse: ScriptedToolUse) => {
+      scripted.push({ when: isMain, toolUses: [toolUse] }, { when: isMain, text: 'Done.' });
+
+      await nixie.you.act('conversation.post', { text: 'See to it.' });
+
+      await waitForScript();
+    },
+
+    // Has the main chat start a check with the tools, which then uses each of its own in turn.
+    runCheck: async (tools: readonly string[], uses: readonly ScriptedToolUse[]) => {
+      scripted.push(
+        {
+          when: isMain,
+          toolUses: [
+            {
+              name: 'threads_create',
+              input: { message: 'Price the sailings.', tools: [...tools], returnOn: 'none' },
+            },
+          ],
+        },
+        ...uses.map((use) => ({ when: isCheck, toolUses: [use] })),
+        { when: isCheck, text: 'I looked.' },
+        { when: isMain, text: 'I started a check.' },
+        ...(uses.some((use) => use.name === 'threads_create')
+          ? [{ when: isInner, text: 'Priced.' }]
+          : []),
+      );
+
+      await nixie.you.act('conversation.post', { text: 'Compare the sailings.' });
+
+      await waitForScript();
+    },
+
+    // Creates a task with no tools, which rests until a message.
+    createRestingTask: async () => {
+      const created = await nixie.you.act('tasks.create', {
+        name: 'Audit the day',
+        brief: 'Say how the day went.',
+        ongoing: true,
+        actions: [],
+        report: 'none',
+      });
+
+      invariant(created.kind === 'done', `the create ended ${JSON.stringify(created)}`);
+
+      return created.value.taskID;
+    },
+
+    // Runs a task with the tools, which then uses each of its own in turn.
+    runTask: async (actions: readonly string[], uses: readonly ScriptedToolUse[]) => {
+      scripted.push(...uses.map((use) => ({ when: isTask, toolUses: [use] })), {
+        when: isTask,
+        text: 'I looked.',
+      });
+
+      const created = await nixie.you.act('tasks.create', {
+        name: 'Audit the day',
+        brief: 'Say how the day went.',
+        actions: [...actions],
+        report: 'none',
+      });
+
+      invariant(created.kind === 'done', `the create ended ${JSON.stringify(created)}`);
+
+      await waitForScript();
+
+      return created.value.taskID;
+    },
+
+    // The thread of the task's one run.
+    readRunThread: async () => {
+      const listed = await nixie.you.act('tasks.runs', {});
+
+      invariant(listed.kind === 'done', `the run list ended ${listed.kind}`);
+
+      const [run] = listed.value.runs;
+
+      invariant(run !== undefined, 'the task ran');
+
+      return run.threadID;
+    },
+
+    // The ID of the main chat's message that says the words.
+    readMainMessage: async (words: string) => {
+      const read = await nixie.you.act('conversation.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      const said = read.value.find(
+        (message) => message.state === 'present' && message.text === words,
+      );
+
+      invariant(said !== undefined, 'the main chat holds the message');
+
+      return said.messageID;
+    },
+    readTasks: async () => {
+      const listed = await nixie.you.act('tasks.list', { include: 'all' });
+
+      invariant(listed.kind === 'done', `the task list ended ${listed.kind}`);
+
+      return listed.value.tasks;
+    },
+    scriptTask: () => {
+      scripted.push({ when: isTask, text: 'All is well.' });
+    },
+    waitForScript,
+  };
+}
+
+test('it gives a task that a check starts only what the check has', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptTask();
+
+  await ctx.runCheck(
+    ['tasks_create'],
+    [{ name: 'tasks_create', input: { name: 'Audit the day', brief: 'Say how it went.' } }],
+  );
+
+  expect(ctx.listTaskTools()).toStrictEqual([
+    'proposals_withdraw',
+    'results_read',
+    'tasks_message',
+    'time_now',
+    'turn_end_silently',
+  ]);
+});
+
+test('it gives a check that a check starts only what the first one has', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCheck(
+    ['threads_create'],
+    [{ name: 'threads_create', input: { message: 'Price one crossing.', returnOn: 'none' } }],
+  );
+
+  const outer = ctx.listCheckTools();
+
+  expect(outer).toContain('threads_create');
+  expect(outer).not.toContain('memory_recall');
+  expect(ctx.listInnerTools()).toStrictEqual(outer);
+});
+
+test('it starts no task with a tool that the check does not have', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCheck(
+    ['tasks_create'],
+    [
+      {
+        name: 'tasks_create',
+        input: { name: 'Audit the day', brief: 'Say how it went.', actions: ['notebook_write'] },
+      },
+    ],
+  );
+
+  const tasks = await ctx.readTasks();
+
+  expect(tasks).toStrictEqual([]);
+  expect(ctx.readLastWords(ctx.isCheck)).toContain('Work gives a task only what it has itself');
+});
+
+test('it shows a task none of the main chat, by thread, by search or by message', async () => {
+  const ctx = await setupTest();
+
+  await ctx.postToMain('The gate code is Marmalade.');
+
+  const messageID = await ctx.readMainMessage('The gate code is Marmalade.');
+
+  await ctx.runTask(
+    ['log_read'],
+    [
+      { name: 'log_read', input: { threadID: 'conversation' } },
+      { name: 'log_read', input: { threadID: 'conversation', query: 'gate code' } },
+      { name: 'log_read', input: { messageID } },
+    ],
+  );
+
+  const read = ctx.readLastWords(ctx.isTask);
+
+  expect(read).not.toContain('Marmalade');
+  expect(read.split('There is no such thread.')).toHaveLength(3);
+  expect(read).toContain('There is no message with words under that ID.');
+});
+
+test('it shows the main chat its own message by ID', async () => {
+  const ctx = await setupTest();
+
+  await ctx.postToMain('The gate code is Marmalade.');
+
+  const messageID = await ctx.readMainMessage('The gate code is Marmalade.');
+
+  await ctx.useInMain({ name: 'log_read', input: { messageID } });
+
+  expect(ctx.readLastWords(ctx.isMain).split('Marmalade')).toHaveLength(3);
+});
+
+test('it lets no check give a task what the check does not have', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.createRestingTask();
+
+  await ctx.runCheck(
+    ['tasks_change'],
+    [{ name: 'tasks_change', input: { taskID, actions: ['notebook_write'] } }],
+  );
+
+  const [task] = await ctx.readTasks();
+
+  expect({ tools: task?.tools, words: ctx.readLastWords(ctx.isCheck) }).toStrictEqual({
+    tools: [],
+    words: expect.stringContaining('Work gives a task only what it has itself'),
+  });
+});
+
+test('it shows a check none of the main chat', async () => {
+  const ctx = await setupTest();
+
+  await ctx.postToMain('The gate code is Marmalade.');
+  await ctx.runCheck(['log_read'], [{ name: 'log_read', input: { threadID: 'conversation' } }]);
+
+  const read = ctx.readLastWords(ctx.isCheck);
+
+  expect(read).not.toContain('Marmalade');
+  expect(read).toContain('There is no such thread.');
+});
+
+test('it shows the main chat the record of a task', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runTask([], []);
+
+  const threadID = await ctx.readRunThread();
+
+  await ctx.useInMain({ name: 'log_read', input: { threadID } });
+
+  expect(ctx.readLastWords(ctx.isMain)).toContain('I looked.');
+});
+
+test('it holds a script of a check to what the check has', async () => {
+  const ctx = await setupTest();
+
+  await ctx.postToMain('The gate code is Marmalade.');
+
+  await ctx.runCheck(
+    ['execute', 'log_read'],
+    [
+      {
+        name: 'execute',
+        input: { code: "return nixie.log.read({ threadID: 'conversation' })" },
+      },
+      { name: 'execute', input: { code: "return nixie.notebook.find({ query: 'gate' })" } },
+      { name: 'execute', input: { code: 'return nixie.scripts.help({})' } },
+    ],
+  );
+
+  const [record, notes, help] = ctx.readResults(ctx.isCheck);
+
+  expect(record).toContain('There is no such thread.');
+  expect(notes).toContain("It uses nixie.notebook.find on line 1, which nixie doesn't have.");
+  expect(help).toContain('The areas are log.');
+});
+
+test('it gives a task that a script of a check starts only what the check has', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptTask();
+
+  await ctx.runCheck(
+    ['execute', 'tasks_create'],
+    [
+      {
+        name: 'execute',
+        input: {
+          code: "return nixie.tasks.create({ name: 'Audit the day', brief: 'Say how it went.' })",
+        },
+      },
+    ],
+  );
+
+  expect(ctx.listTaskTools()).toStrictEqual([
+    'execute',
+    'execute_result',
+    'execute_stop',
+    'proposals_withdraw',
+    'results_read',
+    'tasks_message',
+    'time_now',
+    'turn_end_silently',
+  ]);
+});
+
+test('it lists a proposal of the main chat there, and to no check', async () => {
+  const ctx = await setupTest();
+
+  await ctx.useInMain({
+    name: 'instructions_edit',
+    input: {
+      prompt: 'session',
+      part: 'conversation',
+      version: null,
+      append: 'Quote each fare in Periwinkle.',
+      reason: 'It is the house style.',
+    },
+  });
+
+  await ctx.useInMain({ name: 'proposals_list', input: {} });
+
+  const main = ctx.readResults(ctx.isMain).at(-1);
+
+  await ctx.runCheck(
+    ['execute', 'proposals_list'],
+    [
+      { name: 'proposals_list', input: {} },
+      { name: 'execute', input: { code: 'return nixie.proposals.list({})' } },
+    ],
+  );
+
+  const [byTool, byScript] = ctx.readResults(ctx.isCheck);
+
+  expect(main).toContain('"tool":"instructions_edit"');
+  expect(byTool).toBe('{"proposals":[]}');
+  expect(byScript).toContain('\n{"proposals":[]}\n');
+});
+
+test('it tells a check with no tools nothing of memory, skills or moments', async () => {
+  const ctx = await setupTest();
+
+  await ctx.nixie.you.act('memory.remember', {
+    gist: 'the bike',
+    topic: 'Misc',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+    text: 'The bike is Tangerine.',
+    subject: 'owner',
+    isPinned: true,
+  });
+
+  await ctx.nixie.you.act('skills.write', {
+    name: 'fare-rules',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: fare-rules\ndescription: The Periwinkle fare rules.\n---\nAsk.\n',
+      },
+    ],
+  });
+
+  await ctx.runCheck([], []);
+
+  const main = ctx.readFirstWords(ctx.isMain);
+  const check = ctx.readFirstWords(ctx.isCheck);
+  const words = ['Tangerine', 'Periwinkle', 'Moments', 'failed'];
+
+  expect({
+    main: words.filter((word) => main.includes(word)),
+    check: words.filter((word) => check.includes(word)),
+  }).toStrictEqual({ main: ['Tangerine', 'Periwinkle', 'Moments'], check: [] });
+});
+
+test('it brings memory to a check that may recall it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.nixie.you.act('memory.remember', {
+    gist: 'the bike',
+    topic: 'Misc',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+    text: 'The bike is Tangerine.',
+    subject: 'owner',
+    isPinned: true,
+  });
+
+  await ctx.runCheck(['memory_recall'], []);
+
+  expect(ctx.readFirstWords(ctx.isCheck)).toContain('Tangerine');
+});

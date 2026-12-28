@@ -465,6 +465,7 @@ test('it reads no context source for a blind review', async () => {
     googleStatus: () => Promise.reject(new Error('the Google accounts were read')),
     readWeekLine: () => Promise.resolve('Two moments this week.'),
     readTaskContext: () => Promise.reject(new Error('a blind review has no task')),
+    readAllowed: () => Promise.reject(new Error('what the review may do was read')),
     readScope: () => Promise.resolve('blind'),
   });
 

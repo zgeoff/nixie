@@ -13,9 +13,25 @@ async function setupTest() {
     'inbox-chat': { agentID: 'usual', isBlind: false },
     'inbox-blind': { agentID: 'usual', isBlind: true },
     'inbox-private': { agentID: 'usual', isBlind: false },
+    'inbox-check': { agentID: 'usual', isBlind: false },
+  };
+
+  const startedBy: Readonly<Record<string, string>> = {
+    'task-1': 'inbox-chat',
+    'call-1': 'inbox-chat',
   };
 
   const canReadRecord = makeRecordAccess({
+    readThread: (_wired, threadID) => {
+      const starter = startedBy[threadID];
+
+      const thread =
+        starter === undefined
+          ? null
+          : { kind: 'tasks.run', state: 'open' as const, startedBy: starter };
+
+      return Promise.resolve(thread);
+    },
     isInboxID: (threadID) => threadID.startsWith('inbox-'),
     readInbox: (_wired, inboxID) => Promise.resolve(inboxes[inboxID] ?? null),
     canReadRecord: (_wired, _caller, inboxID) => Promise.resolve(inboxID !== 'inbox-private'),
@@ -48,10 +64,40 @@ test.each([
     expected: false,
   },
   {
-    scenario: "a task's thread for a conversation",
+    scenario: 'a task for the inbox that started it',
     askers: ['inbox-chat'],
     threadID: 'task-1',
     expected: true,
+  },
+  {
+    scenario: 'no task for another inbox',
+    askers: ['inbox-check'],
+    threadID: 'task-1',
+    expected: false,
+  },
+  {
+    scenario: 'no thread that is unknown',
+    askers: ['inbox-chat'],
+    threadID: 'task-gone',
+    expected: false,
+  },
+  {
+    scenario: 'its own record for a task',
+    askers: ['task-1'],
+    threadID: 'task-1',
+    expected: true,
+  },
+  {
+    scenario: 'no inbox for a task',
+    askers: ['task-1'],
+    threadID: 'inbox-chat',
+    expected: false,
+  },
+  {
+    scenario: 'no inbox for a script that a task started',
+    askers: ['script-1', 'task-1'],
+    threadID: 'inbox-chat',
+    expected: false,
   },
   {
     scenario: 'its own record for a blind inbox',

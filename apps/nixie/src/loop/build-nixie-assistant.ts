@@ -464,6 +464,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       // The read that listed the sources has ended by the time the agent asks one.
       readSkills: (ask, signal) =>
         hostReads.read((wired) => skilling.catalog(wired, ask, signal), signal),
+      readAllowed: threading.readAllowed,
       readScope: agentThreads.readScope,
       readTaskContext: tasked.readTaskContext,
       readWeekLine: momentKeeping.readWeekLine,

@@ -22,6 +22,12 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
   // A fresh random ID, for the tags around each memory's words.
   readonly newID: () => string;
 
+  // What a thread may do now, or null for a thread nixie doesn't know.
+  readonly readAllowed: (
+    wired: WiredRead,
+    threadID: string,
+  ) => Promise<{ readonly operations: readonly string[] } | null>;
+
   // What a thread reads of the user's own context.
   readonly readScope: (wired: WiredRead, threadID: string) => Promise<ThreadScope>;
 
@@ -29,9 +35,9 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
   readonly readTaskContext: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
 }
 
-// Reads the context sources of a thread: its status lines, with those of the Google accounts, then the
-// skills it has, then memory, then the week's count of moments. A task reads memory only when it was
-// given it, and no count.
+// Reads the context sources of a thread, in the order the model reads them. Each needs the operation
+// that reads the same thing, so a thread held to a few tools is told nothing of the rest. A task reads
+// memory only when it was given it, and no count of moments.
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
@@ -56,25 +62,32 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
       return [];
     }
 
+    const allowed = await needs.readAllowed(wired, threadID);
+
+    const give = (operation: string, source: ContextSource) =>
+      allowed?.operations.includes(operation) === true ? [source] : [];
+
     if (feature !== TASKS_FEATURE) {
       const weekLine = await needs.readWeekLine(wired);
 
       return [
         makeStatusContext({ ...status, version: NIXIE_VERSION }),
-        warnOfKey,
-        needs.googleStatus,
-        needs.readSkills,
-        remember,
-        makeWeekSource(weekLine),
+        ...give('models.context', warnOfKey),
+        ...give('google.read-status', needs.googleStatus),
+        ...give('skills.read', needs.readSkills),
+        ...give('memory.context', remember),
+        ...give('moments.find', makeWeekSource(weekLine)),
       ];
     }
 
     const context = await needs.readTaskContext(wired, threadID);
 
-    const opening = makeStatusContext({ ...status, version: null });
-    const given = [opening, needs.googleStatus, needs.readSkills];
-
-    return context.memory ? [...given, remember] : given;
+    return [
+      makeStatusContext({ ...status, version: null }),
+      ...give('google.read-status', needs.googleStatus),
+      ...give('skills.read', needs.readSkills),
+      ...(context.memory ? give('memory.context', remember) : []),
+    ];
   };
 }
 

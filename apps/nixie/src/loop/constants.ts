@@ -25,6 +25,13 @@ export const STARTS_LOADED = [
   'web.search',
 ] as const;
 
+// The reads that nixie makes as a turn begins, which come with the tool that reads the same thing. A
+// thread narrowed to a list without the tool begins its turns without them.
+export const CONTEXT_COVERS: Readonly<Record<string, readonly string[]>> = {
+  'memory.recall': ['memory.context'],
+  'google.list-accounts': ['google.read-status'],
+};
+
 // What the description of execute shows a thread that can find notes.
 export const SCRIPT_EXAMPLE = {
   operation: 'notebook.find',

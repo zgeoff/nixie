@@ -18,7 +18,7 @@ export interface ThreadWiringNeeds {
   readonly actors: Pick<Actors, 'assistant' | 'host'>;
 
   // All three are built after this, so each is asked for as it is used.
-  readonly threads: () => Pick<ThreadsService, 'readRecord'>;
+  readonly threads: () => Pick<ThreadsService, 'readRecord' | 'readThread'>;
   readonly conversation: () => Pick<Conversation, 'isInboxID' | 'readInbox' | 'canReadRecord'>;
   readonly registry: () => Pick<ReturnType<typeof agents>, 'readAgent' | 'readByActor'>;
 }
@@ -40,6 +40,7 @@ export function buildThreadWiring(needs: ThreadWiringNeeds): ThreadWiring {
 
   const canReadRecord = makeRecordAccess({
     ...inboxes,
+    readThread: (wired, threadID) => needs.threads().readThread(wired, threadID),
     canReadRecord: (wired, caller, inboxID) =>
       needs.conversation().canReadRecord(wired, caller, inboxID),
   });
