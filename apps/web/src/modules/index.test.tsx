@@ -54,6 +54,7 @@ import {
   rulesModule,
   screensModule,
   tasksModule,
+  textsModule,
 } from './index.ts';
 
 test.each([
@@ -147,18 +148,19 @@ test('it forgets a task message in a moment even when the conversation is instal
   ]);
 });
 
-test('it says older backups keep a note on the card that forgets it', () => {
+test.each([
+  { operation: 'notebook.forget', module: buildNotebookModule({ linkedRecords: [] }) },
+  { operation: 'texts.forget', module: textsModule },
+  { operation: 'screens.forget-widget', module: screensModule },
+])('it says older backups keep what $operation erases, on the card that asks about it', (row) => {
   const rendered = render(
     <QuestionCard
       areNamesSettled
       onSettled={() => {}}
       outcome={null}
-      question={buildMockQuestion({ operation: 'notebook.forget' })}
+      question={buildMockQuestion({ operation: row.operation })}
     />,
-    {
-      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
-      modules: [buildNotebookModule({ linkedRecords: [] })],
-    },
+    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [row.module] },
   );
 
   expect(rendered.getByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).toBeInTheDocument();

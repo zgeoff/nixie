@@ -22,6 +22,16 @@ test('it takes only the operations of its own feature as those that erase or run
   }>().toExtend<WebModule<'code'>>();
 });
 
+test('it takes a forget that only the assistant may call as one that erases, and no other such action', () => {
+  interface Erasing<Operation extends string> {
+    readonly name: 'texts';
+    readonly erasingOperations: readonly [Operation];
+  }
+
+  expectTypeOf<Erasing<'texts.forget'>>().toExtend<WebModule<'texts'>>();
+  expectTypeOf<Erasing<'texts.send'>>().not.toExtend<WebModule<'texts'>>();
+});
+
 test("it watches its own feature's names and core's, and no other feature's", () => {
   interface Watching<Prefix extends string> {
     readonly name: 'tasks';

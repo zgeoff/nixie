@@ -18,4 +18,5 @@ export const textsModule: WebModule<'texts'> = {
 
   // The assistant alone opens a text, so no page can say whose it is.
   subjects: { types: [TEXT_SUBJECT_TYPE], name: () => Promise.resolve('a text') },
+  erasingOperations: ['texts.forget'],
 };
