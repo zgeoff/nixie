@@ -5,8 +5,10 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import { threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { seedSettingsFault } from '../test-utils/seed-settings-fault.ts';
 import { createTasks } from './create-tasks.ts';
+import { readOpenRuns } from './state/read-open-runs.ts';
 import { buildMockTasksOptions } from './test-utils/build-mock-tasks-options.ts';
 
 async function setupTest() {
@@ -95,7 +97,13 @@ test('it recovers missing task stops and transcript cleanup once after restoring
 
     return {
       features: [
-        { ...feature, operations: { 'tasks.create': feature.operations['tasks.create'] } },
+        {
+          ...feature,
+          operations: {
+            'tasks.create': feature.operations['tasks.create'],
+            'tasks.send': feature.operations['tasks.send'],
+          },
+        },
       ],
     };
   });
@@ -108,17 +116,30 @@ test('it recovers missing task stops and transcript cleanup once after restoring
     ongoing: true,
   });
 
-  await ctx.owner.act('tasks.create', { name: 'Mint', brief: 'Sow mint.', ongoing: true });
+  const asker = await ctx.owner.act('tasks.create', { name: 'Mint', brief: 'Sow mint.' });
 
   invariant(current.feature, 'tasks started');
 
-  const run = await ctx.kernel.read(current.feature, (tx) =>
-    tx.db
-      .selectFrom('tasks_runs')
-      .select(['thread_id', 'run_id'])
-      .where('task_id', '=', running.taskID)
-      .executeTakeFirstOrThrow(),
-  );
+  const [run] = await ctx.kernel.read(current.feature, (tx) => readOpenRuns(tx, running.taskID));
+  const [waiting] = await ctx.kernel.read(current.feature, (tx) => readOpenRuns(tx, asker.taskID));
+
+  invariant(run && waiting, 'both one-off tasks have open runs');
+
+  const caller = ctx.kernel.capability(['tasks.send'], {
+    cause: [
+      { type: 'tasks.task', id: asker.taskID },
+      { type: 'tasks.run', id: waiting.run_id },
+      { type: 'threads.thread', id: waiting.thread_id },
+    ],
+  });
+
+  const sent = await caller.act('tasks.send', {
+    to: running.taskID,
+    text: 'Which bed is free?',
+    asks: true,
+  });
+
+  invariant(sent.kind === 'done', 'the task asked its question');
 
   // The newer keys erase both tasks, but the older copy lacks the stops and cleanup events.
   await ctx.kernel.write(current.feature, async (tx) => {
@@ -133,6 +154,24 @@ test('it recovers missing task stops and transcript cleanup once after restoring
   await ctx.advanceTo(10_000);
 
   const log = await ctx.kernel.readOpenedLog();
+
+  const notices = log.filter(
+    (event) =>
+      event.envelope.kind === 'threads.delivered' &&
+      event.envelope.clear['type'] === 'tasks.askEnded',
+  );
+
+  const notice = z.object({ value: z.json() });
+
+  const delivered = notices.map((event) => ({
+    threadID: event.envelope.clear['threadID'],
+    wakes: event.envelope.clear['wakes'],
+    value: notice.parse(JSON.parse(event.texts[0] ?? 'null')).value,
+  }));
+
+  expect(delivered).toStrictEqual([
+    { threadID: waiting.thread_id, wakes: true, value: { name: null, state: 'forgotten' } },
+  ]);
 
   const envelopes = log.map((event) => event.envelope);
   const finished = envelopes.filter((envelope) => envelope.kind === 'threads.finished');
