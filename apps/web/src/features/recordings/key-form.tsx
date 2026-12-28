@@ -17,12 +17,19 @@ export function KeyForm(props: KeyFormProps): ReactNode {
   const recordings = props.recordings;
   const queryClient = useQueryClient();
   const [key, setKey] = useState('');
+  const [sentKey, setSentKey] = useState('');
   const [isSaved, setSaved] = useState(false);
 
   const connect = useSecretSave('recordings.connect', recordings, {
+    // react-query calls this from the latest render, so the key is what the field holds now. A key
+    // typed during the save stays, because nixie does not have it.
     onSaved: () => {
-      setKey('');
-      setSaved(true);
+      setSentKey('');
+
+      if (key === sentKey) {
+        setKey('');
+        setSaved(true);
+      }
     },
     refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('recordings.read') }),
@@ -36,6 +43,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
         event.preventDefault();
 
         setSaved(false);
+        setSentKey(key);
 
         connect.mutate({ key });
       }}
