@@ -69,8 +69,8 @@ file. Read what the assistant got back with `model input`. For a task, queue `--
   refuses a key that it doesn't know.
 - nixie keeps a key without trying it, so a wrong key shows only at the first question.
 - To clear what the stand-in heard, run `up --restart`, because `action reset-data` keeps it.
-- Send an MP3, because `send-upload` gives a WAV file a type that nixie doesn't accept for a
-  recording.
+- Name a recording with the ending of its format, such as `.wav` or `.m4a`, because `send-upload`
+  picks the type from the file's name. nixie refuses an MP4 that holds a video.
 - To check an upload of a file too large for one request, send `buildMP3Bytes(1190)`, a sound of
   almost 20 minutes.
 - After a reload, press "Turn on voice typing" again, because the browser forgets that it allowed
