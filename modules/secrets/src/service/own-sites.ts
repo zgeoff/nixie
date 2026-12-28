@@ -53,7 +53,7 @@ export async function readAllOwnSites(
   );
 }
 
-// Erases where a dropped secret might go, and counts as no forget.
+// Erases where a dropped secret might go, but leaves a damaged record in the log.
 export async function writeSitesDrop(tx: WriteTx<ServiceScope>, ref: SecretRef): Promise<void> {
   const row = await tx.db
     .selectFrom('secrets_sites')
@@ -66,7 +66,8 @@ export async function writeSitesDrop(tx: WriteTx<ServiceScope>, ref: SecretRef):
   }
 }
 
-// Seals them beside the secret, in place of what was kept. A client secret among those is forgotten.
+// Seals them beside the secret, in place of what was kept. What was kept is only dropped when it
+// reads as holding no client secret. A damaged one may hold one, so it is forgotten, which erases it.
 export async function writeOwnSites(
   tx: WriteTx<ServiceScope>,
   ref: SecretRef,

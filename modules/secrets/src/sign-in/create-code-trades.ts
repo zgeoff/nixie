@@ -142,6 +142,9 @@ export function createCodeTrades(plan: SignInsPlan, store: PendingSignIns): Code
         signIn,
         actionID: pending.actionID,
         replaces: pending.replaces,
+
+        // A token for the same account replaces the old one as a renewal does, so a damaged old one
+        // stays. With no proof that the account is the same, the old one goes even when damaged.
         old:
           pending.replaces !== undefined &&
           isSameAccount(grants.sites.get(pending.replaces), signIn)

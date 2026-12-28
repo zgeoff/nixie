@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import { defineFeature, done } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
@@ -12,6 +13,7 @@ import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
 import { readStoreRows } from '../test-utils/read-store-rows.ts';
+import type { Binding } from '../types.ts';
 import { secrets } from './secrets.ts';
 import type { SecretsService } from './types.ts';
 
@@ -334,6 +336,89 @@ test('it erases a dropped value in the same commit, and keeps the result of the 
     listed: { kept: [], removed: [{ ref: card, outcome: 'not-attempted' }] },
     result: { kind: 'done', value: { result: { kind: 'done', value: { card } } } },
   });
+});
+
+test.each([
+  {
+    title: 'drops the replaced sites of a sign-in with no client secret',
+    client: {},
+    why: 'dropped',
+  },
+  {
+    title: 'forgets the replaced sites of a sign-in that hold a client secret',
+    client: { clientSecret: 'client-secret-quince' },
+    why: 'forget',
+  },
+])('it $title', async (row) => {
+  const ctx = await setupTest();
+
+  const signIn = {
+    tokenURL: 'https://accounts.test/token',
+    revokeURL: 'https://accounts.test/revoke',
+    origins: ['https://accounts.test'],
+    clientID: 'nixie-orchard',
+    ...row.client,
+  };
+
+  const added = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail', signIn }),
+  );
+
+  const sites = {
+    origins: ['https://mail.test'],
+    methods: [],
+    placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+  } satisfies Binding;
+
+  await ctx.host.host.writePorts((wired) => ctx.signIn.put({ wired }, { ref: added.ref, sites }));
+
+  const kept = await ctx.host.readKindPayloads('secrets.sites-changed');
+
+  expect(kept).toStrictEqual([
+    { kind: 'erased', erasedAtMs: expect.any(Number), why: row.why },
+    { kind: 'present', payload: { sites, signIn } },
+  ]);
+});
+
+test('it erases damaged sites when new ones replace them, because they may hold a client secret', async () => {
+  const ctx = await setupTest();
+
+  const signIn = {
+    tokenURL: 'https://accounts.test/token',
+    revokeURL: 'https://accounts.test/revoke',
+    origins: ['https://accounts.test'],
+    clientID: 'nixie-orchard',
+  };
+
+  const added = await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail', signIn }),
+  );
+
+  const opened = await ctx.host.readOpenedLog();
+
+  const stored = opened.find((event) => event.envelope.kind === 'secrets.sites-changed');
+
+  invariant(stored !== undefined, 'the sites are kept');
+
+  await seedDamagedPayload(ctx.host.store, stored.envelope.eventID);
+
+  const noted = await ctx.host.capability().actByName('post.note', { text: 'Sign in again.' }, {});
+
+  invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
+
+  // Only an action that widens access may change a sign-in.
+  const action = { id: noted.actionID, widensAccess: true };
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.signIn.put({ wired, action }, { ref: added.ref, signIn }),
+  );
+
+  const kept = await ctx.host.readKindPayloads('secrets.sites-changed');
+
+  expect(kept).toStrictEqual([
+    { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+    { kind: 'present', payload: { signIn } },
+  ]);
 });
 
 test('it never drops a sign-in, which its provider must hear the end of', async () => {

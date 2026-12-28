@@ -89,9 +89,6 @@ export async function createSecretsScope<
 
       return {
         erasedEvents: erased.erasedEventIDs.length,
-        erasedResults: 0,
-        withdrawnQuestions: 0,
-        abandonedSends: 0,
       };
     },
     dropWords: async (subject) => {

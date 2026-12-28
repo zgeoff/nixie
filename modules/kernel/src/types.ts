@@ -164,7 +164,7 @@ export interface ReadTx<S extends Scope> {
   ) => Promise<ReadonlyMap<EventID, PayloadOpened>>;
   readonly readAttachment: (eventID: EventID, attachmentID: string) => Promise<AttachmentOpened>;
 
-  // True when the subject has events, all are erased, and at least one was not dropped for space.
+  // True when the subject has events, all are erased, and at least one was not dropped.
   readonly readIsErased: (subject: SubjectRef) => Promise<boolean>;
 
   // The seq of the log's newest event.
@@ -268,9 +268,9 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
     subject: OwnSubject<S> | { readonly type: 'kernel.action'; readonly id: string },
   ) => Promise<ForgetResult>;
 
-  // Erases the words of the subject's own events to save room, and returns how many events lost
-  // theirs. No forget: results, copies and quotes stay, no work is cut off, the subject still reads
-  // as present until a later forget.
+  // Erases the words of the subject's own events, and returns how many events lost theirs. Unlike a
+  // forget, it leaves damaged events and private files, and wakes no worker that waits for a forget.
+  // The subject still reads as present until a later forget.
   readonly dropWords: (subject: OwnSubject<S>) => Promise<number>;
 
   // Rejects held approvals when the last subject of this type in the action's cause is this one.

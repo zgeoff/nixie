@@ -238,7 +238,7 @@ function toPurpose(pending: PendingSignIn): string {
   return pending.replaces ?? new URL(pending.provider.tokenURL).origin;
 }
 
-// Its words go with it, and no forget: the action that asked keeps what it says.
+// Erases the pending details as the sign-in ends, but leaves damaged ones in the log.
 async function writeEndedIn(
   tx: WriteTx<ServiceScope>,
   signIn: string,

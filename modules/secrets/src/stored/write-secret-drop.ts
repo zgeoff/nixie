@@ -3,8 +3,8 @@ import type { SecretsScope, SecretsWriteTx, TableShape } from './types.ts';
 import { writeSealedVersion } from './write-secret-version.ts';
 import type { SecretContext } from './write-secret-version.ts';
 
-// Erases a kept secret at once, value, name and all, and counts as no forget. The audit keeps a line
-// that it was withdrawn. Returns false for one that is gone already.
+// Erases a kept secret at once, value, name and all, but leaves a damaged record in the log. The
+// audit keeps a line that it was withdrawn. Returns false for one that is gone already.
 export async function writeSecretDrop<
   Owner extends string,
   Type extends string,

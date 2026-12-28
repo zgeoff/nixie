@@ -55,7 +55,7 @@ export function buildPay<View extends CheckoutView>(kit: WalletKit, plan: PayOpt
     ],
     pins: { viewID: 'any', submit: 'any' },
 
-    // No result holds a part of a card, so it stays when the card goes.
+    // The result draws nothing from the card's secret, so activity doesn't list it as a source.
     sources: (_output, reads: readonly SubjectRef[]) =>
       reads.filter((read) => read.type !== SECRET_SUBJECT_TYPE),
     check: async (input, tx) => {

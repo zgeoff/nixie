@@ -62,7 +62,7 @@ export function buildFillResult(pressed: Pressed, message: string) {
 const LEFT_OUT: ReadonlySet<string> = new Set([PAGE_SUBJECT_TYPE, SECRET_SUBJECT_TYPE]);
 
 // The page of a failed fill is kept for a while beside the result, and the result says nothing of it.
-// No result holds a password either, so it stays when the password goes.
+// The result draws nothing from the password either, so activity lists neither as a source.
 export function listResultSources(
   _output: unknown,
   reads: readonly SubjectRef[],

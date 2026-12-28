@@ -79,7 +79,7 @@ export interface EventEnvelope {
 export type PayloadState = { readonly kind: 'present' } | ErasedPayload;
 
 // forget: you forgot it, or a restored copy had already lost its key. expiry: an old result went, with what quotes it.
-// dropped: its feature removed the words for room.
+// dropped: its feature removed the words.
 export type WhyErased = 'forget' | 'expiry' | 'dropped';
 
 export interface ErasedPayload {
