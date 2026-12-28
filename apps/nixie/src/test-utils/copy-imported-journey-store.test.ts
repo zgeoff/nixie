@@ -547,6 +547,10 @@ test('it asks no questions and delivers each overdue reminder once across a rest
     })),
   );
 
+  const startedAtMs = Date.UTC(2026, 11, 16, 13);
+
+  ctx.clock.advance(startedAtMs - ctx.clock.now());
+
   const first = await ctx.startDirect(imported, model);
 
   const beforeRestart = await waitFor(async () => {
@@ -583,13 +587,89 @@ test('it asks no questions and delivers each overdue reminder once across a rest
 
   expect({
     questions: questions.value,
-    taskNames: tasks.value.tasks.map((task) => task.name ?? '').toSorted(),
+    tasks: tasks.value,
     reminders: reminders.value,
     beforeRestart,
     afterRestart,
   }).toStrictEqual({
     questions: [],
-    taskNames: [reachable.tasks.held, reachable.tasks.open, reachable.job.name],
+    tasks: {
+      tasks: [
+        {
+          taskID: expect.any(String),
+          name: reachable.tasks.held,
+          about: 'Read the mail from the nursery.',
+          state: 'waiting',
+          isOngoing: false,
+          isAsking: false,
+          isPausedByNixie: false,
+          startsOn: 'time.at',
+          startsWhen: 'once on Wed 1 Dec 2027 at 09:00 (UTC)',
+          triggerID: expect.any(String),
+          nextAtMs: Date.UTC(2027, 11, 1, 9),
+          tools: ['gmail_read'],
+          openActions: 0,
+          problem: null,
+          report: null,
+          run: null,
+          startedBy: null,
+          createdAtMs: expect.any(Number),
+          lastActiveAtMs: expect.any(Number),
+          endedAtMs: null,
+          waitsFor: [],
+          waitedForBy: [],
+        },
+        {
+          taskID: expect.any(String),
+          name: reachable.job.name,
+          about: 'Check the seed tray and note which seeds sprouted.',
+          state: 'waiting',
+          isOngoing: false,
+          isAsking: false,
+          isPausedByNixie: false,
+          startsOn: 'time.repeats',
+          startsWhen: 'A time comes again and again.',
+          triggerID: expect.any(String),
+          nextAtMs: Date.UTC(2026, 11, 19, 9),
+          tools: ['time_now'],
+          openActions: 0,
+          problem: null,
+          report: null,
+          run: null,
+          startedBy: null,
+          createdAtMs: expect.any(Number),
+          lastActiveAtMs: expect.any(Number),
+          endedAtMs: null,
+          waitsFor: [],
+          waitedForBy: [],
+        },
+        {
+          taskID: expect.any(String),
+          name: reachable.tasks.open,
+          about: 'Keep the count of the seed jars.',
+          state: 'waiting',
+          isOngoing: true,
+          isAsking: false,
+          isPausedByNixie: false,
+          startsOn: null,
+          startsWhen: null,
+          triggerID: null,
+          nextAtMs: null,
+          tools: ['time_now'],
+          openActions: 0,
+          problem: null,
+          report: null,
+          run: null,
+          startedBy: null,
+          createdAtMs: expect.any(Number),
+          lastActiveAtMs: expect.any(Number),
+          endedAtMs: null,
+          waitsFor: [],
+          waitedForBy: [],
+        },
+      ],
+      otherWork: [],
+    },
     reminders: {
       reminders: [
         {
@@ -608,7 +688,7 @@ test('it asks no questions and delivers each overdue reminder once across a rest
           timing: 'once on Wed 16 Dec 2026 at 02:00 (UTC)',
           state: 'delivered',
           nextAtMs: null,
-          cameAtMs: [expect.toBeWithin(Date.UTC(2026, 11, 16, 12), Date.UTC(2026, 11, 16, 12, 1))],
+          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
         },
         {
           reminderID: expect.any(String),
@@ -617,7 +697,7 @@ test('it asks no questions and delivers each overdue reminder once across a rest
           timing: 'once on Wed 16 Dec 2026 at 01:00 (UTC)',
           state: 'delivered',
           nextAtMs: null,
-          cameAtMs: [expect.toBeWithin(Date.UTC(2026, 11, 16, 12), Date.UTC(2026, 11, 16, 12, 1))],
+          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
         },
         {
           reminderID: expect.any(String),
@@ -626,7 +706,7 @@ test('it asks no questions and delivers each overdue reminder once across a rest
           timing: 'once on Wed 16 Dec 2026 at 00:04 (UTC)',
           state: 'delivered',
           nextAtMs: null,
-          cameAtMs: [expect.toBeWithin(Date.UTC(2026, 11, 16, 12), Date.UTC(2026, 11, 16, 12, 1))],
+          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
         },
         {
           reminderID: expect.any(String),
@@ -645,9 +725,9 @@ test('it asks no questions and delivers each overdue reminder once across a rest
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
-      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 h 56 min late.',
+      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 h late.',
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 11 h late.',
       'Noted.',
     ],
     afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],
