@@ -23,4 +23,4 @@ await store.withWriteTransaction((tx) =>
 ```
 
 For the rules on appending, erasing, projections and importing history, read
-[the event log](../../docs/architecture/event-log.md).
+[the event log](../../docs/architecture/platform/event-log.md).

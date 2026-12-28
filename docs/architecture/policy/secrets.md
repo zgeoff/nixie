@@ -1,0 +1,61 @@
+# Where a secret can go
+
+An assistant can use a password to sign in without reading the password. The feature names the
+account and the work to do. The secrets service checks where the value would go before opening it,
+then puts it into the request or the page itself.
+
+```mermaid
+flowchart TD
+    Feature[Feature] -->|Reference and intended use| Check[Secrets service checks the destination]
+    Check -->|Allowed| Store[(Secret store)]
+    Store -->|Ordinary value| Place[Place the value]
+    Store -->|Sealed value| Open[Open for this action]
+    Vault[Vault] -->|Key for the action and lock| Open
+    Open --> Place
+    Place --> Request[Bound request]
+    Place --> Fill[Checked page and controls]
+```
+
+A binding limits a value to particular sites and a way of using it. A sealed value needs a key from
+the feature that holds its lock. The [rules](rules.md) decide whether an action can proceed and the
+[network](outside-access.md) limits where it can connect. Neither decision opens a sealed value.
+
+## The request that carries the value
+
+Two requests to the same site can have different rights to a credential. A binding can limit the
+path and method as well as the origin. The service uses the same binding to check the request and to
+place the value. A caller can't supply its own host header to change the recipient after the check,
+or use a password meant for typing as an API credential.
+
+## When an account needs another token
+
+After a [browser sign-in](../connections/connections.md), several requests can need a fresh token at
+once. They share one renewal. Giving up on one request can't cancel a renewal that other callers
+still need.
+
+A provider can replace the token that authorises the next renewal. The service stores the
+replacement before using the short-lived token that arrived with it. Otherwise a restart could leave
+a working account with no way to renew it. Changing the sign-in discards the result of a renewal
+already under way, so a late answer can't bring the previous account back.
+
+## What a vault lock adds
+
+The [vault](../../guides/vault.md) keeps the means to recover a lock key with a passkey or recovery
+code. The secrets service knows which key a sealed value needs without knowing how the user
+recovered it. A recent tap that satisfies a rule can't substitute for the key.
+
+The vault holds a supplied key in memory for one lock and one action. A lock can cover more than the
+action needs, so the vault checks each reference a send asks to open against what the action named.
+A restart loses the key even if the approval survives. Revoking the passkey takes away its copy and
+prevents the vault from handing out the key under that tap.
+
+## What the page can reveal
+
+For a password, one binding must cover both the top page and the frame that holds the field. A
+familiar sign-in form embedded on an unrelated site doesn't qualify. [Payment fields](payments.md)
+have to match the checkout the action named.
+
+Once the browser has the value, a lost reply can't establish that the field stayed empty. The
+service keeps the value available for removing it from returned text while the page might still show
+it. It doesn't put a password opened with a lock key on the lasting list of values to hide. If a
+site repeats it on a later page, nixie can't count on recognising it.
