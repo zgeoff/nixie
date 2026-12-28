@@ -35,8 +35,9 @@ its tasks said. It doesn't work the other way round. A task that reads mail from
 look up what the user told the assistant in the conversation.
 
 A task answers to the work that asked for it. When a check starts a task, the check can read what
-the task said and see which of its proposals wait for the user. The conversation can do neither, and
-only hears the task's report.
+the task said and see which of its proposals wait for the user. The conversation can do neither, but
+it hears the task's report. Briefs and reports are open more widely. Any thread that has the tools
+to look up tasks can read the brief and the reports of every task, whoever asked for it.
 
 When the assistant opens a check with only a few tools, the check also starts without what the other
 tools would have shown it. A check that can't use memory gets no pinned memory, and one that can't

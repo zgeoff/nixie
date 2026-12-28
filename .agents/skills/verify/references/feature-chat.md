@@ -71,7 +71,9 @@ runs a turn of the model, records the reply, and shows the reply under the messa
 
 ## How a user reaches it
 
-- Open `/`, the "Conversation" link of the main navigation, type into "Message" and press "Send".
+- Open `/`, type into "Message" and press "Send".
+- From any other page, press "Threads" in the main navigation, then "Conversation", the first entry
+  in the list.
 
 ## How to drive it
 
