@@ -12,7 +12,7 @@ import type { BrowserLaunch } from './launch-browser.ts';
 type LaunchOutcome = Awaited<ReturnType<typeof toSettledResult<unknown>>>;
 
 async function setupTest() {
-  const folder = createTempDir('launch-browser').path;
+  const folder = createTempDir('launch-browser-').path;
   const executablePath = join(folder, 'chromium');
 
   // a stand-in for Chromium, so the unit lane can read the switches with no browser installed
