@@ -47,6 +47,7 @@ follow-up above are proposed behaviour.
 | Who said it?                | The message keeps its author and origin, even after someone leaves.                                  |
 | Who acted?                  | The action records its actor and what led to the action.                                             |
 | What can they do?           | The capability for this work limits operations. Rules decide whether a reachable action may proceed. |
+| What can they look up?      | With a read tool, any ordinary thread. Nothing they read grants an action.                           |
 | What did the model receive? | The turn links the work to its requests, including the model actually used.                          |
 | Who hears back?             | Find the waiting work on the action. Look up the report destination separately.                      |
 | What repeats?               | The standing instruction keeps the trigger, brief, agent and delivery choices.                       |
@@ -68,11 +69,11 @@ check fresh. Give it no way to write shared memory or publish private material e
    and check that the read happens once. A cancelled check rejects a stale answer. A send already
    underway may still finish.
 5. **Read the report.** Only you see it in Trip. The reviewer cannot retrieve it by ID, search or
-   attachment. Your usual agent's chat in Trip cannot retrieve it either. The link takes you to
-   Ferry fares.
+   attachment. Your usual agent's chat in Trip cannot retrieve it either, there or from Ferry fares.
+   Both can read the rest of Ferry fares with a read tool. Follow the link to Ferry fares.
 6. **Ask a follow-up.** Write in Ferry fares after the check finishes. Use the same thread and
-   permitted history with a new assignment. The reply stays in Ferry fares. Next Friday starts
-   another thread even if you are still talking in this one.
+   history with a new assignment. The agent still has the reply it wrote there. The reply stays in
+   Ferry fares. Next Friday's check starts another thread even if you are still talking in this one.
 
 ## Contracts for review
 
@@ -122,7 +123,8 @@ interface Participant {
 interface Publication {
   readonly threadID: string;
   readonly messageID: string;
-  readonly readerMembershipIDs: readonly string[]; // Empty for a report only you can read.
+  readonly recipientMembershipIDs: readonly string[]; // Who gets it as input, not who may read it.
+  readonly isForUserOnly: boolean; // When true, there are no recipients and no agent looks it up.
 }
 
 // The host records each eligible recipient once per message.
@@ -147,20 +149,18 @@ interface Assignment {
 ### Send before and after completion
 
 - Resolve the retry key before looking up [participants](work-in-a-thread/multiplayer.md). Opening a
-  thread reads history. For each intended reader, deliver the post to its active check if present,
-  otherwise its chat. Deliver once to that participant. Serialize acceptance with completion. If the
-  post commits first, consume it before finishing. Otherwise start a follow-up for that reader. A
-  retry never does both. A post can wake a waiting check without approving it.
-- A follow-up keeps that participant's identity, model, permitted messages and any tighter limits,
-  including blind review and delegation restrictions. Recheck current access. Never renew a spent
-  budget, expired grant or one-time approval. If the agent cannot act, keep the history readable and
-  explain why. Never silently fall back to another agent.
-- Record the predecessor on a continuation. Allow read access by reference to the predecessor's
-  permitted conversation messages in this thread, including its own earlier continuations. Check the
-  same membership, current limits and source on every read. Never expand original reader lists.
-  Exclude user-only publications, other agents' unshared history, raw results and private files.
-  Starting a blind review sets no predecessor, even if that agent has worked here before. A new
-  membership starts without a predecessor.
+  thread reads history. For each intended recipient, deliver the post to its active check if
+  present, otherwise its chat. Deliver once to that participant. Serialize acceptance with
+  completion. If the post commits first, consume it before finishing. Otherwise start a follow-up
+  for that recipient. A retry never does both. A post can wake a waiting check without approving it.
+- On a follow-up, keep that participant's identity, model and any tighter limits on its tools,
+  including delegation restrictions. Recheck current access. Never renew a spent budget, expired
+  grant or one-time approval. If the agent cannot act, keep the history readable and explain why.
+  Never silently fall back to another agent.
+- Record the predecessor on a continuation. Start its context from the messages the same participant
+  sent or received in this thread, including earlier continuations. Leave out raw results and
+  private files. Never expand original recipient lists. Start a new membership without a
+  predecessor.
 - Do not carry over a completed check's trigger, approval, return or report. A follow-up is ordinary
   chat. Keep a later answer to an old action with its original assignment. A new message cannot
   revive a stopped action.
@@ -182,13 +182,13 @@ check back.
 
 - Record the firing and its delivery together using the
   [existing retry key](work-in-a-thread/ownership.md#commit-and-replay). A new occurrence has its
-  own assignment and inbox in the same visible thread. Give it the permitted history and its
+  own assignment and inbox in the same visible thread. Give it that thread's history and its
   scheduled limits. Never mix a chat reply and a scheduled report in one turn.
 - For the scheduled participant only, route new chat posts to the check while it is active. Show the
   active check beside the message box. Other participants receive the shared post in their own
   inboxes. Leave earlier deliveries intact. Restore the scheduled participant's chat when the check
-  ends if they still belong to the thread. Apply the same history limits as a follow-up. Never copy
-  raw tool results. If no chat existed, the next post starts a follow-up as usual.
+  ends if they still belong to the thread. Build its context as for a follow-up. Never copy raw tool
+  results. If no chat existed, the next post starts a follow-up as usual.
 - An approval or wait belongs only to the assignment that requested it. Either assignment may resume
   when its answer arrives. Only the check's own outstanding work keeps the occurrence open. An
   unread chat post or pending chat approval never defers the firing.
@@ -204,14 +204,21 @@ check back.
   check's thread ID. Only the user sees it. Keep it out of all model inputs.
 - The conversation service records a post once, with its author and any pasted spans. It commits the
   post and its addressed deliveries together. Deduplicate each delivery by message and work.
-- Give an agent only its own work and the messages you or an authorized sender give that work.
-  Record the reader memberships on each publication. Joining or redirecting never adds readers to
-  existing messages. For this check the list in Trip is empty. Even your usual agent's chat cannot
-  read the published report.
+- Automatically give an agent only its own work and the messages you or an authorized sender give
+  that work. Record the recipient memberships on each publication. Never add a recipient to an
+  existing message on a join or a redirect.
+- Let an agent with a read tool look up any ordinary thread, whoever started it or worked there.
+  Treat summaries, activity, moments and pending proposals the same way. Never check membership,
+  assignment or ancestry on a lookup. A lookup wakes nobody and adds no recipient. It grants no
+  tool, account, file or approval.
+- Mark a report for you alone when you set up the work. Keep its words out of every lookup, both
+  where it was published and in the thread where an agent wrote it. Even your usual agent's chat in
+  Trip cannot read this check's report. The agent that wrote it keeps its own reply in the context
+  of the thread where it worked.
 - Choose who gets a report when you set up the work. Keep the existing choices to wake the
   recipient, deliver on its next turn or keep the result with the work. Never infer recipients from
-  who spoke last. Showing you a report alone creates no agent delivery.
-- When you explicitly share, grant the receiving membership access to the selected message by
+  who spoke last. Showing you a report doesn't by itself deliver it to an agent.
+- When you explicitly share, add the selected message to the receiving participant's context by
   reference. This leaves the original publication unchanged. If the source goes away, the reference
   carries no text of its own. Independent records keep
   [their own contents](../decisions/0072-forget-is-narrow.md).
@@ -219,14 +226,13 @@ check back.
   shared. Sharing a message never turns it into a new instruction from you.
 - Keep the ordered history as a view of published messages. Each recipient advances independently.
   Publishing for you, adding to an agent's next context and waking that agent are separate choices.
-- Check access when selecting context and when retrieving a message, search result, tool result or
-  file by ID.
-- A blind review always starts fresh, even for a returning reviewer. Open a separate thread and
-  disable persona and memory for that assignment even if the agent normally uses both. Give it only
-  your question, selected material and required instructions. Exclude prior work from retrieval. The
-  agent's saved settings stay intact.
+- On every lookup, redact known secrets and return no erased words. Check access to a file
+  separately, even when its ID appears in a message.
+- Start a review as an ordinary fresh thread. Say in the brief what to judge and what to leave out.
+  Keep the agent's usual persona and memory setting. Limit its tools as for any
+  [delegated work](#delegation).
 - Pin the model for an ordinary turn. Apply a requested change on the next turn of that work.
-  Preserve recovery for an unavailable model. Never transfer private context between agents through
+  Preserve recovery for an unavailable model. Never copy one agent's context into another's through
   a summary or retry.
 
 ### Execution and recovery
@@ -235,10 +241,10 @@ check back.
   for user messages even when background work fills its slots.
 - Give each firing one durable outcome. Preserve the instruction's overlap behaviour and deliver
   messages left between fresh starts once. A skipped check never advances the previous start time.
-- In a reused thread include permitted history from the previous check and intervening chat. In a
-  fresh thread start with only the schedule, permitted opening context and notes for this firing.
-  Keep old action results and pending approvals bound to their original work. Do not reuse a summary
-  that contains excluded material.
+- In a reused thread include the conversation from the previous check and intervening chat. In a
+  fresh thread start with only the schedule, its opening context and notes for this firing. Keep old
+  action results and pending approvals bound to their original work. Do not reuse a summary that
+  contains excluded material.
 - Only you can answer the check's card through an authenticated action. Match the question and
   version you saw to the pending action, its actor and its assignment. Reject stale answers. Quoting
   a card in chat grants nothing. A single approval creates no standing permission.
@@ -363,7 +369,7 @@ The following choices make the examples concrete. They are proposals for the
 | Choose another destination for news          | Route new notices there. Keep existing assignments, access to uploads and the default agent unchanged.                                                                                       |
 | Create or clone an agent                     | Show its model, persona, memory setting and requested access together. Copy configuration only. You grant only the access you explicitly approve. Never copy personal rules or pending work. |
 | Approve an agent's request to create another | Approve the displayed configuration and limits together. Consent to creation gives neither agent permission to exceed those limits.                                                          |
-| Add another agent                            | Keep everyone already there. Share future posts and only the earlier messages you select.                                                                                                    |
+| Add another agent                            | Keep everyone already there. Deliver future posts and only the earlier messages you select. With a read tool, the new agent can look up the rest.                                            |
 | Redirect a recurring report                  | Apply the change to future starts only. Only you can broaden the audience. Keep the outcome on the work if a recipient can no longer receive it.                                             |
 | Retire an agent                              | Choose another default first if necessary. Show affected work and schedules. Stop that agent's active work, withdraw its questions and disable future starts. Never reassign them silently.  |
 | Open an incomplete historical request        | Mark gaps in place. Keep saved input apart from reconstructed text and never fill a gap with today's settings.                                                                               |

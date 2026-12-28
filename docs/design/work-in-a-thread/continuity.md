@@ -100,25 +100,30 @@ extra model request to demand a reply.
 ### Finding earlier work
 
 ```ts
+// Browse with threads.list({}), or find a thread by its subject.
 await nixie.threads.find({ query: 'Saturday sailings' });
 // → { items: [{ threadID: 'fares', subject: 'Saturday sailings', state: 'finished', messageID: 'r1' }], next: null }
 
 await nixie.threads.read({ threadID: 'fares', messageID: 'r1' });
 // → { messageID: 'r1', text: 'Morning $42. Evening $48. Both include the bike.' }
+
+// Search what was said in every ordinary thread. Add threadID or agentID to narrow it.
+await nixie.log.read({ query: 'bike' });
+// → { entries: [{ threadID: 'fares', messageID: 'r1', text: 'Morning $42. …' }], next: null }
 ```
 
 - Keep the original request and recipient on the assignment. Use the existing delivery record for
   the final reply reference. Do not pass raw tool results or private files.
-- Derive a bounded list of open work and recent outcomes from permitted records when assembling turn
-  input. Give the agent the subject, current state and a reference. Keep changing facts out of the
-  system prompt. No diary, polling loop or briefing model is needed.
-- Filter before counting, ranking or paging. Scope this lookup to permitted work linked to the
-  asking assignment. A link alone grants no access to a result kept with the work or published for
-  the user alone. Return the newest changes first. Omit the query to browse. A shared identity alone
-  never grants access. A blind review gets no such list.
-- Resolve the exact message named in a read. Distinguish unavailable results from unfinished work
-  only for authorized readers. Check [proposal access](ownership.md#a-concrete-tool-check)
-  separately before including a waiting reason or card.
+- Derive a bounded list of open work and recent outcomes linked to this assignment when assembling
+  turn input. Give the agent the subject, current state and a reference. Keep changing facts out of
+  the system prompt. No diary, polling loop or briefing model is needed.
+- Use that list to limit only what arrives automatically. An agent with a read tool can
+  [look up any ordinary thread](ownership.md#reading-a-conversation), including results that were
+  never returned to it. Leave out reports for you alone before counting, ranking or paging. Return
+  the newest changes first when browsing.
+- Resolve the exact message named in a read. Distinguish an unavailable result from unfinished work.
+  Include the waiting reason and a reference to the card when
+  [an approval is pending](ownership.md#a-concrete-tool-check).
 - Reserve room for the user's input. Use a short reference when a result is too large. Keep omitted
   deliveries unread. A search never moves the reading position. The original result remains
   discoverable after an unrelated turn or compaction.
@@ -131,12 +136,11 @@ a status with no message. Mark deliveries as read in the same transaction that s
 If a context read fails, leave them unread.
 
 When [membership changes](multiplayer.md#contracts-for-review), keep the result with the original
-recipient. Show the user a link back beside the original request, outside every agent's context.
-Follow-ups can read their own permitted thread history. Carry no cross-thread lookup rights into a
-replacement assignment without an explicit grant. If the recipient has ended, keep the outcome with
-the work. Only a message explicitly addressed to a standing instruction goes to its next occurrence.
-A scheduled failure still needs a notice to the user. Recheck access on resumption and never recover
-missing context from saved provider requests.
+recipient. Show the user a link back beside the original request, outside every agent's context. On
+a follow-up, let the agent look up other threads with its own read tools. If the recipient has
+ended, keep the outcome with the work. Only a message explicitly addressed to a standing instruction
+goes to its next occurrence. Still notify the user of a scheduled failure. Recheck access on
+resumption and never recover missing context from saved provider requests.
 
 ## Checks for the integrated build
 
@@ -147,11 +151,12 @@ missing context from saved provider requests.
    approval, prior reply or failed request keeps its own outcome.
 4. Talk about the tandem first, then compact the chat. With a full context budget, recover both
    fares by lookup without starting another comparison.
-5. Invite a reviewer after the comparison. Confirm that the earlier result stays out of its context,
-   direct reads and search. The original agent can still recover it.
-6. Choose a report the caller may read and return its reference. A retry creates no second post.
-   Reject a private report combined with a wake before starting. Ask for progress twice while
-   approval is pending. Expect one card.
+5. Invite a reviewer after the comparison. Confirm that the earlier result stays out of the
+   reviewer's context until the reviewer looks it up with a read tool. With `tools: []`, confirm
+   that the reviewer cannot look anything up.
+6. From the client, publish a report that the caller receives too, and return its reference. A retry
+   creates no second post. Reject a private report combined with a wake before starting. Ask for
+   progress twice while approval is pending. Expect one card.
 
 ## Builder decides
 

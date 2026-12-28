@@ -81,9 +81,8 @@ same work facts for preview and execution. Keep the distribution to wiring and d
 separate prompts for calls and summarization.
 
 - Give the same agent the same introduction in chat and on Friday. Keep its name when you change
-  models, schedules or threads. For a blind review, omit persona, memory and unshared material. Show
-  you the instructions the reviewer will receive so you can check for hints. No access check can
-  detect an answer pasted into shared guidance.
+  models, schedules or threads. Build a review's instructions the same way. Preview them to check
+  that shared guidance gives away no answer.
 - Derive feature guidance from actual access. Show the assignment's available tools separately in
   preview. Text describing a tool grants no access. Keep changing results out of the system prompt.
 - Explain [silent completion](continuity.md#what-a-silent-finish-means) wherever a model can reply.

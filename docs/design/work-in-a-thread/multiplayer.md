@@ -27,7 +27,7 @@ flowchart LR
 // Client calls. Only you change membership.
 const slate = await threads.addAgent({ threadID: 'picnic', agentID: 'slate' });
 // → { threadID: 'picnic', agentID: 'slate', membershipID: 'guest', membershipVersion: 2 }
-// Optionally pass share: [quoteID] to include a permitted earlier message.
+// Optionally pass share: [quoteID] to deliver an earlier message.
 
 await threads.send({
   threadID: 'picnic',
@@ -43,27 +43,27 @@ await threads.removeAgent({ threadID: 'picnic', membershipID: slate.membershipID
 
 - Use the same
   [thread, publication and delivery records](../work-in-a-thread.md#contracts-for-review) for one
-  agent or several. Start with one membership. No group mode, chair or speaking order. Show each
+  agent or several. Start with one membership. Add no group mode, chair or speaking order. Show each
   participant's name and model. Allow only one active membership per agent. Never infer identity
   from a display name.
 - Show what a new participant will receive before adding them. Start with future shared posts and
-  any earlier messages you explicitly share by reference. Joining alone starts no turn. Your agent
-  may already know facts through shared memory or other grants. For a blind opinion start a fresh,
-  isolated thread. Keep invitations off in that thread.
+  any earlier messages you explicitly share by reference. Joining alone starts no turn. With a read
+  tool, the agent can [look up the earlier conversation](ownership.md#reading-a-conversation). It
+  may already know facts through shared memory. For an independent opinion, start a fresh thread.
 - At the start of a turn, record the audience shown to the speaker. On publication intersect that
-  audience with current memberships. Someone joining mid-draft sees neither that draft nor its reply
-  unless you share it later. For a human post use the membership version shown in the composer. If
-  it changed, keep the draft and return a stale-audience refusal without publishing. Refresh the
-  list and let the person send again. A retry of an accepted action still gets its original receipt.
-  If membership changes while a tool runs, finish the tool in its original context. Take messages
-  for the changed audience in a fresh turn.
+  audience with current memberships. Someone joining mid-draft receives neither that draft nor its
+  reply unless you share it later. For a human post use the membership version shown in the
+  composer. If it changed, keep the draft and return a stale-audience refusal without publishing.
+  Refresh the list and let the person send again. A retry of an accepted action still gets its
+  original receipt. If membership changes while a tool runs, finish the tool in its original
+  context. Take messages for the changed audience in a fresh turn.
 - Publish once, in commit order. In that transaction, record the author and eligible membership IDs
   and deliver once per recipient assignment. A participant with an active scheduled check receives
   the post there, never a second copy in its chat. Include the author's own reply in its history
   without waking it. On retry, use only the recorded recipients. Each participant advances its own
   reading position with its durable turn input.
-- Saying an agent's name or replying to a shared post indicates whom you are addressing. Everyone in
-  the audience can still read it and decide whether to respond. A name in text cannot grant
+- Treat an agent's name or a reply to a shared post as showing whom you are addressing. Everyone in
+  the audience still receives the post and decides whether to respond. A name in text cannot grant
   permissions. A private return, approval answer or schedule trigger goes only to its original
   recipient. A report marked for you alone wakes nobody.
 - Give each agent its own transcript, summary, model choice, tools and requests. Render another
@@ -75,8 +75,8 @@ await threads.removeAgent({ threadID: 'picnic', membershipID: slate.membershipID
   affected work in the existing action preview. If an active check or continuing schedule depends on
   this agent in this thread, require the user to stop it before removal. A schedule elsewhere that
   reports here continues.
-- On removal stop pending chat turns and exclude that membership from later reads and deliveries.
-  Check membership again before publishing or acting. Withdraw its open approvals. Cancel sends that
+- On removal stop pending chat turns and exclude that membership from later deliveries. Check
+  membership again before publishing or acting. Withdraw its open approvals. Cancel sends that
   haven't begun. Keep unavoidable late results on the original action. Retain published words with
   their author. Rejoining creates a fresh membership and assignment with no predecessor. Stop
   delegated work dependent on the removed membership's grant. Leave independent work intact.
@@ -161,8 +161,8 @@ nor reliable prevention of duplicates.
    reply at once. Check action counts, input order, independent reading positions and the wake limit
    through restart.
 3. Join, remove and rejoin around queued posts, a private report, an approval and a late result.
-   Check direct reads, search, summaries and attachments. Replaying old events cannot grant a new
-   participant access.
+   Check that the private report stays out of direct reads, search, summaries and attachments.
+   Replay old events and expect no delivery to a new participant.
 4. Race two bookings from one post, including a nested script and a restart after dispatch. Approve
    one card only. Expect one authorized send, even after replay. Verify that two independent lookups
    can still run in parallel. Never count polite model behaviour as enforcement.

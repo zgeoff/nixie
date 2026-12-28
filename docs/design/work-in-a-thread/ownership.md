@@ -25,15 +25,15 @@ flowchart LR
 
 ### Where each change belongs
 
-| Who writes              | What stays there                                                              | What another caller can ask for                      |
-| ----------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Agent profiles          | Stable agent and actor IDs, versioned settings and retirement                 | Resolve the agent for this assignment                |
-| Conversation            | Thread ID, membership, publications and addressed deliveries                  | Post, invite, remove, share or read a permitted page |
-| Host binding            | Assignment, inbox address, limits, origin, destination and completion receipt | Start, inspect or stop one assignment                |
-| Existing task scheduler | Instruction versions, waits, firings and messages between starts              | Start an occurrence or change future starts          |
-| Existing thread runner  | Ordered inbox, delivery keys, wake state, interrupt and step recovery         | Deliver, wake, take or interrupt                     |
-| Agent loop              | Turn, transcript, summary, model choice and request references                | Resume a turn or inspect its inputs                  |
-| Kernel                  | Actor on the action, cause, question, answer, retry key and send outcome      | Act through a capability or answer a card            |
+| Who writes              | What stays there                                                              | What another caller can ask for             |
+| ----------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
+| Agent profiles          | Stable agent and actor IDs, versioned settings and retirement                 | Resolve the agent for this assignment       |
+| Conversation            | Thread ID, membership, publications and addressed deliveries                  | Post, invite, remove, share or read a page  |
+| Host binding            | Assignment, inbox address, limits, origin, destination and completion receipt | Start, inspect or stop one assignment       |
+| Existing task scheduler | Instruction versions, waits, firings and messages between starts              | Start an occurrence or change future starts |
+| Existing thread runner  | Ordered inbox, delivery keys, wake state, interrupt and step recovery         | Deliver, wake, take or interrupt            |
+| Agent loop              | Turn, transcript, summary, model choice and request references                | Resume a turn or inspect its inputs         |
+| Kernel                  | Actor on the action, cause, question, answer, retry key and send outcome      | Act through a capability or answer a card   |
 
 ### Keep the runner small
 
@@ -47,28 +47,31 @@ Expose no public operations to create, list or read bindings.
 
 Keep the existing threads package for execution. Give the runner the right capability for the
 current step through a trusted host lookup instead of selecting one configured assistant for every
-step. It still enforces limits. It never selects the agent answering a conversation, picks the
-audience of a report or decides which chat gets a late result.
+step. The runner still enforces limits. It never selects the agent answering a conversation, picks
+the audience of a report or decides which chat gets a late result.
 
 | Proposed operation          | Model tool             | Code                                          |
 | --------------------------- | ---------------------- | --------------------------------------------- |
 | `conversation.create`       | `threads_create`       | `nixie.threads.create({ message })`           |
 | `conversation.send`         | `threads_send`         | `nixie.threads.send({ threadID, message })`   |
-| `conversation.history`      | `threads_read`         | `nixie.threads.read({ threadID })`            |
+| `conversation.list`         | `threads_list`         | `nixie.threads.list({})`                      |
 | `conversation.find`         | `threads_find`         | `nixie.threads.find({ query })`               |
+| `conversation.history`      | `threads_read`         | `nixie.threads.read({ threadID })`            |
+| `threads.read`              | `log_read`             | `nixie.log.read({ query })`                   |
 | `conversation.change-model` | `threads_change_model` | `nixie.threads.changeModel({ model })`        |
 | `conversation.stop-check`   | `threads_stop`         | `nixie.threads.stop({ threadID, messageID })` |
 
 Use the existing tool naming convention. Keep `conversation.read` and `conversation.post` compatible
-for old clients. The runner already exposes `threads.read` as `log_read` and `nixie.log.read`. That
-operation takes an execution address. Never give new agent turns a second way to read history
-through it. Check the original audience on legacy reads too, including search, direct message IDs
-and scripts. Keep code and tool discovery in agreement.
+for old clients. The runner already exposes `threads.read` as `log_read` and `nixie.log.read`. Keep
+those names. A `log_read` search covers every ordinary thread unless the caller names a thread or an
+agent. Accept the public thread ID and resolve its inboxes inside the host. Apply the
+[same exclusions](#reading-a-conversation) to every way of reading, including direct message IDs and
+scripts. Keep code and tool discovery in agreement.
 
 Pass only the inbox ID where old runner code expects a thread subject. Keep the public thread ID out
-of that position. Otherwise a change of speaker could pass along the previous agent's file access,
-control of a script or right to retrieve a result. Keep script execution internal. Give an agent's
-independent check a visible thread. A tool call by itself needs none.
+of that position. Otherwise a change of speaker could pass along the previous agent's file access or
+control of a script. Keep script execution internal. Give an agent's independent check a visible
+thread. A tool call by itself needs none.
 
 ## Contracts
 
@@ -157,9 +160,9 @@ grant still stops dependent work. At each start, intersect the saved limits with
 Keep existing assignments and schedules within their recorded limits on upgrade. See
 [how results return](continuity.md#contracts) for the separate delivery choices.
 
-Having the tool to read a proposal gives no right to read somebody else's proposal. A wake, a
-different model or a turn in the background changes neither the tool grant nor the records it
-covers. Never transfer a one-time approval to another action.
+An agent with the tool to list proposals can read any pending proposal. The agent gains no right to
+approve, withdraw or carry out a proposal by reading it. Change no tool grant on a wake, a change of
+model or a background turn. Never transfer a one-time approval to another action.
 
 Use the distribution's allowed operations for assistants as the outer limit for each new agent. Give
 the agent only the subset you approve. On the creation card, show each requested grant separately
@@ -229,47 +232,59 @@ the original action and send keys during recovery. An uncertain outside effect f
 ### Reading a conversation
 
 Store the message text once. Keep a reference in the publication and one in each addressed delivery.
-On a read, check the requesting work's access to the source. Apply the same check before returning
-search hits, quoted messages, tool results, summaries, files or context to a model. A known message
-ID confers no access.
+Use deliveries to decide what enters an agent's context automatically. Never use them to limit a
+deliberate lookup.
 
-The conversation's history can contain a report only you can read. Exclude it from the chat's
-prompt, memory writes, summaries, search and attachment grants to other work. A reference to a
-forgotten source returns no text. A separately retained model request can still contain quoted words
-under [the forgetting decision](../../decisions/0072-forget-is-narrow.md).
+Let an agent read any ordinary thread when its assignment includes the read tool. Do the same for
+summaries, activity, moments and pending proposals. Check the caller's identity and its tools. Never
+check who started the thread, who participates or which assignment asks. An agent with an empty tool
+list still cannot look anything up.
 
-Each [participant](multiplayer.md) gets an independent assignment and reading position. Check
-current membership and the audience recorded at publication. Removing an agent never reroutes an
-approval, script or private return. Never admit another agent to a blind review.
+Keep these limits on every lookup.
+
+- Leave out a report for you alone, including the copy in the thread where an agent wrote it. Keep
+  it out of prompts, memory writes, summaries, search and attachment grants in every other thread.
+  The agent that wrote it still has its own reply when you follow up in that thread.
+- Keep [saved model inputs](prompts.md#inspect-the-input) for you alone.
+- Redact known secrets. Return no erased words.
+- Return what was said, with no raw tool results. Check access to a file separately, because a known
+  file ID confers no access.
+- Grant nothing to act with. The reader keeps its own tools, accounts and approvals.
+
+A reference to a forgotten source returns no text. A separately retained model request can still
+contain quoted words under [the forgetting decision](../../decisions/0072-forget-is-narrow.md).
+
+Each [participant](multiplayer.md) gets an independent assignment and reading position. Before
+delivering a post, check current membership and the audience recorded at publication. Removing an
+agent never reroutes an approval, script or private return.
 
 ## What the design must leave possible
 
 Use these examples to check the design. Leave the extra features out of this build, as specified in
 the [design brief](https://linear.app/zgeoff/issue/GEO-3088).
 
-| Example                             | Constraint on this design                                                                                                                                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inspect a pending proposal          | Derive tool availability from the assignment's capability. Check which proposals it may read separately from whether it may withdraw one. Only you can answer an approval after you authenticate. |
-| Acknowledge a post with a reaction  | Give the event an author and a reference to the message. Recording it need not publish a text reply or wake anyone.                                                                               |
-| Fork a conversation                 | Give the new work a separate context from a chosen point. Reading permitted history grants no ownership of pending actions, approvals or budgets. Shared memory can still affect both branches.   |
-| Silence reminders for part of a day | Distinguish when a reminder falls due from whether to deliver it now and whether to wake an agent. Keep recurrence and exceptions independent of agent identity.                                  |
-| Mark a note private                 | Hide it from your ordinary view but keep a deliberate way for you to open it. Decide separately which agents may read it.                                                                         |
+| Example                             | Constraint on this design                                                                                                                                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Inspect a pending proposal          | Derive tool availability from the assignment's capability. An agent with the tool can read every pending proposal. Check separately whether it may withdraw one. Only you can answer an approval after you authenticate. |
+| Acknowledge a post with a reaction  | Give the event an author and a reference to the message. Recording it need not publish a text reply or wake anyone.                                                                                                      |
+| Fork a conversation                 | Give the new work a separate context from a chosen point. Reading history grants no ownership of pending actions, approvals or budgets. Shared memory can still affect both branches.                                    |
+| Silence reminders for part of a day | Distinguish when a reminder falls due from whether to deliver it now and whether to wake an agent. Keep recurrence and exceptions independent of agent identity.                                                         |
+| Mark a note private                 | Hide it from your ordinary view but keep a deliberate way for you to open it. Decide separately which agents may read it.                                                                                                |
 
 ### A concrete tool check
 
 In the standard distribution a scheduled task can withdraw its own pending proposal, but only the
 conversation has the model tool that lists proposals. The listing treats every task as belonging to
-the main conversation. Moving the tool into another list alone leaves that assumption intact.
+the main conversation. If you only move the tool into another list, that assumption stays.
 
 In a test, start scheduled work from a chat without specifying tools. Check that the chat and the
-scheduled assignment can each list their own pending proposals. Exclude unrelated proposals even
-when the same agent made them. Test an explicit grant to inspect delegated work separately. Check
-both the tools offered to the model and the records a direct call returns.
+scheduled assignment can each list every pending proposal, including those of other agents. Repeat
+with an empty tool list. Expect no listing tool and a refusal of a direct call.
 
 Today withdrawal checks for the same actor and any shared subject in the cause. For new work,
-require the proposing actor and the originating assignment. A shared agent lifetime or grant must
-never count as proof that two assignments are the same. Test that the chat cannot withdraw the
-Friday check's proposal even when both use the same agent.
+require the proposing actor and the originating assignment. Never treat a shared agent lifetime or
+grant as proof that two assignments are the same. Test that the chat cannot withdraw the Friday
+check's proposal even when both use the same agent.
 
 ## Compatibility
 

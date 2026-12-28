@@ -73,10 +73,10 @@ The last question reaches both agents. Rowan decides there's nothing to add. Sel
 see that agent's model input. Removing Slate leaves the conversation and Rowan's work intact. With
 one agent, keep the ordinary chat controls.
 
-See [who can read, reply and act](work-in-a-thread/multiplayer.md). For an independent opinion,
-start a separate blind review before sharing the group's conclusions.
+See [who receives a post and who can act](work-in-a-thread/multiplayer.md). For an independent
+opinion, ask in a fresh thread before sharing the group's conclusions.
 
-## Try a model or ask for a blind review
+## Try a model or ask for an independent review
 
 ```ts
 // Client calls. Try a model elsewhere, then use it in Trip.
@@ -87,7 +87,6 @@ await threads.changeModel({ threadID: trip.id, agentID: rowan.id, model: candida
 // Ask the reviewer separately. Use the ID from the approved creation.
 await threads.create({
   agentID: reviewer.id,
-  blind: true,
   message: 'Check the total of $96 for three $28 fares and one $10 booking fee.',
   report: { threadID: trip.id },
 });
@@ -97,9 +96,11 @@ await threads.create({
 Changing Rowan's model in Trip keeps the same agent and history. Slate and the trial keep their own
 model choices.
 
-For an independent opinion, supply the original figures yourself. A brief written by your usual
-agent could give away its conclusion. Open the review thread to discuss the corrected total of $94
-directly. Only you see the private report in Trip.
+A review is an ordinary thread. The reviewer starts with your brief and none of the discussion in
+Trip. Supply the original figures yourself, because a brief written by your usual agent could give
+away its conclusion. A reviewer with a read tool can still look up Trip. Ask the reviewer to work
+only from your figures, or start the thread with `tools: []`. Open the review thread to discuss the
+corrected total of $94 directly. Only you see the private report in Trip.
 
 You can configure an agent's persona, instructions, preferred model and permissions. Turn shared
 memory on or off for each agent. With memory off, the agent cannot read or write shared memory.
@@ -141,19 +142,24 @@ current work.
 For example, an agent might read these words about nixie.
 
 > You can work in several threads at once. Each piece of work has its own context. You don't
-> automatically see what happens in your other threads, but you can read their records when you have
-> permission.
+> automatically see what happens in your other threads, but you can read their records.
 >
 > Each time you work, nixie assembles the context available to you and sends it to a model.
 > Different threads can use different models.
 >
-> Changing threads or models doesn't change your identity. A piece of work can limit your use of
-> persona or shared memory.
+> Changing threads or models doesn't change your identity. A piece of work can limit your tools.
 >
 > Other agents may also exist in nixie. Each has its own identity and configuration.
 
-The same explanation applies when an agent starts work in the background. Use the brief to tell the
-agent what to do. Never use it to change the agent's identity or how it describes itself.
+An agent with a read tool can open any ordinary thread, including one where another agent worked. It
+can
+[browse, find a thread by subject or search what was said](work-in-a-thread/continuity.md#finding-earlier-work).
+Reports marked for you alone stay out of those results. An agent that reads about an action gains no
+permission to take it.
+
+Give an agent the same explanation when it starts work in the background. Use the brief to tell the
+agent what to do. Never use the brief to change the agent's identity or how the agent describes
+itself.
 
 An agent can inspect the parts of its prompt it has permission to read and propose edits. The agent
 can tell from the prompt who wrote a message. A message from the same agent in another thread grants
