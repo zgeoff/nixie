@@ -3,6 +3,14 @@ import type { LinkFetch } from '@heynixie/contract';
 export async function runPreviewModelCheck(
   env: Readonly<Record<string, string | undefined>>,
   send: LinkFetch,
+  refuse: (
+    reason: 'unexpected response' | 'parse error' | 'timeout' | 'code error',
+    status: number,
+  ) => void = (reason, status) => {
+    throw new Error(
+      `expected the gateway to refuse a provider override, got ${reason} (HTTP ${status})`,
+    );
+  },
 ): Promise<void> {
   const baseURL = env['NIXIE_MODEL_BASE_URL'];
 
@@ -19,7 +27,19 @@ export async function runPreviewModelCheck(
     signal: AbortSignal.timeout(5000),
   });
 
-  const body: unknown = await response.json();
+  let body: unknown;
+
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      return refuse('timeout', response.status);
+    }
+
+    const reason = error instanceof SyntaxError ? 'parse error' : 'code error';
+
+    return refuse(reason, response.status);
+  }
 
   const expected = {
     type: 'error',
@@ -30,8 +50,6 @@ export async function runPreviewModelCheck(
   };
 
   if (response.status !== 400 || !Bun.deepEquals(body, expected)) {
-    throw new Error(
-      `expected the gateway to refuse a provider override, got HTTP ${response.status}`,
-    );
+    refuse('unexpected response', response.status);
   }
 }

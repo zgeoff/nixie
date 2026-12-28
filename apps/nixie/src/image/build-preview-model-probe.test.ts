@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { buildPreviewModelProbe } from './build-preview-model-probe.ts';
 
 test.each([
-  { status: 400, exitCode: 0 },
-  { status: 502, exitCode: 1 },
+  { status: 400, exitCode: 0, stdout: '' },
+  { status: 502, exitCode: 1, stdout: 'parse error (HTTP 502)\n' },
 ])('it runs the serialized probe in isolation for HTTP $status', (scenario) => {
   const probe = buildPreviewModelProbe();
 
@@ -35,5 +35,33 @@ test.each([
     exitCode: result.exitCode,
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
-  }).toStrictEqual({ exitCode: scenario.exitCode, stdout: '', stderr: '' });
+  }).toStrictEqual({ exitCode: scenario.exitCode, stdout: scenario.stdout, stderr: '' });
+});
+
+test.each([
+  {
+    answer: "return Response.json({ message: 'private reply' }, { status: 403 });",
+    diagnostic: 'unexpected response (HTTP 403)',
+  },
+  {
+    answer: "throw new DOMException('private URL', 'TimeoutError');",
+    diagnostic: 'timeout',
+  },
+  {
+    answer: String.raw`throw new Error('https://private.invalid/\n::warning::private');`,
+    diagnostic: 'code error',
+  },
+])('it emits only $diagnostic from the isolated probe', (scenario) => {
+  const script = `globalThis.fetch = async () => { ${scenario.answer} }; ${buildPreviewModelProbe()}`;
+
+  const result = Bun.spawnSync([process.execPath, '-e', script], {
+    env: { NIXIE_MODEL_BASE_URL: 'http://127.0.0.1:8082/preview', NIXIE_MODEL: 'fern' },
+    stderr: 'pipe',
+  });
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  }).toStrictEqual({ exitCode: 1, stdout: `${scenario.diagnostic}\n`, stderr: '' });
 });
