@@ -1,0 +1,264 @@
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { isRecord } from './is-record.ts';
+import { renderAPIError } from './render-api-error.ts';
+
+type Period = 'day' | 'month';
+
+interface Count {
+  start: string;
+  resetsAt: string;
+  micros: number;
+  raise: number | null;
+  trippedAt: string | null;
+}
+
+type Counts = Record<Period, Count>;
+
+interface Store {
+  version: 4;
+  lost?: true;
+  providers: { anthropic: Counts };
+  routes: { preview: Counts };
+  sandboxes: Record<string, never>;
+  lastLimitRevision?: number;
+}
+
+export function createCounter(path: string, limits: Record<Period, number>, clock: () => number) {
+  let failed = false;
+
+  const write = (store: Store) => {
+    const part = `${path}.part`;
+
+    writeFileSync(part, JSON.stringify(store), { mode: 0o600 });
+    renameSync(part, path);
+  };
+
+  const read = () => {
+    const text = readFileSync(path, 'utf8');
+
+    return parseStore(JSON.parse(text));
+  };
+
+  try {
+    read();
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+      throw error;
+    }
+
+    const now = new Date(clock());
+
+    write({
+      version: 4,
+      providers: { anthropic: buildCounts(now) },
+      routes: { preview: buildCounts(now) },
+      sandboxes: {},
+    });
+  }
+
+  // The sidecar is the sole writer. Keep the read, reset and atomic replacement in one synchronous turn.
+  const update = (micros: number) => {
+    const store = read();
+
+    const now = new Date(clock());
+
+    let changed = micros !== 0;
+
+    for (const counts of [store.providers.anthropic, store.routes.preview]) {
+      for (const name of ['day', 'month'] as const) {
+        if (Date.parse(counts[name].resetsAt) <= now.getTime()) {
+          counts[name] = buildCount(name, now);
+          changed = true;
+        }
+
+        const count = counts[name];
+
+        count.micros += micros;
+
+        check(Number.isSafeInteger(count.micros));
+
+        const limit = name === 'day' ? Math.max(limits.day, count.raise ?? 0) : limits.month;
+        const reached = counts === store.providers.anthropic && count.micros >= toMicros(limit);
+
+        if (reached !== (count.trippedAt !== null)) {
+          count.trippedAt = reached ? now.toISOString() : null;
+          changed = true;
+        }
+      }
+    }
+
+    if (changed) {
+      write(store);
+    }
+
+    return store;
+  };
+
+  const admit = () => {
+    let store: Store;
+
+    try {
+      store = update(0);
+    } catch {
+      return renderAPIError(
+        503,
+        'api_error',
+        'the model gateway cannot read its counter store, so it refuses every request',
+      );
+    }
+
+    if (failed || store.lost) {
+      return renderAPIError(
+        503,
+        'api_error',
+        'the model gateway lost the count of a reply, so it refuses every request until an operator clears the mark in its counter store',
+      );
+    }
+
+    for (const name of ['day', 'month'] as const) {
+      if (store.providers.anthropic[name].trippedAt !== null) {
+        return renderAPIError(
+          403,
+          'limit_reached',
+          `the model gateway reached the ${name} limit of the provider anthropic, so it refuses every further request on every route of it until the ${name} resets`,
+          { route: 'preview', provider: 'anthropic', counter: `provider_${name}` },
+        );
+      }
+    }
+
+    return null;
+  };
+
+  const record = (dollars: number | null) => {
+    if (dollars !== null) {
+      try {
+        update(toMicros(dollars));
+
+        return;
+      } catch {
+        // An unwritten charge leaves the same gap as a reply without a bound.
+      }
+    }
+
+    try {
+      write({ ...read(), lost: true });
+    } catch {
+      failed = true;
+    }
+  };
+
+  return { admit, count: record };
+}
+
+function parseStore(value: unknown): Store {
+  check(
+    isRecord(value) &&
+      value['version'] === 4 &&
+      (value['lost'] === undefined || value['lost'] === true),
+  );
+
+  check(
+    Object.keys(value).every((key) =>
+      ['version', 'routes', 'providers', 'sandboxes', 'lastLimitRevision', 'lost'].includes(key),
+    ),
+  );
+
+  const sandboxes = value['sandboxes'];
+  const routes = value['routes'];
+  const providers = value['providers'];
+
+  check(isRecord(sandboxes) && Object.keys(sandboxes).length === 0);
+  check(isRecord(routes) && Object.keys(routes).length === 1);
+  check(isRecord(providers) && Object.keys(providers).length === 1);
+
+  const store: Store = {
+    version: 4,
+    providers: { anthropic: parseCounts(providers['anthropic']) },
+    routes: { preview: parseCounts(routes['preview']) },
+    sandboxes: {},
+  };
+
+  if (value['lost']) {
+    store.lost = true;
+  }
+
+  const revision = value['lastLimitRevision'];
+
+  if (revision !== undefined) {
+    check(isAmount(revision) && Number.isSafeInteger(revision));
+
+    store.lastLimitRevision = revision;
+  }
+
+  return store;
+}
+
+function check(condition: unknown): asserts condition {
+  if (!condition) {
+    throw new Error('Invalid preview counter');
+  }
+}
+
+function parseCounts(value: unknown): Counts {
+  check(isRecord(value) && Object.keys(value).length === 2);
+
+  const parseCount = (count: unknown): Count => {
+    check(isRecord(count) && Object.keys(count).length === 5);
+
+    const start = count['start'];
+    const resetsAt = count['resetsAt'];
+    const micros = count['micros'];
+    const raise = count['raise'];
+    const trippedAt = count['trippedAt'];
+
+    check(
+      typeof start === 'string' &&
+        /^\d{4}-\d\d-\d\d$/u.test(start) &&
+        isTime(resetsAt) &&
+        Number.isSafeInteger(micros) &&
+        isAmount(micros) &&
+        (raise === null || isAmount(raise)) &&
+        (trippedAt === null || isTime(trippedAt)),
+    );
+
+    return { start, resetsAt, micros, raise, trippedAt };
+  };
+
+  return { day: parseCount(value['day']), month: parseCount(value['month']) };
+}
+
+function isTime(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z$/u.test(value) &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+
+function isAmount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function buildCounts(now: Date): Counts {
+  return { day: buildCount('day', now), month: buildCount('month', now) };
+}
+
+function buildCount(period: Period, now: Date): Count {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const day = now.getUTCDate();
+  const start = period === 'day' ? now : new Date(Date.UTC(year, month, 1));
+  const end = period === 'day' ? Date.UTC(year, month, day + 1) : Date.UTC(year, month + 1, 1);
+
+  return {
+    start: start.toISOString().slice(0, 10),
+    resetsAt: new Date(end).toISOString(),
+    micros: 0,
+    raise: null,
+    trippedAt: null,
+  };
+}
+
+function toMicros(dollars: number) {
+  return dollars > 0 ? Math.max(1, Math.round(dollars * 1e6)) : 0;
+}
