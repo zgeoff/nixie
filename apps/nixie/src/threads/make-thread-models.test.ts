@@ -21,24 +21,31 @@ async function setupTest() {
     },
   };
 
+  const offers = { isOffered: true };
+
   // Every inbox here has a model set for it.
-  const model = makeThreadModels((_wired, inboxID) =>
-    Promise.resolve({
-      inboxID,
-      threadID: 'fares',
-      membershipID: 'membership-1',
-      assignmentID: null,
-      agentID: 'agent-1',
-      kind: 'check',
-      isFollowUp: false,
-      isBlind: false,
-      returnTo: null,
-      report: null,
-      model: { provider: 'shed', model: 'orchard-small' },
-    }),
+  const model = makeThreadModels(
+    (_wired, inboxID) =>
+      Promise.resolve({
+        inboxID,
+        threadID: 'fares',
+        membershipID: 'membership-1',
+        assignmentID: null,
+        agentID: 'agent-1',
+        kind: 'check',
+        isFollowUp: false,
+        isBlind: false,
+        returnTo: null,
+        report: null,
+        model: { provider: 'shed', model: 'orchard-small' },
+      }),
+    () => Promise.resolve(offers.isOffered),
   )(usual);
 
   return {
+    withdrawModel: () => {
+      offers.isOffered = false;
+    },
     readTaken: async (asked: Parameters<AgentModel<never>['readModel']>[1]) => {
       await host.host.readPorts((wired) => model.readModel(wired, asked));
 
@@ -72,4 +79,21 @@ test.each([
   const taken = await ctx.readTaken(row.asked);
 
   expect(taken).toStrictEqual(row.taken);
+});
+
+test('it runs a new turn on the usual model once a thread may no longer run on the one set for it', async () => {
+  const ctx = await setupTest();
+
+  const asked = { feature: 'conversation', threadID: 'conversation-inbox/a' };
+
+  const before = await ctx.readTaken(asked);
+
+  ctx.withdrawModel();
+
+  const after = await ctx.readTaken(asked);
+
+  expect({ before, after }).toStrictEqual({
+    before: { provider: 'shed', model: 'orchard-small', effort: '' },
+    after: undefined,
+  });
 });

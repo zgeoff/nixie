@@ -79,6 +79,15 @@ export function instructions(options: InstructionsOptions) {
         collectUsed()['session'],
       ),
 
+    // The built-in safety part of the session prompt alone, for work that must read nothing the user
+    // wrote. Neither the persona nor an override reaches it.
+    renderSafety: (context: Omit<PromptContexts['session'], 'persona'>) =>
+      renderPrompt(
+        { ...registry.session, template: '{{ parts.safety }}' },
+        { ...context, persona: '' },
+        undefined,
+      ),
+
     // The prompt of one task. A task created without the persona reads none.
     renderTask: (context: RenderedTask) => {
       const { hasPersona, ...shown } = context;

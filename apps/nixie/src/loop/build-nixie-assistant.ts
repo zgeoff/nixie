@@ -241,12 +241,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     actors,
     readAgentID: agentThreads.readAgentID,
     models: needs.modelChoice,
-    renderSession: () =>
-      instructing.renderSession({
-        owner,
-        features: collectFeatureNames(reach.forKind(CONVERSATION_FEATURE)),
-      }),
-    readPersona: instructing.readPersona,
+    instructions: instructing,
+    listFeatures: () => collectFeatureNames(reach.forKind(CONVERSATION_FEATURE)),
     listTools: () => toolLists.listThreadTools(),
     renderCompaction,
     ownerName,
