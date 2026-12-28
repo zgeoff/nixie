@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.194.0](https://github.com/zgeoff/nixie/compare/v0.193.0...v0.194.0) (2026-12-28)
+
+
+### Features
+
+* **preview:** start previews with a test persona ([#2887](https://github.com/zgeoff/nixie/issues/2887)) ([7d02e38](https://github.com/zgeoff/nixie/commit/7d02e38e8aeaed665cc66a89744cd31ac2aaa5ed))
+
+
+### Bug Fixes
+
+* accept voice memos with alternate browser media types ([#2892](https://github.com/zgeoff/nixie/issues/2892)) ([c90377f](https://github.com/zgeoff/nixie/commit/c90377f74eb7c93235fa4abde7c33a6bd03b169e))
+* reject obsolete preview inputs and trim unused tests ([#2888](https://github.com/zgeoff/nixie/issues/2888)) ([4ed882b](https://github.com/zgeoff/nixie/commit/4ed882bdbc6c37d5435fae3bcfab00d5bdb917cd))
+
 ## [0.193.0](https://github.com/zgeoff/nixie/compare/v0.192.0...v0.193.0) (2026-12-28)
 
 
