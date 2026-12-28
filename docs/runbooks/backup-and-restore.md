@@ -261,7 +261,7 @@ had, sign in again when nixie asks for it, then check the time and resume nixie,
 
 ## Upgrade from a release with the backup job
 
-Up to release 0.190.0, nixie staged its own backups and a separate program, `nixie-backup`, sent
+Up to release 0.191.0, nixie staged its own backups and a separate program, `nixie-backup`, sent
 them to two restic repositories. Later releases do neither. Do these steps in order, so you're never
 without a backup. For the commands in containers, see
 [Compose](../guides/compose.md#replace-the-backup-job-of-an-older-release) or
@@ -282,7 +282,7 @@ without a backup. For the commands in containers, see
    logs a `config.unknown_key` warning that scheduled backups have stopped.
 
 To restore from the old repositories, fetch the backup with the old `nixie-backup`, as the
-[runbook of release 0.190.0](https://github.com/zgeoff/nixie/blob/v0.190.0/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage)
+[runbook of release 0.191.0](https://github.com/zgeoff/nixie/blob/v0.191.0/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage)
 says. Then [restore](#restore) the fetched folder with the release you run now. That job kept only
 the newest keys, so items you forgot before it last ran stay forgotten.
 
