@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.192.0](https://github.com/zgeoff/nixie/compare/v0.191.0...v0.192.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* require task memory to open kept moments ([#2882](https://github.com/zgeoff/nixie/issues/2882))
+
+### Bug Fixes
+
+* require task memory to open kept moments ([#2882](https://github.com/zgeoff/nixie/issues/2882)) ([4e4844e](https://github.com/zgeoff/nixie/commit/4e4844e3e5ec701bad87c87e183706024fe99bd3))
+
 ## [0.191.0](https://github.com/zgeoff/nixie/compare/v0.190.0...v0.191.0) (2026-12-28)
 
 
