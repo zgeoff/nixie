@@ -42,9 +42,14 @@ When the assistant opens a check with only a few tools, the check also starts wi
 tools would have shown it. A check that can't use memory gets no pinned memory, and one that can't
 open skills never hears which skills exist.
 
+A blind review is a check that judges only the messages it was sent, with no working tools, memory
+or persona. nixie adds nothing to those messages about who the user is. It leaves out their name,
+their time zone and the device they wrote on, and gives each time in UTC.
+
 The user can write in a check's thread after the check has finished. The assistant then carries on
 from what was said there and keeps the check's limits. It can't read other checks that the finished
-one started, or the raw results of that check's tools, because the right to read them ended with it.
+one started, or the raw results of that check's tools, because the right to read them ended with
+that check.
 
 ## Who gets the next step
 
