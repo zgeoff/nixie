@@ -9,7 +9,7 @@ extra features, persona or personal instructions.
 ```mermaid
 flowchart LR
   brief[Your request] --> chat[Agent in chat]
-  chat -->|work_start| work[Same agent with a brief]
+  chat -->|threads_create| work[Same agent in another thread]
   chat -->|end this turn| idle[Chat idle]
   work -->|result| idle
   idle -->|wake| chat
@@ -55,28 +55,34 @@ to see any additional guidance for enabled features. Send tools and messages sep
 
 > You are Rowan. You can read and write shared memory.
 >
-> Text before a tool call stays in this work. Kit can inspect it.
+> Kit can open this thread and see your replies, including text before a tool call. Kit can also
+> write here while you work.
 >
 > Your first message contains the brief. Your final reply goes back to your trip chat and wakes you
 > there. Kit sees no automatic post in that chat. If you need an approval, end this turn. Work
-> resumes when the answer arrives. When nothing remains pending, the work finishes. Call
-> turn_end_silently last to finish without more text. A silent finish returns only your status.
+> resumes when the answer or a new message arrives. Only approval authorizes the action. When
+> nothing remains pending, the work finishes. Call turn_end_silently last to finish without more
+> text. A silent finish returns only your status.
 
 For a fresh weekly check with a private report, replace the last paragraph with this one.
 
 > Your first message contains the brief. Kit alone receives your final reply in the trip chat. Nixie
-> wakes no agent in the trip chat. If you need an approval, end this turn and wait for the answer.
-> When nothing remains pending, this check finishes. The next Friday check starts fresh. Call
-> turn_end_silently last to finish without more text. A silent finish posts no report.
+> wakes no agent in the trip chat. If you need an approval, end this turn. You can read new messages
+> while waiting for approval. When nothing remains pending, this check finishes. The next Friday
+> check starts fresh. Call turn_end_silently last to finish without more text. A silent finish posts
+> no report.
 
-For ongoing work, replace the sentence about finishing with this one.
+For a schedule that keeps one thread, replace both sentences about finishing and starting fresh.
 
 > When nothing remains pending, this check ends. The next check keeps the permitted context.
 
 For a deferred return, say “Your final reply waits in your trip chat until you next read the chat.”
 For no return or post, say “Your reply stays here.” Omit any promise to send a status when there is
 no return. When waiting for a reply, say “You can end this turn and resume when a message comes back
-or the other work ends.”
+or the other check ends.”
+
+After the check finishes, use the ordinary chat text for a follow-up, with the actual limits. Add
+“The check has finished. Your replies stay in this thread.”
 
 ### In a blind review
 
@@ -90,68 +96,88 @@ name. Never include the original chat or its answer in the description of that d
 
 ## Tool descriptions for review
 
-| Start              | IDs you receive          | What happens later                                  |
-| ------------------ | ------------------------ | --------------------------------------------------- |
-| Now                | workID                   | Finish once                                         |
-| Now, ongoing       | workID and instructionID | Accept messages between checks                      |
-| Triggered          | instructionID            | Each firing starts fresh with a new workID          |
-| Triggered, ongoing | instructionID            | Each firing gets a new workID and permitted context |
+When Kit asks you to check something elsewhere, open a thread. When Kit asks a follow-up in that
+thread, just answer. A schedule can exist before any thread opens.
 
-Read each line as a tool signature followed by the description the model gets. A question mark means
-optional. The host supplies the sender and current work. Use the same operations from code, for
-example `nixie.work.start({ brief })`. Show only permitted tools. Replace the initially loaded task
-list and messaging tools with `work_find` and `work_message`. Use existing tool search for the
-others. Always include `turn_end_silently`. Substitute the configured person's name for Kit.
+```ts
+// The code form of threads_create and threads_send.
+const trial = await nixie.threads.create({
+  message: 'Describe a lighthouse in six words.',
+  model: 'pebble',
+});
+// → { threadID: 'trial', startMessageID: 'story', returnOn: 'wake' }
+await nixie.threads.send({ threadID: trial.threadID, message: 'Try it in five.' });
+// → { threadID: 'trial', messageID: 'm2' }
+
+// Back in the original thread, adopt the model for the next turn here.
+await nixie.threads.changeModel({ model: 'pebble' });
+// → { model: 'pebble', effective: 'next-turn' }
+```
+
+These names and signatures are proposed. A question mark means optional. Use the configured person's
+name in place of Kit. Load find and send in place of the old task list and messaging tools. Offer
+the rest through existing tool search. Always include the silent ending. Exclude tools outside the
+caller's permissions.
 
 ```text
-work_start(brief, agentID?, model?, when?, ongoing?, tools?, returnOn?, blind?, report?)
-  Starts work and returns its workID, or an instructionID for a schedule.
-  Immediate ongoing work returns both IDs.
-  Give the goal and the facts needed. The new work won't see this chat.
-  Omit agentID to continue as yourself. Set model to try another model there.
-  Omit when to start now. Supply a trigger to run whenever it fires.
-  Set ongoing to keep context between checks and accept later messages.
-  Omit tools to inherit your permitted tools. Another agent must also have access.
-  An empty list gives no working tools. Set blind for a one-off review
-  without persona, agent instructions, memory or working tools. Your brief can reveal hints.
-  Set report to { threadID } to post the final reply for Kit alone.
-  Results wake you by default, or wait for your next turn for scheduled work.
-  Choose wake, next-turn or none with returnOn. For a private post omit returnOn
-  or use none. Other choices are refused.
-  With no post and no return, the result stays with the work.
+threads_create(message, agentID?, model?, tools?, blind?, returnOn?, report?)
+  Opens a thread, sends the first message and returns threadID, startMessageID and returnOn.
+  Include the facts needed. The new thread won't see this chat automatically.
+  Omit agentID to continue as yourself. Set model to try a model there.
+  Omit tools to inherit permitted tools. Another agent must also have access.
+  An empty list gives no working tools. Set blind for an independent review
+  without persona, personal instructions, memory or working tools.
+  The first result wakes you here. Use next-turn to defer it or none to keep it
+  there. For a private post to Kit use report { threadID } and omit returnOn
+  or choose none. Other combinations are refused.
 
-work_find(query?, cursor?)
-  Lists your accessible work, newest changes first. Search by subject or omit
-  query to browse. Returns subject, state, workID or instructionID and any result
-  reference. Instructions include a version. Pass next as cursor.
+threads_find(query?, cursor?)
+  Lists threads you can access, newest changes first. Search by subject or omit
+  query to browse. Returns threadID, subject, state and any result reference.
+  Pass next as cursor.
 
-work_read(workID, messageID?)
-  Reads the permitted brief, state and latest permitted result. Supply
-  messageID to get just that exact reply. A finished check can have no reply.
+threads_read(threadID, messageID?, cursor?)
+  Reads permitted messages in order. Use messageID for one exact message.
+  A finished check can have no final reply.
 
-work_message(to, text, wait?)
-  Sends a message and returns its messageID. Address { workID } for current
-  work or { instructionID } to leave a message for its next start. If you need an answer
-  before your one-off work can finish, set wait on a message to active work. End your
-  turn. You'll hear on the next message back or when the work ends.
-  Omit wait for chats and notices. You can't wait for a withheld outcome.
+threads_send(threadID, message, replyTo?, wait?)
+  Writes in a thread and returns the threadID and messageID. A message after
+  completion starts a follow-up there. Set replyTo to a messageID to answer
+  its original sender. If your check needs a response before it
+  can finish, set wait with an active recipient. End your turn. You'll hear on
+  the next message back or when the check ends. Omit wait for chats and notices.
 
-work_change(instructionID, version, changes)
-  Revises a standing instruction and returns its new version. Supply only the brief,
-  when or tools to change. Use the version from work_find. A running check keeps
-  the version it started with.
+threads_change_model(model)
+  Changes your model here from the next turn and returns its name.
+  The agent and history stay the same.
+
+threads_stop(threadID, messageID)
+  Stops the check started by the indicated message. Returns what stopped.
+  The thread stays open. Future scheduled checks are unaffected.
+
+schedules_create(when, message, agentID?, model?, tools?, reuseThread?, returnOn?, report?)
+  Sets up a check and returns scheduleID and version. Supply a trigger and
+  the message for each check. Each start opens a fresh thread unless you set
+  reuseThread. Results wait for your next turn by default. Use the same
+  delivery choices and tool limits as threads_create.
+
+schedules_list(cursor?)
+  Lists permitted schedules with IDs, versions, triggers and links to checks.
+  Pass next as cursor.
+
+schedules_send(scheduleID, message)
+  Leaves a message for the next check only. Returns its messageID.
+
+schedules_change(scheduleID, version, changes)
+  Changes the message, when or tools for future checks. Returns the new version.
+  Use the version from schedules_list.
+
+schedules_stop(scheduleID)
+  Cancels future starts and returns the scheduleID. Current work continues.
 
 models_list(agentID?)
   Lists available models by name and purpose. Supply agentID for choices
   you can delegate to that agent.
-
-work_change_model(model)
-  Changes your current work's model from the next turn and returns its name.
-  The agent and history stay the same.
-
-work_stop(workID | instructionID)
-  Stops one piece of work or cancels future starts of an instruction. Returns
-  what stopped. Cancelling future starts leaves a running check alone.
 
 agents_list()
   Lists agents you can address with their IDs and names.
@@ -173,109 +199,63 @@ turn_end_silently()
 
 ## Contracts for review
 
-Find standing instructions even before the first start. Include their version and identify each
-occurrence separately. For `to`, pass exactly one of `{ workID }` or `{ instructionID }`. Use the
-same choice on stop. Stop future starts to close an ongoing instruction after its current
-occurrence. A model may change only its current work's model within its grant. The user can name
-another assignment in the client.
-
-Use `started`, `waiting`, `finished`, `failed` and `stopped` for individual occurrences. Use
-`scheduled`, `resting` and `stopped` for instructions. Show the active occurrence separately. Omit
-any missing or inaccessible result reference. A direct read still checks permission.
-
 ```ts
-// The model calls work_start with this object. In code the same call is
-await nixie.work.start({ brief: 'Describe a lighthouse in six words.', model: 'pebble' });
-// → { workID: 'trial', state: 'started', returnOn: 'wake' }
-// Later, receive { workID: 'trial', state: 'finished', messageID: 'story' }.
-await nixie.work.changeModel({ model: 'pebble' });
-// → { model: 'pebble', effective: 'next-turn' }
-
-// Use an existing trigger, including a time, recurrence or outside event.
-await nixie.work.start({
-  brief: 'Check the arrival time.',
+await nixie.schedules.create({
+  message: 'Check the arrival time.',
   when: { on: 'post.arrived', match: { box: 'blue' } },
 });
-// → { instructionID: 'arrivals', state: 'scheduled', returnOn: 'next-turn' }
+// → { scheduleID: 'arrivals', version: 1 }
 
 await nixie.agents.create({ name: 'Slate' });
 // → { state: 'pending', proposalID: 'p' }
-// After approval, the original caller receives { proposalID: 'p', agentID: 'slate' }.
-```
+// After approval the original caller receives { proposalID: 'p', agentID: 'slate' }.
+// Decline gives { proposalID: 'p', state: 'declined' }.
 
-- Derive a display title from the first line of the brief. Never use it as an ID or require
-  uniqueness. Use the existing trigger schema. Omit `when` to start now even with `ongoing`. An
-  instruction message waits for the next firing when scheduled. For ongoing work without a trigger
-  it starts the next occurrence once idle. Address the active workID to deliver now.
-- The model can request a private post only to a permitted thread. Resolve the audience on the host.
-  Keep the wider [publication controls](../work-in-a-thread.md#contracts-for-review) with the user.
-  The scheduler starts occurrences and the host delivers results. The agent never has to publish its
-  own return or acknowledge receipt.
-- For another agent, intersect permissions along the
-  [delegation chain](ownership.md#delegated-actions). Reject an unknown model, invalid selection or
-  inaccessible target before starting. Return the reason and a correction the caller may make. Give
-  the same refusal for unknown and inaccessible IDs. Keep refusals distinct from a request awaiting
-  approval. Resume the original caller once on a decision. A refusal creates no agent.
-- For blind work use a fresh context even with an existing agent. Reject ongoing, scheduled or
-  nonempty tool selections. Blind work overrides inheritance. Give the reviewer only the supplied
-  material and required instructions. Exclude previous results, custom agent instructions and all
-  working tools. Show the author of the brief. For independent evidence, let the person supply the
-  brief directly.
-- Reuse the [lookup and return rules](continuity.md#contracts). A tool list limits operations.
-  Preserve narrower account, skill, place and private note restrictions on the assignment. A model
-  change never broadens them.
-- Send ordinary messages without holding the sender open. A one-off check that must resume after a
-  reply is the exception. Reuse the existing pending question only for an explicit wait. Keep one
-  wait per pair of assignments across restart. The next message back from that recipient or its
-  completion releases it once. The model judges whether it got an answer. Allow a wait only from
-  work that would otherwise finish and only where the sender can receive the outcome. Reject waits
-  on future work, self, a cycle or a withheld outcome, including private reports. A chat already
-  accepts later messages. A user post or a switch never impersonates the recipient.
-- Use exact tool names for `tools` and a boolean for `memory`. For an edit, replace only supplied
-  fields, validate the complete result and refuse a stale version. Keep advanced settings and
-  trigger removal in the client. New limits may only narrow. On creation show requested access
-  through the existing approval flow.
-- If no model is named, use the assigned agent's preference or the distribution default. Keep an
-  explicit trial local. For later occurrences use the standing selection. Check the model against
-  both caller and recipient access.
-- Include a permitted return address with the brief and a sender address on incoming messages. The
-  same lookup rules apply from any assignment. Include accessible work it started and explicitly
-  shared destinations. Never infer sibling access. A return address alone permits no history read.
-- Keep old task operations for authorized legacy callers only. Replace their tool descriptions in
-  search and code help together, including the existing provider of `proposals_list`. With no
-  working tools, offer only `turn_end_silently`.
-- Let the user interrupt a turn, retry it, change the speaker or start fresh in the conversation.
-  Keep profile edits, cloning, retirement and permission grants in agent settings. Keep the existing
-  instruction tools for permitted prompt edits. See [what carries over](ownership.md#compatibility)
-  before removing old operations.
-
-Use the existing operation result and refusal envelopes. Within them, use these payloads for the
-remaining cases. Omit absent optional fields.
-
-```ts
-type Found = { subject: string } & (
-  | {
-      workID: string;
-      state: 'started' | 'waiting' | 'finished' | 'failed' | 'stopped';
-      messageID?: string;
-      instructionID?: string;
-    }
-  | { instructionID: string; version: number; state: 'scheduled' | 'resting' | 'stopped' }
-);
-type Page = { items: Found[]; next: string | null };
-type Read = {
-  workID: string;
-  state: Extract<Found, { workID: string }>['state'];
-  brief?: string;
-  result?: { messageID: string; text: string };
+type Summary = {
+  threadID: string;
+  subject: string;
+  state: 'idle' | 'active' | 'waiting' | 'finished' | 'failed' | 'stopped';
+  startMessageID?: string;
+  messageID?: string;
 };
-type ExactReply = { messageID: string; text: string };
-type Stopped = { workID: string } | { instructionID: string };
-type Declined = { proposalID: string; state: 'declined' };
+type Page = { items: Summary[]; next: string | null };
+type Reply = { messageID: string; text: string };
 ```
+
+- Use the first line as a suggested title. Only the ID identifies a thread. Show the current check's
+  startMessageID for stop and any permitted final reply for lookup. Refuse a stale stop. A completed
+  check leaves a readable thread. Use
+  [the same send](../work-in-a-thread.md#send-before-and-after-completion) before and after
+  completion. There is no separate operation to reopen it.
+- Use the existing trigger format. On edits, replace only supplied fields. Reject stale versions. An
+  agent may only narrow limits. Use exact tool names and a boolean for memory. Keep advanced
+  account, skill, place and private note settings in the client. Preserve those limits on every
+  path.
+- When no model is specified, use the assigned agent's preference or distribution default. Check
+  both parties' access. An agent may change only its own model here. The person can target another
+  thread or switch agents. A trial stays local.
+- Reject unknown models, conflicting options and unavailable destinations before starting. Give the
+  same refusal for missing and inaccessible IDs. Check the
+  [delegation chain](ownership.md#delegated-actions) on every action. For a blind review reject
+  nonempty tool selections. Override inheritance and allow only silent completion alongside ordinary
+  replies. Keep this restriction for follow-ups. Never copy the original estimate into the
+  reviewer's context.
+- Keep [return and lookup](continuity.md#contracts) separate from posting a report. Give the agent
+  permitted thread addresses for its callers and correspondents. A delivery address grants no read
+  access. A reply to an existing message must stay with the original recipient across a switch.
+  Resolve replyTo from the permitted message and its sender. If the original assignment has ended,
+  reject the reply. Never wake a replacement. A new post goes to the selected agent. Keep quotes,
+  origin and authorship distinct from permission.
+- For an explicit wait, keep one existing pending question per pair of assignments. Release once on
+  the recipient's next message back or completion. The model judges whether it got an answer. Only a
+  check that would otherwise finish needs a wait. Reject self, cycles, inactive recipients and
+  withheld outcomes. Keep the same wait through a restart. An unrelated user post never answers it.
+- Authorize reads before paging, including individual messages. A page uses items and next. An exact
+  read returns a single reply. Keep the older task operations for authorized legacy callers, outside
+  new tool search and code help. See [the compatibility rules](ownership.md#compatibility).
 
 ## Builder decides
 
-Choose internal operation handlers and indexes. Keep the regular tool and code descriptions
-together. The [review brief](https://linear.app/zgeoff/issue/GEO-3088) tracks the proposed public
-names and defaults.
+Choose internal handler names, indexes and pagination details. Keep descriptions shared between
+regular tools and code. The [design brief](https://linear.app/zgeoff/issue/GEO-3088) tracks public
+names, compatibility and defaults.

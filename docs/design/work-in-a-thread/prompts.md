@@ -22,17 +22,16 @@ flowchart LR
 
 ## Contracts for review
 
-Try a change to the agent's instructions in **Instructions**. Select the agent and the work to
-preview. If two assignments share a chat, pick the chat or the check explicitly. Change the selected
-assignment (`workID`) to compare both with the same draft. Before a first firing, select the
-standing instruction instead. Use its saved limits and current access. Mark unknown runtime values
-and never start a check for preview. Show the whole resulting system text, including spacing. Beside
-each part, show where it came from, who an edit affects and why a part was left out.
+Try a change to the agent's instructions in **Instructions**. Select the agent and thread. To
+compare Trip with Ferry fares, keep the draft and switch threads. If the schedule hasn't run yet,
+select the schedule. Use its saved limits and current access. Mark unknown runtime values and never
+start a check for preview. Show the whole resulting system text, including spacing. Beside each
+part, show where it came from, who an edit affects and why a part was left out.
 
 ```ts
 // Illustrative calls. The host resolves the caller and checks access to the work.
 const preview = await instructions.render({
-  workID: 'friday', // Or supply instructionID for a schedule without a run.
+  threadID: 'fares', // Or supply scheduleID before the first check.
   // Version 4 is the saved revision of this agent's instructions being edited.
   draft: { agentID: 'usual', version: 4, instructions: 'Give distances in miles.' },
 });

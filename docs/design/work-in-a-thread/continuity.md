@@ -49,15 +49,15 @@ Use the host to identify the calling agent and the assignment that should receiv
 names in these alternative calls are provisional.
 
 ```ts
-await work.start({ brief: 'Compare Saturday sailings including one bike.' });
-// → { workID: 'fares', state: 'started', returnOn: 'wake' }
+await nixie.threads.create({ message: 'Compare Saturday sailings including one bike.' });
+// → { threadID: 'fares', startMessageID: 'request', returnOn: 'wake' }
 
 // If the caller needs no turn now, the answer can wait in its inbox.
-await work.start({
-  brief: 'Compare Saturday sailings including one bike.',
+await nixie.threads.create({
+  message: 'Compare Saturday sailings including one bike.',
   returnOn: 'next-turn',
 });
-// → { workID: 'fares', state: 'started', returnOn: 'next-turn' }
+// → { threadID: 'fares', startMessageID: 'request', returnOn: 'next-turn' }
 ```
 
 | Choice      | What the caller receives                                                                | What you see                      |
@@ -90,7 +90,7 @@ extra model request to demand a reply.
 - A turn can finish while the assignment waits for an approval. Complete the assignment only when
   its existing completion rules allow it.
 - When the assignment finishes without a final reply, return its completion status under the same
-  delivery choice, for example `{ workID: 'fares', state: 'finished' }`. Never promote an earlier
+  delivery choice, for example `{ threadID: 'fares', state: 'finished' }`. Never promote an earlier
   progress message to a final report.
 - A failed, interrupted or empty provider response is not an intentional silent finish. Keep failure
   notices, outstanding approvals and previously committed sends independent of the choice to speak.
@@ -100,10 +100,10 @@ extra model request to demand a reply.
 ### Finding earlier work
 
 ```ts
-await work.find({ query: 'Saturday sailings' });
-// → { items: [{ workID: 'fares', subject: 'Saturday sailings', state: 'finished', messageID: 'r1' }], next: null }
+await nixie.threads.find({ query: 'Saturday sailings' });
+// → { items: [{ threadID: 'fares', subject: 'Saturday sailings', state: 'finished', messageID: 'r1' }], next: null }
 
-await work.read({ workID: 'fares', messageID: 'r1' });
+await nixie.threads.read({ threadID: 'fares', messageID: 'r1' });
 // → { messageID: 'r1', text: 'Morning $42. Evening $48. Both include the bike.' }
 ```
 
@@ -126,16 +126,17 @@ await work.read({ workID: 'fares', messageID: 'r1' });
 ## Recovery
 
 Start work under the step's existing action key. Save the recipient at start. On retry, return the
-same assignment. Deduplicate each return by completed assignment and recipient, including a status
-with no message. Mark deliveries as read in the same transaction that saves the turn input. If a
-context read fails, leave them unread.
+same thread and assignment. Deduplicate each return by completed assignment and recipient, including
+a status with no message. Mark deliveries as read in the same transaction that saves the turn input.
+If a context read fails, leave them unread.
 
 When the user switches agents, keep the result with the original recipient. Show the user a link
-back beside the original request, outside the replacement agent's context. Only resuming the
-original assignment restores its lookup scope. A new assignment needs an explicit share. If the
-recipient has ended, keep the outcome with the work. Only a message explicitly addressed to a
-standing instruction goes to its next occurrence. A scheduled failure still needs a notice to the
-user. Recheck access on resumption and never recover missing context from saved provider requests.
+back beside the original request, outside every agent's context. Follow-ups can read their own
+permitted thread history. Carry no cross-thread lookup rights into a replacement assignment without
+an explicit grant. If the recipient has ended, keep the outcome with the work. Only a message
+explicitly addressed to a standing instruction goes to its next occurrence. A scheduled failure
+still needs a notice to the user. Recheck access on resumption and never recover missing context
+from saved provider requests.
 
 ## Checks for the integrated build
 
@@ -148,8 +149,9 @@ user. Recheck access on resumption and never recover missing context from saved 
    fares by lookup without starting another comparison.
 5. Switch to a reviewer. Neither the automatic context nor an unrelated lookup by ID or search
    reveals the comparison. Switch back and recover the result.
-6. Publish the report and return its reference. A retry creates no second post. Ask for progress
-   twice while approval is pending. Expect one card.
+6. Choose a report the caller may read and return its reference. A retry creates no second post.
+   Reject a private report combined with a wake before starting. Ask for progress twice while
+   approval is pending. Expect one card.
 
 ## Builder decides
 

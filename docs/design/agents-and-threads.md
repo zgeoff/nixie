@@ -1,72 +1,87 @@
 # One agent can work in many threads
 
-In this proposal, you can ask your assistant to check ferry fares every Friday in the thread where
-you planned a trip. Try another model in a separate thread and you still work with the same agent.
-For an independent opinion, ask another agent with limited permissions and shared memory turned off.
-You can edit the system prompt and inspect the input behind a reply beside the conversation.
+You ask your assistant to compare ferry fares while you plan a trip. Open **Ferry fares** and write
+to the assistant doing the comparison. Keep talking in **Trip** at the same time. Each thread has
+its own history. You use the same message box and controls in both.
 
-Follow [one Friday check through a restart](work-in-a-thread.md) to review the proposed
-architecture. The
-[decision to separate conversation and work](../decisions/0081-conversation-and-work.md) holds even
-with one agent. Names are provisional. We track
-[open choices in Linear](https://linear.app/zgeoff/issue/GEO-3088).
+## Open the check
 
-Read [the proposed default prompts and tools](work-in-a-thread/agent-interface.md) together.
+```text
+Trip                                      Ferry fares     Waiting for approval
+
+You    Compare Saturday's sailings.       Assistant   I need approval to read the booking.
+       I'll work out where to stay.                    [Review request]
+
+       Ferry fares · Waiting  [Open]      You         Include a bike both ways.
+
+You    How far is the inn from the pier?  Assistant   I'll include it.
+
+[Message…]                                [Message…]
+```
+
+Open Ferry fares from Trip or your thread list. You can read the history without interrupting the
+check. The assistant receives your messages while it waits. Only you can approve the read on the
+approval card.
+
+After approval, the assistant finishes the comparison. The status beside your original request in
+Trip links to the answer. Only you see this control. It adds no post or model input. A week later
+you open Ferry fares and ask why the evening boat cost more. The assistant can answer from that
+history. It doesn't automatically fetch prices again, send a second report to Trip or change what
+next Friday's check will do.
+
+**Finished** describes the check. You can keep using the thread for as long as you like.
 
 ## Who does the work
 
-See the [implementation proposal](work-in-a-thread/README.md) for the contracts, experiments and
-decision behind these examples.
-
-You start with one default agent and no preset persona. Each thread keeps its own history. The agent
-never receives another thread's history automatically.
+You start with one default agent and no preset persona. When you open a new thread, your default
+agent receives your first message unless you pick another. When the agent starts a thread, it
+continues as itself unless it chooses another agent. Nobody creates a new identity just by opening a
+thread.
 
 ```mermaid
 flowchart LR
-  you[You] --> trip[Trip thread]
-  you --> trial[Trial thread]
-  friday[Friday schedule] --> trip
-  trip --> assistant[Default agent]
-  trial --> assistant
-  trip -->|Delegate to a new thread| review[Review thread]
-  review --> reviewer[Reviewer]
-  reviewer -->|Report the total| trip
+  trip[Trip] -->|start a check| fares[Ferry fares]
+  fares -->|wake requesting agent| trip
+  you[You] -->|write directly| fares
+  you -->|keep planning| trip
+  you -->|ask another agent| review[Independent review]
+  review -->|only you see the report| trip
 ```
+
+Follow the [Friday walkthrough](work-in-a-thread.md#walkthrough) through a restart or read the
+[tools and default prompts](work-in-a-thread/agent-interface.md). The
+[design brief](https://linear.app/zgeoff/issue/GEO-3088) tracks the proposed names and choices. The
+[decision to separate history from execution](../decisions/0081-conversation-and-work.md) still
+applies.
 
 ## Try a model or switch agents
 
 ```ts
-// Client calls. Only the user can target another chat for a model change.
-const trial = await conversation.open({ model: candidate });
-// → { id: 'trial', chatWorkID: 'experiment' }
-await work.changeModel({ workID: trip.chatWorkID, model: candidate });
-await conversation.switchAgent({ threadID: trial.id, agentID: anotherAgent.id, share: [] });
+// Client calls. Try a model elsewhere, then use it in Trip.
+const trial = await threads.create({ message: 'Compare these routes.', model: candidate });
+await threads.changeModel({ threadID: trip.id, model: candidate });
+// An agent can change only its current thread, using nixie.threads.changeModel({ model }).
 
-// To get a separate review as in the diagram, delegate instead of switching.
-// Use the ID from the completed creation, after any approval.
-const reviewer = { agentID: 'reviewer' };
-await work.start({
-  agentID: reviewer.agentID,
+// Switch who answers in the trial, sharing only the selected quote.
+await threads.switchAgent({ threadID: trial.threadID, agentID: reviewer.id, share: [quote] });
+
+// Or ask the reviewer separately. Use the ID from the approved creation.
+await threads.create({
+  agentID: reviewer.id,
   blind: true,
-  brief: 'Check the total of $96 for three $28 fares and one $10 booking fee.',
+  message: 'Check the total of $96 for three $28 fares and one $10 booking fee.',
   report: { threadID: trip.id },
 });
-// → { workID: 'fare-review', threadID: 'review-thread' }
+// → { threadID: 'review', startMessageID: 'quote', returnOn: 'none' }
 ```
 
-Changing the trip chat's model keeps the same agent and history. The trial and Friday check keep
-their own model choices. You can also switch agents in a thread. Earlier messages and actions keep
-their original authors.
+Changing the model in Trip keeps your agent and history. The trial keeps its own settings. Switching
+agents changes who receives your next message. Earlier messages and actions keep their authors. You
+can switch back.
 
-In the diagram you delegate the review. The reviewer works in a new thread and reports the corrected
-total of $94 to the trip thread. In the [Friday example](work-in-a-thread.md#walkthrough) you switch
-agents to keep talking to the reviewer in the trip thread. In both examples, the reviewer starts
-fresh. For a blind review, supply the original figures and question yourself. A brief written by
-your usual agent could give away its conclusion.
-
-When you start a thread without naming an agent, your default agent receives the post. When an agent
-starts work without naming another agent, it continues as itself. Opening a thread never creates an
-agent.
+For an independent opinion, supply the original figures yourself. A brief written by your usual
+agent could give away its conclusion. Open the review thread to discuss the corrected total of $94
+directly. Only you see the private report in Trip.
 
 You can configure an agent's persona, instructions, preferred model and permissions. Turn shared
 memory on or off for each agent. With memory off, the agent cannot read or write shared memory.
@@ -88,10 +103,11 @@ You can [pick up an overnight comparison](work-in-a-thread/continuity.md) by ask
 the assistant would take. If you ask the assistant to keep the answer for later, it can use the
 result next time you write without interrupting you when the answer arrives.
 
-You can schedule a check in the same thread each Friday or start a fresh thread for each check. In a
-standing instruction, tell the agent what to check, when to start and where to send the result.
-Between Fridays, leave a message on the standing instruction. The agent receives it once, when the
-next check starts, even if that check opens a fresh thread.
+A schedule can start a fresh thread each Friday or reuse a dedicated thread, including its permitted
+chat history. If you're still chatting there or have switched agents when the check starts, the
+schedule moves to a fresh thread and leaves your chat alone. Write in last Friday's thread for an
+answer now. Choose **Leave for next check** on the schedule to send a note once next Friday. Edit
+the schedule to change every future check.
 
 You can keep chatting while the agent checks fares. You can interrupt a reply, stop the current
 check or cancel future checks separately.

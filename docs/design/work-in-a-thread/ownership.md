@@ -9,8 +9,8 @@ elsewhere. Keep the new recipient, the original action and the place to report s
 
 ```mermaid
 flowchart LR
-  instruction[Standing instruction] --> assignment[Assignment]
-  chat[Conversation] -->|post| assignment
+  instruction[Schedule] --> chat[Visible thread]
+  chat -->|post| assignment[Assignment]
   assignment --> inbox[Runner inbox]
   agent[Agent identity] -->|resolve actor| grant[Capability]
   assignment -->|limits and cause| grant
@@ -20,7 +20,7 @@ flowchart LR
   action -->|result| inbox
   turn -->|publish reply| chat
   turn -->|final result| assignment
-  assignment -->|record receipt and publish report| chat
+  assignment -->|report once| destination[Destination thread]
 ```
 
 ### Where each change belongs
@@ -28,16 +28,47 @@ flowchart LR
 | Who writes              | What stays there                                                              | What another caller can ask for              |
 | ----------------------- | ----------------------------------------------------------------------------- | -------------------------------------------- |
 | Agent profiles          | Stable agent and actor IDs, versioned settings and retirement                 | Resolve the agent for this assignment        |
-| Conversation            | Participants, selected chat assignment, publications and addressed deliveries | Post, switch, share or read a permitted page |
-| Work                    | Assignment, inbox address, limits, origin, destination and completion receipt | Start, inspect or stop one assignment        |
+| Conversation            | Thread ID, selected agent, publications and addressed deliveries              | Post, switch, share or read a permitted page |
+| Host binding            | Assignment, inbox address, limits, origin, destination and completion receipt | Start, inspect or stop one assignment        |
 | Existing task scheduler | Instruction versions, waits, firings and messages between starts              | Start an occurrence or change future starts  |
 | Existing thread runner  | Ordered inbox, delivery keys, wake state, interrupt and step recovery         | Deliver, wake, take or interrupt             |
 | Agent loop              | Turn, transcript, summary, model choice and request references                | Resume a turn or inspect its inputs          |
 | Kernel                  | Actor on the action, cause, question, answer, retry key and send outcome      | Act through a capability or answer a card    |
 
-You don't need a separate package for each responsibility. Keep conversation and scheduling
-independent. Each asks through a port that it declares. Wire the ports in the distribution. Keep the
-work that changes state inside the transaction of the feature or service that owns it.
+### Keep the runner small
+
+See [how a message reaches the right agent](../work-in-a-thread.md#send-before-and-after-completion)
+when someone writes during a check or after it ends.
+
+Extend the conversation feature to own the threads you can open. Have the existing scheduler request
+a thread through a port on each firing. Keep its schedule and notes between firings. Wire the port
+in the distribution. Keep the assignment binding inside the feature that starts the model worker.
+Expose no public operations to create, list or read bindings.
+
+Keep the existing threads package for execution. Give the runner the right capability for the
+current step through a trusted host lookup instead of selecting one configured assistant for every
+step. It still enforces limits. It never selects the agent answering a conversation, picks the
+audience of a report or decides which chat gets a late result.
+
+| Proposed operation          | Model tool             | Code                                          |
+| --------------------------- | ---------------------- | --------------------------------------------- |
+| `conversation.create`       | `threads_create`       | `nixie.threads.create({ message })`           |
+| `conversation.send`         | `threads_send`         | `nixie.threads.send({ threadID, message })`   |
+| `conversation.history`      | `threads_read`         | `nixie.threads.read({ threadID })`            |
+| `conversation.find`         | `threads_find`         | `nixie.threads.find({ query })`               |
+| `conversation.change-model` | `threads_change_model` | `nixie.threads.changeModel({ model })`        |
+| `conversation.stop-check`   | `threads_stop`         | `nixie.threads.stop({ threadID, messageID })` |
+
+Use the existing tool naming convention. Keep `conversation.read` and `conversation.post` compatible
+for old clients. The runner already exposes `threads.read` as `log_read` and `nixie.log.read`. That
+operation takes an execution address. Never give new agent turns a second way to read history
+through it. Check the original audience on legacy reads too, including search, direct message IDs
+and scripts. Keep code and tool discovery in agreement.
+
+Pass only the inbox ID where old runner code expects a thread subject. Keep the public thread ID out
+of that position. Otherwise a change of speaker could pass along the previous agent's file access,
+control of a script or right to retrieve a result. Keep script execution internal. Give an agent's
+independent check a visible thread. A tool call by itself needs none.
 
 ## Contracts
 
@@ -47,7 +78,7 @@ accept an actor ID or a list of allowed operations from a model call. Names here
 
 ```ts
 // The host asks within the transaction that starts a step.
-const binding = await work.resolve(tx, { inboxID: 'b', workID: 'check' });
+const binding = await host.resolve(tx, { inboxID: 'b', assignmentID: 'check' });
 // → { kind: 'active', agentID: 'usual', actorID: 'assistant', grantID: 'g1' }
 // or { kind: 'held', reason: 'missing-identity' } or { kind: 'stopped' }
 
@@ -251,10 +282,14 @@ rebuild the public history without manufacturing new deliveries.
 | Before upgrade                           | How to resolve the original work                                                                        |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Main conversation                        | Keep its runner address and original assistant. Give the visible history a separate ID.                 |
-| Continuing task with several occurrences | Match the recorded task run as well as the old inbox. Give each occurrence its own assignment.          |
-| Fresh task                               | Match the specific task run and its inbox. Leave messages between starts on the instruction.            |
+| Continuing task with several occurrences | Keep one visible thread. Match each task run and inbox to its own assignment.                           |
+| Fresh task                               | Give each started check a thread. Keep messages between starts on the schedule.                         |
 | Active script or late reply              | Follow the original action and recorded caller. Preserve the old key, limits and result recipient.      |
 | Incomplete attribution                   | Hold pending work. Display the historical origin that is known. Never guess from the latest occurrence. |
+
+An ended task with readable history can accept a follow-up through a fresh inbox. Never reopen its
+ended runner, restore forgotten words or reinstate the old trigger. For a schedule that has never
+fired, keep the schedule alone until the first start.
 
 Keep the old inbox for an active occurrence until it finishes. Use a new inbox for the next
 assignment. For continuing work, carry forward only permitted context. Record each mapping once and
