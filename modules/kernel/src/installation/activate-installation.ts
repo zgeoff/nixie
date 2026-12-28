@@ -1,7 +1,8 @@
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import type { Feature, KernelPlan } from '../types.ts';
-import { findStoredIssue } from './pick-actor-changes.ts';
-import { DAMAGED_DETAIL, parseRecordedActors } from './read-installation-facts.ts';
+import { DAMAGED_DETAIL } from './constants.ts';
+import { findStoredIssue } from './find-stored-issue.ts';
+import { parseRecordedActors } from './parse-recorded-actors.ts';
 import type { InstallationRefusal } from './types.ts';
 
 export type ActivationPlan = Pick<KernelPlan<readonly Feature[]>, 'store' | 'clock' | 'actors'>;

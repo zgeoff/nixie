@@ -110,6 +110,13 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
       return { kind: 'none' };
     }
 
+    if (!hasHost) {
+      return {
+        kind: 'invalid',
+        issue: `NIXIE_HOME_MODELS is set, so set ${unset.join(', ')} too`,
+      };
+    }
+
     return unset.length === 0
       ? {
           kind: 'set',

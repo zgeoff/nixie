@@ -30,15 +30,42 @@ function setupTest() {
   };
 }
 
-test('it requires a sandbox when the settings list a home server', () => {
+test.each([
+  {
+    name: 'no sandbox setting',
+    sandbox: {},
+    unset: 'NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE',
+  },
+  {
+    name: 'only the sandbox image',
+    sandbox: { NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}` },
+    unset: 'NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH',
+  },
+])('it names NIXIE_HOME_MODELS when it refuses a listed server with $name', (row) => {
   const ctx = setupTest();
-  const read = readNixieSettings({ NIXIE_HOME_MODELS: JSON.stringify([ctx.attic]) });
+
+  const read = readNixieSettings({
+    ...row.sandbox,
+    NIXIE_HOME_MODELS: JSON.stringify([ctx.attic]),
+  });
 
   expect(pickModelSettings(read.settings)).toStrictEqual({
     kind: 'invalid',
-    issue: expect.stringMatching(/NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE/u),
+    issue: `NIXIE_HOME_MODELS is set, so set ${row.unset} too`,
   });
 });
+
+test.each(['NIXIE_IMPD_URL', 'NIXIE_IMPD_TOKEN_PATH', 'NIXIE_MODEL_IMAGE'])(
+  'it asks for the rest of a partial sandbox host beside a listed server when %s is empty',
+  (name) => {
+    const ctx = setupTest();
+
+    expect(ctx.readPicked([ctx.attic], { [name]: '' })).toStrictEqual({
+      kind: 'invalid',
+      issue: `a sandbox host needs all of NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE, so set ${name} too`,
+    });
+  },
+);
 
 test('it takes each listed server with its key file, and sends pictures only to one that sees them', () => {
   const ctx = setupTest();
