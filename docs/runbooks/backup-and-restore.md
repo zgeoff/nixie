@@ -7,8 +7,9 @@ before you move nixie to another disk. After you forget something,
 `NIXIE_BACKUP_DIR` as `nixie start`, except in the trial restore in
 [After a forget](#after-a-forget). Give that restore a data path and a files folder of its own, and
 no backup folder. When a `nixie` command can't go on, it prints `refused <reason>:` and the cause,
-and most refusals then say what to do. When `nixie start` refuses, read the same in the `reason` and
-`detail` of its `nixie.start_refused` log line.
+and most refusals then say what to do. `nixie start` prints that line only for some settings it
+refuses. For any other refusal, read the same in the `reason` and `detail` of its
+`nixie.start_refused` log line.
 
 ## Back up
 
@@ -326,12 +327,13 @@ the text there. nixie never deletes such a folder. Replace your older ones yours
      nixie start
    ```
 
-   Expect: `running <trial_folder>/nixie.db`. The new backup restores, and opens with your root key.
-   When it prints an error in place of that line, keep your older backups. Fix what the error names,
-   delete `<trial_folder>`, and start again from step 1 with another new backup.
+   Expect: a log line with `"event":"nixie.running"` and `"dataPath":"<trial_folder>/nixie.db"`. The
+   new backup restores, and opens with your root key. When it prints an error in place of that line,
+   keep your older backups. Fix what the error names, delete `<trial_folder>`, and start again from
+   step 1 with another new backup.
 
-5. Press Ctrl+C to stop it. Expect: `stopped`. Then delete `<trial_folder>`, which holds a full copy
-   of your store and its keys.
+5. Press Ctrl+C to stop it. Expect: a log line with `"event":"nixie.stopped"`. Then delete
+   `<trial_folder>`, which holds a full copy of your store and its keys.
 6. You can't restore a deleted backup, so check that you no longer need anything that only an older
    backup holds. Then delete every backup you made before the forget, with each copy you keep
    elsewhere, such as on another disk or in offsite storage.

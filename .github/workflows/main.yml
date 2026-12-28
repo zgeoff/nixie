@@ -233,7 +233,7 @@ jobs:
         with:
           bun-version-file: .bun-version
 
-      # the image check seeds and reads a store with the distribution's own code on the runner
+      # the image check signs a device in with the distribution's own code on the runner
       - name: Install
         run: bun install --frozen-lockfile --ignore-scripts
 
@@ -305,7 +305,7 @@ jobs:
           IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
         run: bun run --silent ci:images:check-image-size nixie
 
-      - name: Check that the nixie image installs, restarts and delivers on throwaway data
+      - name: Check that the nixie image installs, restarts and serves a signed-in device
         env:
           NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
           CODE_IMAGE: ${{ env.DEFAULT_REGISTRY }}/nixie-code@${{ steps.code.outputs.digest }}
