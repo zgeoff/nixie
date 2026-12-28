@@ -6,13 +6,18 @@ back items you forgot, even over the same installation. If you don't want them b
 [delete the older copies yourself](#after-a-forget).
 
 Run each `nixie` command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and
-`NIXIE_FILES_DIR` as `nixie start`, except when you [test a restore](#test-a-restore). When a
-`nixie` command can't go on, it prints `refused <reason>:` and the cause, and most refusals then say
-what to do. When `nixie start` refuses, read the same in the `reason` and `detail` of its
-`nixie.start_refused` log line.
+`NIXIE_FILES_DIR` as `nixie start`, except when you [test a restore](#test-a-restore).
 
 If you come from a release that sent backups to storage itself, first
 [move its backups to your own schedule](#upgrade-from-a-release-with-the-backup-job).
+
+When `nixie start` refuses, look for the cause in its output:
+
+- For most wrong settings, read the `refused <reason>:` line.
+- For a few wrong settings, such as `NIXIE_WAKE_AFTER` without a model, read the end of the `usage:`
+  line. When that line names no cause, check that you set `NIXIE_DATA_PATH` and
+  `NIXIE_ROOT_KEY_PATH`.
+- For any other refusal, read the `reason` and `detail` of the `nixie.start_refused` log line.
 
 ## Back up
 
@@ -138,14 +143,16 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
    override the trial paths:
 
    ```bash
-   mkdir <trial_folder>
+   mkdir <trial_folder> &&
    env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
      NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
      nixie restore --from <backup_folder>
    ```
 
    Expect: `warning: there is no store at <trial_folder>/nixie.db`, then `refused unconfirmed:`.
-   When the warning names your live store, stop, and fix the data path.
+   When the backup holds files, a line between them says that the restore adds the files to
+   `<trial_folder>/files`. If either line names your live store or files folder, stop, and fix the
+   path.
 
 2. Run the same restore with `--yes`:
 
@@ -166,12 +173,16 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
      nixie start
    ```
 
-   Expect: `running <trial_folder>/nixie.db`. When you see it, the backup restores and opens with
-   your root key. When nixie prints an error in place of that line, keep your older backups. Fix
-   what the error names, delete `<trial_folder>`, and start again with another new backup.
+   Expect: a log line with `"event":"nixie.running"` and `"dataPath":"<trial_folder>/nixie.db"`. You
+   then know that the backup restores and opens with your root key. When nixie prints an error in
+   place of that line, keep your older backups. Fix what the error names, delete `<trial_folder>`,
+   and start again with another new backup.
 
-4. Press Ctrl+C to stop it. Expect: `stopped`. Then delete `<trial_folder>`, which holds a full copy
-   of your store and its keys.
+4. Press Ctrl+C to stop the trial.
+
+   Expect: a log line with `"event":"nixie.stopped"`.
+
+   Then delete `<trial_folder>`, which holds a full copy of your store and its keys.
 
 ## Go forward to a later backup
 
@@ -286,7 +297,7 @@ see [Compose](../guides/compose.md#replace-the-backup-job-of-an-older-release) o
 To restore from the old repositories, fetch the backup with the old `nixie-backup`, as the
 [runbook of release 0.191.0](https://github.com/zgeoff/nixie/blob/v0.191.0/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage)
 says. Then [restore](#restore) the fetched folder with the release you run now. That job kept only
-the newest keys, so items you forgot before it last ran stay forgotten.
+the newest keys, so items you forgot before nixie copied those keys stay forgotten.
 
 nixie never deletes what the old release left in the folder that `NIXIE_BACKUP_DIR` named. Each
 numbered folder there that holds `nixie.db`, `keys.db` and `complete` is a whole backup of the
