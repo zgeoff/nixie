@@ -69,9 +69,9 @@ async function publishWaitingSet(
   }
 
   const filesDir =
-    checked.manifest.stagedFiles === true
-      ? join(waiting.folder, SET_FILES.files)
-      : options.filesDir;
+    checked.manifest.stagedFiles === undefined
+      ? options.filesDir
+      : join(waiting.folder, SET_FILES.files);
 
   if (checked.manifest.hasFilesFolder && filesDir === null) {
     return fail("nixie keeps its files in a folder; set the job's NIXIE_FILES_DIR to it");

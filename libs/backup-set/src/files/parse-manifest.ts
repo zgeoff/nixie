@@ -14,7 +14,7 @@ const copySchema = z.strictObject({
 
 const manifestSchema: z.ZodType<Manifest> = z.strictObject({
   format: z.literal(1),
-  stagedFiles: z.literal(true).exactOptional(),
+  stagedFiles: z.array(z.string()).exactOptional(),
   set: z.int().positive(),
   why: z.enum(['schedule', 'forget', 'asked']),
   stagedAtMs: z.int(),

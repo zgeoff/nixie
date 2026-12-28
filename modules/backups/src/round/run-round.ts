@@ -188,7 +188,6 @@ async function stageSet(context: Context, deps: RoundDeps, why: StagedFacts['why
 
     return {
       format: 1,
-      stagedFiles: true,
       set,
       why,
       stagedAtMs: context.atMs,

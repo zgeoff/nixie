@@ -85,7 +85,7 @@ test.each([true, false])(
 
     expect(ctx.staging.sets.get(1)?.manifest).toMatchObject({
       format: 1,
-      stagedFiles: true,
+      stagedFiles: [],
       hasFilesFolder: true,
       lacksFiles,
     });

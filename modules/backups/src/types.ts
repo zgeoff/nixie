@@ -17,7 +17,11 @@ export interface BackupSource {
   readonly staging: BackupStaging;
 
   // Copies the store and the files it names before the set is marked complete.
-  readonly copyStore: (folder: string) => Promise<CopyMark & { readonly lacksFiles: boolean }>;
+  readonly copyStore: (
+    folder: string,
+  ) => Promise<
+    CopyMark & { readonly lacksFiles: boolean; readonly stagedFiles: readonly string[] }
+  >;
 
   // The line of history the store is on, or null before its first copy.
   readonly readLineID: () => Promise<string | null>;

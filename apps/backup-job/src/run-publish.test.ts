@@ -30,7 +30,7 @@ function setupTest() {
     data,
     keys,
     stage: (set: number, logSeq: number, lacksFiles = false) => {
-      const staged = writeStagedSet(backupDir, { set, logSeq, lacksFiles, stagedFiles: true });
+      const staged = writeStagedSet(backupDir, { set, logSeq, lacksFiles, stagedFiles: [] });
 
       mkdirSync(join(staged, 'files'));
 
@@ -119,9 +119,36 @@ test.each<[repository: 'data' | 'keys', call: RepositoryCall, nth: number]>([
   },
 );
 
+test('it keeps the last complete pair when a file disappears from staging before upload', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+
+  await ctx.run();
+
+  const folder = writeStagedSet(ctx.backupDir, { set: 2, logSeq: 200, stagedFiles: ['kettle'] });
+
+  mkdirSync(join(folder, 'files'));
+  writeFileSync(join(folder, 'files', 'spade'), 'unrelated');
+
+  const calls: RepositoryCall[] = [];
+
+  ctx.data.setHook((call) => {
+    calls.push(call);
+  });
+
+  await ctx.run();
+
+  const pair = await ctx.readPair();
+
+  expect(ctx.readReceipt(2)?.outcome).toBe('failed');
+  expect(calls).not.toContain('removeOldSnapshots');
+  expect(pair).toMatchObject({ kind: 'picked', data: { mark: { set: 1 } } });
+});
+
 test('it ships the files staged with a new set even after they leave the live folder', async () => {
   const ctx = setupTest();
-  const folder = writeStagedSet(ctx.backupDir, { set: 1, logSeq: 100, stagedFiles: true });
+  const folder = writeStagedSet(ctx.backupDir, { set: 1, logSeq: 100, stagedFiles: ['kettle'] });
   const files = join(folder, 'files');
 
   mkdirSync(files);

@@ -187,6 +187,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
             copyID: 'copy',
             logSeq,
             lacksFiles: false,
+            stagedFiles: [],
             lines: [{ lineID: LINE_ID, fromSeq: 0 }],
           };
         },

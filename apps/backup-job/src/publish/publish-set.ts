@@ -81,6 +81,18 @@ export async function publishSet(
   }
 
   const finished = await readFailure(async () => {
+    const expected = request.manifest.stagedFiles;
+
+    if (expected !== undefined && request.filesDir !== null) {
+      const names = await data.listFileNames(dataWritten.value, request.filesDir);
+
+      const uploaded = new Set(names);
+
+      if (uploaded.size !== expected.length || expected.some((name) => !uploaded.has(name))) {
+        throw new RepositoryError('the uploaded files do not match the staged backup');
+      }
+    }
+
     await data.finishSnapshot(dataWritten.value);
 
     const listedKeys = await keys.listSnapshots();
@@ -107,7 +119,8 @@ export async function publishSet(
 
     // An older snapshot may hold the last copy of a file that this one lacks.
     // A legacy set reads live files that may have disappeared since the inventory was checked.
-    const usesLiveFiles = request.manifest.hasFilesFolder && request.manifest.stagedFiles !== true;
+    const usesLiveFiles =
+      request.manifest.hasFilesFolder && request.manifest.stagedFiles === undefined;
 
     if (!usesLiveFiles && !request.manifest.lacksFiles) {
       await data.removeOldSnapshots(request.retention, mark);

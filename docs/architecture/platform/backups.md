@@ -26,13 +26,15 @@ files folder, the job checks whether the server withdrew the copy before it star
 
 The user's root key stays outside both repositories. Only one job at a time can publish from the
 shared folder. It tags both snapshots with the same `paired-publish-N` number and marks the data
-unfinished until the upload succeeds. A fetch skips unfinished data and checks that both snapshots
-name the same copy, including its position in the store's history.
+unfinished until the uploaded file names match the list in the staging manifest. A fetch skips
+unfinished data and checks that both snapshots name the same copy, including its position in the
+store's history.
 
 Before rotating backups, the job checks the keys and confirms that the data snapshot is complete. It
 keeps the new pair and applies the user's retention settings to older data. It removes matching keys
 only for data it removed. An interrupted upload can leave keys behind. When the new backup lacks
-files, the job skips rotation because an older backup may hold the last copy.
+files or reads from a legacy live folder, the job skips rotation because an older backup may hold
+the last copy.
 
 Earlier releases normally kept only the newest keys. For data tagged `publish-N`, the job looks for
 the original keys first. When the user asks for a specific snapshot whose keys are gone, the job

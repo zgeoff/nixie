@@ -51,6 +51,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
       return {
         copyID: 'copy',
         lacksFiles: folder.lacksFiles,
+        stagedFiles: [],
         logSeq,
         lines: [{ lineID: store.lineID, fromSeq: 0 }],
       };

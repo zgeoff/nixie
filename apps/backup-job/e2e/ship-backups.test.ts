@@ -159,8 +159,8 @@ async function setupTest() {
         names: readdirSync(join(fetched, FETCH_FILES.pair)).toSorted(),
       };
     },
-    stageWithFiles: (set: number, logSeq: number) => {
-      const staged = writeStagedSet(backupDir, { set, logSeq, stagedFiles: true });
+    stageWithFiles: (set: number, logSeq: number, stagedFiles: readonly string[] = []) => {
+      const staged = writeStagedSet(backupDir, { set, logSeq, stagedFiles });
       const files = join(staged, SET_FILES.files);
 
       mkdirSync(files);
@@ -353,7 +353,7 @@ test.skipIf(isResticMissing)(
     ctx.writeQuickRepositories();
 
     const to = join(ctx.folder, 'fetched');
-    const files = ctx.stageWithFiles(1, 100);
+    const files = ctx.stageWithFiles(1, 100, ['kettle']);
 
     writeFileSync(join(files, 'kettle'), 'sealed kettle');
     writeFileSync(join(files, 'spade.partial'), 'sealed spa');

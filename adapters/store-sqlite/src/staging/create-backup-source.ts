@@ -47,9 +47,9 @@ export function createBackupSource(
     staging: createFolderStaging({ folder: places.backup.folder }),
     copyStore: async (folder: string) => {
       const mark = await copyStore(store, { folder, clock: deps.clock, ids: deps.ids });
-      const lacksFiles = await writeStagedFiles(folder, places);
+      const staged = await writeStagedFiles(folder, places);
 
-      return { ...mark, lacksFiles };
+      return { ...mark, ...staged };
     },
     readLineID: store.readLineID,
     openCopy: (folder: string) =>
@@ -67,19 +67,19 @@ export function createBackupSource(
 
 // Read the copied inventory. A concurrent forget can remove a file from both the live inventory
 // and disk, even though the snapshot still needs it.
-async function writeStagedFiles(folder: string, places: BackupPlaces): Promise<boolean> {
+async function writeStagedFiles(folder: string, places: BackupPlaces) {
   const filesDir = places.keptFolder.filesDir;
 
   if (places.listKeptFiles === undefined) {
     invariant(filesDir === null, 'external files need the inventory reader');
 
-    return false;
+    return { lacksFiles: false, stagedFiles: [] };
   }
 
   const kept = await readCopiedNames(join(folder, SET_FILES.data), places.listKeptFiles);
 
   if (filesDir === null) {
-    return kept.length > 0;
+    return { lacksFiles: kept.length > 0, stagedFiles: [] };
   }
 
   invariant(places.rootKeyPath !== undefined, 'external files need the root key path');
@@ -96,7 +96,7 @@ async function writeStagedFiles(folder: string, places: BackupPlaces): Promise<b
 
   const names = new Set(copied);
 
-  return kept.some((name) => !names.has(name));
+  return { lacksFiles: kept.some((name) => !names.has(name)), stagedFiles: copied };
 }
 
 async function readCopiedNames(
