@@ -73,9 +73,7 @@ export function collectNews(facts: NewsFacts): CollectedNews {
       isLiveOnly: true,
     })),
     ...facts.events.flatMap((event) =>
-      event.text === null
-        ? []
-        : [{ atMs: event.atMs, text: event.text, isLiveOnly: false, source: event.source }],
+      event.text === null ? [] : [{ atMs: event.atMs, text: event.text, isLiveOnly: false }],
     ),
     ...(facts.isLasting ? collectRetries(facts) : []),
     ...(restart.length === 0 ? collectToolChange(facts) : restart),

@@ -56,6 +56,7 @@ interface WireLook extends WireAsk {
 // asked. A line with no look declares no probe.
 export interface Line {
   readonly terms: WireTerms;
+  readonly impacts?: (WireIntent | undefined)[];
   attempt: (wire: WireAttempt) => Promise<string>;
   look: ((wire: WireLook) => Promise<ProbeResult<string>>) | null;
 
@@ -90,14 +91,18 @@ export function buildTestWire(line: Line) {
     description: 'Sends a wire.',
     input: z.object({ text: z.string(), office: z.string() }),
     output: z.null(),
-    impact: (input) => ({
-      changesData: changesData ?? true,
-      undoable: false,
-      destinations: [{ kind: 'service', id: input.office }],
-      widensAccess: false,
-      uses: [],
-      price: 0,
-    }),
+    impact: (input, _tx, intent) => {
+      line.impacts?.push(intent);
+
+      return {
+        changesData: changesData ?? true,
+        undoable: false,
+        destinations: [{ kind: 'service', id: input.office }],
+        widensAccess: false,
+        uses: [],
+        price: 0,
+      };
+    },
     describe: (input) => ({ sentence: `Wire ${input.text}`, fields: [] }),
     apply: (tx, input) => tx.send(input),
     send: {

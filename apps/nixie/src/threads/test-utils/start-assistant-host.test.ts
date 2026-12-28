@@ -760,7 +760,7 @@ test('it marks the parts of a passed on message that were pasted', async () => {
   );
 });
 
-test('it looks at one part of a picture again, and forgets the look with the file', async () => {
+test('it keeps the look result but sends no picture bytes after the file is forgotten', async () => {
   const ctx = await setupTest();
   const file = await ctx.upload('beans.png');
 
@@ -796,7 +796,18 @@ test('it looks at one part of a picture again, and forgets the look with the fil
 
   const looked = ctx.requests.at(-1)?.messages.at(-1);
 
+  const activity = await ctx.act('kernel.activity', { newestFirst: true, limit: 50 });
+
+  const record = z.object({ id: z.string(), operation: z.string() });
+  const records = z.object({ records: z.array(record) }).parse(activity).records;
+  const look = records.find((action) => action.operation === 'files.look');
+
+  invariant(look !== undefined, 'the assistant looked at the picture');
+
   await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
+
+  const retained = await ctx.act('kernel.result', { actionID: look.id });
+
   await ctx.post({ text: 'And now?' });
 
   await waitFor(() => {
@@ -804,6 +815,10 @@ test('it looks at one part of a picture again, and forgets the look with the fil
   });
 
   const last = ctx.requests.at(-1)?.messages ?? [];
+
+  expect(retained).toMatchObject({
+    result: { kind: 'done', actionID: look.id, value: { picture: { file, region } } },
+  });
 
   expect({ looked, last: last.filter((message) => 'pictures' in message) }).toStrictEqual({
     looked: {
@@ -874,6 +889,14 @@ test('it fires once the conversation is quiet inside the window, counted from wh
   await ctx.act('chores.create', {
     brief: 'tidy up',
     when: { on: 'conversation.quiet', match: { from: '01:00', to: '05:00', quietMinutes: 30 } },
+  });
+
+  const subject = await ctx.readQuietWindow();
+  const forgotten = await ctx.attempt('kernel.forget', { subject });
+
+  expect(forgotten).toMatchObject({
+    kind: 'refused',
+    refusal: { code: 'never-forgotten', subject, endedBy: 'conversation' },
   });
 
   await ctx.pass(6 * 3_600_000 + 50 * 60_000);
@@ -968,6 +991,13 @@ test('it takes the result of a tool out of the transcript a year on', async () =
 });
 
 test.each([
+  {
+    end: 'after its delivery is forgotten and nixie restarts',
+    forgetDelivery: true,
+    forgets: [],
+    waitMs: 366 * 86_400_000,
+    holds: ['yard.fetched'],
+  },
   { end: 'a year on', forgets: [], waitMs: 366 * 86_400_000, holds: ['yard.fetched'] },
   { end: 'once what it shows is forgotten', forgets: ['ferns'], waitMs: 0, holds: [] },
 ])('it checks whether a late result remains in the transcript $end', async (row) => {
@@ -990,6 +1020,19 @@ test.each([
   await ctx.post({ text: 'Next.' });
 
   const before = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  if (row.forgetDelivery) {
+    await ctx.act('kernel.forget', {
+      subject: { type: 'threads.message', id: await ctx.readLateMessageID() },
+    });
+
+    await ctx.sleep(1);
+
+    const held = await ctx.readKindsHolding('the page ferns');
+
+    expect(held).toContain('agent.input');
+    expect(held).not.toContain('threads.delivered');
+  }
 
   await Promise.all(row.forgets.map((page) => ctx.act('yard.forget', { page })));
   await ctx.pass(row.waitMs);

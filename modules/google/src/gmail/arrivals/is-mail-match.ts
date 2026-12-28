@@ -8,8 +8,8 @@ export interface MatchedMail {
   readonly fromAddress: string;
   readonly subject: string;
 
-  // nixie's ID of its thread, or null for one that nixie never showed.
-  readonly threadID: string | null;
+  // Every ID that nixie has given its thread.
+  readonly threadIDs: ReadonlySet<string>;
 
   // What nixie sent in its thread, by nixie's IDs.
   readonly answers: ReadonlySet<string>;
@@ -30,7 +30,7 @@ export function isMailMatch(match: MailMatch, mail: MatchedMail): boolean {
     isSender &&
     hasSubject &&
     match.accountID === mail.accountID &&
-    (match.threadID === undefined || match.threadID === mail.threadID) &&
+    (match.threadID === undefined || mail.threadIDs.has(match.threadID)) &&
     (match.answersID === undefined || mail.answers.has(match.answersID))
   );
 }

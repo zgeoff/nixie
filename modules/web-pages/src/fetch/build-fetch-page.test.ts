@@ -553,6 +553,43 @@ test('it erases a fetched picture when the user forgets the fetch action', async
   });
 });
 
+test('it discards a picture that arrives after its fetch action is forgotten', async () => {
+  const ctx = await startWebHost();
+  const picture = await encodeTestPicture({ width: 12, height: 14 }, 'png');
+
+  const url = 'https://orchard.test/pear.png';
+  const gate = Promise.withResolvers<Response>();
+  const started = Promise.withResolvers<void>();
+
+  ctx.writeSite(url, () => {
+    started.resolve();
+
+    return gate.promise;
+  });
+
+  const fetching = ctx.fetch({ url });
+
+  await started.promise;
+
+  const forgotten = await ctx.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: await ctx.readFetchID() },
+  });
+
+  gate.resolve(new Response(new Uint8Array(picture), { headers: { 'content-type': 'image/png' } }));
+
+  await fetching;
+
+  await ctx.advance(1);
+
+  expect({
+    result: forgotten.kind,
+    saved: await ctx.readKindPayloads('files.saved'),
+  }).toStrictEqual({
+    result: 'done',
+    saved: [],
+  });
+});
+
 test('it returns a file with no text as its type alone', async () => {
   const ctx = await startWebHost();
 

@@ -12,6 +12,7 @@ import { describeError } from './describe-error.ts';
 import type { ActDeps, ActionAsker, CardContacts } from './types.ts';
 
 export interface ImpactRequest {
+  readonly intent?: unknown;
   readonly installed: InstalledOperation;
   readonly asker: ActionAsker;
   readonly value: unknown;
@@ -72,10 +73,14 @@ export async function readImpact(
         ),
       );
 
-      impact = await installed.operation.impact(request.value, {
+      const check = {
         ...ftx,
         action: buildActionOrigin(deps.context.operations, request.asker),
-      });
+      };
+
+      impact = await (request.intent === undefined
+        ? installed.operation.impact(request.value, check)
+        : installed.operation.impact(request.value, check, request.intent));
     } else {
       const borrowed = await installed.kernelImpact(
         buildKernelReadTx(tx, { owner: KERNEL_OWNER, nowMs }),

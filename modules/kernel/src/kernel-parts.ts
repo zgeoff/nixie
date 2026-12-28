@@ -389,6 +389,7 @@ export type ResumeResult =
   | { readonly kind: 'not-run'; readonly result: ActionResult };
 
 export interface PolicyCheckRequest {
+  readonly intent?: unknown;
   readonly actionID: ActionID;
   readonly check: ActionCheck;
   readonly marks: WaitMarks;

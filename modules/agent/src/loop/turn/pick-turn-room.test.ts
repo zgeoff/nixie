@@ -7,7 +7,7 @@ function setupTest() {
     // The records of one turn, whose places in the log count from 1.
     buildTurn: (
       kinds: readonly ('input' | 'brief' | 'answer')[],
-      forgottenSeq?: number,
+      erasedSeq?: number,
     ): readonly LoopRecord[] =>
       kinds.map((kind, index) => {
         const id = String(index + 1);
@@ -15,7 +15,7 @@ function setupTest() {
         const base = {
           seq: index + 1,
           eventID: `event-${id}`,
-          erased: index + 1 === forgottenSeq,
+          erased: index + 1 === erasedSeq,
           atMs: 0,
           turnID: 'turn-1',
         };
@@ -98,7 +98,7 @@ test('it gives the place of a full request once it is answered, so a message tha
   });
 });
 
-test('it keeps the place that a full request ended at once a message of it is forgotten after the answer', () => {
+test('it keeps the place that a full request ended at once a transcript input is erased after the answer', () => {
   const ctx = setupTest();
   const full = Array.from({ length: 64 }, () => 'input' as const);
   const turn = ctx.buildTurn([...full, 'answer'], 1);
@@ -106,7 +106,7 @@ test('it keeps the place that a full request ended at once a message of it is fo
   expect(pickTurnRoom(turn)).toStrictEqual({ count: 64, leftBeforeSeq: 64 });
 });
 
-test('it gives the place of a forgotten message to another while the request waits', () => {
+test('it gives the place of an erased transcript input to another while the request waits', () => {
   const ctx = setupTest();
   const full = Array.from({ length: 64 }, () => 'input' as const);
   const turn = ctx.buildTurn(full, 1);

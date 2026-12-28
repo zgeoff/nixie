@@ -40,7 +40,7 @@ export async function readPollStart(
   const sentThreads = new Set<string>();
 
   for (const row of rows) {
-    // You forgot a mail with no event.
+    // A retained digest can match replies even when no thread ID remains for a rescan.
     const opened = row.event_id === null ? null : await tx.readPayload(row.event_id);
 
     if (opened?.kind === 'present') {

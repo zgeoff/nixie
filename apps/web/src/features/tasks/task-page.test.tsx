@@ -346,6 +346,25 @@ test('it keeps only what you typed, and saves nothing, when nixie no longer know
   });
 });
 
+test('it still offers Forget when a stopped task has unreadable words', async () => {
+  const ctx = setupTest(buildMockWholeTask({ name: null, brief: null, state: 'stopped' }));
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: tasksModule,
+    path: '/tasks/task-1',
+  });
+
+  await rendered.findByRole('heading', { name: 'Task name unavailable' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Forget' }));
+
+  expect(rendered.getByText('Its brief is unavailable.')).toBeInTheDocument();
+
+  expect(rendered.getByRole('group', { name: 'Forget this task' })).toHaveTextContent(
+    'Stop and forget this task for good?',
+  );
+});
+
 test('it takes the change form away with a task forgotten elsewhere when you changed nothing in it', async () => {
   const ctx = setupTest(buildMockWholeTask());
 
@@ -360,13 +379,14 @@ test('it takes the change form away with a task forgotten elsewhere when you cha
   await ctx.user.click(change);
   await rendered.findByRole('form', { name: 'Change this task' });
 
-  ctx.stub.updateValue(
-    'tasks.read',
-    buildMockWholeTask({ name: null, brief: null, state: 'stopped' }),
-  );
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
 
   await rendered.readAgainAfterErase('tasks.read');
-  await rendered.findByRole('heading', { name: 'A forgotten task' });
+  await rendered.findByText(/No task has this ID/u);
 
   expect(rendered.queryByRole('form', { name: 'Change this task' })).toBeNull();
 });
@@ -385,13 +405,14 @@ test('it keeps what you typed in the change form when the task is forgotten else
   await ctx.user.click(change);
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Brief' }), ' Twice.');
 
-  ctx.stub.updateValue(
-    'tasks.read',
-    buildMockWholeTask({ name: null, brief: null, state: 'stopped' }),
-  );
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
 
   await rendered.readAgainAfterErase('tasks.read');
-  await rendered.findByRole('heading', { name: 'A forgotten task' });
+  await rendered.findByText(/No task has this ID/u);
 
   expect(rendered.getByRole('textbox', { name: 'Brief' })).toHaveValue('Water each fern. Twice.');
   expect(rendered.queryByDisplayValue('address kim@shop.example')).toBeNull();
@@ -483,13 +504,14 @@ test('it lists the places that a rule refuses, with no card to answer', async ()
 
   expect(offer.textContent).toBe('A rule refuses these places:address kim@shop.example');
 
-  ctx.stub.updateValue(
-    'tasks.read',
-    buildMockWholeTask({ name: null, brief: null, state: 'stopped' }),
-  );
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
 
   await rendered.readAgainAfterErase('tasks.read');
-  await rendered.findByRole('heading', { name: 'A forgotten task' });
+  await rendered.findByText(/No task has this ID/u);
 
   expect(offer).not.toBeInTheDocument();
 });

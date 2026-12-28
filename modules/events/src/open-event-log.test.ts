@@ -2161,7 +2161,7 @@ test('it reads what it erases in the same number of statements for 2 events as f
   });
 });
 
-test('#readQuotes lists the events not yet erased that quote the subject, and no copy', async () => {
+test('#readQuotes includes erased quotations and excludes copies', async () => {
   const ctx = await setupTest();
 
   await ctx.write(async (tx) => {
@@ -2192,7 +2192,24 @@ test('#readQuotes lists the events not yet erased that quote the subject, and no
 
   const quotes = await ctx.read((tx) => readQuotes(tx, { type: 'notes.note', id: 'n-1' }));
 
-  expect(quotes).toStrictEqual(['e-quote']);
+  await ctx.write((tx) =>
+    ctx.log.eraseQuotes(
+      tx,
+      { type: 'notes.note', id: 'n-1' },
+      {
+        actorID: 'system/kernel',
+        atMs: 10,
+        why: 'expiry',
+      },
+    ),
+  );
+
+  const prior = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-gone'));
+
+  expect({ quotes, prior }).toStrictEqual({
+    quotes: ['e-quote', 'e-gone'],
+    prior: { kind: 'erased', erasedAtMs: 9, why: 'forget' },
+  });
 });
 
 test('#eraseQuotes erases what quotes the subject, and what quotes a subject left with nothing', async () => {
@@ -2302,15 +2319,15 @@ test('#eraseQuotes leaves a damaged event that quotes the subject, erases the ot
     ctx.log.eraseQuotes(tx, subject, { actorID: 'system/kernel', atMs: 9, why: 'expiry' }),
   );
 
-  const left = await ctx.read((tx) => readQuotes(tx, subject));
+  const quotes = await ctx.read((tx) => readQuotes(tx, subject));
 
-  expect({ quoting, left }).toStrictEqual({
+  expect({ quoting, quotes }).toStrictEqual({
     quoting: {
       erasedEventIDs: ['e-quote'],
       erasedSubjectTypes: ['notes.note'],
       leftEventIDs: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo'],
     },
-    left: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo'],
+    quotes: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo', 'e-quote'],
   });
 });
 

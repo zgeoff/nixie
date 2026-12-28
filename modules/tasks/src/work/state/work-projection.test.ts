@@ -373,7 +373,7 @@ test('it keeps what the rules of a task cover until the task comes back from a s
   }).toStrictEqual({ live: [kept], rebuilt: [kept] });
 });
 
-test('it counts a forgotten run’s turns exactly once live and after a rebuild', async () => {
+test('it counts a historically erased task run’s turns exactly once live and after a rebuild', async () => {
   const ctx = await setupTest();
 
   await ctx.appendTask(

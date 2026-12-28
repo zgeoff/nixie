@@ -85,7 +85,7 @@ export function createTasks(options: CreateTasksOptions) {
     name: 'tasks',
     subjects: {
       task: { shortIDPrefix: 'tsk', forget: 'never' },
-      run: { shortIDPrefix: 'trn', forget: 'plain' },
+      run: { shortIDPrefix: 'trn', forget: 'never' },
       settings: { shortIDPrefix: 'tse', forget: 'plain' },
     },
     migrations: WORK_MIGRATIONS,

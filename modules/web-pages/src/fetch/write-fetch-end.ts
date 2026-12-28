@@ -35,8 +35,17 @@ export async function writeFetchEnd(
       return pickPageView(stored, intent.view, false);
     })
     .with({ kind: 'picture' }, async (picture) => {
+      const owner = { type: 'kernel.action', id: intent.actionID };
+
+      // Leave the staged bytes for file cleanup if the action can no longer own them.
+      const isErased = await tx.readIsErased(owner);
+
+      if (isErased) {
+        return done(buildBareOutput(picture));
+      }
+
       const file = await deps.files.save(tx.wired, picture.staged, {
-        madeWith: { type: 'kernel.action', id: intent.actionID },
+        madeWith: owner,
         isListed: false,
       });
 

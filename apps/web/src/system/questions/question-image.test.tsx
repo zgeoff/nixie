@@ -100,7 +100,7 @@ test('it drops only the erased picture without reopening the file for its size',
   expect(rendered.container).not.toHaveTextContent('beds.png');
   expect(rendered.queryByRole('img', { name: /beds.png/u })).toBeNull();
 
-  await act(() => {
+  act(() => {
     ctx.timer.advance(burstQuietMs);
   });
 

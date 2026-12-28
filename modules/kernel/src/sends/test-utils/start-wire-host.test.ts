@@ -120,6 +120,20 @@ function setupTest() {
   };
 }
 
+test('it supplies the validated wire to impact only when checking an attempt', async () => {
+  const ctx = setupTest();
+  const line: Line = { ...ctx.buildLine(), impacts: [] };
+
+  const host = await startWireHost(line);
+
+  await host.send('north 7');
+
+  expect({ impacts: line.impacts, attempts: line.attempts.length }).toStrictEqual({
+    impacts: [undefined, undefined, { text: 'north 7', office: 'north' }],
+    attempts: 1,
+  });
+});
+
 test.each([
   ['an attempt', { outcome: 'abandoned' }, 0],
   ['an answer to a question before an attempt', { outcome: 'abandoned' }, 0],

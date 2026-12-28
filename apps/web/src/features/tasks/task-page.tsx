@@ -119,12 +119,10 @@ function TaskView(props: TaskViewProps): ReactNode {
   return (
     <>
       {task === null ? null : <TaskHead pastThreadID={pastThreadID} task={task} />}
-      {offered === null || task === null || task.name === null ? null : (
-        <RuleOffer rules={offered} />
-      )}
+      {offered === null || task === null ? null : <RuleOffer rules={offered} />}
       {task !== null && changing === null && !isForgetOpen ? (
         <div className={pageStyles.actions}>
-          {isStoppable(task.state) ? (
+          {isStoppable(task.state) && task.name !== null ? (
             <button
               className={pageStyles.button}
               onClick={() => {
@@ -135,17 +133,15 @@ function TaskView(props: TaskViewProps): ReactNode {
               Change
             </button>
           ) : null}
-          {task.name === null ? null : (
-            <button
-              className={pageStyles.button}
-              onClick={() => {
-                setForgetOpen(true);
-              }}
-              type="button"
-            >
-              Forget
-            </button>
-          )}
+          <button
+            className={pageStyles.button}
+            onClick={() => {
+              setForgetOpen(true);
+            }}
+            type="button"
+          >
+            Forget
+          </button>
         </div>
       ) : null}
       {changing === null ? null : (
@@ -190,12 +186,12 @@ function TaskHead(props: TaskPartProps): ReactNode {
 
   return (
     <>
-      <h1 className={pageStyles.heading}>{task.name ?? 'A forgotten task'}</h1>
+      <h1 className={pageStyles.heading}>{task.name ?? 'Task name unavailable'}</h1>
       {pastThreadID === null ? null : <PastStart taskID={task.taskID} threadID={pastThreadID} />}
       <TaskFacts isSplit={true} task={task} />
       {task.state === 'stopped' ? <StoppedBy taskID={task.taskID} /> : null}
       <TaskControls shownBy="tasks.read" task={task} threadID={task.threadID} />
-      <p className={words}>{task.brief ?? 'Its brief is forgotten.'}</p>
+      <p className={words}>{task.brief ?? 'Its brief is unavailable.'}</p>
       <TaskGiven task={task} />
       {task.report === null ? null : (
         <section aria-label="Its last report">
@@ -318,7 +314,7 @@ function TaskWork(props: TaskPartProps): ReactNode {
         />
       )}
       <UnreadList messages={task.unread} />
-      {isStoppable(task.state) ? (
+      {isStoppable(task.state) && task.name !== null ? (
         <TaskMessageBox taskID={task.taskID} />
       ) : (
         <p className={pageStyles.muted}>This task has ended, so it takes no more messages.</p>

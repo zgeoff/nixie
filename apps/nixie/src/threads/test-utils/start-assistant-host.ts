@@ -442,6 +442,27 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         ['threads.delivered', 'threads.said'].map((kind) => testHost.readKindPayloads(kind)),
       ),
 
+    readQuietWindow: async () => {
+      const events = await testHost.readOpenedLog();
+
+      return events.findLast((event) => event.envelope.kind === 'conversation.quiet-armed')
+        ?.envelope.subject;
+    },
+    readLateMessageID: async () => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .innerJoin('events_references', 'events_references.event_id', 'events_log.event_id')
+          .select('events_log.subject_id')
+          .where('kind', '=', 'threads.delivered')
+          .where('role', '=', 'quotes')
+          .where('target_type', '=', 'kernel.action')
+          .executeTakeFirstOrThrow(),
+      );
+
+      return row.subject_id;
+    },
+
     // Damages the clear fields of the first event of the kind, as a failing disk would.
     damageClear: async (kind: string) => {
       const row = await testHost.store.withReadTransaction((tx) =>

@@ -174,6 +174,7 @@ export async function writeClaim(
     deps.parts().actions.checkPolicy(ktx, {
       actionID,
       marks,
+      intent: intent.value,
       check: { kind: 'attempt', sendID: toTagged<SendID>(sendID), attempt, answeredSeq },
     });
 

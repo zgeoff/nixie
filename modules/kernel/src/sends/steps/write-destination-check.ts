@@ -45,6 +45,7 @@ export async function writeDestinationCheck(
 
     return deps.parts().actions.checkPolicy(ktx, {
       actionID: claim.actionID,
+      intent: claim.intent,
       marks,
       found,
       check: {

@@ -1588,6 +1588,27 @@ test('it shows nobody waiting on a task once the task that asked it is stopped',
   });
 });
 
+test('it leaves a working task run under the control of its task', async () => {
+  const ctx = await setupTest();
+
+  const never = Promise.withResolvers<void>().promise;
+
+  ctx.script({ text: 'one', gate: never, when: ctx.isFor('Sow') });
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const task = await readTask(ctx, taskID);
+
+  const working = z.looseObject({ runID: z.string() }).parse(task['run']);
+  const subject = { type: 'tasks.run', id: working.runID };
+
+  const result = await ctx.attempt('kernel.forget', { subject });
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: { code: 'never-forgotten', subject, endedBy: 'tasks' },
+  });
+});
+
 test('it refuses the ID of a run that still works or that nobody had, and a cursor it never gave', async () => {
   const ctx = await setupTest();
 

@@ -28,6 +28,9 @@ export const ENDED_WAIT_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 // before it, and nobody gives a wait this end.
 export const OVER_UNTIL_MS = Number.MIN_SAFE_INTEGER;
 
+// The source stopped a forgotten wait while its waiter was away. Only the waiter is left to tell.
+export const UNTOLD_UNTIL_MS = Number.MIN_SAFE_INTEGER + 1;
+
 export const WAIT_KINDS = {
   set: 'threads.wait-set',
   heard: 'threads.wait-heard',

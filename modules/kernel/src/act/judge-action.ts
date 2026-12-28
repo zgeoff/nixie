@@ -13,6 +13,7 @@ import { POLICY_STOPPED, runPolicy } from './run-policy.ts';
 import type { ActDeps, ActionAsker, CardContacts, WaitMarks } from './types.ts';
 
 export interface JudgeRequest {
+  readonly intent?: unknown;
   readonly installed: InstalledOperation;
   readonly asker: ActionAsker;
   readonly presence: Presence | null;
@@ -86,6 +87,7 @@ export async function judgeAction(
   const read = await readImpact(deps, ktx, {
     installed,
     asker,
+    intent: request.check.kind === 'attempt' ? request.intent : undefined,
     value: request.value,
   });
 

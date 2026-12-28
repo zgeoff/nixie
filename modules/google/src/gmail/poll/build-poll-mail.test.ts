@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startGoogleHost } from '../../test-utils/start-google-host.ts';
 
 async function setupTest() {
@@ -451,6 +452,49 @@ test('it wakes nobody for the mail of an account that you connect later', async 
   const wakes = await ctx.readWakes();
 
   expect(wakes).toStrictEqual(['For Robin']);
+});
+
+test('it wakes a wait on a forgotten thread after a search gives that thread another ID', async () => {
+  const ctx = await setupTest();
+  const accountID = await ctx.connect(ctx.robin);
+
+  const threadID = 't-plans';
+
+  ctx.mailbox.deliver({ subject: 'The first mail', threadID });
+
+  await ctx.poll();
+
+  const readThreadID = async () => {
+    const found = await ctx.actInHome('google.mail-search', { query: 'first' });
+
+    invariant(found.kind === 'done', 'the search found the thread');
+
+    const first = z.object({ threadID: z.string() });
+
+    return z.object({ messages: z.tuple([first]) }).parse(found.value).messages[0].threadID;
+  };
+
+  const original = await readThreadID();
+
+  await ctx.wait({ accountID, threadID: original });
+
+  const forgotten = await ctx.act('kernel.forget', {
+    subject: { type: 'google.thread', id: original },
+  });
+
+  invariant(forgotten.kind === 'done', 'the thread was forgotten');
+
+  const current = await readThreadID();
+
+  ctx.mailbox.deliver({ subject: 'Another thread' });
+  ctx.mailbox.deliver({ subject: 'Re: The first mail', threadID });
+
+  await ctx.poll();
+
+  const wakes = await ctx.readWakes();
+
+  expect(current).not.toBe(original);
+  expect(wakes).toStrictEqual(['Re: The first mail']);
 });
 
 test('it wakes whoever sent a mail for an answer to it, and for nothing older', async () => {

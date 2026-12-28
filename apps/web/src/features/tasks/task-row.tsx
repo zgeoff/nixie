@@ -17,7 +17,7 @@ const about = css({ lineClamp: '2' });
 // as plain text.
 export function TaskRow(props: TaskRowProps): ReactNode {
   const task = props.task;
-  const name = task.name ?? 'A forgotten task';
+  const name = task.name ?? 'Task name unavailable';
 
   return (
     <li aria-label={name} className={pageStyles.row}>
