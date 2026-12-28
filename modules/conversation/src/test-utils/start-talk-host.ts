@@ -40,6 +40,7 @@ type TalkHostOptions = Pick<
   | 'renderCompaction'
   | 'renderSystem'
   | 'renderBlindSystem'
+  | 'idleWake'
   | 'checkModel'
   | 'findToolOperations'
   | 'readAgentID'

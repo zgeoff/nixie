@@ -285,7 +285,7 @@ export interface SummaryTarget {
 // of, as the feature, so a crash keeps both or neither.
 export interface ModelThreadsOptions<S extends Scope> extends Pick<
   RunnerOptions<S>,
-  'slots' | 'onWoken' | 'runsWhileHeld'
+  'slots' | 'userSlots' | 'onWoken' | 'runsWhileHeld'
 > {
   // The system prompt, read as each turn begins. A transcript keeps the one it opened with, and a changed
   // one opens the next transcript.

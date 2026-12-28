@@ -12,7 +12,7 @@ export interface CreateConversationOptions extends ThreadPorts {
   // The actor IDs whose actions are the user's own.
   readonly userIDs: readonly string[];
 
-  // How many threads run at once. 4 when left out.
+  // How many threads run at once, beside one more that the user wrote in. 4 when left out.
   readonly slots?: number;
 
   // The system prompt of one inbox, read as each step begins.
@@ -54,7 +54,8 @@ export interface CreateConversationOptions extends ThreadPorts {
   // What the assistant did on a thread, past its summaries and fresh starts.
   readonly readToolUses: AgentReads['readToolUses'];
 
-  // Wakes a conversation that sat idle, whose turn may then end with nothing said.
+  // Wakes the main chat once it sat idle, whose turn may then end with nothing said. No other thread
+  // takes it.
   readonly idleWake?: IdleWake;
 }
 

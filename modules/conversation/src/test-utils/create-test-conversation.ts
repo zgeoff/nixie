@@ -49,6 +49,9 @@ export interface TestConversationOptions {
   // The registry's ID of the original agent. Left out, one that is bound and is no actor's ID.
   readonly readAgentID?: CreateConversationOptions['readAgentID'];
 
+  // Wakes the main chat once it sat idle. Left out, nothing does.
+  readonly idleWake?: CreateConversationOptions['idleWake'];
+
   // What the threads ask of the distribution. Left out, no model and no tool name is known.
   readonly checkModel?: CreateConversationOptions['checkModel'];
   readonly findToolOperations?: CreateConversationOptions['findToolOperations'];
@@ -77,6 +80,7 @@ export function createTestConversation(options: TestConversationOptions) {
     ...(options.renderCompaction === undefined
       ? {}
       : { renderCompaction: options.renderCompaction }),
+    ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     ...(options.checkModel === undefined ? {} : { checkModel: options.checkModel }),
     ...(options.findToolOperations === undefined
       ? {}

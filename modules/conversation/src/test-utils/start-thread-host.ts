@@ -19,7 +19,12 @@ const THREAD_OPERATIONS = [
 export async function startThreadHost(
   options: Pick<
     TestConversationOptions,
-    'checkModel' | 'findToolOperations' | 'readAgentID' | 'readPersona' | 'renderBlindSystem'
+    | 'checkModel'
+    | 'findToolOperations'
+    | 'idleWake'
+    | 'readAgentID'
+    | 'readPersona'
+    | 'renderBlindSystem'
   > & { readonly removed?: ReadonlySet<string> } = {},
 ) {
   // Each inbox that a prompt was rendered for, oldest first.

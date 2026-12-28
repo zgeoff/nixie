@@ -1,8 +1,9 @@
-import { createConversation } from '@heynixie/conversation';
+import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import type { Actors } from '../start/types.ts';
 import { pickToolOperations } from '../threads/pick-tool-operations.ts';
 import type { NamedTool } from '../threads/pick-tool-operations.ts';
+import { IDLE_WAKE_SENTENCE } from './constants.ts';
 
 type ConversationOptions = Parameters<typeof createConversation>[0];
 
@@ -40,7 +41,11 @@ export function buildNixieConversation(needs: NixieConversationNeeds) {
     renderSystem: (_wired, inbox) => {
       const system = inbox.isBlind ? '' : needs.renderSession();
 
-      return Promise.resolve(system);
+      // The clock wakes the main chat alone.
+      const isWoken = needs.idleWake !== undefined && inbox.inboxID === CONVERSATION_THREAD_ID;
+      const prompt = isWoken ? `${system}\n\n${IDLE_WAKE_SENTENCE}` : system;
+
+      return Promise.resolve(prompt);
     },
     readPersona: (wired, inbox) => (inbox.isBlind ? Promise.resolve('') : needs.readPersona(wired)),
     findToolOperations: (_wired, names) => {

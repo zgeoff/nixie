@@ -71,6 +71,9 @@ interface QuietWait {
 // How many of the conversation's threads run at once, unless the distribution says.
 const DEFAULT_SLOTS = 4;
 
+// One more, for a thread the user writes in, so checks that fill the others never keep them waiting.
+const USER_SLOTS = 1;
+
 // The user's conversation with the assistant and the threads it works in. One runner runs them all,
 // with a runner thread for the main chat and one for each participant's work in another thread. Each
 // keeps the only copy of its messages.
@@ -80,6 +83,7 @@ export function createConversation(options: CreateConversationOptions) {
 
   const chat = agent.modelThreads.use<ChatScope>({
     slots: options.slots ?? DEFAULT_SLOTS,
+    userSlots: USER_SLOTS,
     renderSystem: makeSystemReader(options, (): Pick<ModelThreads, 'readRecord'> => chat),
     ...(readPersona === undefined
       ? {}
@@ -96,6 +100,9 @@ export function createConversation(options: CreateConversationOptions) {
           renderCompaction: makeCompactionReader(options, renderCompaction),
         }),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
+
+    // Work in another thread hears from what it waits for, and a finished check has nothing to do.
+    probeIdleWake: (_tx, threadID) => Promise.resolve(threadID === CONVERSATION_THREAD_ID),
     onReplied: async (tx, reply) => {
       await writeReplyNoted(tx, reply);
     },

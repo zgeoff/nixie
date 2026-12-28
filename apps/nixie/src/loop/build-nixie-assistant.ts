@@ -78,7 +78,7 @@ import { buildHostReads } from './build-host-reads.ts';
 import { buildNixieConversation } from './build-nixie-conversation.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { buildToolLists } from './build-tool-lists.ts';
-import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
+import { SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
 import { logUnusedPrompts } from './log-unused-prompts.ts';
@@ -240,14 +240,11 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const chatting = buildNixieConversation({
     actors,
     readAgentID: agentThreads.readAgentID,
-    renderSession: () => {
-      const system = instructing.renderSession({
+    renderSession: () =>
+      instructing.renderSession({
         owner,
         features: collectFeatureNames(reach.forKind(CONVERSATION_FEATURE)),
-      });
-
-      return wakeAfterMs === null ? system : `${system}\n\n${IDLE_WAKE_SENTENCE}`;
-    },
+      }),
     readPersona: instructing.readPersona,
     listTools: () => toolLists.listThreadTools(),
     renderCompaction,
