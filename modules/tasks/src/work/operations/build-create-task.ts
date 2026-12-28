@@ -1,5 +1,5 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { ApplyTx, DescriptionField, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { ApplyTx, Description, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
 import type { When } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -8,15 +8,13 @@ import { toSubjectID } from '../../to-subject-id.ts';
 import type { TasksScope } from '../../types.ts';
 import { pickGivenChoice } from '../choice/pick-given-choice.ts';
 import { pickGivenTools } from '../choice/pick-given-tools.ts';
+import { readAccounts } from '../choice/read-accounts.ts';
 import { OWN_NOTES_EFFECT, TASK_KINDS } from '../constants.ts';
 import { buildCreatedDefinition } from '../definition/build-created-definition.ts';
 import { collectChangedFields } from '../definition/collect-changed-fields.ts';
 import { SETTING_LABELS } from '../definition/constants.ts';
 import { formatSetting } from '../definition/format-setting.ts';
 import type { SettingField } from '../definition/format-setting.ts';
-import { parseAskedPlaces } from '../definition/parse-asked-places.ts';
-import { pickNextDefinition } from '../definition/pick-next-definition.ts';
-import { readSettingFacts } from '../definition/read-setting-facts.ts';
 import { offeredRules } from '../grant/to-offered-rules.ts';
 import type { OfferedRules } from '../grant/to-offered-rules.ts';
 import { writeChange } from '../grant/write-change.ts';
@@ -28,6 +26,7 @@ import { writeFirstThread } from '../runs/write-first-thread.ts';
 import { readNamedTask } from '../state/read-named-task.ts';
 import { readTask } from '../state/read-task.ts';
 import { storedDefinition } from '../state/stored-definition.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
 import { readWhenText } from '../triggers/read-when-text.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
@@ -59,6 +58,9 @@ const DESCRIPTION = [
 export function buildCreateTask(
   parts: TaskParts,
 ): Operation<TasksScope, CreateTaskInput, CreateTaskOutput, z.infer<typeof createRefusal>> {
+  // Each redraw checks impact on the same parsed input first. Only that check sees the starter.
+  const definitions = new WeakMap<CreateTaskInput, WholeDefinition | null>();
+
   return {
     description: DESCRIPTION,
     toolName: 'tasks_create',
@@ -80,7 +82,13 @@ export function buildCreateTask(
       return plan.kind === 'refused' || plan.kind === 'invalid' ? plan : undefined;
     },
     impact: async (input, tx) => {
-      const plan = await readCreatePlan(tx, parts, input, { ...tx.action, askedAtMs: tx.nowMs });
+      const plan = await readCreatePlan(tx, parts, input, {
+        ...tx.action,
+        askedAtMs: tx.nowMs,
+        onFresh: (definition) => {
+          definitions.set(input, definition);
+        },
+      });
 
       const changed = plan.kind === 'repeat' && plan.isWhenChanged ? plan.task : null;
 
@@ -94,10 +102,7 @@ export function buildCreateTask(
         ...(changed === null ? {} : { uses: [{ type: TASK_SUBJECT_TYPE, id: changed.task_id }] }),
       };
     },
-    describe: async (input, tx) => ({
-      sentence: input.ongoing === true ? 'Create an ongoing task' : 'Create a task',
-      fields: await readCardFields(tx, parts, input),
-    }),
+    describe: (input, tx) => readCard(tx, parts, input, definitions.get(input)),
     expiresAtMs: (input) =>
       input.when === undefined ? null : parts.waits.pickExpiresAtMs(input.when),
     apply: async (tx, input) => {
@@ -142,52 +147,56 @@ export function buildCreateTask(
 // The card shows all that the create asks for, because you can give it another name there, which makes a
 // new task of it. When it repeats a task, the card says what that one keeps. Only a create with a when
 // can repeat a task, so any other opens none, and a forget of one leaves its card.
-async function readCardFields(
+async function readCard(
   tx: ReadTx<TasksScope>,
   parts: TaskParts,
   input: CreateTaskInput,
-): Promise<DescriptionField[]> {
+  fresh: WholeDefinition | null | undefined,
+): Promise<Description> {
+  invariant(fresh !== undefined);
+
   const named = input.when === undefined ? null : await readNamedTask(tx, input.name);
 
-  const facts = await readSettingFacts(tx, parts, null, input);
+  const accounts = await readAccounts(tx, parts);
 
-  const base = buildCreatedDefinition({ startsOn: input.when?.on ?? null }, facts, tx.nowMs);
-  const places = parseAskedPlaces(parts, input.places);
-
-  const picked = pickNextDefinition(
-    base,
-    { ...input, places: places.kind === 'parsed' ? places.places : [] },
-    facts,
+  const base = buildCreatedDefinition(
+    { startsOn: input.when?.on ?? null },
+    { accounts, onlyUses: [] },
+    tx.nowMs,
   );
 
-  const definition = picked.kind === 'next' ? picked.definition : base;
+  const definition = fresh ?? base;
   const repeated = named?.words.brief === input.brief ? named.task.definition : null;
 
   const given = collectChangedFields(base, definition).filter(
     (one): one is Exclude<SettingField, 'actions'> => one !== 'actions',
   );
 
-  return [
-    { label: 'Name', value: input.name, edit: { path: ['name'], kind: 'text' } },
-    { label: 'Brief', value: input.brief, edit: { path: ['brief'], kind: 'text' } },
-    ...(input.when === undefined
-      ? []
-      : [{ label: 'Starts on', value: await readWhenText(tx, parts, input.when) }]),
-    ...(repeated === null
-      ? []
-      : [
-          {
-            label: 'Already there',
-            value:
-              'An open task has this name and brief. It gets this start, and keeps all else that it has. Only under another name does this make a new task, with what follows.',
-          },
-          { label: 'Tools it keeps', value: formatSetting(repeated, 'actions', facts.accounts) },
-        ]),
-    ...['actions' as const, ...given].map((one) => ({
-      label: SETTING_LABELS[one],
-      value: formatSetting(definition, one, facts.accounts),
-    })),
-  ];
+  return {
+    sentence: input.ongoing === true ? 'Create an ongoing task' : 'Create a task',
+    ...(input.accounts === undefined ? {} : { basis: JSON.stringify(definition.accounts) }),
+    fields: [
+      { label: 'Name', value: input.name, edit: { path: ['name'], kind: 'text' } },
+      { label: 'Brief', value: input.brief, edit: { path: ['brief'], kind: 'text' } },
+      ...(input.when === undefined
+        ? []
+        : [{ label: 'Starts on', value: await readWhenText(tx, parts, input.when) }]),
+      ...(repeated === null
+        ? []
+        : [
+            {
+              label: 'Already there',
+              value:
+                'An open task has this name and brief. It gets this start, and keeps all else that it has. Only under another name does this make a new task, with what follows.',
+            },
+            { label: 'Tools it keeps', value: formatSetting(repeated, 'actions', accounts) },
+          ]),
+      ...['actions' as const, ...given].map((one) => ({
+        label: SETTING_LABELS[one],
+        value: formatSetting(definition, one, accounts),
+      })),
+    ],
+  };
 }
 
 type Written =

@@ -62,6 +62,7 @@ export interface Grants {
     tx: WriteTx<RulesScope>,
     subject: SubjectRef,
     grant: Pick<Grant, 'operations' | 'places'>,
+    history?: readonly (readonly [seq: number, operations: readonly string[]])[],
   ) => Promise<void>;
 }
 
@@ -263,17 +264,46 @@ export function createGrants(deps: GrantsDeps): Grants {
 
       return edited.item;
     },
-    writeTrimmed: async (tx, subject, grant) => {
+    writeTrimmed: async (tx, subject, grant, history = []) => {
       const rows = await readWrittenRules(tx, { subject });
 
-      const effects = grant.operations.flatMap((operation) => {
-        const named = deps.readEffects(tx.wired, operation);
+      const readEffects = (operations: readonly string[]) =>
+        new Set(
+          operations.flatMap((operation) => {
+            const named = deps.readEffects(tx.wired, operation);
 
-        return named.length === 0 ? [operation] : [...named];
-      });
+            return named.length === 0 ? [operation] : [...named];
+          }),
+        );
+
+      const current = readEffects(grant.operations);
+
+      const earlier = history.map(([seq, operations]) => ({
+        seq,
+        effects: readEffects(operations),
+      }));
 
       for (const row of rows) {
-        await writeOneTrimmed(tx, row, { effects: new Set(effects), places: grant.places });
+        const written =
+          earlier.length === 0
+            ? undefined
+            : await tx.db
+                .selectFrom('rules_rule_changes')
+                .select('seq')
+                .where('item_id', '=', row.item_id)
+                .where('version', '=', row.version)
+                .where('kind', 'in', ['write', 'edit'])
+                .executeTakeFirst();
+
+        const effects = earlier.reduce(
+          (kept, change) =>
+            written !== undefined && written.seq < change.seq
+              ? kept.intersection(change.effects)
+              : kept,
+          current,
+        );
+
+        await writeOneTrimmed(tx, row, { effects, places: grant.places });
       }
     },
     writeTakenBack: async (tx, from) => {
