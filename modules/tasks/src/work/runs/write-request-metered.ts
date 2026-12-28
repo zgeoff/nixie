@@ -6,8 +6,8 @@ import { TASK_KINDS } from '../constants.ts';
 import { readRun } from '../state/read-run.ts';
 
 // Counts what each request used as it ends, a failed one's too, in the commit that records it, so a
-// restart counts it once. Compaction and a refused key count no turn. A run that is over sends
-// no other request.
+// restart counts it once. A compaction and a refused key count no turn. A run that is over sends no
+// other request.
 export async function writeRequestMetered(
   tx: WriteTx<TasksScope>,
   findPrice: FindPrice,

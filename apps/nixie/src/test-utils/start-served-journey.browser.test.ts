@@ -2055,6 +2055,41 @@ test('it sends a recording picked again after removal and keeps it after disconn
   });
 });
 
+test.each([['robin.m4a'], ['robin.mp4']])(
+  'it takes a recording picked as %s, whose type Chrome names in its own way',
+  async (name) => {
+    const ctx = await setupTest();
+
+    const model = await ctx.writeModel([
+      () => ({ blocks: [{ type: 'text', text: 'Heard it.' }], stopReason: 'end_turn' }),
+    ]);
+
+    const served = await ctx.start(model);
+    const page = await openBrowserPage(served.url, served.issueCode);
+    const robin = await ctx.writeSilence(name);
+
+    const picker = 'input[accept^="audio/"]';
+
+    await page.signInWithPasskey();
+    await page.view.navigate(`${served.url}/recordings`);
+    await page.waitForText('nixie can’t listen to recordings yet.');
+    await page.view.click('input[aria-label="Key"]');
+    await page.view.type('pear-pear-pear-pear');
+    await page.clickButton('Save');
+    await page.waitForText('nixie has the key.');
+    await page.view.navigate(served.url);
+    await page.waitForSelector(picker);
+    await page.updateFileField(picker, robin);
+    await page.waitForSelector(`[aria-label="Take off ${name}"]`);
+    await page.send('Listen to this.');
+    await page.waitForText('Heard it.');
+
+    const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
+
+    expect(read).toMatch(new RegExp(`<dropped-audio [^>]*name="${name}" duration="0:01"`, 'u'));
+  },
+);
+
 test('it leaves out a recording that the browser cannot decode, and attaches one that it can', async () => {
   const ctx = await setupTest();
   const served = await ctx.start(null, undefined, 'test-utils/start-garden-web.tsx');

@@ -405,8 +405,7 @@
         ]
       }
     ],
-    // the shared test helpers register their matchers when a test file loads them
-    "import/no-unassigned-import": ["error", { "allow": ["jest-extended"] }]
+    "import/no-unassigned-import": "error"
   },
   "overrides": [
     {
