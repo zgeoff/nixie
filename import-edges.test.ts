@@ -247,7 +247,7 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   },
   {
     from: 'modules/memory/src/a.ts',
-    specifier: '@heynixie/contract/test-utils',
+    specifier: '@heynixie/backup-set/test-utils',
     names: ['test-utils'],
   },
   {
