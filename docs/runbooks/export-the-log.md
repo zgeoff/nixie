@@ -122,9 +122,9 @@ A refusal reads `refused <reason>:` and the cause. These need more from you:
 
 When an old message quotes a secret, the export takes the secret out of the message, except for a
 value shorter than 8 characters or a secret you have since removed. If you ever typed such a secret
-in a message, forgetting it removes only that message. A transcript, a saved request or an earlier
-result may still contain the secret. Check the entire export before sharing it. Keep the file
-private if you can't rule out a remaining copy.
+in a message, forgetting that message removes only the message. A transcript, a saved request or an
+earlier result may still contain the secret. Check the entire export before sharing it. Keep the
+file private if you can't rule out a remaining copy.
 
 ## After a forget
 

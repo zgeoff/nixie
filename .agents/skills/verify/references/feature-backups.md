@@ -32,15 +32,15 @@ another message, and back nixie up again. Then restore the first backup with
 `bun verify action restore-backup --folder <folder>`, and run `bun verify sign-in`, because a
 restore signs every browser out.
 
-The first message should be back and the second absent. Check that nixie starts paused.
+Check that the first message is back, that the second is absent and that nixie starts paused.
 
-Restore the second folder over the first one, and sign in again. The first message should now say it
-was forgotten, and the second should be readable. Press "Resume nixie" in the banner.
+Restore the second folder over the first one, and sign in again. Check that the first message now
+says it was forgotten, and that you can read the second. Press "Resume nixie" in the banner.
 
 To restore as if on a new host, with no store in place, add `--set-store-aside`.
 
-To see a refusal, delete `keys.db` from a copy of a backup's folder, and restore that copy. The
-store should stay as it was.
+To see a refusal, delete `keys.db` from a copy of a backup's folder, and restore that copy. Check
+that the store stays as it was.
 
 ## Gotchas
 

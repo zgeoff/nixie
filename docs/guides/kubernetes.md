@@ -146,10 +146,10 @@ Do these steps while the old release still runs, before you change its image or 
    kubectl --namespace nixie get jobs
    ```
 
-4. Save what your older backups need somewhere safe, as
-   [the runbook lists](../runbooks/backup-and-restore.md#upgrade-from-a-release-with-the-backup-job).
-   The next step deletes the Secret `nixie-backup`, which holds both repository passwords and the
-   storage credentials.
+4. Save everything in
+   [the runbook's list for older backups](../runbooks/backup-and-restore.md#upgrade-from-a-release-with-the-backup-job)
+   somewhere safe. The next step deletes the Secret `nixie-backup`, which holds both repository
+   passwords and the storage credentials.
 5. Remove `backup` from the component's arguments, in the same change as the new version and image.
    The new component refuses a program that still passes it. Then go on with [Upgrade](#upgrade).
 
@@ -158,9 +158,9 @@ Do these steps while the old release still runs, before you change its image or 
 Before any rollback, even if the upgrade failed, save the startup log as described below. Then
 [stop nixie](#restore-the-store) and mount the claim at `/data` in a temporary pod. Copy each
 complete `/data/nixie.db.schema-*` folder to private storage outside the claim. Check each copy
-includes `keys.db`. Leave the originals in place for the restore. Older servers remove these keys on
-startup. If you need to list the copies, use this pod as `<copy_pod>` below. Delete the temporary
-pod before restoring or starting a server so it releases the claim.
+includes `keys.db`, because older releases remove it from the originals on startup. Leave the
+originals in place for the restore. If you need to list the copies, use this pod as `<copy_pod>`
+below. Delete the temporary pod before restoring or starting a server so it releases the claim.
 
 If you roll back to a component that takes `backup`, leave that argument out, because the job it
 makes can delete keys that your older backups need.

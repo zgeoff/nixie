@@ -17,7 +17,7 @@ flowchart LR
     Folder -->|Restore| Held[Held store]
 ```
 
-## One folder, one moment
+## What a backup holds
 
 A running server writes the backup itself, because only one process may open the store. The backup
 holds the store's data, its keys and, when they live outside the database, the encrypted
@@ -33,9 +33,10 @@ storage.
 ## Data and keys that belong together
 
 Both databases carry the same mark, which names the copy, its position in the store's history and
-the number of keys. A restore refuses two files whose marks differ, and refuses keys that no longer
-number what the mark says. The server doesn't try to explain a missing key. A store restored from an
-old backup can lack keys that nobody forgot, and a backup of that store records the keys it has.
+the number of keys. A restore refuses two files whose marks differ, and refuses keys whose number
+differs from the number in the mark. The server doesn't work out why a key is missing. A store
+restored from an old backup can lack keys that nobody forgot, and a backup of that store records the
+keys it has.
 
 Backups from earlier releases carry no such count. Their keys could come from a later copy, so a
 restore checks that both copies share a history and that the keys aren't older than the data. It
@@ -45,7 +46,7 @@ Older releases also removed the keys from local upgrade copies after a successfu
 those copies beside its store, nixie can use the store's remaining keys. It locks the store and
 checks that its history includes the copy's position. This recovery always starts held.
 
-## Work that outlived the copy
+## Held work after a restore
 
 The server [holds work after a restore](../../decisions/0079-a-restored-store-starts-held.md). A
 message that was queued in the copy could have reached its recipient before the original server
@@ -53,4 +54,4 @@ stopped. Resuming treats such a [send](../policy/sends.md) as an attempt with an
 
 A failed upgrade leaves a mark naming the copy made just before it began. With the store locked, a
 rollback to that copy checks that the store still has the same history and no later events. Only
-then can it preserve the previous hold state without imposing a new hold.
+then does the rollback keep the previous hold state and add no new hold.

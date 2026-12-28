@@ -162,8 +162,8 @@ Do these steps while the old release still runs, before you change its images:
    docker compose rm --stop --force backup
    ```
 
-4. Keep `backup.env` and the other things your older backups need, as
-   [the runbook lists](../runbooks/backup-and-restore.md#upgrade-from-a-release-with-the-backup-job).
+4. Keep `backup.env` and everything else in
+   [the runbook's list for older backups](../runbooks/backup-and-restore.md#upgrade-from-a-release-with-the-backup-job).
 5. In `compose.yaml`, delete the `backup` service, and `NIXIE_BACKUP_DIR` from the `nixie` service.
    Then go on with [Upgrade](#upgrade).
 
@@ -171,8 +171,8 @@ Do these steps while the old release still runs, before you change its images:
 
 Before rolling back, even if the upgrade failed, stop nixie and copy every complete
 `/data/nixie.db.schema-*` folder to private storage outside the data volume. Check each copy
-includes `keys.db`. Older servers remove these keys on startup. Leave the originals in place for the
-restore. Then follow
+includes `keys.db`, because older releases remove it from the originals on startup. Leave the
+originals in place for the restore. Then follow
 [Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Run each
 `nixie` command there as `docker compose run --rm nixie <command>`. To start the older release, put
 its images back in `compose.yaml`. Leave out the `backup` service of an older recipe, because that
@@ -213,15 +213,15 @@ In each command, write the name of a new volume for `<restore_volume>`.
 
    Expect: the name of the backup's folder, `<name>` below.
 
-3. Read what the restore would do. It changes nothing yet:
+3. Read what the restore would do. This command changes nothing:
 
    ```bash
    docker compose run --rm --no-deps --volume <restore_volume>:/restore nixie restore --from /restore/backup/<name>
    ```
 
-   Expect: a `warning:` line that says what the restore loses or brings back, then a line about the
-   files it adds when the backup holds `files`, then `refused unconfirmed:`. Items you forgot after
-   the backup can come back even on the same host.
+   Expect: a `warning:` line with what the restore loses or brings back, then a line about the files
+   it adds when the backup holds `files`, then `refused unconfirmed:`. Items you forgot after the
+   backup can come back even on the same host.
    [Delete older copies yourself](../runbooks/backup-and-restore.md#after-a-forget).
 
 4. When you accept every warning, restore it, and start nixie:

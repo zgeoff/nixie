@@ -2,8 +2,8 @@
 
 Back nixie up [by hand](#back-up) before you move it to another disk, and
 [on a schedule](#back-up-on-a-schedule) with your own scheduler. Restoring an older backup can bring
-back items you forgot, even over the same installation.
-[Delete older copies yourself](#after-a-forget) to remove them.
+back items you forgot, even over the same installation. If you don't want them back,
+[delete the older copies yourself](#after-a-forget).
 
 Run each `nixie` command with the same `NIXIE_DATA_PATH`, `NIXIE_ROOT_KEY_PATH` and
 `NIXIE_FILES_DIR` as `nixie start`, except when you [test a restore](#test-a-restore). When a
@@ -31,8 +31,8 @@ If you come from a release that sent backups to storage itself, first
 3. Encrypt the folder before you put it in storage. nixie seals the contents of each record, but
    someone without the root key can still read other parts of the database.
 
-When nixie is running, it makes the copy itself, and works on meanwhile. A running nixie copies the
-files folder that `nixie start` has in `NIXIE_FILES_DIR`, and ignores the command's own
+When nixie is running, it makes the copy itself, and keeps working meanwhile. A running nixie copies
+the files folder that `nixie start` has in `NIXIE_FILES_DIR`, and ignores the command's own
 `NIXIE_FILES_DIR`. When nixie is stopped, the command copies the store, and copies the files folder
 only when you set `NIXIE_FILES_DIR`. When nixie keeps files in a folder and you leave the setting
 out, the command refuses.
@@ -69,8 +69,8 @@ backs up a nixie on this machine. For the commands in containers, see
    ```
 
    Keep `--group-by host`, because each backup has a folder name of its own, and restic otherwise
-   keeps every one. When restic can't send a backup, the script stops and leaves the folder there.
-   Send or delete it yourself.
+   keeps every one. When restic can't send a backup, the script stops and leaves the folder in
+   `<backups_folder>`. Send or delete it yourself.
 
 3. Run the script from your scheduler, as the user that nixie runs as:
 
@@ -103,9 +103,9 @@ replaces or removes a file there.
    nixie restore --from <backup_folder>
    ```
 
-   Expect: a `warning:` line that says what the restore loses or brings back, then a line about the
-   files it adds when the backup holds `files`, then `refused unconfirmed:` and the command with
-   `--yes`. Nothing changes.
+   Expect: a `warning:` line with what the restore loses or brings back, then a line about the files
+   it adds when the backup holds `files`, then `refused unconfirmed:` and the command with `--yes`.
+   Nothing changes.
 
 4. Run it again with `--yes`:
 
@@ -120,7 +120,7 @@ replaces or removes a file there.
    [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
 6. Sign each device in again with a code from `nixie enrol-code`. The first start signed every
    device out, so a device that you signed out after the backup can't get back in.
-7. Check that this is the time you want. You can
+7. Check that the store is from the time you want. You can
    [go forward to a later backup](#go-forward-to-a-later-backup) while you still have it.
 8. To run the held work again, press **Resume nixie** in the banner the web client shows on every
    page, or run `nixie resume` on the host. To read what the restore cut first, run
@@ -166,9 +166,9 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
      nixie start
    ```
 
-   Expect: `running <trial_folder>/nixie.db`. The backup restores, and opens with your root key.
-   When it prints an error in place of that line, keep your older backups. Fix what the error names,
-   delete `<trial_folder>`, and start again with another new backup.
+   Expect: `running <trial_folder>/nixie.db`. When you see it, the backup restores and opens with
+   your root key. When nixie prints an error in place of that line, keep your older backups. Fix
+   what the error names, delete `<trial_folder>`, and start again with another new backup.
 
 4. Press Ctrl+C to stop it. Expect: `stopped`. Then delete `<trial_folder>`, which holds a full copy
    of your store and its keys.
@@ -203,21 +203,21 @@ the store.
 
 Before starting an older release, even after a failed upgrade, stop nixie and copy every complete
 `<data_path>.schema-*` folder to private storage away from the store. Verify the copies include both
-`nixie.db` and `keys.db`. Leave the originals in place for rollback. Older releases can delete the
-keys beside the store on startup. A new snapshot without its keys can't be restored.
+`nixie.db` and `keys.db`, because older releases can delete `keys.db` from the originals on startup.
+A new copy can't be restored without its keys. Leave the originals in place for rollback.
 
 When `nixie start` refuses a store because of the release you changed to, read how to go back in the
 `wayBack` of its `nixie.start_refused` log line.
 
-- **When it says that nothing in the store was changed:** start the release that the line names.
-- **When it says that the store was upgraded:**
+- When it says that nothing in the store was changed, start the release named in the line.
+- When it says that the store was upgraded, do these steps:
 
   1. Run the `nixie restore` command that it prints, with the release that printed it.
 
      Expect:
      `restored <data_path> from <copy_folder>; the store is as it was before the upgrade, with no new hold`.
 
-  2. Start the release you had. A rollback adds no hold only when you use the exact copy the failed
+  2. Start the release you had. A rollback adds a hold unless you use the exact copy the failed
      upgrade marked and the store's history hasn't advanced or changed. An earlier hold stays in
      force.
 
@@ -228,8 +228,8 @@ store and keys but omit the separate files folder. Keep that folder in place.
 Earlier releases removed `keys.db` from upgrade copies after a successful start. Leave such a copy
 beside its store under its original name. The restore can use the keys that store still holds if its
 history matches the copy and reaches at least as far. It can't reopen an item whose key you removed.
-It always starts held. If the store is missing or incompatible, use a complete backup instead. A
-newer copy missing `keys.db` won't restore.
+After such a restore, nixie always starts held. If the store is missing or incompatible, use a
+complete backup instead. A newer copy missing `keys.db` won't restore.
 
 1. List the copies by date, newest first:
 
@@ -255,9 +255,9 @@ newer copy missing `keys.db` won't restore.
 3. Start the release you had, sign in again, then check the time and resume nixie, as steps 7 and 8
    of [Restore](#restore) say.
 
-If nixie starts held, the rollback didn't qualify for an immediate restart or the store was already
-held. Start the release you had, sign in again when nixie asks for it, then check the time and
-resume nixie, as steps 7 and 8 of [Restore](#restore) say.
+If nixie starts held, the rollback added a hold or the store was already held. Start the release you
+had, sign in again when nixie asks for it, then check the time and resume nixie, as steps 7 and 8 of
+[Restore](#restore) say.
 
 ## Upgrade from a release with the backup job
 
@@ -293,11 +293,11 @@ backup. Delete the rest once you no longer need it.
 
 ## After a forget
 
-Forget removes the item's keys from the live store. A conversation or tool result that repeated the
-words keeps its own copy. Forget leaves backups and exports alone.
+When you forget an item, nixie removes its keys from the live store. A conversation or tool result
+that repeated the words keeps its own copy. nixie leaves backups and exports alone.
 
 1. Make a new backup, as [Back up](#back-up) says, and [test a restore](#test-a-restore) from it.
-2. Check what you still need from older copies. Deleting the last copy is irreversible.
+2. Check what you still need from older copies. You can't undo deleting the last copy.
 3. Delete unwanted copies from your storage, and any versions your storage provider retained.
    Include manual backups, restored folders, exports, copies on other disks and the repositories of
    the [old backup job](#upgrade-from-a-release-with-the-backup-job).
