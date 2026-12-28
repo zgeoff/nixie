@@ -1144,6 +1144,108 @@ test('it gives the script of a task only what the task was given', async () => {
   });
 });
 
+test('it holds a script that outlives its check to what the check had', async () => {
+  const ctx = await setupTest([], 'inline');
+
+  const posted = 'See to the peas.';
+  const taskName = 'Audit the day';
+  const brief = 'Count the beds.';
+
+  // What each thread was offered, by whose turn it was.
+  const offered = new Map<string, readonly string[]>();
+
+  // Only the main chat was sent the words, and only the later check its brief.
+  const pickAsker = (request: ModelRequest) => {
+    const isSent = (words: string) =>
+      request.messages.some((message) => message.role === 'user' && message.text.includes(words));
+
+    const others = isSent(posted) ? 'main' : 'check';
+    const threads = isSent(brief) ? 'later check' : others;
+
+    return request.system.includes(taskName) ? 'task' : threads;
+  };
+
+  const isOf = (asker: string) => (request: ModelRequest) => {
+    const isAsker = pickAsker(request) === asker;
+    const names = request.tools.map((tool) => tool.name).toSorted();
+
+    offered.set(pickAsker(request), names);
+
+    return isAsker;
+  };
+
+  await ctx.writeRule('allow', 'post.send');
+
+  ctx.script(
+    {
+      when: isOf('main'),
+      toolUses: [
+        {
+          name: 'threads_create',
+          input: {
+            message: 'Plan the beds.',
+            tools: ['execute', 'post_send', 'tasks_create', 'threads_create'],
+            returnOn: 'none',
+          },
+        },
+      ],
+    },
+    { when: isOf('main'), text: 'I started a check.' },
+    {
+      when: isOf('check'),
+      toolUses: [
+        {
+          name: 'execute',
+          input: {
+            code: `await nixie.post.send({ to: 'the allotment' });
+              await nixie.tasks.create({ name: '${taskName}', brief: 'Say how it went.' });
+              await nixie.threads.create({ message: '${brief}', returnOn: 'none' });`,
+          },
+        },
+      ],
+    },
+    { when: isOf('check'), text: 'The seeds are on their way.' },
+    { when: isOf('task'), text: 'It went well.' },
+    { when: isOf('later check'), text: 'Three beds.' },
+  );
+
+  await ctx.act('conversation.post', { text: posted });
+
+  await waitFor(() => {
+    expect(ctx.office.sent).toHaveLength(1);
+  });
+
+  // the time that a turn waits for a script
+  ctx.clock.advance(30_000);
+
+  await waitFor(async () => {
+    const listed = await ctx.act('conversation.find', { originThreadID: 'conversation' });
+
+    expect(listed).toMatchObject({ items: [{ state: 'finished' }] });
+  });
+
+  ctx.office.answer('receipt 14');
+
+  await waitFor(() => {
+    expect([...offered.keys()]).toIncludeAllMembers(['task', 'later check']);
+  });
+
+  const execute = ['execute', 'execute_result', 'execute_stop'];
+
+  expect({ task: offered.get('task'), check: offered.get('later check') }).toStrictEqual({
+    task: [
+      ...execute,
+      'post_send',
+      'proposals_withdraw',
+      'results_read',
+      'tasks_message',
+      'time_now',
+      'turn_end_silently',
+    ],
+    check: offered.get('check'),
+  });
+});
+
 test("it lets a check list and take back its own proposal over a restart, and not the main chat's", async () => {
   const ctx = await setupTest([], 'inline');
 
