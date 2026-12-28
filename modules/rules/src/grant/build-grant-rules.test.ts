@@ -975,6 +975,30 @@ test("it lists the task's places on the card, with a rule for its sites and one 
   ]);
 });
 
+test.each([
+  ['jo@xn--bcher-kva.example', 'jo@bücher.example', 'done'],
+  ['jo@bücher.example', 'jo@xn--bcher-kva.example', 'done'],
+  ['jo@bücher.example', 'sam@xn--bcher-kva.example', 'asked'],
+  ['*@bücher.example', 'jo@xn--bcher-kva.example', 'asked'],
+])('it applies a stored grant for %s to %s as %s', async (granted, recipient, result) => {
+  const ctx = await setupTest();
+
+  const letters = { type: 'tasks.task', id: 'letters' };
+
+  ctx.places.set('letters', [`address ${granted}`]);
+
+  await ctx.writeRule({ name: 'ask in runs', ruling: 'ask', cause: ['tasks.run'] });
+  await ctx.offer(letters);
+
+  const [card] = await ctx.openCards();
+
+  await ctx.approve(card);
+
+  const outcome = await ctx.writeTo(letters, recipient);
+
+  expect(outcome).toBe(result);
+});
+
 test('it lets the task reach the places on its card, and asks before any other', async () => {
   const ctx = await setupTest();
 

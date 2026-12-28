@@ -1,5 +1,5 @@
+import { toMailAddress } from '@heynixie/mail-text';
 import { match } from 'ts-pattern';
-import { z } from 'zod';
 import { PLACE_LIST_NAME } from '../constants.ts';
 import { collectRuleIssues } from '../match/collect-rule-issues.ts';
 import { normalizeAddress } from '../match/normalize-address.ts';
@@ -128,8 +128,6 @@ function toNoPlace(line: string): ParsedPlace {
 }
 
 const DOMAIN = /^[a-z\d*_-]+(?:\.[a-z\d*_-]+)*$/u;
-const MAIL_NAME = /^[a-z\d!#$%&'+=?^_`{|}~.-]+$/u;
-const MAIL_DOMAIN = /^[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63})+$/u;
 
 // A card shows the ASCII form of a domain beside the address, so it holds nothing but a domain.
 function isAddress(id: string): boolean {
@@ -138,34 +136,37 @@ function isAddress(id: string): boolean {
   }
 
   const at = id.lastIndexOf('@');
-  const domain = id.slice(at + 1);
-  const ascii = normalizeHost(domain);
 
-  if (id.includes('*')) {
-    return at !== -1 && DOMAIN.test(ascii);
+  if (at === -1) {
+    return false;
   }
 
-  const name = id.slice(0, at);
-  const address = `${name}@${ascii}`;
+  const domain = id.slice(at + 1);
 
-  return (
-    at !== -1 &&
-    address.length <= 254 &&
-    z.regexes.unicodeEmail.test(address) &&
-    MAIL_NAME.test(name) &&
-    MAIL_DOMAIN.test(ascii) &&
-    (/[^ -~]/u.test(domain) || domain === ascii) &&
-    URL.parse(`https://${ascii}`)?.hostname === ascii
-  );
+  if (id.includes('*')) {
+    return DOMAIN.test(normalizeHost(domain));
+  }
+
+  const ascii = /[^ -~]/u.test(domain) ? normalizeHost(domain) : domain;
+
+  return toMailAddress(`${id.slice(0, at)}@${ascii}`) !== null;
 }
 
 // The places without each one that another of them covers, which could read as a limit on it.
 function collectWidest(places: readonly string[]): readonly string[] {
-  return places.filter(
-    (place) =>
-      collectWiderPlaces(
-        [place],
-        places.filter((other) => other !== place),
-      ).length > 0,
-  );
+  const kept = new Set<string>();
+
+  for (const place of places) {
+    const others = places.filter(
+      (other) =>
+        other !== place &&
+        (!other.startsWith('address ') || other.includes('*') || kept.has(other)),
+    );
+
+    if (collectWiderPlaces([place], others).length > 0) {
+      kept.add(place);
+    }
+  }
+
+  return [...kept];
 }

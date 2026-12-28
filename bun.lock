@@ -1112,6 +1112,8 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/place-form": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@heynixie/versions": "workspace:*",
         "@marcbachmann/cel-js": "catalog:",

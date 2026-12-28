@@ -13,7 +13,52 @@ interface PlacesRow {
   readonly catches: boolean;
 }
 
+test.each([
+  ['kim@shop.', 'kim@shopping.example'],
+  ['jo@bücher.example.', 'jo@xn--bcher-kva.example'],
+  ['jo@xn--bcher-kva.example.', 'jo@bücher.example'],
+  ['jo@bücher.example', 'jo@xn--bcher-kva.example.net'],
+  ['jo@bücher.example/path', 'jo@xn--bcher-kva.example'],
+  ['jo@1.2.3', 'jo@1.2.0.3'],
+  ['jo@@bücher.example', 'jo@@xn--bcher-kva.example'],
+  ['zoë@bücher.example', 'zoë@xn--bcher-kva.example'],
+  ['*@bücher.example', 'jo@xn--bcher-kva.example'],
+  ['*@xn--bcher-kva.example', 'jo@bücher.example'],
+])('it keeps the selector %s separate from %s', (name, id) => {
+  const listed = [{ kind: 'address', in: [name] }];
+  const held = { destinations: [{ kind: 'address', id }], contacts: [] };
+
+  expect({
+    covers: isPlacesMatch(listed, held, true),
+    catches: isPlacesMatch(listed, held, false),
+  }).toStrictEqual({ covers: false, catches: false });
+});
+
 test.each<PlacesRow>([
+  {
+    title: 'a Unicode address for mail sent to its ASCII form',
+    listed: [{ kind: 'address', in: ['jo@bücher.example'] }],
+    destinations: [{ kind: 'address', id: 'jo@xn--bcher-kva.example' }],
+    contacts: [],
+    covers: true,
+    catches: true,
+  },
+  {
+    title: 'a stored ASCII address for the same recipient in Unicode',
+    listed: [{ kind: 'address', in: ['jo@xn--bcher-kva.example'] }],
+    destinations: [{ kind: 'address', id: 'jo@bücher.example' }],
+    contacts: [],
+    covers: true,
+    catches: true,
+  },
+  {
+    title: 'a different recipient at the same international domain',
+    listed: [{ kind: 'address', in: ['jo@bücher.example'] }],
+    destinations: [{ kind: 'address', id: 'sam@xn--bcher-kva.example' }],
+    contacts: [],
+    covers: false,
+    catches: false,
+  },
   {
     title: 'none, for an action with no place',
     listed: 'none',

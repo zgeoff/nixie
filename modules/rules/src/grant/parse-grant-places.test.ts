@@ -10,8 +10,10 @@ function setupTest() {
 test.each([
   ['Address Sam@Shop.example', 'address sam@shop.example'],
   [' address  *@BÜCHER.example ', 'address *@bücher.example'],
+  ['address *@xn--bcher-kva.example', 'address *@xn--bcher-kva.example'],
   ['address Jo+News@bücher.example', 'address jo+news@bücher.example'],
   ['address Jo+News@xn--bcher-kva.example', 'address jo+news@xn--bcher-kva.example'],
+  ['address jo@bücher.example.', 'address jo@bücher.example.'],
   ['host Shop.example.', 'host shop.example'],
   ['host bücher.example', 'host xn--bcher-kva.example'],
   ['repository-host Code.example.', 'repository-host code.example'],
@@ -61,6 +63,9 @@ test.each([
   ['address jo/lee@post.example', /isn't a place/u],
   ['address jo@localhost', /isn't a place/u],
   ['address jo@1.2.3', /isn't a place/u],
+  ['address jo@shop.example.', /isn't a place/u],
+  ['address jo@shop.example/path', /isn't a place/u],
+  ['address jo@sh%6Fp.example', /isn't a place/u],
   ['address jo@xn--a.example', /isn't a place/u],
   [`address ${'j'.repeat(65)}@post.example`, /isn't a place/u],
   [`address jo@${'p'.repeat(64)}.example`, /isn't a place/u],
@@ -93,6 +98,22 @@ test.each([
 });
 
 test.each([
+  [
+    ['address jo@xn--bcher-kva.example', 'address jo@bücher.example'],
+    ['address jo@xn--bcher-kva.example'],
+  ],
+  [
+    ['address jo@bücher.example', 'address jo@xn--bcher-kva.example'],
+    ['address jo@bücher.example'],
+  ],
+  [
+    ['address *@bücher.example', 'address jo@xn--bcher-kva.example'],
+    ['address *@bücher.example', 'address jo@xn--bcher-kva.example'],
+  ],
+  [
+    ['address *@bücher.example', 'address jo@xn--bcher-kva.example', 'address jo@bücher.example'],
+    ['address *@bücher.example', 'address jo@xn--bcher-kva.example'],
+  ],
   [
     ['host', 'host except', 'host bank.test', 'address sam@shop.example'],
     ['host', 'address sam@shop.example'],
