@@ -1,4 +1,5 @@
 import { match } from 'ts-pattern';
+import { z } from 'zod';
 import { PLACE_LIST_NAME } from '../constants.ts';
 import { collectRuleIssues } from '../match/collect-rule-issues.ts';
 import { normalizeAddress } from '../match/normalize-address.ts';
@@ -127,12 +128,35 @@ function toNoPlace(line: string): ParsedPlace {
 }
 
 const DOMAIN = /^[a-z\d*_-]+(?:\.[a-z\d*_-]+)*$/u;
+const MAIL_NAME = /^[a-z\d!#$%&'+=?^_`{|}~.-]+$/u;
+const MAIL_DOMAIN = /^[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63})+$/u;
 
 // A card shows the ASCII form of a domain beside the address, so it holds nothing but a domain.
 function isAddress(id: string): boolean {
-  const at = id.lastIndexOf('@');
+  if (PLACE_LIST_NAME.test(id)) {
+    return true;
+  }
 
-  return at !== -1 && DOMAIN.test(normalizeHost(id.slice(at + 1)));
+  const at = id.lastIndexOf('@');
+  const domain = id.slice(at + 1);
+  const ascii = normalizeHost(domain);
+
+  if (id.includes('*')) {
+    return at !== -1 && DOMAIN.test(ascii);
+  }
+
+  const name = id.slice(0, at);
+  const address = `${name}@${ascii}`;
+
+  return (
+    at !== -1 &&
+    address.length <= 254 &&
+    z.regexes.unicodeEmail.test(address) &&
+    MAIL_NAME.test(name) &&
+    MAIL_DOMAIN.test(ascii) &&
+    (/[^ -~]/u.test(domain) || domain === ascii) &&
+    URL.parse(`https://${ascii}`)?.hostname === ascii
+  );
 }
 
 // The places without each one that another of them covers, which could read as a limit on it.

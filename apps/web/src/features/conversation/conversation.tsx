@@ -250,7 +250,10 @@ export function Conversation(props: ConversationProps): ReactNode {
           lines={conversation.hasEarlier ? dropEarliest(lines) : lines}
           messages={placed.messages}
           onDiscard={outbox.discard}
-          onForgotten={conversation.onForgotten}
+          onForgotten={(messageID) => {
+            conversation.onForgotten(messageID);
+            outbox.lookAgain();
+          }}
           onSend={outbox.send}
           renderNotesAfter={notes.renderAfter}
           previews={

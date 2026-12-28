@@ -451,6 +451,34 @@ test('it writes nothing when the task got one more place after you saw its card'
   expect({ answered: answered.value.kind, rules }).toStrictEqual({ answered: 'stale', rules: [] });
 });
 
+test('it warns that a listed site is temporarily denied on the offer and the card', async () => {
+  const ctx = await setupTest();
+
+  ctx.places.set('prices', ['host pond.test']);
+
+  await ctx.writeRule({
+    name: 'pause visits',
+    ruling: 'deny',
+    expiresAtMs: Date.UTC(2090, 0, 1),
+    impact: { destinations: [{ kind: 'host', in: ['pond.test'] }] },
+  });
+
+  const offered = await ctx.offer({ type: 'tasks.task', id: 'prices' });
+  const [card] = await ctx.openCards();
+
+  invariant(card?.description.kind === 'drawn', 'a card is open');
+
+  expect({
+    asking: offered?.mayStillAsk,
+    refused: offered?.refusedPlaces,
+    warning: card.description.value.fields.find((field) => field.label === 'May still ask'),
+  }).toStrictEqual({
+    asking: ['web.open'],
+    refused: [],
+    warning: { label: 'May still ask', value: 'web.open: a deny rule may still refuse this call' },
+  });
+});
+
 test('it says once which places your rules refuse, and names no tool for them', async () => {
   const ctx = await setupTest();
 

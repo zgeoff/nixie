@@ -110,13 +110,18 @@ function trimFields<Fields extends MatchFields>(fields: Fields, rule: TrimmedRul
     entry.in === undefined ? [entry.kind] : entry.in.map((id) => `${entry.kind} ${id}`),
   );
 
-  const wider = new Set(collectWiderPlaces(rule.places, had));
+  const lost = new Set(collectWiderPlaces(had, rule.places));
 
-  const left = rule.places.filter((place) => !wider.has(place));
-
-  if (left.length === had.length && left.every((place) => had.includes(place))) {
+  if (lost.size === 0) {
     return { ...fields, effects };
   }
+
+  const kept = had.filter((place) => !lost.has(place));
+  const candidates = collectWiderPlaces(rule.places, kept);
+
+  const wider = new Set(collectWiderPlaces(candidates, had));
+
+  const left = [...kept, ...candidates.filter((place) => !wider.has(place))];
 
   return left.length === 0
     ? null

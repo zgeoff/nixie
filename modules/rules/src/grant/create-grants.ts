@@ -100,18 +100,19 @@ export function createGrants(deps: GrantsDeps): Grants {
       atMs: tx.nowMs,
     };
 
+    const refused = collectRefusedPlaces({
+      rules: rules.flatMap((rule) => (rule.body === null ? [] : [rule.body])),
+      actions: operations.map((operation) => buildGrantProbe(probed, operation)),
+      places,
+    });
+
     const collected = collectGrantChanges({
       ...probed,
       consent: deps.consent,
       rules,
       operations,
       reaches: collectPlaceReaches(grant.places),
-    });
-
-    const refused = collectRefusedPlaces({
-      rules: rules.flatMap((rule) => (rule.body === null ? [] : [rule.body])),
-      actions: operations.map((operation) => buildGrantProbe(probed, operation)),
-      places,
+      mayRefuseAtPlace: refused.mayRefuse,
     });
 
     return { ...collected, refusedPlaces: renderRefusedPlaces(refused) };

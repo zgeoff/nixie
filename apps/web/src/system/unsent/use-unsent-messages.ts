@@ -3,7 +3,10 @@ import invariant from 'tiny-invariant';
 import type { UnsentEntry, UnsentSender } from './types.ts';
 import { UnsentContext } from './unsent-context.ts';
 
-export interface UnsentMessages extends Pick<UnsentSender, 'add' | 'send' | 'discard'> {
+export interface UnsentMessages extends Pick<
+  UnsentSender,
+  'add' | 'send' | 'discard' | 'lookAgain'
+> {
   // every message this browser holds, and each one this page posted
   readonly entries: readonly UnsentEntry[];
 }
@@ -16,5 +19,11 @@ export function useUnsentMessages(): UnsentMessages {
 
   const entries = useSyncExternalStore(sender.subscribe, sender.list);
 
-  return { entries, add: sender.add, send: sender.send, discard: sender.discard };
+  return {
+    entries,
+    add: sender.add,
+    send: sender.send,
+    discard: sender.discard,
+    lookAgain: sender.lookAgain,
+  };
 }
