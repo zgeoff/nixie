@@ -31,6 +31,9 @@ metadata:
   setting passes and swapping definitions fails without `!`.
 - Compare the distribution's Kysely migrations. Append migrations because the store checks the
   position, name and checksum of each released migration for its owner.
+- Run the apps and adapter unit tests alongside `checks`. Reuse `name-leaks` on pull requests to
+  save a runner. On `main`, make every slow job and the release wait for both `checks` and
+  `unit-apps`. Keep `unit-apps` out of `slow-tests` because every change must pass both groups.
 - Keep `test-e2e`, `test-docker` and `test-browser` at `always` under `slow-tests` in `ci.yml`,
   because no pull request runs the e2e, docker or browser lane. Find each lane's files, command and
   limit in the `project-testing` skill.

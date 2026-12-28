@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { LOOP_KINDS } from '../constants.ts';
 import { dropErasedTranscript } from '../state/drop-erased-transcript.ts';
 import { parseLoopRecord } from '../state/parse-loop-record.ts';
-import { isFailedCompaction } from '../turn/is-failed-compaction.ts';
+import { collectSummaryFailures } from '../turn/collect-summary-failures.ts';
 import type { LoopScope } from '../types.ts';
 import { collectTurns } from './collect-turns.ts';
 import type { TurnView } from './types.ts';
@@ -116,5 +116,5 @@ async function readFailedBefore(
     .where('seq', '<=', startSeq)
     .execute();
 
-  return rows.filter((row) => isFailedCompaction(parseLoopRecord(row))).length;
+  return collectSummaryFailures(rows.map((row) => parseLoopRecord(row))).length;
 }

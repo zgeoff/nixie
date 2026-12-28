@@ -73,6 +73,7 @@ export const DEFAULT_LOOP_SETTINGS = {
   maxRecheckMs: 60_000,
   contextWindow: 200_000,
   compactionThreshold: 0.8,
+  compactionFailureLimit: 3,
   headsUp: 0.7,
   summaryTokens: 2000,
   recentTokens: 20_000,

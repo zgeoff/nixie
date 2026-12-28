@@ -109,6 +109,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
 
   return {
     scripted,
+    request,
     abort,
     messagesProfile,
     responsesProfile,
@@ -117,6 +118,77 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     pictured,
   };
 }
+
+test('it keeps the default tool choice on Messages requests', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'Sow in spring.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  await ctx.readEvents(ctx.messagesProfile({ kind: 'api_key' }));
+
+  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? 'null');
+
+  expect(isRecord(body) && [body['tool_choice'], body['tools']]).toStrictEqual([
+    undefined,
+    expect.arrayContaining([expect.objectContaining({ name: 'notes_write' })]),
+  ]);
+});
+
+test('it sizes a plan request from measured usage and reports its output limit', async () => {
+  const ctx = setupTest([
+    buildResponsesStream({
+      items: [],
+      status: 'incomplete',
+      incompleteReason: 'max_output_tokens',
+    }),
+  ]);
+
+  const request = ctx.request;
+
+  const events = await ctx.readRequestEvents(
+    {
+      ...ctx.responsesProfile({ kind: 'chatgpt_plan', accountID: 'garden', planType: 'plus' }),
+      model: 'gpt-6.3-astra',
+    },
+    {
+      ...request,
+      messages: [
+        ...request.messages,
+        {
+          role: 'assistant',
+          content: [{ type: 'text', text: 'Spring.' }],
+          source: {
+            provider: 'openai-codex',
+            api: 'openai-codex-responses',
+            model: 'gpt-6.3-astra',
+          },
+          contextTokens: 260_000,
+        },
+        { role: 'user', text: 'Sum up.' },
+      ],
+    },
+  );
+
+  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? 'null');
+  const answer = events.at(-1);
+  const tool = expect.objectContaining({ name: 'notes_write' });
+  const added = expect.objectContaining({ type: 'additional_tools', tools: [tool] });
+
+  expect({
+    choice: isRecord(body) && body['tool_choice'],
+    input: isRecord(body) && body['input'],
+    limit: isRecord(body) && body['max_output_tokens'],
+    reported: answer?.kind === 'answer' && answer.maxTokens,
+  }).toStrictEqual({
+    choice: 'auto',
+    input: expect.arrayContaining([added]),
+    limit: 7902,
+    reported: 7902,
+  });
+});
 
 test('it streams a Messages answer as text deltas, then the answer with the reported usage', async () => {
   const ctx = setupTest([
@@ -132,6 +204,7 @@ test('it streams a Messages answer as text deltas, then the answer with the repo
     { kind: 'text-delta', text: 'Peas and spinach.' },
     {
       kind: 'answer',
+      maxTokens: expect.any(Number),
       message: {
         role: 'assistant',
         content: [{ type: 'text', text: 'Peas and spinach.' }],
@@ -190,6 +263,7 @@ test('it returns a tool use with its JSON input when the model stops for tools',
 
   expect(events.at(-1)).toStrictEqual({
     kind: 'answer',
+    maxTokens: expect.any(Number),
     stop: 'tool_uses',
     message: {
       role: 'assistant',
@@ -349,6 +423,7 @@ test('it asks for Claude Opus 5.6 at the effort of the profile', async () => {
       { kind: 'text-delta', text: 'Kale.' },
       {
         kind: 'answer',
+        maxTokens: expect.any(Number),
         message: {
           role: 'assistant',
           content: [{ type: 'text', text: 'Kale.' }],
@@ -582,6 +657,7 @@ test.each([
       source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
     },
     stop: row.stop,
+    maxTokens: 128_000,
     usage: { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 9 },
   });
 });
@@ -601,6 +677,7 @@ test('it answers Messages reasoning with its signature', async () => {
 
   expect(events.at(-1)).toStrictEqual({
     kind: 'answer',
+    maxTokens: expect.any(Number),
     message: {
       role: 'assistant',
       content: [
@@ -829,6 +906,7 @@ test.each([
 
   expect(events.at(-1)).toStrictEqual({
     kind: 'answer',
+    maxTokens: expect.any(Number),
     message: {
       role: 'assistant',
       content: [{ type: 'text', text: 'Kale grows in bed 3.', signature: expect.any(String) }],
@@ -977,6 +1055,7 @@ test('it answers Responses reasoning with the item as its signature', async () =
 
   expect(events.at(-1)).toStrictEqual({
     kind: 'answer',
+    maxTokens: expect.any(Number),
     message: {
       role: 'assistant',
       content: [
@@ -1381,6 +1460,7 @@ test.each([
 
     expect(events.at(-1)).toStrictEqual({
       kind: 'answer',
+      maxTokens: expect.any(Number),
       message: {
         role: 'assistant',
         content: [{ type: 'text', text: 'Kale.', signature: expect.any(String) }],

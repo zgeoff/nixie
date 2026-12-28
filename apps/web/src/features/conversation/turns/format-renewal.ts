@@ -5,6 +5,8 @@ const reasons: ReadonlyMap<string, string> = new Map([
   ['overflow', 'as it no longer fit the model'],
   ['definitions', 'as its instructions or its tools changed'],
   ['model', 'as its model changed'],
+  ['compaction-failed', 'because the assistant could not summarize the conversation'],
+  ['output-cap', 'because the model reached its output limit before replying'],
 ]);
 
 // Where the assistant's context was built again from the recent messages, with why.

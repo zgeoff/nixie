@@ -15,6 +15,7 @@ function setupTest(hasContext = false) {
     settings: {
       contextWindow: 1000,
       compactionThreshold: 0.8,
+      compactionFailureLimit: 3,
       unansweredLimit: 2,
       retryDelayMs: 1000,
       maxRetryDelayMs: 1500,
@@ -110,9 +111,9 @@ function setupTest(hasContext = false) {
       endsTurn: true,
       hasChanged: false,
     }),
-    compacting: (requestID: string): RecordSpec => ({
+    compacting: (requestID: string, turnID = 't-1'): RecordSpec => ({
       kind: 'request-started',
-      turnID: 't-1',
+      turnID,
       requestID,
       purpose: 'compaction',
       contextWindow: 1000,
@@ -129,9 +130,10 @@ function setupTest(hasContext = false) {
       requestID: string,
       error: FailureKind,
       purpose: RequestPurpose = 'turn',
+      turnID = 't-1',
     ): RecordSpec => ({
       kind: 'request-ended',
-      turnID: 't-1',
+      turnID,
       requestID,
       purpose,
       outcome: 'failed',
@@ -1144,6 +1146,50 @@ test.each([
     ]);
   },
 );
+
+test.each([
+  { rebuilt: false, step: { kind: 'renew', turnID: 't-2', reason: 'compaction-failed' } },
+  { rebuilt: true, step: { kind: 'request', turnID: 't-2', cutBy: null } },
+])('it counts failures on the current transcript when rebuilt is $rebuilt', (row) => {
+  const ctx = setupTest();
+  const facts = { ...ctx.facts, settings: { ...ctx.facts.settings, compactionFailureLimit: 2 } };
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.compacting('r-1'),
+    ctx.failed('r-1', 'unknown', 'compaction'),
+    ctx.turnEnded(),
+    ...(row.rebuilt ? [ctx.renewed('model')] : []),
+    ctx.input('t-2'),
+    ctx.compacting('r-2', 't-2'),
+    ctx.failed('r-2', 'unknown', 'compaction', 't-2'),
+  );
+
+  expect(pickStep(records, facts)).toStrictEqual(row.step);
+});
+
+test('it gets a fresh retry after the model made progress since the last output limit', () => {
+  const ctx = setupTest();
+  const capped = (id: string) => ({ ...ctx.failed(id, 'unknown'), stop: 'output_cap' as const });
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started('r-1'),
+    capped('r-1'),
+    ctx.renewed('output-cap'),
+    ctx.started('r-2'),
+    ctx.toolUses('r-2', ['c-1']),
+    ctx.ended('c-1'),
+    ctx.started('r-3'),
+    capped('r-3'),
+  );
+
+  expect(pickStep(records, { ...ctx.facts, requestLimit: null })).toStrictEqual({
+    kind: 'renew',
+    turnID: 't-1',
+    reason: 'output-cap',
+  });
+});
 
 test('it asks for the summary again after a refused key, and counts no try', () => {
   const ctx = setupTest();

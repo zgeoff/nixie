@@ -233,6 +233,7 @@ export type LoopRecord = RecordBase &
       }
     | {
         readonly kind: 'request-ended';
+        readonly stop?: Stop;
         readonly turnID: string;
         readonly requestID: string;
         readonly purpose: RequestPurpose;

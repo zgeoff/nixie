@@ -1,5 +1,6 @@
 import type { LoopRecord } from '../state/types.ts';
 import { isFailedCompaction } from '../turn/is-failed-compaction.ts';
+import { isUncountedEnd } from '../turn/is-uncounted-end.ts';
 import { collectCalls } from './collect-calls.ts';
 import type { TurnView } from './types.ts';
 
@@ -60,7 +61,7 @@ function collectFailedSummaries(
   const counts: FailedSummaries[] = [{ seq: 0, count: before }];
 
   for (const record of records) {
-    if (isFailedCompaction(record)) {
+    if (isFailedCompaction(record) && !isUncountedEnd(record)) {
       counts.push({ seq: record.seq, count: (counts.at(-1)?.count ?? 0) + 1 });
     }
 

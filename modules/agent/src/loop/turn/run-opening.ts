@@ -1,11 +1,13 @@
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { TOOL_SEARCH_NAME } from '../../constants.ts';
 import type { ToolSpec } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { readNewestOpening } from '../state/read-newest-opening.ts';
-import type { OpeningReason } from '../state/types.ts';
+import type { LoopRecord, OpeningReason } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { buildDefinitionsDigest } from './build-definitions-digest.ts';
+import { collectSummaryFailures } from './collect-summary-failures.ts';
 import { pickDefinitions } from './pick-definitions.ts';
 import { pickStartingDefinitions } from './pick-starting-definitions.ts';
 import { collectOpenTurn } from './pick-step.ts';
@@ -61,7 +63,7 @@ export async function runOpening(
         tools: [...starting.tools.slice(0, -1), ...carried, ...silentEnd].map((tool) =>
           toStoredTool(tool),
         ),
-        status: status.map((block) => block.text),
+        status: [...status.map((block) => block.text), ...renderRecovery(run, reason)],
         groups: definitions.groups.map((group) => ({
           name: group.name,
           about: group.about,
@@ -149,4 +151,57 @@ function pickCurrentCatalog(kept: ToolSpec, now: readonly ToolSpec[]): ToolSpec 
   };
 
   return catalog === undefined ? form : { ...form, catalog };
+}
+
+// Explain a gap without quoting any earlier reply or tool result.
+function renderRecovery(run: StepRun, reason: OpeningReason): string[] {
+  if (reason !== 'compaction-failed' && reason !== 'output-cap') {
+    return [];
+  }
+
+  const records = run.records;
+  const summary = records.findLast((record) => record.kind === 'compacted' && !record.erased);
+
+  const lines = [
+    summary === undefined
+      ? 'You have no earlier summary. Recent messages may cover only part of the conversation.'
+      : 'You have your last successful summary and any recent messages that fit. There may be a gap between them.',
+    'Earlier tool results may be missing. Check the event log before repeating an action or relying on its result.',
+  ];
+
+  if (reason === 'compaction-failed') {
+    const before = records.slice(
+      0,
+      records.findLastIndex((record) => record.kind === 'renewed'),
+    );
+
+    const failures = collectSummaryFailures(before);
+    const last = failures.at(-1);
+
+    if (last?.kind === 'request-ended') {
+      lines.unshift(
+        `You failed to summarize the conversation ${failures.length === 1 ? 'once' : `${String(failures.length)} times in a row`}. ${renderLastFailure(last)}`,
+      );
+    }
+  }
+
+  return lines;
+}
+
+function renderLastFailure(last: Extract<LoopRecord, { kind: 'request-ended' }>): string {
+  return match(last.stop)
+    .with(
+      'tool_uses',
+      () =>
+        'You requested a tool instead of returning a summary on the last attempt. No call from that attempt ran.',
+    )
+    .with('output_cap', () => 'You reached the output limit on the last attempt.')
+    .with('refusal', () => 'The model refused the last summary request.')
+    .with('end', () => 'The last answer contained no usable summary.')
+    .with(undefined, () =>
+      last.error === 'unknown' || last.error === null
+        ? 'The cause of the last failure is unknown.'
+        : `The last request failed with ${last.error}.`,
+    )
+    .exhaustive();
 }

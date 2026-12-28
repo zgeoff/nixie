@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.188.0](https://github.com/zgeoff/nixie/compare/v0.187.2...v0.188.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* retire the migration and transcript comparison ([#2842](https://github.com/zgeoff/nixie/issues/2842))
+* forget only the selected item ([#2830](https://github.com/zgeoff/nixie/issues/2830))
+
+### Features
+
+* forget only the selected item ([#2830](https://github.com/zgeoff/nixie/issues/2830)) ([1a989ad](https://github.com/zgeoff/nixie/commit/1a989adcd336d74e6c096a8c807905816f8f7d11))
+
+
+### Bug Fixes
+
+* limit refreshes after forgetting an item ([#2841](https://github.com/zgeoff/nixie/issues/2841)) ([1cf6457](https://github.com/zgeoff/nixie/commit/1cf64571950993e620b005c0471d00381b207f16))
+
+
+### Code Refactoring
+
+* retire the migration and transcript comparison ([#2842](https://github.com/zgeoff/nixie/issues/2842)) ([b70750a](https://github.com/zgeoff/nixie/commit/b70750a0370ddbae90a23d9885a973ffc8291cea))
+
 ## [0.187.2](https://github.com/zgeoff/nixie/compare/v0.187.1...v0.187.2) (2026-12-28)
 
 

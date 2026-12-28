@@ -373,7 +373,16 @@ function collectMessages(
 
       const own = record.seq < openedSeq ? dropReasoning(message) : message;
 
-      messages.push(restoreToolUseInputs(own, (toolUseID) => findInput(record.eventID, toolUseID)));
+      const restored = restoreToolUseInputs(own, (toolUseID) =>
+        findInput(record.eventID, toolUseID),
+      );
+
+      const answer =
+        record.seq < openedSeq || record.contextTokens === null
+          ? restored
+          : { ...restored, contextTokens: record.contextTokens };
+
+      messages.push(answer);
     }
 
     if (record.kind === 'tool-use-ended' && record.outcome !== 'stopped') {

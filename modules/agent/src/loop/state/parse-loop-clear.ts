@@ -26,6 +26,8 @@ const RENEWAL_REASONS = [
   'expiry',
   'import',
   'overflow',
+  'compaction-failed',
+  'output-cap',
   'definitions',
   'model',
 ] as const satisfies readonly RenewalReason[];
@@ -158,6 +160,7 @@ const toolUseEnded = z.object({
 });
 
 const requestEnded = z.object({
+  stop: z.enum(STOPS).exactOptional(),
   turnID: z.string(),
   requestID: z.string(),
   purpose: z.enum(PURPOSES),

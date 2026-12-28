@@ -50,6 +50,15 @@ function renderOpening(opening: Opening, ownerName: string): string {
     .with('first', () => `Start: a new session. ${HISTORY}`)
     .with('fresh', () => `Start: a new session, because ${ownerName} started afresh. ${HISTORY}`)
     .with('compaction', () => `You wrote the summary below before compaction. ${HISTORY}`)
+    .with(
+      'compaction-failed',
+      () => `Your context was rebuilt automatically because you could not summarize it. ${HISTORY}`,
+    )
+    .with(
+      'output-cap',
+      () =>
+        `Your context was rebuilt automatically because you reached the output limit before replying. ${HISTORY}`,
+    )
     .with('forget', () => `Your context was rebuilt after a forget, ${LOST_CALLS} ${HISTORY}`)
     .with(
       'expiry',

@@ -1,7 +1,6 @@
 # The repo's CI settings: the package scripts every pull request and every main run must pass, and
 # when each slow test of main.yml runs.
-# 12 until the unit tests are split over two machines, because a full run takes up to 8 minutes
-timeout-minutes: 12
+timeout-minutes: 7
 scripts:
   - deadcode
   - format:check
@@ -10,7 +9,7 @@ scripts:
   - boundaries
   - verify:lint
   - bench
-  - test
+  - ci:unit:checks
 slow-tests:
   test-docker: always
   test-e2e: always
