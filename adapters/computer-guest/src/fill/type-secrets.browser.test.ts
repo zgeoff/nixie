@@ -521,12 +521,12 @@ test('it keeps to its stops when the page says that its full card field is empty
 test('it gives no picture and takes no act of a tab that holds a card, and still reads it', async () => {
   const ctx = await setupTest({
     pages: {
-      '/stays':
+      '/stays-4242':
         '<form onsubmit="return false"><input aria-label="Card number" autocomplete="cc-number"><button>Pay</button></form>',
     },
   });
 
-  const page = await ctx.open('/stays');
+  const page = await ctx.open('/stays-4242');
 
   await ctx.fill(page, { secrets: { 'Card number': '4242 4242 4242 4242' }, submit: 'Pay' });
 
@@ -547,14 +547,14 @@ test('it gives no picture and takes no act of a tab that holds a card, and still
     { reason: 'card-held' },
   ]);
 
-  // The whole read is pinned, because its random port and float points can hold '4242' by chance,
-  // so a search of its JSON for a part of the card fails at random.
+  // The whole read is pinned, because its address and float points can hold '4242' with no card in
+  // it, so a search of its JSON for a part of the card fails. The path holds '4242' on purpose.
   expect(read).toStrictEqual({
     kind: 'page',
     page: {
       tab: 't1',
       page: 1,
-      address: `${ctx.shop}/stays`,
+      address: `${ctx.shop}/stays-4242`,
       status: 200,
       title: '',
       text: `${CONTROL_OPEN}E1${CONTROL_CLOSE}Pay${CONTROL_OPEN}E2${CONTROL_CLOSE}`,
@@ -568,7 +568,7 @@ test('it gives no picture and takes no act of a tab that holds a card, and still
           isPlainLink: false,
           takesPassword: false,
           form: 0,
-          frame: `${ctx.shop}/stays`,
+          frame: `${ctx.shop}/stays-4242`,
           depth: 0,
           point: { x: expect.any(Number), y: expect.any(Number) },
         },
@@ -581,7 +581,7 @@ test('it gives no picture and takes no act of a tab that holds a card, and still
           isPlainLink: false,
           takesPassword: false,
           form: 0,
-          frame: `${ctx.shop}/stays`,
+          frame: `${ctx.shop}/stays-4242`,
           depth: 0,
           point: { x: expect.any(Number), y: expect.any(Number) },
         },
