@@ -17,7 +17,7 @@ export interface PublishRequest {
 }
 
 const OTHER_KEYS_FAILURE =
-  'the key repository holds the only keys to the backups of another nixie, or of a store you had before, so this set must not replace them; restore the newest of those backups to go on from it, or give the data and the keys new repositories to start afresh';
+  'the key repository may hold keys for another nixie or an earlier store. Rotation could delete those backups. Restore the newest of those backups to continue from it, or use two new repositories to start afresh.';
 
 // Publish the data only after its keys are safe. Rotate only after the pair is complete.
 export async function publishSet(

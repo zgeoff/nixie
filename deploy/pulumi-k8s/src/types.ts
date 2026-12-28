@@ -58,8 +58,8 @@ export interface NixieBackupArgs {
   // the name of a Secret that pulls the image
   readonly pullSecret?: Input<string>;
 
-  // a cron schedule, in the time zone beside it; every 5 minutes in UTC by default, so a forgotten
-  // text's keys leave the storage within minutes
+  // how often the backup job checks for staged backups, as a cron schedule in the time zone
+  // beside it. The default is every 5 minutes in UTC.
   readonly schedule?: Input<string>;
   readonly timeZone?: Input<string>;
 

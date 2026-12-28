@@ -541,7 +541,7 @@ test('it ships nothing to a key repository that is empty while the data one hold
   });
 });
 
-test('it ships nothing of a new store over the keys of another one, and says how to go on', async () => {
+test('it refuses to risk rotating away another store’s backups and says how to go on', async () => {
   const ctx = setupTest();
 
   ctx.stage(40, 100);
@@ -562,7 +562,7 @@ test('it ships nothing of a new store over the keys of another one, and says how
       set: 41,
       outcome: 'failed',
       failure:
-        'the key repository holds the only keys to the backups of another nixie, or of a store you had before, so this set must not replace them; restore the newest of those backups to go on from it, or give the data and the keys new repositories to start afresh',
+        'the key repository may hold keys for another nixie or an earlier store. Rotation could delete those backups. Restore the newest of those backups to continue from it, or use two new repositories to start afresh.',
     },
     data: ['data-1-finished'],
     keys: ['keys-1'],
@@ -589,7 +589,7 @@ test('it also keeps the keys of a store that was restored from their backup', as
   });
 });
 
-test('it ships nothing over keys that carry no line of history', async () => {
+test('it refuses to publish when the keys carry no line of history', async () => {
   const ctx = setupTest();
 
   ctx.keys.add({ snapshotID: 'unmarked', paths: ['/keys.db'], isUnfinished: false, mark: null });
@@ -602,7 +602,7 @@ test('it ships nothing over keys that carry no line of history', async () => {
       format: 1,
       set: 41,
       outcome: 'failed',
-      failure: expect.stringContaining('the only keys to the backups of another nixie'),
+      failure: expect.stringContaining('Rotation could delete those backups'),
     },
     keys: ['unmarked'],
   });
@@ -629,7 +629,7 @@ test('it keeps the keys that another nixie writes while the set ships', async ()
       format: 1,
       set: 41,
       outcome: 'failed',
-      failure: expect.stringContaining('the only keys to the backups of another nixie'),
+      failure: expect.stringContaining('Rotation could delete those backups'),
     },
     keys: ['keys-1', 'other-keys'],
   });

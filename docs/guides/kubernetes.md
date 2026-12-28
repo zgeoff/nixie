@@ -299,7 +299,7 @@ of the empty store can rotate away the snapshot you need.
    preview the restore again before you confirm.
 
    On a new cluster only, check that the claim holds just the installation you can discard. Move its
-   store aside once so nixie can use the keys from the backup.
+   store aside so you can put it back if you cancel.
 
    ```bash
    kubectl --namespace nixie exec nixie-restore -c restore -- sh -ec '

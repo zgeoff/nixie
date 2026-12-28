@@ -109,9 +109,8 @@ you have checked the new backup and decided which old copies to delete.
 Give each nixie its own two repositories, also when one started as a copy of the other. The job
 can't tell two copies of one store apart, so either job could rotate away the other's backups.
 
-When the key repository holds the keys of another nixie, or of a store you had before, the job sends
-nothing to protect those backups from rotation. The failure then starts with
-`the key repository holds the only keys to`. Choose one:
+If the job reports `the key repository may hold keys for another nixie or an earlier store`, it
+stopped before rotation could delete those backups. Choose one:
 
 - **To go on from those backups,** stop nixie and move aside the files that it wrote since you
   installed it: the store at `NIXIE_DATA_PATH`, with every file beside it whose name starts with the
