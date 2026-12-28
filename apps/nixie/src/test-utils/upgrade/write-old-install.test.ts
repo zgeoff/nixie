@@ -25,6 +25,7 @@ test('it captures who said, asked and was asked what in the old installation', a
   const readRole = (actorID: string) => roles.get(actorID) ?? actorID;
 
   expect({
+    actors: seen.actors.map((actor) => actor.role).toSorted(),
     conversation: seen.conversation.map((message) => ({
       from:
         message.author.kind === 'actor'
@@ -57,6 +58,7 @@ test('it captures who said, asked and was asked what in the old installation', a
       result: origin.result,
     })),
   }).toStrictEqual({
+    actors: ['assistant', 'host', 'owner', 'reader', 'screen', 'sign-in'],
     conversation: [
       { from: 'owner', text: 'When do the beans want water?' },
       { from: 'assistant', text: 'Water the beans tonight.' },
