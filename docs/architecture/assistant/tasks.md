@@ -36,10 +36,10 @@ A task can pass on only what it had when its work began and still has now. A tas
 access to an account cannot give it to another task. A task that just gained access has to reach its
 next start before it can pass that access on.
 
-A check that the assistant opens beside the conversation follows the same rule. Suppose the
-assistant opens one to compare ferry fares and lets it do nothing but start tasks. A task that the
-check starts gets none of the user's notes or memory, and the check can't add them to a task that
-already exists.
+A check that the assistant opens beside the conversation can pass on only what it has itself.
+Suppose the assistant opens one to compare ferry fares and lets it do nothing but start and change
+tasks. A task that the check starts gets none of the user's notes or memory, and the check can't add
+them to a task that already exists.
 
 A scheduled task can start while the user is away. If it needs access the user's
 [rules](../policy/rules.md) don't cover, nixie can offer to save a rule for that task. The user can

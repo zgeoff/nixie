@@ -38,6 +38,10 @@ When the assistant opens a check with only a few tools, the check also starts wi
 tools would have shown it. A check that can't use memory gets no pinned memory, and one that can't
 open skills never hears which skills exist.
 
+The user can write in a check's thread after the check has finished. The assistant then carries on
+from what was said there and keeps the check's limits. It can't read other checks that the finished
+one started, or the raw results of that check's tools, because the right to read them ended with it.
+
 ## Who gets the next step
 
 The runner marks what it read, and nixie keeps track of an unfinished step. A restart after the read
