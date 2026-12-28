@@ -942,6 +942,7 @@ rules.rule-written clear{versions:{change:string,version:number}} payload{body:{
 rules.rule-written clear{versions:{change:string,version:number}} payload{body:{effects:[string],name:string,ruling:string}} references[] attachments[]
 rules.suggestion-ended clear{ended:string,endedAtMs:number} payload{} references[] attachments[]
 rules.suggestion-made clear{answerIDs:[string]} payload{actor:{id:string,label:string},alikeKey:string,answers:[{answerID:string,atMs:number}],anyArguments:[string],body:{actors:[string],cause:[string],checks:[{arg:string,op:string,value:string}|{arg:string,op:string}],effects:[string],impact:{destinations:string},name:string,ruling:string,uses:[{in:[string],type:string}]}} references[] attachments[]
+rules.task-rule-written clear{actionID:string,blocks:number,change:string,leavesSome:boolean,taskID:string,taskType:string,version:number} payload{operations:[string]} references[] attachments[]
 rules.task-rule-written clear{actionID:string,blocks:number,change:string,leavesSome:boolean,taskID:string,taskType:string,version:number} payload{} references[] attachments[]
 sandboxes.began clear{key:null,kind:string,matters:boolean,spec:string} payload{} references[] attachments[]
 sandboxes.began clear{key:string,kind:string,matters:boolean,spec:string} payload{} references[] attachments[]
