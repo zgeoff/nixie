@@ -1,6 +1,10 @@
+import { match } from 'ts-pattern';
 import { PLACE_LIST_NAME } from '../constants.ts';
 import { isPlacesMatch } from '../match/is-places-match.ts';
 import { isSiteKind } from '../match/is-site-kind.ts';
+import { normalizeAddress } from '../match/normalize-address.ts';
+import { normalizeHost } from '../match/normalize-host.ts';
+import { normalizeOrigin } from '../match/normalize-origin.ts';
 import { pickFixedMatch } from '../match/pick-fixed-match.ts';
 import type { RuleBody, RuledAction, RuledPlace } from '../types.ts';
 import { isMetBy } from './is-met-by.ts';
@@ -150,9 +154,71 @@ function isPartlyDenied(rule: RuleBody, action: RuledAction, pattern: RuledPlace
 
       const reaching = buildReachingAction(action, { kind: entry.kind, id });
 
-      return isPlacesMatch(reach, reaching.impact, true) && isMetBy(rule, reaching);
+      if (isPlacesMatch(reach, reaching.impact, true)) {
+        return isMetBy(rule, reaching);
+      }
+
+      if (entry.kind !== pattern.kind || !id.includes('*')) {
+        return false;
+      }
+
+      const shared = buildReachingAction(action, {
+        kind: entry.kind,
+        id: buildOverlapCandidate(pattern, id),
+      });
+
+      return isPlacesMatch(reach, shared.impact, true) && isMetBy(rule, shared);
     }),
   );
+}
+
+function buildOverlapCandidate(pattern: RuledPlace, denied: string): string {
+  const normalize = (id: string) =>
+    match(pattern.kind)
+      .with('address', () => normalizeAddress(id))
+      .with('host', () => normalizeHost(id))
+      .with(
+        'origin',
+        'payment-frame',
+        () => normalizeOrigin({ name: id, within: undefined }).origin,
+      )
+      .otherwise(() => id.normalize('NFC'));
+
+  const left = normalize(pattern.id);
+  const right = normalize(denied);
+  const leftAt = left.lastIndexOf('@');
+  const rightAt = right.lastIndexOf('@');
+
+  if (pattern.kind === 'address' && leftAt !== -1 && rightAt !== -1) {
+    const local = buildCandidate(left.slice(0, leftAt), right.slice(0, rightAt));
+    const domain = buildCandidate(left.slice(leftAt + 1), right.slice(rightAt + 1));
+
+    return `${local}@${domain}`;
+  }
+
+  return buildCandidate(left, right);
+}
+
+function buildCandidate(left: string, right: string): string {
+  if (!left.includes('*')) {
+    return left;
+  }
+
+  if (!right.includes('*')) {
+    return right;
+  }
+
+  const first = left.split('*');
+  const second = right.split('*');
+  const prefix = first[0] ?? '';
+  const suffix = first.at(-1) ?? '';
+
+  return [
+    right.startsWith(prefix) ? second[0] : prefix,
+    ...first.slice(1, -1),
+    ...second.slice(1, -1),
+    right.endsWith(suffix) ? second.at(-1) : suffix,
+  ].join('*');
 }
 
 function collectWholeKinds(rule: RuleBody): string[] {

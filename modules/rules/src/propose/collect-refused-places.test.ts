@@ -121,6 +121,35 @@ test.each<{
 });
 
 test.each([
+  ['lee*', '*@example.org', ['notebook.write']],
+  ['LEE*@*', '*@example.org', ['notebook.write']],
+  ['*@EXAMPLE.ORG', 'lee*@*', ['notebook.write']],
+  ['l*e*@*', '*x@example.org', ['notebook.write']],
+  ['lee*@*', 'sam*@example.org', []],
+  ['lee*@outside.*', '*@example.*', []],
+  ['lee*@*', '*@excepted.org', []],
+])('it checks whether denying %s can stop a tool granted %s', (denied, granted, mayRefuse) => {
+  const collected = collectRefusedPlaces({
+    rules: [
+      {
+        name: 'blocked',
+        ruling: 'deny',
+        effects: ['notebook.write'],
+        impact: { destinations: [{ kind: 'address', in: [denied] }] },
+        except: [{ impact: { destinations: [{ kind: 'address', in: ['lee*@excepted.org'] }] } }],
+      },
+    ],
+    actions: [
+      buildMockRuledAction(),
+      buildMockRuledAction({ operation: 'notebook.read', effects: ['notebook.read'] }),
+    ],
+    places: [{ line: `address ${granted}`, place: { kind: 'address', id: granted } }],
+  });
+
+  expect(collected).toStrictEqual({ kinds: [], lines: [], mayRefuse });
+});
+
+test.each([
   ['LEE@EXAMPLE.ORG', ['notebook.write']],
   ['lee*@EXAMPLE.ORG', ['notebook.write']],
   ['lee*@outside.test', []],
