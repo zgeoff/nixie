@@ -276,12 +276,14 @@ test('it gives the conversation and a task the activity, and only you what a pas
   }).toStrictEqual({ conversation: [true, false], tasks: [true, false], result: ['you'] });
 });
 
-test('it knows each memory tool that a task may hold, so a task without memory gets none', () => {
+test('it knows each memory tool that a task may hold and the tool that opens a moment, so a task without memory gets none', () => {
   const ctx = setupTest();
   const tasks = ctx.build().built.assistant.listTaskTools();
 
   expect(
-    tasks.map((tool) => tool.operation).filter((operation) => operation.startsWith('memory.')),
+    tasks
+      .map((tool) => tool.operation)
+      .filter((operation) => operation.startsWith('memory.') || operation === 'moments.read'),
   ).toIncludeSameMembers([...TASK_SETTING_TOOLS.memoryReads, ...TASK_SETTING_TOOLS.memoryWrites]);
 });
 
