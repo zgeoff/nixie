@@ -22,7 +22,7 @@ export function pickThreadHolds(
   const lacks = new Set(withheld);
 
   // The column names all the tools of one bringer at once.
-  const tools = facts.tools.filter(
+  const given = facts.tools.filter(
     (tool) =>
       !lacks.has(tool.operation) &&
       (tool.broughtBy === null || !lacks.has(toBroughtReach(tool.broughtBy))),
@@ -34,7 +34,7 @@ export function pickThreadHolds(
   const hasSkills = !settingTools.skillReads.some((name) => lacks.has(name));
 
   const isWhole =
-    tools.length === facts.tools.length &&
+    given.length === facts.tools.length &&
     triggers.length === facts.triggers.length &&
     hasMemory &&
     hasSkills;
@@ -42,6 +42,10 @@ export function pickThreadHolds(
   if (isWhole) {
     return null;
   }
+
+  // A tool that nixie can't run yet is in no thread's column, so the names never tell that the thread
+  // lacks it. A task would keep it for the day nixie can.
+  const tools = given.filter((tool) => tool.canRun);
 
   return {
     actions: [

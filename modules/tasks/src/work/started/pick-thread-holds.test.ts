@@ -9,6 +9,7 @@ function setupTest() {
       { name: 'diary_find', operation: 'diary.find', broughtBy: null, canRun: true },
       { name: 'manual_open', operation: 'manual.open', broughtBy: null, canRun: true },
       { name: 'orchard_prune', operation: 'orchard.prune', broughtBy: 'servers', canRun: true },
+      { name: 'kiln_fire', operation: 'kiln.fire', broughtBy: null, canRun: false },
     ],
     triggers: ['mail.arrived'],
     settingTools: {
@@ -47,6 +48,15 @@ test('it leaves out the tools and the triggers that the thread was not given', (
     skills: ['prune'],
     accounts: [{ type: 'mail.account', id: 'quay' }],
     context: { persona: true, memory: true },
+  });
+});
+
+test('it leaves out a tool that nixie cannot run yet, which no name tells that the thread lacks', () => {
+  const ctx = setupTest();
+
+  expect(ctx.pick(['shed.dig'])?.actions).not.toContainEqual({
+    name: 'kiln.fire',
+    source: 'nixie',
   });
 });
 

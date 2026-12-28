@@ -332,6 +332,36 @@ test('it gives a task that a check starts only what the check has', async () => 
   ]);
 });
 
+test('it shows on the card of a task that a check starts only what the check can give it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.askBefore('tasks.create');
+
+  await ctx.runCheck(
+    ['tasks_create', 'notebook_read'],
+    [{ name: 'tasks_create', input: { name: 'Audit the day', brief: 'Say how it went.' } }],
+  );
+
+  const open = await ctx.nixie.you.act('kernel.questions', { state: 'open' });
+
+  expect(open).toMatchObject({
+    value: [
+      {
+        description: {
+          value: {
+            fields: [
+              { label: 'Name', value: 'Audit the day' },
+              { label: 'Brief', value: 'Say how it went.' },
+              { label: 'Tools', value: 'notebook.read' },
+              { label: 'Reads the memory', value: 'No' },
+            ],
+          },
+        },
+      },
+    ],
+  });
+});
+
 test('it gives a check that a check starts only what the first one has', async () => {
   const ctx = await setupTest();
 

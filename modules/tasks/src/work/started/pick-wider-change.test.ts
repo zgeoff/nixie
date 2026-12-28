@@ -52,6 +52,20 @@ test('it names the tools and the triggers a change adds that the thread was not 
   });
 });
 
+test('it names a tool a change adds that nixie cannot run yet, for a thread that was given few', () => {
+  const ctx = setupTest();
+  const kiln = { name: 'kiln_fire', operation: 'kiln.fire', broughtBy: null, canRun: false };
+
+  const wider = pickWiderChange(
+    ctx.before,
+    { ...ctx.before, actions: [{ name: 'kiln.fire', source: 'nixie' }] },
+    ['shed.sow'],
+    { ...ctx.facts, tools: [...ctx.facts.tools, kiln] },
+  );
+
+  expect(wider).toStrictEqual({ actions: ['kiln_fire'], skills: [], context: [] });
+});
+
 test('it leaves a task what it had, though the thread was not given that', () => {
   const ctx = setupTest();
 
