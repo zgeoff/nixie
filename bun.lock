@@ -984,7 +984,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/events": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
