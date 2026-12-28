@@ -69,7 +69,7 @@ export function agents(options: AgentsOptions) {
 
     // Refuses an agent what its profile doesn't give it, in front of the distribution's policy. It
     // reads the profile as committed now, so a change or a retirement holds from the next action.
-    // A request for a new agent by anyone but the user asks, whatever that policy allows.
+    // Under creationApproval, a request for a new agent by anyone but the user asks.
     guardPolicy: (policy: Policy): Policy =>
       kit.policy(async (input, tx) => {
         const refusal = await readAccessRefusal(tx, parts, input);

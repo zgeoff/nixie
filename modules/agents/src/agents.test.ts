@@ -22,7 +22,6 @@ async function setupTest() {
       listPermitted: () => permitted,
       keptOperations: [],
       memoryOperations: [],
-      creationQuestionLimitMs: 500,
     });
 
     current.value = registry;

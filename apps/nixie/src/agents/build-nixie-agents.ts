@@ -50,6 +50,8 @@ export function buildNixieAgents(
     },
     keptOperations: AGENT_KEPT_OPERATIONS,
     memoryOperations: Object.keys(needs.memory.operations),
-    creationQuestionLimitMs: needs.lapseDays * DAY_MS,
+
+    // In nixie a new agent always needs your yes, a rule of yours included.
+    creationApproval: { questionLimitMs: needs.lapseDays * DAY_MS },
   });
 }

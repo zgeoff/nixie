@@ -24,7 +24,6 @@ async function setupTest() {
     ],
     keptOperations: ['shed.peek'],
     memoryOperations: ['shed.recall'],
-    creationQuestionLimitMs: 500,
   });
 
   const kit = defineFeature<object>()({ name: 'shed', subjects: {}, migrations: [] });

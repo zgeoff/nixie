@@ -15,7 +15,6 @@ async function setupTest() {
       listPermitted: () => [{ operation: 'agents.list', toolName: 'agents_list' }],
       keptOperations: [],
       memoryOperations: [],
-      creationQuestionLimitMs: 500,
     });
 
     current.value = registry;

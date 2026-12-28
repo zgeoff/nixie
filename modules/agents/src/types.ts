@@ -31,8 +31,10 @@ export interface AgentsOptions {
   // What reaches the shared memory, which an agent with shared memory off can't use.
   readonly memoryOperations: readonly string[];
 
-  // How long the question about a new agent waits, when a rule would have let the request run.
-  readonly creationQuestionLimitMs: number;
+  // Makes a request for a new agent by anyone but the user wait for their yes, though the policy
+  // allows it. questionLimitMs is how long that question waits when a rule would have let the
+  // request run. Left out, the distribution's policy alone decides.
+  readonly creationApproval?: { readonly questionLimitMs: number };
 }
 
 export interface AgentIdentity {
