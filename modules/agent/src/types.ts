@@ -106,6 +106,9 @@ export interface TurnEnded {
 
   // Why the turn failed, for a thread that tells its own reader.
   readonly failure?: TurnFailure;
+
+  // The agent ended the turn on purpose with no more text.
+  readonly isSilent?: true;
 }
 
 // One model request's end, in the transaction that records it, so a restart never counts it twice.

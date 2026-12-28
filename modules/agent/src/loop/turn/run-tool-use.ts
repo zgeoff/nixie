@@ -1,9 +1,6 @@
-import type { ReadTx } from '@heynixie/kernel';
 import { LOOP_KINDS, SILENT_END_NAME } from '../constants.ts';
-import type { LoopRecord, ToolUseRef } from '../state/types.ts';
-import type { LoopScope } from '../types.ts';
+import type { ToolUseRef } from '../state/types.ts';
 import { buildToolUse } from './build-tool-use.ts';
-import { pickWords } from './pick-words.ts';
 import { readSentTools } from './read-sent-tools.ts';
 import { readToolUseInput } from './read-tool-use-input.ts';
 import { runKeyedToolUse } from './run-keyed-tool-use.ts';
@@ -44,40 +41,12 @@ export async function runToolUse(run: StepRun, turnID: string, ref: ToolUseRef):
   return runKeyedToolUse(run, { turnID, ref, use: buildToolUse(run, ref, read) });
 }
 
-// Ends the turn with nothing sent, unless the owner wrote in it: an owner's message gets a reply.
+// Ends the turn with nothing more sent. It asks no permission, whoever wrote in the turn.
 async function runSilentEnd(run: StepRun, turnID: string, ref: ToolUseRef): Promise<Moved> {
-  const hasOwnerMessage = await run.ctx.read((tx) => readHasOwnerInput(tx, run.records, turnID));
-
   await writeLoopEvent(run, LOOP_KINDS.toolUseEnded, {
-    clear: {
-      turnID,
-      toolUseID: ref.id,
-      outcome: hasOwnerMessage ? 'invalid' : 'done',
-      ...(hasOwnerMessage ? {} : { endsTurn: true }),
-    },
-    payload: hasOwnerMessage
-      ? {
-          text: `This turn holds a message from ${run.runtime.ownerName}, so reply to it.`,
-          isError: true,
-        }
-      : { text: 'This turn ends with nothing sent. Write no more text.', isError: false },
+    clear: { turnID, toolUseID: ref.id, outcome: 'done', endsTurn: true },
+    payload: { text: 'This turn ends with nothing sent. Write no more text.', isError: false },
   });
 
   return 'continue';
-}
-
-async function readHasOwnerInput(
-  tx: ReadTx<LoopScope>,
-  records: readonly LoopRecord[],
-  turnID: string,
-): Promise<boolean> {
-  const inputs = records.filter(
-    (record) => record.kind === 'input' && record.turnID === turnID && !record.wake,
-  );
-
-  const opened = await tx.readPayloads(inputs.map((record) => record.eventID));
-
-  return [...opened.values()].some(
-    (payload) => pickWords(LOOP_KINDS.input, payload)?.from === 'owner',
-  );
 }

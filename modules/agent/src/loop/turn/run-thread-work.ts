@@ -155,13 +155,7 @@ export async function runThreadWork(
       model: model?.model ?? null,
       provider: model?.provider ?? null,
       connectedSeq: model?.connectedSeq ?? null,
-      digest:
-        turn === null
-          ? null
-          : await readTurnDigest(ctx, turn, {
-              readDefinitions,
-              ownerName: runtime.ownerName,
-            }),
+      digest: turn === null ? null : await readTurnDigest(ctx, turn, { readDefinitions }),
       settings: stepRuntime.settings,
       pictureLimit: model === null ? null : stepRuntime.pictureLimit,
       hasContext: runtime.context.length > 0,
@@ -375,7 +369,7 @@ function makeDefinitionsReader(
 async function readTurnDigest(
   ctx: WorkContext,
   turn: OpenTurn,
-  parts: Pick<StepRun, 'readDefinitions'> & Pick<LoopRuntime, 'ownerName'>,
+  parts: Pick<StepRun, 'readDefinitions'>,
 ): Promise<string | null> {
   const isSettled = turn.records.some(
     (record) => record.kind === 'opened' || record.kind === 'request-started',
@@ -387,7 +381,7 @@ async function readTurnDigest(
 
   const definitions = await parts.readDefinitions();
 
-  const starting = pickStartingDefinitions(definitions, parts.ownerName);
+  const starting = pickStartingDefinitions(definitions);
 
   return ctx.read((tx) => Promise.resolve(buildDefinitionsDigest(tx, starting)));
 }

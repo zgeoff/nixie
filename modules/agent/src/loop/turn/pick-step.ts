@@ -39,7 +39,7 @@ export type FailureReason =
   // contextWindow: the window of the model that refused the request, which may not be the thread's now.
   | { readonly kind: 'overflow-after-rebuild'; readonly contextWindow: number };
 
-// silent: a tool use ended the turn with nothing sent.
+// silent: a tool use ended the turn with no more text.
 export type TurnEnd =
   | { readonly outcome: 'finished'; readonly silent?: true }
   | { readonly outcome: 'interrupted' }

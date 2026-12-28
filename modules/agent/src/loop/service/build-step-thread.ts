@@ -240,6 +240,7 @@ export function buildStepThread<S extends Scope>(
                   turnID: end.turnID,
                   outcome: end.outcome,
                   failure: end.failure ?? null,
+                  isSilent: end.isSilent === true,
                 }),
               );
             }

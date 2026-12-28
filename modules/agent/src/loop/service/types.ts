@@ -266,6 +266,10 @@ export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome'> {
   // Why the turn failed, or null for any other end. The thread itself says nothing of it, so the
   // feature tells whoever reads the thread.
   readonly failure: TurnFailure | null;
+
+  // true when the agent ended the turn on purpose with no more text, so words it said earlier are no
+  // final reply. false for a finished turn whose answer was empty.
+  readonly isSilent: boolean;
 }
 
 export interface ModelRequestEnd extends Omit<RequestEnded, 'scopeID'> {

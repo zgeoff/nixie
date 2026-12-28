@@ -975,28 +975,117 @@ test("it ends a turn silently that only a feature's message opened, on a thread 
   });
 });
 
-test('it refuses a silent end in a turn that holds a message from the owner, and the model replies', async () => {
-  const ctx = await setupTest({
-    idleWake: { afterMs: 900_000, renderText: () => 'The clock.' },
-  });
+test('it ends a turn silently after a direct message, and keeps the message through a restart', async () => {
+  const ctx = await setupTest();
 
-  ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] }, { text: 'Here.' });
+  ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] }, { text: 'Oat milk.' });
 
-  await ctx.say('Are you there?');
+  await ctx.say('Remember the oat milk.');
+  await ctx.settle();
+  await ctx.restart();
+
+  const askedBefore = ctx.requests.length;
+
+  await ctx.say('What was it?');
   await ctx.settle();
 
   const log = await ctx.readLog();
 
-  expect({ log, result: ctx.requests[1]?.messages.at(-1) }).toStrictEqual({
-    log: ['said: Here.', 'turn finished'],
-    result: {
-      role: 'result',
-      toolUseID: 'call-1',
-      name: 'turn_end_silently',
-      isError: true,
-      text: 'This turn holds a message from Robin, so reply to it.',
-    },
+  expect({
+    askedBefore,
+    log,
+    ends: ctx.turnEnds.map((end) => ({ outcome: end.outcome, isSilent: end.isSilent })),
+    next: ctx.requests[1]?.messages.map((message) => message.role),
+    first: ctx.requests[1]?.messages[0],
+  }).toStrictEqual({
+    askedBefore: 1,
+    log: ['turn finished', 'said: Oat milk.', 'turn finished'],
+    ends: [
+      { outcome: 'finished', isSilent: true },
+      { outcome: 'finished', isSilent: false },
+    ],
+    next: ['user', 'assistant', 'result', 'user'],
+    first: { role: 'user', text: expect.stringContaining('Remember the oat milk.') },
   });
+});
+
+test('it keeps the words said beside a tool use when the turn then ends silently', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      text: 'Looking at the bed.',
+      toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }],
+    },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
+    { text: 'Yes.' },
+  );
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+  await ctx.say('Done?');
+  await ctx.settle();
+
+  const log = await ctx.readLog();
+
+  expect({
+    log,
+    dug: ctx.dug,
+    said: ctx.requests[2]?.messages.find((message) => message.role === 'assistant'),
+  }).toStrictEqual({
+    log: ['said: Looking at the bed.', 'turn finished', 'said: Yes.', 'turn finished'],
+    dug: ['north'],
+    said: expect.objectContaining({
+      content: expect.arrayContaining([{ type: 'text', text: 'Looking at the bed.' }]),
+    }),
+  });
+});
+
+test('it ends a turn silently while an approval is open, which still runs once approved', async () => {
+  const ctx = await setupTest({ asks: ['garden.dig'] });
+
+  ctx.script(
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
+    { text: 'Dug.' },
+  );
+
+  await ctx.say('Dig the north bed.');
+  await ctx.settle();
+
+  const before = { dug: [...ctx.dug], isSilent: ctx.turnEnds.at(-1)?.isSilent };
+
+  await ctx.approve();
+
+  expect({ before, dug: ctx.dug }).toStrictEqual({
+    before: { dug: [], isSilent: true },
+    dug: ['north'],
+  });
+});
+
+test('it tells its feature a silent end apart from an empty answer and a failed turn', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
+    { text: '' },
+    { fail: { error: 'invalid_request', detail: 'bad request' } },
+  );
+
+  await ctx.say('One.');
+  await ctx.settle();
+  await ctx.say('Two.');
+  await ctx.settle();
+  await ctx.say('Three.');
+  await ctx.settle();
+
+  expect(
+    ctx.turnEnds.map((end) => ({ outcome: end.outcome, isSilent: end.isSilent })),
+  ).toStrictEqual([
+    { outcome: 'finished', isSilent: true },
+    { outcome: 'finished', isSilent: false },
+    { outcome: 'failed', isSilent: false },
+  ]);
 });
 
 test('it keeps a summary made in a woken turn that ends silently, and sends the next turn the same conversation', async () => {

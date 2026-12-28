@@ -40,6 +40,7 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
       turnID,
       outcome: end.outcome,
       ...(failure === null ? {} : { failure }),
+      ...(isSilent ? { isSilent } : {}),
       ...pickOpenedScope(run.records, turnID),
     });
   });
