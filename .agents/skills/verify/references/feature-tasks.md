@@ -47,7 +47,7 @@ user can read, message, change and stop it on its own page.
   isn't working, the command says so.
 - lapse: a card nobody answers lapses after 14 days, and the task goes on asking. Move the clock a
   day at a time, the most that `advance-clock` takes.
-- restored: after a [backup restore](feature-backups.md), check the list of tasks it cut off.
+- restored: after you [restore a backup](feature-backups.md), check the list of interrupted tasks.
 
 ## How a user reaches it
 
@@ -169,7 +169,7 @@ bun verify action advance-to-task --name 'Harbour log'
 ## Gotchas
 
 - Without `actions`, a task gets the task tools available to its creator. To delegate `tasks_create`
-  or `tasks_stop`, name each explicitly. `[]` grants neither and names no other tools.
+  or `tasks_stop`, list each one you want to grant. Use `[]` to grant no extra tools.
 - The turns of a task run count each request to the model. A reply with one call in `--tool-calls`
   uses three, because the model searches for the tool first.
 - Give each `script-reply` a `--text`, also beside `--tool-calls`, because the command refuses one

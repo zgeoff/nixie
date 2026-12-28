@@ -21,8 +21,9 @@ stands in front of the user's until the user retires it.
 - card: the user reads on the card of a waiting edit what it replaces, and can change the
   replacement.
 - cover: a skill that names tools in its header shows itself before the first call of one of them.
-- task: a task can read the skills it names. In the [tasks map](feature-tasks.md), add
-  `"skills":["kites"]` to the input of `tasks_create` in `--tool-calls` after saving that skill.
+- task: a task can read the skills you name when you create it. Save the skill `kites` first. In the
+  [tasks map](feature-tasks.md) example, add `"skills":["kites"]` to the `tasks_create` input in
+  `--tool-calls`.
 
 ## How a user reaches it
 

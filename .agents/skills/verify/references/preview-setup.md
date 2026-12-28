@@ -29,7 +29,7 @@ browser that opens it. You share its data with whoever else opens this pull requ
 
 ## Check a feature there
 
-Check which services the map needs before you reset the preview.
+Before you reset the preview, check which services you need for the map.
 
 - To follow a map that queues replies, run `action reset-data --model scripted`, then `sign-in`. The
   preview starts with the real model, and refuses `action script-reply` until then.

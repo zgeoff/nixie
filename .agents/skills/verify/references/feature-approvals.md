@@ -38,8 +38,8 @@ conversation. A card that a call raised pops up on every page but the approvals 
 
 ## How to drive it
 
-No starter rule allows the forget of a note, so nixie holds that call until you write a rule for it.
-Write a note as the [notebook map](feature-notebook.md) says, and queue
+With the starter rules, you decide each time the assistant asks to forget a note. Write a note as
+the [notebook map](feature-notebook.md) says, and queue
 `action script-reply --forget-note <note ID> --text '<reply>'`. Send a message as the
 [chat map](feature-chat.md) says, then queue the reply for the turn that your answer starts, and
 answer in the pop-up:
