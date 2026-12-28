@@ -33,5 +33,6 @@ leaks, secrets and breaking changes.
 
 ## Documentation
 
-Find the setup guides, the examples to copy, the architecture, the designs for what isn't built yet
-and the decisions in the [documentation index](./docs/README.md).
+Follow a message from the browser to a reply in
+[How nixie fits together](./docs/architecture/overview.md). Find guides, examples, runbooks and
+decisions in the [documentation index](./docs/README.md).

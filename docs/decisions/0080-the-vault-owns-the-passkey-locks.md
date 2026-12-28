@@ -15,8 +15,7 @@ and whom to ask to open it for one action.
 An app that leaves the vault out has no table, worker, operation or page of a lock. No core package
 holds locks for a second feature.
 
-The [design of the vault's locks](../design/features/vault-locks.md) holds the contract between the
-two.
+See [how the vault opens a sealed secret](../architecture/policy/secrets.md).
 
 ## Why
 

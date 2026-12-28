@@ -30,7 +30,7 @@ transaction and adds them to the index only after the write commits. The host's 
 within the stop timeout, and the distribution closes it after staging or a refused start.
 
 Find the derived attachment calls in
-[the event log](../architecture/event-log.md#derived-attachments).
+[the event log](../architecture/platform/event-log.md#derived-attachments).
 
 ## Why
 

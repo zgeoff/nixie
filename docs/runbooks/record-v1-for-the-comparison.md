@@ -1,10 +1,10 @@
 # Record v1 for the transcript comparison
 
 Record v1 again when you change the script of the
-[transcript comparison](../architecture/transcript-comparison.md), or when v1 changes what it sends
-the model. The comparison checks v2 against this recording, so an old one hides v1's change. You
-need a clean checkout of v1 that you can write to. Run each command from the root of your v2
-checkout.
+[transcript comparison](../architecture/platform/transcript-comparison.md), or when v1 changes what
+it sends the model. The comparison checks v2 against this recording, so an old one hides v1's
+change. You need a clean checkout of v1 that you can write to. Run each command from the root of
+your v2 checkout.
 
 ## Record
 
@@ -39,7 +39,8 @@ checkout.
    ```
 
 5. Run `bun run comparison`. For each difference it reports, follow
-   [Run it](../architecture/transcript-comparison.md#run-it) to update the expected differences.
+   [Run it](../architecture/platform/transcript-comparison.md#run-it) to update the expected
+   differences.
 
    Expect: the comparison passes.
 

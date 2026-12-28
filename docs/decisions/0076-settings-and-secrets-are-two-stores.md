@@ -19,8 +19,8 @@ sealed secret that another service made opens nothing.
 
 Bootstrap config, meaning the data path, the root key path and the port, comes from the environment.
 The distribution reads it once, before the store opens. The
-[Configuration section of the features doc](../architecture/features.md#configuration) says how a
-feature declares each value.
+[Configuration section of the features doc](../architecture/server/features.md#configuration) says
+how a feature declares each value.
 
 ## Why
 

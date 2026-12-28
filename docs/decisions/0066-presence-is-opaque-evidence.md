@@ -8,7 +8,7 @@
 ## Decision
 
 Presence is proof from a transport that you are there, such as a passkey tap. The transport has the
-[devices service](../design/core/devices-and-taps.md) check the tap, which is bound to the digest of
+[devices service](../architecture/policy/devices.md) check the tap, which is bound to the digest of
 the parsed input. A checked tap covers its session for ten minutes once its action commits. The
 kernel passes the evidence to the policy and records it, and never reads it. A policy that needs
 presence denies with `canRetry` and a detail, `{ level }`, that it shares with the transport. The

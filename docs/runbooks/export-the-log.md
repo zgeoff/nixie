@@ -29,8 +29,9 @@ it. For a copy that nixie can start from, [back up the store](backup-and-restore
 
    Expect: the last 20 events, newest first.
 
-For what each column holds, read
-[Exporting the log](../architecture/event-log.md#exporting-the-log).
+To see the columns in your copy, run `sqlite3 <export_file> '.schema events'`. Read
+[how the server exports the log](../architecture/platform/event-log.md#exporting-the-log) for what
+can change while it writes the file.
 
 ## When it refuses
 

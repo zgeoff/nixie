@@ -11,8 +11,9 @@ The kernel mints a short ID when an event first names a subject, records it in t
 keeps it through rebuilds. A short ID is a three-letter type prefix, an underscore and 4 base-36
 characters, such as `msg_3k9a`, unique across nixie. Start refuses a prefix that isn't three
 lowercase letters, and two kinds of subject that claim one prefix. The kernel claims `act` for
-actions and `qst` for questions. [Features and operations](../architecture/features.md#operations)
-lists the naming rules as Start enforces them.
+actions and `qst` for questions.
+[Features and operations](../architecture/server/features.md#operations) explains why the prefixes
+have to differ.
 
 You and the model share short IDs. The regular tools and the typed client translate full IDs to
 short IDs and back, so a feature doesn't handle short IDs. A feature may look one up itself when the

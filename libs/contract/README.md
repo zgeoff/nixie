@@ -8,7 +8,7 @@
 
   <p>
     <a href="../../docs/README.md">Documentation</a> •
-    <a href="../../docs/architecture/features.md">Features and operations</a>
+    <a href="../../docs/architecture/server/features.md">Features and operations</a>
   </p>
 </div>
 
@@ -67,8 +67,8 @@ ended.
 
 ## Features
 
-- **[Operations](../../docs/architecture/features.md):** `act` runs each operation, with its input,
-  result and refusal typed.
+- **[Operations](../../docs/architecture/server/features.md):** `act` runs each operation, with its
+  input, result and refusal typed.
 - **Live events:** `follow` streams what nixie records, as it happens.
 - **Files:** `uploadFile` and `openFile` send and read a file's bytes.
 
