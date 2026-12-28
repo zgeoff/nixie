@@ -19,7 +19,6 @@ import type {
 import { CALL_PROMPT, SUMMARY_ROLE } from '@heynixie/calls';
 import type { CodingOptions } from '@heynixie/coding';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, collectFeatureNames, instructions } from '@heynixie/instructions';
 import type {
@@ -241,6 +240,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const chatting = buildNixieConversation({
     actors,
     readAgentID: agentThreads.readAgentID,
+    models: needs.modelChoice,
     renderSession: () =>
       instructing.renderSession({
         owner,
@@ -253,13 +253,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readZone,
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
-    readDeviceName: (wired, cause) => {
-      const session = cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE);
-
-      return session === undefined
-        ? Promise.resolve(null)
-        : needs.readDeviceName(wired, session.id);
-    },
+    readSessionDevice: needs.readDeviceName,
     readToolUses: (wired, query) => running.readToolUses(wired, query),
     ...(wakeAfterMs === null
       ? {}
@@ -449,17 +443,19 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const running: AgentService = agent.create<ProviderProfile>({
     harness: parts.model?.harness ?? null,
     ...(guest === undefined ? {} : { guest: sandboxes.persistent(guest) }),
-    model: needs.modelChoice.buildAgentModel({
-      tasks: {
-        feature: TASKS_FEATURE,
-        readTaskModel: tasked.readTaskModel,
-      },
-      readSandboxHost: needs.readSandboxHost,
-      askRoles: { [SUMMARY_ROLE]: 'conversation' },
-      alsoWakesOn: ['rules.rule'],
-      onRequestPriced: needs.onRequestPriced,
-      log: needs.log,
-    }),
+    model: chatting.runsOnThreadModels(
+      needs.modelChoice.buildAgentModel({
+        tasks: {
+          feature: TASKS_FEATURE,
+          readTaskModel: tasked.readTaskModel,
+        },
+        readSandboxHost: needs.readSandboxHost,
+        askRoles: { [SUMMARY_ROLE]: 'conversation' },
+        alsoWakesOn: ['rules.rule'],
+        onRequestPriced: needs.onRequestPriced,
+        log: needs.log,
+      }),
+    ),
     scrubber: needs.secretsService,
     ...(parts.loop === undefined ? {} : { loop: parts.loop }),
     watchedThreadID: CONVERSATION_THREAD_ID,

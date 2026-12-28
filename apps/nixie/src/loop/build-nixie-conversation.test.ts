@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { IDLE_WAKE_SENTENCE } from './constants.ts';
+import { BLIND_SYSTEM_PROMPT, IDLE_WAKE_SENTENCE } from './constants.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 import type { AssistantTestHostOptions } from './test-utils/start-assistant-test-host.ts';
 
@@ -56,7 +56,16 @@ async function setupTest(options: AssistantTestHostOptions = {}) {
   return {
     nixie,
     scripted,
+    usedModels: testHost.usedModels,
     isCheckRequest,
+
+    readThreadIDs: async () => {
+      const found = await nixie.you.act('conversation.find', { originThreadID: 'conversation' });
+
+      invariant(found.kind === 'done', `the find ended ${found.kind}`);
+
+      return found.value.items.map((thread) => thread.threadID);
+    },
 
     // Only the prompt of the task of this name holds it.
     isAuditRequest: (request: ModelRequest) => request.system.includes('Audit the day'),
@@ -409,12 +418,108 @@ test('it gives a blind review none of your context, memory, skills, persona or i
     main: markers.filter((marker) => main.includes(marker)),
     check: markers.filter((marker) => JSON.stringify(check).includes(marker)),
     tools: check?.tools.map((tool) => tool.name),
+    isTold: check?.system.startsWith(BLIND_SYSTEM_PROMPT),
   }).toStrictEqual({
     seeded: ['done', 'done', 'done', 'done'],
     main: markers,
     check: [],
     tools: ['turn_end_silently'],
+    isTold: true,
   });
+});
+
+test('it runs a thread on a model you chose for tasks, and the main chat on its own', async () => {
+  const ctx = await setupTest();
+
+  await ctx.nixie.you.act('models.choose', { task: { provider: 'shed', model: 'orchard-small' } });
+
+  ctx.scripted.push(
+    {
+      when: (request) => !ctx.isCheckRequest(request),
+      toolUses: [
+        {
+          name: 'threads_create',
+          input: {
+            message: 'Price the sailings with a bike.',
+            tools: [],
+            model: { provider: 'shed', model: 'orchard-small' },
+          },
+        },
+      ],
+    },
+    { when: ctx.isCheckRequest, text: 'The morning boat is $42 with the bike.' },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'I started a check.' },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'Take the morning boat.' },
+  );
+
+  await ctx.nixie.you.act('conversation.post', { text: 'Compare the Saturday sailings.' });
+
+  await waitFor(async () => {
+    const [threadID] = await ctx.readThreadIDs();
+
+    invariant(threadID !== undefined, 'the thread is not there yet');
+
+    const state = await ctx.readState(threadID);
+
+    expect(state).toBe('finished');
+  });
+
+  const ran = ctx.scripted.requests.map((request, index) => ({
+    isCheck: ctx.isCheckRequest(request),
+    model: ctx.usedModels[index],
+  }));
+
+  expect({
+    check: [...new Set(ran.filter((one) => one.isCheck).map((one) => one.model))],
+    main: [...new Set(ran.filter((one) => !one.isCheck).map((one) => one.model))],
+  }).toStrictEqual({ check: ['orchard-small'], main: ['orchard-large'] });
+});
+
+test.each([
+  {
+    situation: 'you chose for nothing',
+    model: { provider: 'shed', model: 'orchard-small' },
+  },
+  {
+    situation: 'would run at an effort it does not take',
+    model: { provider: 'home', model: 'orchard-large', effort: 'boundless' },
+  },
+  {
+    situation: 'another upstream would answer',
+    model: { provider: 'home', model: 'orchard-large', upstream: 'elsewhere' },
+  },
+])('it refuses a thread on a model that $situation', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.scripted.push(
+    {
+      when: (request) => !ctx.isCheckRequest(request),
+      toolUses: [
+        {
+          name: 'threads_create',
+          input: { message: 'Price the sailings with a bike.', tools: [], model: row.model },
+        },
+      ],
+    },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'I could not use that model.' },
+  );
+
+  await ctx.nixie.you.act('conversation.post', { text: 'Compare the Saturday sailings.' });
+
+  await waitFor(async () => {
+    const main = await ctx.readMainTexts();
+
+    expect(main).toContain('I could not use that model.');
+  });
+
+  const threads = await ctx.readThreadIDs();
+
+  const told = JSON.stringify(ctx.scripted.requests.at(-1)?.messages);
+
+  expect({
+    threads,
+    isTold: told.includes('No model you can use has that name.'),
+  }).toStrictEqual({ threads: [], isTold: true });
 });
 
 test('it gives a task that may list actions nothing the user said in the main chat', async () => {
