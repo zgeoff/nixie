@@ -207,7 +207,7 @@ export const NOTICE_WAITS = { presenceSeconds: 120, batchSeconds: 30 } as const;
 export const PACKAGE_REGISTRY = 'https://registry.npmjs.org';
 
 // The tools that cost money for every use, each with its label. A tool shows on the page before its
-// feature is in.
+// first use.
 export const PAID_TOOLS = {
   'web.search': 'Web search',
   'images.draw': 'Drawing',

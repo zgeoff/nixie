@@ -30,6 +30,10 @@ type NameFor<Feature extends string> = `${CoreFeature | Feature}.${string}`;
 // The operations of this distribution that a feature declares.
 type OperationOf<Feature extends string> = Extract<OperationName, `${Feature}.${string}`>;
 
+// A forget that a feature declares. The contract names only what the browser may call, and a card can
+// ask about a forget that the assistant alone may call.
+type ForgetOf<Feature extends string> = `${Feature}.forget` | `${Feature}.forget-${string}`;
+
 // The reads to do again when the stream sends an event whose kind starts with the prefix.
 export interface LiveWatch {
   readonly subjectPrefixes?: readonly string[];
@@ -274,7 +278,7 @@ export interface WebModule<Feature extends string> {
 
   // The operations of this module's feature that erase the user's text for good. The card that asks
   // about one says that backups made before it keep the text.
-  readonly erasingOperations?: readonly OperationOf<Feature>[];
+  readonly erasingOperations?: readonly (OperationOf<Feature> | ForgetOf<Feature>)[];
 
   // The operations of this module's feature that run a program. The card that asks about one keeps
   // the program out of its fields and shows it in a closed part, "What nixie will run".

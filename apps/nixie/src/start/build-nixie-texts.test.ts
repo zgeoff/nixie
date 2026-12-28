@@ -356,6 +356,35 @@ test('it lets the assistant forget a text without asking', async () => {
   expect(forgotten.kind).toBe('done');
 });
 
+test('it puts the forget of a text on a card when your own rule asks about it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask before forgetting texts', ruling: 'ask', effects: ['texts.forget'] },
+  });
+
+  ctx.twilio.deliver({ from: '+15550100001', body: 'The gate code is 5521' });
+
+  await ctx.connect();
+
+  const textID = await waitFor(async () => {
+    const listed = await ctx.assistant.act('texts.list', {});
+
+    invariant(listed.kind === 'done' && listed.value.texts[0] !== undefined, 'the text is in');
+
+    return listed.value.texts[0].textID;
+  });
+
+  const asked = await ctx.assistant.act('texts.forget', { textID });
+  const cards = await ctx.readCards();
+
+  expect({
+    asked: asked.kind,
+    cards: cards.map((card) => card.operation),
+  }).toStrictEqual({ asked: 'asked', cards: ['texts.forget'] });
+});
+
 test('it offers your browser the number alone, and no text', async () => {
   const ctx = await setupTest();
   const offered = await ctx.listOffered();
