@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { NewEvent } from '@heynixie/kernel';
 import { createProjectionStore } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
+import { createTestStore } from '@heynixie/storage/test-utils';
 import type { TasksTables } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { WORK_MIGRATIONS } from '../schema/work-migrations.ts';
@@ -372,7 +373,7 @@ test('it keeps what the rules of a task cover until the task comes back from a s
   }).toStrictEqual({ live: [kept], rebuilt: [kept] });
 });
 
-test('it counts a forgotten run’s turns exactly once live and after a rebuild', async () => {
+test('it counts a historically erased task run’s turns exactly once live and after a rebuild', async () => {
   const ctx = await setupTest();
 
   await ctx.appendTask(
@@ -399,4 +400,59 @@ test('it counts a forgotten run’s turns exactly once live and after a rebuild'
   ]);
 
   expect(rows.rebuilt).toStrictEqual(rows.live);
+});
+
+test('it upgrades ended runs without guessing which transcripts to erase', async () => {
+  const owner = buildOwner<TasksTables>('tasks', WORK_MIGRATIONS);
+
+  const store = await createTestStore([{ name: 'tasks', migrations: WORK_MIGRATIONS.slice(0, 3) }]);
+
+  await store.withWriteTransaction(async (tx) => {
+    await owner
+      .toTables(tx)
+      .insertInto('tasks_runs')
+      .values({
+        run_id: 'run-1',
+        task_id: 'task-1',
+        thread_id: 'thread-1',
+        definition_event_id: 'definition-1',
+        definition: JSON.stringify(buildMockDefinition()),
+        state: 'done',
+        used_turns: 1,
+        used_dollars: 0,
+        unpriced: 0,
+        reply_event_id: null,
+        report_event_id: null,
+        failure_event_id: null,
+        opened_seq: 1,
+        opened_at_ms: 1000,
+        ended_at_ms: 2000,
+        last_active_at_ms: 2000,
+        started_on: null,
+        due_at_ms: null,
+        is_late: 0,
+        has_unheard: 0,
+        is_transcript_erased: 0,
+      })
+      .execute();
+  });
+
+  await store.runMigrations([owner], 3000);
+
+  const rows = await store.withReadTransaction(async (tx) => {
+    const db = owner.toTables(tx);
+
+    return {
+      pending: await db.selectFrom('tasks_transcript_cleanup').selectAll().execute(),
+      runs: await db
+        .selectFrom('tasks_runs')
+        .select(['thread_id', 'is_transcript_erased'])
+        .execute(),
+    };
+  });
+
+  expect(rows).toStrictEqual({
+    pending: [],
+    runs: [{ thread_id: 'thread-1', is_transcript_erased: 0 }],
+  });
 });

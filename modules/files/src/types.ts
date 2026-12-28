@@ -285,6 +285,9 @@ export interface FilesTables {
     made_with_type: string | null;
     made_with_id: string | null;
 
+    // Older saves listed what they copied, which need not be the owner.
+    has_legacy_reference: number;
+
     // 1 when every thread may open it
     is_shared: number;
 

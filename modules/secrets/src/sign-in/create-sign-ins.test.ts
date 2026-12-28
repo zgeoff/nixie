@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import { SendRefusedError } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -18,6 +19,7 @@ import type { SignInReturn } from './types.ts';
 
 async function setupTest() {
   const judged: unknown[] = [];
+  const onTrade = { work: () => {} };
 
   // The works that the rules refuse, by the name a rule knows them by.
   const denied = new Set<string>();
@@ -131,6 +133,10 @@ async function setupTest() {
       connect: (...given) => getLatest().unsealing.connect(...given),
     }),
     policy: (_wired, input) => {
+      if (input.operation === 'secrets.sign-in') {
+        onTrade.work();
+      }
+
       if (input.operation.startsWith('secrets.')) {
         judged.push([input.operation, input.impact.contacts]);
       }
@@ -189,6 +195,7 @@ async function setupTest() {
     logged,
     provider,
     onKeep,
+    onTrade,
     finish,
     connect,
     list,
@@ -213,6 +220,17 @@ async function setupTest() {
       heard.length = 0;
 
       return signedIn.ref;
+    },
+
+    // Damages the one token that the log holds.
+    damageToken: async () => {
+      const opened = await now.host.readOpenedLog();
+
+      const stored = opened.find((event) => event.envelope.kind === 'secrets.secret-stored');
+
+      invariant(stored !== undefined, 'a token is kept');
+
+      await seedDamagedPayload(now.host.store, stored.envelope.eventID);
     },
     remove: (ref: string) =>
       now.host.host.writePorts((wired) => current.parts.accounts.remove({ wired }, ref)),
@@ -477,6 +495,55 @@ test('it ends the older sign-in of a feature for the same site, whichever type e
   expect(answer).toStrictEqual({ kind: 'refused', reason: 'not-found' });
 });
 
+test('it sends no code when the initiating action is forgotten between return and exchange', async () => {
+  const ctx = await setupTest();
+  const client = await ctx.putClient();
+  const begun = await ctx.connect({ client });
+
+  const judging = Promise.withResolvers<void>();
+
+  ctx.onTrade.work = judging.resolve;
+
+  const finishing = ctx.finish({ state: begun.state });
+
+  await judging.promise;
+
+  const forgotten = await ctx.now.host
+    .capability()
+    .actByName('kernel.forget', { subject: { type: 'kernel.action', id: begun.actionID } }, {});
+
+  invariant(forgotten.kind === 'done', forgotten.kind);
+
+  const answer = await finishing;
+
+  expect({ answer, requests: ctx.requests.length }).toStrictEqual({
+    answer: { kind: 'refused', reason: 'not-found' },
+    requests: 0,
+  });
+});
+
+test('it keeps nothing when the initiating action was forgotten while the provider answered, and revokes the token', async () => {
+  const ctx = await setupTest();
+  const begun = await ctx.connect();
+
+  ctx.provider.token = async () => {
+    await ctx.now.host
+      .capability()
+      .actByName('kernel.forget', { subject: { type: 'kernel.action', id: begun.actionID } }, {});
+
+    return Response.json({ access_token: 'access-turnip-1', refresh_token: 'refresh-turnip-1' });
+  };
+
+  const answer = await ctx.finish({ state: begun.state });
+  const listed = await ctx.list();
+
+  expect({ answer, kept: listed.kept, revoked: ctx.requests[1] }).toStrictEqual({
+    answer: { kind: 'refused', reason: 'not-found' },
+    kept: [],
+    revoked: { to: '/revoke', token: 'refresh-turnip-1', client_id: 'nixie-garden' },
+  });
+});
+
 test('it keeps nothing for a session that locked while the provider answered, and revokes the token', async () => {
   const ctx = await setupTest();
   const begun = await ctx.connect();
@@ -667,28 +734,28 @@ test('it answers other-account for a consent again with another account, and kee
 
 test.each([
   {
-    title: 'keeps activity for the same verified account',
+    title: 'keeps activity and drops the old token for the same verified account',
     before: true,
     after: true,
-    expected: 'present',
+    why: 'dropped',
   },
   {
-    title: 'keeps activity without a new identity',
+    title: 'keeps activity and forgets the old token without a new identity',
     before: true,
     after: false,
-    expected: 'present',
+    why: 'forget',
   },
   {
-    title: 'keeps activity without a previous identity',
+    title: 'keeps activity and forgets the old token without a previous identity',
     before: false,
     after: true,
-    expected: 'present',
+    why: 'forget',
   },
   {
-    title: 'keeps activity when neither sign-in identifies the account',
+    title: 'keeps activity and forgets the old token when neither sign-in identifies the account',
     before: false,
     after: false,
-    expected: 'present',
+    why: 'forget',
   },
 ])('it $title', async (row) => {
   const ctx = await setupTest();
@@ -730,12 +797,15 @@ test.each([
     result,
     activity: action.settled?.kind,
     list: list.settled?.kind,
-    versions: tokens.map((token) => token.kind),
+    versions: tokens,
   }).toStrictEqual({
     result: { kind: 'finished', to: '/plots' },
-    activity: row.expected,
-    list: row.expected,
-    versions: ['erased', 'present'],
+    activity: 'present',
+    list: 'present',
+    versions: [
+      { kind: 'erased', erasedAtMs: expect.any(Number), why: row.why },
+      { kind: 'present', payload: expect.objectContaining({ value: 'refresh-fern-2' }) },
+    ],
   });
 
   const current = await history.act('kernel.activity', {});
@@ -749,6 +819,61 @@ test.each([
   expect(JSON.stringify([activity.value, current.value, list])).not.toMatch(
     /refresh-fern|access-of-fern/u,
   );
+});
+
+test.each([
+  {
+    title: 'leaves a damaged old token in the log for the same verified account',
+    answer: () => buildAccountAnswer('fern', 'refresh-fern-2'),
+    expected: { kind: 'damaged', detail: expect.any(String) },
+  },
+  {
+    title: 'erases a damaged old token when the new sign-in names no account',
+    answer: () => Response.json({ access_token: 'access-2', refresh_token: 'refresh-fern-2' }),
+    expected: { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+  },
+])('it $title', async (row) => {
+  const ctx = await setupTest();
+  const ref = await ctx.signInAs('fern', 'refresh-fern-1');
+
+  await ctx.damageToken();
+
+  const begun = await ctx.connect({ replaces: ref });
+
+  ctx.provider.token = () => Promise.resolve(row.answer());
+
+  const result = await ctx.finish({ state: begun.state });
+  const tokens = await ctx.now.host.readKindPayloads('secrets.secret-stored');
+
+  expect({ result, tokens }).toStrictEqual({
+    result: { kind: 'finished', to: '/plots' },
+    tokens: [row.expected, { kind: 'present', payload: { value: 'refresh-fern-2', label: null } }],
+  });
+});
+
+test('it leaves the old token in the log when it is damaged while the provider renews it', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.signInAs('fern', 'refresh-fern-1');
+
+  // A restart leaves no live token, so the next read renews.
+  await ctx.restartWith('restart');
+
+  ctx.provider.token = async () => {
+    await ctx.damageToken();
+
+    return buildAccountAnswer('fern', 'refresh-fern-2');
+  };
+
+  const read = await ctx.read(ref);
+  const tokens = await ctx.now.host.readKindPayloads('secrets.secret-stored');
+
+  expect({ read, tokens }).toStrictEqual({
+    read: 'beds for Bearer [secret removed]',
+    tokens: [
+      { kind: 'damaged', detail: expect.any(String) },
+      { kind: 'present', payload: { value: 'refresh-fern-2', label: null } },
+    ],
+  });
 });
 
 test('it gives a sign-in made again to the same account its old ref', async () => {

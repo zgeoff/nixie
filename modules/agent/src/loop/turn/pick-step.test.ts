@@ -92,7 +92,6 @@ function setupTest(hasContext = false) {
       turnID: 't-1',
       toolUseID,
       outcome,
-      sources: [],
       shownItems: [],
       loads: [],
       endsTurn: false,
@@ -103,7 +102,6 @@ function setupTest(hasContext = false) {
       turnID: 't-1',
       toolUseID,
       outcome: 'done',
-      sources: [],
       shownItems: [],
       loads: [],
       endsTurn: true,
@@ -122,7 +120,6 @@ function setupTest(hasContext = false) {
       zone: 'UTC',
       reason,
       afterMessageID: null,
-      sources: [],
     }),
     failed: (
       requestID: string,
@@ -820,7 +817,7 @@ test('it fails the turn with the window of the model that refused the request, w
   });
 });
 
-test('it rebuilds for a forget first when a refusal for size waits too, then sends the request', () => {
+test('it rebuilds first for a forget that an older store recorded when a refusal for size waits too, then sends the request', () => {
   const ctx = setupTest();
   const refused = [ctx.input(), ctx.started(), ctx.failed('r-1', 'overflow')];
   const records = ctx.build(...refused, { kind: 'cleared', reason: 'forget' });
@@ -837,7 +834,7 @@ test('it rebuilds for a forget first when a refusal for size waits too, then sen
   ]);
 });
 
-test('it sends again after a forget that came once the rebuilt transcript was refused for its size', () => {
+test('it rebuilds again for a forget that an older store recorded after the rebuilt transcript was refused for its size', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -1371,7 +1368,6 @@ test('it sends the request once a renewal follows the clear', () => {
       zone: 'UTC',
       reason: 'import',
       afterMessageID: null,
-      sources: [ctx.source],
     },
   );
 
@@ -1386,7 +1382,7 @@ test('it renews again after a later clear', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'renewed', zone: 'UTC', reason: 'import', afterMessageID: null, sources: [] },
+    { kind: 'renewed', zone: 'UTC', reason: 'import', afterMessageID: null },
     ctx.input(),
     { kind: 'cleared', reason: 'import' },
   );
@@ -1398,7 +1394,7 @@ test('it renews again after a later clear', () => {
   });
 });
 
-test('it renews for a forget when a message the next request would send was erased', () => {
+test('it renews when the transcript input itself was erased', () => {
   const ctx = setupTest();
   const records = ctx.build(ctx.turnEnded('t-0'), ctx.input());
 
@@ -1411,7 +1407,7 @@ test('it renews for a forget when a message the next request would send was eras
   });
 });
 
-test("it renews for a forget when an earlier turn's answer in the transcript was erased", () => {
+test("it renews when an earlier turn's answer in the transcript was erased", () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -1450,11 +1446,11 @@ test('it sends the request when the only erased record sits before the newest su
   });
 });
 
-test('it renews again when a forget erased the renewal itself', () => {
+test('it renews again when the renewal record itself was erased', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null, sources: [ctx.source] },
+    { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null },
     ctx.input(),
   );
 
@@ -1647,7 +1643,7 @@ test('it ends the turn at the limit in place of a retry after a failed request',
   });
 });
 
-test('it ends the turn for the second refusal for size when that request reached the limit too, unless a forget or an interrupt came', () => {
+test('it ends the turn for the second refusal for size when that request reached the limit too, unless an older store recorded a forget, or an interrupt came', () => {
   const ctx = setupTest();
 
   const refused = [

@@ -37,7 +37,7 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
   const feed = useLiveFeed();
   const [limit, setLimit] = useState(firstLimit);
 
-  // draws the page again once a forget has emptied the records
+  // draws the page again once an erase has emptied the records
   const [, setErasures] = useState(0);
 
   const transcript = useQuery({
@@ -46,7 +46,7 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
       limit,
     }),
 
-    // A new function each time, so a draw after a forget looks again at what the last read holds.
+    // A new function each time, so a draw after an erase looks again at what the last read holds.
     placeholderData: (previous) => previous,
     refetchOnWindowFocus: false,
   });
@@ -86,7 +86,8 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
             return readAgain(queryClient, queryKey);
           }
 
-          // A forget may have erased words of the records held here, so they go before the read lands.
+          // An old result's expiry may have erased words of the records held here, so they go before
+          // the read lands.
           const landed = queryClient.resetQueries({ queryKey });
 
           setErasures((count) => count + 1);

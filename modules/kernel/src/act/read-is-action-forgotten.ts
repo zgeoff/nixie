@@ -3,7 +3,7 @@ import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID } from '../types.ts';
 
 // Earlier stores can have an erased result while the action itself remains.
-// Either way, nothing it still brings back may be kept.
+// A late receipt can update the feature's own records. The action gets no new answer.
 export async function readIsActionForgotten(
   log: EventLog,
   ktx: KernelReadTx | KernelWriteTx,

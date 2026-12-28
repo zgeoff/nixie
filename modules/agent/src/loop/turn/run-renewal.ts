@@ -18,7 +18,6 @@ import type { HistoryEnd } from './pick-recent-messages.ts';
 import { collectLostRecords, collectOpenTurn } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
 import { readKeptFiles } from './read-kept-files.ts';
-import { toNewsWords } from './to-news-words.ts';
 import { toPastedPayload } from './to-pasted-payload.ts';
 import type { Moved, StepRun } from './types.ts';
 
@@ -36,7 +35,7 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
 
   const recent = pickRecentMessages(messages, end, run.runtime.settings.rebuildTokens);
 
-  const replayed = await readReplayedNews(run, recent[0]?.messageID);
+  const news = await readReplayedNews(run, recent[0]?.messageID);
 
   const files = new Map<string, KeptFiles>();
 
@@ -56,18 +55,15 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
       toHistoryItem(message, files.get(message.messageID) ?? {}, () => tx.newID()),
     );
 
-    const news = replayed;
-    const newsSources = news.flatMap((item) => (item.source === undefined ? [] : [item.source]));
-
     await run.runtime.guests.giveUp(tx.wired, oldKey);
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.renewed, {
-      clear: { reason, afterMessageID: anchor, sources, zone: run.runtime.timeZone },
+      clear: { reason, afterMessageID: anchor, zone: run.runtime.timeZone },
       payload: {
         messages: items,
-        ...(news.length === 0 ? {} : { news: news.map((item) => toNewsWords(item)) }),
+        ...(news.length === 0 ? {} : { news }),
       },
-      references: [...sources, ...newsSources].map((target) => ({ role: 'quotes', target })),
+      references: sources.map((target) => ({ role: 'quotes', target })),
     });
   });
 
@@ -76,8 +72,8 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
   return 'continue';
 }
 
-// Words go when a result that nixie kept grows too old, and when the user forgets the whole transcript.
-// A forget of one message leaves them, but in an older store it may have erased single records.
+// An old result's expiry leaves a gap. A gap marked as a forget comes from an earlier release, or
+// from a restored copy that lacked the record's key.
 async function readLossReason(run: StepRun): Promise<RenewalReason> {
   const lostIDs = collectLostRecords(run.records).map((record) => record.eventID);
 

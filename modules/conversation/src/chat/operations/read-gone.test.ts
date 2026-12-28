@@ -121,7 +121,7 @@ test('it asks you first, on a card that names the tool and the time', async () =
         {
           label: 'Stays',
           value:
-            'What nixie wrote to make this call, in its own record. What the call made stays too, such as a file.',
+            'What nixie wrote to make this call and the result it read, in the transcript, where nixie can still find them. What the call made stays too, such as a file.',
         },
       ],
     },

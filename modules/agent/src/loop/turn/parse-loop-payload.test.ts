@@ -82,7 +82,6 @@ test.each([
           atMs: 960,
           text: 'The gate opened.',
           isLiveOnly: false,
-          source: { type: 'threads.message', id: 'm-1' },
         },
       ],
     },
@@ -96,6 +95,21 @@ test.each([
   const parsed: unknown = parseLoopPayload(kind, payload);
 
   expect(parsed).toStrictEqual(payload);
+});
+
+test('it reads earlier news and renewals without carrying their source into the next turn', () => {
+  const item = { atMs: 960, text: 'The gate opened.', isLiveOnly: false };
+  const legacy = { ...item, source: { type: 'threads.message', id: 'm-1' } };
+
+  expect(parseLoopPayload('agent.news', { tools: [], items: [legacy] })).toStrictEqual({
+    tools: [],
+    items: [item],
+  });
+
+  expect(parseLoopPayload('agent.renewed', { messages: [], news: [legacy] })).toStrictEqual({
+    messages: [],
+    news: [item],
+  });
 });
 
 test('it drops a field it does not know, and keeps the whole of a tool use input', () => {

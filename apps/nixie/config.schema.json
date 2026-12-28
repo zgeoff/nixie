@@ -56,14 +56,6 @@
       "description": "The folder that nixie keeps files in.",
       "type": ["string", "null"]
     },
-    "backup_dir": {
-      "description": "The folder that nixie shares with the backup job.",
-      "type": ["string", "null"]
-    },
-    "backup_every": {
-      "description": "How often nixie backs itself up, such as 30m, or off. 1h by default.",
-      "type": ["string", "null"]
-    },
     "request_copies": {
       "description": "always to keep a copy of each request to the model, or off. off by default.",
       "type": ["string", "null"]

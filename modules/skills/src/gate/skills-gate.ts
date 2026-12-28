@@ -49,7 +49,6 @@ function pickGateDecision(options: SkillsGateOptions, query: ListedGateQuery): G
   return {
     kind: 'stop',
     text: shown.text,
-    sources: shown.shown.flatMap((skill) => skill.item ?? []),
     shownItems: shown.shown.map((skill) => buildShownSkill(skill)),
   };
 }

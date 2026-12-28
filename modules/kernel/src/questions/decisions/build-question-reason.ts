@@ -4,10 +4,10 @@ import { QUESTION_SCHEMAS } from '../question-schemas.ts';
 import type { QuestionRow, RaisedText } from '../types.ts';
 import { parseJSONText } from './parse-json-text.ts';
 
-const ERASED_REASON = 'The reason was erased with the action.';
+const ERASED_REASON = 'The reason was erased.';
 const UNREADABLE_REASON = 'The reason could not be read.';
 
-// A ruling's words stay sealed in the event that raised the question, so a forget that erased it
+// A ruling's words stay sealed in the event that raised the question. An erased event
 // leaves only the credits. A damaged row or payload reads as a reason that could not be read.
 export function buildQuestionReason(row: QuestionRow, raised: RaisedText): QuestionReason {
   const clear = parseJSONText(row.reason_json, QUESTION_SCHEMAS.clearReason);

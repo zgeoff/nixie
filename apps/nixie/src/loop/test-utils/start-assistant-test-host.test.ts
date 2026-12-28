@@ -17,10 +17,27 @@ test('it starts an installed host whose store sits in the test folder', async ()
 
 test('it wakes the idle conversation after the wait it is given', async () => {
   const testHost = await startAssistantTestHost([{ text: 'Noted.' }, { text: 'Nothing is due.' }], {
-    wakeAfterMs: 50,
+    isClockStill: true,
+    isStoreInMemory: true,
+    wakeAfterMs: 60_000,
   });
 
+  const afterSeq = await testHost.nixie.host.readHeadSeq();
+
+  const ended = new AbortController();
+
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
+
+  for await (const event of testHost.nixie.you.follow(afterSeq, ended.signal)) {
+    if (event.kind === 'agent.turn-ended') {
+      ended.abort();
+      break;
+    }
+  }
+
+  expect(testHost.scripted.requests).toHaveLength(1);
+
+  testHost.advanceClock(60_000);
 
   await waitFor(() => {
     expect(testHost.scripted.requests).toHaveLength(2);

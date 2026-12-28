@@ -51,16 +51,9 @@ export async function startGarden() {
           .where('event_id', '=', eventID)
           .executeTakeFirstOrThrow();
 
-        const references = await db
-          .selectFrom('events_references')
-          .select(['role', 'target_type', 'target_id'])
-          .where('event_id', '=', eventID)
-          .orderBy('position')
-          .execute();
-
         const clear: unknown = JSON.parse(row.clear);
 
-        return { kind: row.kind, clear, references };
+        return { kind: row.kind, clear };
       }),
   };
 }

@@ -278,7 +278,6 @@ async function setupTest() {
       const paths = {
         dataPath: store.dataPath,
         filesDir: null,
-        backupDir: null,
         rootKeyPath: null,
       };
 

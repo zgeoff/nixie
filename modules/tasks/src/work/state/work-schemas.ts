@@ -43,6 +43,7 @@ export const WORK_SCHEMAS = {
   // replyID is the event that keeps the words of the reply that was the report.
   reported: z.object({ replyID: text }),
   toolGone: z.object({ runID: text, actions: storedActions }),
+  transcriptQueued: z.object({ threadID: text }),
   transcriptErased: z.object({ threadID: text }),
 
   // asked is a task's ID, or the thread that hears reports.

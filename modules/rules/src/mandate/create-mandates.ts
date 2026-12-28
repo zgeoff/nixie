@@ -12,8 +12,6 @@ import { parseMandateInput } from './parse-mandate-input.ts';
 export interface MandateNews {
   readonly mandateID: SubjectID<'rules.mandate'>;
 
-  // the proposal, whose forget takes the title from later news and leaves the news already told
-  readonly actionID: string;
   readonly event: 'started' | 'ended' | 'expired';
   readonly title: string | null;
   readonly expiresAtMs: number;
@@ -63,7 +61,6 @@ export function createMandates(deps: MandatesDeps): Mandates {
 
     await deps.tellNews(tx.wired, {
       mandateID: toTagged<SubjectID<'rules.mandate'>>(row.mandate_id),
-      actionID: row.action_id,
       event: ended === 'early' ? 'ended' : 'expired',
       title: await readTitle(tx, row.action_id),
       expiresAtMs: row.expires_at_ms,
@@ -86,7 +83,6 @@ export function createMandates(deps: MandatesDeps): Mandates {
 
       await deps.tellNews(tx.wired, {
         mandateID: mandate.id,
-        actionID: opened.actionID,
         event: 'started',
         title: opened.title,
         expiresAtMs: opened.expiresAtMs,
@@ -142,7 +138,7 @@ export function createMandates(deps: MandatesDeps): Mandates {
   };
 }
 
-// The title is in the proposal alone, so a forget of that takes it.
+// Read the title for the closing notice from the proposal. Earlier notices keep their own title.
 async function readTitle(tx: ReadTx<RulesScope>, actionID: string): Promise<string | null> {
   const proposals = await tx.readOwnActions(PROPOSE_MANDATE_OPERATION, {
     limit: MANDATE_READ_LIMIT,

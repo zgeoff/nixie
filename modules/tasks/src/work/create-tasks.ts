@@ -14,6 +14,7 @@ import { tasksSettings } from '../settings/tasks-settings.ts';
 import { readEventWords } from '../state/read-event-words.ts';
 import { toThreadID } from '../to-thread-id.ts';
 import type { TasksScope, TasksTables } from '../types.ts';
+import { createTaskRecovery } from './cleanup/create-task-recovery.ts';
 import { runTranscriptCleanup } from './cleanup/run-transcript-cleanup.ts';
 import { CLEANUP_EVERY_MS, MODELS_EVERY_MS, SPENT_RUNS_EVERY_MS, TASK_KINDS } from './constants.ts';
 import { readTaskGrant } from './grant/read-task-grant.ts';
@@ -85,7 +86,7 @@ export function createTasks(options: CreateTasksOptions) {
     name: 'tasks',
     subjects: {
       task: { shortIDPrefix: 'tsk', forget: 'never' },
-      run: { shortIDPrefix: 'trn', forget: 'plain' },
+      run: { shortIDPrefix: 'trn', forget: 'never' },
       settings: { shortIDPrefix: 'tse', forget: 'plain' },
     },
     migrations: WORK_MIGRATIONS,
@@ -106,6 +107,8 @@ export function createTasks(options: CreateTasksOptions) {
     waits: kit.uses.waits,
     options,
   };
+
+  const recovery = createTaskRecovery(parts);
 
   const feature = kit.feature({
     about: 'work that runs on its own as a task, and the messages to and from a task.',
@@ -133,12 +136,13 @@ export function createTasks(options: CreateTasksOptions) {
       'tasks.set-wake-limit': kit.operation(buildSetWakeLimit()),
     },
     projections: [kit.projection(WORK_PROJECTION), kit.projection(tasksSettings.projection)],
+    inMemory: [recovery.projection],
     workers: [
       kit.worker({
         name: 'cleanup',
         everyMs: CLEANUP_EVERY_MS,
         runsWhileHeld: true,
-        work: (context) => runTranscriptCleanup(context, parts),
+        work: (context) => runTranscriptCleanup(context, parts, recovery.writeRecovered),
       }),
       kit.worker({
         name: 'models',

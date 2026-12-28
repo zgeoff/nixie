@@ -801,7 +801,68 @@ test.each([true, false])(
   },
 );
 
-test('it takes the words off a card you answered once the action itself is forgotten', async () => {
+test.each(['threads.message', 'files.file', 'notebook.note', 'reminders.reminder'])(
+  'it refreshes an open drawing after erasing a %s without losing the edit',
+  async (type) => {
+    const ctx = setupTest();
+    const timer = buildStubTimer();
+
+    const question = buildMockQuestion({
+      choices: [
+        { choice: 'approve', label: 'Water', takesEdits: true },
+        { choice: 'reject', label: 'Reject' },
+      ],
+      description: {
+        kind: 'drawn',
+        value: {
+          sentence: 'Water the tomato bed',
+          fields: [{ label: 'Bed', value: 'Tomatoes', edit: { path: ['bed'], kind: 'text' } }],
+        },
+        version: 'version-1',
+      },
+    });
+
+    ctx.stub.updateValue('kernel.questions', [question]);
+
+    const rendered = renderWithRouter(
+      <LiveProvider onRefused={() => {}}>
+        <QuestionsPage />
+      </LiveProvider>,
+      { nixie: { ...ctx.nixie, startTimer: timer.startTimer } },
+    );
+
+    await ctx.openCards(rendered);
+    await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+    await ctx.user.type(rendered.getByRole('textbox', { name: 'Bed' }), ' and peas');
+
+    invariant(question.description.kind === 'drawn');
+
+    ctx.stub.updateValue('kernel.questions', [
+      {
+        ...question,
+        description: {
+          kind: 'drawn',
+          value: { ...question.description.value, sentence: 'Water the remaining bed' },
+          version: 'version-2',
+        },
+      },
+    ]);
+
+    ctx.pushEvent('events.erased', { subject: { type, id: 'removed' } });
+
+    await waitFor(() => {
+      act(() => {
+        timer.advance(burstQuietMs);
+      });
+
+      expect(rendered.getByRole('region')).toHaveTextContent('Water the remaining bed');
+    });
+
+    expect(rendered.getByRole('textbox', { name: 'Bed' })).toHaveValue('Tomatoes and peas');
+  },
+);
+
+test('it keeps an answered question’s description, reason and credits after its action is forgotten', async () => {
   const ctx = setupTest();
   const timer = buildStubTimer();
 
@@ -816,6 +877,7 @@ test('it takes the words off a card you answered once the action itself is forgo
     },
   });
 
+  ctx.stub.updateValue('kernel.result', { input: { kind: 'damaged' }, result: null });
   ctx.stub.updateValue('kernel.questions', [question]);
 
   ctx.stub.updateValue('kernel.answer', {
@@ -863,22 +925,9 @@ test('it takes the words off a card you answered once the action itself is forgo
   await ctx.openCards(rendered);
   await rendered.findByText('Tomatoes');
 
-  ctx.stub.updateValueByInput('kernel.questions', (input) =>
-    pickField(input, 'questionID') === undefined
-      ? []
-      : [
-          {
-            ...question,
-            reason: {
-              kind: 'ruling',
-              reason: { text: 'The reason was erased with the action.', credits: [] },
-              sendID: null,
-            },
-            description: { kind: 'failed' },
-          },
-        ],
-  );
+  const readResult = mock(() => ({ input: { kind: 'forgotten' }, result: null }) as const);
 
+  ctx.stub.updateValueByInput('kernel.result', readResult);
   ctx.pushEvent('events.erased');
 
   await waitFor(() => {
@@ -886,8 +935,10 @@ test('it takes the words off a card you answered once the action itself is forgo
       timer.advance(burstQuietMs);
     });
 
-    expect(rendered.queryByText('Tomatoes')).toBeNull();
+    expect(readResult).toHaveBeenCalled();
   });
+
+  expect(rendered.getByText('Tomatoes')).toBeVisible();
 
   const text = rendered.getByRole('region').textContent;
 
@@ -896,14 +947,12 @@ test('it takes the words off a card you answered once the action itself is forgo
     hasReason: /watering waits for the owner/iu.test(text),
     hasCredit: text.includes('garden.rule'),
     hasMark: text.includes('Always asks'),
-    hasNewReason: text.includes('The reason was erased with the action. Asked by'),
     ending: rendered.getByRole('status').textContent,
   }).toStrictEqual({
-    hasSentence: false,
-    hasReason: false,
-    hasCredit: false,
-    hasMark: false,
-    hasNewReason: true,
+    hasSentence: true,
+    hasReason: true,
+    hasCredit: true,
+    hasMark: true,
     ending: 'Rejected. nixie did not run it.',
   });
 });

@@ -19,7 +19,7 @@ export const vaultModule: WebModule<'vault'> = {
     { eventKindPrefix: 'vault.', operations: ['vault.read-entries', 'vault.read-lock'] },
     {
       eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['vault.', 'files.'],
+      subjectPrefixes: ['vault.'],
       operations: ['vault.read-entries'],
     },
   ],

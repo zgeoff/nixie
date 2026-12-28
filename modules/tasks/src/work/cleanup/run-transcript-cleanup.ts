@@ -1,5 +1,5 @@
-import type { WorkerContext } from '@heynixie/kernel';
-import { TASK_SUBJECT_TYPE } from '../../constants.ts';
+import type { WorkerContext, WriteTx } from '@heynixie/kernel';
+import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import type { TaskParts } from '../types.ts';
@@ -12,8 +12,27 @@ const CLEANUP_BATCH = 20;
 export async function runTranscriptCleanup(
   context: WorkerContext<TasksScope>,
   parts: Pick<TaskParts, 'work'>,
+  writeRecovered: (tx: WriteTx<TasksScope>, limit: number) => Promise<void>,
 ): Promise<void> {
   await context.write(async (tx) => {
+    await writeRecovered(tx, CLEANUP_BATCH);
+
+    const queued = await tx.db
+      .selectFrom('tasks_transcript_cleanup')
+      .select(['thread_id', 'run_id'])
+      .limit(CLEANUP_BATCH)
+      .execute();
+
+    for (const thread of queued) {
+      await parts.work.eraseTranscript(tx.wired, thread.thread_id);
+
+      await tx.append({
+        kind: TASK_KINDS.transcriptErased,
+        subject: { type: RUN_SUBJECT_TYPE, id: thread.run_id },
+        clear: { threadID: thread.thread_id },
+      });
+    }
+
     const ended = await tx.db
       .selectFrom('tasks_runs as run')
       .innerJoin('tasks_tasks as task', 'task.task_id', 'run.task_id')
@@ -31,7 +50,7 @@ export async function runTranscriptCleanup(
       )
       .groupBy(['run.thread_id', 'run.task_id'])
       .orderBy((eb) => eb.fn.min('run.opened_seq'))
-      .limit(CLEANUP_BATCH)
+      .limit(CLEANUP_BATCH - queued.length)
       .execute();
 
     for (const thread of ended) {

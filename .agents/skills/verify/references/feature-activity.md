@@ -2,7 +2,7 @@
 
 The Activity page shows each action that nixie took, with its words and the rule behind it. During a
 long turn, the conversation shows one short line about what the assistant is doing. After the turn,
-you can open each tool it used, and forget what the tool was given and what came back.
+you can open each tool it used, and forget the action's input and result.
 
 ## Sub-features
 
@@ -14,7 +14,8 @@ you can open each tool it used, and forget what the tool was given and what came
   the note is private. An opened row also says when a program waits for the user's approval, and
   when an approved program has not finished. An opened row has no "Forget".
 - forget: in the conversation, open a completed turn's work summary, open a tool, and press
-  "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list, and its words go.
+  "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list. Check that Activity
+  hides the action's input and result.
 - working-line: beside the spinner, a line appears in a turn that has used a tool and is 6 seconds
   old. The line disappears when a card waits or the turn ends.
 
@@ -44,13 +45,15 @@ bun verify browser snapshot --until-text 'Counting the herons'
 Forget an earlier message while the turn is held. Check that the turn continues.
 
 After the turn, wait for "The count is in." Reload the conversation and open the work summary for
-that reply. Open a notebook write by its ref. Press "Forget", then "Forget for good". Find the same
-action on the Activity page under its operation's name:
+that reply. Open a notebook write by its ref. Press "Forget", then "Forget for good". Check that the
+note in Notebook still has its text and the transcript still holds the tool call. Find the erased
+action's `subject_id` in the query below. Open `/activity?action=<subject_id>` and check that the
+action's input and result are gone.
 
 ```wringer
 bun verify browser goto /activity
 bun verify browser snapshot --until-text 'notebook.write'
-bun verify db query "select seq, kind, erased, payload is null as is_empty from events_log where subject_type = 'kernel.action' order by seq desc limit 12"
+bun verify db query "select seq, subject_id, kind, erased, payload is null as is_empty from events_log where subject_type = 'kernel.action' order by seq desc limit 12"
 ```
 
 ## Gotchas

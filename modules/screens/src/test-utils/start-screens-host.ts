@@ -1,3 +1,4 @@
+import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
 import { allowAll } from '@heynixie/kernel';
@@ -111,8 +112,12 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   const screen: Actor = { id: 'screen', label: 'a wall screen' };
   const stored = createOutsideStorage();
 
-  // What the rules answer for work that no call asked for, such as a fetch for a page.
-  const rules: { ruling: 'allow' | 'ask' } = { ruling: 'allow' };
+  // What the rules answer for one operation, by the end of its name: at first, a fetch for a page.
+  const rules: { ruling: 'allow' | 'ask'; asksAbout: string } = {
+    ruling: 'allow',
+    asksAbout: 'page-data',
+  };
+
   const outside = createTestPassNetwork();
   const judged: { operation: string; contacts: unknown }[] = [];
   const last: { writer: string | null; caller: string | null } = { writer: null, caller: null };
@@ -203,6 +208,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
 
     return {
       bench,
+      filing,
       screens,
       features: [screens.feature, bench.feature, shed.feature],
       services: [filing, threading, devices, drawing],
@@ -218,7 +224,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     policy: (_wired, action) => {
       judged.push({ operation: action.operation, contacts: action.impact.contacts });
 
-      return rules.ruling === 'allow' || !action.operation.endsWith('page-data')
+      return rules.ruling === 'allow' || !action.operation.endsWith(rules.asksAbout)
         ? allowAll()
         : Promise.resolve({
             kind: 'ask',
@@ -404,6 +410,58 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       return painted.parse(value).picture;
     },
 
+    // An older screen preview named what it drew, with no reference to the screen.
+    writeOldPreview: async (target: SubjectRef) => {
+      const file = await running.host.write(running.parts.filing.owner, async (tx) => {
+        const subject = tx.newSubject('files.file');
+
+        await tx.append({
+          kind: 'files.staged',
+          subject: { type: 'files.bytes', id: subject.id },
+          clear: { atMs: tx.nowMs },
+        });
+
+        await tx.append({
+          kind: 'files.saved',
+          subject,
+          references: [{ role: 'copies', target }],
+          clear: {
+            feature: 'screens',
+            mediaType: 'image/png',
+            ruleType: 'image/png',
+            bytes: 8,
+            atMs: tx.nowMs,
+            threadIDs: [],
+            isListed: false,
+          },
+          payload: { name: 'preview.png', key: '', durationMs: null },
+        });
+
+        return subject;
+      });
+
+      await seedStaleProjections(running.host.store);
+
+      return file;
+    },
+
+    seedDamagedInstance: async (instanceID: string) => {
+      const row = await running.host.read(running.parts.screens.feature, (tx) =>
+        tx.db
+          .selectFrom('screens_instances')
+          .select('event_id')
+          .where('instance_id', '=', instanceID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedPayload(running.host.store, row.event_id);
+    },
+    markIncomplete: (owner: 'screens' | 'files') =>
+      seedStaleProjections(running.host.store, {
+        owner,
+        name: owner === 'screens' ? 'widgets' : 'files',
+      }),
+
     // Forgets just the named file.
     forgetFile: (fileID: string) =>
       desk.run('kernel.forget', { subject: { type: 'files.file', id: fileID } }),
@@ -430,6 +488,17 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       }));
     },
     readKind: (kind: string) => running.host.readKindPayloads(kind),
+
+    // The sentence that Activity keeps of each call to the operation, newest first.
+    readReceipts: async (operation: string) => {
+      const page = await running.host.capability().act('kernel.activity', {});
+
+      invariant(page.kind === 'done', () => `the activity read ended ${page.kind}`);
+
+      return page.value.records
+        .filter((record) => record.operation === operation)
+        .map((record) => record.summary?.sentence);
+    },
     restart: async () => {
       const parts = createParts();
 

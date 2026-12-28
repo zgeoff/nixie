@@ -17,17 +17,18 @@ export interface SentMessageLineProps {
 const quiet = css({ color: 'textMuted', fontSize: 'sm' });
 
 // A message that the assistant sent to a task, as one line that opens the task's page at that message.
-// It shows nothing once the task is forgotten.
+// The sending action keeps its own history even if the destination no longer exists.
 export function SentMessageLine(props: SentMessageLineProps): ReactNode {
   const nixie = useNixieClient();
   const message = props.message;
   const listed = useQuery(buildOperationQuery(nixie, 'tasks.list', { include: 'all' }));
   const task = listed.data?.tasks.find((one) => one.taskID === message.taskID);
-  const name = listed.data === undefined ? message.taskName : (task?.name ?? null);
+  const name = task?.name ?? message.taskName;
+  const canLookUp = message.threadID === null && task !== undefined && task.name !== null;
 
   const whole = useQuery({
     ...buildOperationQuery(nixie, 'tasks.read', { taskID: message.taskID }),
-    enabled: message.threadID === null && task?.isOngoing === true,
+    enabled: canLookUp && task.isOngoing,
   });
 
   // The page opens at the newest thread. Each start of a one-off has a thread of its own. An ongoing
@@ -46,23 +47,27 @@ export function SentMessageLine(props: SentMessageLineProps): ReactNode {
     ],
     queryFn: () =>
       task === undefined ? Promise.resolve(null) : readPastThread(nixie, message, task),
-    enabled: message.threadID === null && (task?.isOngoing === false || isReopened),
+    enabled: canLookUp && (!task.isOngoing || isReopened),
     gcTime: 0,
     refetchOnWindowFocus: false,
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-  if (
-    thread.data === 'forgotten' ||
-    (message.messageID === null && task?.isOngoing !== true && thread.data === undefined)
-  ) {
-    return null;
+  const words = `Sent a message to ${formatTaskSubject(name)}`;
+
+  if (task === undefined || task.name === null) {
+    return <li className={quiet}>{words}</li>;
   }
 
   const threadID = message.threadID ?? thread.data?.threadID ?? null;
-  const placeAtMs = thread.data?.atMs ?? (message.messageID === null ? null : message.sentAtMs);
+  const isOriginal = task.isOngoing && latest === `tasks/${message.taskID}`;
 
-  return name === null ? null : (
+  const placeAtMs =
+    message.threadID !== null || (isOriginal && message.messageID !== null)
+      ? message.sentAtMs
+      : (thread.data?.atMs ?? null);
+
+  return (
     <li className={quiet}>
       <Link
         className={pageStyles.link}
@@ -71,7 +76,7 @@ export function SentMessageLine(props: SentMessageLineProps): ReactNode {
         {...(threadID === null ? {} : { search: { thread: threadID } })}
         {...(placeAtMs === null ? {} : { hash: toPlaceHash(placeAtMs) })}
       >
-        Sent a message to {formatTaskSubject(name)}
+        {words}
       </Link>
     </li>
   );

@@ -77,13 +77,11 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 | Files                                                   | Command                       | Limit | In CI                                       |
 | ------------------------------------------------------- | ----------------------------- | ----- | ------------------------------------------- |
 | `*.docker.test.ts`, which need Docker                   | `bun run test:docker <file>`  | 15 s  | `main.yml`, as `test-docker`                |
-| `apps/{nixie,backup-job}/e2e/*.test.ts`                 | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`                   |
+| `apps/nixie/e2e/*.test.ts`                              | `bun run test:e2e <file>`     | 15 s  | `main.yml`, as `test-e2e`                   |
 | `*.browser.test.ts`, which need Chrome                  | `bun run test:browser <file>` | 10 s  | `main.yml`, as `test-browser`               |
 | `*.imp.test.ts`, which need a real impd                 | `bun run test:imp <file>`     | 60 s  | `main.yml`, as `test-imp`, daily or by name |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests | `bun run test <file>`         | 5 s   | every pull request, `main.yml`              |
 
-- To test backup shipping outside CI,
-  [set `NIXIE_RESTIC_BINARY`](./references/e2e-lane.md#ship-backups).
 - Put a test that must kill nixie, or that only the real nixie can prove, in `apps/nixie/e2e/`.
   Write a test that starts a whole nixie in the test's own process as a unit test, unless it needs
   Docker, Chrome or impd.

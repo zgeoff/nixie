@@ -588,7 +588,7 @@ test('it runs the operation that each capability names by a shared alias', async
   ]);
 });
 
-test('it stops a use the gate stops, with the gate text and its sources, and runs nothing', async () => {
+test('it gives the gate text without quoting the skill and runs nothing', async () => {
   const ctx = await setupTest();
   const plantID = await ctx.writePlant();
   const shortID = await ctx.readShortID('garden.plant', plantID);
@@ -596,7 +596,6 @@ test('it stops a use the gate stops, with the gate text and its sources, and run
   const surface = ctx.makeSurface({
     kind: 'stop',
     text: 'Read the watering skill first.',
-    sources: [{ type: 'garden.skill', id: 'skill-uuid' }],
     shownItems: [],
   })(ctx.openThread(['garden.water']));
 
@@ -606,7 +605,7 @@ test('it stops a use the gate stops, with the gate text and its sources, and run
     kind: 'gated',
     text: 'Read the watering skill first.',
     isError: true,
-    sources: [{ type: 'garden.skill', id: 'skill-uuid' }],
+    sources: [],
   });
 
   expect(ctx.watered).toStrictEqual([]);
@@ -618,7 +617,6 @@ test('it carries the shown items of what the gate delivers on a use the gate sto
   const surface = ctx.makeSurface({
     kind: 'stop',
     text: 'Read the digging skill first.',
-    sources: [{ type: 'garden.skill', id: 'skill-uuid' }],
     shownItems: ['garden:skill-uuid@3'],
   })(ctx.openThread(['garden.dig']));
 
@@ -628,7 +626,7 @@ test('it carries the shown items of what the gate delivers on a use the gate sto
     kind: 'gated',
     text: 'Read the digging skill first.',
     isError: true,
-    sources: [{ type: 'garden.skill', id: 'skill-uuid' }],
+    sources: [],
     shownItems: ['garden:skill-uuid@3'],
   });
 });
@@ -868,7 +866,7 @@ test('it shows a refusal with short IDs and times in the zone', async () => {
     kind: 'refused',
     text: `{"plantID":"${shortID}","readyAt":"2027-02-01T09:00:00+11:00 (Monday)"}`,
     isError: true,
-    sources: 'untraced',
+    sources: [],
   });
 });
 

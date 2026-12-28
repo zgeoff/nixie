@@ -141,13 +141,13 @@ export const verifyFeatures = [
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
   {
     name: 'backups',
-    summary: 'Hear when a backup fails or is late, and go back to an earlier hour',
+    summary: 'Make a backup by hand, and restore it',
     area: 'Work',
   },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },
   {
     name: 'health',
-    summary: 'See how the plan sign-ins and the backups stand, and which part is not ready',
+    summary: 'See how the plan sign-ins stand, and which part is not ready',
     area: 'Work',
   },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },

@@ -1,10 +1,10 @@
 import { closeSync, fsyncSync, openSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { UpgradeRefusal } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
-import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
+import { writeStoreCopy } from '../write-store-copy.ts';
 import { clearCopyRoom } from './clear-copy-room.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
 import { readUpgradeCopies } from './read-upgrade-copies.ts';
@@ -42,17 +42,13 @@ export async function writeUpgradeCopy(
 }
 
 // The copy just taken stays, even beside one of a higher version, and so does the newest of the
-// others, for the way back past one more upgrade. Only the copy just taken keeps its keys.
+// others, for the way back past one more upgrade. Both keep their keys, so either can be restored.
 function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
-  const [newest, ...rest] = readUpgradeCopies(request.dataPath).filter(
+  const others = readUpgradeCopies(request.dataPath).filter(
     (copy) => copy.name !== basename(folder),
   );
 
-  if (newest !== undefined) {
-    rmSync(join(dirname(request.dataPath), newest.name, COPY_FILES.apart), { force: true });
-  }
-
-  for (const copy of rest) {
+  for (const copy of others.slice(1)) {
     removeUpgradeCopy(request, copy, 'older');
   }
 

@@ -141,9 +141,8 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
         operation: 'agent.turns',
         shouldRead: (event) =>
           (event.eventKind === ERASED_EVENT_KIND &&
-            ((event.subject.type === 'agent.thread' &&
-              event.subject.id === CONVERSATION_THREAD_ID) ||
-              ['kernel.action', 'threads.message'].includes(event.subject.type))) ||
+            event.subject.type === 'agent.thread' &&
+            event.subject.id === CONVERSATION_THREAD_ID) ||
           (event.subject.id === CONVERSATION_THREAD_ID && event.eventKind.startsWith('agent.')),
         shouldBatch: () => true,
         isReading: (event) =>

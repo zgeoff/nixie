@@ -7,8 +7,8 @@
 
 ## Decision
 
-When you forget an item, nixie erases that item permanently. When you retire it, the assistant stops
-using it and you can restore it.
+When you forget an item, nixie erases it from the live installation. When you retire it, the
+assistant stops using it and you can restore it.
 
 An item includes its versions, private files, search entries and embeddings. The feature stops the
 item's own work. Forgetting a reminder cancels its schedule. A message it delivered yesterday stays
@@ -18,9 +18,11 @@ If you leave a feature out, reinstall it before you forget an item it owns. Only
 how to finish its work, such as revoking a sign-in.
 
 Other records keep their own contents. The assistant can still read the same words in a transcript,
-a tool result or a saved request. A queued send can still deliver them. You may still have copies in
-manual backups and exports. nixie refreshes managed backups after a forget. You control the store
-and its keys and can remove other copies yourself.
+a tool result or a saved request. A queued send can still deliver them.
+
+Each backup captures the installation at one point in time. Forget leaves backups alone. Restoring
+an older backup can bring the item back, even when you restore over the same installation. Delete
+older backups and exports yourself to remove those copies.
 
 Don't track reads or writes just to find other records when you forget an item. See
 [how the event log erases data](../architecture/platform/event-log.md#erasing).

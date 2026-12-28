@@ -23,6 +23,7 @@ import { render } from './render.tsx';
 
 export interface LivePagesOptions {
   readonly stub: StubNixie;
+  readonly erasedSubject?: { readonly type: string; readonly id: string };
   readonly module: WebModule<string>;
 
   // the address that the browser opens at
@@ -90,7 +91,10 @@ export function renderLivePages(options: LivePagesOptions): LivePagesResult {
         kind: 'event',
         event: buildMockWireEvent({
           eventKind: 'events.erased',
-          subject: { type: options.module.subjects?.types[0] ?? 'garden.bed', id: 'item-1' },
+          subject: options.erasedSubject ?? {
+            type: options.module.subjects?.types[0] ?? 'garden.bed',
+            id: 'item-1',
+          },
         }),
       });
 

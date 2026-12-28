@@ -27,12 +27,12 @@ export async function readWayBack(refused: RefusedStart): Promise<string | null>
     const ledger = await opened.store.readMigrations([]);
 
     if (copy !== null && ledger.ran > copy.ran) {
-      return `The store was upgraded before this. To go back, run nixie restore --from ${formatShellWord(copy.folder)} --yes with this release, then start the release you had.`;
+      return `The store was upgraded before this. To go back, run nixie restore --from ${formatShellWord(copy.folder)} --yes with this release. Before starting the old release, save complete copies of the schema folders outside the store directory. The old server can remove their keys.`;
     }
 
     return refused.reason === 'newer-store'
       ? 'Nothing in the store was changed. Start the release that wrote it, or a later one.'
-      : 'Nothing in the store was changed. Start the release you had.';
+      : 'Nothing in the store was changed. Before starting the old release, save complete copies of the schema folders outside the store directory. The old server can remove their keys.';
   } finally {
     await opened.store.close();
   }

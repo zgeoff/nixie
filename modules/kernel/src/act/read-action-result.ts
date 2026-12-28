@@ -2,7 +2,7 @@ import type { PayloadRead } from '../core-tier/types.ts';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
 import { addEdits } from './add-edits.ts';
-import { ACTION_SETTLED } from './constants.ts';
+import { ACTION_SETTLED, FORGOTTEN_REASON } from './constants.ts';
 import { parseActionPayload } from './parse-action-payload.ts';
 import { parseOrNull } from './parse-or-null.ts';
 import { readKeptEdits } from './read-kept-edits.ts';
@@ -39,8 +39,6 @@ export async function readActionResult(
 // it from one a forget erased.
 const EXPIRED_REASON =
   'the result of this action expired: it is old enough that it was removed, which is no error';
-
-const FORGOTTEN_REASON = 'the record of this action was forgotten';
 
 function pickSettledResult(actionID: ActionID, read: PayloadRead): ActionResult {
   if (read.kind === 'present') {

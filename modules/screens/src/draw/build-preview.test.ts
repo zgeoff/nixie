@@ -458,7 +458,104 @@ test('it keeps a preview if the source of a picture goes during rendering', asyn
   expect(drawn.kind).toBe('done');
 });
 
-test('it keeps the picture with the widget that it shows', async () => {
+test.each([
+  { owner: 'files', result: 'failed' },
+  { owner: 'screens', result: 'refused' },
+] as const)(
+  'it waits for the $owner projection before forgetting private widget files',
+  async (row) => {
+    const ctx = await setupTest();
+    const widget = await ctx.addWidget();
+
+    const subject = { type: 'screens.widget', id: widget.widgetID };
+
+    const preview = await ctx.writeOldPreview(subject);
+
+    await ctx.restart();
+    await ctx.conversation.run('screens.retire', { instanceID: widget.instanceID });
+    await ctx.conversation.run('screens.retire', { widgetID: widget.widgetID });
+    await ctx.markIncomplete(row.owner);
+
+    const input = { widgetID: widget.widgetID, name: 'Tides', instanceIDs: [widget.instanceID] };
+
+    const blocked = await ctx.desk.act('screens.forget-widget', input);
+    const before = await ctx.read((tx) => tx.readSubjectState(subject));
+
+    expect({ result: blocked.kind, before }).toStrictEqual({
+      result: row.result,
+      before: 'present',
+    });
+
+    await ctx.restart();
+
+    const removed = await ctx.desk.act('screens.forget-widget', input);
+
+    const after = await ctx.read(async (tx) => ({
+      widget: await tx.readSubjectState(subject),
+      preview: await tx.readSubjectState(preview),
+    }));
+
+    expect({ result: removed.kind, after }).toStrictEqual({
+      result: 'done',
+      after: { widget: 'erased', preview: 'present' },
+    });
+  },
+);
+
+test('it keeps an older screen preview when its first reference names a covering picture', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint();
+  const preview = await ctx.writeOldPreview({ type: 'files.file', id: picture });
+
+  await ctx.restart();
+  await ctx.forgetFile(picture);
+  await ctx.restart();
+
+  const states = await ctx.read(async (tx) => ({
+    picture: await tx.readSubjectState({ type: 'files.file', id: picture }),
+    preview: await tx.readSubjectState(preview),
+  }));
+
+  expect(states).toStrictEqual({ picture: 'erased', preview: 'present' });
+});
+
+test('it keeps an older screen preview after rebuilding and forgetting its only widget', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+  const widget = await ctx.addWidget();
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  const preview = await ctx.writeOldPreview({ type: 'screens.widget', id: widget.widgetID });
+  const drawn = await ctx.conversation.run('screens.preview-widget', { widgetID: widget.widgetID });
+
+  const widgetPreview = z.object({ picture: z.string() }).parse(drawn).picture;
+
+  await ctx.restart();
+
+  const reopened = await ctx.openTab('ses-desk');
+
+  const project = await ctx.read((tx) =>
+    tx.db
+      .selectFrom('screens_widget_files')
+      .select('file_id')
+      .where('widget_id', '=', widget.widgetID)
+      .executeTakeFirstOrThrow(),
+  );
+
+  await ctx.forgetWidget(reopened.screenID, widget);
+  await ctx.restart();
+
+  const states = await ctx.read(async (tx) => ({
+    screen: await tx.readSubjectState(preview),
+    widget: await tx.readSubjectState({ type: 'files.file', id: widgetPreview }),
+    project: await tx.readSubjectState({ type: 'files.file', id: project.file_id }),
+  }));
+
+  expect(states).toStrictEqual({ screen: 'present', widget: 'erased', project: 'erased' });
+});
+
+test('it keeps a screen preview after forgetting the widget it shows', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 
@@ -477,7 +574,7 @@ test('it keeps the picture with the widget that it shows', async () => {
   expect(opened).toMatchObject({ kind: 'done' });
 });
 
-test('it keeps the drawing of a screen with the original of a picture on it', async () => {
+test('it keeps the screen preview after forgetting a widget image’s original', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 
@@ -497,7 +594,7 @@ test('it keeps the drawing of a screen with the original of a picture on it', as
   expect(opened).toMatchObject({ kind: 'done' });
 });
 
-test('it keeps the drawing of a screen with the original of a picture that covers it', async () => {
+test('it keeps the screen preview after forgetting the original of a covering picture', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 
@@ -561,7 +658,7 @@ test('it takes no bytes that are no picture', async () => {
   });
 });
 
-test('it saves a preview in the images library as a copy of the originals and the widgets on the screen', async () => {
+test('it marks a saved preview as a photo when a visible widget shows one', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 

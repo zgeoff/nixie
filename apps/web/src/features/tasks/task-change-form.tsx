@@ -85,7 +85,7 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
   const refresh = useTaskRefresh();
   const [draft, setDraft] = useState(() => buildTaskDraft(props.base));
   const built = buildChangeInput(props.base, draft);
-  const isForgotten = task === null || task.name === null;
+  const isForgotten = task === null;
   const startsWhen = isForgotten ? null : task.startsWhen;
   const startedBy = isForgotten ? null : task.startedBy;
   const before = buildTaskDraft(props.base);

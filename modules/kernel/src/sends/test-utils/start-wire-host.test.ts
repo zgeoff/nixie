@@ -1,10 +1,14 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { waitForAbort } from '../../act/test-utils/wait-for-abort.ts';
+import { done } from '../../authoring/done.ts';
 import { NeedsUserError } from '../../authoring/needs-user-error.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import { StillWorkingError } from '../../authoring/still-working-error.ts';
+import { defineFeature } from '../../feature-kit/define-feature.ts';
 import type { ActionResult, ProbeResult } from '../../types.ts';
+import { buildTestWire } from './build-test-wire.ts';
 import type { Line, WireAttempt, WireTerms } from './build-test-wire.ts';
 import { startWireHost } from './start-wire-host.ts';
 
@@ -115,6 +119,20 @@ function setupTest() {
     },
   };
 }
+
+test('it supplies the validated wire to impact only when checking an attempt', async () => {
+  const ctx = setupTest();
+  const line: Line = { ...ctx.buildLine(), impacts: [] };
+
+  const host = await startWireHost(line);
+
+  await host.send('north 7');
+
+  expect({ impacts: line.impacts, attempts: line.attempts.length }).toStrictEqual({
+    impacts: [undefined, undefined, { text: 'north 7', office: 'north' }],
+    attempts: 1,
+  });
+});
 
 test.each([
   ['an attempt', { outcome: 'abandoned' }, 0],
@@ -1407,6 +1425,86 @@ test('it asks again after 30 seconds, then 2, 8 and 30 minutes, about work of wh
   });
 });
 
+test('it rolls back a feature forget while the send owner is absent and allows it once only the tool is gone', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const host = await startWireHost(line);
+
+  const kit = defineFeature<object>()({
+    name: 'desk',
+    subjects: { note: { shortIDPrefix: 'dnt', forget: 'plain' } },
+    migrations: [],
+  });
+
+  const removeInput = z.object({ actionID: z.string() });
+
+  const desk = kit.feature({
+    projections: [
+      kit.projection({
+        name: 'notes',
+        version: 1,
+        kinds: ['desk.noted'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
+    operations: {
+      'desk.remove': kit.operation({
+        description: 'Forgets the wire.',
+        input: removeInput,
+        output: z.null(),
+        impact: () => ({
+          changesData: true,
+          undoable: false,
+          destinations: [],
+          widensAccess: false,
+        }),
+        describe: () => ({ sentence: 'Forget the wire', fields: [] }),
+        apply: async (tx, input) => {
+          await tx.append({ kind: 'desk.noted', subject: tx.newSubject('desk.note') });
+          await tx.forget({ type: 'kernel.action', id: input.actionID });
+
+          return done(null);
+        },
+      }),
+    },
+  });
+
+  await host.restart([buildTestWire(line), desk]);
+
+  const sent = await host.sendFromDesk();
+
+  invariant('actionID' in sent, sent.kind);
+
+  await host.restart([desk]);
+
+  const absent = await host.removeWire(sent.actionID);
+
+  const wire = defineFeature<object>()({
+    name: 'wire',
+    subjects: { job: { shortIDPrefix: 'job', forget: 'plain' } },
+    migrations: [],
+  });
+
+  await host.restart([desk, wire.feature({ operations: {} })]);
+
+  const disconnected = await host.removeWire(sent.actionID);
+
+  expect({ absent, disconnected }).toMatchObject({
+    absent: {
+      result: {
+        kind: 'failed',
+        reason: `Install the wire feature again, then retry forgetting kernel.action ${sent.actionID}.`,
+      },
+      started: 'present',
+      notes: 0,
+    },
+    disconnected: { result: { kind: 'done' }, started: 'erased', notes: 1 },
+  });
+});
+
 test('it waits for the sending feature to return before forgetting the action', async () => {
   const ctx = setupTest();
 
@@ -1429,7 +1527,32 @@ test('it waits for the sending feature to return before forgetting the action', 
   ]);
 });
 
-test('it records a late answer of a forgotten wire, without its words', async () => {
+test('it gives the wire its late receipt but keeps no copy for the forgotten action', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+  const receipt = Promise.withResolvers<string>();
+
+  const host = await startWireHost(line);
+
+  line.attempt = () => receipt.promise;
+
+  const sent = await host.send('north 7');
+
+  await ctx.events.forget(host, sent);
+
+  receipt.resolve('received at north 7');
+
+  await host.pass(0);
+
+  const kept = await host.readOutcomeTexts();
+
+  expect({ ended: line.ended, kept }).toStrictEqual({
+    ended: [{ kind: 'done', sent: 'received at north 7', confirmedBy: null }],
+    kept: [{ sent: null }],
+  });
+});
+
+test('it hides the late failure reason after the sending action was forgotten', async () => {
   const ctx = setupTest();
   const line = ctx.buildLine();
   const refusal = Promise.withResolvers<string>();
@@ -1971,4 +2094,114 @@ test.each([
     held: { sends: [{ outcome: 'unknown' }], questions: ['unknown-send'], attempts: 1, looks: 1 },
     resumed: { sends: [end], questions: [], attempts: 1, looks: 1 },
   });
+});
+
+test('it fails an unreadable queued wire without claiming the user forgot it', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const host = await startWireHost(line);
+
+  await host.pause();
+  await host.send('west');
+  await host.damageIntent();
+  await host.resume();
+
+  const sends = await host.readSends();
+
+  expect({ sends, attempts: line.attempts }).toMatchObject({
+    sends: [{ outcome: 'failed' }],
+    attempts: [],
+  });
+});
+
+test.each([
+  'an attempt',
+  'an answer to a question before an attempt',
+  'the end of an attempt that is out',
+  'a look at work that goes on',
+  'your answer whether it went',
+] as const)('it restores an erased action without waiting for %s', async (state) => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const begun = await ctx.seed[state](line);
+
+  invariant(begun.sent.kind === 'sending', begun.sent.kind);
+
+  const id = begun.sent.actionID;
+
+  await begun.host.eraseCopiedAction(id);
+  await begun.host.restore();
+
+  const restored = await begun.host.readCopiedAction(id);
+  const questions = await begun.host.readQuestions();
+
+  await begun.host.restartRebuilt();
+
+  const rebuilt = await begun.host.readCopiedAction(id);
+
+  expect(restored).toStrictEqual({
+    state: state === 'your answer whether it went' ? 'sent' : 'failed',
+    result: 'erased',
+    erased: true,
+  });
+
+  expect(rebuilt).toStrictEqual(restored);
+  expect(questions).toStrictEqual([]);
+});
+
+test('it restores an erased approval request without reviving its result', async () => {
+  const ctx = setupTest();
+
+  const host = await startWireHost(ctx.buildLine(), {
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.operation === 'wire.send' ? 'ask' : 'allow',
+        reason: { text: 'check first', credits: [] },
+      }),
+  });
+
+  const asked = await host.send('north');
+
+  invariant(asked.kind === 'asked', asked.kind);
+
+  await host.eraseCopiedAction(asked.actionID);
+  await host.restore();
+
+  const restored = await host.readCopiedAction(asked.actionID);
+  const questions = await host.readQuestions();
+
+  await host.restartRebuilt();
+
+  const rebuilt = await host.readCopiedAction(asked.actionID);
+
+  expect(restored).toStrictEqual({ state: 'failed', result: 'erased', erased: true });
+  expect(rebuilt).toStrictEqual(restored);
+  expect(questions).toStrictEqual([]);
+});
+
+test('it closes a forgotten queued send and never sends it on resume', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const host = await startWireHost(line);
+
+  await host.pause();
+
+  const queued = await host.send('west');
+
+  invariant(queued.kind === 'sending', queued.kind);
+
+  await host.eraseCopiedAction(queued.actionID);
+  await host.restore();
+  await host.resume();
+  await host.restartRebuilt();
+
+  const restored = await host.readCopiedAction(queued.actionID);
+  const sends = await host.readSends();
+
+  expect(restored).toStrictEqual({ state: 'failed', result: 'erased', erased: true });
+  expect(sends).toMatchObject([{ outcome: 'abandoned' }]);
+  expect(line.attempts).toHaveLength(0);
 });

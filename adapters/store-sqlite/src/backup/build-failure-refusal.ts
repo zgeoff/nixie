@@ -1,9 +1,8 @@
 import { resolve } from 'node:path';
-import type { BackupRestoreRequest, RefusedRestore, RestoreProgress } from './types.ts';
+import type { BackupRestoreRequest, RefusedRestore } from './types.ts';
 
 export interface FailedRestore {
   readonly request: BackupRestoreRequest;
-  readonly progress: RestoreProgress;
   readonly error: Error;
 
   // Whether a store is at the data path after the failure.
@@ -19,17 +18,13 @@ export function buildFailureRefusal(failed: FailedRestore): RefusedRestore {
     ? 'the store there stays as it was'
     : 'there is still no store there';
 
-  const sets = failed.progress.isClearingSets
-    ? `, and the backups that waited in ${String(request.backupDir)} for the backup job may be gone`
-    : '';
-
   const code = 'code' in error ? String(error.code) : '';
   const next = pickNextStep(code);
 
   return {
     kind: 'refused',
     reason: 'restore-failed',
-    detail: `the backup in ${resolve(request.from)} couldn't be put in place at ${request.dataPath}: ${error.message}; ${state}${sets}. ${next}, then run the restore again`,
+    detail: `the backup in ${resolve(request.from)} couldn't be put in place at ${request.dataPath}: ${error.message}; ${state}. ${next}, then run the restore again`,
   };
 }
 

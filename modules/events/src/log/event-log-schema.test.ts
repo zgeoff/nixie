@@ -96,7 +96,6 @@ test('it gives each event erased before the reason was kept the reason its recor
         .where('kind', '=', 'notes.written')
         .orderBy('seq')
         .execute(),
-      last: await db.selectFrom('events_last_forget').select('seq').execute(),
     };
   });
 
@@ -108,6 +107,43 @@ test('it gives each event erased before the reason was kept the reason its recor
       { event_id: 'e-expired', erased_why: 'expiry' },
       { event_id: 'e-imported', erased_why: null },
     ],
-    last: [{ seq: 5 }],
+  });
+});
+
+test('it drops the mark of the last forget from the store of an earlier release, and keeps its events', async () => {
+  const store = await createTestStore([
+    { name: EVENTS_OWNER.name, migrations: EVENTS_OWNER.migrations.slice(0, 2) },
+  ]);
+
+  await store.withWriteTransaction(async (tx) => {
+    const db = EVENTS_OWNER.toTables(tx);
+
+    await sql`INSERT INTO events_log
+      (event_id, at_ms, actor_id, kind, subject_type, subject_id, clear, origin, key_id, payload,
+        erased, erased_at_ms, erased_why, attachment_count)
+      VALUES ('e-1', 1, 'actor-a', 'notes.written', 'notes.note', 'n-1', '{}', 'native', NULL,
+        NULL, 1, 2, 'forget', 0)`.execute(db);
+
+    await sql`UPDATE events_last_forget SET seq = 1`.execute(db);
+  });
+
+  const migrated = await store.runMigrations([EVENTS_OWNER], 0);
+
+  const read = await store.withReadTransaction(async (tx) => {
+    const db = EVENTS_OWNER.toTables(tx);
+
+    const marks = await sql`SELECT name FROM sqlite_schema
+      WHERE name = 'events_last_forget'`.execute(db);
+
+    return {
+      marks: marks.rows,
+      events: await db.selectFrom('events_log').select(['event_id', 'erased_why']).execute(),
+    };
+  });
+
+  expect({ migrated: migrated.kind, ...read }).toStrictEqual({
+    migrated: 'migrated',
+    marks: [],
+    events: [{ event_id: 'e-1', erased_why: 'forget' }],
   });
 });

@@ -2,16 +2,18 @@ import { expect, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { SubjectRef } from '../core-tier/types.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
+import { testKernelContexts } from '../test-utils/test-kernel-contexts.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 import type { WriteTx } from '../types.ts';
 import { buildTestPump } from './test-utils/build-test-pump.ts';
 import type { PumpOutside, PumpScope } from './test-utils/build-test-pump.ts';
 
-async function setupTest() {
+async function setupTest(resultsKeptMs?: number) {
   const job = { type: 'pump.job', id: 'job-1' } as const;
   const engine = { type: 'pump.engine', id: 'engine-1' } as const;
 
@@ -57,6 +59,7 @@ async function setupTest() {
 
   const first = await startTestHost({
     features: [pump],
+    ...(resultsKeptMs === undefined ? {} : { resultsKeptMs }),
     workers: 'running',
     policy: async (_wired, input) => {
       const kind = pickRuling(input.operation, input.check.kind);
@@ -133,6 +136,30 @@ async function setupTest() {
       return running.host.capability().act('kernel.resume', request);
     },
     readStatus: () => running.host.capability().act('kernel.status', {}),
+    sowOnce: () => running.host.capability().act('pump.sow', { bed: 'beans' }, { once: 'plant' }),
+    eraseCopiedSow: () => {
+      const context = testKernelContexts.get(running.host);
+
+      invariant(context);
+
+      return context.write(async (ktx) => {
+        const row = await ktx.db
+          .selectFrom('kernel_actions')
+          .select('action_id')
+          .where('operation', '=', 'pump.sow')
+          .executeTakeFirstOrThrow();
+
+        await context.log.erase(
+          ktx.tx,
+          { subject: { type: 'kernel.action', id: row.action_id } },
+          { actorID: context.yourActorID, atMs: ktx.nowMs },
+        );
+
+        return row.action_id;
+      });
+    },
+    expire: () => running.host.runWorker('kernel.result-expiry'),
+    readSow: (id: string) => running.host.readActionPayloads(id),
     readRestoredFrom: () => running.host.host.restoredFrom,
     writeRestored: () => running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
 
@@ -962,4 +989,80 @@ test('it denies an answer, and keeps none, when the policy waits outside the dat
     },
     stillOpen: card,
   });
+});
+
+test.each(['approved', 'preparing'])(
+  'it keeps a restored %s action erased through replay under its key',
+  async (stage) => {
+    const ctx = await setupTest();
+
+    const ready = Promise.withResolvers<void>();
+    const begun = Promise.withResolvers<void>();
+
+    ctx.outside.prepare = () => {
+      begun.resolve();
+
+      return ready.promise;
+    };
+
+    if (stage === 'approved') {
+      ctx.askAbout('pump.sow');
+
+      await ctx.sowOnce();
+    }
+
+    // The old process never returns from prepare. Only the restored host continues.
+    void (stage === 'approved' ? ctx.answer('approve') : ctx.sowOnce());
+
+    await begun.promise;
+
+    const id = await ctx.eraseCopiedSow();
+
+    await ctx.writeRestored();
+    await ctx.crash();
+
+    const restored = await ctx.readSow(id);
+
+    await ctx.rebuild();
+
+    const replay = await ctx.sowOnce();
+    const rebuilt = await ctx.readSow(id);
+
+    expect(restored).toMatchObject({ started: { kind: 'erased' }, settled: { kind: 'erased' } });
+    expect(rebuilt).toStrictEqual(restored);
+    expect(replay).toMatchObject({ kind: 'failed', actionID: id });
+    expect(ctx.outside.sown).toStrictEqual([]);
+  },
+);
+
+test('it keeps an approval when its provisional result expires before a restore', async () => {
+  const ctx = await setupTest(1000);
+
+  ctx.askAbout('pump.sow');
+
+  const asked = await ctx.sowOnce();
+
+  invariant(asked.kind === 'asked');
+
+  const original = await ctx.readCard();
+
+  invariant(original !== null);
+
+  ctx.clock.advance(1000);
+
+  await ctx.expire();
+
+  const expired = await ctx.readSow(asked.actionID);
+
+  await ctx.writeRestored();
+  await ctx.rebuild();
+
+  const card = await ctx.readCard();
+
+  expect(expired).toMatchObject({
+    started: { kind: 'present' },
+    settled: { kind: 'erased', why: 'expiry' },
+  });
+
+  expect(card?.questionID).toBe(original.questionID);
 });

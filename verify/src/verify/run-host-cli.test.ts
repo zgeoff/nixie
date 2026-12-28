@@ -8,14 +8,14 @@ test('it fails with the reason that nixie printed for a refusal', async () => {
       exec: () =>
         Promise.resolve({
           exitCode: 1,
-          stdout: 'refused set-waits: set 4 still waits for the backup job\n',
+          stdout: 'refused folder-exists: name a new folder\n',
           stderr: '',
         }),
     },
-    ['stage-backup'],
+    ['backup', '--to', '/var/lib/nixie/monday'],
   );
 
   await expect(running).rejects.toThrow(
-    'nixie stage-backup exited 1: refused set-waits: set 4 still waits for the backup job',
+    'nixie backup --to /var/lib/nixie/monday exited 1: refused folder-exists: name a new folder',
   );
 });

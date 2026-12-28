@@ -110,7 +110,6 @@ test('it gives the files of a text as the thread that sends it', async () => {
   await ctx.sendText({
     key: 'look',
     value: { text: 'look', fileIDs: ['file-1'] },
-
     wake: true,
     from: { thread: 'home' },
   });
@@ -123,7 +122,7 @@ test('it gives the files of a text as the thread that sends it', async () => {
 test('it keeps the thread a message tells of, and takes it for no sender', async () => {
   const ctx = await setupTest();
 
-  const plain = { value: { text: 'look' }, copies: [], wake: true };
+  const plain = { value: { text: 'look' }, wake: true };
 
   await ctx.sendText({ ...plain, key: 'none' });
   await ctx.sendText({ ...plain, key: 'about', about: 'shed' });
@@ -144,7 +143,6 @@ test('it gives the files of a text as the action that sends it', async () => {
   await ctx.sendText({
     key: 'look',
     value: { text: 'look', fileIDs: ['file-1'] },
-
     wake: true,
     from: { action },
   });
@@ -158,7 +156,6 @@ test('it gives the files of the thread that the feature names in its place', asy
   await ctx.sendText({
     key: 'look',
     value: { text: 'look', fileIDs: ['file-1'] },
-
     wake: true,
     givenBy: 'home',
   });
@@ -178,7 +175,6 @@ test.each(['no-file', 'too-many-files'] as const)(
     const sent = await ctx.sendText({
       key: 'look',
       value: { text: 'look', fileIDs: ['file-1'] },
-
       wake: true,
     });
 
@@ -194,7 +190,6 @@ test('it gives nothing again for a key it was sent before', async () => {
   const delivery = {
     key: 'look',
     value: { text: 'look', fileIDs: ['file-1'] },
-    copies: [],
     wake: true,
   };
 
@@ -285,7 +280,6 @@ test('it refuses a text that names a file when the distribution passes no giveFi
   const sent = await ctx.sendText({
     key: 'look',
     value: { text: 'look', fileIDs: ['file-1', 'file-2'] },
-
     wake: true,
   });
 

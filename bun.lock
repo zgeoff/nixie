@@ -295,7 +295,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/agent": "workspace:*",
-        "@heynixie/backup-set": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
@@ -321,25 +320,6 @@
         "zod": "catalog:",
       },
     },
-    "apps/backup-job": {
-      "name": "@heynixie/backup-job",
-      "version": "0.0.0",
-      "bin": {
-        "nixie-backup": "./src/main.ts",
-      },
-      "dependencies": {
-        "@heynixie/backup-set": "workspace:*",
-        "@heynixie/environment": "workspace:*",
-        "@heynixie/logger": "workspace:*",
-        "@zgeoff/std": "catalog:",
-        "ts-pattern": "catalog:",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@zgeoff/rig": "catalog:",
-        "@zgeoff/testing": "catalog:",
-      },
-    },
     "apps/nixie": {
       "name": "@heynixie/nixie",
       "version": "0.0.0",
@@ -348,7 +328,6 @@
       },
       "dependencies": {
         "@heynixie/agent": "workspace:*",
-        "@heynixie/backups": "workspace:*",
         "@heynixie/calls": "workspace:*",
         "@heynixie/code": "workspace:*",
         "@heynixie/coding": "workspace:*",
@@ -424,7 +403,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/backup-set": "workspace:*",
         "@heynixie/mail-text": "workspace:*",
         "@heynixie/mcp": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
@@ -443,7 +421,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/agent": "workspace:*",
-        "@heynixie/backups": "workspace:*",
         "@heynixie/conversation": "workspace:*",
         "@heynixie/devices": "workspace:*",
         "@heynixie/environment": "workspace:*",
@@ -466,7 +443,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/backup-set": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
         "@heynixie/script-process": "workspace:*",
@@ -525,16 +501,6 @@
       "peerDependencies": {
         "@pulumi/kubernetes": ">=4.35.2 <5",
         "@pulumi/pulumi": ">=3.281.0 <4",
-      },
-    },
-    "libs/backup-set": {
-      "name": "@heynixie/backup-set",
-      "version": "0.0.0",
-      "dependencies": {
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@zgeoff/testing": "catalog:",
       },
     },
     "libs/computer-wire": {
@@ -647,23 +613,6 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
-      },
-    },
-    "modules/backups": {
-      "name": "@heynixie/backups",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/backup-set": "workspace:*",
-        "@heynixie/kernel": "workspace:*",
-        "@heynixie/logger": "workspace:*",
-        "@zgeoff/std": "catalog:",
-        "kysely": "catalog:",
-        "ts-pattern": "catalog:",
-        "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@heynixie/storage": "workspace:*",
-        "tiny-invariant": "catalog:",
       },
     },
     "modules/calls": {
@@ -1278,10 +1227,8 @@
       "name": "@heynixie/storage",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/backup-set": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
-        "ts-pattern": "catalog:",
       },
       "devDependencies": {
         "@zgeoff/kysely-bun-sqlite": "catalog:",
@@ -1784,12 +1731,6 @@
     "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw=="],
 
     "@heynixie/agent": ["@heynixie/agent@workspace:modules/agent"],
-
-    "@heynixie/backup-job": ["@heynixie/backup-job@workspace:apps/backup-job"],
-
-    "@heynixie/backup-set": ["@heynixie/backup-set@workspace:libs/backup-set"],
-
-    "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
 
     "@heynixie/calls": ["@heynixie/calls@workspace:modules/calls"],
 

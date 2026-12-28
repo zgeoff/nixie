@@ -1,11 +1,11 @@
 export const NIXIE_PORT = 8080;
 export const NIXIE_LABELS = { app: 'nixie' };
 
-// nixie's user, in both images
+// nixie's user, in its image
 export const NIXIE_USER_ID = 10_001;
 export const DATA_PATH = '/data';
 
-// where nixie keeps its files and puts its backups, inside the data volume
+// inside the data volume: where nixie keeps its files, and a place for the backups you make
 export const FILES_FOLDER = 'files';
 export const BACKUP_FOLDER = 'backup';
 export const SECRETS_PATH = '/run/secrets';

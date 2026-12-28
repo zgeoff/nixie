@@ -102,10 +102,7 @@ function setupTest(task: WholeTask) {
             ...stub.nixie,
             client: { ...stub.nixie.client, follow: streams.clientFollow },
           },
-          modules: [
-            tasksModule,
-            { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
-          ],
+          modules: [tasksModule],
         },
       ),
   };
@@ -346,6 +343,25 @@ test('it keeps only what you typed, and saves nothing, when nixie no longer know
   });
 });
 
+test('it still offers Forget when a stopped task has unreadable words', async () => {
+  const ctx = setupTest(buildMockWholeTask({ name: null, brief: null, state: 'stopped' }));
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: tasksModule,
+    path: '/tasks/task-1',
+  });
+
+  await rendered.findByRole('heading', { name: 'Task name unavailable' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Forget' }));
+
+  expect(rendered.getByText('Its brief is unavailable.')).toBeInTheDocument();
+
+  expect(rendered.getByRole('group', { name: 'Forget this task' })).toHaveTextContent(
+    'Stop and forget this task for good?',
+  );
+});
+
 test('it takes the change form away with a task forgotten elsewhere when you changed nothing in it', async () => {
   const ctx = setupTest(buildMockWholeTask());
 
@@ -360,13 +376,14 @@ test('it takes the change form away with a task forgotten elsewhere when you cha
   await ctx.user.click(change);
   await rendered.findByRole('form', { name: 'Change this task' });
 
-  ctx.stub.updateValue(
-    'tasks.read',
-    buildMockWholeTask({ name: null, brief: null, state: 'stopped' }),
-  );
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
 
   await rendered.readAgainAfterErase('tasks.read');
-  await rendered.findByRole('heading', { name: 'A forgotten task' });
+  await rendered.findByText(/No task has this ID/u);
 
   expect(rendered.queryByRole('form', { name: 'Change this task' })).toBeNull();
 });
@@ -385,13 +402,14 @@ test('it keeps what you typed in the change form when the task is forgotten else
   await ctx.user.click(change);
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Brief' }), ' Twice.');
 
-  ctx.stub.updateValue(
-    'tasks.read',
-    buildMockWholeTask({ name: null, brief: null, state: 'stopped' }),
-  );
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
 
   await rendered.readAgainAfterErase('tasks.read');
-  await rendered.findByRole('heading', { name: 'A forgotten task' });
+  await rendered.findByText(/No task has this ID/u);
 
   expect(rendered.getByRole('textbox', { name: 'Brief' })).toHaveValue('Water each fern. Twice.');
   expect(rendered.queryByDisplayValue('address kim@shop.example')).toBeNull();
@@ -433,6 +451,7 @@ test('it drops the whole text of a long message forgotten elsewhere when its nex
   const rendered = renderLivePages({
     stub: ctx.stub,
     module: tasksModule,
+    erasedSubject: { type: 'threads.message', id: entry.messageID },
     path: '/tasks/task-1',
   });
 
@@ -482,13 +501,14 @@ test('it lists the places that a rule refuses, with no card to answer', async ()
 
   expect(offer.textContent).toBe('A rule refuses these places:address kim@shop.example');
 
-  ctx.stub.updateValue(
-    'tasks.read',
-    buildMockWholeTask({ name: null, brief: null, state: 'stopped' }),
-  );
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
 
   await rendered.readAgainAfterErase('tasks.read');
-  await rendered.findByRole('heading', { name: 'A forgotten task' });
+  await rendered.findByText(/No task has this ID/u);
 
   expect(offer).not.toBeInTheDocument();
 });
@@ -508,11 +528,11 @@ test('it says that other records stay before you confirm a forget', async () => 
   });
 
   expect(asked).toHaveTextContent(
-    'Stop and forget this task for good? Other records and past conversations stay.',
+    'Stop and forget this task for good? nixie erases its name, its brief, its reports and the transcript of its work. Reports already delivered and files it saved stay. Other records and past conversations stay.',
   );
 });
 
-test('it shows what each module says under a forget once the task is forgotten', async () => {
+test('it warns of older backups once the task is forgotten, and not before', async () => {
   const ctx = setupTest(buildMockWholeTask());
 
   ctx.stub.updateValue('tasks.forget', { kind: 'forgotten' });
@@ -529,11 +549,15 @@ test('it shows what each module says under a forget once the task is forgotten',
     expect(forget).toBeEnabled();
   });
 
-  const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   await ctx.user.click(forget);
 
-  const line = await rendered.findByText('The shed keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(line).toBeInTheDocument();
@@ -1404,6 +1428,14 @@ test('it opens only the approval from the task thread on screen and keeps its dr
       reason: 'the store is full',
     });
   }
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'tasks.task', id: 'task-1' },
+    }),
+  });
 
   ctx.streams.opened[0]?.push({
     kind: 'event',

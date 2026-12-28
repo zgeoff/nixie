@@ -61,7 +61,6 @@ export async function startTestDistribution<const Features extends readonly Feat
       assistant: ASSISTANT,
       threads: services.threads,
       devices: services.devices,
-      files: services.files,
       secrets: services.secrets,
       agent: services.agent,
     });

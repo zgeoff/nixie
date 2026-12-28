@@ -166,8 +166,7 @@ interface ReadTx {
 
 export interface RemoveOptions {
   // Use 'dropped' only for a value that nixie made and nothing came to use, such as a new password
-  // that the site refused. It is erased in the same commit, and the action that made it keeps its
-  // result, because this counts as no forget. It throws for a sign-in.
+  // that the site refused. The same commit erases the value. A sign-in cannot be dropped.
   readonly old: 'dropped';
 }
 

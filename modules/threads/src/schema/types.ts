@@ -99,7 +99,7 @@ export interface ThreadsTables {
 
     // held: a late result whose step never kept that it waits. The step runs again and learns the
     // result by repeating the call, so the thread isn't told a second time.
-    // shown: only for the user's view, so no step reads it.
+    // shown: only for the user's view, including a placeholder a step skipped after erasure.
     state: 'held' | 'unread' | 'taken' | 'dropped' | 'shown';
 
     // The action a late result tells of, so a step that hears it another way drops the message.

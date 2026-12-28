@@ -157,7 +157,7 @@ test.each([
   ['the files folder', 'files'],
   ['a folder inside the files folder', 'files/older'],
   ['the files folder reached through a link', 'linked'],
-])('it refuses a file in %s, which a backup job sends to storage', async (_case, name) => {
+])('it refuses a file in %s, which a backup copies or a deployment ships', async (_case, name) => {
   const ctx = setupTest({ kind: 'written', remove: () => {} });
 
   mkdirSync(join(ctx.filesDir, 'older'), { recursive: true });
@@ -172,7 +172,7 @@ test.each([
       kind: 'refused',
       refusal: {
         reason: 'path-reserved',
-        detail: `${path} is in ${ctx.filesDir}, the files folder, which a backup job sends to storage whole, so your log would go there in clear text. Name a file outside it`,
+        detail: `${path} is in ${ctx.filesDir}, the folder reserved for nixie’s files. Name a file outside it`,
       },
     },
     writtenPaths: [],

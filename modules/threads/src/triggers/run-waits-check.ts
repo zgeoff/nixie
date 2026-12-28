@@ -23,7 +23,7 @@ export async function runWaitsCheck(
   const errors: unknown[] = [];
 
   for (const row of kept) {
-    // A forgotten match still needs to tell its waiter even if its source is away.
+    // The waiter still needs to hear that its wait was forgotten while the source is away.
     if (row.until_ms === OVER_UNTIL_MS && !offers.has(row.trigger_name)) {
       continue;
     }

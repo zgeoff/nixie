@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 
 test.each([
-  'apps/backup-job',
   'apps/nixie',
   'guests/code',
   'guests/computer',

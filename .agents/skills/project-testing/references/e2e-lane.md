@@ -7,13 +7,6 @@ of the real nixie. rig builds it once, before the tests, from the `nixie` progra
 [`run-fault-nixie.ts`](../../../../apps/nixie/src/test-utils/recover/run-fault-nixie.ts), starts
 nixie's own command. The product holds no fault point, and the release build refuses the entry.
 
-## Ship backups
-
-Outside CI, set `NIXIE_RESTIC_BINARY` to the path of the restic executable. Otherwise the tests that
-use restic in [ship-backups.test.ts](../../../../apps/backup-job/e2e/ship-backups.test.ts) and
-[ship-backup.test.ts](../../../../apps/nixie/e2e/ship-backup.test.ts) skip even with restic on
-`PATH`.
-
 ## Name a fault point
 
 Pass a fault point to `start` on the test build from

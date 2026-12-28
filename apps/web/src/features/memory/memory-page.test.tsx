@@ -224,7 +224,7 @@ test('it forgets everything only on a second press, which says how many items go
   await user.click(ask);
 
   await rendered.findByText(
-    'Forget everything in memory? 14 items will go, with every version. Copies in messages, replies, notes and summaries stay. Backups you made yourself can still contain it. nixie refreshes managed backups if enabled. The model provider keeps anything nixie already sent it.',
+    'Forget everything in memory? 14 items will go, with every version. Copies in messages, replies, notes and summaries stay. Restoring an older backup can bring it back. Delete older backups to prevent that. The model provider keeps anything nixie already sent it.',
   );
 
   const before = stub.calls.filter((call) => call.operation === 'memory.forget').length;
@@ -759,7 +759,7 @@ test('it still names the item a forget left once that item is off the list', asy
   });
 });
 
-test("it shows each module's line after you forget everything", async () => {
+test('it warns of older backups after you forget everything, and not before', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -779,7 +779,6 @@ test("it shows each module's line after you forget everything", async () => {
 
   const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
     nixie: stub.nixie,
-    modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
   });
 
   const ask = await rendered.findByRole('button', { name: 'Forget everything' });
@@ -787,17 +786,21 @@ test("it shows each module's line after you forget everything", async () => {
   await user.click(ask);
   await rendered.findByText(/^Forget everything in memory\?/u);
 
-  const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
 
-  const shown = await rendered.findByText('The shed keeps a copy for a week.');
+  const shown = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(shown).toBeInTheDocument();
 });
 
-test("it shows each module's line after you forget the items you ticked", async () => {
+test('it warns of older backups after you forget the items you ticked, and not before', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -822,10 +825,7 @@ test("it shows each module's line after you forget the items you ticked", async 
 
   const rendered = renderWithRouter(
     <MemoryPage onSearch={() => {}} search={{ topic: 'Garden' }} />,
-    {
-      nixie: stub.nixie,
-      modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
-    },
+    { nixie: stub.nixie },
   );
 
   const box = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
@@ -838,18 +838,23 @@ test("it shows each module's line after you forget the items you ticked", async 
     }),
   );
 
-  const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
+
   const question = rendered.getByText(/^Forget 1 item for good\?/u).textContent;
 
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
-  const shown = await rendered.findByText('The shed keeps a copy for a week.');
+  const shown = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(shown).toBeInTheDocument();
 
   expect(question).toBe(
-    'Forget 1 item for good? You cannot undo it. Copies in messages, replies, notes and summaries stay. Backups you made yourself can still contain it. nixie refreshes managed backups if enabled. The model provider keeps anything nixie already sent it.',
+    'Forget 1 item for good? You cannot undo it. Copies in messages, replies, notes and summaries stay. Restoring an older backup can bring it back. Delete older backups to prevent that. The model provider keeps anything nixie already sent it.',
   );
 });
 

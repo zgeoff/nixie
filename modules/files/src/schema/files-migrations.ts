@@ -56,4 +56,12 @@ export const FILES_MIGRATIONS: readonly Migration[] = [
         WHERE is_listed = 0`.execute(db);
     },
   },
+  {
+    name: 'distinguish-legacy-file-references',
+    up: async (db) => {
+      await sql`ALTER TABLE files_files ADD COLUMN has_legacy_reference INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+    },
+  },
 ];

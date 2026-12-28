@@ -30,7 +30,7 @@ const LATE_MS = 60_000;
 export function createTime(options: CreateTimeOptions) {
   const kit = defineFeature<TimeTables>()({
     name: 'time',
-    subjects: { timer: { shortIDPrefix: 'tim', forget: 'plain' } },
+    subjects: { timer: { shortIDPrefix: 'tim', forget: 'never' } },
     migrations: TIME_MIGRATIONS,
     uses: {
       threads: threads.messages.use({ came }),

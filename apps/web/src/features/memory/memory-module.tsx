@@ -25,7 +25,16 @@ export const memoryModule: WebModule<'memory'> = {
     { eventKindPrefix: 'agent.turn-ended', operations: ['agent.turns'] },
 
     // A forget of a source changes what an item shows of it.
-    { eventKindPrefix: 'events.erased', operations: MEMORY_READS },
+    // A cited source can belong to any feature.
+    {
+      eventKindPrefix: 'events.erased',
+      operations: ['memory.recall', 'memory.list', 'memory.notices'],
+    },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['memory.item'],
+      operations: ['memory.list-unused', 'memory.read-versions'],
+    },
   ],
   erasingOperations: ['memory.forget'],
   shownItems: {

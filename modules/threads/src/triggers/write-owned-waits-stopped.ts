@@ -3,7 +3,7 @@ import type { ThreadsScope } from '../types.ts';
 import type { OwnedKey, TriggerDeps } from './types.ts';
 import { writeWaitStopped } from './write-wait-stopped.ts';
 
-// Ends every wait under the owner's key: the one that stands, one whose match was forgotten, and each
+// Ends every wait under the owner's key: the one that stands, one that was forgotten, and each
 // past its end, which could still hear late news.
 export async function writeOwnedWaitsStopped(
   tx: WriteTx<ThreadsScope>,

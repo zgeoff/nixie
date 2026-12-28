@@ -36,10 +36,33 @@ test.each(['time.', 'timers.fired', 'conversation.quiet-', 'screens.removed'])(
   },
 );
 
+test('it refreshes the current task names on the moments list after a change, undo or erasure', () => {
+  const watches = webModules.flatMap((module) => module.watches ?? []);
+
+  expect(watches).toContainEqual({
+    eventKindPrefix: 'events.erased',
+    subjectPrefixes: ['tasks.task'],
+    operations: ['moments.find'],
+  });
+
+  expect(watches).toContainEqual({
+    eventKindPrefix: 'tasks.changed',
+    operations: ['moments.find'],
+  });
+
+  expect(watches).toContainEqual({ eventKindPrefix: 'tasks.undone', operations: ['moments.find'] });
+});
+
 test('it reads the wallet again when a card of the vault changes', () => {
   const watches = webModules.flatMap((module) => module.watches ?? []);
 
   expect(watches).toContainEqual({ eventKindPrefix: 'vault.', operations: ['wallet.read'] });
+
+  expect(watches).toContainEqual({
+    eventKindPrefix: 'events.erased',
+    subjectPrefixes: ['vault.entry'],
+    operations: ['wallet.read'],
+  });
 });
 
 test('it reads the tasks again as a coding session changes, because its row stands beside them', () => {
@@ -50,13 +73,13 @@ test('it reads the tasks again as a coding session changes, because its row stan
 
 test('it reads again each list and record that a forget can take words from, once nixie erases them', () => {
   // The page of the conversation hears of each erase itself, and the computer's shows a live picture.
-  // None of the others shows words that a forget can take: they hold browsers, amounts, settings,
-  // marks, how nixie's parts are, and tool servers, which you disconnect instead.
+  // No forget can take the words of the rest: browsers, amounts, settings, marks, how nixie's parts
+  // are, requests to take over the computer, and tool servers, which you disconnect instead.
   const exempt = new Set<string>([
     'conversation.read',
+    'computer.read',
     'computer.watch',
     'calls.read',
-    'code.read-sent',
     'coding.read-service',
     'devices.list',
     'devices.list-passkeys',

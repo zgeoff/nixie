@@ -39,12 +39,12 @@ test('it refreshes only the affected feature and readers that follow every erasu
           subjectPrefixes: ['tasks.', 'threads.'],
           operations: ['tasks.list'],
         },
-        { eventKindPrefix: 'events.erased', operations: ['backups.read'] },
+        { eventKindPrefix: 'events.erased', operations: ['spending.read'] },
       ],
       'events.erased',
       'threads.message',
     ),
-  ).toStrictEqual(['tasks.list', 'backups.read']);
+  ).toStrictEqual(['tasks.list', 'spending.read']);
 });
 
 test('it collects nothing for an event no watch covers', () => {

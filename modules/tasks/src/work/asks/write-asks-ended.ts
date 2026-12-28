@@ -35,14 +35,22 @@ async function writeAskerTold(
   ending: AskedEnding,
 ): Promise<boolean | null> {
   const run = await readRun(tx, ask.run_id);
-  const asked = await readTask(tx, ask.asked);
 
-  if (run?.state !== 'open' || asked === null) {
+  if (run?.state !== 'open') {
     return null;
   }
 
-  const isForgotten = ending.state === 'forgotten';
-  const name = isForgotten ? null : await readTaskName(tx, asked);
+  let name: string | null = null;
+
+  if (ending.state !== 'forgotten') {
+    const asked = await readTask(tx, ask.asked);
+
+    if (asked === null) {
+      return null;
+    }
+
+    name = await readTaskName(tx, asked);
+  }
 
   const sender = await readSender(tx, ask.asked, ending);
 

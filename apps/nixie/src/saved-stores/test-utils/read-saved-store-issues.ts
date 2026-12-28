@@ -1,7 +1,6 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
@@ -62,7 +61,6 @@ export async function readSavedStoreIssues(
       purpose: 'check',
       runtime: createFakeCodeRuntime(runFakeLines).runtime,
       codingService: createStandInService().service,
-      staging: createTestStaging(),
       mailbox: createFastmailMailbox(clock.now),
       ...(saved.origin === undefined ? {} : { origin: saved.origin }),
       log: (event, fields, level) => {

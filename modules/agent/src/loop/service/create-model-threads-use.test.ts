@@ -262,10 +262,10 @@ test('#startFresh brings nothing back when a message from before or after the fr
 
   expect({
     fresh: old.filter((word) => ctx.readRequest(2).includes(word)),
-    rebuilt: old.filter((word) => ctx.readRequest(4).includes(word)),
+    later: old.filter((word) => ctx.readRequest(4).includes(word)),
     isRebuilt: ctx.readRequest(4).includes('These are the recent messages of this thread'),
-    kept: ctx.readRequest(4).includes('cellar'),
-  }).toStrictEqual({ fresh: [], rebuilt: [], isRebuilt: false, kept: true });
+    kept: ctx.readRequest(4).includes('cellar') && ctx.readRequest(4).includes('Hi.'),
+  }).toStrictEqual({ fresh: [], later: [], isRebuilt: false, kept: true });
 });
 
 test('#startFresh gives the new transcript a late result of the work before with its own words alone', async () => {

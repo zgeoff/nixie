@@ -110,7 +110,7 @@ function readTarget(path: string, places: ExportPlaces): ExportTarget {
       kind: 'refused',
       refusal: {
         reason: 'path-reserved',
-        detail: `${path} is in ${filesDir}, the files folder, which a backup job sends to storage whole, so your log would go there in clear text. Name a file outside it`,
+        detail: `${path} is in ${filesDir}, the folder reserved for nixie’s files. Name a file outside it`,
       },
     };
   }

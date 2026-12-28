@@ -288,6 +288,47 @@ test('it saves no checkout page or purchase when the total changes before typing
   });
 });
 
+test('it drops the item when the checkout refuses a payment after its action was forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', nowShows: '9.00 EUR', text: 'Pay 9.00 EUR' });
+
+  const report = ctx.holdCheckoutReport();
+
+  const pending = await ctx.assistant().act(
+    'wallet.pay',
+    {
+      viewID: 'vue_1',
+      submit: 'E9',
+      amount: { value: '8.00', currency: 'EUR' },
+      item: 'a folding easel',
+    },
+    { waitForOutcomeMs: 0 },
+  );
+
+  invariant(pending.kind === 'sending', pending.kind);
+
+  await report.reached;
+
+  const forgotten = await ctx.you().act('kernel.forget', {
+    subject: { type: 'kernel.action', id: pending.actionID },
+  });
+
+  report.release();
+
+  await waitForQuiet();
+
+  const words = await ctx.readWords();
+  const wallet = await ctx.readWallet();
+
+  expect({
+    result: forgotten.kind,
+    charges: ctx.countCharges(),
+    purchases: wallet.purchases,
+    kept: words.includes('folding easel'),
+  }).toStrictEqual({ result: 'done', charges: 0, purchases: [], kept: false });
+});
+
 test('it drops the pending item when the user forgets a queued payment', async () => {
   const ctx = await setupTest();
 
@@ -326,6 +367,74 @@ test('it drops the pending item when the user forgets a queued payment', async (
     kept: words.includes('folding easel'),
   }).toStrictEqual({ result: 'done', charges: 0, purchases: [], kept: false });
 });
+
+test.each([
+  { action: 'forgotten', keepsAction: false },
+  { action: 'present', keepsAction: true },
+])(
+  'it forgets an older refused payment’s item and private page with the action $action',
+  async (row) => {
+    const ctx = await startWalletHost({ keepsRefusedPage: true });
+
+    await ctx.addCard();
+    await ctx.readRates();
+
+    ctx.checkouts.show({ viewID: 'vue_1', nowShows: '9.00 EUR' });
+
+    const refused = await ctx.pay({ item: 'a book about marrows' });
+
+    invariant(refused.kind === 'refused', refused.kind);
+
+    await ctx.restart();
+
+    if (!row.keepsAction) {
+      const forgotten = await ctx.you().act('kernel.forget', {
+        subject: { type: 'kernel.action', id: refused.actionID },
+      });
+
+      invariant(forgotten.kind === 'done', forgotten.kind);
+
+      await ctx.cleanFiles();
+      await ctx.restart();
+    }
+
+    const before = await ctx.readSavedPages();
+    const itemID = await ctx.readPaymentItem(refused.actionID);
+
+    const removed = await ctx.you().act('kernel.forget', {
+      subject: { type: 'wallet.item', id: itemID },
+    });
+
+    invariant(removed.kind === 'done', removed.kind);
+
+    await ctx.cleanFiles();
+    await ctx.restart();
+
+    const words = await ctx.readWords();
+    const after = await ctx.readSavedPages();
+    const items = await ctx.readItems();
+    const wallet = await ctx.readWallet();
+    const kinds = await ctx.readKinds();
+
+    expect({
+      before: before.map((read) => read.kind),
+      after: after.map((read) => read.kind),
+      items: items.map((read) => read.kind),
+      started: kinds.includes('wallet.payment-started'),
+      kept: words.includes('marrows'),
+      files: ctx.countKeptFiles(),
+      purchases: wallet.purchases,
+    }).toStrictEqual({
+      before: ['present'],
+      after: ['erased'],
+      items: ['erased'],
+      started: true,
+      kept: row.keepsAction,
+      files: 0,
+      purchases: [],
+    });
+  },
+);
 
 test('it keeps the refused input only in the payment action', async () => {
   const ctx = await setupTest();

@@ -94,7 +94,7 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
         const entry = await readEntry(tx, intent.entryID);
 
         const recordSent = async (sent: FillAttempt) => {
-          await writeFailedPage(tx, plan.files, sent.page, entry);
+          await writeFailedPage(tx, plan.files, sent.page);
 
           if (sent.kind !== 'pressed') {
             return sent.refusal;

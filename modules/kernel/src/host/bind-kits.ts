@@ -137,6 +137,7 @@ export function buildPortScope(
     reads: facts?.reads ?? null,
     writes: facts?.writes ?? null,
     recorded: facts?.recorded ?? null,
+    forgotten: facts?.forgotten ?? null,
     actionID: facts?.actionID ?? null,
     recordsUse,
   });
@@ -149,6 +150,7 @@ async function runPortWork<R>(
 ): Promise<R> {
   const declinedWith: { readonly value: R }[] = [];
   const writesBefore = scope.writes?.length ?? 0;
+  const forgottenBefore = scope.forgotten?.length ?? 0;
 
   try {
     return await tx.withSavepoint(
@@ -165,8 +167,9 @@ async function runPortWork<R>(
       { covers: true },
     );
   } catch (error) {
-    // The savepoint rolled the port's appends back, so the action wrote none of their subjects.
+    // The savepoint rolled the port's work back, so the action wrote and forgot none of its subjects.
     scope.writes?.splice(writesBefore);
+    scope.forgotten?.splice(forgottenBefore);
     const [declined] = declinedWith;
 
     if (error instanceof PortDeclinedError && declined !== undefined) {

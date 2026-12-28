@@ -6,7 +6,8 @@ import type { CallRow, CallsScope } from '../types.ts';
 
 const reasoned = z.object({ reason: z.string() });
 
-// Why the assistant rang, or null for a call the user started and once the reason was forgotten.
+// Why the assistant rang, or null for a call the user started and for a reason that an earlier
+// release forgot.
 export async function readReason(
   tx: Pick<ReadTx<CallsScope>, 'readPayload'>,
   call: Pick<CallRow, 'opened_event_id' | 'started_by'>,

@@ -110,4 +110,10 @@ export const EVENT_LOG_SCHEMA: readonly Migration[] = [
         WHERE kind = 'events.erased' AND actor_id <> 'system/kernel.result-expiry'`.execute(db);
     },
   },
+  {
+    name: 'drop-last-forget',
+    up: async (db) => {
+      await sql`DROP TABLE events_last_forget`.execute(db);
+    },
+  },
 ];

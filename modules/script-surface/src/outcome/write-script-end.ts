@@ -58,7 +58,7 @@ export async function writeScriptEnd(
     references,
     clear: { scriptID, state: end.state, isTold },
 
-    // A forgotten script leaves nothing of what it did.
+    // With no code to open, the script records its end without a report.
     payload: script.code === null ? {} : jsonObject.parse(words),
   });
 
@@ -148,7 +148,7 @@ async function readUnheardCalls(
     return [];
   }
 
-  // Also those whose answer was forgotten since, which the script heard all the same.
+  // Count calls even when the script can no longer open their answers.
   const heard = await tx.db
     .selectFrom('scripts_heard')
     .select('action_id')

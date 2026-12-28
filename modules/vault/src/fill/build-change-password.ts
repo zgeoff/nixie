@@ -141,7 +141,7 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
         }
 
         const recordSent = async (attempt: FillAttempt) => {
-          await writeFailedPage(tx, plan.files, attempt.page, entry);
+          await writeFailedPage(tx, plan.files, attempt.page);
 
           if (attempt.kind !== 'pressed') {
             return attempt.refusal;

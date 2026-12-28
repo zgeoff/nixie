@@ -15,8 +15,6 @@ function setupTest() {
     steps: { install: { exitCode: 0, output: 'installed /data/nixie.db\n' } },
     served: { url: 'http://localhost:8080', pageFailures: [], operations },
     second: { exitCode: 1, output: '{"event":"nixie.start_refused"}\n' },
-    hasShipped: true,
-    heldPasswords: [],
     keptOperations: operations,
   };
 
@@ -37,12 +35,6 @@ test.each<[string, Partial<RecipeObservations>, string]>([
     'lets a second nixie onto the data',
     { second: { exitCode: 0, output: 'running' } },
     'a second nixie on the same data was not refused: running',
-  ],
-  ['ships no backup', { hasShipped: false }, 'no backup reached the storage'],
-  [
-    'gives nixie a password of the storage',
-    { heldPasswords: ['spade'] },
-    "nixie's container holds a password of the backup's storage",
   ],
   ['signs out on a restart', { keptOperations: 401 }, 'a restart signed the device out'],
 ])('it names a recipe that %s', (_name, change, failure) => {

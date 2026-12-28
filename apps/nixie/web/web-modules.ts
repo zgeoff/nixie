@@ -1,6 +1,5 @@
 import type { WebModule } from '@heynixie/web';
 import {
-  backupsModule,
   buildMomentsModule,
   buildNotebookModule,
   buildWalletModule,
@@ -60,10 +59,31 @@ const taskSessions: WebModule<string> = {
   watches: [{ eventKindPrefix: 'coding.', operations: ['tasks.list'] }],
 };
 
+// The list of moments shows the current name of each task that kept one.
+const momentTasks: WebModule<string> = {
+  name: 'moment-tasks',
+  watches: [
+    { eventKindPrefix: 'tasks.changed', operations: ['moments.find'] },
+    { eventKindPrefix: 'tasks.undone', operations: ['moments.find'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['tasks.task'],
+      operations: ['moments.find'],
+    },
+  ],
+};
+
 // The Wallet page lists the cards, which only the vault adds, locks and forgets.
 const walletCards: WebModule<string> = {
   name: 'wallet-cards',
-  watches: [{ eventKindPrefix: 'vault.', operations: ['wallet.read'] }],
+  watches: [
+    { eventKindPrefix: 'vault.', operations: ['wallet.read'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['vault.entry'],
+      operations: ['wallet.read'],
+    },
+  ],
 };
 
 // The pages of the standard distribution, in the order the bar lists them.
@@ -94,6 +114,7 @@ export const webModules: readonly WebModule<string>[] = [
   computerModule,
   memoryModule,
   buildMomentsModule({ memory: { module: 'memory', type: 'memory.item', to: '/memory' } }),
+  momentTasks,
   screensModule,
   instructionsModule,
   skillsModule,
@@ -112,5 +133,4 @@ export const webModules: readonly WebModule<string>[] = [
   buildWalletModule({ cardsPage: '/vault', linkPayer: linkPayerThread }),
   walletCards,
   healthModule,
-  backupsModule,
 ];

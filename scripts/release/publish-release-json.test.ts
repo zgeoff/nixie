@@ -76,7 +76,6 @@ async function setupTest() {
 
   const images = {
     NIXIE: `r/nixie@sha256:${'a'.repeat(64)}`,
-    BACKUP: `r/nixie-backup@sha256:${'b'.repeat(64)}`,
     CODE: `r/nixie-code@sha256:${'c'.repeat(64)}`,
     COMPUTER: `r/nixie-computer@sha256:${'e'.repeat(64)}`,
     DRAW: `r/nixie-draw@sha256:${'d'.repeat(64)}`,
@@ -229,7 +228,6 @@ test('it compares a rehearsal with the release before the tagged commit', async 
       commit: 'a1b2c3',
       images: {
         nixie: `r/nixie:0.0.0-rehearsal@sha256:${'a'.repeat(64)}`,
-        backup: `r/nixie-backup:0.0.0-rehearsal@sha256:${'b'.repeat(64)}`,
         code: `r/nixie-code:0.0.0-rehearsal@sha256:${'c'.repeat(64)}`,
         computer: `r/nixie-computer:0.0.0-rehearsal@sha256:${'e'.repeat(64)}`,
         draw: `r/nixie-draw:0.0.0-rehearsal@sha256:${'d'.repeat(64)}`,

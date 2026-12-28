@@ -4,8 +4,8 @@ import { getStepEnv } from '../lib/get-step-env.ts';
 import { pinRecipe } from './pin-recipe.ts';
 import type { RecipeImages } from './pin-recipe.ts';
 
-// Copies the Compose recipe of the repository to the folder, with these images in place of the
-// placeholders.
+// Copies the Compose recipe of the repository to the folder, with the image in place of the
+// placeholder.
 export function writePinnedRecipe(folder: string, images: RecipeImages): void {
   const path = join(folder, 'compose.yaml');
 
@@ -16,6 +16,5 @@ export function writePinnedRecipe(folder: string, images: RecipeImages): void {
 if (import.meta.main) {
   writePinnedRecipe(getStepEnv(process.env, 'RECIPE_DIR'), {
     nixie: getStepEnv(process.env, 'NIXIE'),
-    backup: getStepEnv(process.env, 'BACKUP'),
   });
 }

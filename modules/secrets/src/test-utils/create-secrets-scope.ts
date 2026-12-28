@@ -89,9 +89,6 @@ export async function createSecretsScope<
 
       return {
         erasedEvents: erased.erasedEventIDs.length,
-        erasedResults: 0,
-        withdrawnQuestions: 0,
-        abandonedSends: 0,
       };
     },
     dropWords: async (subject) => {
@@ -144,7 +141,18 @@ export async function createSecretsScope<
           write: (work) => store.withWriteTransaction((tx) => work(toWriteTx(tx))),
         })
         .write(value, base),
-    readLastForgetSeq: () => store.withReadTransaction((tx) => log.readLastForgetSeq(tx)),
+
+    // How many events of the log a forget erased.
+    countForgotten: () =>
+      store.withReadTransaction(async (tx) => {
+        const row = await EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select((eb) => eb.fn.countAll<number>().as('events'))
+          .where('erased_why', '=', 'forget')
+          .executeTakeFirstOrThrow();
+
+        return row.events;
+      }),
     withdraw: (ref: SecretRef) =>
       store.withWriteTransaction((tx) => secrets.withdraw(toWriteTx(tx), ref)),
     readLast: (ref: SecretRef) =>

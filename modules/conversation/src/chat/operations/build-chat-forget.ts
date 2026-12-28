@@ -19,8 +19,8 @@ const DESCRIPTION = [
   "It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.",
 ].join(' ');
 
-// The message keeps its place, its author and its time. A delivered copy leaves its source and names
-// it. The line of a fresh start holds no words, so there is no message to forget.
+// The message keeps its place, its author and its time. The record that a delivered message came from
+// stays. The line of a fresh start holds no words, so there is no message to forget.
 export function buildChatForget(
   kit: ChatKit,
   chat: ChatThread,
@@ -122,7 +122,7 @@ async function readShownText(
 }
 
 const CALL_STAYS =
-  'What nixie wrote to make this call, in its own record. What the call made stays too, such as a file.';
+  'What nixie wrote to make this call and the result it read, in the transcript, where nixie can still find them. What the call made stays too, such as a file.';
 
 // A result can be very long, so the card names the call.
 async function readCallFields(

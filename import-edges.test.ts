@@ -130,9 +130,6 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'adapters/network/src/a.ts', specifier: '@heynixie/rules', names: ['adapter'] },
   { from: 'apps/web/src/a.ts', specifier: '@heynixie/rules', names: ['client'] },
   { from: 'apps/web/src/a.ts', specifier: '@heynixie/contract', names: [] },
-  { from: 'apps/backup-job/src/a.ts', specifier: '@heynixie/backup-set', names: [] },
-  { from: 'apps/backup-job/src/a.ts', specifier: '@heynixie/backups', names: ['backup-job'] },
-  { from: 'apps/backup-job/src/a.ts', specifier: '@heynixie/kernel', names: ['backup-job'] },
   { from: 'testing/distribution/src/a.ts', specifier: '@heynixie/kernel', names: [] },
   { from: 'testing/distribution/src/a.ts', specifier: '@heynixie/wire', names: [] },
   { from: 'testing/distribution/src/a.ts', specifier: '@heynixie/agent/test-utils', names: [] },
@@ -186,7 +183,6 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     specifier: '@heynixie/nixie',
     names: ['feature-distribution', 'module'],
   },
-  { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/backup-job', names: ['distribution'] },
   { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/web', names: ['distribution'] },
   { from: 'apps/nixie/web/a.ts', specifier: '@heynixie/web', names: [] },
   { from: 'apps/nixie/web/a.ts', specifier: './web-modules.ts', names: [] },
@@ -247,7 +243,7 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   },
   {
     from: 'modules/memory/src/a.ts',
-    specifier: '@heynixie/backup-set/test-utils',
+    specifier: '@heynixie/mail-text/test-utils',
     names: ['test-utils'],
   },
   {

@@ -54,7 +54,7 @@ export async function writeWaitSet(
     await writeWaitStopped(tx, deps, standing);
   }
 
-  // A forget takes the old wait out of sight before the worker can end it. Retire it here
+  // Forgetting a wait hides it before the worker can end it. Retire it here
   // so it can't warn the waiter later, even if this new wait has gone by then too.
   if (draft.owner === 'waiter' && standing === null) {
     const forgotten = await tx.db

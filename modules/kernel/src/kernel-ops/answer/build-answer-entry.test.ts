@@ -326,7 +326,7 @@ test.each([
     name: 'what the action wrote',
     pick: (_actionID: string, bedID: string) => ({ type: 'garden.bed', id: bedID }),
   },
-])('#kernel.answer keeps no copy of the result once $name is forgotten', async (row) => {
+])('#kernel.answer keeps its original settlement after forgetting $name', async (row) => {
   const ctx = await setupTest();
   const held = await ctx.askToPlant('herbs');
 
@@ -342,13 +342,19 @@ test.each([
 
   const planted = z.object({ bedID: z.string() }).parse(answered.value.result.value);
 
-  await ctx.capability.act('kernel.forget', {
+  const before = await ctx.host.readActionPayloads(answered.actionID);
+
+  const forgotten = await ctx.capability.act('kernel.forget', {
     subject: row.pick(held.asked.actionID, planted.bedID),
   });
 
   const kept = await ctx.host.readActionPayloads(answered.actionID);
 
-  expect(kept.settled?.kind).toBe('present');
+  invariant(forgotten.kind === 'done');
+
+  expect(forgotten.value.erasedEvents).toBeGreaterThan(0);
+  expect(before.settled).toMatchObject({ kind: 'present', payload: { result: { kind: 'done' } } });
+  expect(kept.settled).toStrictEqual(before.settled);
 });
 
 test.each([
@@ -379,11 +385,19 @@ test.each([
 
     invariant(answered.kind === 'failed', `the impact fails the answer, got ${answered.kind}`);
 
-    await ctx.capability.act('kernel.forget', {
+    const before = await ctx.host.readActionPayloads(answered.actionID);
+
+    const forgotten = await ctx.capability.act('kernel.forget', {
       subject: { type: 'kernel.action', id: held.asked.actionID },
     });
 
     const kept = await ctx.host.readActionPayloads(answered.actionID);
+
+    invariant(forgotten.kind === 'done');
+
+    expect(forgotten.value.erasedEvents).toBeGreaterThan(0);
+    expect(before.settled).toMatchObject({ payload: { result: { reason: answered.reason } } });
+    expect(kept.settled).toStrictEqual(before.settled);
 
     expect({ reason: answered.reason, settled: kept.settled }).toStrictEqual({
       reason: expect.stringMatching(/^the impact of kernel\.answer failed: .*no room for herbs$/u),

@@ -76,6 +76,56 @@ test('it keeps a sent mail with its thread, and where the poll is', async () => 
   expect(rows).toStrictEqual({ live: expected, rebuilt: expected });
 });
 
+test.each([
+  { title: 'with a reply wait', hasWait: true, erased: false, late: false },
+  { title: 'when the message goes after the receipt', hasWait: true, erased: false, late: true },
+  { title: 'without a reply wait', hasWait: false, erased: false, late: false },
+  { title: 'after account erasure', hasWait: true, erased: true, late: false },
+])('it rebuilds a late receipt $title', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.queue();
+
+  const subject = { type: 'google.message', id: 'msg-1' };
+
+  if (!row.late) {
+    await ctx.erase({ subject });
+  }
+
+  const receipt = await ctx.append(
+    {
+      kind: 'google.mail-sent',
+      subject: { type: 'google.account', id: 'acc-1' },
+      clear: { messageID: 'msg-1', threadDigest: 'digest-1' },
+      payload: row.hasWait ? { threadGoogleID: 't-1' } : {},
+    },
+    2000,
+  );
+
+  if (row.late) {
+    await ctx.erase({ subject });
+  }
+
+  if (row.erased) {
+    await ctx.erase({ subject: { type: 'google.account', id: 'acc-1' } });
+  }
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  const expected = [
+    {
+      message_id: 'msg-1',
+      account_id: 'acc-1',
+      thread_digest: 'digest-1',
+      event_id: row.hasWait && !row.erased ? receipt.eventID : null,
+      seq: receipt.seq,
+      is_read: 0 as const,
+    },
+  ];
+
+  expect(rows).toStrictEqual({ live: expected, rebuilt: expected });
+});
+
 test('it marks the mails whose thread the poll has read, and keeps one whose words went', async () => {
   const ctx = await setupTest();
 
@@ -84,10 +134,12 @@ test('it marks the mails whose thread the poll has read, and keeps one whose wor
   const sent = await ctx.send();
   const polled = await ctx.poll(sent.seq);
 
-  await ctx.erase({ eventID: sent.eventID });
+  await ctx.erase({ subject: { type: 'google.message', id: 'msg-1' } });
   await ctx.erase({ eventID: polled.eventID });
 
   const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows.rebuilt).toStrictEqual(rows.live);
 
   expect(rows.live).toStrictEqual([
     {

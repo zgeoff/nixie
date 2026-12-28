@@ -173,6 +173,7 @@ export interface TaskChangeRow {
 export interface TasksTables extends SettingsTables<'tasks', 'settings'> {
   tasks_tasks: TaskItemRow;
   tasks_runs: TaskRunRow;
+  tasks_transcript_cleanup: { thread_id: string; run_id: string };
   tasks_skipped: TaskSkippedRow;
   tasks_waits: TaskWaitRow;
   tasks_asks: TaskAskRow;

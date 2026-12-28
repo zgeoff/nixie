@@ -14,7 +14,7 @@ export async function readPastThread(
   nixie: NixieClient,
   message: Pick<SentMessage, 'taskID' | 'sentAtMs' | 'messageID'>,
   task: Pick<Task, 'run' | 'isOngoing'>,
-): Promise<Place | 'forgotten' | null> {
+): Promise<Place | null> {
   const taskID = message.taskID;
   const sentAtMs = message.sentAtMs;
   const messageID = message.messageID;
@@ -46,7 +46,7 @@ export async function readPastThread(
     for (const threadID of threads) {
       const entries = await readAt(nixie, threadID, sentAtMs);
 
-      if (entries.some((entry) => entry.messageID === messageID)) {
+      if (entries.some((entry) => entry.messageID === messageID && entry.text !== null)) {
         return { threadID, atMs: sentAtMs };
       }
     }
@@ -61,7 +61,11 @@ export async function readPastThread(
   const threadID = first.threadID;
 
   if (messageID !== null) {
-    return { threadID, atMs: sentAtMs };
+    const entries = await readAt(nixie, threadID, sentAtMs);
+
+    return entries.some((entry) => entry.messageID === messageID && entry.text !== null)
+      ? { threadID, atMs: sentAtMs }
+      : null;
   }
 
   // Delivery gives a queued message a fresh ID. Its copy can be forgotten independently.
@@ -76,10 +80,8 @@ export async function readPastThread(
       entry.sentBy.thread === CONVERSATION_THREAD_ID,
   );
 
-  // Two identical sends in this batch cannot be told apart once one copy loses its words.
-  return delivered.length === 0 || delivered.some((entry) => entry.text === null)
-    ? 'forgotten'
-    : { threadID, atMs };
+  // The sending action has no delivery ID to distinguish two messages in the same batch.
+  return delivered.length === 1 && delivered[0]?.text !== null ? { threadID, atMs } : null;
 }
 
 async function readAt(

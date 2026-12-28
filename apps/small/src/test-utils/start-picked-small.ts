@@ -59,7 +59,6 @@ export async function startPickedSmall(picked: PickedSmall) {
       homeZone: 'UTC',
       origin: null,
       network: null,
-      backupDir: null,
       model: {
         chosen: {
           kind: 'ready',

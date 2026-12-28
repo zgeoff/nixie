@@ -4,6 +4,7 @@ import type { ActionOrigin, Operation, ProbeResult, ReadTx } from '@heynixie/ker
 import type { OfferedTriggers } from '@heynixie/threads';
 import { z } from 'zod';
 import type { CallAccount } from '../../accounts/make-account-caller.ts';
+import { readAccountChoice } from '../../accounts/read-account-choice.ts';
 import { writeFailedCall } from '../../accounts/write-failed-call.ts';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { buildItemDigest } from '../../items/build-item-digest.ts';
@@ -155,10 +156,9 @@ export function buildSendOperation<Input>(
 
       return found.kind === 'refused' ? refuse(found.refusal) : undefined;
     },
-    impact: async (input, tx) => {
-      const found = await read(tx, input);
-
-      const mail = found.kind === 'ready' ? found.mail : null;
+    impact: async (input, tx, intent) => {
+      const found = intent === undefined ? await read(tx, input) : null;
+      const mail = intent ?? (found?.kind === 'ready' ? found.mail : null);
       const people = mail === null ? [] : collectPeople(mail);
 
       return {
@@ -247,6 +247,30 @@ export function buildSendOperation<Input>(
       tries: () => CHANGE_TRIES,
       startBeforeMs: (_intent, times) => (times.approvedAtMs ?? times.queuedAtMs) + SEND_WITHIN_MS,
       attempt: async (intent, context) => {
+        await context.read(async (tx) => {
+          const choice = await readAccountChoice(tx, {
+            accountID: intent.accountID,
+            permission: 'gmail',
+            isChange: true,
+            onlyUses: context.action.onlyUses,
+          });
+
+          const refusal =
+            choice.kind === 'refused'
+              ? choice.refusal
+              : await readFilesRefusal(
+                  { wired: tx.wired, action: context.action },
+                  deps.files,
+                  intent.files,
+                );
+
+          if (refusal !== null) {
+            throw new SendRefusedError(describeGmailRefusal(refusal, options.ownerName), {
+              changed: 'nothing',
+            });
+          }
+        });
+
         const allowed = context.destinations.map((place) => `${place.kind} ${place.id}`);
         const named = collectPeople(intent).map((address) => `address ${address}`);
 
@@ -329,7 +353,22 @@ export function buildSendOperation<Input>(
                 payload: { googleID: sent?.googleID ?? null, threadGoogleID },
               } as const);
 
-        if (gone !== null) {
+        const isErased = (await tx.readSubjectState(subject)) === 'erased';
+
+        if (gone !== null && (isErased || untilMs !== null)) {
+          // The poll must catch replies even if you forget the message before the next poll.
+          // A reply can have arrived in time even when Gmail confirms the send after the deadline.
+          const account = { type: ACCOUNT_SUBJECT_TYPE, id: intent.accountID } as const;
+
+          if ((await tx.readSubjectState(account)) === 'present') {
+            await tx.append({
+              kind: MAIL_KINDS.sent,
+              subject: account,
+              clear: { ...gone.clear, messageID: subject.id },
+              payload: untilMs === null ? {} : { threadGoogleID: gone.payload.threadGoogleID },
+            });
+          }
+        } else if (gone !== null) {
           await tx.append({ ...gone, subject });
         }
 
@@ -338,7 +377,7 @@ export function buildSendOperation<Input>(
         }
 
         const seen =
-          sent === null
+          sent === null || isErased
             ? null
             : await writeSeenMail(tx, {
                 accountID: intent.accountID,

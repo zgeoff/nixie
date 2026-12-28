@@ -97,7 +97,6 @@ const newsItem = z.object({
   atMs: z.number(),
   text: z.string(),
   isLiveOnly: z.boolean(),
-  source: z.object({ type: z.string(), id: z.string() }).exactOptional(),
 });
 
 const historyMessage = z.object({

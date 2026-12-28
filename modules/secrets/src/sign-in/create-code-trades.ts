@@ -111,7 +111,7 @@ export function createCodeTrades(plan: SignInsPlan, store: PendingSignIns): Code
       const pending = found.pending;
       const signIn = toKeptSignIn(pending, tokens.account?.subject ?? null);
 
-      const isPending = await store.readIsPending(tx.wired, found.signIn);
+      const isPending = await store.readIsPending(tx.wired, found);
 
       if (!isPending) {
         return { kind: 'gone' };
@@ -142,6 +142,9 @@ export function createCodeTrades(plan: SignInsPlan, store: PendingSignIns): Code
         signIn,
         actionID: pending.actionID,
         replaces: pending.replaces,
+
+        // A token for the same account replaces the old one as a renewal does, so a damaged old one
+        // stays. With no proof that the account is the same, the old one goes even when damaged.
         old:
           pending.replaces !== undefined &&
           isSameAccount(grants.sites.get(pending.replaces), signIn)
@@ -221,9 +224,11 @@ export function createCodeTrades(plan: SignInsPlan, store: PendingSignIns): Code
 
         // From here the provider may have the code, so the store says so before anything leaves.
         beforeSend: async () => {
-          mark.isWritten = await context.write((tx) =>
-            store.writeSent(tx.wired, found.signIn, true),
-          );
+          mark.isWritten = await context.write(async (tx) => {
+            const pendingHere = await store.readIsPending(tx.wired, found);
+
+            return pendingHere ? store.writeSent(tx.wired, found.signIn, true) : false;
+          });
 
           if (!mark.isWritten) {
             mark.isGone = true;

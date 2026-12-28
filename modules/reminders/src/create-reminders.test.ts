@@ -194,8 +194,19 @@ test('it stops the repeat and keeps the message that already arrived', async () 
   const messages = await ctx.readDueMessages();
   const listed = await ctx.owner.act('reminders.list', {});
 
-  expect({ after: traces.after, timers, messages, listed }).toStrictEqual({
+  const versions = traces.after.filter((trace) => trace.startsWith('log: reminders.'));
+
+  expect({
+    before: traces.before,
+    after: traces.after,
+    versions,
+    timers,
+    messages,
+    listed,
+  }).toStrictEqual({
+    before: expect.arrayContaining(['log: reminders.set']),
     after: expect.arrayContaining(['log: kernel.action-started']),
+    versions: [],
     timers: [],
     messages: [expect.objectContaining({ value: expect.objectContaining({ name: 'Ladder' }) })],
     listed: { reminders: [], next: null },
@@ -1458,7 +1469,7 @@ test('it describes a reminder whose words cannot be read by its next time', asyn
   });
 });
 
-test('it erases a reminder and its timer when the user forgets it, and keeps the others', async () => {
+test('it erases a forgotten reminder, cancels its timer and keeps the others', async () => {
   const ctx = await setupTest();
 
   const kept = await ctx.setReminder({
@@ -1487,6 +1498,42 @@ test('it erases a reminder and its timer when the user forgets it, and keeps the
 
   expect(timers.map((timer) => timer.key)).toStrictEqual([`reminders/${kept}`]);
   expect(listed.reminders.map((reminder) => reminder.reminderID)).toStrictEqual([kept]);
+});
+
+test('it stops a restored repeat when its erased reminder would next come due', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+
+  await ctx.advanceTo('2026-12-16T22:00:00Z');
+
+  const kept = await ctx.setReminder({
+    name: 'Hall',
+    note: 'Book the village hall',
+    when: { at: Date.parse('2026-12-17T23:00:00Z') },
+  });
+
+  // A legacy copy joined with later keys can lack the reminder's keys while it still has the
+  // uncancelled timer.
+  await ctx.kernel.write(ctx.readFeature(), (tx) =>
+    tx.forget({ type: 'reminders.reminder', id: reminderID }),
+  );
+
+  await ctx.kernel.writeRestored({ copyID: 'older-copy', takenAtMs: ctx.kernel.clock.now() });
+  await ctx.kernel.capability().actByName('kernel.resume', {});
+  await ctx.advanceTo('2026-12-17T22:00:00Z');
+
+  const pending = await ctx.readPendingTimers();
+  const messages = await ctx.readDueMessages();
+
+  expect({
+    pending: pending.map((timer) => timer.key),
+    delivered: messages.map((message) => message.value.name),
+  }).toStrictEqual({ pending: [`reminders/${kept}`], delivered: ['Ferns'] });
 });
 
 test('it forgets a damaged reminder', async () => {

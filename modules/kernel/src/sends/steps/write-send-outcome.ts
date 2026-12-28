@@ -73,8 +73,9 @@ async function writeOutcome(
   row: SendRow,
   ending: Ending,
 ): Promise<void> {
-  // A forget can take the action or its result while its attempt is out. The outcome still lands, so
-  // the fact of the send stays, but it keeps nothing of what the service answered.
+  // A forget can erase the action while its attempt is out, and an earlier store can have erased only
+  // its result. The outcome still lands, so the fact of the send stays, but it keeps nothing of what
+  // the service answered.
   const isForgotten = await readIsActionForgotten(
     deps.context.log,
     ktx,
@@ -83,7 +84,13 @@ async function writeOutcome(
 
   const outcome = pickMarkedOutcome(ending.outcome, row);
   const kept = isForgotten ? pickForgottenOutcome(outcome) : outcome;
-  const recording = { kept, isForgotten, began: ending.began };
+
+  // The feature still needs the receipt to update its own records.
+  const recording = {
+    outcome: outcome.kind === 'done' ? outcome : kept,
+    isForgotten,
+    began: ending.began,
+  };
 
   // A send given up on has no answer to keep, so a record that fails stops neither a forget nor the
   // user's answer about a forgotten action.
@@ -160,7 +167,7 @@ function pickForgottenOutcome(outcome: FinalOutcome<unknown>): FinalOutcome<unkn
 
 // The outcome record runs on, and whether a forget erased the action while the attempt was out.
 interface Recording {
-  readonly kept: FinalOutcome<unknown>;
+  readonly outcome: FinalOutcome<unknown>;
   readonly isForgotten: boolean;
   readonly began: InstalledOperation | null;
 }
@@ -225,12 +232,12 @@ async function runRecord(
       actionID: toTagged<ActionID>(row.action_id),
     }),
     intent.value,
-    recording.kept,
+    recording.outcome,
   );
 
-  // The action's record was forgotten while the attempt was out, so nothing keeps the answer.
+  // A forgotten action gets no new answer from the feature.
   const hasAnswer =
-    recorded !== undefined && recording.kept.kind === 'done' && !recording.isForgotten;
+    recorded !== undefined && recording.outcome.kind === 'done' && !recording.isForgotten;
 
   return {
     touched: recording.isForgotten ? NOTHING_RECORDED.touched : touched,

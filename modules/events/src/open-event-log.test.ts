@@ -1657,9 +1657,8 @@ test('it erases past a projection that is left out, and rebuilds its rows once i
       actorID: 'actor-a',
       kind: 'notes.written',
       subject: { type: 'notes.note', id: 'n-1' },
-      references: [{ role: 'copies', target: { type: 'tasks.task', id: 't-1' } }],
       clear: { label: 'kept' },
-      payload: { text: 'copied from the task' },
+      payload: { text: 'sow the beans' },
     });
   });
 
@@ -2161,7 +2160,7 @@ test('it reads what it erases in the same number of statements for 2 events as f
   });
 });
 
-test('#readQuotes lists the events not yet erased that quote the subject, and no copy', async () => {
+test('#readQuotes includes erased quotations and excludes copies', async () => {
   const ctx = await setupTest();
 
   await ctx.write(async (tx) => {
@@ -2192,7 +2191,24 @@ test('#readQuotes lists the events not yet erased that quote the subject, and no
 
   const quotes = await ctx.read((tx) => readQuotes(tx, { type: 'notes.note', id: 'n-1' }));
 
-  expect(quotes).toStrictEqual(['e-quote']);
+  await ctx.write((tx) =>
+    ctx.log.eraseQuotes(
+      tx,
+      { type: 'notes.note', id: 'n-1' },
+      {
+        actorID: 'system/kernel',
+        atMs: 10,
+        why: 'expiry',
+      },
+    ),
+  );
+
+  const prior = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-gone'));
+
+  expect({ quotes, prior }).toStrictEqual({
+    quotes: ['e-quote', 'e-gone'],
+    prior: { kind: 'erased', erasedAtMs: 9, why: 'forget' },
+  });
 });
 
 test('#eraseQuotes erases what quotes the subject, and what quotes a subject left with nothing', async () => {
@@ -2302,15 +2318,15 @@ test('#eraseQuotes leaves a damaged event that quotes the subject, erases the ot
     ctx.log.eraseQuotes(tx, subject, { actorID: 'system/kernel', atMs: 9, why: 'expiry' }),
   );
 
-  const left = await ctx.read((tx) => readQuotes(tx, subject));
+  const quotes = await ctx.read((tx) => readQuotes(tx, subject));
 
-  expect({ quoting, left }).toStrictEqual({
+  expect({ quoting, quotes }).toStrictEqual({
     quoting: {
       erasedEventIDs: ['e-quote'],
       erasedSubjectTypes: ['notes.note'],
       leftEventIDs: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo'],
     },
-    left: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo'],
+    quotes: ['e-torn-payload', 'e-torn-clear', 'e-torn-photo', 'e-quote'],
   });
 });
 
@@ -2468,45 +2484,43 @@ test('it erases no record when the store refuses what a projection writes about 
   expect(after.equals(before)).toBe(true);
 });
 
-test.each([['its own event', { type: 'notes.note', id: 'n-1' }]] as const)(
-  'it erases a subject when %s is marked erased but still holds an attachment',
-  async (_name, subject) => {
-    const ctx = await setupTest();
+test('it erases a subject when its own event is marked erased but still holds an attachment', async () => {
+  const ctx = await setupTest();
 
-    await ctx.write((tx) =>
-      ctx.log.append(tx, {
-        eventID: 'e-1',
-        atMs: 1,
-        actorID: 'actor-a',
-        kind: 'notes.written',
-        subject: { type: 'notes.note', id: 'n-1' },
-        references: [{ role: 'copies', target: { type: 'notes.note', id: 'n-source' } }],
-        payload: { text: 'sweep the porch' },
-        attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1]) }],
-      }),
-    );
+  const subject = { type: 'notes.note', id: 'n-1' };
 
-    await seedErasedFlag(ctx.store, 'e-1');
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject,
+      payload: { text: 'sweep the porch' },
+      attachments: [{ attachmentID: 'a-1', bytes: new Uint8Array([1]) }],
+    }),
+  );
 
-    const by = { actorID: 'actor-a', atMs: 2 };
+  await seedErasedFlag(ctx.store, 'e-1');
 
-    const erased = await ctx.write((tx) => ctx.log.erase(tx, { subject }, by));
-    const again = await ctx.write((tx) => ctx.log.erase(tx, { subject }, by));
-    const payload = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-1'));
+  const by = { actorID: 'actor-a', atMs: 2 };
 
-    expect({
-      erased: erased.erasedEventIDs,
-      again: again.erasedEventIDs,
-      payload,
-      attachments: await ctx.countRows('events_attachments'),
-    }).toStrictEqual({
-      erased: ['e-1'],
-      again: [],
-      payload: { kind: 'erased', erasedAtMs: 2, why: 'forget' },
-      attachments: 0,
-    });
-  },
-);
+  const erased = await ctx.write((tx) => ctx.log.erase(tx, { subject }, by));
+  const again = await ctx.write((tx) => ctx.log.erase(tx, { subject }, by));
+  const payload = await ctx.read((tx) => ctx.log.readPayload(tx, 'e-1'));
+
+  expect({
+    erased: erased.erasedEventIDs,
+    again: again.erasedEventIDs,
+    payload,
+    attachments: await ctx.countRows('events_attachments'),
+  }).toStrictEqual({
+    erased: ['e-1'],
+    again: [],
+    payload: { kind: 'erased', erasedAtMs: 2, why: 'forget' },
+    attachments: 0,
+  });
+});
 
 test.each([
   { failure: 'the store refuses a write', reason: 'the disk is full' },

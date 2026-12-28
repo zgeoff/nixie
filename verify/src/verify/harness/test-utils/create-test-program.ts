@@ -22,7 +22,7 @@ if (command === 'install') {
 
 if (command === 'restore') {
   if (await Bun.file(path).exists()) {
-    console.log('refused apart-older: set the store aside');
+    console.log('refused store-unreadable: move the store aside first');
     process.exit(1);
   }
 

@@ -128,6 +128,7 @@ test.each([
   ['tasks.wait-broken', {}, 'reason'],
   ['tasks.metered', { turns: 1 }, 'dollars'],
   ['tasks.tool-gone', { runID: 'run-1' }, 'actions'],
+  ['tasks.transcript-queued', { threadID: 4 }, 'threadID'],
   ['tasks.transcript-erased', { threadID: 4 }, 'threadID'],
 ])('it refuses %s with %o, and names the field', (kind, clear, field) => {
   expect(() => parseWorkClear(kind, clear)).toThrowWithMessage(

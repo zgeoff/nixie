@@ -5,7 +5,11 @@ import type { QuestionRow } from './types.ts';
 
 export type Closing =
   | { readonly kind: 'expired'; readonly source: 'operation' | 'policy' }
-  | { readonly kind: 'withdrawn'; readonly by: WithdrawnBy };
+  | {
+      readonly kind: 'withdrawn';
+      readonly by: WithdrawnBy;
+      readonly actionAlreadyErased?: boolean;
+    };
 
 // A held action settles as expired or withdrawn and its thread hears of it. A send's question goes
 // back to sends, which settles the action and tells the thread when the send ends.
@@ -45,6 +49,10 @@ export async function closeQuestion(
       by,
     );
 
+    return;
+  }
+
+  if (closing.kind === 'withdrawn' && closing.actionAlreadyErased === true) {
     return;
   }
 

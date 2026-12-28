@@ -2675,7 +2675,7 @@ test.each([
   },
 );
 
-test('it keeps a result with the words of a subject that was forgotten, written and forgotten again', async () => {
+test('it keeps transcript results after forgetting model settings twice', async () => {
   const ctx = await setupTest([]);
 
   // Every change of the models' settings sits under one subject, so a change after a forget writes
@@ -2683,25 +2683,26 @@ test('it keeps a result with the words of a subject that was forgotten, written 
   await ctx.writeTaskModel('marker-plum');
 
   const settingsID = await ctx.readModelSettingsID();
-
-  await ctx.forgetSubject('models.settings', settingsID);
-
+  const initial = await ctx.forgetSubject('models.settings', settingsID);
   const first = await ctx.callTool('actions_list', { newestFirst: true, limit: 10 });
 
   await ctx.writeTaskModel('marker-quince');
 
   const second = await ctx.callTool('actions_list', { newestFirst: true, limit: 10 });
   const rewrittenID = await ctx.readModelSettingsID();
-
-  await ctx.forgetSubject('models.settings', rewrittenID);
-
+  const rewritten = await ctx.forgetSubject('models.settings', rewrittenID);
   const kept = await ctx.readTranscript();
+
+  invariant(initial.kind === 'done' && rewritten.kind === 'done');
+
+  expect(initial.value.erasedEvents).toBeGreaterThan(0);
+  expect(rewritten.value.erasedEvents).toBeGreaterThan(0);
 
   expect({
     isSameSubject: rewrittenID === settingsID,
     first: first.includes('"operation":"models.choose"'),
     second: second.includes('marker-quince'),
-    hasMarker: kept.includes('marker-'),
+    hasMarker: kept.includes('marker-quince'),
   }).toStrictEqual({
     isSameSubject: true,
     first: true,

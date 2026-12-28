@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { STORY_MARK } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
-// The assistant answers with tools and with memory, loses words to a forget, fails and tries again, and
+// The assistant answers with tools and with memory, continues after a message is forgotten, fails and tries again, and
 // is cut by a restart.
 export const AGENT_STORY: StoryPart = {
   feature: 'agent',
@@ -83,7 +83,7 @@ async function writeToolUses(nixie: StoryNixie): Promise<void> {
 
 const postedMessage = z.object({ messageID: z.string() });
 
-// The transcript that copied the message is built again without it, and tells the model that it went.
+// The conversation loses the message. The model continues with the same transcript.
 async function writeForgotten(nixie: StoryNixie): Promise<void> {
   const posted = await nixie.act('conversation.post', { text: 'The trowel is a surprise.' });
 

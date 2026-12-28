@@ -27,15 +27,12 @@ export interface StayAwakePlan extends HandBackPlan {
 interface Kept {
   desktop: Desktop | null;
 
-  // Where the last use stood when nixie started, the guest ended or the row of the newest opening went.
-  // No use up to there keeps the desktop awake.
+  // Where the last use stood when nixie started, or the guest ended. No use
+  // up to there keeps the desktop awake.
   endedSeq: number;
 
   // Of the last use, as a round last read it, or 0.
   usedSeq: number;
-
-  // Of the newest opening, as a round last read it, or 0.
-  openingSeq: number;
 
   // When a round last found somebody holding the desktop, which counts as use of it.
   heldAtMs: number;
@@ -51,7 +48,6 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
     desktop: null,
     endedSeq: 0,
     usedSeq: 0,
-    openingSeq: 0,
     heldAtMs: NEVER,
   };
 
@@ -77,7 +73,6 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
       const facts = await context.read((tx) => readFacts(tx, plan.desktop));
 
       noteUse(plan, kept, facts);
-      noteOpening(kept, facts);
 
       const untilMs = findAwakeUntilMs(plan, kept, facts, context.atMs);
 
@@ -210,9 +205,6 @@ interface Facts {
   readonly control: ControlRow | null;
   readonly lastUse: LastUse | null;
 
-  // of the newest opening, or 0
-  readonly openingSeq: number;
-
   // whether a card waits for the user with an act on what the desktop shows
   readonly hasCard: boolean;
   readonly hasPendingPage: boolean;
@@ -228,16 +220,9 @@ async function readFacts(tx: ReadTx<ComputerScope>, desktop: DesktopPlan): Promi
           uses: { type: DESKTOP_SUBJECT_TYPE, id: control.desktop_id },
         });
 
-  const opening = await tx.db
-    .selectFrom('computer_openings')
-    .select('seq')
-    .orderBy('seq', 'desc')
-    .limit(1)
-    .executeTakeFirst();
-
   const lastUse = await readLastUse(tx);
 
-  // Forgetting an action can erase its intent, so the kernel skips its record.
+  // Forgetting the action can abandon a pending send before the desktop gets its receipt.
   const id = desktop.acts.pendingPageActionID;
   const isErased = id === null ? false : await tx.readIsErased({ type: 'kernel.action', id });
 
@@ -249,7 +234,6 @@ async function readFacts(tx: ReadTx<ComputerScope>, desktop: DesktopPlan): Promi
     hasPendingPage: desktop.acts.pendingPageActionID !== null,
     control,
     lastUse,
-    openingSeq: opening?.seq ?? 0,
     hasCard: cards.length > 0,
   };
 }
@@ -263,15 +247,6 @@ function noteUse(plan: StayAwakePlan, kept: Kept, facts: Facts): void {
   if (acts.open === 0 && acts.lastEndedAtMs === NEVER) {
     kept.endedSeq = kept.usedSeq;
   }
-}
-
-function noteOpening(kept: Kept, facts: Facts): void {
-  if (facts.openingSeq < kept.openingSeq) {
-    kept.endedSeq = kept.usedSeq;
-    kept.heldAtMs = NEVER;
-  }
-
-  kept.openingSeq = facts.openingSeq;
 }
 
 // How long the desktop has to stay awake, Infinity while something open needs it, or null when

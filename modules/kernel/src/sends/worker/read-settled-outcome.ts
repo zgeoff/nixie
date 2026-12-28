@@ -58,8 +58,7 @@ export async function readSettledOutcome(
     .exhaustive();
 }
 
-// What was sent and why it failed are sealed. Once a forget erases them, or when they are damaged, only
-// how the send ended is left.
+// After expiry or damage, the record still says how the send ended.
 function parseOutcomePayload(read: PayloadRead): SendPayloads['kernel.send-outcome'] | null {
   return read.kind === 'present'
     ? parseOrNull(() => parseSendPayload('kernel.send-outcome', read.payload))

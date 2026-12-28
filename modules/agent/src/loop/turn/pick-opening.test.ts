@@ -46,7 +46,6 @@ function setupTest() {
       zone: 'UTC',
       reason: 'overflow',
       afterMessageID: null,
-      sources: [],
     },
   } as const satisfies Readonly<Record<string, LoopRecord>>;
 

@@ -248,12 +248,20 @@ test.each([
   ['NIXIE_EGRES_DENY', { hint: 'did you mean NIXIE_EGRESS_DENY?' }],
   ['NIXIE_TEST_STAND_INS', {}],
   [
+    'NIXIE_BACKUP_DIR',
+    { hint: expect.stringMatching(/^scheduled backups have stopped, .*nixie backup --to/u) },
+  ],
+  [
+    'NIXIE_BACKUP_EVERY',
+    { hint: expect.stringMatching(/^scheduled backups have stopped, .*nixie backup --to/u) },
+  ],
+  [
     'NIXIE_BACKUP_DATA_PASSWORD',
-    { hint: 'it belongs to the backup job, and nixie must not hold it' },
+    { hint: 'it belongs to a backup job of an earlier release, and nixie must not hold it' },
   ],
   [
     'NIXIE_BACKUP_KEY_PASSWORD',
-    { hint: 'it belongs to the backup job, and nixie must not hold it' },
+    { hint: 'it belongs to a backup job of an earlier release, and nixie must not hold it' },
   ],
 ])('it lists %s as unknown without its value', (name, hint) => {
   expect(readNixieSettings({ [name]: 'marker-larkspur' })).toStrictEqual({

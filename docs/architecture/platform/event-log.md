@@ -112,9 +112,9 @@ to that store. A failed match at startup stops the server before it can write co
 that won't open the rest of the store. Damage to an individual payload is different. The server can
 still use the envelope to erase it.
 
-A [restore](backups.md) can pair older data with newer keys. Before rebuilding the views, the server
-marks events whose keys have gone as forgotten. Restoring an old set of keys alongside the old data
-can bring forgotten content back.
+A [restore](backups.md) uses the snapshot's own keys, even over an existing store. This can bring
+forgotten content back. Some older backups have only later keys left. Before rebuilding the views,
+the server marks events whose keys have gone as forgotten.
 
 ## Imported history
 

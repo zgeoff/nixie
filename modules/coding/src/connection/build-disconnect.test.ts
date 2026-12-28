@@ -28,6 +28,28 @@ test('it leaves the sessions running in the service when you disconnect it', asy
   });
 });
 
+test('it keeps in Activity how many sessions keep running after a disconnect', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+  await ctx.start('home');
+  await ctx.readAs(null, 'coding.disconnect', {});
+
+  const activity = await ctx.readAs(null, 'kernel.activity', {});
+
+  expect(activity).toMatchObject({
+    records: expect.arrayContaining([
+      expect.objectContaining({
+        operation: 'coding.disconnect',
+        summary: {
+          sentence: 'Disconnect the coding service',
+          fields: [{ label: 'Sessions that keep running', value: '1' }],
+        },
+      }),
+    ]),
+  });
+});
+
 test('it signs in with the name that you gave', async () => {
   const ctx = await startCodingHost();
 

@@ -33,6 +33,71 @@ To see the columns in your copy, run `sqlite3 <export_file> '.schema events'`. R
 [how the server exports the log](../architecture/platform/event-log.md#exporting-the-log) for what
 can change while it writes the file.
 
+## Find the item from an older refused payment
+
+Older versions of nixie could keep an item and a private checkout page when a payment was refused.
+Forgetting the payment action leaves the item alone. You can still find its full ID in the send
+record after the action's text is gone.
+
+Make a fresh export as above and keep it private. Open the export with
+`sqlite3 -readonly <export_file>` and run this query. It lists refused actions with a surviving item
+and no matching purchase. It returns no rows if the export has damaged events.
+
+```sql
+SELECT a.subject_id AS action_id, i.subject_id AS item_id, i.at
+FROM events AS q
+JOIN events AS a ON a.subject_id = json_extract(q.clear, '$.actionID')
+JOIN events AS i ON i.subject_id = json_extract(q.payload, '$.intent.itemID')
+WHERE q.kind = 'kernel.send-queued' AND q.payload_status = 'present'
+  AND NOT EXISTS (SELECT 1 FROM events WHERE payload_status = 'damaged')
+  AND json_type(q.payload, '$.intent.purchaseID') = 'text'
+  AND json_extract(q.clear, '$.operation') = 'wallet.pay'
+  AND json_extract(q.payload, '$.intent.actionID') = a.subject_id
+  AND a.kind = 'kernel.action-settled' AND a.subject_type = 'kernel.action'
+  AND json_extract(a.clear, '$.state') = 'refused'
+  AND i.kind = 'wallet.item-kept' AND i.subject_type = 'wallet.item'
+  AND i.payload_status = 'present'
+  AND NOT EXISTS (
+    SELECT 1 FROM events AS p WHERE p.kind = 'wallet.purchased'
+      AND (json_extract(p.clear, '$.itemID') = i.subject_id
+        OR json_extract(p.clear, '$.actionID') = a.subject_id
+        OR p.subject_id = json_extract(q.payload, '$.intent.purchaseID'))
+  );
+```
+
+Match the full action ID from your payment to exactly one row. Never choose by item name, time or
+row order. If you can't verify the ID, a field is missing or the records disagree, leave the item
+alone. For a recorded purchase, use the purchase's own Forget control.
+
+To erase that item and its private page from the live store, use your
+[signed-in client](../../libs/contract/README.md#usage). Restoring an older backup can bring both
+back, so [delete the older copies](backup-and-restore.md#after-a-forget) too. Set `itemID` to that
+row's full `item_id`.
+
+```ts
+const result = await nixie.act(
+  'kernel.forget',
+  { subject: { type: 'wallet.item', id: itemID } },
+  { clientActionID: crypto.randomUUID() },
+);
+```
+
+Check that `result.kind` is `done`. Make a fresh export. In both exports, replace `<item_id>` below
+with the verified item ID. Compare the same event IDs. Expect the item's `payload_status` and that
+of any private page to change from `present` to `erased`. Missing rows don't confirm erasure.
+
+```sql
+SELECT event_id, kind, payload_status FROM events
+WHERE (kind = 'wallet.item-kept' AND subject_id = '<item_id>')
+   OR (kind = 'files.saved' AND json_extract(clear, '$.feature') = 'wallet'
+       AND json_extract(clear, '$.isListed') = 0
+       AND json_extract("references", '$[0].role') IN ('copies', 'made-with')
+       AND json_extract("references", '$[0].target.type') = 'wallet.item'
+       AND json_extract("references", '$[0].target.id') = '<item_id>');
+```
+
+The first export still holds the text. Remove both exports when you finish.
+
 ## When it refuses
 
 A refusal reads `refused <reason>:` and the cause. These need more from you:
@@ -59,7 +124,9 @@ A refusal reads `refused <reason>:` and the cause. These need more from you:
 
 When an old message quotes a secret, the export takes the secret out of the message, except for a
 value shorter than 8 characters or a secret you have since removed. If you ever typed such a secret
-in a message, forget that message before you export.
+in a message, forgetting that message removes only the message. A transcript, a saved request or an
+earlier result may still contain the secret. Check the entire export before sharing it. Keep the
+file private if you can't rule out a remaining copy.
 
 ## After a forget
 

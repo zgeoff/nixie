@@ -75,7 +75,10 @@ export const THREAD_SCHEMAS = {
     type: z.string(),
     wakesInRow: z.int().nonnegative(),
   }),
-  taken: z.object({ messageIDs: z.array(z.string()) }),
+  taken: z.object({
+    messageIDs: z.array(z.string()),
+    skipped: z.array(z.string()).optional(),
+  }),
 
   // heardInterrupt: false leaves an interrupt that committed as the step ended for the next step.
   // isTurnOpen: the time belongs to a turn that isn't finished.

@@ -267,6 +267,18 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
       return offered.map((entry) => entry.operation);
     },
 
+    readFetchID: async () => {
+      const activity = await testHost.capability().act('kernel.activity', {});
+
+      invariant(activity.kind === 'done', 'nixie lists its activity');
+
+      const fetch = activity.value.records.find((record) => record.operation === 'web.fetch');
+
+      invariant(fetch, 'the fetch started');
+
+      return fetch.id;
+    },
+
     // What the record of each action of an operation says it did, oldest first.
     listSentences: async (operation: string) => {
       const activity = await testHost.capability().act('kernel.activity', {});

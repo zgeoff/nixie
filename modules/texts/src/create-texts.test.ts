@@ -22,6 +22,29 @@ test('it sends a text from the connected number, and returns its ID', async () =
   ]);
 });
 
+test('it keeps in Activity the number that you disconnected', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+  await ctx.act('texts.disconnect', {});
+
+  const activity = await ctx.act('kernel.activity', {});
+
+  expect(activity).toMatchObject({
+    value: {
+      records: expect.arrayContaining([
+        expect.objectContaining({
+          operation: 'texts.disconnect',
+          summary: {
+            sentence: 'Disconnect the phone number',
+            fields: [{ label: 'Number', value: '+15550100002' }],
+          },
+        }),
+      ]),
+    },
+  });
+});
+
 test.each([
   ['a number with no plus', { to: '15550100001', body: 'Hi' }],
   ['a number with a zero after the plus', { to: '+05550100001', body: 'Hi' }],

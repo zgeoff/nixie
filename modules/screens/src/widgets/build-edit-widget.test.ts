@@ -257,6 +257,62 @@ test('it reads the same after a restart', async () => {
   expect([after, page]).toMatchObject([before, { value: { text: '<p>Low tide</p>' } }]);
 });
 
+test('it keeps every instance version until the damaged instance is confirmed too', async () => {
+  const ctx = await setupTest();
+
+  const instanceID = ctx.instanceID;
+  const widgetID = ctx.widgetID;
+
+  await ctx.conversation.run('screens.set-inputs', { instanceID, name: 'South pier' });
+  await ctx.conversation.run('screens.retire', { instanceID });
+  await ctx.conversation.run('screens.retire', { widgetID });
+  await ctx.seedDamagedInstance(instanceID);
+
+  const refused = await ctx.desk.act('screens.forget-widget', {
+    widgetID,
+    name: 'Tides',
+    instanceIDs: [],
+  });
+
+  const before = await ctx.readKind('screens.instance-changed');
+
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'list-changed' } });
+  expect(before.map((event) => event.kind)).toStrictEqual(['present', 'damaged']);
+
+  await ctx.desk.run('screens.forget-widget', {
+    widgetID,
+    name: 'Tides',
+    instanceIDs: [instanceID],
+  });
+
+  const after = await ctx.readKind('screens.instance-changed');
+
+  expect(after.map((event) => event.kind)).toStrictEqual(['erased', 'erased']);
+});
+
+test('it waits for the instance list to rebuild even when the widget has no older previews', async () => {
+  const ctx = await setupTest();
+
+  const input = { widgetID: ctx.widgetID, name: 'Tides', instanceIDs: [ctx.instanceID] };
+
+  await ctx.conversation.run('screens.retire', { instanceID: ctx.instanceID });
+  await ctx.conversation.run('screens.retire', { widgetID: ctx.widgetID });
+  await ctx.markIncomplete('screens');
+
+  const refused = await ctx.desk.act('screens.forget-widget', input);
+  const before = await ctx.readKind('screens.instance-changed');
+
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'list-changed' } });
+  expect(before.map((event) => event.kind)).toStrictEqual(['present']);
+
+  await ctx.restart();
+  await ctx.desk.run('screens.forget-widget', input);
+
+  const after = await ctx.readKind('screens.instance-changed');
+
+  expect(after.map((event) => event.kind)).toStrictEqual(['erased']);
+});
+
 test('it forgets a retired widget with every revision and file, and nothing else', async () => {
   const ctx = await setupTest();
   const moon = await ctx.addWidget({ name: 'Moon' });
@@ -282,6 +338,43 @@ test('it forgets a retired widget with every revision and file, and nothing else
     [{ name: 'Moon', widgetID: moon.widgetID }],
     ['erased', 'present'],
   ]);
+});
+
+test('it leaves the name of a widget you forget out of the receipt', async () => {
+  const ctx = await setupTest();
+
+  await ctx.conversation.run('screens.retire', { instanceID: ctx.instanceID });
+  await ctx.conversation.run('screens.retire', { widgetID: ctx.widgetID });
+
+  await ctx.desk.run('screens.forget-widget', {
+    widgetID: ctx.widgetID,
+    name: 'Tides',
+    instanceIDs: [ctx.instanceID],
+  });
+
+  const sentences = await ctx.readReceipts('screens.forget-widget');
+
+  expect(sentences).toStrictEqual(['Forget a widget, with every revision and instance']);
+});
+
+test('it names the widget while its forget waits for your answer', async () => {
+  const ctx = await setupTest();
+
+  await ctx.conversation.run('screens.retire', { instanceID: ctx.instanceID });
+  await ctx.conversation.run('screens.retire', { widgetID: ctx.widgetID });
+
+  ctx.rules.ruling = 'ask';
+  ctx.rules.asksAbout = 'screens.forget-widget';
+
+  await ctx.desk.act('screens.forget-widget', {
+    widgetID: ctx.widgetID,
+    name: 'Tides',
+    instanceIDs: [ctx.instanceID],
+  });
+
+  const sentences = await ctx.readReceipts('screens.forget-widget');
+
+  expect(sentences).toStrictEqual(['Forget the widget Tides, with every revision and instance']);
 });
 
 test('it keeps a text as plain text when the ending of its path gives no type', async () => {

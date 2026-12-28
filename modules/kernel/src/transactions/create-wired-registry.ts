@@ -15,6 +15,9 @@ export interface WiredFacts {
   // outside an action.
   readonly recorded: Set<string> | null;
 
+  // The subjects that the operation or a port forgot, or null outside an apply.
+  readonly forgotten: SubjectRef[] | null;
+
   // The action that is still to give its result, which a port may not forget; null outside one.
   readonly actionID: ActionID | null;
 }

@@ -36,8 +36,13 @@ export const screensModule: WebModule<'screens'> = {
     { eventKindPrefix: 'devices.', operations: ['screens.list'] },
     {
       eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['screens.', 'files.'],
+      subjectPrefixes: ['screens.'],
       operations: [...LISTS],
+    },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['files.file'],
+      operations: ['screens.read-widget'],
     },
   ],
   subjects: {

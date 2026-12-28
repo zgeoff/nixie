@@ -327,6 +327,16 @@ test('it keeps the news in the transcript after the message is forgotten', async
   await ctx.say('Is it shut?');
   await ctx.settle();
 
+  const log = await ctx.readOpenedLog();
+
+  const copies = log.filter(
+    (event) =>
+      (event.envelope.kind === 'agent.news' || event.envelope.kind === 'agent.renewed') &&
+      JSON.stringify(event).includes('4821'),
+  );
+
+  expect(copies.length).toBeGreaterThan(0);
+  expect(JSON.stringify(copies)).not.toContain(news);
   expect(after).toStrictEqual(before);
   expect(JSON.stringify(ctx.requests.at(-1)?.messages)).toContain('4821');
 });
@@ -451,7 +461,12 @@ test('it keeps the restore in the news when more than ten other things happened'
   await ctx.resume();
   await ctx.settle();
 
-  expect(ctx.readEvents(1)[0]?.[1]).toBe(
+  const blocks = ctx.readEvents(1);
+
+  expect(blocks).toHaveLength(1);
+  expect(blocks[0]?.at(-1)).toBe('…and 3 more');
+
+  expect(blocks[0]?.[1]).toBe(
     '- Thu 1 Jan, 00:00, UTC · nixie was restored from a backup taken at Thu 1 Jan, 00:00, UTC. The log holds nothing after that time.',
   );
 });

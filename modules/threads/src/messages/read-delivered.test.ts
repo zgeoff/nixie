@@ -80,3 +80,22 @@ test('it says which of its messages a thread read, has yet to read and lost to a
     ]),
   });
 });
+
+test('it distinguishes reading a message from taking its empty place after erasure', async () => {
+  const ctx = await setupTest();
+  const heard = await ctx.send('home', 'heard', true);
+  const missed = await ctx.send('home', 'missed');
+
+  await ctx.forget(missed);
+  await ctx.runStep();
+  await ctx.forget(heard);
+
+  const states = await ctx.readDelivered(['heard', 'missed']);
+
+  expect(states).toStrictEqual(
+    new Map([
+      ['heard', 'present'],
+      ['missed', 'forgotten'],
+    ]),
+  );
+});

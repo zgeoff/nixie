@@ -23,7 +23,6 @@ test('it builds the distribution with no file, process or network', () => {
         model: null,
         network: null,
         mountedSecrets: new Set(),
-        backups: null,
         checks: [],
       },
       listSmallSurfaces,

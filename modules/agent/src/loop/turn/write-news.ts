@@ -1,6 +1,5 @@
 import type { PastHold, ReadTx, WriteTx } from '@heynixie/kernel';
 import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
-import type { NewsItem } from '../render/render-news.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -16,7 +15,6 @@ import type { Restore } from './pick-restore.ts';
 import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickWords } from './pick-words.ts';
 import { readToldTools } from './read-told-tools.ts';
-import { toNewsWords } from './to-news-words.ts';
 import type { Definitions, StepRun, UnreadMessage } from './types.ts';
 
 export interface NewTurn {
@@ -87,28 +85,17 @@ export async function writeNews(
     return;
   }
 
-  const appendNews = (items: readonly NewsItem[], sources: readonly UnreadMessage[]) =>
-    appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.news, {
-      clear: {
-        turnID: turn.turnID,
-        zone: run.runtime.timeZone,
-        version: start.version,
-        ...(persona === null ? {} : { personaFingerprint: persona }),
-        ...(news.outageToMs === null ? {} : { outageToMs: news.outageToMs }),
-        ...(news.restoredCopyID === null ? {} : { restoredCopyID: news.restoredCopyID }),
-      },
-      payload: { tools, items: items.map((item) => toNewsWords(item)) },
-      references: sources.map((event) => ({ role: 'quotes', target: event.source })),
-    });
-
-  const isRestoreNew = news.restoredCopyID !== (told?.restoredCopyID ?? null);
-  const ownCount = isRestoreNew && events.length > 0 ? 1 : 0;
-
-  if (ownCount > 0) {
-    await appendNews(news.items.slice(0, ownCount), []);
-  }
-
-  await appendNews(news.items.slice(ownCount), events);
+  await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.news, {
+    clear: {
+      turnID: turn.turnID,
+      zone: run.runtime.timeZone,
+      version: start.version,
+      ...(persona === null ? {} : { personaFingerprint: persona }),
+      ...(news.outageToMs === null ? {} : { outageToMs: news.outageToMs }),
+      ...(news.restoredCopyID === null ? {} : { restoredCopyID: news.restoredCopyID }),
+    },
+    payload: { tools, items: news.items },
+  });
 }
 
 // Whether nixie was restored since the turn opened, and the thread's model has yet to hear so.

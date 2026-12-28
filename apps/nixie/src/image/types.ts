@@ -37,10 +37,6 @@ export interface RecipeObservations {
 
   // A second nixie, started on the data of the one that runs.
   readonly second: RunResult;
-  readonly hasShipped: boolean;
-
-  // The passwords of the storage that nixie's container holds.
-  readonly heldPasswords: readonly string[];
 
   // What the same session got after a restart.
   readonly keptOperations: ListedOperations;

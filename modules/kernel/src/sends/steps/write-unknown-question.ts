@@ -13,8 +13,7 @@ export interface UnknownFacts {
   readonly probes: readonly ProbeCheck[];
 }
 
-// Asks the owner whether the send happened, with the words the action has now. A withdrawn question
-// about an unknown send is asked again this way, since the send may have happened whatever changed.
+// Asks the owner whether the send happened, with the words the action has now.
 export async function writeUnknownQuestion(
   ktx: KernelWriteTx,
   deps: SendsDeps,

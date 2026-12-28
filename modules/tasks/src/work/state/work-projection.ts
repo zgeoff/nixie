@@ -24,9 +24,11 @@ const TABLES = [
 // go with the event that created it.
 export const WORK_PROJECTION: Projection<TasksTables> = {
   name: 'work',
-  version: 4,
+  version: 5,
   kinds: Object.values(TASK_KINDS),
   reset: async (db) => {
+    await db.deleteFrom('tasks_transcript_cleanup').execute();
+
     for (const table of TABLES) {
       await db.deleteFrom(table).execute();
     }
@@ -139,7 +141,22 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         .where('run_id', '=', id)
         .execute();
     })
+    .with({ kind: TASK_KINDS.transcriptQueued }, async (queued) => {
+      await db
+        .insertInto('tasks_transcript_cleanup')
+        .values({ thread_id: queued.clear.threadID, run_id: id })
+        .execute();
+    })
     .with({ kind: TASK_KINDS.transcriptErased }, async (erased) => {
+      if (event.subject.type === RUN_SUBJECT_TYPE) {
+        await db
+          .deleteFrom('tasks_transcript_cleanup')
+          .where('thread_id', '=', erased.clear.threadID)
+          .execute();
+
+        return;
+      }
+
       await db
         .updateTable('tasks_runs')
         .set({ is_transcript_erased: 1 })

@@ -59,7 +59,7 @@ export function pickAnswerStep(
     return { kind: 'expire', source: question.expiry.source };
   }
 
-  // The send of a forgotten action may have gone, so its question stays until the user settles it.
+  // An older open question can still need a decision about a send whose input is gone.
   if (facts.input === 'erased' && question.target !== 'unknown-send') {
     return { kind: 'withdraw-erased' };
   }

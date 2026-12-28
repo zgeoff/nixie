@@ -1966,7 +1966,7 @@ test('it reads context for a message that joins the turn, from the words of that
       (query) => {
         queries.push(query.text);
 
-        return Promise.resolve([{ title: 'Garden', text: `On ${query.text}`, sources: [] }]);
+        return Promise.resolve([{ title: 'Garden', text: `On ${query.text}` }]);
       },
     ],
   });
@@ -1992,7 +1992,7 @@ test('it reads context for a message that joins the turn, from the words of that
 test('it reads context for a message that cuts the wait before a retry', async () => {
   const ctx = await setupTest({
     readContext: () => [
-      (query) => Promise.resolve([{ title: 'Garden', text: `On ${query.text}`, sources: [] }]),
+      (query) => Promise.resolve([{ title: 'Garden', text: `On ${query.text}` }]),
     ],
   });
 
@@ -2020,7 +2020,6 @@ test('it reads context as the thread, with a key of its own for each read', asyn
           {
             title: 'Garden',
             text: `${looked.kind === 'done' ? String(looked.value) : looked.kind} ${refused.kind}`,
-            sources: [],
           },
         ];
       },

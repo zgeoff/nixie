@@ -1,16 +1,13 @@
-import type { SubjectRef } from '@heynixie/kernel';
+import type { JsonObject } from '@heynixie/kernel';
 import { formatEventTime } from '../time/format-event-time.ts';
 
 // One thing that happened outside the conversation.
-export interface NewsItem {
+export interface NewsItem extends JsonObject {
   readonly atMs: number;
   readonly text: string;
 
   // Told once and never repeated, so a rebuilt transcript leaves it out.
   readonly isLiveOnly: boolean;
-
-  // The message that the text copies, left out when the words are nixie's own.
-  readonly source?: SubjectRef;
 }
 
 const MOST_ITEMS = 10;

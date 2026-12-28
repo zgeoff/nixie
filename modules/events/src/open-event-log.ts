@@ -23,14 +23,12 @@ import {
 import type { SealedRecord } from './log/read-envelope.ts';
 import { readErasable } from './log/read-erasable.ts';
 import { readIsErased } from './log/read-is-erased.ts';
-import { readLastForgetSeq } from './log/read-last-forget-seq.ts';
 import { readLogRows } from './log/read-log-rows.ts';
 import { readPresent } from './log/read-present.ts';
 import { readQuotes } from './log/read-quotes.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { removeKeylessContent } from './log/remove-keyless-content.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
-import { writeLastForgetSeq } from './log/write-last-forget-seq.ts';
 import { applyToProjections } from './projections/apply-to-projections.ts';
 import { createForgetPass } from './projections/create-forget-pass.ts';
 import type { ForgetPass, ForgetPassDeps } from './projections/create-forget-pass.ts';
@@ -268,8 +266,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
     },
 
     probeHeld: (tx, subject) => probeHeld(tx, subject),
-
-    readLastForgetSeq,
     readIsWhole: (tx, owner, names) => {
       const missing = names.find(
         (name) => !projections.some((held) => held.owner === owner && held.name === name),
@@ -542,10 +538,6 @@ async function writeErasedEvent(
     payload: {},
     attachments: [],
   });
-
-  if (erasure.by.why === 'forget') {
-    await writeLastForgetSeq(tx, envelope.seq);
-  }
 
   await pass.apply(tx, envelope, {});
 

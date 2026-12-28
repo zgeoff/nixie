@@ -91,9 +91,11 @@ export function EntryRow(props: EntryRowProps): ReactNode {
               queryKey: buildOperationKey('vault.read-entries'),
             });
           }}
-          question={`Forget this entry for good? nixie erases its ${
-            entry.kind === 'card' ? 'card' : 'password'
-          } and its words.`}
+          question={
+            entry.kind === 'card'
+              ? 'Forget this entry for good? nixie erases its card and its words.'
+              : "Forget this entry for good? nixie erases its password and its words, and signs its own browser out of the entry's sites."
+          }
           shownBy="vault.read-entries"
           subject={{ type: ENTRY_SUBJECT_TYPE, id: entry.entryID }}
         />

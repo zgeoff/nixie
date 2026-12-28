@@ -5,8 +5,30 @@ import { countTaskRequests } from './count-task-requests.ts';
 import { readTask } from './read-task.ts';
 import { startTaskHost } from './start-task-host.ts';
 
-function setupTest(policy: Pick<NonNullable<Parameters<typeof startTaskHost>[0]>, 'asks'> = {}) {
-  return startTaskHost(policy);
+async function setupTest(
+  policy: Pick<NonNullable<Parameters<typeof startTaskHost>[0]>, 'asks'> = {},
+) {
+  const host = await startTaskHost(policy);
+
+  return {
+    ...host,
+    forgetQuestion: async (keeper: string) => {
+      const read = await host.act('threads.read', {
+        threadID: `tasks/${keeper}`,
+        include: ['others'],
+      });
+
+      const entry = z.looseObject({ messageID: z.string() });
+      const page = z.object({ entries: z.array(entry) });
+      const question = entry.parse(page.parse(read).entries.at(-1));
+
+      const erased = await host.act('kernel.forget', {
+        subject: { type: 'threads.message', id: question.messageID },
+      });
+
+      z.object({ erasedEvents: z.int().positive() }).parse(erased);
+    },
+  };
 }
 
 test('it starts a one-off now, reports to the conversation and ends', async () => {
@@ -601,19 +623,7 @@ test('it tells a task that asked once its question was forgotten before the aske
   );
 
   await ctx.act('tasks.post', { to: keeper, text: 'Start.' });
-
-  const read = await ctx.act('threads.read', {
-    threadID: `tasks/${keeper}`,
-    include: ['others'],
-  });
-
-  const entry = z.looseObject({ messageID: z.string() });
-  const page = z.object({ entries: z.array(entry) });
-  const question = page.parse(read).entries.at(-1);
-
-  await ctx.act('kernel.forget', {
-    subject: { type: 'threads.message', id: question?.messageID },
-  });
+  await ctx.forgetQuestion(keeper);
 
   gate.resolve();
 
@@ -626,6 +636,72 @@ test('it tells a task that asked once its question was forgotten before the aske
       'The task "Keeper" that you asked finished without answering, so no answer will come.',
     ),
     report: 'Sown anyway.',
+  });
+});
+
+test('it lets an ongoing task answer later when its question was forgotten after it read it', async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
+  const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: keeperID, text: 'Is it dry?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    { text: 'I will check.', when: ctx.isFor('Keeper'), gate: gate.promise },
+  );
+
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
+
+  const heard = collectTaskInputs(ctx, 'Keeper').at(-1);
+
+  await ctx.forgetQuestion(keeper);
+
+  gate.resolve();
+
+  await ctx.settle();
+  await ctx.rebuildOnRestart();
+  await ctx.sleep(1);
+
+  const waiting = await readTask(ctx, sow);
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: sowID, text: 'It is dry.' } }],
+      when: ctx.isFor('Keeper'),
+    },
+    { text: 'I told it.', when: ctx.isFor('Keeper') },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.act('tasks.post', { to: keeper, text: 'Answer it.' });
+
+  const after = await readTask(ctx, sow);
+
+  expect({
+    heard,
+    waits: waiting.waitsFor,
+    answer: collectTaskInputs(ctx, 'Sow').at(-1),
+    report: after.report,
+  }).toStrictEqual({
+    heard: expect.stringContaining('Is it dry?'),
+    waits: [{ kind: 'answer', what: 'Keeper', sinceMs: ctx.startMs }],
+    answer: expect.stringContaining('It is dry.'),
+    report: 'Sown.',
   });
 });
 

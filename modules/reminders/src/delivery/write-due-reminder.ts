@@ -1,6 +1,6 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { Threads } from '@heynixie/threads';
-import type { DueTime } from '@heynixie/timers';
+import type { DueTime, FeatureTimers } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { pickReminderZone } from '../state/pick-reminder-zone.ts';
@@ -11,7 +11,8 @@ import { formatDueTime } from './format-due-time.ts';
 import { formatLateness } from './format-lateness.ts';
 import type { reminderDue } from './reminder-due.ts';
 
-export interface DueReminderPorts extends Pick<ReminderOptions, 'threadID' | 'readZone'> {
+export interface DueReminderPorts
+  extends Pick<ReminderOptions, 'threadID' | 'readZone'>, Pick<FeatureTimers, 'cancel'> {
   readonly deliver: Threads<{ readonly due: typeof reminderDue }>['deliver'];
 }
 
@@ -24,11 +25,21 @@ export async function writeDueReminder(
 ): Promise<void> {
   const row = await readReminderRow(tx, due.key);
 
-  if (row?.state !== 'scheduled') {
+  const reminder = { type: REMINDER_SUBJECT_TYPE, id: due.key } as const;
+
+  if (row === undefined) {
+    const isErased = await tx.readIsErased(reminder);
+
+    if (isErased) {
+      await ports.cancel(tx.wired, due.key);
+    }
+
     return;
   }
 
-  const reminder = { type: REMINDER_SUBJECT_TYPE, id: row.reminder_id } as const;
+  if (row.state !== 'scheduled') {
+    return;
+  }
 
   const content = await readReminderContent(tx, row);
   const userZone = await ports.readZone(tx.wired);

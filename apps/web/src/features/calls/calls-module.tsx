@@ -26,7 +26,7 @@ export const callsModule: WebModule<'calls'> = {
     { eventKindPrefix: 'threads.heard', operations: ['threads.read'] },
     {
       eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['calls.', 'threads.', 'files.'],
+      subjectPrefixes: ['threads.message'],
       operations: ['threads.read'],
     },
   ],

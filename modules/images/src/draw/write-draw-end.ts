@@ -72,7 +72,6 @@ export async function writeDrawEnd(
     clear: {
       file: sent.staged,
       from: intent.source?.imageID ?? null,
-      references: intent.references.map((reference) => reference.imageID),
       profile: intent.profile,
       model: intent.model,
       size: sent.size,

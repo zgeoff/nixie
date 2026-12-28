@@ -90,6 +90,7 @@ async function setupTest() {
 
       return rows.map((row) => [new Date(row.dueAtMs).toISOString().slice(0, 16), row.payload]);
     },
+    writeDelivery: (id: string) => host.write(garden.feature, (tx) => garden.seedDelivery(tx, id)),
     forget: (id: string) =>
       host.capability().actByName('kernel.forget', { subject: { type: 'garden.delivery', id } }),
   };
@@ -190,12 +191,23 @@ test('it hands the new payload over at the next time', async () => {
 test('it goes on after a forget of what it served before', async () => {
   const ctx = await setupTest();
 
+  await ctx.writeDelivery('bed-1');
   await ctx.repeat({ subjects: [{ type: 'garden.delivery', id: 'bed-1' }] });
   await ctx.repeat({ subjects: [{ type: 'garden.delivery', id: 'bed-2' }] });
-  await ctx.forget('bed-1');
+
+  const forgotten = await ctx.forget('bed-1');
+
   await ctx.runAt('2027-06-01T07:00Z');
 
   const delivered = await ctx.readDelivered();
+
+  expect(forgotten).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { erasedEvents: 1 },
+    sources: [],
+    changed: expect.any(String),
+  });
 
   expect(delivered).toStrictEqual([['2027-06-01T07:00', '{"bed":"north"}']]);
 });
@@ -205,16 +217,26 @@ test('it goes on after a forget of what it served before, when it was set again 
 
   ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
 
+  await ctx.writeDelivery('bed-1');
   await ctx.repeat({ subjects: [{ type: 'garden.delivery', id: 'bed-1' }] });
   await ctx.runAt('2027-06-01T07:00Z');
   await ctx.repeat({ subjects: [{ type: 'garden.delivery', id: 'bed-2' }] });
-  await ctx.forget('bed-1');
+
+  const forgotten = await ctx.forget('bed-1');
 
   ctx.script.answer = recordDelivery;
 
   await ctx.runAt('2027-06-01T07:01Z');
 
   const delivered = await ctx.readDelivered();
+
+  expect(forgotten).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { erasedEvents: 1 },
+    sources: [],
+    changed: expect.any(String),
+  });
 
   expect(delivered).toStrictEqual([['2027-06-01T07:00', '{"bed":"north"}']]);
 });

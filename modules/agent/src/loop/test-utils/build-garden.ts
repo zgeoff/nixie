@@ -119,21 +119,7 @@ export function buildGarden(parts: GardenParts) {
 
       return input.bed;
     },
-    apply: async (tx, _input, bed) => {
-      if (hooks.quotes !== undefined) {
-        await tx.append({
-          kind: 'garden.logged',
-          subject: tx.newSubject('garden.bed'),
-          references: hooks.quotes.map((target) => ({ role: 'copies', target })),
-          clear: { line: `dug: ${bed}` },
-        });
-      }
-
-      return done(`The ${bed} bed is dug.`);
-    },
-
-    // The result quotes only what the dig copied, and never the log line it wrote.
-    sources: (_output, touched) => touched.filter((subject) => subject.type !== 'garden.bed'),
+    apply: (_tx, _input, bed) => Promise.resolve(done(`The ${bed} bed is dug.`)),
   });
 
   const plant = kit.operation({

@@ -1,7 +1,7 @@
 import type { Store } from '@heynixie/storage';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
 
-// Deletes the key of one event, as a restore of an older copy does for an event forgotten since.
+// Deletes the key of one event, as in a legacy copy joined with later keys that no longer hold it.
 export async function seedLostKey(store: Store, eventID: string): Promise<void> {
   await store.withWriteTransaction(async (tx) => {
     const db = EVENTS_OWNER.toTables(tx);

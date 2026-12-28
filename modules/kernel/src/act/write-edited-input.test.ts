@@ -210,7 +210,7 @@ test('it cuts off the prepare of an approved action that is forgotten, and keeps
     result: {
       kind: 'failed',
       actionID,
-      reason: 'A forget came during this action, so nixie kept nothing from it.',
+      reason: 'the record of this action was forgotten',
     },
   });
 

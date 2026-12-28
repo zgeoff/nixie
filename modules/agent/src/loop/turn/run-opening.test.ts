@@ -10,7 +10,7 @@ async function setupTest(options: GardenOptions = {}) {
     readContext: () => [
       (query) => {
         const text = `${String(query.opening)} on ${String(query.model)}`;
-        const line = { title: 'Status', text, sources: [], isStatus: true } as const;
+        const line = { title: 'Status', text, isStatus: true } as const;
         const lines = query.opening === null ? [] : [line];
 
         return Promise.resolve(lines);
@@ -183,12 +183,11 @@ test('it keeps the opening of a transcript that a quiet wake opened, and gives t
     readContext: () => [
       (query) => {
         const isGiven = query.givenItems.includes('beds:north@1');
-        const status = { title: 'Status', text: String(query.opening), sources: [] };
+        const status = { title: 'Status', text: String(query.opening) };
 
         const bed = {
           title: 'Beds',
           text: 'North is dug.',
-          sources: [],
           shownItems: ['beds:north@1'],
         };
 
@@ -428,9 +427,9 @@ test('it puts a block that opens a transcript after the status lines and before 
     readContext: () => [
       (query) =>
         Promise.resolve([
-          { title: 'Status', text: 'Open.', sources: [], isStatus: true },
-          { title: 'Rules', text: 'Shut the gate.', sources: [], opensAs: 'garden-rules' },
-          { title: 'Beds', text: `North, for ${query.text}`, sources: [] },
+          { title: 'Status', text: 'Open.', isStatus: true },
+          { title: 'Rules', text: 'Shut the gate.', opensAs: 'garden-rules' },
+          { title: 'Beds', text: `North, for ${query.text}` },
         ]),
     ],
   });
@@ -454,10 +453,7 @@ test('it puts a block that opens a transcript after the status lines and before 
 test('it puts a block that opens a transcript before the summary', async () => {
   const ctx = await setupTest({
     readContext: () => [
-      () =>
-        Promise.resolve([
-          { title: 'Rules', text: 'Shut the gate.', sources: [], opensAs: 'garden-rules' },
-        ]),
+      () => Promise.resolve([{ title: 'Rules', text: 'Shut the gate.', opensAs: 'garden-rules' }]),
     ],
   });
 
@@ -481,10 +477,7 @@ test('it puts a block that opens a transcript before the summary', async () => {
 test('it shows a block that opens a transcript with its title when a later turn reads it', async () => {
   const ctx = await setupTest({
     readContext: () => [
-      () =>
-        Promise.resolve([
-          { title: 'Rules', text: 'Shut the gate.', sources: [], opensAs: 'garden-rules' },
-        ]),
+      () => Promise.resolve([{ title: 'Rules', text: 'Shut the gate.', opensAs: 'garden-rules' }]),
     ],
   });
 
@@ -514,7 +507,6 @@ test.each([
             query.changed.map((change) => ({
               title: 'Set before',
               text: `You set "${change.text}" on Sunday too.`,
-              sources: [],
               ...row.isStatus,
             })),
           ),

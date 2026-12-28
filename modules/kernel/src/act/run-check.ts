@@ -24,7 +24,7 @@ export type Checked =
       readonly kind: 'failed';
       readonly reason: string;
 
-      // what the check read, which the reason can quote
+      // what Activity shows the check read before it failed
       readonly reads: readonly SubjectRef[];
     };
 

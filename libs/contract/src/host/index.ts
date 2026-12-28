@@ -9,5 +9,4 @@ export {
   type HostAction,
   type HostActionAnswer,
   type OperatorCode,
-  type StageBackupAnswer,
 } from './host-contract.ts';

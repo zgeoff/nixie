@@ -10,13 +10,13 @@ export interface TurnRoom {
 
 // The messages since the turn's newest answer are the ones that its next request brings the model. What
 // a full request left behind opens the next turn, even once this one has been answered, so the model
-// acts on its work before it reads on. A forgotten message brings the model nothing, so it takes no room.
+// acts on its work before it reads on. An erased transcript input takes no room.
 export function pickTurnRoom(records: readonly LoopRecord[]): TurnRoom {
   let count = BATCH_LIMIT;
   let leftBeforeSeq = 0;
 
-  // The same, with the messages forgotten since. A request that is over had no room for what was left,
-  // whatever was forgotten later.
+  // The same, with the inputs erased since. A request that is over had no room for what was left,
+  // whatever was erased later.
   let sentCount = BATCH_LIMIT;
   let sentBeforeSeq = 0;
 

@@ -43,8 +43,8 @@ export interface RequestPlan extends RequestLayout, SentDefinitions {
 }
 
 // The status lines lead every transcript, with the blocks that open it. After a compaction the summary
-// follows, then the recent exchanges before it, then the turn that compacted and what came after. A
-// forgotten answer takes its tool uses' results with it.
+// follows, then the recent exchanges before it, then the turn that compacted and what came after.
+// Omit tool results from the request when their answer is unavailable and can't name the calls.
 export function buildModelRequest(
   allRecords: readonly LoopRecord[],
   payloads: OpenedPayloads,
@@ -138,8 +138,7 @@ function makeToolUseInputFinder(
   return (answer, toolUseID) => own.get(`${answer}/${toolUseID}`) ?? newest.get(toolUseID) ?? {};
 }
 
-// A renewal opens with the newest summary, which a forget never erases, then the thread's recent
-// messages, then everything after the renewal.
+// A renewal opens with the latest summary, recent messages and records since renewal.
 function buildRenewedMessages(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,

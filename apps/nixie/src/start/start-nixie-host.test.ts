@@ -604,7 +604,6 @@ test('it builds the distribution with the minutes of one passkey tap from the se
 test.each([
   'log',
   'health',
-  'backups',
   'skills',
   'notebook',
   'memory',

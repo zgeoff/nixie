@@ -27,7 +27,6 @@ export async function installSmall(
         {
           ...parts,
           mountedSecrets: new Set(opened.rootKeyTexts),
-          backups: null,
           checks: [],
         },
         listSmallSurfaces,

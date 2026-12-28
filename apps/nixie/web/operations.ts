@@ -96,61 +96,6 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether a backup in storage still holds the key of what was last forgotten: complete when none does, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. A backup that {{ owner.name }} made by hand before the forget may still hold it. notice is what {{ owner.name }} sees above every page while a backup has failed or is late, and null when all is well.
-    // effects: backups.read
-    readonly 'backups.read': {
-      readonly input: Readonly<Record<string, never>>;
-      readonly output:
-        | {
-            readonly state: 'off';
-          }
-        | {
-            readonly state: 'on';
-            readonly lastReceivedAtMs: number | null;
-            readonly waiting: {
-              readonly set: number;
-
-              // field: time
-              readonly stagedAtMs: number;
-            } | null;
-            readonly failure: string | null;
-            readonly lastCheck: {
-              readonly outcome: 'opens' | 'broken' | 'no-answer';
-
-              // field: time
-              readonly atMs: number;
-            } | null;
-            readonly forget: 'pending' | 'failed' | 'complete' | 'unknown';
-            readonly notice: {
-              readonly cause: 'failed' | 'late';
-
-              // field: time
-              readonly sinceMs: number;
-            } | null;
-          };
-      readonly refusal: never;
-    };
-
-    // Asks for a backup now, and returns before it is made. Use it when {{ owner.name }} asks for a backup, or before a risky change. To see how it went, use backups_read. Backups already run on a schedule and after each forget, so you rarely need it. It refuses when backups are off, while an earlier one waits to be sent, and while nixie waits to be resumed after a restore.
-    // effects: backups.stage
-    readonly 'backups.stage': {
-      readonly input: Readonly<Record<string, never>>;
-      readonly output: {
-        readonly kind: 'asked';
-      };
-      readonly refusal:
-        | {
-            readonly code: 'off';
-          }
-        | {
-            readonly code: 'restore-waits';
-          }
-        | {
-            readonly code: 'set-waits';
-            readonly set: number;
-          };
-    };
-
     // Answers a ring, and this tab then carries the call.
     // effects: calls.answer
     readonly 'calls.answer': {
@@ -356,7 +301,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Returns the IDs of files sent to {{ owner.name }}, in the order you name them. A sent file stays in the result even after nixie forgets it.
+    // Returns the IDs of files sent to {{ owner.name }}, in the order you name them. A sent file stays in the result even after nixie forgets the file, until its last send is forgotten.
     // effects: code.read-sent
     readonly 'code.read-sent': {
       readonly input: {
@@ -9338,7 +9283,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Stops and forgets a task. Earlier conversations and work it produced stay.
+    // Stops and forgets a task: erases its name, its brief, its reports and the transcript of its work. Reports already delivered, files it saved and other conversations stay.
     // effects: tasks.forget
     readonly 'tasks.forget': {
       readonly input: {
@@ -10283,7 +10228,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets an entry: its password or its card, its label, username and sites. Saved pages expire separately. The browser signs out of its sites. Nothing brings the entry back.
+    // Forgets an entry: its password or its card, its label, username and sites. Saved pages expire separately. The browser signs out of its sites. Restoring an older backup can bring the entry back.
     // effects: vault.forget, vault.end-locked
     readonly 'vault.forget': {
       readonly input: {
@@ -10732,7 +10677,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets what a purchase bought. Its private checkout page goes too. The amounts, the shop and the date stay, so each total stays right. Nothing brings the item back.
+    // Forgets what a purchase bought. Its private checkout page goes too. The amounts, the shop and the date stay, so each total stays right. Restoring an older backup can bring the item back.
     // effects: wallet.forget
     readonly 'wallet.forget': {
       readonly input: {

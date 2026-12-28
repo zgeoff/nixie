@@ -42,14 +42,6 @@ export const CONFIG_SETTINGS = {
   NIXIE_WEB_DIR: { shape: 'text', about: 'The folder that holds the web client.' },
   NIXIE_ENCODER_DIR: { shape: 'text', about: 'The folder that holds the search model.' },
   NIXIE_FILES_DIR: { shape: 'text', about: 'The folder that nixie keeps files in.' },
-  NIXIE_BACKUP_DIR: {
-    shape: 'text',
-    about: 'The folder that nixie shares with the backup job.',
-  },
-  NIXIE_BACKUP_EVERY: {
-    shape: 'text',
-    about: 'How often nixie backs itself up, such as 30m, or off. 1h by default.',
-  },
   NIXIE_REQUEST_COPIES: {
     shape: 'text',
     about: 'always to keep a copy of each request to the model, or off. off by default.',

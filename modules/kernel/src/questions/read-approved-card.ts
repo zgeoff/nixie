@@ -11,7 +11,7 @@ import { parseQuestionPayload } from './parse-question-payload.ts';
 export interface ApprovedCard {
   readonly byActorID: string | null;
 
-  // The places the card named. A list that a forget erased, or that can't be read, names nothing.
+  // The places the card named. An unavailable list names nothing.
   readonly contacts: JudgedImpact['contacts'];
 
   // The log's place of the approval as it was given, or 0 when its record can't be read.

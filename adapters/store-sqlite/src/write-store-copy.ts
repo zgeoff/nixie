@@ -9,7 +9,6 @@ import {
   rmSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { SET_FILES } from '@heynixie/backup-set';
 import type { CopyMark, CopyRequest, Store } from '@heynixie/storage';
 
 export interface StoreCopyRequest extends Pick<
@@ -41,7 +40,7 @@ export async function writeStoreCopy(store: Store, request: StoreCopyRequest): P
   }
 }
 
-export const COPY_FILES = { data: SET_FILES.data, apart: SET_FILES.keys } as const;
+export const COPY_FILES = { data: 'nixie.db', apart: 'keys.db' } as const;
 
 // Writes both files into the .partial folder, then gives the folder its name.
 async function writeCopyFiles(

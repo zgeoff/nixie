@@ -1,10 +1,9 @@
 import { mkdir } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import invariant from 'tiny-invariant';
 import { buildNixieEnv } from './build-nixie-env.ts';
 import type { NixieEnvOptions } from './build-nixie-env.ts';
 import { DRAWING_IMAGE } from './constants.ts';
-import { createBackupJob } from './create-backup-job.ts';
 import type { StartSwitches } from './pick-start-switches.ts';
 
 export interface LocalNixieOptions extends StartSwitches, Pick<NixieEnvOptions, 'computer'> {
@@ -49,21 +48,8 @@ export async function writeLocalNixie(options: LocalNixieOptions) {
   ]);
 
   const env = buildNixieEnv({ ...options, webDir, path: process.env['PATH'] ?? '' });
-  const dataFolder = dirname(env.NIXIE_DATA_PATH);
 
-  // beside the store, so a reset empties both folders too
-  const backupDir = join(dataFolder, 'backups');
-
-  const backupJob = createBackupJob({
-    programPath: join(root, 'apps', 'backup-job', 'src', 'main.ts'),
-    backupDir,
-    filesDir: env.NIXIE_FILES_DIR,
-    storageDir: join(dataFolder, 'storage'),
-  });
-
-  return options.hasBackups
-    ? { cliPath, env: { ...env, NIXIE_BACKUP_DIR: backupDir }, backupJob }
-    : { cliPath, env, backupJob: null };
+  return { cliPath, env };
 }
 
 async function runStep(

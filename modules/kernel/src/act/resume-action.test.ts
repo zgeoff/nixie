@@ -46,12 +46,29 @@ async function setupTest() {
     },
   });
 
+  const judged: PolicyInput[] = [];
+
+  // With an event set, the sign's impact reads it and fails once an approval has drawn the card again.
+  const flood: { eventID: string | null; isUp: boolean } = { eventID: null, isUp: false };
+
   const sign = kit.operation({
     description: 'Signs a bed with whose answer approved it.',
     input: z.object({ name: z.string() }),
     output: z.object({ approvedBy: z.unknown() }),
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
-    describe: (input) => ({ sentence: `Sign ${input.name}.`, fields: [] }),
+    impact: async (_input, tx) => {
+      if (flood.eventID !== null && flood.isUp) {
+        await tx.readPayload(flood.eventID);
+
+        throw new Error('the bed flooded');
+      }
+
+      return { changesData: true, undoable: true, destinations: [], widensAccess: false };
+    },
+    describe: (input) => {
+      flood.isUp = judged.some((ruled) => ruled.operation === 'kernel.answer');
+
+      return { sentence: `Sign ${input.name}.`, fields: [] };
+    },
     apply: (tx) =>
       Promise.resolve(done({ approvedBy: tx.action.approvedBy && [...tx.action.approvedBy] })),
   });
@@ -108,8 +125,6 @@ async function setupTest() {
     ],
   });
 
-  const judged: PolicyInput[] = [];
-
   const testHost = await startTestHost({
     features: [garden],
     startMs: 5000,
@@ -156,6 +171,7 @@ async function setupTest() {
     ...testHost,
     judged,
     digs,
+    flood,
     askToDig: (bed: string) => capability.act('garden.dig', { bed }),
     stopBeforeClaim: () => {
       answerLooks.push({ during: () => {}, afterRead: stopHost });
@@ -599,6 +615,52 @@ test('#resume settles an approval whose prepare failed as failed, so a second ap
     }),
     second: 'closed',
     digs: ['rocky'],
+  });
+});
+
+test('#resume shows in activity what the impact of an approval read before it failed, and keeps the question open', async () => {
+  const ctx = await setupTest();
+  const bed = await ctx.waterBed();
+  const asked = await ctx.capability().act('garden.sign', { name: 'north' });
+
+  invariant(asked.kind === 'asked', 'the policy asks before signing');
+
+  ctx.flood.eventID = bed.eventID;
+
+  const answered = await ctx.approveOpen();
+  const activity = await ctx.capability().act('kernel.activity', { about: bed.subject });
+
+  ctx.flood.eventID = null;
+
+  const open = await ctx.readOpenQuestion(asked.actionID);
+
+  invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
+  invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
+
+  expect({
+    answer: answered.value,
+    records: activity.value.records.map((record) => [record.operation, record.sources]),
+    open: open?.state.kind,
+  }).toStrictEqual({
+    answer: {
+      kind: 'not-run',
+      result: {
+        kind: 'failed',
+        actionID: asked.actionID,
+        reason: expect.stringContaining('the bed flooded'),
+      },
+    },
+    records: [
+      [
+        'kernel.answer',
+        [
+          { type: 'kernel.question', id: asked.questionID },
+          { type: 'kernel.action', id: asked.actionID },
+          { type: 'garden.bed', id: bed.subject.id },
+        ],
+      ],
+    ],
+    open: 'open',
   });
 });
 

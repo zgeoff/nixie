@@ -1,5 +1,6 @@
-import { chmod, copyFile, mkdir, readdir } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { readFileIdentity } from './read-file-identity.ts';
 import type { FileIdentity } from './read-file-identity.ts';
 
@@ -14,9 +15,7 @@ export async function writeFilesCopy(
   await mkdir(to, { mode: 0o700 });
   await chmod(to, 0o700);
 
-  const entries = await readdir(from, { withFileTypes: true });
-
-  for (const entry of entries) {
+  for (const entry of await readdir(from, { withFileTypes: true })) {
     if (!entry.isFile() || entry.name.endsWith('.partial')) {
       continue;
     }
@@ -30,9 +29,18 @@ export async function writeFilesCopy(
     const copied = await writeFileCopy(join(from, entry.name), join(to, entry.name));
 
     if (copied === 'copied') {
-      await chmod(join(to, entry.name), 0o600);
+      const file = await open(join(to, entry.name), 'r');
+
+      try {
+        await file.chmod(0o600);
+        await file.sync();
+      } finally {
+        await file.close();
+      }
     }
   }
+
+  await writeFolderFlushed(to);
 }
 
 async function writeFileCopy(from: string, to: string): Promise<'copied' | 'gone'> {
@@ -41,14 +49,10 @@ async function writeFileCopy(from: string, to: string): Promise<'copied' | 'gone
 
     return 'copied';
   } catch (error) {
-    if (isMissing(error)) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       return 'gone';
     }
 
     throw error;
   }
-}
-
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
 }

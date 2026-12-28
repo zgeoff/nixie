@@ -220,10 +220,11 @@ test('it keeps an upload and a file made elsewhere once the message that brought
 
   invariant(sent.kind === 'accepted', 'the message was sent');
 
-  await ctx.forgetMessage('home', sent.messageID);
+  const forgotten = await ctx.forgetMessage('home', sent.messageID);
 
   const names = [await ctx.readName('home', painted), await ctx.readName('home', uploaded)];
 
+  expect(forgotten.kind).toBe('forgotten');
   expect(names).toStrictEqual(['beans.png', 'wren.png']);
 });
 

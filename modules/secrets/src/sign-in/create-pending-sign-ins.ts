@@ -52,7 +52,7 @@ export interface PendingSignIns {
     [asked: Pick<SignInReturn, 'sessionID' | 'state'>],
     FoundReturn
   >;
-  readonly readIsPending: WiredReadPort<[signIn: string], boolean>;
+  readonly readIsPending: WiredReadPort<[found: FoundSignIn], boolean>;
   readonly readIsLeaving: WiredReadPort<[grant: GrantName], boolean>;
 
   // Whether ending a token of the grant could end a kept sign-in too.
@@ -162,7 +162,11 @@ export function createPendingSignIns(plan: SignInsPlan): PendingSignIns {
     },
   );
 
-  const readIsPending = kit.readPort((tx, signIn: string) => readIsWaiting(tx, signIn));
+  const readIsPending = kit.readPort(async (tx, found: FoundSignIn) => {
+    const forgotten = await tx.readIsErased({ type: 'kernel.action', id: found.pending.actionID });
+
+    return forgotten ? false : readIsWaiting(tx, found.signIn);
+  });
 
   const readIsLeaving = kit.readPort(async (tx, grant: GrantName) => {
     const grants = await plan.readGrants(tx.wired);
@@ -234,7 +238,7 @@ function toPurpose(pending: PendingSignIn): string {
   return pending.replaces ?? new URL(pending.provider.tokenURL).origin;
 }
 
-// Its words go with it, and no forget: the action that asked keeps what it says.
+// Erases the pending details as the sign-in ends, but leaves damaged ones in the log.
 async function writeEndedIn(
   tx: WriteTx<ServiceScope>,
   signIn: string,

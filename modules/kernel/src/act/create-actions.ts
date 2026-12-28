@@ -364,6 +364,7 @@ async function readJudgement(
     value: parsed.value,
     inputDigest: buildInputDigest(installed, parsed.plain, deps.env.fingerprint),
     check: request.check,
+    intent: request.intent,
     signal: deps.context.signal,
     marks: request.marks,
     ...(request.found === undefined ? {} : { found: request.found }),

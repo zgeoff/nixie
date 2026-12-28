@@ -1,19 +1,14 @@
 import { expect, test } from 'bun:test';
-import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear, seedDamagedPayload, seedHistory } from '@heynixie/events/test-utils';
 import type { HistoryRecord } from '@heynixie/events/test-utils';
-import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
-import { refuse } from '../authoring/refuse.ts';
-import { SendRefusedError } from '../authoring/send-refused-error.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
-import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { openTestKeyRing } from '../test-utils/open-test-key-ring.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { ActionResult, Edit } from '../types.ts';
+import type { ActionResult } from '../types.ts';
 
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
@@ -96,26 +91,6 @@ async function setupTest() {
     apply: () => Promise.resolve(done({ tended: true as const })),
   });
 
-  // Reads the name a garden event holds, waits until the gate opens, then refuses with the name.
-  const weed = kit.operation({
-    description: 'Weeds the bed a garden event names.',
-    input: z.object({ eventID: z.string() }),
-    output: z.null(),
-    refusal: z.object({ name: z.string() }),
-    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'Weed a bed.', fields: [] }),
-    prepare: async (input, context) => {
-      const read = await context.read((tx) => tx.readPayload(input.eventID));
-
-      tending.started.resolve(undefined);
-
-      await tending.gate.promise;
-
-      return read.kind === 'present' ? z.string().parse(read.payload['name']) : read.kind;
-    },
-    apply: (_tx, _input, name) => Promise.resolve(refuse({ name })),
-  });
-
   // Asks first, then waits until its call is cut off, or until the gate opens.
   const prune = kit.operation({
     description: 'Prunes a bed.',
@@ -178,160 +153,14 @@ async function setupTest() {
     },
   });
 
-  const clear = kit.operation({
-    description: 'Clears a bed and forgets it.',
-    input: z.object({ eventID: z.string(), bedID: z.string() }),
-    output: z.null(),
-    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
-    describe: async (input, tx) => {
-      const read = await tx.readPayload(input.eventID);
-
-      const name = read.kind === 'present' ? z.string().parse(read.payload['name']) : read.kind;
-
-      return { sentence: 'Clear a bed.', fields: [{ label: 'Bed', value: name }] };
-    },
-    apply: async (tx, input) => {
-      await tx.forget({ type: 'garden.bed', id: input.bedID });
-
-      return done(null);
-    },
-  });
-
-  const dig = kit.operation({
-    description: 'Digs the bed a garden event names.',
-    input: z.object({ eventID: z.string() }),
-    output: z.null(),
-    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'Dig a bed.', fields: [] }),
-    apply: async (tx, input) => {
-      const read = await tx.readPayload(input.eventID);
-
-      throw new Error(`no spade fits ${JSON.stringify(read)}`);
-    },
-  });
-
-  const inspect = kit.operation({
-    description: 'Inspects the bed a garden event names.',
-    input: z.object({ eventID: z.string() }),
-    output: z.null(),
-    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
-    describe: () => ({ sentence: 'Inspect a bed.', fields: [] }),
-    check: async (input, tx) => {
-      const read = await tx.readPayload(input.eventID);
-
-      throw new Error(`no path leads to ${JSON.stringify(read)}`);
-    },
-    apply: () => Promise.resolve(done(null)),
-  });
-
-  const fence = kit.operation({
-    description: 'Fences the bed a garden event names.',
-    input: z.object({ eventID: z.string() }),
-    output: z.null(),
-    impact: async (input, tx) => {
-      const read = await tx.readPayload(input.eventID);
-
-      throw new Error(`no fence fits ${JSON.stringify(read)}`);
-    },
-    describe: () => ({ sentence: 'Fence a bed.', fields: [] }),
-    apply: () => Promise.resolve(done(null)),
-  });
-
-  // How many more times the impact of a staking works, before it fails with the name it read.
-  const staking = { impactsLeft: Number.POSITIVE_INFINITY };
-
-  // Asks first, with a card that never opens the bed.
-  const stake = kit.operation({
-    description: 'Stakes the bed a garden event names.',
-    input: z.object({ eventID: z.string(), stake: z.string() }),
-    output: z.null(),
-    impact: async (input, tx) => {
-      staking.impactsLeft -= 1;
-
-      if (staking.impactsLeft < 0) {
-        const read = await tx.readPayload(input.eventID);
-
-        throw new Error(`no stake holds ${JSON.stringify(read)}`);
-      }
-
-      return { changesData: true, undoable: true, destinations: [], widensAccess: false };
-    },
-    describe: (input) => ({
-      sentence: 'Stake a bed.',
-      fields: [{ label: 'Stake', value: input.stake, edit: { path: ['stake'], kind: 'text' } }],
-    }),
-    check: async (input, tx) => {
-      if (input.stake === 'glass') {
-        const read = await tx.readPayload(input.eventID);
-
-        throw new Error(`glass can not hold ${JSON.stringify(read)}`);
-      }
-
-      return [];
-    },
-    apply: () => Promise.resolve(done(null)),
-  });
-
-  // Orders seeds for a bed, which its card names, from a shop that is busy, or that never answers.
-  // Only an order from the busy shop reads the bed in its apply too.
-  const buildOrder = (isShopSilent: boolean) =>
-    kit.operation({
-      description: 'Orders seeds for the bed a garden event names.',
-      input: z.object({ eventID: z.string() }),
-      output: z.null(),
-      impact: () => ({
-        changesData: true,
-        undoable: false,
-        destinations: [{ kind: 'service', id: 'seed-shop' }],
-        widensAccess: false,
-        uses: [],
-        price: 0,
-      }),
-      describe: async (input, tx) => {
-        const read = await tx.readPayload(input.eventID);
-
-        const name = read.kind === 'present' ? z.string().parse(read.payload['name']) : read.kind;
-
-        return { sentence: `Order seeds for ${name}.`, fields: [] };
-      },
-      apply: async (tx, input) => {
-        if (!isShopSilent) {
-          await tx.readPayload(input.eventID);
-        }
-
-        return tx.send({ seeds: 'peas' });
-      },
-      send: {
-        intent: z.object({ seeds: z.string() }),
-        retry: isShopSilent ? { kind: 'never' } : { kind: 'with-key', windowMs: 60_000 },
-        ...(isShopSilent ? { probe: () => Promise.resolve({ kind: 'unknown' as const }) } : {}),
-        attempt: () => {
-          const failure = isShopSilent
-            ? new Error('the shop never answered')
-            : new SendRefusedError('the shop is busy', { changed: 'nothing', canClear: true });
-
-          return Promise.reject(failure);
-        },
-        record: () => Promise.resolve(),
-      },
-    });
-
   const garden = kit.feature({
     operations: {
-      'garden.order': buildOrder(false),
-      'garden.order-unanswered': buildOrder(true),
-      'garden.inspect': inspect,
-      'garden.fence': fence,
       'garden.look': look,
-      'garden.clear': clear,
-      'garden.dig': dig,
       'garden.plant': plant,
       'garden.label': label,
       'garden.tend': tend,
       'garden.uproot': uproot,
       'garden.prune': prune,
-      'garden.stake': stake,
-      'garden.weed': weed,
       'garden.water': water,
     },
     projections: [
@@ -348,30 +177,19 @@ async function setupTest() {
 
   // Once set, the rules deny a prune's later checks, such as the commit of its approval.
   const pruning = { isDenied: false };
-  const labelling = { isDenied: false, looks: 0 };
   const ids = createTestIDs();
 
   let testHost = await startTestHost({
     ids,
     features: [garden],
     policy: (_wired, input) => {
-      const held = ['garden.plant', 'garden.label', 'garden.prune', 'garden.stake'].includes(
-        input.operation,
-      );
+      const held = ['garden.plant', 'garden.label', 'garden.prune'].includes(input.operation);
 
       if (held && input.check.kind === 'new') {
         return Promise.resolve({
           kind: 'ask',
           reason: { text: 'ask before planting', credits: [] },
         });
-      }
-
-      if (labelling.isDenied && input.operation === 'garden.label') {
-        labelling.looks += 1;
-
-        if (labelling.looks > 1) {
-          return Promise.resolve({ kind: 'deny', reason: { text: 'no labels', credits: [] } });
-        }
       }
 
       if (pruning.isDenied && input.operation === 'garden.prune') {
@@ -381,25 +199,6 @@ async function setupTest() {
       return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
     },
   });
-
-  // Moves the clock until nixie asks whether the action's send happened.
-  const waitForQuestion = (actionID: string) =>
-    waitFor(async () => {
-      testHost.clock.advance(60_000);
-
-      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
-
-      expect(listed).toMatchObject({ kind: 'done', value: [{ actionID }] });
-    });
-
-  const readSendRow = (actionID: string) =>
-    testHost.store.withReadTransaction((tx) =>
-      KERNEL_OWNER.toTables(tx)
-        .selectFrom('kernel_sends')
-        .select(['state', 'attempts'])
-        .where('action_id', '=', actionID)
-        .executeTakeFirstOrThrow(),
-    );
 
   return {
     ...testHost,
@@ -412,25 +211,19 @@ async function setupTest() {
 
       return testHost;
     },
-    plantBed: (name: string, copiedBedIDs: readonly string[] = []) =>
+    plantBed: (name: string) =>
       testHost.write(garden, (tx) =>
         tx.append({
           kind: 'garden.named',
           subject: tx.newSubject('garden.bed'),
-          references: copiedBedIDs
-            .map((id) => ({ type: 'garden.bed', id }))
-            .map((target) => ({ role: 'copies', target })),
           payload: { name },
         }),
       ),
-    addToBed: (bedID: string, name: string, copiedBedIDs: readonly string[]) =>
+    addToBed: (bedID: string, name: string) =>
       testHost.write(garden, (tx) =>
         tx.append({
           kind: 'garden.named',
           subject: { type: 'garden.bed', id: bedID },
-          references: copiedBedIDs
-            .map((id) => ({ type: 'garden.bed', id }))
-            .map((target) => ({ role: 'copies', target })),
           payload: { name },
         }),
       ),
@@ -450,22 +243,10 @@ async function setupTest() {
           payload: { name: 'cutting' },
         }),
       ),
-    graftCutting: (cuttingID: string, role: 'copies' | 'quotes' | 'cause') =>
-      testHost.write(garden, (tx) =>
-        tx.append({
-          kind: 'garden.cutting-taken',
-          subject: tx.newSubject('garden.cutting'),
-
-          references: [{ role, target: { type: 'garden.cutting', id: cuttingID } }],
-          payload: { name: 'graft' },
-        }),
-      ),
     forget: (bedID: string) =>
       testHost.write(garden, (tx) => tx.forget({ type: 'garden.bed', id: bedID })),
     dropBed: (bedID: string) =>
       testHost.write(garden, (tx) => tx.dropWords({ type: 'garden.bed', id: bedID })),
-    dropCutting: (cuttingID: string) =>
-      testHost.write(garden, (tx) => tx.dropWords({ type: 'garden.cutting', id: cuttingID })),
 
     // A cutting that repeats what the action returned.
     keepResult: (result: ActionResult, role: 'copies' | 'quotes') => {
@@ -482,11 +263,11 @@ async function setupTest() {
       );
     },
     readHeadSeq: () => testHost.read(garden, (tx) => tx.readHeadSeq()),
-    readBedState: (bedID: string) =>
+    readBedState: (bedID: string, eventID: string) =>
       testHost.read(garden, async (tx) => ({
         state: await tx.readSubjectState({ type: 'garden.bed', id: bedID }),
         isErased: await tx.readIsErased({ type: 'garden.bed', id: bedID }),
-        lastForgetSeq: await tx.readLastForgetSeq(),
+        payload: await tx.readPayload(eventID),
       })),
     forgetThenFail: (bedID: string) =>
       testHost.write(garden, async (tx) => {
@@ -530,79 +311,10 @@ async function setupTest() {
         seenDescriptionVersion: question.description.version,
       });
     },
-    approveLabel: async (edits: readonly Edit[] = []) => {
-      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
-
-      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
-
-      const question = listed.value.find((open) => open.operation === 'garden.label');
-
-      invariant(question?.description.kind === 'drawn', 'the label waits, with a description');
-
-      return testHost.capability().act('kernel.answer', {
-        questionID: question.id,
-        choice: 'approve',
-        seenDescriptionVersion: question.description.version,
-        edits,
-      });
-    },
-    askToStake: async (eventID: string) => {
-      const asked = await testHost.capability().act('garden.stake', { eventID, stake: 'bamboo' });
-
-      invariant(asked.kind === 'asked', `the staking ended ${asked.kind}`);
-    },
-    approveStake: async (edits: readonly Edit[], impactsLeft: number) => {
-      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
-
-      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
-
-      const question = listed.value.find((open) => open.operation === 'garden.stake');
-
-      invariant(question?.description.kind === 'drawn', 'the staking waits, with a description');
-
-      staking.impactsLeft = impactsLeft;
-
-      const answered = await testHost.capability().act('kernel.answer', {
-        questionID: question.id,
-        choice: 'approve',
-        seenDescriptionVersion: question.description.version,
-        edits,
-      });
-
-      invariant(
-        answered.kind === 'done' && answered.value.kind === 'not-run',
-        `the answer ended ${JSON.stringify(answered)}`,
-      );
-    },
-    readSummaries: async (operation: string) => {
-      const page = await testHost.capability().act('kernel.activity', {});
-
-      invariant(page.kind === 'done', `the activity read ended ${page.kind}`);
-
-      return page.value.records
-        .filter((record) => record.operation === operation)
-        .map((record) => record.summary);
-    },
     openGate: () => {
       tending.gate.resolve(undefined);
     },
 
-    // Denies a label at the commit of its approval, once the rules let the approval through.
-    denyLabelAtCommit: () => {
-      labelling.isDenied = true;
-    },
-    readWords: async () => {
-      const kinds = [
-        'kernel.action-started',
-        'kernel.action-edited',
-        'kernel.action-described',
-        'kernel.action-settled',
-      ];
-
-      const kept = await Promise.all(kinds.map((kind) => testHost.readKindPayloads(kind)));
-
-      return JSON.stringify(kept);
-    },
     denyPruning: () => {
       pruning.isDenied = true;
     },
@@ -631,115 +343,10 @@ async function setupTest() {
       testHost
         .capability(undefined, { cause: [{ type: 'garden.bed', id: bedID }] })
         .act('garden.plant', { seeds: 'carrots' }),
-    order: async (eventID: string) => {
-      const sent = await testHost.capability().act('garden.order', { eventID });
-
-      invariant(sent.kind === 'sending', `the order ended ${sent.kind}`);
-
-      // The first attempt is over, so the send waits for its next one.
-      await waitFor(async () => {
-        const row = await readSendRow(sent.actionID);
-
-        expect(row).toStrictEqual({ state: 'queued', attempts: 1 });
-      });
-
-      return sent.actionID;
-    },
-
-    // An order that no answer came to, and that the shop could not say more about when asked.
-    orderUnanswered: async (eventID: string) => {
-      const sent = await testHost.capability().act('garden.order-unanswered', { eventID });
-
-      invariant(sent.kind === 'sending', `the order ended ${sent.kind}`);
-
-      await waitForQuestion(sent.actionID);
-
-      return sent.actionID;
-    },
-
-    // Has the one open question's order sent again, until nixie asks about it again.
-    retryUnanswered: async (actionID: string) => {
-      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
-
-      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
-
-      const [question] = listed.value;
-
-      invariant(question?.description.kind === 'drawn', 'the order waits, with a description');
-
-      const answered = await testHost.capability().act('kernel.answer', {
-        questionID: question.id,
-        choice: 'retry',
-        seenDescriptionVersion: question.description.version,
-      });
-
-      invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
-
-      await waitForQuestion(actionID);
-    },
-    readEventID: async (kind: string) => {
-      const row = await testHost.store.withReadTransaction((tx) =>
-        EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_log')
-          .select('event_id')
-          .where('kind', '=', kind)
-          .executeTakeFirstOrThrow(),
-      );
-
-      return row.event_id;
-    },
-    readSendState: async (actionID: string) => {
-      const row = await readSendRow(actionID);
-
-      return row.state;
-    },
-    readOpenQuestions: async () => {
-      const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
-
-      invariant(listed.kind === 'done', `the question list ended ${listed.kind}`);
-
-      return listed.value.map((question) => ({
-        actionID: question.actionID,
-        description: question.description.kind,
-        probes:
-          question.reason.kind === 'unknown-send'
-            ? question.reason.probes.map((probe) => probe.found)
-            : [],
-      }));
-    },
-    readQuestionStates: async (actionID: string) => {
-      const rows = await testHost.store.withReadTransaction((tx) =>
-        KERNEL_OWNER.toTables(tx)
-          .selectFrom('kernel_questions')
-          .select('state')
-          .where('action_id', '=', actionID)
-          .orderBy('raised_at_ms')
-          .orderBy('question_id')
-          .execute(),
-      );
-
-      return rows.map((row) => row.state).toSorted();
-    },
     askToLabel: async (eventID: string) => {
       const asked = await testHost.capability().act('garden.label', { eventID, label: 'shade' });
 
       return asked.kind === 'asked' ? asked.actionID : asked.kind;
-    },
-    readStartedEventID: async (actionID: string) => {
-      const row = await testHost.store.withReadTransaction((tx) =>
-        KERNEL_OWNER.toTables(tx)
-          .selectFrom('kernel_actions')
-          .select('started_event_id')
-          .where('action_id', '=', actionID)
-          .executeTakeFirstOrThrow(),
-      );
-
-      return row.started_event_id;
-    },
-    readQuestions: async (state: 'open' | 'withdrawn') => {
-      const listed = await testHost.capability().act('kernel.questions', { state });
-
-      return listed.kind === 'done' ? listed.value : listed.kind;
     },
     readQuestionIDs: async (state: 'open' | 'withdrawn') => {
       const listed = await testHost.capability().act('kernel.questions', { state });
@@ -770,7 +377,7 @@ test.each([
 ])('#forget erases a subject whose event has damaged $damaged, and leaves copies', async (row) => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
-  const renamed = await ctx.addToBed(planted.subject.id, 'north corner', []);
+  const renamed = await ctx.addToBed(planted.subject.id, 'north corner');
   const cutting = await ctx.takeCutting(planted.subject.id, []);
 
   await row.seed(ctx.store, renamed.eventID);
@@ -795,7 +402,7 @@ test('#forget takes over a subject whose dropped event has damaged clear fields'
   await seedDamagedClear(ctx.store, planted.eventID);
 
   const result = await ctx.forget(planted.subject.id);
-  const bed = await ctx.readBedState(planted.subject.id);
+  const bed = await ctx.readBedState(planted.subject.id, planted.eventID);
 
   expect({ result, state: bed.state }).toStrictEqual({
     result: {
@@ -997,7 +604,7 @@ test('#forget leaves the action that runs it to finish its own apply', async () 
   });
 });
 
-test('#forget keeps the result of an action that an erased one caused and that never read it', async () => {
+test('#forget keeps the result of an action whose cause read the forgotten item', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
   const looked = await ctx.capability().act('garden.look', { eventID: planted.eventID });
@@ -1054,7 +661,7 @@ test('#dropWords erases the words and keeps the result that read them, even afte
   const keptResult = await ctx.readSettledPayload(looked);
 
   const afterDrop = {
-    ...(await ctx.readBedState(planted.subject.id)),
+    ...(await ctx.readBedState(planted.subject.id, planted.eventID)),
     result: keptResult?.kind,
     kinds: await ctx.readPayloadKinds([planted.eventID, cutting.eventID]),
   };
@@ -1063,7 +670,7 @@ test('#dropWords erases the words and keeps the result that read them, even afte
   const goneResult = await ctx.readSettledPayload(looked);
 
   const afterForget = {
-    ...(await ctx.readBedState(planted.subject.id)),
+    ...(await ctx.readBedState(planted.subject.id, planted.eventID)),
     result: goneResult?.kind,
     kinds: await ctx.readPayloadKinds([planted.eventID, cutting.eventID]),
   };
@@ -1073,7 +680,7 @@ test('#dropWords erases the words and keeps the result that read them, even afte
     afterDrop: {
       state: 'present',
       isErased: false,
-      lastForgetSeq: 0,
+      payload: { kind: 'erased', why: 'dropped' },
       result: 'present',
       kinds: ['erased', 'present'],
     },
@@ -1081,7 +688,7 @@ test('#dropWords erases the words and keeps the result that read them, even afte
     afterForget: {
       state: 'erased',
       isErased: true,
-      lastForgetSeq: expect.any(Number),
+      payload: { kind: 'erased', why: 'forget' },
       result: 'present',
       kinds: ['erased', 'present'],
     },

@@ -353,7 +353,7 @@ test('it says to look again when a widget changed since you looked', async () =>
   );
 });
 
-test('it forgets a retired widget with exactly the instances you saw', async () => {
+test('it says what goes and what stays, then forgets a retired widget with exactly the instances you saw', async () => {
   const ctx = setupTest();
   const shown = ctx.show([], [buildMockListedWidget({ isRetired: true })]);
 
@@ -375,5 +375,7 @@ test('it forgets a retired widget with exactly the instances you saw', async () 
     );
   });
 
-  expect(asked).toInclude('These instances go with it: Tides at the pier.');
+  expect(asked).toBe(
+    'This erases every revision of Tides and its files for good. These instances go with it: Tides at the pier. What its pages sent and past messages stay. Restoring an older backup can bring it back. Delete older backups to prevent that.Forget it for goodKeep it',
+  );
 });

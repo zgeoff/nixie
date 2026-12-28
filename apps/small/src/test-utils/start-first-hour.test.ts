@@ -62,20 +62,6 @@ async function setupTest() {
       await waitForText(reply);
     },
 
-    // The number of the backup that waits for the job, once it is a later one.
-    waitForBackup: (after: number): Promise<number> =>
-      waitFor(async () => {
-        const read = await small.openClient().act('backups.read', {});
-
-        invariant(read.kind === 'done' && read.value.state === 'on', 'the backups are on');
-
-        const set = read.value.waiting?.set ?? 0;
-
-        invariant(set > after, 'no later backup waits yet');
-
-        return set;
-      }),
-
     // Presses approve on the one open card.
     approve: async (): Promise<void> => {
       const [question] = await waitFor(async () => {
@@ -139,17 +125,13 @@ test("it reminds you at the time of a reminder that you approved, and a restore 
 
   await ctx.waitForText('It is time for the ferns.');
 
-  // The backup already waiting predates the forget, so only a later one shows the forget survive.
   const asked = await ctx.waitForText('Remind me to water the ferns at half past nine.');
-  const earlier = await ctx.waitForBackup(0);
 
   await ctx
     .openClient()
     .act('conversation.forget', { messageID: asked.messageID }, { clientActionID: 'forget' });
 
-  const backup = await ctx.waitForBackup(earlier);
-
-  await ctx.restore(backup);
+  await ctx.restoreBackup();
   await ctx.signIn('the kitchen tablet, again');
   await ctx.openClient().act('kernel.resume', {}, { clientActionID: 'resume' });
 
@@ -193,17 +175,13 @@ test('it redirects a parcel, forgets the ask, and comes back from a backup once 
 
   await ctx.waitForText('You are welcome.');
 
-  // The backup already waiting predates the forget, so only a later one shows the forget survive.
   const asked = await ctx.waitForText('Have parcel GD48213 taken to 3 Fern Street.');
-  const earlier = await ctx.waitForBackup(0);
 
   await ctx
     .openClient()
     .act('conversation.forget', { messageID: asked.messageID }, { clientActionID: 'forget' });
 
-  const backup = await ctx.waitForBackup(earlier);
-
-  await ctx.restore(backup);
+  await ctx.restoreBackup();
   await ctx.signIn('the kitchen tablet, again');
 
   const held = await ctx.openClient().act('kernel.status', {});

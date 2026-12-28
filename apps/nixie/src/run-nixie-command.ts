@@ -8,7 +8,6 @@ import {
   requestExport,
   requestHealth,
   requestOperatorCode,
-  requestStagedBackup,
 } from '@heynixie/local-server';
 import { createLog, toErrorFields } from '@heynixie/logger';
 import {
@@ -26,7 +25,6 @@ import { parseCopyArgs } from './backup/parse-copy-args.ts';
 import type { CopyArgs } from './backup/parse-copy-args.ts';
 import { runBackup } from './backup/run-backup.ts';
 import { runRestore } from './backup/run-restore.ts';
-import { runStageBackup } from './backup/run-stage-backup.ts';
 import { readDeploymentSettings } from './config/read-deployment-settings.ts';
 import { formatSandboxManifest } from './deployment/format-sandbox-manifest.ts';
 import { formatOperatorCode } from './devices/format-operator-code.ts';
@@ -92,7 +90,7 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 }
 
 const usage =
-  'usage: nixie install | nixie start | nixie enrol-code [screen] | nixie backup --to <folder> | nixie stage-backup | nixie restore --from <folder> --yes | nixie export --to <file> | nixie places list | nixie places mark-known <place> [--name <name>] | nixie places unmark <place ID> | nixie health [--live] | nixie rules list | nixie proposals list | nixie proposals approve <id> | nixie proposals reject <id> [--reason <text>] | nixie mandates list | nixie mandates end <id> | nixie spending [--charges <tool> [--period day|week|month]] | nixie sessions | nixie session-label <session_id> <label> | nixie passkeys [revoke <passkey_id>] | nixie memory-show <item ID> | nixie memory-edit <item ID>@<version> --text <text> | nixie memory-retire <item ID>@<version> | nixie memory-restore <item ID>@<version> | nixie memory-forget <item ID>@<version> | nixie memory-pin <item ID> | nixie memory-unpin <item ID> | nixie reset --only memories --yes | nixie sandbox-manifest | nixie pause | nixie resume | nixie recovery | nixie task-pause <id> | nixie task-resume <id> | nixie task-interrupt <id> | nixie task-stop <id>, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set, as any setting is, by a variable or in the YAML file that NIXIE_CONFIG_PATH names;to serve the API and web client, set NIXIE_PORT, and NIXIE_WEB_DIR as needed; nixie listens on this machine alone until NIXIE_LISTEN names another IP address, such as 0.0.0.0 in a container, and then NIXIE_ORIGIN must hold the https address your browser opens; then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone nixie reads times in until a message of yours brings another; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_NOTEBOOK_MAX_NOTES (default 250) sets how many notes the notebook holds, and NIXIE_NOTEBOOK_NOTE_CHARS (default 50000) the most characters of one; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone; NIXIE_BACKUP_DIR names the folder that nixie shares with the backup job, and NIXIE_BACKUP_EVERY (default 1h, or off) how often nixie backs itself up there';
+  'usage: nixie install | nixie start | nixie enrol-code [screen] | nixie backup --to <folder> | nixie restore --from <folder> --yes | nixie export --to <file> | nixie places list | nixie places mark-known <place> [--name <name>] | nixie places unmark <place ID> | nixie health [--live] | nixie rules list | nixie proposals list | nixie proposals approve <id> | nixie proposals reject <id> [--reason <text>] | nixie mandates list | nixie mandates end <id> | nixie spending [--charges <tool> [--period day|week|month]] | nixie sessions | nixie session-label <session_id> <label> | nixie passkeys [revoke <passkey_id>] | nixie memory-show <item ID> | nixie memory-edit <item ID>@<version> --text <text> | nixie memory-retire <item ID>@<version> | nixie memory-restore <item ID>@<version> | nixie memory-forget <item ID>@<version> | nixie memory-pin <item ID> | nixie memory-unpin <item ID> | nixie reset --only memories --yes | nixie sandbox-manifest | nixie pause | nixie resume | nixie recovery | nixie task-pause <id> | nixie task-resume <id> | nixie task-interrupt <id> | nixie task-stop <id>, with NIXIE_DATA_PATH and NIXIE_ROOT_KEY_PATH set, as any setting is, by a variable or in the YAML file that NIXIE_CONFIG_PATH names;to serve the API and web client, set NIXIE_PORT, and NIXIE_WEB_DIR as needed; nixie listens on this machine alone until NIXIE_LISTEN names another IP address, such as 0.0.0.0 in a container, and then NIXIE_ORIGIN must hold the https address your browser opens; then sign a browser in with a code from nixie enrol-code; NIXIE_OWNER_ZONE (default UTC) sets the zone nixie reads times in until a message of yours brings another; NIXIE_OWNER_NAME is the name the model calls you, and NIXIE_WAKE_AFTER, a duration such as 15m, wakes the idle conversation; NIXIE_NOTEBOOK_MAX_NOTES (default 250) sets how many notes the notebook holds, and NIXIE_NOTEBOOK_NOTE_CHARS (default 50000) the most characters of one; NIXIE_ENCODER_DIR names the folder of the search model, which nixie check-encoder checks; without it, start searches by keywords alone';
 
 const COMMANDS = [
   'install',
@@ -100,7 +98,6 @@ const COMMANDS = [
   'enrol-code',
   'check-encoder',
   'backup',
-  'stage-backup',
   'restore',
   'export',
   'places',
@@ -221,7 +218,6 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return runCopyCommand(io, parsed, {
       dataPath,
       filesDir: settings.NIXIE_FILES_DIR ?? null,
-      backupDir: settings.NIXIE_BACKUP_DIR ?? null,
       rootKeyPath: settings.NIXIE_ROOT_KEY_PATH ?? null,
     });
   }
@@ -380,24 +376,6 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
     return runEncoderCheck(encoderDir, io.print);
   }
 
-  if (command === 'stage-backup') {
-    const dataPath = settings.NIXIE_DATA_PATH;
-
-    if (dataPath === undefined) {
-      io.print(usage);
-
-      return 2;
-    }
-
-    const socketPath = readSocketPath(dataPath);
-
-    return runStageBackup({
-      socketPath,
-      print: io.print,
-      requestStagedBackup: () => requestStagedBackup(socketPath, io.fetch),
-    });
-  }
-
   if (command === 'enrol-code') {
     const isForScreen = args.length === 1 && args[0] === 'screen';
 
@@ -465,12 +443,11 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   }
 
   const webDir = settings.NIXIE_WEB_DIR ?? null;
-  const backupDir = settings.NIXIE_BACKUP_DIR ?? null;
 
   try {
     const deps = { clock, ids: systemIDs, log };
 
-    return await runNixieStart(io, { ...picked.settings, webDir, backupDir }, deps);
+    return await runNixieStart(io, { ...picked.settings, webDir }, deps);
   } catch (error) {
     // Left to the runtime, it would print the error's message.
     log('nixie.failed', { ...toErrorFields(error) }, 'error');
@@ -484,7 +461,6 @@ interface CopyPaths {
 
   // Each null when its setting is unset.
   readonly filesDir: string | null;
-  readonly backupDir: string | null;
   readonly rootKeyPath: string | null;
 }
 
@@ -504,7 +480,6 @@ function runCopyCommand(
       to: parsed.to,
       dataPath: paths.dataPath,
       filesDir: paths.filesDir,
-      backupDir: paths.backupDir,
       rootKeyPath: paths.rootKeyPath,
       socketPath,
       print: io.print,
@@ -525,7 +500,6 @@ function runCopyCommand(
     from: parsed.from,
     dataPath: paths.dataPath,
     filesDir: paths.filesDir,
-    backupDir: paths.backupDir,
     rootKeyPath: paths.rootKeyPath,
     isConfirmed: parsed.isConfirmed,
     print: io.print,

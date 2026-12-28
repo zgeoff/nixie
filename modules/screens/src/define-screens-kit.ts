@@ -1,6 +1,7 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
+import { PACKAGE_TYPE, SCREEN_TYPE, WIDGET_TYPE } from './constants.ts';
 import type { DrawSandboxes } from './draw/create-draw-sandboxes.ts';
 import { SCREENS_MIGRATIONS } from './schema/screens-migrations.ts';
 import { changedMessage } from './taps/changed-message.ts';
@@ -18,7 +19,7 @@ export function defineScreensKit(
   versions: Pick<WidgetVersions, 'migrations'>,
   draw: DrawSandboxes | null,
 ) {
-  return defineFeature<ScreensTables>()({
+  const kit = defineFeature<ScreensTables>()({
     name: 'screens',
     subjects: {
       // You remove one. Its session ends it too.
@@ -32,7 +33,11 @@ export function defineScreensKit(
     },
     migrations: [...versions.migrations, ...SCREENS_MIGRATIONS],
     uses: {
-      files: files.use(),
+      files: files.use((wired, item, fileID): Promise<boolean> =>
+        item.type === WIDGET_TYPE
+          ? readWidgetFile(wired, item.id, fileID)
+          : Promise.resolve(item.type === SCREEN_TYPE || item.type === PACKAGE_TYPE),
+      ),
       messages: threads.messages.use({ tapped: tappedMessage, changed: changedMessage }),
       triggers: threads.triggers.offer<ScreensScope, typeof SCREENS_OFFERS>({
         offers: SCREENS_OFFERS,
@@ -41,4 +46,27 @@ export function defineScreensKit(
       ...(draw === null ? {} : { draw }),
     },
   });
+
+  // Old screen previews named the first widget or image they drew. Only a
+  // widget revision can establish that the widget owns one of those files.
+  const readWidgetFile = kit.readPort(async (tx, widgetID: string, fileID: string) => {
+    const complete = await tx.readIsWhole(['widgets']);
+
+    if (!complete) {
+      throw new Error(
+        'nixie could not check older widget files. Restart nixie to rebuild the widget list and try again.',
+      );
+    }
+
+    const file = await tx.db
+      .selectFrom('screens_widget_files')
+      .select('file_id')
+      .where('widget_id', '=', widgetID)
+      .where('file_id', '=', fileID)
+      .executeTakeFirst();
+
+    return file !== undefined;
+  });
+
+  return kit;
 }

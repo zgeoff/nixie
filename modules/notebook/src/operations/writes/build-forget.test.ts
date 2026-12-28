@@ -28,11 +28,15 @@ test('it erases every version of a note and keeps the results that read it', asy
   const found = await ctx.asAssistant('notebook.find', { query: 'gardenwords' });
 
   expect({
+    before: traces.before,
     after: traces.after,
+    versions: traces.after.filter((trace) => trace.startsWith('log: notebook.')),
     read,
     found: found.notes,
   }).toStrictEqual({
+    before: expect.arrayContaining(['log: notebook.note-written', 'log: notebook.note-edited']),
     after: expect.arrayContaining(['log: kernel.action-settled']),
+    versions: [],
     read: { kind: 'not-found' },
     found: [],
   });

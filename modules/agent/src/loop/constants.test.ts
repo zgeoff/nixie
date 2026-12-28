@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
 import type { ActionResult } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CUT_ACTION_TEXT, LOST_RESULT_TEXTS } from './constants.ts';
 
@@ -9,11 +10,7 @@ async function setupTest() {
   const hooks: { digging: () => Promise<void> } = { digging: () => Promise.resolve() };
 
   const build = () => {
-    const kit = defineFeature<object>()({
-      name: 'shed',
-      subjects: { note: { shortIDPrefix: 'shn', forget: 'plain' } },
-      migrations: [],
-    });
+    const kit = defineFeature<object>()({ name: 'shed', subjects: {}, migrations: [] });
 
     const dig = kit.operation({
       description: 'Digs a bed.',
@@ -25,54 +22,16 @@ async function setupTest() {
       apply: () => done('dug'),
     });
 
-    const read = kit.operation({
-      description: 'Reads a note.',
-      input: z.object({ eventID: z.string() }),
-      output: z.string(),
-      impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
-      describe: () => ({ sentence: 'Read a note', fields: [] }),
-      apply: async (tx, input) => {
-        const opened = await tx.readPayload(input.eventID);
-
-        return done(opened.kind);
-      },
-    });
-
-    // The log takes an event only once a projection lists its kind.
-    const notes = kit.projection({
-      name: 'notes',
-      version: 1,
-      kinds: ['shed.noted'],
-      reset: () => Promise.resolve(),
-      apply: () => Promise.resolve(),
-      forget: () => Promise.resolve(),
-    });
-
-    return kit.feature({
-      operations: { 'shed.dig': dig, 'shed.read': read },
-      projections: [notes],
-    });
+    return kit.feature({ operations: { 'shed.dig': dig } });
   };
 
-  const shed = build();
-
-  const testHost = await startTestHost({ features: [shed], resultsKeptMs: 1000 });
+  const testHost = await startTestHost({ features: [build()], resultsKeptMs: 1000 });
 
   return {
     ...testHost,
     hooks,
     you: testHost.capability(),
     crash: () => testHost.crash([build()]),
-    writeNote: () =>
-      testHost.write(shed, (tx) =>
-        tx.append({
-          kind: 'shed.noted',
-          subject: tx.newSubject('shed.note'),
-
-          payload: { text: 'oil the hinges' },
-        }),
-      ),
-    forgetNote: (id: string) => testHost.write(shed, (tx) => tx.forget({ type: 'shed.note', id })),
     readReason: (result: ActionResult) => (result.kind === 'failed' ? result.reason : result.kind),
   };
 }
@@ -100,16 +59,13 @@ test('it holds what the kernel says of an action that a crash cut', async () => 
 
 test('it holds what the kernel says of a forgotten action', async () => {
   const ctx = await setupTest();
-  const note = await ctx.writeNote();
-  const read = await ctx.you.act('shed.read', { eventID: note.eventID }, { once: 'bed/call-1' });
+  const dug = await ctx.you.act('shed.dig', {}, { once: 'bed/call-1' });
 
-  if (!('actionID' in read)) {
-    throw new Error('missing action');
-  }
+  invariant('actionID' in dug, 'only a recorded action can be forgotten');
 
-  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: read.actionID } });
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: dug.actionID } });
 
-  const repeat = await ctx.you.act('shed.read', { eventID: note.eventID }, { once: 'bed/call-1' });
+  const repeat = await ctx.you.act('shed.dig', {}, { once: 'bed/call-1' });
 
   expect(ctx.readReason(repeat)).toBeOneOf([...LOST_RESULT_TEXTS]);
 });

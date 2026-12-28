@@ -130,6 +130,9 @@ export interface FeatureTxScope {
   readonly reads: SubjectRef[] | null;
   readonly writes: SubjectRef[] | null;
 
+  // The subjects that an action forgot as it applied, or null outside an apply.
+  readonly forgotten: SubjectRef[] | null;
+
   // Notes an event that the scope appends, so one of a kind its port names passes in a read.
   readonly markAppended: (eventID: string, kind: string) => void;
   readonly wire: (tx: WriteTransaction) => WiredTx;
@@ -389,6 +392,7 @@ export type ResumeResult =
   | { readonly kind: 'not-run'; readonly result: ActionResult };
 
 export interface PolicyCheckRequest {
+  readonly intent?: unknown;
   readonly actionID: ActionID;
   readonly check: ActionCheck;
   readonly marks: WaitMarks;
@@ -492,8 +496,8 @@ export interface Answerer {
   // The cause of the work that answers.
   readonly cause: readonly SubjectRef[];
 
-  // Collects what the reason of an approval that did not run can quote. Left out when no record keeps
-  // the answer's result.
+  // Collects what Activity shows nixie read before it found that an approval could not run. Left out
+  // when no record keeps the answer's result.
   readonly reads?: SubjectRef[];
 }
 

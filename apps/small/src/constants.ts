@@ -35,9 +35,6 @@ export const WAKE_LIMIT = 20;
 export const WEB_TRANSPORT = 'http';
 export const APP_VERSION = '0.0.0';
 
-// How often a backup is staged.
-export const BACKUP_EVERY_MS = 24 * 60 * 60 * 1000;
-
 // How often an open feed looks at its session again, so one that went unused for too long ends.
 export const SESSION_RECHECK_MS = 30_000;
 
@@ -65,8 +62,6 @@ export const CALLERS = {
   'scripts.run': ['conversation'],
   'scripts.result': ['you', 'conversation'],
   'scripts.stop': ['you', 'conversation'],
-  'backups.stage': ['you', 'host'],
-  'backups.read': ['you'],
   'threads.wait': ['you', 'conversation'],
   'threads.list-waits': ['you', 'conversation'],
   'threads.stop-wait': ['you', 'conversation'],

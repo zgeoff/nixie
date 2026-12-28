@@ -1,5 +1,5 @@
 import type { FileAskerTx, Files } from '@heynixie/files';
-import type { ActionOrigin, SubjectRef } from '@heynixie/kernel';
+import type { ActionOrigin } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { CODE_RUN_LIMITS, SKILLS_DIRECTORY, WORK_DIRECTORY } from '../constants.ts';
 import type { CodeRunInput } from '../inputs/code-run-input.ts';
@@ -24,7 +24,6 @@ type RunInputs =
 
       // each at its path in the guest
       readonly files: readonly CodeFile[];
-      readonly subjects: readonly SubjectRef[];
     }
   | { readonly kind: 'refused'; readonly message: string };
 
@@ -38,7 +37,6 @@ export async function readRunInputs(
   const encoder = new TextEncoder();
 
   const files: CodeFile[] = [];
-  const subjects: SubjectRef[] = [];
   let fileBytes = 0;
 
   for (const entry of input.files ?? []) {
@@ -63,7 +61,6 @@ export async function readRunInputs(
     }
 
     files.push({ path: `${WORK_DIRECTORY}/${entry.path}`, content: encoder.encode(read.text) });
-    subjects.push(read.subject);
   }
 
   for (const name of input.skills ?? []) {
@@ -86,10 +83,6 @@ export async function readRunInputs(
         content: encoder.encode(text),
       });
     }
-
-    if (skill.subject !== null) {
-      subjects.push(skill.subject);
-    }
   }
 
   const bytes =
@@ -107,7 +100,7 @@ export async function readRunInputs(
     };
   }
 
-  return { kind: 'read', files, subjects };
+  return { kind: 'read', files };
 }
 
 function isInFolder(path: string): boolean {

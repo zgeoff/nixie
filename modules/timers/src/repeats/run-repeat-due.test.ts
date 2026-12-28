@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
 import { createTimerParts } from '../create-timer-parts.ts';
 import type { RepeatSchedule } from '../schedule/types.ts';
 import { buildGardenFeature, recordDelivery } from '../test-utils/build-garden-feature.ts';
 import type { GardenAnswer, GardenTx } from '../test-utils/build-garden-feature.ts';
+import { readRepeat } from './read-repeat.ts';
 
 async function setupTest(startAt: string) {
   const key = 'garden/water';
@@ -133,6 +135,27 @@ async function setupTest(startAt: string) {
     },
     pause: () => running.host.capability().actByName('kernel.pause', {}),
     resume: () => running.host.capability().actByName('kernel.resume', {}),
+    forgetRepeat: () =>
+      running.host.capability().actByName('kernel.forget', {
+        subject: { type: 'timers.repeat', id: key },
+      }),
+    readArmedKey: async () => {
+      const repeat = await running.host.read(current.parts.scheduled.feature, (tx) =>
+        readRepeat(tx.db, key),
+      );
+
+      invariant(typeof repeat?.timer_key === 'string', 'the repeat has an armed time');
+
+      return repeat.timer_key;
+    },
+    forgetTimer: (id: string) =>
+      running.host.capability().actByName('kernel.forget', {
+        subject: { type: 'timers.timer', id },
+      }),
+    writeDelivery: (id: string) =>
+      running.host.write(current.parts.garden.feature, (tx) =>
+        current.parts.garden.seedDelivery(tx, id),
+      ),
     forgetBed: () =>
       running.host
         .capability()
@@ -671,6 +694,64 @@ test('it tries the same time again when its feature fails, and goes on after it'
   });
 });
 
+test('it refuses to forget a repeat and delivers its next time under the repeat key after restart', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat();
+
+  const result = await ctx.forgetRepeat();
+
+  await ctx.restart();
+  await ctx.runAt('2027-06-01T07:00Z');
+
+  expect({ result, keys: ctx.keys, next: await ctx.readNext(1) }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      sentence: expect.any(String),
+      refusal: {
+        code: 'never-forgotten',
+        subject: { type: 'timers.repeat', id: 'garden/water' },
+        endedBy: 'timers',
+      },
+    },
+    keys: ['garden/water'],
+    next: ['2027-06-02T07:00'],
+  });
+});
+
+test('it refuses to forget the armed time and lets its feature cancel the repeat after restart', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat();
+
+  const id = await ctx.readArmedKey();
+  const result = await ctx.forgetTimer(id);
+
+  await ctx.restart();
+
+  const next = await ctx.readNext(1);
+  const cancelled = await ctx.cancel();
+
+  await ctx.runAt('2027-06-01T07:00Z');
+
+  expect({ result, next, cancelled, fired: await ctx.readFired() }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      sentence: expect.any(String),
+      refusal: {
+        code: 'never-forgotten',
+        subject: { type: 'timers.timer', id },
+        endedBy: 'timers',
+      },
+    },
+    next: ['2027-06-01T07:00'],
+    cancelled: { kind: 'cancelled' },
+    fired: [],
+  });
+});
+
 test('it stops when it is cancelled', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
@@ -686,9 +767,20 @@ test('it stops when it is cancelled', async () => {
 test('it continues when an independent item is forgotten', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
+  await ctx.writeDelivery('bed-1');
   await ctx.repeat();
-  await ctx.forgetBed();
+
+  const forgotten = await ctx.forgetBed();
+
   await ctx.runAt('2027-06-01T07:00Z');
+
+  expect(forgotten).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { erasedEvents: 1 },
+    sources: [],
+    changed: expect.any(String),
+  });
 
   expect({ fired: await ctx.readFired(), next: await ctx.readNext(1) }).toStrictEqual({
     fired: ['2027-06-01T07:00'],

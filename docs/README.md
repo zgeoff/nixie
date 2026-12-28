@@ -62,10 +62,10 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 
 ## Guides
 
-- [Run nixie with Compose](guides/compose.md) on one host. Install backups, change a setting,
-  upgrade and restore.
-- [Run nixie on Kubernetes](guides/kubernetes.md) from a Pulumi program. Set up backups, change
-  settings, upgrade and restore.
+- [Run nixie with Compose](guides/compose.md) on one host. Change a setting, back up on your own
+  schedule, upgrade and restore.
+- [Run nixie on Kubernetes](guides/kubernetes.md) from a Pulumi program. Change settings, back up on
+  your own schedule, upgrade and restore.
 - [Set up the sandbox host](guides/sandbox-host.md) to run the model's sandboxes. The assistant
   needs the host before it can answer.
 - [Connect a model](guides/models.md) with a plan, an API key or your own model server. Check what
@@ -101,8 +101,9 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 
 ## Runbooks
 
-- [Back up and restore a store](runbooks/backup-and-restore.md) and replace older backups after you
-  forget something.
+- [Back up and restore a store](runbooks/backup-and-restore.md). Restoring an older backup can bring
+  back items you forgot. You choose
+  [which older copies to delete](runbooks/backup-and-restore.md#after-a-forget).
 - [Export the log](runbooks/export-the-log.md) to one readable file and check what it holds.
 - [Recreate the imported test stores](runbooks/recreate-imported-test-stores.md) from synthetic
   fixtures at the commit pinned in the runbook.
@@ -166,8 +167,7 @@ to the architecture at the time of the decision. For current behaviour, use the
 
 - [Forget a memory item by destroying its keys](decisions/0007-crypto-shredding.md)
 - [SQLite for application state on one host](decisions/0011-sqlite-on-one-host.md)
-- [Encrypt offsite backups on the host](decisions/0013-host-encrypted-backups.md)
-- [Store backup publish numbers in snapshot tags](decisions/0017-publish-numbers-are-snapshot-tags.md)
+- [The deployment schedules and stores backups](decisions/0013-host-encrypted-backups.md)
 - [The distribution is the feature switch](decisions/0057-every-optional-feature-has-a-switch.md)
 - [Forget removes only the selected item](decisions/0072-forget-is-narrow.md)
 - [Search is shared, and each feature owns its derived attachments](decisions/0073-search-sits-beside-events.md)

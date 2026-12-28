@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { copyFile, open, readdir, rename } from 'node:fs/promises';
+import { chmod, copyFile, open, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createFolderFlushed } from '../files-folder/create-folder-flushed.ts';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
@@ -26,6 +26,9 @@ export async function writeMissingFiles(
     const partial = `${target}.partial`;
 
     await copyFile(join(from, entry.name), partial);
+
+    // What carried the backup here can have opened its files to other users.
+    await chmod(partial, 0o600);
 
     const handle = await open(partial, 'r+');
 

@@ -313,8 +313,7 @@ export interface ModelThreads extends OwnThreads {
   // Erases what the model read and said on the thread.
   readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<ForgetResult>;
 
-  // The thread's next turn knows nothing of what came before. The old transcript still reads, and a
-  // forget still erases it.
+  // Starts a new context without erasing the earlier transcript.
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
 
   // Where the thread's newest turn stands, or null before its first. A message that waits opens the

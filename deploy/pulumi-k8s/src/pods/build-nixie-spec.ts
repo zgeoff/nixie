@@ -1,7 +1,6 @@
 import type { types } from '@pulumi/kubernetes';
 import type { Input } from '@pulumi/pulumi';
 import {
-  BACKUP_FOLDER,
   CONFIG_FILE,
   CONFIG_FOLDER,
   DATA_PATH,
@@ -18,7 +17,6 @@ export interface NixieSpecInputs {
   readonly configMap: Input<string>;
   readonly secret: Input<string>;
   readonly claim: Input<string>;
-  readonly hasBackup: boolean;
 }
 
 export function buildNixieSpec(inputs: NixieSpecInputs): types.input.apps.v1.StatefulSetSpec {
@@ -42,7 +40,7 @@ export function buildNixieSpec(inputs: NixieSpecInputs): types.input.apps.v1.Sta
         // longer than nixie's own 30 seconds, so a stop lets the steps under way commit
         terminationGracePeriodSeconds: 60,
         initContainers: [buildFoldersContainer(inputs.image)],
-        containers: [buildNixieContainer(inputs.image, inputs.hasBackup)],
+        containers: [buildNixieContainer(inputs.image)],
         volumes: [
           { name: 'data', persistentVolumeClaim: { claimName: inputs.claim } },
           { name: 'config', configMap: { name: inputs.configMap } },
@@ -56,28 +54,20 @@ export function buildNixieSpec(inputs: NixieSpecInputs): types.input.apps.v1.Sta
   };
 }
 
-function buildNixieContainer(
-  image: Input<string>,
-  hasBackup: boolean,
-): types.input.core.v1.Container {
-  const env = [
-    { name: 'NIXIE_CONFIG_PATH', value: `${CONFIG_FOLDER}/${CONFIG_FILE}` },
-    { name: 'NIXIE_PORT', value: String(NIXIE_PORT) },
-    { name: 'NIXIE_LISTEN', value: '0.0.0.0' },
-    { name: 'NIXIE_FILES_DIR', value: `${DATA_PATH}/${FILES_FOLDER}` },
-
-    // no backup takes this folder
-    { name: 'NIXIE_REQUEST_COPIES_DIR', value: `${DATA_PATH}/request-copies` },
-  ];
-
-  // nixie reports itself degraded when nobody collects its backups
-  const backupEnv = { name: 'NIXIE_BACKUP_DIR', value: `${DATA_PATH}/${BACKUP_FOLDER}` };
-
+function buildNixieContainer(image: Input<string>): types.input.core.v1.Container {
   return {
     name: 'nixie',
     image,
     ports: [{ name: 'http', containerPort: NIXIE_PORT }],
-    env: hasBackup ? [...env, backupEnv] : env,
+    env: [
+      { name: 'NIXIE_CONFIG_PATH', value: `${CONFIG_FOLDER}/${CONFIG_FILE}` },
+      { name: 'NIXIE_PORT', value: String(NIXIE_PORT) },
+      { name: 'NIXIE_LISTEN', value: '0.0.0.0' },
+      { name: 'NIXIE_FILES_DIR', value: `${DATA_PATH}/${FILES_FOLDER}` },
+
+      // no backup takes this folder
+      { name: 'NIXIE_REQUEST_COPIES_DIR', value: `${DATA_PATH}/request-copies` },
+    ],
 
     // nixie answers this while it upgrades its store, so nothing restarts it in the middle
     startupProbe: {

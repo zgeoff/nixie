@@ -43,7 +43,6 @@ export function toVersionsWriter<
           draft.itemID === null
             ? tx.newSubject(subjectType)
             : { type: subjectType, id: draft.itemID },
-        references: draft.references,
         clear: buildVersionsClear(draft),
         payload: draft.body === null ? {} : { body: draft.body },
       });

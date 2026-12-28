@@ -15,16 +15,7 @@ export const computerModule: WebModule<'computer'> = {
       component: lazyRouteComponent(() => import('./live-computer.tsx'), 'LiveComputer'),
     }),
   ],
-  watches: [
-    { eventKindPrefix: 'computer.', operations: ['computer.read'] },
-
-    // an erase writes no event of the computer's own
-    {
-      eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['computer.', 'kernel.'],
-      operations: ['computer.read'],
-    },
-  ],
+  watches: [{ eventKindPrefix: 'computer.', operations: ['computer.read'] }],
   Provider: ComputerProvider,
   Notice: HandOverNotice,
 };

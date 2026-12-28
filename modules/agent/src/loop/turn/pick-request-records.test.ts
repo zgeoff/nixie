@@ -53,7 +53,6 @@ function setupTest() {
       turnID,
       toolUseID,
       outcome: 'done',
-      sources: [],
       shownItems: [],
       loads: [],
       endsTurn: false,
@@ -150,7 +149,7 @@ test("it picks a renewal, the newest summary before it, the open turn's messages
     'input-2': ctx.input('t-2'),
     'forgotten-2': ctx.input('t-2', true),
     'context-2': ctx.context('t-2'),
-    renewal: { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null, sources: [] },
+    renewal: { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null },
     'answer-2': ctx.answer('t-2'),
   });
 

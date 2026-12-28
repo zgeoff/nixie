@@ -3,7 +3,6 @@ import { SendRefusedError } from '@heynixie/kernel';
 import type { AttemptContext } from '@heynixie/kernel';
 import { buildOutgoingMail, isMessageIDText } from '@heynixie/mail-text';
 import { getSentAddress } from '../../addresses/get-sent-address.ts';
-import { readSeen } from '../../items/read-seen.ts';
 import { toChangeError } from '../../sends/to-change-error.ts';
 import type { GoogleScope } from '../../types.ts';
 import type { Gmail } from '../../wire/gmail/create-gmail.ts';
@@ -88,12 +87,6 @@ async function readReferences(parts: RawParts, mail: MailToWrite): Promise<reado
 
   if (answered === null) {
     return [];
-  }
-
-  const saved = await parts.context.read((tx) => readSeen(tx, answered.itemID));
-
-  if (saved === null) {
-    throw new SendRefusedError('The mail that it answers was forgotten.', { changed: 'nothing' });
   }
 
   const message = await parts.gmail.readMessage(answered.googleID, 'metadata');

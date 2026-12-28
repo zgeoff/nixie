@@ -29,8 +29,8 @@ export interface Worker<S extends Scope> {
     kinds?: readonly string[];
     subjectTypes?: readonly string[];
 
-    // Give the subject types to watch, or true for every forget. Expiry and drops never count.
-    forgets?: true | readonly string[];
+    // Wake on Forget for these subject types. Expiry and drops never count.
+    forgets?: readonly string[];
   };
 
   // Wakes the other workers once, when a round ends, for all the transactions it wrote. Set it on

@@ -24,7 +24,7 @@ export const conversationModule: WebModule<'conversation'> = {
   watches: [
     {
       eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['threads.', 'agent.', 'kernel.'],
+      subjectPrefixes: ['agent.thread'],
       operations: ['agent.turns'],
     },
   ],

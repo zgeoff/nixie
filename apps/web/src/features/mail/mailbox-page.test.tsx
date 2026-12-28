@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { mailModule } from './mail-module.ts';
@@ -32,8 +31,7 @@ function setupTest() {
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
         .map((call) => [call.operation, call.input]),
-    renderPage: (others: readonly WebModule<string>[] = []) =>
-      render(<MailboxPage />, { nixie: stub.nixie, modules: [mailModule, ...others] }),
+    renderPage: () => render(<MailboxPage />, { nixie: stub.nixie, modules: [mailModule] }),
   };
 }
 
@@ -279,14 +277,28 @@ test("it forgets a mail with the feature's own forget, on a second press", async
   expect(ctx.readChanges()).toStrictEqual([['mail.forget', { mailID: 'mail-1' }]]);
 });
 
-test("it shows each module's line once a mail is forgotten, and not before", async () => {
+test('it says what forgetting a mail takes with it and what stays', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('mail.list', { mails: [buildMockListedMail()], next: null });
 
-  const rendered = ctx.renderPage([
-    { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
-  ]);
+  const rendered = ctx.renderPage();
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  expect(rendered.getByRole('group', { name: 'Forget this mail' })).toHaveTextContent(
+    'Forget this mail for good? nixie erases its people, its words and its private attachments. Saved files stay. Your mail service keeps its own copy. Other records and past conversations stay.',
+  );
+});
+
+test('it warns of older backups once a mail is forgotten, and not before', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.list', { mails: [buildMockListedMail()], next: null });
+
+  const rendered = ctx.renderPage();
 
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 
@@ -298,17 +310,21 @@ test("it shows each module's line once a mail is forgotten, and not before", asy
     expect(sure).toBeEnabled();
   });
 
-  const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   ctx.updateValue('mail.list', { mails: [], next: null });
 
   await ctx.user.click(sure);
   await rendered.findByText('No mail yet.');
 
-  expect([early, rendered.queryByText('The shed keeps a copy for a week.')]).toStrictEqual([
-    null,
-    expect.anything(),
-  ]);
+  expect([
+    early,
+    rendered.queryByText(
+      'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+    ),
+  ]).toStrictEqual([null, expect.anything()]);
 });
 
 test('it shows the older mail on a press', async () => {

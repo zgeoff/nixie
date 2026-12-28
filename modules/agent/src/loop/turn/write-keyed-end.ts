@@ -77,7 +77,6 @@ interface EndedUse {
 
 function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse, kept: KeptFiles) {
   const outcome = used.outcome;
-  const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
   const shownItems = outcome.shownItems ?? [];
   const loads = outcome.loads ?? [];
   const changed = outcome.changed;
@@ -87,10 +86,8 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse, kept
       turnID,
       toolUseID,
       outcome: outcome.kind,
-      sources: sources.map((source) => ({ type: source.type, id: source.id })),
       ...(shownItems.length > 0 ? { shownItems: [...shownItems] } : {}),
       ...(loads.length > 0 ? { loads: loads.map((tool) => tool.name) } : {}),
-      ...(outcome.sources === 'untraced' ? { untraced: true } : {}),
       ...(used.questionShortID === null ? {} : { questionShortID: used.questionShortID }),
       ...(changed === undefined ? {} : { hasChanged: true }),
       ...(outcome.actionID === undefined ? {} : { actionID: outcome.actionID }),
@@ -105,7 +102,7 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse, kept
       ...(loads.length > 0 ? { loads: loads.map((tool) => toStoredTool(tool)) } : {}),
     },
     references: [
-      ...sources.map((target) => ({ role: 'quotes', target })),
+      ...outcome.sources.map((target) => ({ role: 'quotes', target })),
       ...(outcome.actionID === undefined
         ? []
         : [{ role: 'quotes', target: { type: 'kernel.action', id: outcome.actionID } }]),

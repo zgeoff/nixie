@@ -39,7 +39,7 @@ export interface BarnPlan {
 }
 
 // One key for every start, so each opens the same log.
-export const BARN_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
+const BARN_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
 
 // The kernel on a SQLite file, with one feature that posts letters and keeps notes it can forget.
 // Time stands still at the plan's time, so a test sets the time of each start.
@@ -94,23 +94,17 @@ export async function startBarnHost(plan: BarnPlan) {
 
         return rows.map((row) => row.wrapped);
       }),
-    readLastForgetSeq: () =>
-      opened.withReadTransaction(async (tx) => {
-        const row = await EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_last_forget')
-          .select('seq')
-          .executeTakeFirst();
 
-        return row?.seq ?? 0;
-      }),
-    readHeadSeq: () =>
+    // How many events of the log a forget erased.
+    countForgotten: () =>
       opened.withReadTransaction(async (tx) => {
         const row = await EVENTS_OWNER.toTables(tx)
           .selectFrom('events_log')
-          .select((eb) => eb.fn.max('seq').as('headSeq'))
-          .executeTakeFirst();
+          .select((eb) => eb.fn.countAll<number>().as('events'))
+          .where('erased_why', '=', 'forget')
+          .executeTakeFirstOrThrow();
 
-        return row?.headSeq ?? 0;
+        return row.events;
       }),
     readSends: async () => {
       const page = await capability.act('kernel.activity', {});

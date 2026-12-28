@@ -40,7 +40,6 @@ function setupTest() {
   const gardenModule: WebModule<string> = {
     name: 'garden',
     describeFile: () => Promise.resolve({ label: 'From the garden', to: '/garden' }),
-    AfterForget: () => <p>The garden keeps a copy for a week.</p>,
   };
 
   // stands for a module that wrote some of the files
@@ -73,13 +72,13 @@ function setupTest() {
     openFile,
 
     // Tells the page of so many erases.
-    pushErases: (count: number) => {
+    pushErases: (count: number, id = 'subject-1') => {
       for (let index = 0; index < count; index += 1) {
         streams.opened[0]?.push({
           kind: 'event',
           event: buildMockWireEvent({
             eventKind: 'events.erased',
-            subject: { type: 'files.file', id: 'subject-1' },
+            subject: { type: 'files.file', id },
           }),
         });
       }
@@ -264,11 +263,15 @@ test('it explains what stays before you forget a file', async () => {
     'Other records and past conversations stay.',
   );
 
-  const early = rendered.queryByText('The garden keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
-  const line = await rendered.findByText('The garden keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(line).toBeInTheDocument();
@@ -307,6 +310,42 @@ test('it loads a thumbnail once the tile is seen, and opens the full size on a p
     small: ctx.openThumbnail.mock.calls,
     full: ctx.openFile.mock.calls,
   }).toStrictEqual({ unseen: { reads: 0, open: null }, small: [['bed']], full: [['bed']] });
+});
+
+test('it releases the thumbnail and full picture of an erased file before the list reloads', async () => {
+  const ctx = setupTest();
+  const revoke = spyOn(URL, 'revokeObjectURL');
+
+  onTestFinished(() => {
+    revoke.mockRestore();
+  });
+
+  ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['x'], 'bed.png') });
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: 'bed.png', mediaType: 'image/png' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const open = await ctx.showPicture(rendered);
+
+  await userEvent.click(open);
+  await rendered.findByRole('dialog', { name: 'bed.png' });
+
+  const urls = [...rendered.baseElement.querySelectorAll('img')].map((image) => image.src);
+
+  ctx.pushErases(1, 'bed');
+
+  await waitFor(() => {
+    expect(revoke).toHaveBeenCalledTimes(2);
+  });
+
+  expect({
+    images: rendered.baseElement.querySelectorAll('img').length,
+    revoked: revoke.mock.calls.map(([url]) => url).toSorted(),
+  }).toStrictEqual({ images: 0, revoked: urls.toSorted() });
 });
 
 test('it offers nothing to open for an image that has no thumbnail', async () => {
@@ -492,6 +531,42 @@ test('it keeps the button for older files on a page that lists none, and says no
   ).resolves.toBeInTheDocument();
 
   expect(rendered.queryByText(/No files yet/u)).toBeNull();
+});
+
+test('it discards a download that finishes after the file was erased', async () => {
+  const ctx = setupTest();
+  const click = spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+
+  onTestFinished(() => {
+    click.mockRestore();
+  });
+
+  const pending = Promise.withResolvers<OpenedFile>();
+
+  ctx.openFile.mockReturnValue(pending.promise);
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const button = await rendered.findByRole('button', { name: 'Download plan.csv' });
+
+  await userEvent.click(button);
+
+  await waitFor(() => {
+    expect(button).toBeDisabled();
+  });
+
+  ctx.pushErases(1, 'plan');
+
+  await waitFor(() => {
+    expect(button).not.toBeInTheDocument();
+  });
+
+  pending.resolve({ kind: 'opened', file: new File(['pea,3'], 'plan.csv') });
+
+  await pending.promise;
+
+  expect(click).not.toHaveBeenCalled();
 });
 
 test('it downloads a file under its name through a link that holds a blob', async () => {
@@ -713,7 +788,7 @@ test('it takes only the selected tile away at once, and reads the list once for 
 
   const before = ctx.countLists();
 
-  // The list still answers as before the forget, so only the page itself can take the tiles away.
+  // The list still answers as before the forget, so only the page itself can take the tile away.
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   await waitFor(() => {
@@ -741,7 +816,37 @@ test('it takes only the selected tile away at once, and reads the list once for 
   });
 });
 
-test('it reads the list once for a forget elsewhere, however slowly the bytes of each file go, and keeps your other files meanwhile', async () => {
+test('it removes a remotely erased tile and keeps its sibling when the next list fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('costs')],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  const before = ctx.countLists();
+  const late = ctx.hold('files.list');
+
+  ctx.pushErases(1, 'plan');
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(ctx.countLists()).toBe(before + 1);
+  });
+
+  late.reject(new Error('the connection dropped'));
+
+  await rendered.findByRole('alert');
+
+  expect(ctx.listTiles(rendered)).toStrictEqual(['costs.csv']);
+});
+
+test('it takes away each file forgotten elsewhere at once, and reads the list once for forgets close together, however slowly their bytes go', async () => {
   const ctx = setupTest();
   const madeWith = { type: 'code.run', id: 'run-2' };
 
@@ -762,7 +867,8 @@ test('it reads the list once for a forget elsewhere, however slowly the bytes of
   const late = ctx.hold('files.list');
 
   ctx.updateValue('files.list', { files: [ctx.buildFile('beds', { madeWith })], next: null });
-  ctx.pushErases(2);
+  ctx.pushErases(1, 'plan');
+  ctx.pushErases(1, 'costs');
 
   await waitFor(() => {
     ctx.timer.advance(burstQuietMs);
@@ -784,7 +890,7 @@ test('it reads the list once for a forget elsewhere, however slowly the bytes of
   });
 
   expect({ meanwhile, reads: ctx.countLists() - before }).toStrictEqual({
-    meanwhile: ['plan.csv', 'costs.csv', 'beds.csv'],
+    meanwhile: ['beds.csv'],
     reads: 1,
   });
 });

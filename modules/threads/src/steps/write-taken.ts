@@ -22,7 +22,7 @@ export async function writeTaken(tx: WriteTx<ThreadsScope>, taking: Taking): Pro
 
   const rows = await tx.db
     .selectFrom('threads_messages')
-    .select(['message_id', 'state'])
+    .select(['message_id', 'state', 'is_forgotten'])
     .where('message_id', 'in', messageIDs)
     .where('thread_id', '=', threadID)
     .orderBy('seq')
@@ -38,9 +38,22 @@ export async function writeTaken(tx: WriteTx<ThreadsScope>, taking: Taking): Pro
     );
   }
 
+  // A step can take an empty place to clear its queue. A message read before a concurrent
+  // forget still has its value in the step's snapshot.
+  const empty = new Set(
+    taking.messages.filter((message) => message.value === null).map((message) => message.id),
+  );
+
+  const skipped = unread.flatMap((row) =>
+    row.is_forgotten === 1 && empty.has(row.message_id) ? [row.message_id] : [],
+  );
+
   await tx.append({
     kind: THREAD_KINDS.taken,
     subject: { type: THREAD_SUBJECT_TYPE, id: threadID },
-    clear: { messageIDs: unread.map((row) => row.message_id) },
+    clear: {
+      messageIDs: unread.map((row) => row.message_id),
+      ...(skipped.length === 0 ? {} : { skipped }),
+    },
   });
 }

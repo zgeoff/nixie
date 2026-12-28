@@ -48,7 +48,7 @@ export function UnsentProvider(props: UnsentProviderProps): ReactNode {
     };
   }, [nixie, sender]);
 
-  // A forget can reach a message this browser still holds, because its answer was lost.
+  // The browser can still hold a send whose message or action was forgotten before its answer arrived.
   useEffect(
     () =>
       feed.subscribe((event) => {

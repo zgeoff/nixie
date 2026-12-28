@@ -1,7 +1,6 @@
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readErrorStatus } from '@heynixie/contract';
-import { parseLogLines } from '@heynixie/logger';
 import { buildCheckClient } from './build-check-client.ts';
 import { collectRecipeFailures } from './collect-recipe-failures.ts';
 import { enrolCheckDevice } from './enrol-check-device.ts';
@@ -11,11 +10,10 @@ import type { CheckConnection, ListedOperations, RunResult } from './types.ts';
 
 const url = 'http://localhost:8080';
 const connection: CheckConnection = { url, clientName: 'recipe-check', fetch };
-const passwords = ['invented-data-password', 'invented-key-password'];
 
 // Drives the Compose recipe in the folder as a person who installs nixie would: installs it, signs a
-// browser in with a code, ships a backup to a folder, then restarts it. Exits 1 with one line per
-// expectation it missed.
+// browser in with a code, makes a backup, then restarts it. Exits 1 with one line per expectation it
+// missed.
 async function runRecipeCheck(folder: string): Promise<number> {
   const compose = (args: readonly string[]): RunResult => {
     const ended = Bun.spawnSync(['docker', 'compose', ...args], { cwd: folder, stderr: 'pipe' });
@@ -26,7 +24,12 @@ async function runRecipeCheck(folder: string): Promise<number> {
     };
   };
 
-  writeDeployment(folder);
+  // the root key, which the user's own account alone can read
+  writeFileSync(
+    join(folder, 'secrets', 'nixie-root-key'),
+    crypto.getRandomValues(new Uint8Array(32)),
+    { mode: 0o600 },
+  );
 
   const install = compose(['run', '--rm', 'nixie', 'install']);
   const up = compose(['up', '--detach', '--wait']);
@@ -50,20 +53,26 @@ async function runRecipeCheck(folder: string): Promise<number> {
   });
 
   const operations = await readOperations(token);
-  const shipped = await waitForBackup(() => compose(['logs', '--no-log-prefix', 'nixie']).output);
 
-  const nixieEnv = compose(['exec', '-T', 'nixie', 'env']);
+  const backup = compose([
+    'exec',
+    '-T',
+    'nixie',
+    'nixie',
+    'backup',
+    '--to',
+    '/data/backup/recipe-check',
+  ]);
+
   const stopped = compose(['down']);
   const restarted = compose(['up', '--detach', '--wait']);
 
   const keptOperations = await readOperations(token);
 
   const failures = collectRecipeFailures({
-    steps: { install, up, nixieEnv, stopped, restarted },
+    steps: { install, up, backup, stopped, restarted },
     served: { url, pageFailures, operations },
     second,
-    hasShipped: shipped,
-    heldPasswords: passwords.filter((password) => nixieEnv.output.includes(password)),
     keptOperations,
   });
 
@@ -73,45 +82,11 @@ async function runRecipeCheck(folder: string): Promise<number> {
 
   if (failures.length === 0) {
     console.log(
-      'the recipe installs nixie, signs a device in, ships a backup, keeps the session over a restart, and gives nixie no password of the storage',
+      'the recipe installs nixie, signs a device in, makes a backup, and keeps the session over a restart',
     );
   }
 
   return failures.length === 0 ? 0 : 1;
-}
-
-// What a person writes before the first start: the root key, which their own user alone can read, and
-// where the backups go. A folder of the host stands for the storage.
-function writeDeployment(folder: string): void {
-  const storage = join(folder, 'storage');
-
-  mkdirSync(storage);
-
-  // nixie's user in the container, who is nobody here, makes the repositories
-  chmodSync(storage, 0o777);
-
-  writeFileSync(
-    join(folder, 'secrets', 'nixie-root-key'),
-    crypto.getRandomValues(new Uint8Array(32)),
-    { mode: 0o600 },
-  );
-
-  writeFileSync(
-    join(folder, 'backup.env'),
-    [
-      'NIXIE_BACKUP_DATA_REPOSITORY=/storage/data',
-      `NIXIE_BACKUP_DATA_PASSWORD=${String(passwords[0])}`,
-      'NIXIE_BACKUP_KEY_REPOSITORY=/storage/keys',
-      `NIXIE_BACKUP_KEY_PASSWORD=${String(passwords[1])}`,
-      'NIXIE_BACKUP_POLL_SECONDS=2',
-      '',
-    ].join('\n'),
-  );
-
-  writeFileSync(
-    join(folder, 'compose.override.yaml'),
-    "services:\n  backup:\n    volumes: ['./storage:/storage']\n",
-  );
 }
 
 // The operations a session lists, or the status of the refusal.
@@ -123,24 +98,6 @@ async function readOperations(token: string): Promise<ListedOperations> {
   } catch (error) {
     return readErrorStatus(error) ?? null;
   }
-}
-
-// Whether nixie heard within two minutes that a backup reached the storage. It looks for the job's
-// receipt once a minute.
-async function waitForBackup(readLog: () => string): Promise<boolean> {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    const hasShipped = parseLogLines(readLog()).some(
-      (line) => line.event === 'backups.received' && line['outcome'] === 'published',
-    );
-
-    if (hasShipped) {
-      return true;
-    }
-
-    await Bun.sleep(2000);
-  }
-
-  return false;
 }
 
 if (import.meta.main) {

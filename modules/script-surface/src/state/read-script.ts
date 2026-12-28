@@ -8,10 +8,10 @@ type ScriptRow = ScriptsTables['scripts_scripts'];
 export interface StoredScript {
   readonly row: ScriptRow;
 
-  // Null once it was forgotten.
+  // Null when the script cannot be opened.
   readonly code: string | null;
 
-  // In the order it heard them, without those that were forgotten or have expired.
+  // The answers still available, in the order the script heard them.
   readonly heard: readonly HeardCall[];
 
   // Whether an answer that it relies on is gone.

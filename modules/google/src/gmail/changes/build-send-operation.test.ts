@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Buffer } from 'node:buffer';
+import type { SubjectRef } from '@heynixie/kernel';
 import { parseMail, parseMailHeaders } from '@heynixie/mail-text';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -29,6 +30,17 @@ async function setupTest() {
   return {
     ...host,
     takeInSent,
+    forgetLocal: async (subject: SubjectRef) => {
+      const forgotten = await host.act('kernel.forget', { subject });
+
+      invariant(forgotten.kind === 'done', 'the local item was forgotten');
+
+      const state = await host
+        .getHost()
+        .read(host.getFeature().feature, (tx) => tx.readSubjectState(subject));
+
+      invariant(state === 'erased', 'the original is gone before the send resumes');
+    },
     accountID,
     mailbox,
     sendAddress: 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
@@ -483,6 +495,146 @@ test.each([
   expect(ctx.readSent()).toStrictEqual([]);
 });
 
+test('it checks a queued reply against Gmail after forgetting the local message and restarting', async () => {
+  const ctx = await setupTest();
+
+  const messageID = await ctx.takeIn({
+    from: 'sam@example.org',
+    subject: 'The ladder',
+    messageID: 'one@example.org',
+  });
+
+  await ctx.act('kernel.pause');
+
+  const queued = await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
+
+  await ctx.forgetLocal({ type: 'google.message', id: messageID });
+  await ctx.crash();
+  await ctx.act('kernel.resume');
+  await ctx.advance(5000);
+
+  expect({ queued, sent: ctx.readSent() }).toMatchObject({
+    queued: { kind: 'sending' },
+    sent: [{ to: ['sam@example.org'], references: '<one@example.org>' }],
+  });
+});
+
+test('it applies a new rule to the queued recipient and account after the original is gone', async () => {
+  const ctx = await setupTest();
+  const messageID = await ctx.takeIn({ from: 'sam@example.org', subject: 'The ladder' });
+
+  await ctx.act('kernel.pause');
+
+  const queued = await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
+
+  await ctx.forgetLocal({ type: 'google.message', id: messageID });
+
+  const denied: string[] = [];
+
+  ctx.rules.rule = (input) => {
+    if (
+      input.operation === 'google.mail-reply' &&
+      input.impact.destinations.some((place) => place.id === 'sam@example.org') &&
+      input.impact.uses?.some((item) => item.id === ctx.accountID) === true
+    ) {
+      denied.push(input.operation);
+
+      return 'deny';
+    }
+
+    return 'allow';
+  };
+
+  await ctx.act('kernel.resume');
+  await ctx.advance(5000);
+
+  expect({ queued: queued.kind, denied, sent: ctx.readSent() }).toStrictEqual({
+    queued: 'sending',
+    denied: ['google.mail-reply'],
+    sent: [],
+  });
+});
+
+test('it refuses a queued reply when the live recipient changed after the local mail was forgotten', async () => {
+  const ctx = await setupTest();
+
+  const googleID = ctx.mailbox.deliver({ from: 'sam@example.org', subject: 'The ladder' });
+
+  const messageID = await ctx.takeInSent();
+
+  await ctx.act('kernel.pause');
+
+  const queued = await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
+
+  await ctx.forgetLocal({ type: 'google.message', id: messageID });
+
+  const original = ctx.mailbox.messages.get(googleID);
+
+  invariant(original);
+
+  const raw = Buffer.from(original.raw)
+    .toString('utf8')
+    .replaceAll('sam@example.org', 'eve@example.org');
+
+  ctx.mailbox.messages.set(googleID, { ...original, raw: Buffer.from(raw) });
+
+  await ctx.act('kernel.resume');
+  await ctx.advance(5000);
+
+  expect({ queued, sent: ctx.readSent(), notices: ctx.listNotices() }).toMatchObject({
+    queued: { kind: 'sending' },
+    sent: [],
+    notices: [
+      { kind: 'sent', outcome: { kind: 'failed', reason: expect.stringContaining('people') } },
+    ],
+  });
+});
+
+test('it sends the unchanged Gmail draft once after forgetting its local copy', async () => {
+  const ctx = await setupTest();
+  const draftID = await ctx.writeDraft({ ...ctx.mail, bcc: ['shelf@library.example'] });
+
+  await ctx.act('kernel.pause');
+
+  const queued = await ctx.act('google.mail-send-draft', { draftID });
+
+  await ctx.forgetLocal({ type: 'google.draft', id: draftID });
+  await ctx.act('kernel.resume');
+  await ctx.advance(5000);
+
+  expect({ queued, sent: ctx.readSent(), notices: ctx.listNotices() }).toMatchObject({
+    queued: { kind: 'sending' },
+    sent: [{ to: ['sam@example.org'], bcc: ['shelf@library.example'] }],
+    notices: [{ kind: 'done' }],
+  });
+});
+
+test('it refuses a changed Gmail draft after forgetting its local copy', async () => {
+  const ctx = await setupTest();
+  const draftID = await ctx.writeDraft(ctx.mail);
+
+  await ctx.act('kernel.pause');
+
+  const queued = await ctx.act('google.mail-send-draft', { draftID });
+
+  await ctx.forgetLocal({ type: 'google.draft', id: draftID });
+
+  const googleID = [...ctx.mailbox.drafts.keys()].join('');
+
+  ctx.mailbox.writeDraft({ to: ['eve@example.org'], subject: 'The ladder' }, googleID);
+
+  await ctx.act('kernel.resume');
+  await ctx.advance(5000);
+
+  expect({ queued, sent: ctx.readSent(), notices: ctx.listNotices() }).toMatchObject({
+    queued: { kind: 'sending' },
+    sent: [],
+    notices: [
+      { kind: 'sent', outcome: { kind: 'failed', reason: expect.stringContaining('gmail_read') } },
+    ],
+  });
+});
+
 test('it leaves a reply waiting for approval after you forget the original mail', async () => {
   const ctx = await setupTest();
   const messageID = await ctx.takeIn({ from: 'Sam Plum <sam@example.org>' });
@@ -792,3 +944,76 @@ test('it sends from the account of a thread that is held to one of two', async (
   expect(both).toMatchObject({ kind: 'refused', refusal: { kind: 'choose-account' } });
   expect(named.kind).toBe('done');
 });
+
+test.each(['before', 'after'])(
+  'it catches an early reply when the message goes %s a probe past the reply deadline',
+  async (timing) => {
+    const ctx = await setupTest();
+
+    ctx.google.hooks.isSilent = (request, when) =>
+      when === 'after' && request.address === ctx.sendAddress;
+
+    const startedAtMs = ctx.clock.now();
+
+    await ctx.actOverTime('google.mail-send', { ...ctx.mail, replyWake: '4m' }, [
+      { type: 'threads.thread', id: 'home' },
+    ]);
+
+    const feature = ctx.getFeature().feature;
+    const host = ctx.getHost();
+
+    const queued = await host.read(feature, (tx) =>
+      tx.db.selectFrom('google_sent').select('message_id').executeTakeFirstOrThrow(),
+    );
+
+    const subject = { type: 'google.message', id: queued.message_id };
+
+    if (timing === 'before') {
+      await ctx.forgetLocal(subject);
+    }
+
+    const [sent] = ctx.readSent();
+
+    invariant(sent !== undefined, 'Gmail accepted the mail');
+
+    ctx.mailbox.deliver({ subject: 'Re: The ladder', threadID: sent.threadID });
+
+    // Advance history past the reply before the probe, then settle before the next poll.
+    await ctx.advance(startedAtMs + 330_000 - ctx.clock.now());
+
+    const before = await ctx.readWakes();
+
+    await ctx.advance(60_000);
+
+    const pending = await host.read(feature, (tx) =>
+      tx.db.selectFrom('google_sent').select(['event_id', 'is_read']).executeTakeFirstOrThrow(),
+    );
+
+    if (timing === 'after') {
+      await ctx.forgetLocal(subject);
+    }
+
+    await ctx.advance(120_000);
+    await ctx.advance(120_000);
+
+    const state = await host.read(feature, (tx) => tx.readSubjectState(subject));
+    const receipts = await host.readKindPayloads('google.mail-sent');
+    const wakes = await ctx.readWakes();
+
+    expect(before).toStrictEqual([]);
+    expect(pending).toStrictEqual({ event_id: expect.any(String), is_read: 0 });
+
+    expect(
+      receipts.map((receipt) => (receipt.kind === 'present' ? receipt.payload : null)),
+    ).toStrictEqual([{ threadGoogleID: sent.threadID }]);
+
+    expect(state).toBe('erased');
+
+    expect(ctx.listNotices()).toMatchObject([
+      { kind: 'done', value: { messageID: subject.id, replyWakesUntilMs: startedAtMs + 240_000 } },
+    ]);
+
+    expect(ctx.readSent()).toHaveLength(1);
+    expect(wakes).toStrictEqual(['Re: The ladder']);
+  },
+);

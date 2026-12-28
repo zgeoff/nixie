@@ -45,7 +45,7 @@ export function CardIntro(props: CardIntroProps): ReactNode {
   const [nowMs, setNowMs] = useState(() => nixie.now());
   const failedConditions = collectFailedConditions(question);
 
-  // A forget also erases what says whether an ended question was routine.
+  // An ended question needs a readable description to identify routine approvals.
   const isKindKnown = props.isWaiting || question.description.kind === 'drawn';
 
   useEachMinute(() => {

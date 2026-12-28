@@ -361,7 +361,6 @@ test('it keeps a block that quotes the change once what the change came from is 
         query.changed.map((change) => ({
           title: 'Set before',
           text: `You set "${change.text}" on Sunday too.`,
-          sources: [],
         })),
       ),
   ];

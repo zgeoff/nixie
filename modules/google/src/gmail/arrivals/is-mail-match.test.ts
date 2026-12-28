@@ -7,7 +7,7 @@ function setupTest() {
     accountID: 'account-1',
     fromAddress: 'orders@seeds.example',
     subject: 'Your ORDER has shipped',
-    threadID: 'thread-1',
+    threadIDs: new Set(['thread-1']),
     answers: new Set(['sent-1']),
   };
 

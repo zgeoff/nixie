@@ -3,7 +3,7 @@ import { createRoute, useNavigate, useParams, useSearch } from '@tanstack/react-
 import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
-import { MOMENT_SUBJECT_TYPE } from './constants.ts';
+import { MESSAGE_SUBJECT_TYPE, MOMENT_SUBJECT_TYPE } from './constants.ts';
 import { MomentPage } from './moment-page.tsx';
 import { MomentsPage } from './moments-page.tsx';
 import { nameMomentSubject } from './name-moment-subject.ts';
@@ -25,17 +25,27 @@ export function buildMomentsModule(options: MomentsModuleOptions): WebModule<'mo
     watches: [
       { eventKindPrefix: 'moments.', operations: ['moments.find', 'moments.read'] },
 
-      // The moment reads messages by reference and keeps its own copy of each tool result.
       {
         eventKindPrefix: 'events.erased',
-        subjectPrefixes: [
-          'moments.',
-          'threads.',
-          ...(options.memory === null ? [] : [options.memory.type]),
-          'kernel.',
-        ],
-        operations: ['moments.find', 'moments.read', 'moments.find-items'],
+        subjectPrefixes: [MOMENT_SUBJECT_TYPE],
+        operations: ['moments.find', 'moments.read'],
       },
+
+      // Messages are read by reference. The moment keeps its own copy of each tool result.
+      {
+        eventKindPrefix: 'events.erased',
+        subjectPrefixes: [MESSAGE_SUBJECT_TYPE, 'moments.tool-use'],
+        operations: ['moments.read'],
+      },
+      ...(options.memory === null
+        ? []
+        : [
+            {
+              eventKindPrefix: 'events.erased' as const,
+              subjectPrefixes: [options.memory.type],
+              operations: ['moments.read', 'moments.find-items'] as const,
+            },
+          ]),
     ],
     subjects: { types: [MOMENT_SUBJECT_TYPE], name: nameMomentSubject },
 

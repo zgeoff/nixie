@@ -55,7 +55,6 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
       origin: null,
       model: null,
       network: null,
-      backupDir: null,
       log: (...line: Parameters<typeof throwHookFailure>) => {
         lines.push(JSON.stringify(line));
 

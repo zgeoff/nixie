@@ -41,7 +41,7 @@ export function MailRow(props: MailRowProps): ReactNode {
             props.onForgotten();
             void queryClient.invalidateQueries({ queryKey: buildOperationKey('mail.list') });
           }}
-          question="Forget this mail for good? nixie erases its people and its words. Saved files stay. Your mail service keeps its own copy."
+          question="Forget this mail for good? nixie erases its people, its words and its private attachments. Saved files stay. Your mail service keeps its own copy."
           shownBy="mail.list"
           subject={{ type: MAIL_SUBJECT_TYPE, id: mail.mailID }}
         />

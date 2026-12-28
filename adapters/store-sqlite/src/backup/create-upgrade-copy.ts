@@ -1,7 +1,7 @@
 import type { UpgradeRefusal } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { readStoreNames } from './read-store-names.ts';
-import { removeUpgradeKeys } from './remove-upgrade-keys.ts';
+import { removeUpgradeLeftovers } from './remove-upgrade-leftovers.ts';
 import type { UpgradeCopyRequest } from './types.ts';
 import { writeUpgradeCopy } from './write-upgrade-copy.ts';
 
@@ -10,8 +10,7 @@ export interface UpgradeCopy {
   // the store.
   readonly before: () => Promise<UpgradeRefusal | null>;
 
-  // Takes the keys out of each upgrade copy, so a forget from then on reaches it. Call it at every
-  // good start.
+  // Clears the upgrade mark and unfinished copies at every good start.
   readonly end: () => Promise<void>;
 }
 
@@ -23,7 +22,7 @@ export function createUpgradeCopy(store: Store, request: UpgradeCopyRequest): Up
   return {
     before: () => writeUpgradeCopy(store, request),
     end: () => {
-      removeUpgradeKeys(storeNames);
+      removeUpgradeLeftovers(storeNames);
 
       return Promise.resolve();
     },

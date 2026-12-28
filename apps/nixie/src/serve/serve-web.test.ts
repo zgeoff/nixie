@@ -595,7 +595,7 @@ test('it refuses a client action ID for an operation that names its own repeats,
   });
 });
 
-test('it answers for a press whose message was forgotten since in the words the web client drops it on', async () => {
+test('it keeps the posting receipt after the delivered message is forgotten', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.startHost();
 

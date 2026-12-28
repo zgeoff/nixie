@@ -47,8 +47,7 @@ interface LinkedItems {
     item: SubjectRef,
   ) => Promise<DescribedItem | null>;
 
-  // What a moment keeps of a tool use's result. A result that holds items keeps which ones they were,
-  // and none of their words, so the words go with the item.
+  // A moment can keep item IDs without giving every reader access to the items' words.
   readonly cutResult: (use: ToolUseResult) => string | null;
 
   // A kept result as the action may read it now, with the words that its items have today.

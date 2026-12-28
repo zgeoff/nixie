@@ -100,7 +100,7 @@ async function runEnd(
 
     await writeScriptEnd(tx, parts, {
       script: stored,
-      end,
+      end: pickGone(stored) ?? end,
       ...(knows === 'starter' ? { heardBy: stored.row.starter_id } : {}),
     });
   });
@@ -201,6 +201,10 @@ async function goOn(
   }
 
   const opened = await step.commit((tx) => writeOpened(tx, parts, step, used.functions));
+
+  if (opened === null) {
+    return runEnd(parts, step, { state: 'stopped', why: 'the script code is unavailable' });
+  }
 
   const calls = createScriptCalls({
     step,
@@ -327,7 +331,7 @@ async function writeOpened(
   parts: StepParts,
   step: Step<ScriptsScope>,
   used: readonly FunctionPath[],
-): Promise<OpenedScript> {
+): Promise<OpenedScript | null> {
   const scriptID = step.thread.id;
 
   const listings = await step.capability.listOffered(tx.wired);
@@ -336,6 +340,10 @@ async function writeOpened(
 
   const triggers = await (parts.triggers?.(tx.wired, scriptID) ?? Promise.resolve([]));
   const stored = await readOwnScript(tx, scriptID);
+
+  if (stored.code === null) {
+    return null;
+  }
 
   const row = stored.row;
 
@@ -353,7 +361,7 @@ async function writeOpened(
     functions,
     triggers,
     restoredEnd: await readRestoredEnd(tx, row.started_at_ms),
-    script: { code: stored.code ?? '', startedAtMs: row.started_at_ms, ...fixed },
+    script: { code: stored.code, startedAtMs: row.started_at_ms, ...fixed },
   };
 }
 

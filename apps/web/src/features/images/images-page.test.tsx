@@ -10,10 +10,14 @@ import {
 import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
+import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
+import { ImageDetails } from './image-details.tsx';
 import { imagesModule } from './images-module.tsx';
 import type { ImagesSettings, ListedImage, ShownImage } from './types.ts';
 
@@ -110,6 +114,39 @@ function setupTest() {
     },
   };
 }
+
+test('it removes the full picture when its file is erased and keeps the image details', async () => {
+  const ctx = setupTest();
+  const streams = buildLiveStreams();
+  const image = ctx.buildShown('pond', 'Pond', { prompt: 'A heron' });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <ImageDetails image={image} search={{}} onForgotten={() => {}} />
+    </LiveProvider>,
+    {
+      nixie: {
+        ...ctx.nixie,
+        client: { ...ctx.nixie.client, openFile: ctx.openFile, follow: streams.clientFollow },
+      },
+    },
+  );
+
+  await rendered.findByRole('img', { name: 'Pond' });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'files.file', id: image.picture.fileID },
+    }),
+  });
+
+  await rendered.findByRole('button', { name: 'Open it again' });
+
+  expect(rendered.queryByRole('img')).toBeNull();
+  expect(rendered.getByText('A heron')).toBeInTheDocument();
+});
 
 test('it asks for the pinned images alone until you tick Show all, which the address keeps', async () => {
   const user = userEvent.setup();
@@ -358,15 +395,13 @@ test('it forgets an image on a second press, and then shows it as forgotten', as
   });
 
   expect(question).toHaveTextContent(
-    "Forget this picture? It leaves the images page and the assistant's image tools. A photo or file you sent stays in the conversation.",
+    'Forget this picture for good? nixie erases the picture, its prompt and its name. If nixie sent it in the conversation, the message stays without the picture. A photo or file you sent stays.',
   );
 
   expect({ before, after: ctx.readInputs('images.forget') }).toStrictEqual({
     before: 0,
     after: [{ imageID: 'pond' }],
   });
-
-  expect(rendered.queryByText(/a message that quotes it may stay/u)).toBeNull();
 });
 
 test('it shows nothing it read before of an image that you open again, until it has read it again', async () => {

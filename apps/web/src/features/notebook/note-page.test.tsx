@@ -612,7 +612,7 @@ test('it asks what a forget takes, then forgets the version you were asked about
     forgot: stub.calls.find((call) => call.operation === 'notebook.forget')?.input,
   }).toStrictEqual({
     asked:
-      'Forget “Spare key” for good? It goes with its 3 versions and its 1 link. You are looking at version 1, and every version goes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you made yourself can still contain it. nixie refreshes managed backups if enabled.Forget for goodKeep',
+      'Forget “Spare key” for good? It goes with its 3 versions and its 1 link. You are looking at version 1, and every version goes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Restoring an older backup can bring it back. Delete older backups to prevent that.Forget for goodKeep',
     status: 'The note is forgotten.',
     forgot: { noteID: 'note-1', version: 3 },
   });
@@ -727,7 +727,7 @@ test('it shows none of the words of a note forgotten in another tab when you go 
   });
 });
 
-test("it shows each module's line once a note is forgotten, and not before", async () => {
+test('it warns of older backups once a note is forgotten, and not before', async () => {
   const user = userEvent.setup();
   const stub = setupTest();
 
@@ -735,10 +735,7 @@ test("it shows each module's line once a note is forgotten, and not before", asy
 
   const rendered = renderWithRouter(
     <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    {
-      nixie: stub.nixie,
-      modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
-    },
+    { nixie: stub.nixie },
   );
 
   const ask = await rendered.findByRole('button', { name: 'Forget this note' });
@@ -751,11 +748,15 @@ test("it shows each module's line once a note is forgotten, and not before", asy
     expect(forget).toBeEnabled();
   });
 
-  const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   await user.click(forget);
 
-  const line = await rendered.findByText('The shed keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(line).toBeInTheDocument();

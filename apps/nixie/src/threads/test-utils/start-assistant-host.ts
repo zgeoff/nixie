@@ -3,7 +3,7 @@ import type { AgentService, ContextSource, Outage } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
-import { seedDamagedClear } from '@heynixie/events/test-utils';
+import { seedDamagedClear, seedStaleProjections } from '@heynixie/events/test-utils';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
 import type { Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
 import {
@@ -412,6 +412,13 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     readStoredText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
 
     listTaskThreadIDs,
+    rebuildOnRestart: () => seedStaleProjections(testHost.store),
+    readCleanupEvents: async () => {
+      const queued = await testHost.readKindPayloads('tasks.transcript-queued');
+      const erased = await testHost.readKindPayloads('tasks.transcript-erased');
+
+      return { queued: queued.length, erased: erased.length };
+    },
     readThreadFile: (threadID: string, fileID: string) =>
       parts.filing.readThreadFile.readInfo(threadID, fileID),
 
@@ -434,6 +441,27 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       Promise.all(
         ['threads.delivered', 'threads.said'].map((kind) => testHost.readKindPayloads(kind)),
       ),
+
+    readQuietWindow: async () => {
+      const events = await testHost.readOpenedLog();
+
+      return events.findLast((event) => event.envelope.kind === 'conversation.quiet-armed')
+        ?.envelope.subject;
+    },
+    readLateMessageID: async () => {
+      const row = await testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .innerJoin('events_references', 'events_references.event_id', 'events_log.event_id')
+          .select('events_log.subject_id')
+          .where('kind', '=', 'threads.delivered')
+          .where('role', '=', 'quotes')
+          .where('target_type', '=', 'kernel.action')
+          .executeTakeFirstOrThrow(),
+      );
+
+      return row.subject_id;
+    },
 
     // Damages the clear fields of the first event of the kind, as a failing disk would.
     damageClear: async (kind: string) => {

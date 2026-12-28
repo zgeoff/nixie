@@ -9,7 +9,7 @@ import { readImagesSearch } from './read-images-search.ts';
 import type { ImagesSearch } from './types.ts';
 
 // The page of the images that the assistant drew or brought in. An image stays when the photo or the
-// file it came from is forgotten. Each erase of an image or a file reads the images again.
+// file it came from is forgotten.
 export const imagesModule: WebModule<'images'> = {
   name: 'images',
   nav: [{ label: 'Images', to: '/images' }],
@@ -29,7 +29,7 @@ export const imagesModule: WebModule<'images'> = {
     },
     {
       eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['images.', 'files.'],
+      subjectPrefixes: [IMAGE_SUBJECT_TYPE],
       operations: ['images.list', 'images.read'],
     },
   ],

@@ -81,7 +81,6 @@ test('it registers one nixie on the claim, the settings and the secrets it creat
                 { name: 'NIXIE_LISTEN', value: '0.0.0.0' },
                 { name: 'NIXIE_FILES_DIR', value: '/data/files' },
                 { name: 'NIXIE_REQUEST_COPIES_DIR', value: '/data/request-copies' },
-                { name: 'NIXIE_BACKUP_DIR', value: '/data/backup' },
               ],
               startupProbe: {
                 httpGet: { path: '/health/live', port: 'http' },
@@ -277,21 +276,17 @@ test.each([undefined, {}])(
   },
 );
 
-test('it registers a backup Secret with no values for a script that needs none', async () => {
-  const ctx = await setupTest();
+test('it refuses a program that still asks for a backup job, before registering resources', async () => {
+  await setupTest();
 
-  createNixie('nixie', {
-    ...buildTestNixieArgs(),
-    backup: { image: 'ghcr.io/example/backup:1.0.0', script: 'echo backup', environment: {} },
-  });
+  const transformation = mock<ResourceTransformation>();
+  const args = { ...buildTestNixieArgs(), backup: { environment: {} } };
 
-  const env = await ctx.stub.whenRegistered('kubernetes:core/v1:Secret::nixie-backup');
+  expect(() =>
+    createNixie('nixie', args, { transformations: [transformation] }),
+  ).toThrowWithMessage(Error, /^createNixie can't take backup: it runs no backup job\./u);
 
-  expect(env).toStrictEqual({
-    apiVersion: 'v1',
-    kind: 'Secret',
-    metadata: { name: 'nixie-backup', namespace: 'assistant' },
-  });
+  expect(transformation).not.toHaveBeenCalled();
 });
 
 test('it installs on a claim that outlives the stack, and never again for a new release', async () => {
@@ -352,142 +347,14 @@ test('it makes no claim and installs nothing on a claim that already holds a sto
   ]);
 });
 
-test("it runs the backup job on nixie's node every 5 minutes, one at a time, on the two folders alone", async () => {
+test('it registers the component, its data, its settings and nixie, and nothing else', async () => {
   const ctx = await setupTest();
 
-  createNixie('nixie', buildTestNixieArgs());
-
-  const cronJob = await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
-
-  expect(cronJob).toMatchObject({
-    spec: {
-      schedule: '*/5 * * * *',
-      timeZone: 'Etc/UTC',
-      concurrencyPolicy: 'Forbid',
-      jobTemplate: {
-        spec: {
-          backoffLimit: 0,
-          template: {
-            spec: {
-              restartPolicy: 'Never',
-              enableServiceLinks: false,
-              initContainers: [],
-              affinity: {
-                podAffinity: {
-                  requiredDuringSchedulingIgnoredDuringExecution: [
-                    {
-                      labelSelector: { matchLabels: { app: 'nixie' } },
-                      topologyKey: 'kubernetes.io/hostname',
-                    },
-                  ],
-                },
-              },
-              containers: [
-                {
-                  name: 'backup',
-                  image: `ghcr.io/example/nixie-backup:1.2.3@sha256:${'3'.repeat(64)}`,
-                  args: ['run'],
-                  envFrom: [{ secretRef: { name: 'nixie-backup' } }],
-                  volumeMounts: [
-                    { name: 'data', mountPath: '/backup', subPath: 'backup' },
-                    { name: 'data', mountPath: '/files', subPath: 'files', readOnly: true },
-                    { name: 'tmp', mountPath: '/tmp' },
-                  ],
-                },
-              ],
-            },
-          },
-        },
-      },
-    },
-  });
-});
-
-test("it runs a script of the deployment's own on the whole volume, on its own schedule", async () => {
-  const ctx = await setupTest();
-
-  createNixie('nixie', {
-    ...buildTestNixieArgs(),
-    backup: {
-      image: 'ghcr.io/example/backup:1.0.0',
-      pullSecret: 'registry-pull',
-      script: '#!/bin/sh\necho backup\n',
-      schedule: '30 2 * * *',
-      timeZone: 'Europe/Oslo',
-      environment: { RESTIC_REPOSITORY: 's3:https://backups.example.test/assistant' },
-    },
-  });
-
-  const cronJob = await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
-  const script = await ctx.stub.whenRegistered('kubernetes:core/v1:ConfigMap::nixie-backup-script');
-
-  expect(script['data']).toStrictEqual({ 'backup.sh': '#!/bin/sh\necho backup\n' });
-
-  expect(cronJob).toMatchObject({
-    spec: {
-      schedule: '30 2 * * *',
-      timeZone: 'Europe/Oslo',
-      jobTemplate: {
-        spec: {
-          template: {
-            spec: {
-              imagePullSecrets: [{ name: 'registry-pull' }],
-              initContainers: [
-                {
-                  name: 'folders',
-                  command: ['mkdir', '-p', '-m', '0700', '/data/files', '/data/backup'],
-                  volumeMounts: [{ name: 'data', mountPath: '/data' }],
-                },
-              ],
-              containers: [
-                {
-                  command: ['/bin/sh', '/opt/nixie-backup/backup.sh'],
-                  args: ['backup'],
-                  env: [{ name: 'STATE_DIR', value: '/state' }],
-                  volumeMounts: [
-                    { name: 'data', mountPath: '/state' },
-                    { name: 'script', mountPath: '/opt/nixie-backup', readOnly: true },
-                    { name: 'tmp', mountPath: '/tmp' },
-                  ],
-                },
-              ],
-            },
-          },
-        },
-      },
-    },
-  });
-});
-
-test("it keeps the storage's passwords out of nixie's pod, and nixie's secrets out of the backup job", async () => {
-  const ctx = await setupTest();
-
-  createNixie('nixie', buildTestNixieArgs());
-
-  const statefulSet = await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
-  const cronJob = await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
-  const env = await ctx.stub.whenRegistered('kubernetes:core/v1:Secret::nixie-backup');
-
-  expect(env['stringData']).toStrictEqual({
-    [runtime.specialSigKey]: runtime.specialSecretSig,
-    value: { NIXIE_BACKUP_DATA_REPOSITORY: 's3:https://backups.example.test/data' },
-  });
-
-  expect(JSON.stringify(statefulSet)).not.toInclude('nixie-backup');
-  expect(JSON.stringify(cronJob)).not.toInclude('nixie-secrets');
-});
-
-test('it registers no backup, and gives nixie no backup folder, when the deployment sets none', async () => {
-  const ctx = await setupTest();
-
-  const { backup: _, ...args } = buildTestNixieArgs();
   const transformation = mock<ResourceTransformation>();
 
-  createNixie('nixie', args, { transformations: [transformation] });
+  createNixie('nixie', buildTestNixieArgs(), { transformations: [transformation] });
 
-  const statefulSet = await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
-
-  expect(JSON.stringify(statefulSet)).not.toInclude('NIXIE_BACKUP_DIR');
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
 
   expect(transformation.mock.calls.map(([call]) => call.name)).toStrictEqual([
     'nixie',
@@ -506,7 +373,7 @@ test("it waits 30 minutes for nixie's rollout, and parents each resource to the 
   const transformation = mock<ResourceTransformation>();
   const nixie = createNixie('nixie', buildTestNixieArgs(), { transformations: [transformation] });
 
-  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
 
   const [component, ...children] = transformation.mock.calls.map(([args]) => args);
 
@@ -534,9 +401,9 @@ test('it makes every resource, the component too, wait for the dependsOn it is g
 
   createNixie('nixie', { ...buildTestNixieArgs(), dependsOn: prerequisite });
 
-  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
 
-  expect(recorded.all()).toHaveLength(9);
+  expect(recorded.all()).toHaveLength(7);
   expect(recorded.all()).toSatisfyAll((urns: string[]) => urns.includes(prerequisiteURN));
 });
 
@@ -552,7 +419,7 @@ test('it makes nixie wait for each entry of a list, and for its own install', as
 
   createNixie('nixie', { ...buildTestNixieArgs(), dependsOn: [volume, network] });
 
-  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
 
   expect(recorded.of('kubernetes:apps/v1:StatefulSet', 'nixie')).toIncludeAllMembers([
     buildChildURN('kubernetes:batch/v1:Job', 'nixie-install'),
@@ -568,7 +435,7 @@ test('it makes the component wait for nothing when it is given no dependsOn', as
 
   createNixie('nixie', buildTestNixieArgs());
 
-  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
 
   expect(recorded.of('heynixie:k8s:Nixie', 'nixie')).toStrictEqual([]);
 
@@ -604,17 +471,12 @@ test("it keeps a resource's own dependencies when the dependsOn it is given is u
     dependsOn: prerequisite.id.apply(() => prerequisite),
   });
 
-  await ctx.stub.whenRegistered('kubernetes:batch/v1:CronJob::nixie-backup');
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
 
   const prerequisiteURN = await readURN(prerequisite);
 
   expect(recorded.of('kubernetes:apps/v1:StatefulSet', 'nixie')).toIncludeAllMembers([
     buildChildURN('kubernetes:batch/v1:Job', 'nixie-install'),
-    prerequisiteURN,
-  ]);
-
-  expect(recorded.of('kubernetes:batch/v1:CronJob', 'nixie-backup')).toIncludeAllMembers([
-    buildChildURN('kubernetes:apps/v1:StatefulSet', 'nixie'),
     prerequisiteURN,
   ]);
 });

@@ -462,6 +462,76 @@ test('it ends a one-off whose only time came while you had it paused, and tells 
   });
 });
 
+test.each([
+  { kind: 'one-off', ongoing: false },
+  { kind: 'ongoing', ongoing: true },
+])(
+  'it still cleans up an ended $kind thread after forgetting the task and restarting',
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx.script(
+      { text: 'Sown.', when: ctx.isFor('Sow') },
+      { text: 'Noted.', when: ctx.isForConversation },
+    );
+
+    const taskID = await ctx.createTask({
+      name: 'Sow',
+      brief: 'Sow peas.',
+      ongoing: row.ongoing,
+      when: ctx.daily,
+      actions: [],
+    });
+
+    await ctx.pass(3_600_000);
+    await ctx.act('tasks.forget', { taskID });
+
+    const before = await ctx.readTaskTranscripts();
+
+    await ctx.rebuildOnRestart();
+    await ctx.sleep(1000);
+    await ctx.pass(10_000);
+
+    const after = await ctx.readTaskTranscripts();
+
+    await ctx.rebuildOnRestart();
+    await ctx.sleep(1000);
+    await ctx.pass(10_000);
+
+    expect({ before, after, cleanup: await ctx.readCleanupEvents() }).toStrictEqual({
+      before: [expect.arrayContaining([expect.stringContaining('Sow peas.')])],
+      after: [[]],
+      cleanup: { queued: 1, erased: 1 },
+    });
+  },
+);
+
+test('it queues nothing for a thread already cleaned up or a task that never started', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const task = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] };
+
+  const ended = await ctx.createTask(task);
+
+  await ctx.pass(3_600_000);
+  await ctx.pass(10_000);
+  await ctx.act('tasks.forget', { taskID: ended });
+
+  const waiting = await ctx.createTask(task);
+
+  await ctx.act('tasks.forget', { taskID: waiting });
+  await ctx.pass(10_000);
+
+  const cleanup = await ctx.readCleanupEvents();
+
+  expect(cleanup).toStrictEqual({ queued: 0, erased: 1 });
+});
+
 test('it erases what the model read of each ended run of a one-off, and keeps its report', async () => {
   const ctx = await setupTest();
 

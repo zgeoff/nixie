@@ -147,10 +147,8 @@ const toolUseEnded = z.object({
   turnID: z.string(),
   toolUseID: z.string(),
   outcome: z.enum(TOOL_USE_OUTCOMES),
-  sources: z.array(subjectRef).default([]),
   shownItems: shownItems.default([]),
   loads: z.array(z.string()).default([]),
-  untraced: z.boolean().optional(),
   endsTurn: z.boolean().default(false),
   questionShortID: z.string().exactOptional(),
   hasChanged: z.boolean().default(false),
@@ -192,7 +190,6 @@ const cleared = z.object({ reason: z.enum(CLEAR_REASONS) });
 const renewed = z.object({
   reason: z.enum(RENEWAL_REASONS),
   afterMessageID: z.string().nullable(),
-  sources: z.array(subjectRef),
   zone,
 });
 
@@ -244,11 +241,10 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
       kind: 'tool-use-started',
       ...parseStored(kind, toolUseStarted, clear),
     }))
-    .with(LOOP_KINDS.toolUseEnded, (kind) => {
-      const { untraced: _, ...ended } = parseStored(kind, toolUseEnded, clear);
-
-      return { kind: 'tool-use-ended', ...ended };
-    })
+    .with(LOOP_KINDS.toolUseEnded, (kind) => ({
+      kind: 'tool-use-ended',
+      ...parseStored(kind, toolUseEnded, clear),
+    }))
     .with(LOOP_KINDS.requestEnded, (kind) => ({
       kind: 'request-ended',
       ...parseStored(kind, requestEnded, clear),

@@ -16,8 +16,8 @@ flowchart LR
     Store --> Keys[Backup keys]
 ```
 
-The server separates the data from the keys when it makes a [backup](backups.md). That lets it
-replace the keys after a forget while keeping older copies of the data.
+The server separates the data from the keys when it makes a [backup](backups.md). The two files
+share a copy ID. Restore both files from the same backup.
 
 ## One writer
 

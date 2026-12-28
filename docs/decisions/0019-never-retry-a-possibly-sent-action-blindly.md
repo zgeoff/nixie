@@ -69,8 +69,8 @@ is in
   waits until a check can rule on it.
 - Without a warning, you could believe an abandoned send never went when it may have.
 - A read that failed changed nothing, so it needs no question.
-- You can't tell what a forgotten send was, because its words are gone, so a question about it would
-  help nobody.
+- Forgetting an action ends its pending send and withdraws its questions. The send and question
+  records keep their own words under [decision 0072](0072-forget-is-narrow.md).
 - nixie can't tell whether a payment went through, and a second attempt could charge you twice.
 - nixie can't send an action again once its operation is gone, so it offers only the answers that
   settle the send.

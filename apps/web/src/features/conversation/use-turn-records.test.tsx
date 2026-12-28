@@ -124,7 +124,7 @@ test('it keeps the transcript when another thread is erased', async () => {
   expect(rendered.getByText('rebuilt')).toBeVisible();
 });
 
-test('it drops the records as a forget lands, though the read after it fails', async () => {
+test('it drops the records as an erase lands, though the read after it fails', async () => {
   const ctx = setupTest();
   const rendered = ctx.render([500]);
 
@@ -151,7 +151,7 @@ test('it drops the records as a forget lands, though the read after it fails', a
   expect(rendered.getByText('none')).toBeVisible();
 });
 
-test('it drops the records as a forget lands while the read of an earlier page is on its way', async () => {
+test('it drops the records as an erase lands while the read of an earlier page is on its way', async () => {
   const ctx = setupTest();
   const rendered = ctx.render([9100]);
 
@@ -205,7 +205,7 @@ test('it reads the records again once a summary comes, so the page has its words
   });
 });
 
-test('it reads the records again after a forget, which may take the words of a summary', async () => {
+test('it reads the records again after an erase in the transcript', async () => {
   const ctx = setupTest();
 
   ctx.render([9100]);

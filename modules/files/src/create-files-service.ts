@@ -3,7 +3,7 @@ import { declined, defineFeature } from '@heynixie/kernel';
 import type { Feature, Service, ServiceContext, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { attachKey, readAttachable } from './attach-key.ts';
-import type { FilesPorts } from './attach-key.ts';
+import type { FilesPorts, ReadLegacyOwner } from './attach-key.ts';
 import { findAudioInfo } from './audio/find-audio-info.ts';
 import { isAudioReadableType } from './audio/is-audio-readable-type.ts';
 import {
@@ -38,9 +38,8 @@ import { FILES_MIGRATIONS } from './schema/files-migrations.ts';
 import { FILES_PROJECTION } from './state/files-projection.ts';
 import { findOwningThread } from './state/find-owning-thread.ts';
 import type { OpenRules } from './state/probe-can-open.ts';
-import { readKeptFileIDs } from './state/read-kept-file-ids.ts';
-import type { KeptAsked } from './state/read-kept-file-ids.ts';
 import { readOpenFile } from './state/read-open-file.ts';
+import { readPrivateFiles } from './state/read-private-files.ts';
 import { readSavedFile } from './state/read-saved-file.ts';
 import type { DamagedRecord, SavedFile } from './state/read-saved-file.ts';
 import type {
@@ -102,10 +101,6 @@ export interface FilesService extends Service<typeof FILES_SERVICE, FilesOwner> 
 
   // For the host plan, so a card names the file it shows.
   readonly readFileFacts: WiredReadPort<[file: SubjectRef], CardFacts | null>;
-
-  // For a backup's check, which asks about the moment its copy was made: the ID of every file saved
-  // before then and still kept.
-  readonly listKept: WiredReadPort<[asked: KeptAsked], readonly string[]>;
 }
 
 interface StoredBytes {
@@ -123,6 +118,8 @@ const CLEAN_UP_BACK_OFF_MS = 10_000;
 export function createFilesService(options: FilesOptions): FilesService {
   const storage = options.storage;
   const heldFiles = createHeldFiles();
+
+  const legacyOwners = new Map<string, ReadLegacyOwner>();
 
   // Called before a file is noted, so a nixie that keeps none notes none.
   const getStorage = () => {
@@ -176,7 +173,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     name: FILES_SERVICE,
     subjects: {
       file: { shortIDPrefix: 'fle', forget: 'plain' },
-      bytes: { shortIDPrefix: 'fby', forget: 'plain' },
+      bytes: { shortIDPrefix: 'fby', forget: 'never' },
     },
     migrations: FILES_MIGRATIONS,
   });
@@ -508,19 +505,9 @@ export function createFilesService(options: FilesOptions): FilesService {
     readThreadFile,
     web,
 
-    // The saving feature may keep a private file for a kernel action. The file's
-    // declared owner and visibility distinguish it from a separately saved copy.
-    readPrivateFiles: kit.readPort(async (tx, item: SubjectRef) => {
-      const rows = await tx.db
-        .selectFrom('files_files')
-        .select('file_id')
-        .where('made_with_type', '=', item.type)
-        .where('made_with_id', '=', item.id)
-        .where('is_listed', '=', 0)
-        .execute();
-
-      return rows.map((row) => ({ type: FILE_SUBJECT_TYPE, id: row.file_id }));
-    }),
+    readPrivateFiles: kit.readPort((tx, item: SubjectRef) =>
+      readPrivateFiles(tx, item, legacyOwners),
+    ),
 
     // Before delivery, the approval card can only name an upload from its staged metadata.
     readFileFacts: kit.readPort(async (tx, file: SubjectRef) => {
@@ -534,11 +521,18 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return saved?.kind === 'saved' ? { name: saved.info.name, type: saved.info.mediaType } : null;
     }),
-    listKept: kit.readPort(readKeptFileIDs),
     start: (uses, context) => {
       running.context = context;
 
-      const releases = uses.map((installed) => readAttachable(installed)[attachKey](ports));
+      const releases = uses.map((installed) => {
+        const use = readAttachable(installed);
+
+        if (use.readLegacyOwner !== undefined) {
+          legacyOwners.set(installed.feature, use.readLegacyOwner);
+        }
+
+        return use[attachKey](ports);
+      });
 
       const workers =
         storage === null
@@ -575,6 +569,8 @@ export function createFilesService(options: FilesOptions): FilesService {
           for (const release of releases) {
             release();
           }
+
+          legacyOwners.clear();
 
           running.context = null;
 

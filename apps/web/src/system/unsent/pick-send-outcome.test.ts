@@ -122,7 +122,7 @@ test('it signs the owner out when nixie refuses the session', () => {
   expect(pickSendOutcome(new ORPCError('UNAUTHORIZED'))).toStrictEqual({ status: 'signed-out' });
 });
 
-test('it tells a message you had nixie forget from one that failed', () => {
+test('it distinguishes a forgotten posting action from a failed post', () => {
   expect(
     pickSendOutcome(
       new ActionFailureError('conversation.post', {

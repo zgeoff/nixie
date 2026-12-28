@@ -40,7 +40,7 @@ async function setupTest() {
     ['chores', ['chores.create', 'letters.arrived', 'clock.daily', 'pond.frogs']],
   ]);
 
-  const installed = { hasLetters: true, isPondStrict: false };
+  const installed = { hasChores: true, hasLetters: true, isPondStrict: false };
 
   interface PondScope extends Scope {
     readonly name: 'pond';
@@ -143,7 +143,7 @@ async function setupTest() {
   const current = { parts: buildAll() };
 
   const listFeatures = () => [
-    current.parts.chores.feature,
+    ...(installed.hasChores ? [current.parts.chores.feature] : []),
     current.parts.clock,
     current.parts.pond.feature,
     ...(installed.hasLetters ? [current.parts.letters] : []),
@@ -221,6 +221,10 @@ async function setupTest() {
     readWait: (key: string) =>
       running.host.read(current.parts.chores.feature, (tx) =>
         current.parts.chores.waits.read(tx.wired, key),
+      ),
+    readWaitState: (id: string) =>
+      running.host.read(current.parts.chores.feature, (tx) =>
+        tx.readSubjectState({ type: 'threads.wait', id }),
       ),
     readWaitID: async (key: string): Promise<string> => {
       const wait = await running.host.read(current.parts.chores.feature, (tx) =>
@@ -1081,7 +1085,11 @@ test('it leaves the wait alone when a linked chore is forgotten during a restart
   });
 
   await ctx.restart({ hasLetters: false });
-  await ctx.act('chores.forget', { choreID });
+
+  const forgotten = await ctx.act('chores.forget', { choreID });
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
+
   await ctx.runWaits();
 
   const before = [...ctx.broken];
@@ -1089,6 +1097,9 @@ test('it leaves the wait alone when a linked chore is forgotten during a restart
   await ctx.restart({ hasLetters: true });
   await ctx.runWaits();
 
+  const standing = await ctx.readWait(choreID);
+
+  expect(standing).toMatchObject({ on: 'letters.arrived', canFire: true });
   expect(before).toStrictEqual([]);
   expect(ctx.broken).toStrictEqual(before);
 });
@@ -1101,11 +1112,92 @@ test('it leaves the wait alone when a linked chore is forgotten', async () => {
     when: { on: 'pond.frogs', match: { pond: 'east' } },
   });
 
-  await ctx.act('chores.forget', { choreID });
+  const forgotten = await ctx.act('chores.forget', { choreID });
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
+
   await ctx.runWaits();
   await ctx.runWaits();
 
+  const standing = await ctx.readWait(choreID);
+
+  expect(standing).toMatchObject({ match: { pond: 'east' }, canFire: true });
   expect(ctx.broken).toStrictEqual([]);
+});
+
+test('it stops the source once and tells the absent waiter once when it returns', async () => {
+  const ctx = await setupTest();
+
+  const key = await ctx.create({
+    brief: 'Count them.',
+    when: { on: 'pond.frogs', match: { pond: 'east' } },
+  });
+
+  const waitID = await ctx.readWaitID(key);
+
+  await ctx.restart({ hasChores: false });
+
+  const forgotten = await ctx.act('kernel.forget', {
+    subject: { type: 'threads.wait', id: waitID },
+  });
+
+  await ctx.runWaits();
+  await ctx.restart();
+  await ctx.runWaits();
+
+  expect(ctx.stopped).toStrictEqual([{ waitID, on: 'pond.frogs', match: undefined }]);
+  expect(ctx.broken).toStrictEqual([]);
+
+  await ctx.restart({ hasChores: true });
+  await ctx.runWaits();
+  await ctx.restart();
+  await ctx.runWaits();
+
+  const state = await ctx.readWaitState(waitID);
+
+  expect({ result: forgotten.kind, state, broken: ctx.broken, stopped: ctx.stopped }).toStrictEqual(
+    {
+      result: 'done',
+      state: 'erased',
+      broken: [{ key, waitID, reason: 'forgotten' }],
+      stopped: [{ waitID, on: 'pond.frogs', match: undefined }],
+    },
+  );
+});
+
+test('it keeps a forgotten wait erased while its source is away and when the source returns', async () => {
+  const ctx = await setupTest();
+
+  const key = await ctx.create({
+    brief: 'File it.',
+    when: { on: 'letters.arrived', match: {} },
+  });
+
+  const waitID = await ctx.readWaitID(key);
+
+  await ctx.restart({ hasLetters: false });
+
+  const forgotten = await ctx.act('kernel.forget', {
+    subject: { type: 'threads.wait', id: waitID },
+  });
+
+  await ctx.runWaits();
+
+  const away = await ctx.readWaitState(waitID);
+
+  await ctx.restart({ hasLetters: true });
+  await ctx.runWaits();
+  await ctx.restart();
+  await ctx.runWaits();
+
+  const back = await ctx.readWaitState(waitID);
+
+  expect({ result: forgotten.kind, away, back, broken: ctx.broken }).toStrictEqual({
+    result: 'done',
+    away: 'erased',
+    back: 'erased',
+    broken: [{ key, waitID, reason: 'forgotten' }],
+  });
 });
 
 test('it skips the warning when another wait has taken the forgotten one’s place', async () => {
@@ -1116,17 +1208,30 @@ test('it skips the warning when another wait has taken the forgotten one’s pla
     when: { on: 'pond.frogs', match: { pond: 'east' } },
   });
 
-  await ctx.act('chores.forget', { choreID });
+  const waitID = await ctx.readWaitID(choreID);
+
+  const forgotten = await ctx.act('kernel.forget', {
+    subject: { type: 'threads.wait', id: waitID },
+  });
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
+
+  const standing = await ctx.readWait(choreID);
+
+  expect(standing).toBeNull();
+
   await ctx.act('chores.change', { choreID, when: { on: 'clock.daily', match: { at: '18:00' } } });
   await ctx.runWaits();
 
   const wait = await ctx.readWait(choreID);
 
   expect(wait?.on).toBe('clock.daily');
+  expect(wait?.waitID).not.toBe(waitID);
+  expect(ctx.stopped).toStrictEqual([{ waitID, on: 'pond.frogs', match: undefined }]);
   expect(ctx.broken).toStrictEqual([]);
 });
 
-test('it tells the source of a stopped wait whose match mentions a forgotten item', async () => {
+test('it tells the source the original match when a wait stops after its chore is forgotten', async () => {
   const ctx = await setupTest();
 
   const choreID = await ctx.create({
@@ -1135,8 +1240,10 @@ test('it tells the source of a stopped wait whose match mentions a forgotten ite
   });
 
   const waitID = await ctx.readWaitID(choreID);
+  const forgotten = await ctx.act('chores.forget', { choreID });
 
-  await ctx.act('chores.forget', { choreID });
+  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
+
   await ctx.act('chores.stop', { choreID });
 
   expect(ctx.stopped).toStrictEqual([{ waitID, on: 'pond.frogs', match: { pond: 'east' } }]);
@@ -1327,7 +1434,9 @@ test('it leaves a waiting match in place when a linked item is forgotten', async
     when: { on: 'letters.arrived', match: {} },
   });
 
-  await ctx.act('chores.forget', { choreID });
+  const forgotten = await ctx.act('chores.forget', { choreID });
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
 
   ctx.letters.push({ sender: 'robin', subject: 'beans' });
 
@@ -1568,7 +1677,7 @@ test('it drops the news a window held of a stopped wait once its thread ends, an
   });
 });
 
-test('it wakes for news held by the window whose words were forgotten', async () => {
+test('it wakes for delivered news after the original letters are forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.create({
@@ -1585,7 +1694,11 @@ test('it wakes for news held by the window whose words were forgotten', async ()
   ctx.letters.push({ sender: 'wren', subject: 'peas' });
 
   await ctx.pass(10 * 60_000);
-  await ctx.act('letters.forget', {});
+
+  const forgotten = await ctx.act('letters.forget', {});
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { forgotten: 2 } });
+
   await ctx.pass(60 * 60_000);
 
   const chores = await ctx.readChores();

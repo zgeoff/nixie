@@ -78,8 +78,8 @@ export interface EventEnvelope {
 
 export type PayloadState = { readonly kind: 'present' } | ErasedPayload;
 
-// forget: you forgot it. expiry: an old result went, with what quotes it.
-// dropped: its feature removed the words for room.
+// forget: you forgot it, or a restored copy had already lost its key. expiry: an old result went, with what quotes it.
+// dropped: its feature removed the words.
 export type WhyErased = 'forget' | 'expiry' | 'dropped';
 
 export interface ErasedPayload {
@@ -297,16 +297,13 @@ export interface EventLog {
     by: Omit<Eraser, 'why'>,
   ) => Promise<EraseResult>;
 
-  // The seq of the log's record of the last forget, or 0 when nothing was ever forgotten.
-  readLastForgetSeq: (tx: ReadTransaction) => Promise<number>;
-
   // Whether each named table projection of the owner holds every event of its kinds. false from the
   // write in which one skipped an event, until a start rebuilds it whole. Throws for a name that the
   // owner has no projection of.
   readIsWhole: (tx: ReadTransaction, owner: string, names: readonly string[]) => Promise<boolean>;
 
-  // Marks as forgotten each event whose key is gone, as in an old copy joined with newer keys, and
-  // drops each key no event uses. Returns how many it erased.
+  // Marks as forgotten each event whose key is gone, as in a legacy copy joined with later keys,
+  // and drops each key no event uses. Returns how many it erased.
   eraseKeyless: (tx: WriteTransaction, by: Omit<Eraser, 'why'>) => Promise<number>;
   read: (tx: ReadTransaction, query: EventQuery) => Promise<readonly EventEnvelope[]>;
   readEnvelope: (tx: ReadTransaction, eventID: string) => Promise<EventEnvelope | null>;
@@ -444,7 +441,6 @@ export interface EventsTables {
   };
   events_derived: { event_id: string; name: string; producer: string; content: Uint8Array };
   events_short_ids: { short_id: string; subject_type: string; subject_id: string };
-  events_last_forget: { id: number; seq: number };
   events_projections: {
     owner: string;
     name: string;

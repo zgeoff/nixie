@@ -7,16 +7,19 @@ import type { Question } from './types.ts';
 type Drawing = Extract<Question['description'], { readonly kind: 'drawn' }>['value'];
 
 export interface QuestionDrawing {
-  // null once the words of the action are gone
+  // Null when the question has no readable description.
   readonly value: Drawing | null;
   readonly isLoading: boolean;
 }
 
 // What a card shows of its action. The question of an action that waits for your passkey says only why
 // it stopped, so its card reads what the action does.
-export function useQuestionDrawing(question: Question): QuestionDrawing {
+export function useQuestionDrawing(
+  question: Question,
+  isActionForgotten: boolean,
+): QuestionDrawing {
   const nixie = useNixieClient();
-  const isWaiting = isTapWait(question);
+  const isWaiting = !isActionForgotten && isTapWait(question);
   const asked = question.description.kind === 'drawn' ? question.description.value : null;
 
   const activity = useQuery({

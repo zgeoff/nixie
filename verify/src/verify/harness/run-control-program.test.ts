@@ -77,7 +77,6 @@ if (command === 'start') {
     realModelPersona: null,
     commit: null,
     resetRefusal: null,
-    backupJob: null,
     pickRoutes: () => ({}),
     onServing: serving.resolve,
     stopped,

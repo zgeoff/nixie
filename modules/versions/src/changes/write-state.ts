@@ -88,7 +88,6 @@ export async function writeState<Body>(
     body: null,
     flag,
     undoes: null,
-    references: options.references ?? [],
     clear: options.clear ?? {},
   });
 

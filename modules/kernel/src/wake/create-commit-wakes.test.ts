@@ -558,7 +558,6 @@ test('it ends a worker that waits for a wake at stop, and no commit runs it agai
 });
 
 test.each([
-  { forgets: true, rounds: [0, 20] },
   { forgets: ['garden.bed'], rounds: [0, 20] },
   { forgets: ['garden.cutting'], rounds: [0] },
 ] as const)(

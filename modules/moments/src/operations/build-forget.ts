@@ -46,6 +46,12 @@ export function buildForget(parts: MomentParts) {
         return refuse(refusal);
       }
 
+      const complete = await tx.readIsWhole(['stretches']);
+
+      if (!complete) {
+        throw new Error('Restart nixie to rebuild the list of copied tool results and try again.');
+      }
+
       const uses = await tx.db
         .selectFrom('moments_tool_uses')
         .select('subject_id')
@@ -53,9 +59,11 @@ export function buildForget(parts: MomentParts) {
         .execute();
 
       for (const use of uses) {
-        if (use.subject_id !== null) {
-          await tx.forget({ type: TOOL_USE_TYPE, id: use.subject_id });
+        if (use.subject_id === null) {
+          throw new Error('nixie could not identify a tool result copied into this moment.');
         }
+
+        await tx.forget({ type: TOOL_USE_TYPE, id: use.subject_id });
       }
 
       await tx.forget({ type: MOMENT_TYPE, id: input.momentID });
@@ -78,7 +86,7 @@ async function readForgetRefusal(
   return found.kind === 'refused' && found.refusal.kind !== 'damaged' ? found.refusal : null;
 }
 
-// The message holds none of the moment's words, so it outlives the forget.
+// The conversation keeps the notice without the moment’s words.
 async function tellConversation(
   tx: ApplyTx<MomentScope, never>,
   parts: MomentParts,

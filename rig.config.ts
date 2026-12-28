@@ -37,13 +37,5 @@ export default defineRig({
       build: 'bun src/test-utils/recover/write-fault-build.ts',
       artifact: 'dist/fault-build/run-fault-nixie.js',
     },
-
-    // the job that ships nixie's backups, which the e2e tests run on a real restic
-    'backup-job': {
-      package: 'apps/backup-job',
-      source: 'src/main.ts',
-      build: 'bun run build',
-      artifact: 'dist/main.js',
-    },
   },
 });

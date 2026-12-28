@@ -134,7 +134,6 @@ function setupTest() {
                     note: 'the courier',
                     reminder: 'Sign for the seeds.',
                   },
-                  copies: [],
                 },
               ]),
           }),

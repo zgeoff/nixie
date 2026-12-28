@@ -273,7 +273,6 @@ test('it runs a new call once a call whose create never answered passes its limi
     filesLeftOut: 0,
     seconds: 0,
     staged: [],
-    inputs: [],
   });
 });
 

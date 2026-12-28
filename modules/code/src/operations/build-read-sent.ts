@@ -21,7 +21,7 @@ export function buildReadSent(): Operation<
 > {
   return {
     description:
-      'Returns the IDs of files sent to {{ owner.name }}, in the order you name them. A sent file stays in the result even after nixie forgets it.',
+      'Returns the IDs of files sent to {{ owner.name }}, in the order you name them. A sent file stays in the result even after nixie forgets the file, until its last send is forgotten.',
     input: readSentInput,
     output: readSentOutput,
     impact: () => READS_SENT,

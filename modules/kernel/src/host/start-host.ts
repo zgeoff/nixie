@@ -450,8 +450,7 @@ async function runStart<
 
   await runAnswerSweep(opened.kit);
 
-  // Every whole start ends the upgrade, even one that migrated nothing, and before any worker
-  // commits, so no forget lands in a copy that still holds keys, a killed upgrade's copy too.
+  // Clear the rollback mark before workers can commit, even on a restart after a cut upgrade.
   await runUpgradeEnd(options.upgrade, plan.log);
 
   created.begin();

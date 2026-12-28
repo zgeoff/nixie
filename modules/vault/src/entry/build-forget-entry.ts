@@ -18,7 +18,7 @@ export function buildForgetEntry(
 ) {
   return kit.operation({
     description:
-      'Forgets an entry: its password or its card, its label, username and sites. Saved pages expire separately. The browser signs out of its sites. Nothing brings the entry back.',
+      'Forgets an entry: its password or its card, its label, username and sites. Saved pages expire separately. The browser signs out of its sites. Restoring an older backup can bring the entry back.',
     input: vaultInputs.entry,
     output: z.object({}),
     refusal: vaultRefusal,

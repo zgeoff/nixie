@@ -134,7 +134,7 @@ test('it says what the action changed, also when its result cannot be shown', as
   const outcome = {
     kind: 'done',
     actionID: 'action-1',
-    sources: 'untraced',
+    sources: [],
     changed: { operation: 'garden.snap', text: 'Peas in the north bed' },
   };
 

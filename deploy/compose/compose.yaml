@@ -1,13 +1,13 @@
-# Runs nixie and its backup job from the images of one release, on one host. The images named here
-# don't exist: set each to the one in a release's notes, by its version and digest. The guide in
+# Runs nixie from the image of one release, on one host. The image named here doesn't exist: set it
+# in both services to the one in a release's notes, by its version and digest. The guide in
 # docs/guides/compose.md has each step.
 name: nixie
 
 services:
-  # Makes the folders that nixie and the backup job mount, and copies the files in ./secrets into a
-  # volume that only nixie's user reads. Docker makes a volume for root, and your files on the host
-  # keep your own user, so nixie's user could otherwise reach neither. It runs at every up, so a
-  # changed secret reaches nixie at the next one.
+  # Makes the folders that nixie writes to, and copies the files in ./secrets into a volume that
+  # only nixie's user reads. Docker makes a volume for root, and your files on the host keep your own
+  # user, so nixie's user could otherwise reach neither. It runs at every up, so a changed secret
+  # reaches nixie at the next one.
   setup:
     image: ghcr.io/zgeoff/nixie:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
     user: '0:0'
@@ -24,6 +24,7 @@ services:
           chown 10001:10001 "$$1"
         }
         make_folder /data/files
+        # for the backups you make with `nixie backup --to /data/backup/<name>`; nothing here removes one
         make_folder /data/backup
         make_folder /data/tmp
         chown 10001:10001 /data
@@ -64,7 +65,6 @@ services:
       NIXIE_PORT: '8080'
       NIXIE_LISTEN: 0.0.0.0
       NIXIE_FILES_DIR: /data/files
-      NIXIE_BACKUP_DIR: /data/backup
       # SQLite's temporary journal can span gigabytes during a projection rebuild.
       SQLITE_TMPDIR: /data/tmp
       # no backup takes this folder
@@ -93,39 +93,6 @@ services:
     restart: unless-stopped
     # longer than nixie's own 30 seconds, so a stop lets the steps under way commit
     stop_grace_period: 45s
-
-  # Holds the storage's passwords, which nixie never gets, and none of nixie's secrets.
-  backup:
-    image: ghcr.io/zgeoff/nixie-backup:0.0.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
-    depends_on:
-      setup:
-        condition: service_completed_successfully
-    command: ['loop']
-    # raw, so a password means the same here as to `docker run --env-file`, which a restore uses
-    env_file:
-      - path: backup.env
-        format: raw
-    volumes:
-      - type: volume
-        source: data
-        target: /backup
-        volume:
-          subpath: backup
-      - type: volume
-        source: data
-        target: /files
-        read_only: true
-        volume:
-          subpath: files
-    # restic writes its temporary files here, and the job runs it with no cache
-    tmpfs:
-      - /tmp:size=256m
-    read_only: true
-    cap_drop: ['ALL']
-    security_opt: ['no-new-privileges:true']
-    restart: unless-stopped
-    # a stop waits for the backup under way
-    stop_grace_period: 5m
 
 volumes:
   data:

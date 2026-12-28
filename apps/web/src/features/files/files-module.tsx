@@ -2,15 +2,14 @@ import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, redirect, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { WebModule } from '../../system/modules/types.ts';
-import { FILE_SUBJECT_TYPE } from './constants.ts';
+import { FILE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 import { describeFileOrigin } from './describe-file-origin.ts';
 import { FilesPage } from './files-page.tsx';
 import { nameFileSubject } from './name-file-subject.ts';
 import { readFilesSearch } from './read-files-search.ts';
 import { SentFile } from './sent-file.tsx';
 
-// Files that messages carry, and the page that lists every file. A forget can erase a file while a
-// message still holds it, so each erase reads the files again.
+// Files that messages carry, and the page that lists every file.
 export const filesModule: WebModule<'files'> = {
   name: 'files',
   nav: [{ label: 'Files', to: '/files' }],
@@ -35,8 +34,8 @@ export const filesModule: WebModule<'files'> = {
   watches: [
     {
       eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['files.'],
-      operations: ['files.open', 'files.list'],
+      subjectPrefixes: [FILE_SUBJECT_TYPE],
+      operations: ['files.list', 'files.open'],
     },
 
     // The list holds saved files alone, so a file on its way in or out changes nothing on it. After a

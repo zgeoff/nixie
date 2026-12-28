@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { startGarden } from '../test-utils/start-garden.ts';
 
-test('it gives the same records from what an earlier read gave, with what came and what was forgotten since', async () => {
+test('it gives the same records from what an earlier read gave, with what came since, after a message is forgotten', async () => {
   const garden = await startGarden();
 
   garden.script({ text: 'Hello.' }, { text: 'Green tea.' });

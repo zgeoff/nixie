@@ -23,7 +23,7 @@ const PICTURE_TYPES: ReadonlySet<string> = new Set([
 
 // A stored file on a card. A picture shows scaled to the card, with a ring at the point that the action
 // names, or else with its name and its size below. Any other file shows by its name and its size, and
-// so does a picture that was forgotten or can't load.
+// so does a picture that can't load. An erased file has no facts to show.
 export function QuestionImage(props: QuestionImageProps): ReactNode {
   const field = props.field;
 
@@ -31,25 +31,36 @@ export function QuestionImage(props: QuestionImageProps): ReactNode {
     return formatFileLine(field);
   }
 
-  if (!PICTURE_TYPES.has(field.facts.type)) {
-    return <FileLine field={field} />;
-  }
-
-  return field.point === undefined ? (
-    <>
-      <LoadedImage field={field} />
-      <FileLine field={field} />
-    </>
-  ) : (
-    <LoadedImage field={field} />
-  );
+  return <KnownFile field={field} isPicture={PICTURE_TYPES.has(field.facts.type)} />;
 }
 
-function FileLine(props: QuestionImageProps): ReactNode {
-  const info = useFileInfo(props.field.file.id);
-  const bytes = info.data?.kind === 'done' ? info.data.value.bytes : undefined;
+interface KnownFileProps extends QuestionImageProps {
+  readonly isPicture: boolean;
+}
 
-  return formatFileLine(props.field, bytes);
+function KnownFile(props: KnownFileProps): ReactNode {
+  const field = props.field;
+
+  const erased = useQuery<boolean>({
+    queryKey: ['erased-file', field.file.id],
+    enabled: false,
+    gcTime: Infinity,
+  });
+
+  if (erased.data === true) {
+    return formatFileLine({ label: field.label, file: field.file });
+  }
+
+  if (props.isPicture && field.point !== undefined) {
+    return <LoadedImage field={field} />;
+  }
+
+  return (
+    <>
+      {props.isPicture ? <LoadedImage field={field} /> : null}
+      <FileLine field={field} />
+    </>
+  );
 }
 
 // The same height before and after the picture loads, so it never moves the buttons below it.
@@ -107,4 +118,11 @@ function LoadedImage(props: QuestionImageProps): ReactNode {
       </div>
     </div>
   );
+}
+
+function FileLine(props: QuestionImageProps): ReactNode {
+  const info = useFileInfo(props.field.file.id);
+  const bytes = info.data?.kind === 'done' ? info.data.value.bytes : undefined;
+
+  return formatFileLine(props.field, bytes);
 }

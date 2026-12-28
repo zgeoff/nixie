@@ -29,12 +29,8 @@ test.each([
   { key: 'port', value: 9090 },
   { key: 'data_path', value: '/data/other.db' },
   { key: 'root_key_path', value: '/run/secrets/other' },
-  { key: 'backup_dir', value: '/data/other' },
-  { key: 'files_dir', value: '/data/docs' },
 ])('it refuses a conflicting $key without repeating the value', (row) => {
-  const deployment = { backup: { environment: {} } };
-
-  expect(() => buildConfigText({ [row.key]: row.value }, [], deployment)).toThrowWithMessage(
+  expect(() => buildConfigText({ [row.key]: row.value }, [], {})).toThrowWithMessage(
     Error,
     `settings can't take ${row.key}: the deployment fixes ${row.key}, so leave it out`,
   );
@@ -67,34 +63,24 @@ test('it refuses a secret file that redirects the installed store', () => {
   );
 });
 
-test('it keeps settings that match the installation and backup job', () => {
+test('it keeps settings that match the installation', () => {
   const settings = {
     port: 8080,
     data_path: '/data/nixie.db',
     root_key_path: '/run/secrets/nixie-root-key',
-    backup_dir: '/data/backup',
-    files_dir: '/data/files',
   };
 
-  const text = buildConfigText(settings, [], { backup: { environment: {} } });
+  const text = buildConfigText(settings, [], {});
 
   expect(YAML.parse(text)).toStrictEqual(settings);
 });
 
-test.each([{}, { backup: { environment: {}, script: 'exit 0' } }])(
-  'it keeps custom paths on an existing claim without the standard job %j',
-  (deployment) => {
-    const settings = {
-      data_path: '/data/store.db',
-      backup_dir: '/data/sets',
-      files_dir: '/data/docs',
-    };
+test('it keeps custom paths on an existing claim', () => {
+  const settings = { data_path: '/data/store.db', files_dir: '/data/docs' };
+  const text = buildConfigText(settings, [], { claimName: 'restored' });
 
-    const text = buildConfigText(settings, [], { claimName: 'restored', ...deployment });
-
-    expect(YAML.parse(text)).toStrictEqual(settings);
-  },
-);
+  expect(YAML.parse(text)).toStrictEqual(settings);
+});
 
 test('it omits undefined settings and lets a secret file supply their value', () => {
   const text = buildConfigText(

@@ -224,7 +224,7 @@ interface ToolUseRow {
   seq: number;
 
   // How the use ended. gated: the tool's instructions came in its place. forgotten: its words went
-  // before they were kept.
+  // before they were kept, which only events of earlier releases say.
   kind: string;
 }
 

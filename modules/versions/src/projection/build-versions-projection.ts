@@ -133,7 +133,9 @@ async function writeVersionRow(
       at_ms: event.atMs,
       actor_id: event.actorID,
       is_erased: 0,
-      references_json: JSON.stringify(event.references),
+
+      // Nothing reads this column, which a released migration made required.
+      references_json: '[]',
       clear_json: JSON.stringify(omitVersionsClear(event.clear)),
     })
     .execute();

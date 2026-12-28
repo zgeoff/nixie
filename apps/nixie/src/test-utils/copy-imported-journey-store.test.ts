@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { EVENTS_OWNER } from '@heynixie/events';
 import { seedHistory, seedStaleProjections } from '@heynixie/events/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
 import { openRootKeyRing } from '@heynixie/store-sqlite';
@@ -66,7 +67,11 @@ async function setupTest() {
 
       stack.defer(stop);
 
-      return { you: started.nixie.you, stop };
+      const assistant = started.nixie.host.capability(started.nixie.actors.assistant, [
+        'memory.edit',
+      ]);
+
+      return { you: started.nixie.you, assistant, stop };
     },
     start: async (store: InstalledStore, port: number) => {
       const served = await startServedJourney(store, port, { clock });
@@ -123,6 +128,77 @@ test('it shows imported memory, public notes and conversation before the model r
     hasKeptMessage: true,
     sentinels: [],
   });
+});
+
+test('it restores imported memory sources on undo without copying old clear citations', async () => {
+  const ctx = await setupTest();
+  const imported = await ctx.copyImport('journey');
+
+  const model = createJourneyResponder(
+    Array.from({ length: 8 }, (): JourneyTurn => () => ({
+      blocks: [{ type: 'text', text: 'Noted.' }],
+      stopReason: 'end_turn',
+    })),
+  );
+
+  const first = await ctx.startDirect(imported, model);
+  const recalled = await first.you.act('memory.recall', { includeRetired: true });
+
+  const pinned = readRecalled(recalled).items.find((item) => item.isPinned);
+
+  invariant(pinned !== undefined && pinned.sources.length > 0, 'the imported item cites a message');
+
+  const edited = await first.assistant.act('memory.edit', {
+    itemID: pinned.itemID,
+    version: pinned.version,
+    text: 'Water the tomatoes at noon.',
+  });
+
+  invariant(edited.kind === 'done', `the edit ended ${edited.kind}`);
+
+  const listed = await first.you.act('memory.notices', {});
+
+  invariant(listed.kind === 'done', 'the notices loaded');
+
+  const notice = listed.value.notices.find(
+    (entry) => entry.change === 'edited' && entry.itemID === pinned.itemID,
+  );
+
+  invariant(notice !== undefined, 'the assistant edit gave a notice');
+
+  const undone = await first.you.act('memory.undo', { notice: notice.noticeID });
+
+  await first.stop();
+
+  const store = await openInlineStore(imported.dataPath, { log: throwHookFailure });
+
+  try {
+    const references = await store.withReadTransaction((tx) =>
+      EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_log')
+        .leftJoin('events_references', 'events_references.event_id', 'events_log.event_id')
+        .select('role')
+        .where('subject_id', '=', pinned.itemID)
+        .where('kind', 'in', ['memory.item-written', 'memory.item-edited'])
+        .orderBy('seq')
+        .execute(),
+    );
+
+    expect(references.map((row) => row.role)).toStrictEqual(['cites', 'cites', null, null]);
+
+    await seedStaleProjections(store);
+  } finally {
+    await store.close();
+  }
+
+  const second = await ctx.startDirect(imported, model);
+  const restored = await second.you.act('memory.recall', { itemIDs: [pinned.itemID] });
+
+  expect(undone.kind).toBe('done');
+
+  expect(readRecalled(restored).items).toMatchObject([
+    { text: pinned.text, sources: pinned.sources, version: pinned.version + 2 },
+  ]);
 });
 
 test('it keeps you signed in with the same user ID after an imported store restarts', async () => {

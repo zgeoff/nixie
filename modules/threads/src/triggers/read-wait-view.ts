@@ -5,8 +5,8 @@ import { readStandingWait } from './read-standing-wait.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import type { TriggerDeps } from './types.ts';
 
-// The waiter's wait under its key as it stands now, or null for none, one past its end, or one whose
-// match was forgotten.
+// The waiter's wait under its key as it stands now, or null for none, one past its end, or one that
+// was itself forgotten.
 export async function readWaitView(
   tx: ReadTx<ThreadsScope>,
   deps: Pick<TriggerDeps, 'getKnown' | 'operationsFor'>,

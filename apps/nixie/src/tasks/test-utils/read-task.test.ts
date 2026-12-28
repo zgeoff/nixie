@@ -362,6 +362,38 @@ test('it takes your yes for a task that another one started while the starter is
   });
 });
 
+test('it names the forgotten wait in the conversation and on the task', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
+  const task = await ctx.act('tasks.read', { taskID });
+
+  const triggerID = z.object({ triggerID: z.string() }).parse(task).triggerID;
+
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.act('kernel.forget', { subject: { type: 'threads.wait', id: triggerID } });
+
+  const updated = await readTask(ctx, taskID);
+
+  const reason =
+    'the wait itself was forgotten. This trigger can no longer start the task. Set a new trigger or stop the task.';
+
+  expect({
+    heard: ctx.readConversationInput(),
+    problem: updated.problem,
+  }).toStrictEqual({
+    heard: expect.stringContaining(reason),
+    problem: expect.stringContaining(reason),
+  });
+});
+
 test('it tells the conversation when the task can no longer start on its own', async () => {
   const ctx = await setupTest();
 
@@ -1589,6 +1621,27 @@ test('it shows nobody waiting on a task once the task that asked it is stopped',
   expect({ before: before.waitedForBy, after: after.waitedForBy }).toStrictEqual({
     before: [{ taskID: sow, name: 'Sow' }],
     after: [],
+  });
+});
+
+test('it leaves a working task run under the control of its task', async () => {
+  const ctx = await setupTest();
+
+  const never = Promise.withResolvers<void>().promise;
+
+  ctx.script({ text: 'one', gate: never, when: ctx.isFor('Sow') });
+
+  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.' });
+  const task = await readTask(ctx, taskID);
+
+  const working = z.looseObject({ runID: z.string() }).parse(task['run']);
+  const subject = { type: 'tasks.run', id: working.runID };
+
+  const result = await ctx.attempt('kernel.forget', { subject });
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: { code: 'never-forgotten', subject, endedBy: 'tasks' },
   });
 });
 

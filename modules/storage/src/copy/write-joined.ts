@@ -1,12 +1,14 @@
-import { pickPairIssue } from '@heynixie/backup-set';
-import type { CopyMark, PairIssue } from '@heynixie/backup-set';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
-import { match } from 'ts-pattern';
+import { readRowNumber } from '../rows/read-row-number.ts';
+import type { CopyMark } from '../types.ts';
 import { COPY_MARK_TABLE, EARLIER_MARK_TABLE, LINES_TABLE } from './constants.ts';
+import { countRows } from './count-rows.ts';
+import { pickPairIssue } from './pick-pair-issue.ts';
+import type { PairIssue } from './pick-pair-issue.ts';
 import { readMarkRow } from './read-mark-row.ts';
 
-type JoinRefusal = 'no-mark' | 'apart-older' | 'apart-other-line';
+type JoinRefusal = 'no-mark' | 'apart-incomplete' | PairIssue;
 
 export type Joined =
   | {
@@ -30,9 +32,8 @@ export interface JoinRequest {
   readonly putsBack: boolean;
 }
 
-// Rows kept apart in an earlier copy would bring back what was deleted since, and rows from another
-// line of history hold what that line kept or forgot. The log's seq orders the copies, because the
-// clock can go backwards between them.
+// Older copies can have only a later set of keys from the same history. New copies
+// carry the same mark on both halves and must stay together.
 export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Promise<Joined> {
   await sql`attach ${request.apartPath} as apart`.execute(db);
 
@@ -47,7 +48,17 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
     const issue = pickPairIssue(data, apart);
 
     if (issue !== null) {
-      return { kind: 'refused', reason: toJoinRefusal(issue) };
+      return { kind: 'refused', reason: issue };
+    }
+
+    if (data.apartRows !== null || apart.apartRows !== null) {
+      if (!Bun.deepEquals(data, apart)) {
+        return { kind: 'refused', reason: 'no-mark' };
+      }
+
+      if ((await countRows(db, 'apart', request.tables)) !== apart.apartRows) {
+        return { kind: 'refused', reason: 'apart-incomplete' };
+      }
     }
 
     for (const table of request.tables) {
@@ -56,12 +67,11 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
       );
     }
 
-    await sql`insert into ${sql.id('main', LINES_TABLE)} values (${request.lineID}, ${data.logSeq + 1})`.execute(
+    await sql`insert into ${sql.id('main', LINES_TABLE)} values (${request.lineID}, ${data.seq + 1})`.execute(
       db,
     );
 
-    const isCopy =
-      request.putsBack && apart.logSeq === data.logSeq ? await restoreEarlierMark(db) : true;
+    const isCopy = request.putsBack && apart.seq === data.seq ? await restoreEarlierMark(db) : true;
 
     await sql`drop table if exists ${sql.id('main', EARLIER_MARK_TABLE)}`.execute(db);
 
@@ -71,24 +81,34 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
   }
 }
 
+interface PairMark extends CopyMark {
+  // How many rows the copy put apart, or null for a copy from before copies counted them.
+  readonly apartRows: number | null;
+}
+
 // The mark of one file of the copy, or null when the file carries no whole mark.
 async function readPairMark(
   db: Kysely<unknown>,
   schema: 'main' | 'apart',
-): Promise<CopyMark | null> {
+): Promise<PairMark | null> {
   const mark = await readMarkRow(db, schema);
 
-  return mark === null || mark.lines.length === 0
-    ? null
-    : { copyID: mark.copyID, logSeq: mark.seq, lines: mark.lines };
-}
+  if (mark === null || mark.lines.length === 0) {
+    return null;
+  }
 
-function toJoinRefusal(issue: PairIssue): JoinRefusal {
-  return match(issue)
-    .returnType<JoinRefusal>()
-    .with('keys-older', () => 'apart-older')
-    .with('other-line', () => 'apart-other-line')
-    .exhaustive();
+  const columns =
+    await sql`select name from pragma_table_info(${COPY_MARK_TABLE}, ${schema}) where name = 'apart_rows'`.execute(
+      db,
+    );
+
+  if (columns.rows.length === 0) {
+    return { ...mark, apartRows: null };
+  }
+
+  const counted = await sql`select apart_rows from ${sql.id(schema, COPY_MARK_TABLE)}`.execute(db);
+
+  return { ...mark, apartRows: readRowNumber(counted.rows[0], 'apart_rows') ?? null };
 }
 
 // Gives the store back the mark it had when it was copied, and says whether it had one.

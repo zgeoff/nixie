@@ -31,6 +31,9 @@ test('it keeps a picture of another feature, which can be named and drawn from l
   await ctx.forget(source.parcel);
 
   const after = await ctx.assistant('images.read', { imageID: kept.imageID });
+  const imported = await ctx.import(source.fileID);
+
+  expect(imported.imageID).not.toBe(kept.imageID);
 
   expect([read, after]).toMatchObject([
     { kind: 'done', value: { name: 'the wall', origin: 'file', size: '80x60' } },

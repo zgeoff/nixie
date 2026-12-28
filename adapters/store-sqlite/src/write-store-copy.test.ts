@@ -79,6 +79,17 @@ async function setupTest() {
 
       return db.query(query).all();
     },
+    makeLegacy: (name: string) => {
+      for (const file of [COPY_FILES.data, COPY_FILES.apart]) {
+        const db = new Database(join(folder, name, file), { create: false, readwrite: true });
+
+        try {
+          db.run('alter table storage_copy drop column apart_rows');
+        } finally {
+          db.close();
+        }
+      }
+    },
     restore: (data: string, keys: string, file = 'restored.db', putsBack = false) =>
       restoreStoreCopy({
         dataPath: join(folder, data, COPY_FILES.data),
@@ -143,6 +154,7 @@ test('#writeStoreCopy keeps the rows kept apart out of the data file, in the sec
         taken_at_ms: 10_000,
         seq: 1,
         lines: '[{"lineID":"store.db-line","fromSeq":0}]',
+        apart_rows: 1,
       },
     ],
   });
@@ -162,7 +174,26 @@ test('#writeStoreCopy lets only the store user open the copy under a umask that 
   expect(ctx.readCopyModes('copy')).toStrictEqual({ folder: '700', data: '600', apart: '600' });
 });
 
-test('#restoreStoreCopy joins old data with newer keys, and what they no longer hold stays gone', async () => {
+test.each(['neither', 'before', 'after'])(
+  '#restoreStoreCopy refuses different copy IDs at the same time and seq with %s legacy',
+  async (legacy) => {
+    const ctx = await setupTest();
+
+    await ctx.copy('before', 10_000);
+    await ctx.copy('after', 10_000);
+
+    if (legacy !== 'neither') {
+      ctx.makeLegacy(legacy);
+    }
+
+    const restored = await ctx.restore('before', 'after');
+
+    expect(restored).toStrictEqual({ kind: 'refused', reason: 'no-mark' });
+    expect(ctx.probeRestored()).toBe(false);
+  },
+);
+
+test('#restoreStoreCopy joins legacy data with newer keys, and what they no longer hold stays gone', async () => {
   const ctx = await setupTest();
 
   await ctx.write((tables) =>
@@ -175,6 +206,9 @@ test('#restoreStoreCopy joins old data with newer keys, and what they no longer 
   await ctx.write((tables) => seedBlobs(tables, { id: 'seed', body: ctx.encoder.encode('buy') }));
   await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 2 }));
   await ctx.copy('after', 20_000);
+
+  ctx.makeLegacy('before');
+  ctx.makeLegacy('after');
 
   const restored = await ctx.restore('before', 'after');
 
@@ -216,6 +250,9 @@ test.each([
 
     await opened.close();
 
+    ctx.makeLegacy('before');
+    ctx.makeLegacy('after');
+
     const restored = await ctx.restore('before', 'after');
 
     expect(restored).toStrictEqual({ kind: 'joined', isCopy: true });
@@ -226,13 +263,16 @@ test.each([
   },
 );
 
-test('#restoreStoreCopy orders copies by the seq, when the clock went backwards between them', async () => {
+test('#restoreStoreCopy orders legacy copies by the seq, when the clock went backwards between them', async () => {
   const ctx = await setupTest();
 
   await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
   await ctx.copy('before', 10_000);
   await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 2 }));
   await ctx.copy('after', 5000);
+
+  ctx.makeLegacy('before');
+  ctx.makeLegacy('after');
 
   const restored = await ctx.restore('before', 'after');
 
@@ -369,7 +409,7 @@ test('#restoreStoreCopy refuses data from one of two restores that started at th
   expect(restored).toStrictEqual({ kind: 'refused', reason: 'apart-other-line' });
 });
 
-test('#restoreStoreCopy joins old data from a restored store with its newest keys, and what it forgot stays gone', async () => {
+test('#restoreStoreCopy joins legacy data from a restored store with its newest keys, and what it forgot stays gone', async () => {
   const ctx = await setupTest();
 
   await ctx.write((tables) =>
@@ -387,6 +427,9 @@ test('#restoreStoreCopy joins old data from a restored store with its newest key
   await second.write((tables) => seedEmptyTable(tables, 'demo_blobs'));
   await second.write((tables) => seedCounters(tables, { id: 'log', total: 3 }));
   await second.copy('second-later', 30_000);
+
+  ctx.makeLegacy('second-copy');
+  ctx.makeLegacy('second-later');
 
   const restored = await ctx.restore('second-copy', 'second-later');
 
@@ -414,9 +457,8 @@ test('#restoreStoreCopy puts a copy back as no copy when its store wrote nothing
 
   await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
   await ctx.copy('before', 10_000);
-  await ctx.copy('now', 20_000);
 
-  const joined = await ctx.restore('before', 'now', 'restored.db', true);
+  const joined = await ctx.restore('before', 'before', 'restored.db', true);
   const restored = await ctx.openAt('restored.db');
 
   expect({ joined, mark: await restored.readMark() }).toStrictEqual({
@@ -425,13 +467,16 @@ test('#restoreStoreCopy puts a copy back as no copy when its store wrote nothing
   });
 });
 
-test('#restoreStoreCopy puts a copy back as a copy when its store wrote more since', async () => {
+test('#restoreStoreCopy keeps a legacy restore held when its store wrote more since', async () => {
   const ctx = await setupTest();
 
   await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 1 }));
   await ctx.copy('before', 10_000);
   await ctx.write((tables) => seedCounters(tables, { id: 'log', total: 2 }));
   await ctx.copy('now', 20_000);
+
+  ctx.makeLegacy('before');
+  ctx.makeLegacy('now');
 
   const joined = await ctx.restore('before', 'now', 'restored.db', true);
   const restored = await ctx.openAt('restored.db');
@@ -457,9 +502,8 @@ test('#restoreStoreCopy brings back the mark that the copied store still carried
   const second = await ctx.openAt('second.db');
 
   await second.copy('before', 20_000);
-  await second.copy('now', 30_000);
 
-  const joined = await ctx.restore('before', 'now', 'restored.db', true);
+  const joined = await ctx.restore('before', 'before', 'restored.db', true);
   const restored = await ctx.openAt('restored.db');
 
   expect({ joined, mark: await restored.readMark() }).toStrictEqual({

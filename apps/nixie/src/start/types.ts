@@ -1,5 +1,4 @@
 import type { Harness, LoopOptions, Outage } from '@heynixie/agent';
-import type { BackupSource } from '@heynixie/backups';
 import type { CodingService, CodingSettings } from '@heynixie/coding';
 import type { FileStorage } from '@heynixie/files';
 import type { PartCheck } from '@heynixie/health';
@@ -103,9 +102,6 @@ export interface NixieHostDeps {
   // The health of what the start opened, such as the store and its disk. Left out, health tells of
   // failing work alone.
   readonly checks?: readonly PartCheck[];
-
-  // What backups reach the store and the disk through. Left out, backups are off.
-  readonly backups?: BackupSource;
 
   // The deployment's model binding. Left out, each turn waits for one, as installation needs.
   readonly model?: NixieModelDeps;

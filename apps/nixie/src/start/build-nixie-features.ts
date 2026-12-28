@@ -1,4 +1,3 @@
-import { createBackups } from '@heynixie/backups';
 import { createATCCoding } from '@heynixie/coding-atc';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
@@ -390,15 +389,6 @@ export function buildNixieFeatures(
       parts.network?.localOrigins.has(site) !== true && isPublicHost(new URL(site).hostname),
   });
 
-  const backups = createBackups({
-    source: parts.backups ?? null,
-    clock: parts.clock,
-
-    // Files in the store are in every copy of it.
-    listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
-    readZone,
-  });
-
   const calls = buildNixieCalls({
     clock: parts.clock,
     log,
@@ -431,7 +421,6 @@ export function buildNixieFeatures(
     checks: [
       ...(parts.checks ?? []),
       ...own.checks,
-      backups.check,
       assistant.agent.healthCheck,
       modelChoice.check,
       google.check,
@@ -468,7 +457,6 @@ export function buildNixieFeatures(
     wallet,
     screens,
     health,
-    backups,
     features: [
       ruling.feature,
       places.feature,
@@ -483,7 +471,6 @@ export function buildNixieFeatures(
       google.feature,
       logExport,
       health.feature,
-      backups.feature,
       vault.feature,
       notifications.feature,
       computer.feature,

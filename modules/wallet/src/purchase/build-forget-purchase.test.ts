@@ -1,5 +1,47 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startWalletHost } from '../test-utils/start-wallet-host.ts';
+
+test.each([
+  { status: 'paid', hasCardField: false, files: 0 },
+  { status: 'unconfirmed', hasCardField: true, files: 1 },
+])(
+  'it keeps a $status purchase after forgetting the payment action and restarting',
+  async (row) => {
+    const ctx = await startWalletHost();
+
+    await ctx.addCard();
+    await ctx.readRates();
+
+    ctx.checkouts.show({
+      viewID: 'vue_1',
+      landing: { hasCardField: row.hasCardField, hasMoved: !row.hasCardField },
+    });
+
+    const paid = await ctx.pay({ item: 'a folding easel' });
+
+    invariant(paid.kind === 'done', paid.kind);
+
+    const forgotten = await ctx.you().act('kernel.forget', {
+      subject: { type: 'kernel.action', id: paid.actionID },
+    });
+
+    await ctx.cleanFiles();
+    await ctx.restart();
+
+    const wallet = await ctx.readWallet();
+
+    expect({
+      forgotten: forgotten.kind,
+      purchases: wallet.purchases,
+      files: ctx.countKeptFiles(),
+    }).toMatchObject({
+      forgotten: 'done',
+      purchases: [{ item: 'a folding easel', status: row.status, charged: '8.98 USD' }],
+      files: row.files,
+    });
+  },
+);
 
 test('it erases what you bought and its private checkout page, and keeps the amounts', async () => {
   const ctx = await startWalletHost();

@@ -23,7 +23,7 @@ export async function readLater(
 
   const read = await context.log.readPayload(ktx.tx, row.later_event_id);
 
-  // A forget erases the note, and the asker still hears when the question comes back.
+  // The asker still hears when the question comes back even if the note is unavailable.
   const payload =
     read.kind === 'present' ? parseQuestionPayload('kernel.question-put-off', read.payload) : {};
 

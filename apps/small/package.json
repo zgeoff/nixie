@@ -9,7 +9,6 @@
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",
-    "@heynixie/backups": "workspace:*",
     "@heynixie/conversation": "workspace:*",
     "@heynixie/devices": "workspace:*",
     "@heynixie/environment": "workspace:*",
@@ -32,7 +31,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/backup-set": "workspace:*",
     "@heynixie/contract": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
     "@heynixie/script-process": "workspace:*",

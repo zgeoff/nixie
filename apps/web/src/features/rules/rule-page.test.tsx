@@ -26,10 +26,7 @@ function setupTest() {
       stub.calls.filter((call) => call.operation === 'rules.change').map((call) => call.input),
     renderPage: () =>
       renderWithRouter(<RulePage rule="rul_4k2p" />, {
-        modules: [
-          { name: 'garden', readZone: () => Promise.resolve('Europe/London') },
-          { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
-        ],
+        modules: [{ name: 'garden', readZone: () => Promise.resolve('Europe/London') }],
         nixie: stub.nixie,
       }),
   };
@@ -223,7 +220,7 @@ test.each([
   });
 });
 
-test("it shows each module's line once a rule is forgotten, and not before", async () => {
+test('it warns of older backups once a rule is forgotten, and not before', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderPage();
 
@@ -237,11 +234,15 @@ test("it shows each module's line once a rule is forgotten, and not before", asy
     expect(forget).toBeEnabled();
   });
 
-  const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   await ctx.user.click(forget);
 
-  const line = await rendered.findByText('The shed keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(line).toBeInTheDocument();

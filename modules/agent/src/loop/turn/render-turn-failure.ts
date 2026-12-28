@@ -29,7 +29,7 @@ export function renderTurnFailure(reason: FailureReason, facts: TurnFailureFacts
     .with(
       { kind: 'overflow-after-rebuild' },
       (refused) =>
-        `The newest message or tool result is larger than the model's context window, which is ${String(refused.contextWindow)} tokens. Choose a model with a larger window, or forget the oversized record.${pictures}`,
+        `The newest message or tool result is larger than the model's context window, which is ${String(refused.contextWindow)} tokens. Choose a model with a larger window.${pictures}`,
     )
     .with(
       { kind: 'too-many-pictures' },
@@ -39,7 +39,7 @@ export function renderTurnFailure(reason: FailureReason, facts: TurnFailureFacts
     .with(
       { kind: 'request-too-large' },
       (request) =>
-        `This request holds ${String(request.bytes)} bytes, more than the ${String(request.limitBytes)} bytes that nixie sends a model at once, so nixie did not send it. Forget the longest message or result in it${facts.canWriteAgain ? ', or start fresh' : ''}.`,
+        `This request holds ${String(request.bytes)} bytes, more than the ${String(request.limitBytes)} bytes that nixie sends a model at once, so nixie did not send it.${facts.canWriteAgain ? ' Start fresh with a shorter message.' : ''}`,
     )
     .with(
       { kind: 'unanswered' },

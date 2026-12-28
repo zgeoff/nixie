@@ -1,5 +1,4 @@
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { StandInService } from '@heynixie/coding/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
@@ -127,10 +126,6 @@ export interface StoryNixie {
 
   // The mailbox at the mail service, which outlives a restart.
   readonly mailbox: FastmailMailbox;
-
-  // Answers for the backup sets that nixie staged, and for the stored one it asked to have back, as
-  // the backup job does.
-  readonly backupJob: Pick<TestStaging, 'answer' | 'answerFetch'>;
 
   // Backs nixie up, stops it, restores that backup and starts nixie on it, which holds all its work.
   readonly restoreBackup: () => Promise<void>;

@@ -1,6 +1,6 @@
 import type { EventEnvelope, JsonObject, PayloadOpened } from '@heynixie/kernel';
 import type { z } from 'zod';
-import type { Change, ChangeKind, CheckRefusal, Reference, TableNames } from '../types.ts';
+import type { Change, ChangeKind, CheckRefusal, TableNames } from '../types.ts';
 
 export interface VersionsReader {
   readonly db: object;
@@ -21,7 +21,6 @@ export interface ChangeDraft {
   // the flags a new item starts with, set in the same change as its write
   readonly flags?: readonly string[];
   readonly undoes: string | null;
-  readonly references: readonly Reference[];
   readonly clear: JsonObject;
 }
 

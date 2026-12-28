@@ -3,7 +3,6 @@ import type { OutputOf } from '@heynixie/contract';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
-import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { remindersModule } from './reminders-module.ts';
@@ -11,10 +10,7 @@ import { RemindersPage } from './reminders-page.tsx';
 
 type Reminder = OutputOf<'reminders.list'>['reminders'][number];
 
-function setupTest(
-  reminders: readonly Reminder[],
-  otherModules: readonly WebModule<string>[] = [],
-) {
+function setupTest(reminders: readonly Reminder[]) {
   const stub = buildStubNixie({
     'reminders.list': { reminders, next: null },
     'reminders.cancel': { reminderID: 'reminder-1' },
@@ -27,7 +23,7 @@ function setupTest(
     changes: () => stub.calls.filter((call) => call.clientActionID !== undefined),
     rendered: renderWithRouter(<RemindersPage />, {
       nixie: stub.nixie,
-      modules: [remindersModule, ...otherModules],
+      modules: [remindersModule],
     }),
   };
 }
@@ -210,21 +206,18 @@ test('it forgets a reminder on the second press', async () => {
   });
 });
 
-test("it shows each module's line once a reminder is forgotten, and not before", async () => {
-  const ctx = setupTest(
-    [
-      {
-        reminderID: 'reminder-1',
-        name: 'Kiln',
-        note: 'Open the kiln.',
-        timing: 'once on Fri 5 Mar 2027 at 08:00 (Europe/Lisbon)',
-        state: 'delivered',
-        nextAtMs: null,
-        cameAtMs: [Date.parse('2027-03-05T08:00:07.000Z')],
-      },
-    ],
-    [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
-  );
+test('it warns of older backups once a reminder is forgotten, and not before', async () => {
+  const ctx = setupTest([
+    {
+      reminderID: 'reminder-1',
+      name: 'Kiln',
+      note: 'Open the kiln.',
+      timing: 'once on Fri 5 Mar 2027 at 08:00 (Europe/Lisbon)',
+      state: 'delivered',
+      nextAtMs: null,
+      cameAtMs: [Date.parse('2027-03-05T08:00:07.000Z')],
+    },
+  ]);
 
   const ask = await ctx.rendered.findByRole('button', { name: 'Forget' });
 
@@ -236,11 +229,15 @@ test("it shows each module's line once a reminder is forgotten, and not before",
     expect(forget).toBeEnabled();
   });
 
-  const early = ctx.rendered.queryByText('The shed keeps a copy for a week.');
+  const early = ctx.rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   await ctx.user.click(forget);
 
-  const line = await ctx.rendered.findByText('The shed keeps a copy for a week.');
+  const line = await ctx.rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(line).toBeInTheDocument();

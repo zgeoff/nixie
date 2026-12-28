@@ -189,7 +189,6 @@ test('it asks the instruction gate before it runs a use of any surface', async (
     return Promise.resolve({
       kind: 'stop',
       text: 'Read this first: keep off the bulbs.',
-      sources: [],
       shownItems: [],
     });
   });
@@ -208,7 +207,7 @@ test('it gives the result of a use that ran before a restart, whatever instructi
   const first = await ctx.open([ctx.spade]).use(ctx.buildUse('menu_pick'));
 
   const tools = ctx.open([ctx.spade], () =>
-    Promise.resolve({ kind: 'stop', text: 'Keep off the bulbs.', sources: [], shownItems: [] }),
+    Promise.resolve({ kind: 'stop', text: 'Keep off the bulbs.', shownItems: [] }),
   );
 
   const again = await tools.use(ctx.buildUse('menu_pick'));

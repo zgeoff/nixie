@@ -41,8 +41,8 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   an alert with the button "Retry" stands above the composer.
 - forget: each message and reply has a "Forget" button. When you press it, nixie says what text
   stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
-  as "— forgotten", with a line that starts with "Key backups:" until you leave the page. Open a
-  tool to find its own "Forget" button, which forgets the tool's input and result.
+  as "— forgotten". Open a tool to find its own "Forget" button, which erases the action's input and
+  result. Check the transcript separately. It can still hold both.
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
   "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
   yours at nixie’s request." Type the curved apostrophe when you wait for that text.

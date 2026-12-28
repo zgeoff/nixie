@@ -70,19 +70,26 @@ async function writeArrival(
     googleID: mail.threadID,
   } as const;
 
-  const threadID = await readItemID(tx, threadItem);
+  // A wait can name an earlier ID of the same Gmail thread, even after a later search gave it another.
+  const digest = buildItemDigest(tx, threadItem);
+
+  const threads = await tx.db
+    .selectFrom('google_items')
+    .select('item_id')
+    .where('digest', '=', digest)
+    .execute();
 
   const answered = await tx.db
     .selectFrom('google_sent')
     .select('message_id')
-    .where('thread_digest', '=', buildItemDigest(tx, threadItem))
+    .where('thread_digest', '=', digest)
     .execute();
 
   const arrived = {
     accountID,
     fromAddress: facts.fromAddress,
     subject: facts.subject,
-    threadID,
+    threadIDs: new Set(threads.map((row) => row.item_id)),
     answers: new Set(answered.map((row) => row.message_id)),
   };
 

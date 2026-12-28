@@ -407,7 +407,7 @@ test('it drops what a row held once you close it, and reads it again when you op
   });
 });
 
-test('it says that an open row was forgotten as soon as it is', async () => {
+test('it shows the erased input and result when the owner forgets the open action', async () => {
   const ctx = setupTest();
 
   const rendered = renderWithRouter(
@@ -426,7 +426,7 @@ test('it says that an open row was forgotten as soon as it is', async () => {
     result: {
       kind: 'failed',
       actionID: 'action-1',
-      reason: 'the result of this action was forgotten',
+      reason: 'the record of this action was forgotten',
     },
     input: { kind: 'forgotten' },
   });
@@ -440,7 +440,7 @@ test('it says that an open row was forgotten as soon as it is', async () => {
   await rendered.findByText('This was forgotten.');
 
   expect(rendered.getByRole('region', { name: 'Result' })).toHaveTextContent(
-    'ResultThe result of this action was forgotten.',
+    'ResultThe record of this action was forgotten.',
   );
 });
 
@@ -526,6 +526,51 @@ test('it drops what a row held when you close it while it reads the row again', 
 
   expect(rendered.getByText('Loading…')).toBeInTheDocument();
   expect(rendered.queryByText('nine', { exact: false })).not.toBeInTheDocument();
+});
+
+test('it drops an older erased summary across pages even when the next activity read fails', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    ...ctx.buildPage('asked'),
+    records: [
+      buildMockActionRecord({ id: 'action-2', summary: { sentence: 'Dig a bed', fields: [] } }),
+    ],
+    hasMore: true,
+    nextBeforeSeq: 2,
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const more = await rendered.findByRole('button', { name: 'Load more' });
+
+  ctx.stub.updateValue('kernel.activity', ctx.buildPage('asked'));
+
+  await ctx.user.click(more);
+  await rendered.findByText(/Run a program/u);
+
+  const failed = ctx.stub.hold('kernel.activity');
+
+  ctx.pushEvent('events.erased');
+
+  await waitFor(() => {
+    expect(rendered.queryByText(/Run a program/u)).toBeNull();
+  });
+
+  ctx.timer.advance(burstQuietMs);
+  ctx.timer.advance(1000);
+  failed.reject(new Error('the connection dropped'));
+
+  await rendered.findByRole('alert');
+
+  expect(rendered.getAllByRole('listitem')).toHaveLength(2);
+  expect(rendered.getByText(/Dig a bed/u)).toBeInTheDocument();
+  expect(rendered.queryByText(/Run a program/u)).toBeNull();
 });
 
 test('it hides what an open row held when nixie fails to read it again after a forget', async () => {

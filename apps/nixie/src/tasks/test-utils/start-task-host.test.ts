@@ -1092,7 +1092,7 @@ test.each([['tasks.created'], ['agent.message']])(
   },
 );
 
-test('it keeps the name of a forgotten task out of every data file', async () => {
+test('it removes the task from the list and erases the name in its creation event', async () => {
   const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
@@ -1107,11 +1107,11 @@ test('it keeps the name of a forgotten task out of every data file', async () =>
   await ctx.act('tasks.forget', { taskID });
 
   const tasks = await ctx.readTasks();
+  const holding = await ctx.readKindsHolding('marker-kettle-3048');
 
-  expect({ tasks, holdsName: ctx.readStoredText().includes('marker-kettle-3048') }).toStrictEqual({
-    tasks: [],
-    holdsName: false,
-  });
+  expect(tasks).toStrictEqual([]);
+  expect(holding).not.toContain('tasks.created');
+  expect(holding).toContain('kernel.action-started');
 });
 
 test('it seals task places and keeps the action description when the task goes', async () => {
@@ -1312,32 +1312,39 @@ test('it keeps activity for a task that has been forgotten', async () => {
   });
 });
 
-test('it leaves nothing of a turn that the user cut off by stopping the task', async () => {
-  const ctx = await setupTest();
+test.each(['tasks.stop', 'tasks.forget'] as const)(
+  'it cleans the interrupted turn on schedule after %s',
+  async (operation) => {
+    const ctx = await setupTest();
 
-  const gate = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
 
-  ctx.script({ text: 'Two seedlings.', when: ctx.isFor('Peas'), gate: gate.promise });
+    ctx.script({ text: 'Two seedlings.', when: ctx.isFor('Peas'), gate: gate.promise });
 
-  const taskID = await ctx.createTask({ name: 'Peas', brief: 'Count peas.' });
-  const working = await ctx.readTaskTranscripts();
+    const taskID = await ctx.createTask({ name: 'Peas', brief: 'Count peas.' });
+    const working = await ctx.readTaskTranscripts();
 
-  await ctx.act('tasks.stop', { taskID });
-  await ctx.pass(10_000);
+    await ctx.act(operation, { taskID });
 
-  gate.resolve();
+    const immediate = await ctx.readTaskTranscripts();
 
-  await ctx.settle();
+    await ctx.pass(10_000);
 
-  const [threadID] = await ctx.listTaskThreadIDs();
+    gate.resolve();
 
-  await ctx.attempt('agent.interrupt', { threadID });
+    await ctx.settle();
 
-  expect({ working, stopped: await ctx.readTaskTranscripts() }).toStrictEqual({
-    working: [expect.arrayContaining([expect.stringContaining('Count peas.')])],
-    stopped: [[]],
-  });
-});
+    const [threadID] = await ctx.listTaskThreadIDs();
+
+    await ctx.attempt('agent.interrupt', { threadID });
+
+    expect({ working, immediate, stopped: await ctx.readTaskTranscripts() }).toStrictEqual({
+      working: [expect.arrayContaining([expect.stringContaining('Count peas.')])],
+      immediate: [expect.arrayContaining([expect.stringContaining('Count peas.')])],
+      stopped: [[]],
+    });
+  },
+);
 
 test('it wakes the conversation for each reply to a letter that it sent', async () => {
   const ctx = await setupTest();

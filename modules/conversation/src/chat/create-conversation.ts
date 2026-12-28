@@ -72,7 +72,7 @@ export function createConversation(options: CreateConversationOptions) {
   const kit = defineFeature<ChatTables>()({
     name: 'conversation',
     subjects: {
-      window: { shortIDPrefix: 'win', forget: 'plain' },
+      window: { shortIDPrefix: 'win', forget: 'never' },
       stop: { shortIDPrefix: 'cvs', forget: 'never' },
     },
     migrations: CHAT_MIGRATIONS,

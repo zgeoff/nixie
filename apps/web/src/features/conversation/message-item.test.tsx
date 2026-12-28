@@ -344,7 +344,7 @@ test('it forgets only the selected message', async () => {
   ]);
 });
 
-test("it shows each module's line once a message is forgotten, and not before", async () => {
+test('it warns of older backups once a message is forgotten, and not before', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -367,10 +367,7 @@ test("it shows each module's line once a message is forgotten, and not before", 
     />,
     {
       nixie: stub.nixie,
-      modules: [
-        conversationModule,
-        { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
-      ],
+      modules: [conversationModule],
     },
   );
 
@@ -378,11 +375,15 @@ test("it shows each module's line once a message is forgotten, and not before", 
 
   expect(rendered.getByRole('group', { name: 'Forget this reply' })).toBeVisible();
 
-  const early = rendered.queryByText('The shed keeps a copy for a week.');
+  const early = rendered.queryByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
-  const line = await rendered.findByText('The shed keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   expect(early).toBeNull();
   expect(line).toBeInTheDocument();

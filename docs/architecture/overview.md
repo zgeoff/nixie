@@ -67,10 +67,7 @@ flowchart LR
     Host --> Guests[Sandboxes]
     Guests -->|Limited connections| Server
     Server --> Services[Models and outside services]
-    Server --> Copies[Local copies]
-    Copies --> Backup[Backup job]
-    Backup --> Data[Data repository]
-    Backup --> Keys[Key repository]
+    Server -->|On request| Backup[Backup folder]
 ```
 
 With [Compose](../guides/compose.md) or [Kubernetes](../guides/kubernetes.md), one server controls
@@ -90,8 +87,7 @@ The [event log](platform/event-log.md) records what happened, so the browser can
 if the model never described it. The server uses that history to rebuild
 [search](platform/search.md) and to tell when edits from different devices started from the same
 [version](platform/settings-and-versions.md). [Files](platform/files.md) can live outside the
-database. [Backups](platform/backups.md) have to account for both, including when the user forgets a
-message with a photo attached.
+database. A [backup](platform/backups.md) includes both.
 
 If the user forgets the request about the kiln, nixie erases that message. The email and the
 studio's answer are [separate records](../decisions/0072-forget-is-narrow.md). They can still

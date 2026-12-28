@@ -29,8 +29,8 @@ export function buildLockedDownContext(): types.input.core.v1.SecurityContext {
   };
 }
 
-// Makes the two folders that nixie shares with the backup job. The kubelet makes a missing subPath as
-// root, which nixie's user can't write to.
+// Makes the folder of nixie's files, and the one for the backups you make with
+// `nixie backup --to /data/backup/<name>`. A folder that is there keeps what it holds.
 export function buildFoldersContainer(image: Input<string>): types.input.core.v1.Container {
   return {
     name: 'folders',

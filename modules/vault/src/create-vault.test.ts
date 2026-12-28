@@ -313,7 +313,7 @@ test('it drops the key of an action that a stop cancelled', async () => {
   await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
 });
 
-test('it writes the record that makes a backup due, with the cause lock', async () => {
+test('it records a forget when a secret is locked', async () => {
   const ctx = await setupTest();
 
   ctx.live.add('fern');
@@ -321,16 +321,16 @@ test('it writes the record that makes a backup due, with the cause lock', async 
   await ctx.setUp(ctx.client, 'fern', 'code-moss');
 
   const ref = await ctx.put('sow-deep-at-dawn');
-  const before = await ctx.readLastForgetSeq();
+  const before = await ctx.countForgotten();
 
   await ctx.lock([ref]);
 
-  const after = await ctx.readLastForgetSeq();
+  const after = await ctx.countForgotten();
 
   expect(after).toBeGreaterThan(before);
 });
 
-test('it makes a backup due when a secret is unlocked and when the recovery code is replaced', async () => {
+test('it records a forget on unlocking a secret and on replacing the recovery code', async () => {
   const ctx = await setupTest();
 
   ctx.live.add('fern');
@@ -341,11 +341,11 @@ test('it makes a backup due when a secret is unlocked and when the recovery code
 
   await ctx.lock([ref]);
 
-  const locked = await ctx.readLastForgetSeq();
+  const locked = await ctx.countForgotten();
 
   await ctx.actWithTap(ctx.client, 'fern', 'safe.unlock', { ref });
 
-  const unlocked = await ctx.readLastForgetSeq();
+  const unlocked = await ctx.countForgotten();
   const view = await ctx.readView();
 
   await ctx.you.act('vault.replace-recovery-copy', {
@@ -354,7 +354,7 @@ test('it makes a backup due when a secret is unlocked and when the recovery code
     recoveryCopy: 'A'.repeat(64),
   });
 
-  const replaced = await ctx.readLastForgetSeq();
+  const replaced = await ctx.countForgotten();
 
   expect([view.locked, unlocked > locked, replaced > unlocked]).toStrictEqual([0, true, true]);
 });

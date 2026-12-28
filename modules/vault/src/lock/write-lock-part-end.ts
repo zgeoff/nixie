@@ -7,8 +7,7 @@ type LockPartTable =
   | 'vault_lock_copies'
   | 'vault_locks';
 
-// Forgets a sealed part of the lock by its row, which goes with it. A backup is then due, so that the
-// part leaves the backups too.
+// Forgets a sealed part of the lock by its row, which goes with it.
 export async function writeLockPartEnd(
   tx: LocksWriteTx,
   table: LockPartTable,

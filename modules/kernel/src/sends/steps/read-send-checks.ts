@@ -6,26 +6,16 @@ import type { EventEnvelope, EventLog } from '../../core-tier/types.ts';
 import type { KernelReadTx } from '../../kernel-parts.ts';
 import type { ProbeCheck } from '../../types.ts';
 import { parseSendClear } from '../parse-send-clear.ts';
-import type { UnknownReason } from '../types.ts';
 
-export interface SendChecks {
-  // Why the send was last given up on, or null when it never was.
-  readonly why: UnknownReason | null;
-
-  // Each probe and what it found, oldest first.
-  readonly probes: readonly ProbeCheck[];
-}
-
-// Leaves out a check whose record is damaged, so it stops neither a forget that asks about the send
-// again nor the list of questions.
+// Keep intact probes in order even if another record is damaged.
 export async function readSendChecks(
   ktx: Pick<KernelReadTx, 'tx'>,
   log: EventLog,
   sendID: string,
-): Promise<SendChecks> {
+): Promise<readonly ProbeCheck[]> {
   const events = await readSendEvents(ktx, log, sendID);
 
-  const probes = events.flatMap((event) => {
+  return events.flatMap((event) => {
     const probed =
       event.kind === 'kernel.send-probed'
         ? parseOrNull(() => parseSendClear('kernel.send-probed', event.clear))
@@ -33,17 +23,6 @@ export async function readSendChecks(
 
     return probed === null ? [] : [{ found: probed.found, atMs: event.atMs }];
   });
-
-  const reasons = events.flatMap((event) => {
-    const unknown =
-      event.kind === 'kernel.send-unknown'
-        ? parseOrNull(() => parseSendClear('kernel.send-unknown', event.clear))
-        : null;
-
-    return unknown === null ? [] : [unknown.reason];
-  });
-
-  return { why: reasons.findLast((reason) => reason !== null) ?? null, probes };
 }
 
 async function readSendEvents(

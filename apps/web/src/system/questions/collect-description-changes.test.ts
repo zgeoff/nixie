@@ -1,6 +1,18 @@
 import { expect, test } from 'bun:test';
 import { collectDescriptionChanges } from './collect-description-changes.ts';
 
+test('it leaves erased file facts and points out of the earlier drawing too', () => {
+  const field = { label: 'Screen', file: { type: 'files.file', id: 'file-1' } } as const;
+  const facts = { name: 'screen.png', type: 'image/png' };
+
+  const changes = collectDescriptionChanges(
+    { sentence: 'Click', fields: [{ ...field, facts, point: { x: 0.5, y: 0.2 } }] },
+    { sentence: 'Click', fields: [field] },
+  );
+
+  expect(changes).toStrictEqual([]);
+});
+
 test('it gives each line that changed, was added or went, with what it read before and after', () => {
   const changes = collectDescriptionChanges(
     {

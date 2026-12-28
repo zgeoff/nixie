@@ -238,9 +238,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // What is held and what keeps failing. A task has no part in either.
     'kernel.status': ['you', 'conversation'],
 
-    'backups.stage': ['you', 'conversation', 'host'],
-    'backups.read': ['you', 'conversation'],
-
     // Only the conversation proposes a mandate or a rule. What lets it do more always asks you.
     'rules.change': ['you', 'conversation'],
     'rules.list-standing': ['you', 'conversation', 'host'],

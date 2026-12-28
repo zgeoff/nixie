@@ -8,7 +8,7 @@ export interface FailedAction {
   readonly actionID: ActionID;
   readonly reason: string;
 
-  // What the action read, which the reason can quote.
+  // What Activity shows the action read before it failed.
   readonly reads: readonly SubjectRef[];
 }
 

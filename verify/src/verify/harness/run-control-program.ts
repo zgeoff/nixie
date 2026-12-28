@@ -1,6 +1,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
 import { createTestCertificate } from '@heynixie/network/test-utils';
 import { startStandInTwilio } from '@heynixie/texts-twilio/test-utils';
@@ -9,7 +9,6 @@ import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
 import type { AppSession } from './build-control-handlers.ts';
 import { CODING_SERVICE_ORIGIN, GEMINI_ORIGIN } from './constants.ts';
-import type { BackupJob } from './create-backup-job.ts';
 import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
@@ -66,9 +65,6 @@ export interface ControlProgramOptions {
 
   // why this nixie can't start fresh, or null when it can
   readonly resetRefusal: string | null;
-
-  // the job that ships nixie's backups, or null where nixie makes none
-  readonly backupJob: BackupJob | null;
 
   // more routes for the control server, which answer any caller
   readonly pickRoutes: (
@@ -370,30 +366,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     return kind;
   };
 
-  // The backup is fetched while nixie runs, so a fetch that fails changes nothing.
-  const runRestore = async (
-    job: BackupJob,
-    snapshotID: string,
-    setsStoreAside: boolean,
-  ): Promise<void> => {
-    const folder = join(dirname(nixie.dataPath), 'fetched');
-
-    await rm(folder, { recursive: true, force: true });
-
-    // a fetch that was cut short leaves it, and the next one refuses while it is there
-    await rm(`${folder}.partial`, { recursive: true, force: true });
-
-    await job.fetch(snapshotID, folder);
-
-    await runRestart({
+  const runRestore = (folder: string, setsStoreAside: boolean): Promise<void> =>
+    runRestart({
       beforeStart: () => runStoreRestore(nixie, model, folder, setsStoreAside),
       afterStart: async () => {
         current.session = await openSession();
       },
     });
-
-    await rm(folder, { recursive: true });
-  };
 
   const control = serveControl(
     buildControlHandlers({
@@ -425,7 +404,6 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
           afterStart: () => {},
         }),
       runReset,
-      backupJob: options.backupJob,
       runRestore,
     }),
     { port: options.controlPort, routes: options.pickRoutes(nixie) },

@@ -7,6 +7,7 @@ import {
   seedStaleProjections,
 } from '@heynixie/events/test-utils';
 import { forgetAndReadTraces } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { readDone, readDoneValue } from '../../test-utils/read-done.ts';
 import { readRecalled } from '../../test-utils/read-recalled.ts';
@@ -34,7 +35,7 @@ async function setupTest(options: MemoryHostOptions = {}) {
   };
 }
 
-test('it forgets an item everywhere: by name, in search, in notices and in the store', async () => {
+test('it erases both versions and removes the item from recall, search and notices', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
@@ -65,21 +66,29 @@ test('it forgets an item everywhere: by name, in search, in notices and in the s
     named: readDone(named),
     searched: readRecalled(searched).items,
     notices: readDone(notices).notices,
-    stored: ctx.readStoreText().includes('heron'),
+    original: await ctx.readKindPayloads('memory.item-written'),
+    edit: await ctx.readKindPayloads('memory.item-edited'),
   }).toStrictEqual({
     named: { kind: 'recalled', items: [], missing: [written.itemID], after: null },
     searched: [],
     notices: [],
-    stored: false,
+    original: [{ kind: 'erased', why: 'forget', erasedAtMs: expect.any(Number) }],
+    edit: [{ kind: 'erased', why: 'forget', erasedAtMs: expect.any(Number) }],
   });
 });
 
-test('it keeps an item forgotten after a restart', async () => {
+test('it keeps the earlier recall result after restart but omits the forgotten item from a new recall', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
   );
+
+  const earlier = await ctx.assistant.act('memory.recall', { itemIDs: [written.itemID] });
+
+  invariant(earlier.kind === 'done', 'the first recall succeeded');
+
+  const before = await ctx.readActionPayloads(earlier.actionID);
 
   await ctx.owner.act('memory.forget', {
     items: [{ itemID: written.itemID, version: 1, state: 'active' }],
@@ -87,7 +96,11 @@ test('it keeps an item forgotten after a restart', async () => {
 
   const restarted = await ctx.restart();
   const named = await restarted.owner.act('memory.recall', { itemIDs: [written.itemID] });
+  const after = await restarted.readActionPayloads(earlier.actionID);
 
+  expect(readRecalled(earlier).items.map((item) => item.text)).toStrictEqual(['Likes rain']);
+  expect(before.settled?.kind).toBe('present');
+  expect(after.settled).toStrictEqual(before.settled);
   expect(readRecalled(named).missing).toStrictEqual([written.itemID]);
 });
 
@@ -106,8 +119,11 @@ test('it keeps an item whose cited source was forgotten, and shows the source as
 
   await ctx.forgetLetter(letter);
 
-  const named = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
-  const notices = await ctx.owner.act('memory.notices', {});
+  await seedStaleProjections(ctx.store);
+
+  const restarted = await ctx.restart();
+  const named = await restarted.owner.act('memory.recall', { itemIDs: [written.itemID] });
+  const notices = await restarted.owner.act('memory.notices', {});
 
   expect({
     item: readRecalled(named).items.map((item) => [item.text, item.sources]),

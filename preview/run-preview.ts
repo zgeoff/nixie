@@ -33,7 +33,6 @@ await runControlProgram({
   realModelPersona: TEST_PERSONA,
   commit: commit === undefined || commit === '' ? null : commit,
   resetRefusal: null,
-  backupJob: null,
   pickRoutes: (nixie) => ({ '/sign-in': (request) => answerSignIn(request, nixie) }),
   onServing: () => {},
   stopped,

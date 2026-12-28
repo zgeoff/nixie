@@ -193,14 +193,19 @@ type SendImpact = Impact & Required<Pick<Impact, 'uses' | 'price'>>;
 
 // An operation that sends says what each call uses and what it costs, so no limit or rule on either
 // misses one by accident. [] and 0 say that it uses nothing and is free.
+// Only an attempt check supplies the validated intent, so policy sees the committed recipients.
 export type SendFor<S extends Scope, Input, Output, Refusal, Intent, Sent> =
   | {
       readonly send?: undefined;
-      readonly impact: (input: Input, tx: CheckTx<S>) => Impact | Promise<Impact>;
+      readonly impact: (input: Input, tx: CheckTx<S>, intent?: Intent) => Impact | Promise<Impact>;
     }
   | {
       readonly send: Send<S, Intent, Sent, Output, Refusal>;
-      readonly impact: (input: Input, tx: CheckTx<S>) => SendImpact | Promise<SendImpact>;
+      readonly impact: (
+        input: Input,
+        tx: CheckTx<S>,
+        intent?: Intent,
+      ) => SendImpact | Promise<SendImpact>;
     };
 
 // ---------------------------------------------------------------------------------------------
@@ -279,7 +284,6 @@ export interface SendsTables {
 
     // the probes in a row that could not tell since the service last said it was still working
     failed_looks: number;
-    unknown_reason: UnknownReason | null;
 
     // a keyed digest of the service's own ID of what went
     found_digest: string | null;

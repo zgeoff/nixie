@@ -12,10 +12,10 @@ export function describeForgetRefusal(refusal: ForgetRefusal): string {
       () =>
         `nixie can't forget ${type} ${id}. Forgetting the action closes its pending work, but the question and any send keep their own records.`,
     )
-    .with(
-      { code: 'never-forgotten' },
-      (ended) =>
-        `Use the ${ended.endedBy} feature to remove ${type} ${id}. If you left it out, install it again first.`,
+    .with({ code: 'never-forgotten' }, (ended) =>
+      type === 'kernel.action'
+        ? `Install the ${ended.endedBy} feature again, then retry forgetting ${type} ${id}.`
+        : `Use the ${ended.endedBy} feature to remove ${type} ${id}. If you left it out, install it again first.`,
     )
     .exhaustive();
 }

@@ -40,7 +40,6 @@ async function setupTest() {
         to: join(folder, to),
         dataPath,
         filesDir: null,
-        backupDir: null,
         rootKeyPath: null,
         socketPath,
         print: (line) => {
@@ -114,7 +113,6 @@ test('it refuses a backup that a running nixie took on and did not finish within
       issueCode: implementer.issueCode.handler(() => ({ code: 'unused', expiresAtMs: 0 })),
       ping: implementer.ping.handler(() => ({})),
       backup: implementer.backup.handler(() => new Promise<never>(() => {})),
-      stageBackup: implementer.stageBackup.handler(() => ({ kind: 'staging' })),
       exportLog: implementer.exportLog.handler(() => ({ kind: 'asked' })),
       act: implementer.act.handler(() => ({ kind: 'asked' })),
     }),

@@ -1,6 +1,8 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { FORGOTTEN_REASON } from '../act/constants.ts';
 import { readIsActionForgotten } from '../act/read-is-action-forgotten.ts';
+import { writeSettled } from '../act/write-settled.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { Closing } from '../questions/close-question.ts';
 import { closeQuestion } from '../questions/close-question.ts';
@@ -27,6 +29,8 @@ export async function writeRestored(
   deps: SendsDeps,
   copy: StoreCopy,
 ): Promise<void> {
+  await closeErasedActions(ktx, deps);
+
   const heldAnswers = await ktx.db
     .selectFrom('kernel_held_answers')
     .selectAll()
@@ -83,7 +87,38 @@ export async function writeRestored(
   await withdrawForgottenQuestions(ktx, deps);
 }
 
-// Returns whether a forget made since the copy ended the send.
+// A legacy backup joined with later keys can lack the keys of an action that is unsettled in the
+// backup. Replay needs a terminal state, but no readable result or new notice.
+async function closeErasedActions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
+  const unfinished = await ktx.db
+    .selectFrom('kernel_actions')
+    .select('action_id')
+    .where('state', 'in', ['preparing', 'asked', 'sending'])
+    .orderBy('started_seq')
+    .execute();
+
+  for (const row of unfinished) {
+    const actionID = toTagged<ActionID>(row.action_id);
+    const subject = { type: 'kernel.action', id: actionID };
+
+    const erased = await deps.context.log.readIsErased(ktx.tx, subject);
+
+    if (erased) {
+      await writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: FORGOTTEN_REASON }, []);
+
+      await deps.context.log.erase(
+        ktx.tx,
+        { subject },
+        {
+          actorID: deps.context.yourActorID,
+          atMs: ktx.nowMs,
+        },
+      );
+    }
+  }
+}
+
+// Returns whether the restored action was already erased.
 async function writeRestoredSend(
   ktx: KernelWriteTx,
   deps: SendsDeps,
@@ -117,8 +152,7 @@ async function writeRestoredSend(
   return isForgotten;
 }
 
-// What was forgotten since the copy was taken is gone from it too, so a question about it would
-// show a card with no words.
+// A legacy backup can lack the keys for an action or card while the question is still open.
 async function withdrawForgottenQuestions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
   const open = await ktx.db
     .selectFrom('kernel_questions')
@@ -143,6 +177,7 @@ async function withdrawForgottenQuestions(ktx: KernelWriteTx, deps: SendsDeps): 
       await closeQuestion(ktx, deps.parts, question, {
         kind: 'withdrawn',
         by: { kind: 'forget', subject },
+        actionAlreadyErased: await deps.context.log.readIsErased(ktx.tx, subject),
       });
     }
   }

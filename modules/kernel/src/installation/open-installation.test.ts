@@ -518,7 +518,7 @@ test('#startHost refuses a table made without a feature that brings others', asy
   });
 });
 
-test('#startHost ends the upgrade before the first worker does its work, so nothing it forgets lands in a copy that keeps its keys', async () => {
+test('#startHost ends the upgrade before the first worker does its work', async () => {
   const ctx = await setupTest();
 
   const steps: string[] = [];

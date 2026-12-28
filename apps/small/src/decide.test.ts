@@ -183,11 +183,11 @@ test('it refuses a change in a script that you deny, with no card', async () => 
 test('it gives a script no operation that the thread that started it lacks', async () => {
   const ctx = setupTest();
 
-  const small = await ctx.runScript('return nixie.backups.stage({})');
+  const small = await ctx.runScript('return nixie.reminders.forget({})');
   const cards = await small.listCards();
 
   expect({ cards, result: small.readResults() }).toStrictEqual({
     cards: [],
-    result: [expect.stringContaining("nixie.backups.stage on line 1, which nixie doesn't have")],
+    result: [expect.stringContaining("nixie.reminders.forget on line 1, which nixie doesn't have")],
   });
 });

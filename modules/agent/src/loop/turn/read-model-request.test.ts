@@ -19,8 +19,8 @@ async function setupTest() {
     kind: LoopKind,
     clear: JsonObject,
     payload: JsonObject = {},
-    copies: readonly SubjectRef[] = [],
-  ) => garden.appendRecord({ kind, clear, payload, copies });
+    quotes: readonly SubjectRef[] = [],
+  ) => garden.appendRecord({ kind, clear, payload, quotes });
 
   const appendInput = async (turnID: string, messageID: string, text: string) => {
     const source = { type: 'threads.message', id: messageID };
@@ -93,7 +93,7 @@ async function setupTest() {
 
       await append(
         LOOP_KINDS.context,
-        { turnID, zone: 'UTC', sources: [], shownItems: [] },
+        { turnID, zone: 'UTC', shownItems: [] },
         { blocks: [{ title: 'Shelves', text: `The shelf of ${turnID} is oak.` }] },
       );
 
@@ -132,7 +132,7 @@ async function setupTest() {
     renewal: () =>
       append(
         LOOP_KINDS.renewed,
-        { reason: 'forget', zone: 'UTC', afterMessageID: null, sources: [] },
+        { reason: 'forget', zone: 'UTC', afterMessageID: null },
         { messages: [{ from: 'owner', atMs: 1, text: 'Is the jam ripe?' }] },
       ),
 

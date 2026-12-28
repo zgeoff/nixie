@@ -22,7 +22,6 @@ import {
   readMailbox,
   readMailboxToSendFrom,
 } from '../state/read-mailbox.ts';
-import { readMail } from '../state/read-mails.ts';
 import { toMailID } from '../state/to-mail-id.ts';
 import { toMessageDigest } from '../state/to-message-digest.ts';
 import { toThreadID } from '../state/to-thread-id.ts';
@@ -59,9 +58,6 @@ interface Draft {
 
   // null for a mail that starts a thread.
   readonly threadID: string | null;
-
-  // The mail that it answers, or null.
-  readonly answersID: string | null;
 }
 
 interface SharedInput {
@@ -99,7 +95,6 @@ const sendIntent = z.object({
   mailboxID: z.string(),
   threadID: z.string(),
   messageID: z.string(),
-  answersID: z.string().nullable(),
   to: z.array(z.string()),
   subject: z.string(),
   text: z.string(),
@@ -195,9 +190,13 @@ export function buildSendOperation<Input extends SharedInput>(
 
       return refusal === null ? undefined : refuseMail(refusal);
     },
-    impact: async (input, tx) => {
+    impact: async (input, tx, intent) => {
       const mailbox = await readMailboxToSendFrom(tx);
-      const draft = await shape.readDraft(tx, input);
+
+      const mailboxID = intent?.mailboxID ?? mailbox?.mailboxID;
+      const origins = mailbox?.mailboxID === mailboxID ? mailbox?.foundOrigins : undefined;
+
+      const draft = await (intent ?? shape.readDraft(tx, input));
 
       return {
         changesData: true,
@@ -205,8 +204,8 @@ export function buildSendOperation<Input extends SharedInput>(
         widensAccess: false,
         destinations:
           typeof draft === 'string' ? [] : draft.to.map((id) => ({ kind: 'address', id })),
-        contacts: [...host.origins, ...(mailbox?.foundOrigins ?? [])],
-        uses: mailbox === null ? [] : [{ type: MAILBOX_SUBJECT_TYPE, id: mailbox.mailboxID }],
+        contacts: [...host.origins, ...(origins ?? [])],
+        uses: mailboxID === undefined ? [] : [{ type: MAILBOX_SUBJECT_TYPE, id: mailboxID }],
         price: 0,
 
         // For a reply too, so one rule covers both.
@@ -295,7 +294,6 @@ export function buildSendOperation<Input extends SharedInput>(
         mailboxID: mailbox.mailboxID,
         threadID,
         messageID,
-        answersID: draft.answersID,
         to: [...draft.to],
         subject: draft.subject,
         text: input.text,
@@ -367,15 +365,17 @@ export function buildSendOperation<Input extends SharedInput>(
           ? deps.triggers.limitWaitForAsker(tx.wired, intent.mailID, untilMs)
           : deps.triggers.stopWaitForAsker(tx.wired, intent.mailID));
 
-        await (isDone
-          ? tx.append({
-              kind: MAIL_KINDS.sent,
-              subject,
+        if (!(await tx.readIsErased(subject))) {
+          await (isDone
+            ? tx.append({
+                kind: MAIL_KINDS.sent,
+                subject,
 
-              // null for a mail that you said went, which nobody could look up.
-              clear: { hostID: outcome.sent?.hostID ?? null },
-            })
-          : tx.append({ kind: MAIL_KINDS.failed, subject, clear: { mayHaveGone } }));
+                // null for a mail that you said went, which nobody could look up.
+                clear: { hostID: outcome.sent?.hostID ?? null },
+              })
+            : tx.append({ kind: MAIL_KINDS.failed, subject, clear: { mayHaveGone } }));
+        }
 
         return isDone
           ? done({
@@ -451,12 +451,6 @@ async function readSendingMailbox(
         changed: 'nothing',
       });
     }
-  }
-
-  const answered = intent.answersID === null ? undefined : await readMail(tx, intent.answersID);
-
-  if (answered === null) {
-    throw new SendRefusedError('the mail that it answers was forgotten', { changed: 'nothing' });
   }
 
   return mailbox;

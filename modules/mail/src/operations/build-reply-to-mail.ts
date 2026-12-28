@@ -26,7 +26,6 @@ export function buildReplyToMail(deps: SendDeps) {
             subject: reply.subject,
             references: reply.references,
             threadID: reply.threadID,
-            answersID: input.mailID,
           };
     },
     subjectEdit: null,

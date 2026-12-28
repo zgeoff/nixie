@@ -69,6 +69,7 @@ test('it names the task as it is called now, and opens its page at the message',
   const ctx = setupTest();
 
   ctx.updateTasks([buildMockTask({ name: 'Water the ferns' })]);
+  ctx.stub.updateValue('tasks.read', buildMockWholeTask({ threadID: 'tasks/task-1' }));
 
   const rendered = ctx.render();
 
@@ -76,7 +77,9 @@ test('it names the task as it is called now, and opens its page at the message',
     name: 'Sent a message to the task “Water the ferns”',
   });
 
-  expect(link).toHaveAttribute('href', '/tasks/task-1#at-2000');
+  await waitFor(() => {
+    expect(link).toHaveAttribute('href', '/tasks/task-1#at-2000');
+  });
 });
 
 test('it opens the earlier start of a one-off that the message went to', async () => {
@@ -180,8 +183,8 @@ test.each([
     text: '<tool-result source="untrusted" fence="f">\nWater now.\n</tool-result fence="f">',
     href: '/tasks/task-1?thread=tasks%2Ftask-1%2Fstart-1#at-3000',
   },
-  { text: null, href: null },
-])('it follows a queued message after delivery unless forgotten ($text)', async (row) => {
+  { text: null, href: '/tasks/task-1' },
+])('it keeps a queued send and links directly only to a readable delivery ($text)', async (row) => {
   const ctx = setupTest();
 
   ctx.updateTasks([buildMockTask({ isOngoing: false })]);
@@ -229,7 +232,7 @@ test("it opens the page alone for a message that waits for the task's next start
 test.each([
   ['is gone from the list', []],
   ['has lost its name', [buildMockTask({ name: null })]],
-])('it shows nothing once the task %s', async (_title, tasks) => {
+])('it keeps the sending action’s label without a link once the task %s', async (_title, tasks) => {
   const ctx = setupTest();
 
   ctx.updateTasks(tasks);
@@ -238,6 +241,7 @@ test.each([
 
   await waitFor(() => {
     expect(ctx.stub.calls).toHaveLength(1);
-    expect(rendered.queryByText(/Sent a message/u)).toBeNull();
+    expect(rendered.getByText('Sent a message to the task “Fern watch”')).toBeVisible();
+    expect(rendered.queryByRole('link')).toBeNull();
   });
 });

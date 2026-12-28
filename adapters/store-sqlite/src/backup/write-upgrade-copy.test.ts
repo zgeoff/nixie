@@ -17,7 +17,7 @@ import { openSqliteStore } from '../open-sqlite-store.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
 import { readStoreNames } from './read-store-names.ts';
-import { removeUpgradeKeys } from './remove-upgrade-keys.ts';
+import { removeUpgradeLeftovers } from './remove-upgrade-leftovers.ts';
 import { writeUpgradeCopy } from './write-upgrade-copy.ts';
 
 async function setupTest() {
@@ -113,7 +113,7 @@ async function setupTest() {
       for (let taken = 0; taken < count; taken += 1) {
         await writeCopy(store, 'nixie.db');
 
-        removeUpgradeKeys(readStoreNames(join(folder, 'nixie.db')));
+        removeUpgradeLeftovers(readStoreNames(join(folder, 'nixie.db')));
       }
     },
     writeBackup: (copied: Store, name: string) =>
@@ -126,7 +126,7 @@ async function setupTest() {
         lineID: crypto.randomUUID(),
       }),
     endUpgrade: (name: string) => {
-      removeUpgradeKeys(readStoreNames(join(folder, name)));
+      removeUpgradeLeftovers(readStoreNames(join(folder, name)));
     },
 
     // Restores the copy taken with this many sheds beside the store, and opens it.
@@ -191,7 +191,6 @@ async function setupTest() {
       writeFileSync(join(folder, 'nixie.db.upgrading'), '{"version":1,"fol');
     },
 
-    // What a kill between the mark and the keys leaves, as an upgrade ends: keys and no mark.
     removeMark: () => {
       rmSync(join(folder, 'nixie.db.upgrading'));
     },
@@ -248,12 +247,12 @@ test('it copies the store afresh when the mark was cut short', async () => {
   await ctx.writeCopy(ctx.store, 'nixie.db');
 
   expect(ctx.readCopies()).toStrictEqual([
-    { sheds: 1, files: ['nixie.db'] },
+    { sheds: 1, files: ['keys.db', 'nixie.db'] },
     { sheds: 2, files: ['keys.db', 'nixie.db'] },
   ]);
 });
 
-test('it takes the keys out of the copy once the upgrade ends, and the next upgrade copies again', async () => {
+test('it keeps a complete copy once the upgrade ends, and the next upgrade copies again', async () => {
   const ctx = await setupTest();
 
   await ctx.runSheds(ctx.store, 1);
@@ -267,15 +266,15 @@ test('it takes the keys out of the copy once the upgrade ends, and the next upgr
   await ctx.writeCopy(ctx.store, 'nixie.db');
 
   expect({ ended, next: ctx.readCopies() }).toStrictEqual({
-    ended: { copies: [{ sheds: 1, files: ['nixie.db'] }], hasMark: false },
+    ended: { copies: [{ sheds: 1, files: ['keys.db', 'nixie.db'] }], hasMark: false },
     next: [
-      { sheds: 1, files: ['nixie.db'] },
+      { sheds: 1, files: ['keys.db', 'nixie.db'] },
       { sheds: 2, files: ['keys.db', 'nixie.db'] },
     ],
   });
 });
 
-test('it takes the keys out of a copy whose mark has already gone', async () => {
+test('it keeps a complete copy whose mark has already gone', async () => {
   const ctx = await setupTest();
 
   await ctx.runSheds(ctx.store, 1);
@@ -284,10 +283,10 @@ test('it takes the keys out of a copy whose mark has already gone', async () => 
   ctx.removeMark();
   ctx.endUpgrade('nixie.db');
 
-  expect(ctx.readCopies()).toStrictEqual([{ sheds: 1, files: ['nixie.db'] }]);
+  expect(ctx.readCopies()).toStrictEqual([{ sheds: 1, files: ['keys.db', 'nixie.db'] }]);
 });
 
-test('it keeps the newest copy and the one before it, and only the newest keeps its keys', async () => {
+test('it keeps the newest copy and the one before it, each with its keys', async () => {
   const ctx = await setupTest();
 
   await ctx.runSheds(ctx.store, 1);
@@ -302,7 +301,7 @@ test('it keeps the newest copy and the one before it, and only the newest keeps 
   await ctx.writeCopy(ctx.store, 'nixie.db');
 
   expect(ctx.readCopies()).toStrictEqual([
-    { sheds: 4, files: ['nixie.db'] },
+    { sheds: 4, files: ['keys.db', 'nixie.db'] },
     { sheds: 5, files: ['keys.db', 'nixie.db'] },
   ]);
 });
@@ -348,7 +347,7 @@ test('it keeps the older copy with the same count of migrations when restored ol
     isOlderKept: ctx.readCopyData(1).equals(older),
   }).toStrictEqual({
     copies: [
-      { sheds: 1, files: ['nixie.db'] },
+      { sheds: 1, files: ['keys.db', 'nixie.db'] },
       { sheds: 1, files: ['keys.db', 'nixie.db'] },
     ],
     isOlderKept: true,
@@ -372,7 +371,7 @@ test('it keeps the copy just taken and the newest of those of higher versions, h
 
   expect(ctx.readCopies()).toStrictEqual([
     { sheds: 1, files: ['keys.db', 'nixie.db'] },
-    { sheds: 4, files: ['nixie.db'] },
+    { sheds: 4, files: ['keys.db', 'nixie.db'] },
   ]);
 });
 
@@ -432,7 +431,7 @@ test('it keeps the 2 newest copies when two earlier ones share a count of migrat
 
   expect({ copies: ctx.readCopies(), hasFirst: ctx.readHasFirstCopy(1) }).toStrictEqual({
     copies: [
-      { sheds: 2, files: ['nixie.db'] },
+      { sheds: 2, files: ['keys.db', 'nixie.db'] },
       { sheds: 3, files: ['keys.db', 'nixie.db'] },
     ],
     hasFirst: false,
@@ -462,7 +461,7 @@ test('it removes the older copies, oldest first, only until the new copy and its
   expect({ refusal, copies: ctx.readCopies(), lines: ctx.lines }).toStrictEqual({
     refusal: null,
     copies: [
-      { sheds: 2, files: ['nixie.db'] },
+      { sheds: 2, files: ['keys.db', 'nixie.db'] },
       { sheds: 3, files: ['keys.db', 'nixie.db'] },
     ],
     lines: [
@@ -497,7 +496,7 @@ test('it refuses an upgrade that would not fit even without the older copies, an
         /^the upgrade needs \d+ bytes free on the volume that holds the store, and 10 are free, or \d+ without the older upgrade copies/u,
       ),
     },
-    copies: [{ sheds: 1, files: ['nixie.db'] }],
+    copies: [{ sheds: 1, files: ['keys.db', 'nixie.db'] }],
     hasMark: false,
   });
 });

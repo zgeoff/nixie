@@ -1,6 +1,6 @@
 import type { ThreadToolUse } from '@heynixie/agent';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
-import type { ActionResult, Actor, Policy, SubjectRef } from '@heynixie/kernel';
+import type { ActionResult, Actor, Policy, Projection, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
@@ -12,7 +12,7 @@ import type { BenchScope } from '@heynixie/threads/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { createMoments } from '../create-moments.ts';
-import type { MomentOptions } from '../types.ts';
+import type { MomentOptions, MomentTables } from '../types.ts';
 import { buildGarden } from './build-garden.ts';
 import { parseFound, parseKept, parseMomentPage } from './parse-moment-page.ts';
 
@@ -22,6 +22,7 @@ const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
 type StepWork = (step: Step<BenchScope>) => Promise<unknown>;
 
 export interface MomentHostOptions {
+  readonly omitToolSubject?: boolean;
   readonly startMs?: number;
   readonly resultsKeptMs?: number;
 
@@ -170,9 +171,15 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
   };
 
   const first = createParts();
+  const feature = first.moments.feature;
+
+  const projections =
+    options.omitToolSubject === true
+      ? feature.projections.map(withMissingSubject)
+      : feature.projections;
 
   const started = await startTestHost({
-    features: first.features,
+    features: [{ ...feature, projections }, first.bench.feature, first.garden.feature] as const,
     services: first.services,
     actors: [USER, ASSISTANT],
     policy,
@@ -432,10 +439,6 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
               outcome: 'done',
             },
             payload: { input: null, result: 'dry '.repeat(200) },
-            references: [{ type: 'moments.moment', id: momentID }].map((target) => ({
-              role: 'copies',
-              target,
-            })),
           });
         }
       });
@@ -527,4 +530,29 @@ function formatMessage(message: Parameters<MomentOptions['wordForUser']>[1]): st
   const value = message.value;
 
   return value === null ? null : (findMessageType(message)?.formatWords?.(value) ?? null);
+}
+
+// Simulate a row from before the projection recorded the tool subject. Restart uses the current writer.
+function withMissingSubject(projection: Projection<MomentTables>): Projection<MomentTables> {
+  return {
+    ...projection,
+    apply: async (db, event) => {
+      await projection.apply(db, event);
+
+      if (event.kind === 'moments.tool-use-kept') {
+        await seedMissingSubject(db, event.eventID);
+      }
+    },
+  };
+}
+
+async function seedMissingSubject(
+  db: Parameters<Projection<MomentTables>['apply']>[0],
+  eventID: string,
+): Promise<void> {
+  await db
+    .updateTable('moments_tool_uses')
+    .set({ subject_id: null })
+    .where('event_id', '=', eventID)
+    .execute();
 }

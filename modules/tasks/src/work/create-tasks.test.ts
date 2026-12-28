@@ -2,9 +2,13 @@ import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestDistribution } from '@heynixie/test-distribution';
 import { threads } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { seedSettingsFault } from '../test-utils/seed-settings-fault.ts';
 import { createTasks } from './create-tasks.ts';
+import { readOpenRuns } from './state/read-open-runs.ts';
 import { buildMockTasksOptions } from './test-utils/build-mock-tasks-options.ts';
 
 async function setupTest() {
@@ -75,6 +79,121 @@ async function setupTest() {
     },
   };
 }
+
+test('it recovers missing task stops and transcript cleanup once after restoring a legacy copy with later keys', async () => {
+  const current: { feature?: ReturnType<typeof createTasks>['feature'] } = {};
+
+  const ctx = await startTestDistribution((given) => {
+    const tasks = createTasks(
+      buildMockTasksOptions({
+        threadID: given.threadID,
+        isOwner: (actor) => actor.id === given.owner.id,
+      }),
+    );
+
+    const feature = tasks.feature;
+
+    current.feature = feature;
+
+    return {
+      features: [
+        {
+          ...feature,
+          operations: {
+            'tasks.create': feature.operations['tasks.create'],
+            'tasks.send': feature.operations['tasks.send'],
+          },
+        },
+      ],
+    };
+  });
+
+  const running = await ctx.owner.act('tasks.create', { name: 'Peas', brief: 'Sow peas.' });
+
+  const resting = await ctx.owner.act('tasks.create', {
+    name: 'Beans',
+    brief: 'Sow beans.',
+    ongoing: true,
+  });
+
+  const asker = await ctx.owner.act('tasks.create', { name: 'Mint', brief: 'Sow mint.' });
+
+  invariant(current.feature, 'tasks started');
+
+  const [run] = await ctx.kernel.read(current.feature, (tx) => readOpenRuns(tx, running.taskID));
+  const [waiting] = await ctx.kernel.read(current.feature, (tx) => readOpenRuns(tx, asker.taskID));
+
+  invariant(run && waiting, 'both one-off tasks have open runs');
+
+  const caller = ctx.kernel.capability(['tasks.send'], {
+    cause: [
+      { type: 'tasks.task', id: asker.taskID },
+      { type: 'tasks.run', id: waiting.run_id },
+      { type: 'threads.thread', id: waiting.thread_id },
+    ],
+  });
+
+  const sent = await caller.act('tasks.send', {
+    to: running.taskID,
+    text: 'Which bed is free?',
+    asks: true,
+  });
+
+  invariant(sent.kind === 'done', 'the task asked its question');
+
+  // The later keys erase both tasks, but the legacy copy lacks the stops and cleanup events.
+  await ctx.kernel.write(current.feature, async (tx) => {
+    await tx.forget({ type: 'tasks.task', id: running.taskID });
+    await tx.forget({ type: 'tasks.task', id: resting.taskID });
+  });
+
+  await ctx.kernel.writeRestored({ copyID: 'older-copy', takenAtMs: ctx.kernel.clock.now() });
+  await ctx.restart();
+  await ctx.advanceTo(5000);
+  await ctx.restart();
+  await ctx.advanceTo(10_000);
+
+  const log = await ctx.kernel.readOpenedLog();
+
+  const notices = log.filter(
+    (event) =>
+      event.envelope.kind === 'threads.delivered' &&
+      event.envelope.clear['type'] === 'tasks.askEnded',
+  );
+
+  const notice = z.object({ value: z.json() });
+
+  const delivered = notices.map((event) => ({
+    threadID: event.envelope.clear['threadID'],
+    wakes: event.envelope.clear['wakes'],
+    value: notice.parse(JSON.parse(event.texts[0] ?? 'null')).value,
+  }));
+
+  expect(delivered).toStrictEqual([
+    { threadID: waiting.thread_id, wakes: true, value: { name: null, state: 'forgotten' } },
+  ]);
+
+  const envelopes = log.map((event) => event.envelope);
+  const finished = envelopes.filter((envelope) => envelope.kind === 'threads.finished');
+
+  const cleanup = envelopes.filter(
+    (envelope) =>
+      envelope.kind === 'tasks.run-ended' || envelope.kind.startsWith('tasks.transcript-'),
+  );
+
+  expect(finished.map((envelope) => envelope.subject.id)).toIncludeSameMembers([
+    run.thread_id,
+    `tasks/${resting.taskID}`,
+  ]);
+
+  const events = cleanup.map((event) => [event.kind, event.subject.id, event.clear]);
+
+  expect(events).toStrictEqual([
+    ['tasks.run-ended', run.run_id, { outcome: 'stopped' }],
+    ['tasks.transcript-queued', run.run_id, { threadID: run.thread_id }],
+    ['tasks.transcript-erased', run.run_id, { threadID: run.thread_id }],
+  ]);
+});
 
 test('it lets threads wake each other 20 times in a row until the user sets a number', async () => {
   const ctx = await setupTest();

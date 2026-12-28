@@ -1,14 +1,14 @@
 import { existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import { match } from 'ts-pattern';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
+import { COPY_FILES } from '../write-store-copy.ts';
+import { checkLiveStore } from './check-live-store.ts';
 import { RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
 import { isSystemError } from './is-system-error.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
-import { readStoreFiles } from './read-store-files.ts';
-import type { BackupRestoreRequest, RefusedRestore, RestoreWork, RestoredBackup } from './types.ts';
-import { writeLiveKeys } from './write-live-keys.ts';
-import type { LiveKeys } from './write-live-keys.ts';
+import type { BackupRestoreRequest, RestoreWork, RestoredBackup } from './types.ts';
 
 // Under the writer lock, so no start or backup meets a store part way through. A cut restore leaves
 // the old store or the restored one, whole, and a rerun clears what it left.
@@ -20,7 +20,7 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
   const restoring = `${storePath}${RESTORING_SUFFIX}`;
 
   // Another restore may put a store in place or move it while this one waits for the lock, and
-  // then the warning the user confirmed names the wrong keys.
+  // then the warning the user confirmed describes the wrong store.
   if (existsSync(request.dataPath) !== files.hasLive) {
     const change = files.hasLive
       ? `the store at ${request.dataPath} is gone`
@@ -45,80 +45,63 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
   }
 
   try {
-    return await writeJoinedStore(work, keysFolder, restoring);
+    return await writeJoinedStore(work, restoring);
   } catch (error) {
     // On a full disk, what is left of the join would keep the room that a rerun needs.
     removeLeftJoin(restoring);
     throw error;
+  } finally {
+    if (files.backupKeys === null) {
+      rmSync(keysFolder, { recursive: true, force: true });
+      rmSync(`${keysFolder}.partial`, { recursive: true, force: true });
+    }
   }
 }
 
-async function writeJoinedStore(
-  work: RestoreWork,
-  keysFolder: string,
-  restoring: string,
-): Promise<RestoredBackup> {
+async function writeJoinedStore(work: RestoreWork, restoring: string): Promise<RestoredBackup> {
   const request = work.request;
   const steps = work.steps;
   const files = work.files;
   const storePath = work.lock.realPath;
-  let isHeld: boolean;
+  const putsBack = files.hasLive ? await checkLiveStore(work) : false;
 
-  // The fresh copy holds the newest keys, so it goes before the swap: a forget after the restore
-  // reaches every key that remains.
-  try {
-    const keys: LiveKeys | RefusedRestore = files.hasLive
-      ? await writeLiveKeys(work, keysFolder)
-      : { kind: 'written', path: files.backupKeys, putsBack: false };
-
-    if (keys.kind === 'refused') {
-      return keys;
-    }
-
-    // The last close removes the log, so a log left now belongs to another connection, and may
-    // hold writes the store file lacks. The swap removes it, which would lose those writes.
-    if (files.hasLive && existsSync(`${storePath}-wal`)) {
-      return {
-        kind: 'refused',
-        reason: 'store-open',
-        detail: `another process has ${request.dataPath} open; close it, then run the restore again`,
-      };
-    }
-
-    const joined = await steps.restoreCopy({
-      dataPath: files.backupData,
-      apartPath: keys.path,
-      apart: KEY_TABLES,
-      storePath: restoring,
-      lineID: request.ids.uuid(),
-      putsBack: keys.putsBack,
-    });
-
-    if (joined.kind === 'refused') {
-      return {
-        kind: 'refused',
-        reason: joined.reason,
-        detail: formatJoinRefusal(request, readStoreFiles(request.dataPath, storePath), joined),
-      };
-    }
-
-    isHeld = joined.isCopy;
-  } finally {
-    rmSync(keysFolder, { recursive: true, force: true });
-    rmSync(`${keysFolder}.partial`, { recursive: true, force: true });
+  if (typeof putsBack !== 'boolean') {
+    return putsBack;
   }
+
+  // The last close removes the log, so a log left now belongs to another connection, and may
+  // hold writes the store file lacks. The swap removes it, which would lose those writes.
+  if (files.hasLive && existsSync(`${storePath}-wal`)) {
+    return {
+      kind: 'refused',
+      reason: 'store-open',
+      detail: `another process has ${request.dataPath} open; close it, then run the restore again`,
+    };
+  }
+
+  const joined = await steps.restoreCopy({
+    dataPath: files.backupData,
+    apartPath: files.backupKeys ?? join(`${storePath}${RESTORE_KEYS_SUFFIX}`, COPY_FILES.apart),
+    apart: KEY_TABLES,
+    storePath: restoring,
+    lineID: request.ids.uuid(),
+    putsBack,
+  });
+
+  if (joined.kind === 'refused') {
+    return {
+      kind: 'refused',
+      reason: joined.reason,
+      detail: formatJoinRefusal(request, joined),
+    };
+  }
+
+  const isHeld = joined.isCopy;
 
   // Before the swap, which puts the store on a new line: a kill after it would leave a store whose
   // files a rerun refuses to bring. Adding first only adds, so a rerun is safe.
   if (files.filesCopy !== null) {
     await steps.writeMissingFiles(files.filesCopy.from, files.filesCopy.to);
-  }
-
-  // The job would ship them as the newest backup, though they hold the store that goes.
-  if (request.backupDir !== null) {
-    work.progress.isClearingSets = true;
-
-    await steps.removeSets(request.backupDir);
   }
 
   // SQLite would replay the old store's log into the restored file.
@@ -141,26 +124,23 @@ async function writeJoinedStore(
 
 type RestoreRefusal = Extract<Awaited<ReturnType<typeof restoreStoreCopy>>, { kind: 'refused' }>;
 
-function formatJoinRefusal(
-  request: BackupRestoreRequest,
-  storeFiles: string,
-  joined: RestoreRefusal,
-): string {
+function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal): string {
   return match(joined.reason)
     .with(
       'no-mark',
       () =>
-        `the backup or the store's keys carry no copy mark; name a folder that nixie backup wrote. The store at ${request.dataPath} stays as it was`,
+        `The data and keys don't have matching backup IDs. Use both files from the same backup. The store at ${request.dataPath} stays as it was`,
     )
     .with(
       'apart-older',
-      () =>
-        `the store at ${request.dataPath} holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was. Restore an older backup, or move the store aside first with ${storeFiles}, to restore this one with its own keys, and anything you forgot after the backup comes back`,
-    )
-    .with(
       'apart-other-line',
       () =>
-        `the backup comes from another line of history than the store at ${request.dataPath}, such as another installation or a store restored since; it stays as it was. To restore the backup with its own keys, move the store aside first with ${storeFiles}, and anything you forgot after the backup comes back`,
+        `the backup's data and keys do not belong together. The store at ${request.dataPath} stays as it was. Restore a complete backup`,
+    )
+    .with(
+      'apart-incomplete',
+      () =>
+        `the backup's ${COPY_FILES.apart} doesn't hold as many keys as the backup recorded, so part of what it saved could never be read. The store at ${request.dataPath} stays as it was. Restore another backup`,
     )
     .with(
       'store-exists',

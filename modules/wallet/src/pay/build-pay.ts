@@ -55,7 +55,7 @@ export function buildPay<View extends CheckoutView>(kit: WalletKit, plan: PayOpt
     ],
     pins: { viewID: 'any', submit: 'any' },
 
-    // No result holds a part of a card, so it stays when the card goes.
+    // The result draws nothing from the card's secret, so activity doesn't list it as a source.
     sources: (_output, reads: readonly SubjectRef[]) =>
       reads.filter((read) => read.type !== SECRET_SUBJECT_TYPE),
     check: async (input, tx) => {
@@ -140,9 +140,11 @@ export function buildPay<View extends CheckoutView>(kit: WalletKit, plan: PayOpt
           return sent?.refusal;
         }
 
-        if (sent.kind === 'unconfirmed' && sent.page !== null) {
+        const item = { type: ITEM_SUBJECT_TYPE, id: intent.itemID };
+
+        if (sent.kind === 'unconfirmed' && sent.page !== null && !(await tx.readIsErased(item))) {
           await plan.files.save(tx.wired, sent.page, {
-            madeWith: { type: ITEM_SUBJECT_TYPE, id: intent.itemID },
+            madeWith: item,
             isListed: false,
           });
         }

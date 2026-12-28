@@ -151,7 +151,7 @@ async function readyLog(
         throw new StartRefusedError(installation.reason, installation.detail);
       }
 
-      // What was forgotten after the copy was taken has no key left, so it is forgotten here too.
+      // A legacy backup may have only later keys left. Erase unreadable rows before replay.
       if (copy !== null) {
         await log.eraseKeyless(tx, { actorID: 'kernel', atMs: request.nowMs });
       }

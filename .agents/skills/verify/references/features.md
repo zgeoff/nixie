@@ -56,10 +56,9 @@
 - [web](feature-web.md): Set the search key, search the web and read a page
 - [google](feature-google.md): Connect a Google account, and use its mail, calendar and files
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
-- [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
+- [backups](feature-backups.md): Make a backup by hand, and restore it
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
-- [health](feature-health.md): See how the plan sign-ins and the backups stand, and which part is
-  not ready
+- [health](feature-health.md): See how the plan sign-ins stand, and which part is not ready
 - [code](feature-code.md): Run a program in a sandbox, and see its card
 - [computer](feature-computer.md): Watch the assistant's computer, take it over, and hand it back
 - [files](feature-files.md): Find, open, save and forget the files nixie keeps

@@ -101,7 +101,6 @@ async function writeNewSendEvent(
           when_unknown: queued.whenUnknown,
           brought_by: queued.broughtBy ?? null,
           failed_looks: 0,
-          unknown_reason: null,
           found_digest: null,
           last_seq: event.seq,
         })
@@ -248,7 +247,6 @@ async function writeNewSendEvent(
         next_attempt_at_ms: unknown.probeAtMs,
         may_have_gone: 1,
         failed_looks: 0,
-        unknown_reason: unknown.reason,
         ...pickSpentAnswer(held),
       });
     })

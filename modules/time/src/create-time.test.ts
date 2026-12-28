@@ -638,7 +638,18 @@ test.each([
 ] as const)('it leaves no timer for a stopped wait for %s', async (on, match) => {
   const ctx = await setupTest('2027-06-01T00:00Z');
   const choreID = await ctx.create(on, match);
+  const waitID = await ctx.readWaitID(choreID);
 
+  const subject = { type: 'time.timer', id: waitID };
+
+  const forgotten = await ctx.act('kernel.forget', { subject });
+
+  expect(forgotten).toMatchObject({
+    kind: 'refused',
+    refusal: { code: 'never-forgotten', subject, endedBy: 'time' },
+  });
+
+  await ctx.restart();
   await ctx.act('chores.stop', { choreID });
 
   const pending = await ctx.countPending();

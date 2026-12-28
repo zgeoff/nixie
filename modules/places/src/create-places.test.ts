@@ -262,27 +262,26 @@ test.each<[string, (ctx: Awaited<ReturnType<typeof startPlacesHost>>) => Promise
     'to know it',
     (ctx) => ctx.assistant.act('places.propose-contact', { place: 'Sam@orchard.example' }),
   ],
-])(
-  'it leaves open the card that asks you %s once you forget the place',
-  async (_title, propose) => {
-    const ctx = await startPlacesHost();
-    const placeID = await ctx.mark('sam@orchard.example');
+])('it keeps the card asking %s open after you forget the place', async (_title, propose) => {
+  const ctx = await startPlacesHost();
+  const placeID = await ctx.mark('sam@orchard.example');
 
-    await propose(ctx);
+  await propose(ctx);
 
-    const traces = await ctx.readTraces('orchard.example', () =>
-      ctx.you.act('kernel.forget', { subject: { type: 'places.place', id: placeID } }),
-    );
+  const traces = await ctx.readTraces('orchard.example', () =>
+    ctx.you.act('kernel.forget', { subject: { type: 'places.place', id: placeID } }),
+  );
 
-    const open = await ctx.you.act('kernel.questions', { state: 'open' });
+  const open = await ctx.you.act('kernel.questions', { state: 'open' });
 
-    // the kernel keeps the input of an action that only opened what you forget
-    expect({ open, traces: traces.after }).toMatchObject({
-      open: { kind: 'done', value: [expect.anything()] },
-      traces: expect.arrayContaining(['log: kernel.action-started']),
-    });
-  },
-);
+  expect(traces.before).toContain('log: places.added');
+  expect(traces.after).not.toContain('log: places.added');
+
+  expect({ open, traces: traces.after }).toMatchObject({
+    open: { kind: 'done', value: [expect.anything()] },
+    traces: expect.arrayContaining(['log: kernel.action-started']),
+  });
+});
 
 test('it keeps a card of several places when you block one of them', async () => {
   const ctx = await startPlacesHost();

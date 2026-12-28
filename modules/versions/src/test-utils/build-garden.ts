@@ -4,7 +4,6 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type {
   Change,
-  ChangeOptions,
   CheckRefusal,
   ItemHead,
   ItemRead,
@@ -22,16 +21,12 @@ export type Bed = z.infer<typeof bedSchema>;
 
 const bedID = z.string().min(1);
 const base = z.number().int();
-const subjectType = z.templateLiteral([z.string(), '.', z.string()]);
-const target = z.object({ type: subjectType, id: z.string() });
-const references = z.array(z.object({ role: z.enum(['about', 'copies']), target }));
 const flagName = z.enum(['watered', 'shaded']);
 
 const bedChangeSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('write'),
     body: bedSchema,
-    references: references.optional(),
     flags: z.array(flagName).optional(),
   }),
   z.object({
@@ -39,7 +34,6 @@ const bedChangeSchema = z.discriminatedUnion('kind', [
     id: bedID,
     base,
     body: bedSchema,
-    references: references.optional(),
   }),
   z.object({ kind: z.literal('retire'), id: bedID, base }),
   z.object({ kind: z.literal('restore'), id: bedID, base }),
@@ -75,10 +69,7 @@ export function buildGarden() {
 
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: {
-      bed: { shortIDPrefix: 'bed', forget: 'plain' },
-      source: { shortIDPrefix: 'src', forget: 'plain' },
-    },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: beds.migrations,
   });
 
@@ -177,18 +168,10 @@ function runBedChange(
 ): Promise<VersionsResult<Bed>> {
   return match(input)
     .with({ kind: 'write' }, (write) =>
-      beds.write(tx, write.body, {
-        ...toChangeOptions(write.references),
-        ...(write.flags === undefined ? {} : { flags: write.flags }),
-      }),
+      beds.write(tx, write.body, toExactOptional({ flags: write.flags })),
     )
     .with({ kind: 'edit' }, (edit) =>
-      beds.edit(
-        tx,
-        toBedRef(beds, edit.id),
-        { base: edit.base, body: edit.body },
-        toChangeOptions(edit.references),
-      ),
+      beds.edit(tx, toBedRef(beds, edit.id), { base: edit.base, body: edit.body }),
     )
     .with({ kind: 'retire' }, (retire) => beds.retire(tx, toBedRef(beds, retire.id), retire.base))
     .with({ kind: 'restore' }, (restore) =>
@@ -199,10 +182,6 @@ function runBedChange(
     )
     .with({ kind: 'undo' }, (undo) => beds.undo(tx, undo.changeID))
     .exhaustive();
-}
-
-function toChangeOptions(given: z.infer<typeof references> | undefined): ChangeOptions {
-  return given === undefined ? {} : { references: given };
 }
 
 function toBedRef(beds: Beds, id: string) {

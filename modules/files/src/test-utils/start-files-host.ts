@@ -1,5 +1,9 @@
 import { EVENTS_OWNER } from '@heynixie/events';
-import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
+import {
+  seedDamagedPayload,
+  seedErasedFlag,
+  seedStaleProjections,
+} from '@heynixie/events/test-utils';
 import { defineFeature, field } from '@heynixie/kernel';
 import type { Actor, SubjectRef } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
@@ -63,12 +67,12 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
   const actInThread = (threadID: string, operation: string, input: unknown) =>
     act(ASSISTANT, [toThread(threadID)], operation, input);
 
-  const readSavedEventID = async (fileID: string) => {
+  const readEventID = async (fileID: string, kind: string) => {
     const event = await running.host.store.withReadTransaction((tx) =>
       EVENTS_OWNER.toTables(tx)
         .selectFrom('events_log')
         .select('event_id')
-        .where('kind', '=', FILE_KINDS.saved)
+        .where('kind', '=', kind)
         .where('subject_id', '=', fileID)
         .executeTakeFirstOrThrow(),
     );
@@ -227,14 +231,15 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
 
         return { files: rows, opens };
       }),
-    readKeptIDs: (savedBeforeMs: number) =>
-      running.host.host.readPorts((wired) =>
-        current.parts.service.listKept(wired, { savedBeforeMs }),
-      ),
     seedDamagedFile: async (fileID: string) => {
-      const eventID = await readSavedEventID(fileID);
+      const eventID = await readEventID(fileID, FILE_KINDS.saved);
 
       await seedDamagedPayload(running.host.store, eventID);
+    },
+    seedErasedStage: async (fileID: string) => {
+      const eventID = await readEventID(fileID, FILE_KINDS.staged);
+
+      await seedErasedFlag(running.host.store, eventID);
     },
 
     // Restarts on a store whose tables an older release filled, so each projection is due again.

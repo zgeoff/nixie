@@ -30,7 +30,6 @@ export function buildSendMail(deps: SendDeps) {
         subject: input.subject,
         references: [],
         threadID: null,
-        answersID: null,
       }),
     subjectEdit: ['subject'],
   });

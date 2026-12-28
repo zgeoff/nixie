@@ -16,7 +16,6 @@ async function runCLI(): Promise<void> {
     commit: getStepEnv(process.env, 'SHA'),
     images: {
       nixie: getStepEnv(process.env, 'NIXIE'),
-      backup: getStepEnv(process.env, 'BACKUP'),
       code: getStepEnv(process.env, 'CODE'),
       computer: getStepEnv(process.env, 'COMPUTER'),
       draw: getStepEnv(process.env, 'DRAW'),

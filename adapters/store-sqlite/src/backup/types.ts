@@ -2,10 +2,8 @@ import type { Clock, IDSource, Log } from '@heynixie/kernel';
 import type { openSqliteStore } from '../open-sqlite-store.ts';
 import type { HeldWriterLock, openWriterLock } from '../open-writer-lock.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
-import type { writeStoreCopy } from '../write-store-copy.ts';
 import type { readEveryByte } from './read-every-byte.ts';
 import type { Volume } from './read-volume.ts';
-import type { removeStagedSets } from './remove-staged-sets.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
 
 export interface UpgradeCopyRequest {
@@ -26,10 +24,7 @@ export interface BackupRestoreRequest {
   // The folder the files' bytes live in, or null when they live in the store.
   readonly filesDir: string | null;
 
-  // The folder nixie shares with the backup job, or null when no backups are staged.
-  readonly backupDir: string | null;
-
-  // The root key file that start reads, which neither folder may hold.
+  // The root key file that start reads, which the files folder may not hold.
   readonly rootKeyPath: string | null;
   readonly isConfirmed: boolean;
 
@@ -47,16 +42,12 @@ export interface RestoreSteps {
   // Reads the whole store at the data path, before anything opens it for writing.
   readonly readBytes: typeof readEveryByte;
 
-  // Opens the store at the data path, to copy its keys.
+  // Opens the store at the data path, to check its lock and whether this is a rollback.
   readonly openStore: typeof openSqliteStore;
-  readonly writeCopy: typeof writeStoreCopy;
   readonly restoreCopy: typeof restoreStoreCopy;
 
   // Adds the backup's files that the files' folder lacks, before the swap.
   readonly writeMissingFiles: typeof writeMissingFiles;
-
-  // Clears the sets that the replaced store staged, before the swap.
-  readonly removeSets: typeof removeStagedSets;
 
   // Renames the restored store over the one at the data path, in one step.
   readonly moveStore: (from: string, to: string) => void;
@@ -75,9 +66,6 @@ export type RefusedRestore = Extract<RestoredBackup, { kind: 'refused' }>;
 
 // How far a restore got, for the words of one that failed.
 export interface RestoreProgress {
-  // The sets for the backup job may be gone.
-  isClearingSets: boolean;
-
   // The end of a restore whose store is in place.
   restored: RestoredBackup | null;
 }
@@ -85,7 +73,9 @@ export interface RestoreProgress {
 export interface BackupFiles {
   readonly from: string;
   readonly backupData: string;
-  readonly backupKeys: string;
+
+  // Earlier releases removed keys.db after an upgrade started successfully.
+  readonly backupKeys: string | null;
   readonly hasLive: boolean;
 
   // The backup's files and the folder they go into, or null when the backup holds none.

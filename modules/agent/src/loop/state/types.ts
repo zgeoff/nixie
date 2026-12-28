@@ -203,7 +203,6 @@ export type LoopRecord = RecordBase &
         readonly turnID: string;
         readonly toolUseID: string;
         readonly outcome: ToolUseOutcome;
-        readonly sources: readonly SubjectRef[];
 
         // The items the result delivered, as namespace:id@version, while it stays in context.
         readonly shownItems: readonly string[];
@@ -298,7 +297,6 @@ export type LoopRecord = RecordBase &
         readonly kind: 'renewed';
         readonly reason: RenewalReason;
         readonly afterMessageID: string | null;
-        readonly sources: readonly SubjectRef[];
       } & ShownTime)
   );
 

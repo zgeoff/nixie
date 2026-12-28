@@ -15,8 +15,15 @@ export interface DescriptionChange {
 // Each line of a card that reads differently in its new drawing, the sentence first. Lines are paired by
 // their label, and the ones that share a label by their order.
 export function collectDescriptionChanges(before: Drawing, after: Drawing): DescriptionChange[] {
-  const old = buildLines(before);
-  const current = buildLines(after);
+  // File facts come from a live read. Never quote a name or point the new drawing no longer has.
+  const files = new Set(
+    after.fields.flatMap((field) =>
+      'file' in field && field.facts !== undefined ? [field.file.id] : [],
+    ),
+  );
+
+  const old = buildLines(before, files);
+  const current = buildLines(after, files);
 
   return [...new Set([...current.keys(), ...old.keys()])]
     .map((key) => ({
@@ -32,7 +39,7 @@ interface Line {
   readonly text: string;
 }
 
-function buildLines(drawing: Drawing): ReadonlyMap<string, Line> {
+function buildLines(drawing: Drawing, files: ReadonlySet<string>): ReadonlyMap<string, Line> {
   const counts = new Map<string, number>();
 
   const lines = [{ label: 'What it does', value: drawing.sentence }, ...drawing.fields].map(
@@ -43,7 +50,7 @@ function buildLines(drawing: Drawing): ReadonlyMap<string, Line> {
 
       return [
         `${field.label} ${String(count)}`,
-        { label: field.label, text: formatLine(field) },
+        { label: field.label, text: formatLine(field, files) },
       ] as const;
     },
   );
@@ -51,10 +58,14 @@ function buildLines(drawing: Drawing): ReadonlyMap<string, Line> {
   return new Map(lines);
 }
 
-function formatLine(field: QuestionField): string {
+function formatLine(field: QuestionField, files: ReadonlySet<string>): string {
   return match(field)
     .with({ html: P.string }, (page) => page.html)
-    .with({ file: P.nonNullable }, (file) => formatFileLine(file))
+    .with({ file: P.nonNullable }, (file) => {
+      const shown = files.has(file.file.id) ? file : { label: file.label, file: file.file };
+
+      return formatFileLine(shown);
+    })
     .with({ value: P.string }, (line) => line.value)
     .with({ edit: P.nonNullable }, () => 'a box to fill in')
     .exhaustive();

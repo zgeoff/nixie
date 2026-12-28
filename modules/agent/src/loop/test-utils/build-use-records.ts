@@ -30,7 +30,6 @@ export function buildUseRecords(seq: number, name: string) {
       kind: 'tool-use-ended',
       toolUseID: 'call-1',
       outcome: 'done',
-      sources: [],
       shownItems: [],
       endsTurn: false,
       hasChanged: false,

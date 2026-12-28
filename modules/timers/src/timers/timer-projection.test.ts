@@ -251,7 +251,7 @@ test('it backs off a deferred timer, keeping its due time', async () => {
   });
 });
 
-test('it drops a deferred timer live and after a rebuild when the subject it serves is erased', async () => {
+test('it drops a deferred timer live and on replay of a historical timer erasure', async () => {
   const ctx = await setupTest();
 
   const set = await ctx.append(
@@ -287,7 +287,7 @@ test('it drops a deferred timer live and after a rebuild when the subject it ser
   expect(rows).toStrictEqual({ live: [], rebuilt: [] });
 });
 
-test('it keeps a timer that serves another subject when one served subject is erased', async () => {
+test('it keeps the other timer when a historical erasure targets one timer directly', async () => {
   const ctx = await setupTest();
 
   await ctx.append(

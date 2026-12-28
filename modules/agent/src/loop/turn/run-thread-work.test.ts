@@ -64,7 +64,6 @@ test('it gives a context source the shown items it gave on the transcript, after
       {
         title: 'Pinned',
         text: 'Robin likes tea.',
-        sources: [{ type: 'memory.item', id: 'k3f9' }],
         shownItems: ['memory:k3f9@1'],
       },
     ]);
@@ -87,7 +86,7 @@ test('it rebuilds the transcript for a request refused for its size and answers 
   const ctx = await setupTest({
     tools: [buildNoteTool()],
     readContext: () => [
-      () => Promise.resolve([{ title: 'Memory', text: 'Robin shops on Saturdays.', sources: [] }]),
+      () => Promise.resolve([{ title: 'Memory', text: 'Robin shops on Saturdays.' }]),
     ],
   });
 
@@ -203,7 +202,7 @@ test.each([
     expect({ refused, log }).toStrictEqual({
       refused: ['turn', 'turn'],
       log: [
-        "turn failed: The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window, or forget the oversized record.",
+        "turn failed: The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window.",
         'said: Hello again.',
         'turn finished',
       ],
@@ -237,7 +236,7 @@ test.each([
     const log = await ctx.readLog();
 
     expect(log).toStrictEqual([
-      "turn failed: The newest message or tool result is larger than the model's context window, which is 50000 tokens. Choose a model with a larger window, or forget the oversized record.",
+      "turn failed: The newest message or tool result is larger than the model's context window, which is 50000 tokens. Choose a model with a larger window.",
     ]);
   },
 );
@@ -293,7 +292,7 @@ test.each<{ title: string; last: ScriptedReply; line: string }>([
   {
     title: 'says the transcript is too large',
     last: { fail: { error: 'overflow', detail: 'prompt is too long' } },
-    line: "turn failed: The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window, or forget the oversized record.",
+    line: "turn failed: The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window.",
   },
 ])(
   'it rebuilds once and $title when the compaction at the threshold fails and the turn is then refused for its size',
@@ -538,7 +537,7 @@ test('it sends nothing, stores no request and waits for you when the frame passe
         outcome: 'failed',
         failure: {
           text: expect.stringMatching(
-            /^This request holds \d+ bytes, more than the 6000 bytes that nixie sends a model at once, so nixie did not send it\. Forget the longest message or result in it, or start fresh\.$/u,
+            /^This request holds \d+ bytes, more than the 6000 bytes that nixie sends a model at once, so nixie did not send it\. Start fresh with a shorter message\.$/u,
           ),
           lastError: null,
         },
@@ -675,9 +674,7 @@ test('it hands the feature what an interrupted request used, which model it went
 
 test('it ends a request that a restart cut, tells the feature when it began, and answers once', async () => {
   const ctx = await setupTest({
-    readContext: () => [
-      () => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.', sources: [] }]),
-    ],
+    readContext: () => [() => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.' }])],
   });
 
   const cut = ctx.scriptHeld({ text: 'Half an answer' });
@@ -893,9 +890,7 @@ test('it offers each thread the tools its surface gives it, and the silent end',
 test("it opens a woken turn with the wake's words alone, and reads no context", async () => {
   const ctx = await setupTest({
     idleWake: { afterMs: 5000, renderText: (nowMs) => formatClockText(nowMs, 'UTC') },
-    readContext: () => [
-      () => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.', sources: [] }]),
-    ],
+    readContext: () => [() => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.' }])],
   });
 
   ctx.script({ text: 'Hello.' }, { text: 'Morning.' });
@@ -2779,9 +2774,7 @@ test('it cuts the wait once for the owner under a lasting overload, and waits ou
 
 test('it sends the same bytes for what it kept, across a restart and a change of your zone', async () => {
   const ctx = await setupTest({
-    readContext: () => [
-      () => Promise.resolve([{ title: 'Garden', text: 'The beans are up.', sources: [] }]),
-    ],
+    readContext: () => [() => Promise.resolve([{ title: 'Garden', text: 'The beans are up.' }])],
   });
 
   ctx.script(

@@ -1,6 +1,5 @@
-import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { Files } from '@heynixie/files';
-import type { Clock, PrepareContext, SubjectRef } from '@heynixie/kernel';
+import type { Clock, PrepareContext } from '@heynixie/kernel';
 import type { OpenSandbox, RefusingSandboxes } from '@heynixie/sandboxes';
 import { CODE_RUN_LIMITS, CODE_RUN_MESSAGES } from '../constants.ts';
 import type { CodeRunInput } from '../inputs/code-run-input.ts';
@@ -77,10 +76,6 @@ export async function prepareCodeRun(
   return {
     ...ending,
     staged: await stageWritten(plan.files, written, context),
-    inputs: collectSubjects([
-      ...entries.map((entry) => ({ type: FILE_SUBJECT_TYPE, id: entry.fileID })),
-      ...owned.subjects,
-    ]),
   };
 }
 
@@ -315,8 +310,4 @@ async function stageWritten(
   }
 
   return outputs;
-}
-
-function collectSubjects(subjects: readonly SubjectRef[]): readonly SubjectRef[] {
-  return [...new Map(subjects.map((ref) => [`${ref.type} ${ref.id}`, ref])).values()];
 }

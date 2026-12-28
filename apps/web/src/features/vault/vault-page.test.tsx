@@ -552,6 +552,29 @@ test('it forgets an entry only once you confirm', async () => {
 
 test.each([
   {
+    kind: 'password' as const,
+    question:
+      "Forget this entry for good? nixie erases its password and its words, and signs its own browser out of the entry's sites. Other records and past conversations stay.",
+  },
+  {
+    kind: 'card' as const,
+    question:
+      'Forget this entry for good? nixie erases its card and its words. Other records and past conversations stay.',
+  },
+])('it says what forgetting a $kind takes with it', async (row) => {
+  const ctx = setupTest();
+
+  const shown = await ctx.showEntries(ctx.buildEntry({ kind: row.kind }));
+
+  await userEvent.click(shown.rows.getByRole('button', { name: 'Forget' }));
+
+  expect(shown.rows.getByRole('group', { name: 'Forget this entry' })).toHaveTextContent(
+    row.question,
+  );
+});
+
+test.each([
+  {
     form: 'Add an entry',
     label: 'Label',
     fields: [

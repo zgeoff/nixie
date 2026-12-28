@@ -36,10 +36,7 @@ function setupTest() {
             ],
           }}
         />,
-        {
-          nixie: stub.nixie,
-          modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
-        },
+        { nixie: stub.nixie },
       ),
   };
 }
@@ -149,7 +146,7 @@ test('it forgets what a tool was given and what came back, and says what stays',
   expect(question).toHaveTextContent('Other records and past conversations stay.');
 
   expect(question).toHaveTextContent(
-    'Backups you made yourself can still contain it. nixie refreshes managed backups if enabled.',
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
   );
 
   const confirm = within(question).getByRole('button', { name: 'Forget for good' });
@@ -159,13 +156,19 @@ test('it forgets what a tool was given and what came back, and says what stays',
   });
 
   ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'failed', actionID: 'action-1', reason: 'the result was forgotten' },
+    result: {
+      kind: 'failed',
+      actionID: 'action-1',
+      reason: 'the record of this action was forgotten',
+    },
     input: { kind: 'forgotten' },
   });
 
   await ctx.user.click(confirm);
 
-  const line = await rendered.findByText('The shed keeps a copy for a week.');
+  const line = await rendered.findByText(
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+  );
 
   const calls = ctx.stub.calls.filter((call) => call.operation === 'kernel.forget');
 

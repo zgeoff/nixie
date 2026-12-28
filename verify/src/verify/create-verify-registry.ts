@@ -39,7 +39,6 @@ import { readModelReceived } from './read-model-received.ts';
 import { answerRecordingAction } from './recordings/answer-recording-action.ts';
 import { listenerReceivedCommand } from './recordings/listener-received-command.ts';
 import { runGoogleConnect } from './run-google-connect.ts';
-import { runHostCLI } from './run-host-cli.ts';
 import { runTaskAdvance } from './run-task-advance.ts';
 import { sendControlRequest } from './send-control-request.ts';
 import { signInCommand } from './sign-in-command.ts';
@@ -50,6 +49,7 @@ import { addTabSetups } from './tabs/add-tab-setups.ts';
 import { taskCommand } from './task-command.ts';
 import { toolServerAction } from './tool-server-action.ts';
 import { verifyFeatures } from './verify-features.ts';
+import { writeHostBackup } from './write-host-backup.ts';
 
 const downPartSchema = z.strictObject({ part: z.string(), reason: z.string() });
 
@@ -158,7 +158,7 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON's memory, or asks the JSON's askRecording question, when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --ask-recording it first asks the question in the JSON about the recording that the user sent last, or about the JSON's fileID, and only about the part between its `from` and `to`, with --computer it first uses the computer once for each step, whose use is a tool's name without computer_ and whose control is a control's name on the page last shown, with --gmail-watch it first waits for mail from that sender in the connected Google account, with --gmail-reply it first searches that account's mail and answers the newest mail it finds, with --calendar-create it first puts that event in the account's calendar, with --drive-create it first makes that file in its Drive, with --draw it first draws the JSON's prompt, or imports its file, then edits, names and pins that picture as the JSON's edit and pinAs say, with --server-tool it first finds and calls that tool of a connected server, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON's list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON's calls name, with its input, where {\"from\":\"<tool>\",\"where\":{\"name\":\"<name>\"},\"field\":\"<field>\"} stands for a value that an earlier result holds and $message stands for the ID of the user's newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --forget it first asks to forget the message or the tool call that the JSON names, with --keep-moment it first keeps the JSON's number of newest messages as a moment with its title, with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part, with --call-ring it first rings you for that reason, and with --call-brief it first passes those words to the last call. With --as only the turns of the task with that name take the reply, with --say-first the model writes those words before its first call, with --hold-seconds the reply shows its words, then stays open for that long, and with --working-line the small model answers with that line when nixie asks what the turn is doing",
+        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON's memory, or asks the JSON's askRecording question, when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --ask-recording it first asks the question in the JSON about the recording that the user sent last, or about the JSON's fileID, and only about the part between its `from` and `to`, with --computer it first uses the computer once for each step, whose use is a tool's name without computer_ and whose control is a control's name on the page last shown, with --gmail-watch it first waits for mail from that sender in the connected Google account, with --gmail-reply it first searches that account's mail and answers the newest mail it finds, with --calendar-create it first puts that event in the account's calendar, with --drive-create it first makes that file in its Drive, with --draw it first draws the JSON's prompt, or imports its file, then edits, names and pins that picture as the JSON's edit and pinAs say, with --server-tool it first finds and calls that tool of a connected server, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON's list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON's calls name, with its input, where {\"from\":\"<tool>\",\"where\":{\"name\":\"<name>\"},\"field\":\"<field>\"} stands for a value that an earlier result holds and $message stands for the ID of the user's newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --forget it first asks to forget the message or the tool call that the JSON names, with --keep-moment it first keeps the JSON's number of newest messages as a moment with its title, with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part, with --call-ring it first rings you for that reason, and with --call-brief it first passes those words to the last call. With --as only the turns of the task with that name take the reply, with --say-first the model writes those words before its first call, with --hold-seconds the reply shows its words, then stays open for that long, and with --working-line the small model answers with that line when nixie asks what the turn is doing",
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
@@ -252,45 +252,26 @@ export function createVerifyRegistry(env: Env): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateDisk, input),
     })
     .action({
-      name: 'stage-backup',
+      name: 'backup',
       summary:
-        'Ask for a backup on the host with `nixie stage-backup`, and return what it printed. When nixie refuses, the error holds its reason',
+        'Back nixie up on the host with `nixie backup --to` a new folder beside its store, and return the folder. When nixie refuses, the error holds its reason',
       effect: 'write',
-      input: z.strictObject({}),
-      data: z.strictObject({ printed: z.string() }),
-      run: async (_input, ctx) => {
-        const printed = await runHostCLI(ctx, ['stage-backup']);
-
-        return { printed: printed.trim() };
-      },
-    })
-    .action({
-      name: 'ship-backup',
-      summary:
-        'Have the backup job make one pass into storage on this disk, which needs restic on the PATH. With --storage broken, storage refuses the copy. It moves the clock a minute, so nixie hears of it at once',
-      effect: 'write',
+      targets: ['local'],
       timeoutMs: 120_000,
-      input: controlRoutes.shipBackup.input,
-      data: controlRoutes.shipBackup.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.shipBackup, input),
+      input: z.strictObject({}),
+      data: z.strictObject({ folder: z.string() }),
+      run: async (_input, ctx) => ({ folder: await writeHostBackup(ctx) }),
     })
     .action({
       name: 'restore-backup',
       summary:
-        'Stop nixie, put the backup whose data has the ID --snapshot in place, and start it again. nixie refuses a backup that the last restore left behind, taken after the restored one, unless --set-store-aside moves the store out of the way first. It signs every browser out, so run `sign-in` next',
+        'Stop nixie, put the backup in the folder --folder in place of its store with `nixie restore`, and start it again. Take the folder from `action backup`. Use --set-store-aside to simulate a fresh installation. It signs every browser out, so run `sign-in` next',
       effect: 'write',
+      targets: ['local'],
       timeoutMs: 120_000,
       input: controlRoutes.restoreBackup.input,
       data: controlRoutes.restoreBackup.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.restoreBackup, input),
-    })
-    .command({
-      path: ['backups'],
-      summary: 'List the backups in storage, each with its ID and the time the job shipped it',
-      effect: 'read',
-      args: z.strictObject({}),
-      data: controlRoutes.backups.output,
-      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.backups, {}),
     })
     .action({
       name: 'plan-sign-in',

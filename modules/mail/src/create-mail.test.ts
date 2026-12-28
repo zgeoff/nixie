@@ -758,6 +758,46 @@ test('it drops a mail that you approved more than 24 hours before it could go', 
   });
 });
 
+test.each([
+  ['taken', 'done'],
+  ['refused', 'sent'],
+] as const)(
+  'it keeps the queued mail erased when the service answers %s',
+  async (answer, result) => {
+    const ctx = await startMailHost();
+
+    await ctx.connect();
+    await ctx.act('kernel.pause', {});
+
+    ctx.service.answers.sends = answer;
+
+    await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Saturday', text: 'Hi' });
+
+    const queued = await ctx.listMail({ box: 'sent' });
+
+    const [mail] = queued.mails;
+
+    invariant(mail?.state === 'queued', 'one mail waits to go');
+
+    const forgotten = await ctx.act('mail.forget', { mailID: mail.mailID });
+
+    await ctx.act('kernel.resume', {});
+    await ctx.advance(1000);
+
+    const sent = await ctx.countEvents('mail.sent');
+    const failed = await ctx.countEvents('mail.failed');
+    const listed = await ctx.listMail({ box: 'sent' });
+
+    expect({
+      forgotten: forgotten.kind,
+      notices: ctx.listNotices().map((notice) => notice.kind),
+      sent,
+      failed,
+      mails: listed.mails,
+    }).toStrictEqual({ forgotten: 'done', notices: [result], sent: 0, failed: 0, mails: [] });
+  },
+);
+
 test('it drops a mail that could not go within 24 hours, and says so', async () => {
   const ctx = await startMailHost();
 
@@ -771,6 +811,52 @@ test('it drops a mail that could not go within 24 hours, and says so', async () 
   expect({ notices: ctx.listNotices(), sent: ctx.service.sent }).toMatchObject({
     notices: [{ kind: 'sent', outcome: { kind: 'failed', tooLate: true } }],
     sent: [],
+  });
+});
+
+test('it keeps in Activity the address that you disconnected', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.act('mail.disconnect', {});
+
+  const activity = await ctx.act('kernel.activity', {});
+
+  expect(activity).toMatchObject({
+    value: {
+      records: expect.arrayContaining([
+        expect.objectContaining({
+          operation: 'mail.disconnect',
+          summary: {
+            sentence: 'Disconnect the mailbox',
+            fields: [{ label: 'Address', value: 'nixie@mail.example' }],
+          },
+        }),
+      ]),
+    },
+  });
+});
+
+test('it keeps none of the words of a mail you forget in the Activity of the forget', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const mail = await ctx.takeIn({ subject: 'The plum order' });
+
+  await ctx.act('mail.forget', { mailID: mail.mailID });
+
+  const activity = await ctx.act('kernel.activity', {});
+
+  expect(activity).toMatchObject({
+    value: {
+      records: expect.arrayContaining([
+        expect.objectContaining({
+          operation: 'mail.forget',
+          summary: { sentence: 'Forget a mail', fields: [] },
+        }),
+      ]),
+    },
   });
 });
 
@@ -1011,6 +1097,37 @@ test('it refuses a new mail, before any card, while the mailbox is disconnected'
   expect({ refused, cards }).toMatchObject({
     refused: { kind: 'refused', refusal: { kind: 'no-mailbox' } },
     cards: [],
+  });
+});
+
+test('it sends a queued reply after the original mail is forgotten and nixie restarts', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    from: 'sam@example.org',
+    subject: 'Saturday',
+    messageID: 'asked@example.org',
+  });
+
+  await ctx.act('kernel.pause', {});
+
+  const queued = await ctx.act('mail.reply', { mailID: arrived.mailID, text: 'Ten works.' });
+  const forgotten = await ctx.act('mail.forget', { mailID: arrived.mailID });
+
+  await ctx.crash();
+  await ctx.act('kernel.resume', {});
+  await ctx.advance(5000);
+
+  expect({
+    queued: queued.kind,
+    forgotten: forgotten.kind,
+    sent: ctx.service.sent.map((taken) => taken.mail),
+  }).toMatchObject({
+    queued: 'sending',
+    forgotten: 'done',
+    sent: [{ to: ['sam@example.org'], subject: 'Re: Saturday', references: ['asked@example.org'] }],
   });
 });
 

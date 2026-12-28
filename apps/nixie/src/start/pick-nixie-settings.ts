@@ -17,12 +17,6 @@ import { pickWebSettings } from './pick-web-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
 
-interface BackupSettings {
-  // The folder nixie shares with the backup job.
-  readonly folder: string;
-  readonly everyMs: number;
-}
-
 interface RequestCopiesSettings {
   // The folder that the copies of model requests go in, sealed.
   readonly folder: string;
@@ -100,9 +94,6 @@ export interface NixieSettings extends PlanSettings {
   // reads it.
   readonly filesDir: string | null;
 
-  // Null makes no backups. Install never reads it.
-  readonly backup: BackupSettings | null;
-
   // Left out, nixie offers to keep no copies of model requests.
   readonly requestCopies?: RequestCopiesSettings;
 
@@ -174,7 +165,6 @@ export function pickNixieSettings(
         model: null,
         encoderDir: null,
         filesDir: null,
-        backup: null,
         network: pickNetworkSettings({}),
         texts: pickTextsSettings({}),
         web: pickWebSettings({}),
@@ -284,7 +274,6 @@ export function pickNixieSettings(
       model: model.kind === 'set' ? model.settings : null,
       encoderDir: settings.NIXIE_ENCODER_DIR ?? null,
       filesDir,
-      backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
       texts: pickTextsSettings(settings),
@@ -338,15 +327,6 @@ function pickServeSettings(settings: NixieEnvSettings): NixieServeSettings | nul
         hostname: settings.NIXIE_LISTEN ?? '127.0.0.1',
         origin: settings.NIXIE_ORIGIN ?? null,
       };
-}
-
-const DEFAULT_BACKUP_EVERY_MS = 60 * 60 * 1000;
-
-function pickBackupSettings(settings: NixieEnvSettings): BackupSettings | null {
-  const folder = settings.NIXIE_BACKUP_DIR;
-  const everyMs = settings.NIXIE_BACKUP_EVERY ?? DEFAULT_BACKUP_EVERY_MS;
-
-  return folder === undefined || everyMs === 'off' ? null : { folder, everyMs };
 }
 
 const DEFAULT_COPY_DAYS = 7;

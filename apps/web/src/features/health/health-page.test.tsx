@@ -24,20 +24,20 @@ test('it draws the note of each part as written under its name, and no part that
     status: 'ready',
     parts: [
       { part: 'store', isReady: true },
-      { part: 'backups', isReady: true, note: 'Last good backup: 4 Mar 2031, 11:12.' },
+      { part: 'mail', isReady: true, note: 'Last mail read: 4 Mar 2031, 11:12.' },
       { part: 'models', isReady: true, note: 'The orchard plan: signed in.' },
       { part: 'greenhouse', isReady: true, note: 'eGrow vents: shut.' },
     ],
   });
 
-  await ctx.page.findByText('Last good backup: 4 Mar 2031, 11:12.');
+  await ctx.page.findByText('Last mail read: 4 Mar 2031, 11:12.');
 
   expect({
     lines: ctx.readLines('Health'),
     headings: ctx.page.getAllByRole('heading').map((heading) => heading.textContent),
   }).toStrictEqual({
     lines: [
-      ['Backups', 'Last good backup: 4 Mar 2031, 11:12.'],
+      ['Mail', 'Last mail read: 4 Mar 2031, 11:12.'],
       ['Models', 'The orchard plan: signed in.'],
       ['Greenhouse', 'eGrow vents: shut.'],
     ],
@@ -52,9 +52,9 @@ test('it names each part that is not ready with its reason, apart from the notes
       { part: 'store', isReady: true },
       { part: 'disk', isReady: false, reason: 'the volume that holds nixie.db is 93% full' },
       {
-        part: 'backups',
+        part: 'files',
         isReady: false,
-        reason: 'no backup was received for two intervals. No backup has reached storage yet.',
+        reason: '2 files are missing from the folder. Put the folder back.',
       },
       { part: 'models', isReady: true, note: 'No plan is signed in.' },
     ],
@@ -66,7 +66,7 @@ test('it names each part that is not ready with its reason, apart from the notes
     notes: [['Models', 'No plan is signed in.']],
     failing: [
       ['Disk', 'The volume that holds nixie.db is 93% full'],
-      ['Backups', 'No backup was received for two intervals. No backup has reached storage yet.'],
+      ['Files', '2 files are missing from the folder. Put the folder back.'],
     ],
   });
 });

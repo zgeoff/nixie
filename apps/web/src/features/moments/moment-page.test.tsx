@@ -38,17 +38,11 @@ function setupTest() {
   const moments = buildMomentsModule({ memory: linked });
   const memory: WebModule<'memory'> = { name: 'memory' };
 
-  // stands for the module that says what the backups keep
-  const backups: WebModule<'backups'> = {
-    name: 'backups',
-    AfterForget: () => <p>Key backups: pending.</p>,
-  };
-
   return {
     stub,
     moments,
     user: userEvent.setup(),
-    open: (modules: readonly WebModule<string>[] = [moments, memory, backups]) =>
+    open: (modules: readonly WebModule<string>[] = [moments, memory]) =>
       renderWithRouter(
         <LiveProvider onRefused={() => {}}>
           <MomentPage memory={linked} momentID="moment-1" />
@@ -576,7 +570,7 @@ test('it takes a memory out of the search once the memory is forgotten', async (
 
   ctx.stub.updateValue('moments.find-items', { items: [] });
 
-  await ctx.pushEvent('events.erased');
+  await ctx.pushEvent('events.erased', { subject: { type: 'memory.item', id: 'item-2' } });
 
   await waitFor(() => {
     ctx.timer.advance(burstQuietMs);
@@ -963,7 +957,11 @@ test('it shows what a forget of the moment takes, forgets the version it showed,
     'The moment is forgotten.',
   );
 
-  expect(rendered.getByText('Key backups: pending.')).toBeInTheDocument();
+  expect(
+    rendered.getByText(
+      'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+    ),
+  ).toBeInTheDocument();
 
   expect(rendered.getByRole('link', { name: 'Back to the moments' })).toHaveAttribute(
     'href',

@@ -765,53 +765,60 @@ test('it reads the turns of each earlier page of messages by that page alone', a
   });
 });
 
-test('it reads both pages after an erase followed by a new message', async () => {
-  const ctx = setupTest();
+test.each([
+  { type: 'kernel.action', id: 'action-1', both: false },
+  { type: 'threads.message', id: 'msg-1', both: false },
+  { type: 'agent.thread', id: 'conversation', both: true },
+])(
+  'it refreshes the affected turn pages after erasing $type and receiving a message',
+  async (row) => {
+    const ctx = setupTest();
 
-  ctx.updatePages();
+    ctx.updatePages();
 
-  const page = renderConversation(ctx.stub, { linkedMessageID: 'old-0' });
+    const page = renderConversation(ctx.stub, { linkedMessageID: 'old-0' });
 
-  const reads = () =>
-    ctx.stub.calls.filter((call) => call.operation === 'agent.turns').map((call) => call.input);
+    const reads = () =>
+      ctx.stub.calls.filter((call) => call.operation === 'agent.turns').map((call) => call.input);
 
-  await page.rendered.findByText('The first word');
+    await page.rendered.findByText('The first word');
 
-  await waitFor(() => {
-    expect(reads()).toHaveLength(2);
-  });
+    await waitFor(() => {
+      expect(reads()).toHaveLength(2);
+    });
 
-  page.open();
+    page.open();
 
-  await waitFor(() => {
-    expect(reads()).toHaveLength(4);
-  });
+    await waitFor(() => {
+      expect(reads()).toHaveLength(4);
+    });
 
-  page.tell(
-    buildMockWireEvent({
-      seq: 2,
-      eventKind: 'events.erased',
-      subject: { type: 'kernel.action', id: 'action-1' },
-    }),
-  );
+    page.tell(
+      buildMockWireEvent({
+        seq: 2,
+        eventKind: 'events.erased',
+        subject: { type: row.type, id: row.id },
+      }),
+    );
 
-  page.tell(
-    buildMockWireEvent({
-      seq: 3,
-      eventKind: 'agent.message',
-      subject: { type: 'agent.thread', id: 'conversation' },
-    }),
-  );
+    page.tell(
+      buildMockWireEvent({
+        seq: 3,
+        eventKind: 'agent.message',
+        subject: { type: 'agent.thread', id: 'conversation' },
+      }),
+    );
 
-  await waitFor(() => {
-    ctx.timer.advance(1000);
+    await waitFor(() => {
+      ctx.timer.advance(1000);
 
-    expect(reads().slice(4)).toIncludeSameMembers([
-      { threadID: 'conversation', sinceMs: ctx.startMs },
-      { threadID: 'conversation', sinceMs: 0, untilMs: ctx.startMs },
-    ]);
-  });
-});
+      expect(reads().slice(4)).toIncludeSameMembers([
+        { threadID: 'conversation', sinceMs: ctx.startMs },
+        ...(row.both ? [{ threadID: 'conversation', sinceMs: 0, untilMs: ctx.startMs }] : []),
+      ]);
+    });
+  },
+);
 
 test('it lets the first read of an earlier page land in a burst of events, then reads it once more', async () => {
   const ctx = setupTest();
@@ -1038,7 +1045,11 @@ test('it drops the words of a tool that you forget in the conversation, with no 
   ctx.stub.hold('kernel.activity');
 
   ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'failed', actionID: 'action-1', reason: 'the result was forgotten' },
+    result: {
+      kind: 'failed',
+      actionID: 'action-1',
+      reason: 'the record of this action was forgotten',
+    },
     input: { kind: 'forgotten' },
   });
 

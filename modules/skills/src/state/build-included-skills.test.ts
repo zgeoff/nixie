@@ -139,7 +139,6 @@ test('it shows the skill before a tool that it covers, once', async () => {
     first: {
       kind: 'stop',
       text: expect.stringContaining('Sow thinly.'),
-      sources: [],
       shownItems: [expect.stringMatching(/^skills:beds-sowing-[0-9a-f]{8}@1$/u)],
     },
     second: { kind: 'run' },

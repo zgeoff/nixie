@@ -135,8 +135,9 @@ export interface SecretReplaceRequest {
   readonly value: string;
   readonly base: number;
 
-  // What becomes of the value replaced. A sign-in that nixie renews by itself drops it, which counts
-  // as no forget.
+  // What becomes of the value replaced. A forget erases it even when damaged, and wakes the workers
+  // that wait for a forget. A drop erases only an intact one and wakes none of them, so a sign-in
+  // that nixie renews by itself never destroys a damaged record.
   readonly old: 'forgotten' | 'dropped';
 
   // replaced when left out

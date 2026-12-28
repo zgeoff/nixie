@@ -61,12 +61,16 @@ test('it folds the same rows after a record key is gone, and counts as a forget'
   await ctx.store.withWriteTransaction((tx) => ctx.log.syncProjections(tx));
 
   const rebuilt = await ctx.readNotes();
-  const lastForgetSeq = await ctx.store.withReadTransaction((tx) => ctx.log.readLastForgetSeq(tx));
+  const lost = await ctx.store.withReadTransaction((tx) => ctx.log.readPayload(tx, 'e-1'));
 
-  expect({ erased, texts: live.map((row) => row.text), rebuilt, lastForgetSeq }).toStrictEqual({
+  // The third event is the log's own record of the erasure.
+  const headSeq = await ctx.store.withReadTransaction((tx) => ctx.log.readHeadSeq(tx));
+
+  expect({ erased, texts: live.map((row) => row.text), rebuilt, lost, headSeq }).toStrictEqual({
     erased: 1,
     texts: [null, 'e-2'],
     rebuilt: live,
-    lastForgetSeq: 3,
+    lost: { kind: 'erased', erasedAtMs: 2, why: 'forget' },
+    headSeq: 3,
   });
 });

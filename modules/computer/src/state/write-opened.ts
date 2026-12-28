@@ -6,8 +6,6 @@ import { readControl } from './read-control.ts';
 export interface OpenedNote {
   readonly actionID: string;
 
-  // The thread that the action worked for, or null for none.
-  readonly threadID: string | null;
   readonly isNewDisk: boolean;
 }
 
