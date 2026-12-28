@@ -150,7 +150,7 @@ const toolUseEnded = z.object({
   sources: z.array(subjectRef).default([]),
   shownItems: shownItems.default([]),
   loads: z.array(z.string()).default([]),
-  untraced: z.boolean().default(false),
+  untraced: z.boolean().optional(),
   endsTurn: z.boolean().default(false),
   questionShortID: z.string().exactOptional(),
   hasChanged: z.boolean().default(false),
@@ -245,9 +245,9 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
       ...parseStored(kind, toolUseStarted, clear),
     }))
     .with(LOOP_KINDS.toolUseEnded, (kind) => {
-      const { untraced, ...ended } = parseStored(kind, toolUseEnded, clear);
+      const { untraced: _, ...ended } = parseStored(kind, toolUseEnded, clear);
 
-      return { kind: 'tool-use-ended', ...ended, isUntraced: untraced };
+      return { kind: 'tool-use-ended', ...ended };
     })
     .with(LOOP_KINDS.requestEnded, (kind) => ({
       kind: 'request-ended',

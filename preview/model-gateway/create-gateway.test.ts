@@ -129,7 +129,9 @@ test('it forwards bytes and query to a local stand-in without following redirect
     'identity',
   ]);
 
-  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 0 } } } });
+  const micros = body.length + 4096 + 50;
+
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros } } } });
 });
 
 test.each([
@@ -806,18 +808,30 @@ test('it refuses when another reply trips the limit during upload', async () => 
   expect(ctx.calls).toHaveLength(1);
 });
 
-test('it logs only the status of a refusal and returns its body', async () => {
+test.each([500, 502, 504])('it estimates spend and relays an upstream %i', async (status) => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+  const micros = body.length + 4096 + 50;
+
+  ctx.setReply(() => new Response('interrupted', { status }));
+
+  const response = await ctx.post(body);
+
+  expect([response.status, await response.text()]).toStrictEqual([status, 'interrupted']);
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { month: { micros } } } });
+});
+
+test.each([401, 429, 503, 529])('it logs only the status of a free %i', async (status) => {
   const ctx = setupTest('2026-03-30');
   const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
 
-  ctx.setReply(() => new Response('invented private reply', { status: 429 }));
+  ctx.setReply(() => new Response('invented private reply', { status }));
 
   const response = await ctx.post(body);
   const text = await response.text();
 
-  expect(response.status).toBe(429);
-  expect(text).toBe('invented private reply');
-  expect(ctx.lines).toStrictEqual(['{"event":"upstream.refused","status":429}']);
+  expect([response.status, text]).toStrictEqual([status, 'invented private reply']);
+  expect(ctx.lines).toStrictEqual([JSON.stringify({ event: 'upstream.refused', status })]);
   expect(ctx.read()).toMatchObject({ providers: { anthropic: { month: { micros: 0 } } } });
 });
 
@@ -966,17 +980,48 @@ test.each([
   expect(ctx.read()).toMatchObject({ providers: { anthropic: { month: { micros } } } });
 });
 
-test('it preserves a released counter above the limit and its original trip time on restart', async () => {
+test.each([
+  { cache: {}, micros: 51_520 },
+  { cache: { ephemeral_5m_input_tokens: 80, ephemeral_1h_input_tokens: null }, micros: 51_570 },
+  { cache: { ephemeral_1h_input_tokens: 0 }, micros: 9904 },
+])('it charges $micros micros after a partial cache update', async (row) => {
+  const micros = row.micros;
   const ctx = setupTest('2026-03-30');
   const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
-  const trippedAt = '2026-03-30T10:00:00.000Z';
+  const usage = { input_tokens: 99_000, cache_creation: { ephemeral_1h_input_tokens: 2000 } };
+
+  const events = [
+    { type: 'message_start', message: { usage } },
+    { type: 'message_delta', usage: { output_tokens: 8, cache_creation: row.cache } },
+    { type: 'message_stop' },
+  ];
+
+  const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
+
+  ctx.setReply(() => new Response(text, { headers: { 'content-type': 'text/event-stream' } }));
+
+  const response = await ctx.post(body);
+
+  await response.text();
+
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { month: { micros } } } });
+});
+
+test.each([
+  { raise: null, trippedAt: '2026-03-30T10:00:00.000Z', monthLimit: 2 },
+  { raise: 3, trippedAt: null, monthLimit: 4 },
+])('it enforces configured limits on restart with legacy raise $raise', async (row) => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+
+  ctx.config.limits.month = row.monthLimit;
 
   const day = {
     start: '2026-03-30',
     resetsAt: '2026-03-31T00:00:00.000Z',
     micros: 2_000_001,
-    raise: null,
-    trippedAt,
+    raise: row.raise,
+    trippedAt: row.trippedAt,
   };
 
   const month = { ...day, start: '2026-03-01', resetsAt: '2026-04-01T00:00:00.000Z' };
@@ -999,7 +1044,13 @@ test('it preserves a released counter above the limit and its original trip time
 
   expect(response.status).toBe(403);
   expect(ctx.calls).toStrictEqual([]);
-  expect(ctx.read()).toStrictEqual(stored);
+
+  const expectedDay = { ...day, trippedAt: row.trippedAt ?? '2026-03-30T00:00:00.000Z' };
+
+  expect(ctx.read()).toStrictEqual({
+    ...stored,
+    providers: { anthropic: { day: expectedDay, month } },
+  });
 });
 
 test('it takes the price boundary and spending limits from the checked-in configuration', () => {

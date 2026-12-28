@@ -32,7 +32,6 @@ export function buildUseRecords(seq: number, name: string) {
       outcome: 'done',
       sources: [],
       shownItems: [],
-      isUntraced: false,
       endsTurn: false,
       hasChanged: false,
       loads: [],

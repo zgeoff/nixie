@@ -121,10 +121,15 @@ export function createGateway(
     };
 
     if (!upstream.ok || upstream.body === null) {
-      finish(latest, !upstream.ok, 'no_usage');
+      const refused = isRefusal(upstream.status);
+      const reason = upstream.ok ? 'no_usage' : 'upstream_failed';
 
-      if (!upstream.ok) {
+      finish(latest, refused, reason);
+
+      if (refused) {
         log({ event: 'upstream.refused', status: upstream.status });
+      } else if (!upstream.ok) {
+        log({ event: 'upstream.failed' });
       }
 
       const text = upstream.body === null ? null : await upstream.text().catch(() => null);
@@ -279,4 +284,8 @@ function buildDownstreamHeaders(received: Headers): Headers {
   }
 
   return headers;
+}
+
+function isRefusal(status: number): boolean {
+  return (status >= 400 && status < 500) || status === 503 || status === 529;
 }

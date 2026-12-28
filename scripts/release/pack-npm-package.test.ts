@@ -26,6 +26,62 @@ test('it packs the Kubernetes component with its types and the backup image of i
   expect(types).toInclude("from './create-nixie.js'");
 });
 
+test('it loads the Kubernetes component from the tarball with both Pulumi peers', async () => {
+  const tarball = await packNpmPackage({
+    folder: 'deploy/pulumi-k8s',
+    version: '1.2.3',
+    outputPath: createTempDir('nixie-pack').path,
+    backupImage: 'ghcr.io/example/nixie-backup:1.2.3',
+  });
+
+  const consumer = createTempDir('nixie-pulumi').path;
+  const modules = join(consumer, 'node_modules');
+  const component = join(modules, '@heynixie/pulumi-k8s');
+  const dependencies = join(import.meta.dir, '../../deploy/pulumi-k8s/node_modules');
+
+  await mkdir(component, { recursive: true });
+  await $`tar -xzf ${tarball} --strip-components=1 -C ${component}`;
+  await symlink(join(dependencies, '@pulumi'), join(modules, '@pulumi'));
+  await symlink(join(dependencies, 'tiny-invariant'), join(modules, 'tiny-invariant'));
+
+  await Bun.write(
+    join(consumer, 'program.mts'),
+    `
+    import { createNixie, type NixieArgs } from '@heynixie/pulumi-k8s';
+    import type { core } from '@pulumi/kubernetes';
+    import type { ComponentResourceOptions } from '@pulumi/pulumi';
+
+    export function createService(args: NixieArgs, options: ComponentResourceOptions): core.v1.Service {
+      return createNixie('example', args, options).service;
+    }
+
+  `,
+  );
+
+  const smokeTest = `
+    import { createNixie } from '@heynixie/pulumi-k8s';
+    if (typeof createNixie !== 'function') throw new Error('Missing createNixie export');
+  `;
+
+  const [result, loaded] = await Promise.all([
+    $`tsc --noEmit --strict --module nodenext --skipLibCheck false program.mts`
+      .cwd(consumer)
+      .quiet()
+      .nothrow(),
+    $`node --input-type=module --eval ${smokeTest}`.cwd(consumer).quiet().nothrow(),
+  ]);
+
+  expect({ exitCode: result.exitCode, output: result.text() }).toStrictEqual({
+    exitCode: 0,
+    output: '',
+  });
+
+  expect({ exitCode: loaded.exitCode, errors: loaded.stderr.toString() }).toStrictEqual({
+    exitCode: 0,
+    errors: '',
+  });
+});
+
 test.each(['deploy/pulumi-k8s', 'libs/contract'])('it packs the README of %s', async (folder) => {
   const tarball = await packNpmPackage({
     folder,

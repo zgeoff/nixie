@@ -212,7 +212,6 @@ export type LoopRecord = RecordBase &
         readonly loads: readonly string[];
 
         // The tool use finished, but nixie could not see what its words came from.
-        readonly isUntraced: boolean;
 
         // The tool use ended the turn, as the silent end does.
         readonly endsTurn: boolean;
