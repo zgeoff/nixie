@@ -180,8 +180,8 @@ export async function applyAction(
           );
         }
 
-        // If this operation forgot its own item, save the receipt as it looks now. Otherwise the
-        // receipt itself can put a fresh copy of the deleted text in activity.
+        // If this operation forgot an item that it was about, save the receipt as it looks now.
+        // Otherwise the receipt itself can put a fresh copy of the deleted text in activity.
         if (drawn !== null && hasForgottenItem(request, forgotten)) {
           drawn = await drawDescription(deps, inner, request);
         }
