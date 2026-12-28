@@ -54,9 +54,8 @@ A refusal reads `refused <reason>:` and the cause. These need more from you:
 - The contents of your files, and the keys that open them. The log records each file's name and
   size.
 - The payload of each event nixie erased before the export. Its row has `erased` as its
-  `payload_status`. When known, `erased_at` gives the time and `erased_by` gives the reason
-  (`forget`, `expiry` or `dropped`). For events imported after erasure, either field or both can be
-  null.
+  `payload_status`. Check `erased_at` for the time and `erased_by` for the reason (`forget`,
+  `expiry` or `dropped`). For events imported after erasure, either field or both can be null.
 
 When an old message quotes a secret, the export takes the secret out of the message, except for a
 value shorter than 8 characters or a secret you have since removed. If you ever typed such a secret

@@ -55,15 +55,15 @@ bun verify action script-reply --tool-calls '{"calls":[{"name":"notebook_write",
 ```
 
 When the reply arrives, read the result of `notebook_write` before sending another message. Keep the
-short ID, such as `nte_7m2a`, for later calls. The two-note example ends with a link, so use the
-single write above to get the write result.
+short ID, such as `nte_7m2a`, for later calls. Use the checklist example because the last tool call
+in the two-note example links the notes.
 
 ```wringer
 bun verify model input
 ```
 
 To check an item, queue the change with that short ID and send a message. Then open the note. The
-page leaves the checked item out until you tick "Show checked":
+page leaves the checked item out until you tick "Show checked".
 
 ```wringer
 bun verify action script-reply --tool-calls '{"calls":[{"name":"notebook_edit_checklist","input":{"noteID":"<short ID>","version":1,"changes":[{"check":1}]}}]}' --text 'Checked off.'
@@ -92,10 +92,10 @@ requests that name the note by its short ID. Expect more than 0:
 bun verify model received --text 'forgot note <short ID>'
 ```
 
-To have the assistant ask to forget a note, use the short ID from a single write of a note that
-still exists. Queue the request and send a message. Then approve the card as the
-[approvals map](feature-approvals.md) says, and open the note's page again. Expect "No note has this
-ID.":
+To have the assistant ask to forget a note, choose a note that still exists. Use the short ID from
+its single `notebook_write` call to queue the request. Send a message. Then
+[approve the card](feature-approvals.md) and open the note's page again. Expect "No note has this
+ID."
 
 ```wringer
 bun verify action script-reply --forget-note '<short ID>' --text 'I asked you about that note.'

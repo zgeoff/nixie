@@ -26,8 +26,8 @@ tool or a model because of its cost.
 ## How to drive it
 
 Check web charges only on `local` with the scripted model. On `preview`, a search can cost money.
-Make a search as the [web map](feature-web.md) says. Then open the page and read the charge under
-"Web search":
+Follow the [web map](feature-web.md) to search. Then open the page and read the charge under "Web
+search".
 
 ```wringer
 bun verify browser goto /spending

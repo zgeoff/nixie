@@ -19,13 +19,10 @@ You and the model share short IDs. The regular tools and the typed client transl
 short IDs and back, so a feature doesn't handle short IDs. A feature may look one up itself when the
 model wrote it inside text that nixie stores as written, such as a script. An erased subject's short
 ID resolves to "not found". Lookup takes the whole string. An imported short ID can have an
-underscore or omit it.
+underscore or omit it. Every new short ID includes the underscore.
 
-## Current client behavior
-
-The typed client still differs from this decision. When you call an operation that takes a stored
-ID, pass the ID you got from its list or read operation. The client sends that value unchanged. The
-assistant can use short IDs in [tool calls](../architecture/platform/event-log.md).
+Before you call an operation, check
+[which IDs the typed client takes today](../architecture/platform/event-log.md).
 
 ## Why
 
