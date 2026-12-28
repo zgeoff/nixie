@@ -38,7 +38,7 @@ test('it lists the tools, the places and each setting of a first card', () => {
     operations: ['garden.water', 'garden.dig'],
     places: ['host seeds.test', 'address'],
     settings: [
-      { label: 'Cap for each task run', before: null, after: ['$2.50'] },
+      { label: 'Accounts', before: null, after: ['$2.50'] },
       { label: 'Skills', before: null, after: ['pruning', 'soil care'] },
     ],
   });
@@ -46,7 +46,7 @@ test('it lists the tools, the places and each setting of a first card', () => {
   expect(fields).toStrictEqual([
     { label: 'Tools', value: 'garden.water, garden.dig' },
     { label: 'Places', value: 'host "seeds.test", any address' },
-    { label: 'Cap for each task run', value: '$2.50' },
+    { label: 'Accounts', value: '"$2.50"' },
     { label: 'Skills', value: '"pruning", "soil care"' },
   ]);
 });
@@ -60,18 +60,16 @@ test('it names only the tools and places that a change adds, and each setting be
     places: ['host seeds.test', 'address sam@shop.example'],
     had: { operations: ['garden.water'], places: ['address sam@shop.example'] },
     settings: [
-      { label: 'Turns', before: ['40'], after: ['60'] },
+      { label: 'Skills', before: ['42'], after: ['42', 'pruning'] },
       { label: 'Accounts', before: [], after: ['shed'] },
-      { label: 'Skills', before: null, after: ['pruning'] },
     ],
   });
 
   expect(fields).toStrictEqual([
     { label: 'Added tools', value: 'garden.dig' },
     { label: 'Added places', value: 'host seeds.test' },
-    { label: 'Turns', value: 'from 40 to 60' },
+    { label: 'Skills', value: 'from "42" to "42", "pruning"' },
     { label: 'Accounts', value: 'from none to "shed"' },
-    { label: 'Skills', value: '"pruning"' },
   ]);
 });
 
