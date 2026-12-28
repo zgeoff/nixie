@@ -511,12 +511,14 @@ jobs:
       # release.json goes up last, so a release that lacks it still has to ship
       - name: Check whether this version has shipped
         id: release
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.pack.outputs.version }}
         run: >-
-          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '"shipped=\(any(.[]; .tag_name == env.TAG
-          and any(.assets[]; .name == "release.json")))"' >> "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '"shipped=\(any(.[];
+          .tag_name == env.TAG and any(.assets[]; .name == "release.json" and .state ==
+          "uploaded")))"' >> "$GITHUB_OUTPUT"
 
       - name: Upload the tarballs
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
