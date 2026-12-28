@@ -329,6 +329,36 @@ test('it never sends again a message that nixie may have posted', async () => {
   expect(ctx.stub.calls).toHaveLength(1);
 });
 
+test('it keeps an unreadable result as maybe sent on this page alone when the update fails', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.updateResult('conversation.post', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the record of this action is unreadable',
+  });
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Check the pond.' });
+
+  ctx.device.refuses.texts = true;
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Check the pond.', 'maybe-sent']]);
+  });
+
+  const id = page.findID('Check the pond.');
+
+  page.send(id);
+
+  expect({
+    id: page.findID('Check the pond.'),
+    isStored: page.list()[0]?.isStored,
+    other: ctx.openPage().readStates(),
+    posts: ctx.stub.calls.length,
+  }).toStrictEqual({ id, isStored: false, other: [], posts: 1 });
+});
+
 test('it posts a message written on the page of a task to that task after a reload', async () => {
   const ctx = setupTest();
   const page = ctx.openPage();

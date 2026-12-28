@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { NixieLinkOptions } from '../link/build-rpc-link.ts';
 import { makeLinkFetch } from '../link/make-link-fetch.ts';
 import { toStatusError } from '../link/to-status-named-error.ts';
+import { readFileRefusal } from './read-file-refusal.ts';
 import { readFileRequest } from './read-file-request.ts';
 
 // The ID of a file nixie took, or why it took none: the action result of the upload, or what was
@@ -51,9 +52,7 @@ export async function uploadFile(
   });
 
   if (response.status === 403 || response.status === 422) {
-    const result: unknown = await response.json();
-
-    return { kind: 'refused', result };
+    return { kind: 'refused', result: await readFileRefusal(response) };
   }
 
   if (!response.ok) {

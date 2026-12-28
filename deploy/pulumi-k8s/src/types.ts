@@ -2,9 +2,13 @@ import type { Input, Resource } from '@pulumi/pulumi';
 
 type SettingValue = string | number | boolean;
 
-// one value, a list of them, or a list of mappings, such as home_models
+type SettingMapping = Readonly<
+  Record<string, SettingValue | readonly string[] | Readonly<Record<string, string>> | null>
+>;
+
 export type NixieSetting =
   | SettingValue
+  | Readonly<Record<string, SettingMapping>>
   | readonly string[]
   | readonly Readonly<Record<string, SettingValue>>[];
 

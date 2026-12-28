@@ -1,6 +1,7 @@
 import type { NixieLinkOptions } from '../link/build-rpc-link.ts';
 import { makeLinkFetch } from '../link/make-link-fetch.ts';
 import { toStatusError } from '../link/to-status-named-error.ts';
+import { readFileRefusal } from './read-file-refusal.ts';
 import { readFileRequest } from './read-file-request.ts';
 
 // A file nixie opened to you, with the name and type it is served under; the action result of
@@ -39,9 +40,7 @@ export async function openFile(
   const response = await send(request.url, { method: 'GET', headers: request.headers });
 
   if (response.status === 403) {
-    const result: unknown = await response.json();
-
-    return { kind: 'refused', result };
+    return { kind: 'refused', result: await readFileRefusal(response) };
   }
 
   if (response.status === 404) {

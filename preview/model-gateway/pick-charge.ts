@@ -4,7 +4,6 @@ import type { Prices, ReadUsage } from './types.ts';
 export function pickCharge(
   prices: Prices,
   usage: ReadUsage,
-  whole: boolean,
   bound: { bytes: number; output: number } | null,
 ): number | null {
   const counts = usage.counts;
@@ -20,7 +19,7 @@ export function pickCharge(
         counts.hour * rates.cache_write_1h +
         counts.read * rates.cached_input;
 
-  if (counts !== null && whole && usage.isFinal) {
+  if (counts !== null && usage.isFinal) {
     return (input + counts.output * rates.output) / 1e6;
   }
 

@@ -55,11 +55,9 @@ export function createUnsentStore(storage: TabStorage): UnsentStore {
     storage.remove(`${MESSAGE_PREFIX}${clientActionID}`);
   };
 
-  const put = (message: UnsentMessage): void => {
-    const isStored = storage.write(
-      `${MESSAGE_PREFIX}${message.clientActionID}`,
-      JSON.stringify(message),
-    );
+  const put = (message: UnsentMessage, previous: string | null = null): void => {
+    const key = `${MESSAGE_PREFIX}${message.clientActionID}`;
+    const isStored = storage.write(key, JSON.stringify(message));
 
     if (isStored) {
       held.delete(message.clientActionID);
@@ -69,6 +67,14 @@ export function createUnsentStore(storage: TabStorage): UnsentStore {
         remove(message.clientActionID);
       }
     } else {
+      if (previous !== null) {
+        if (storage.read(key) !== previous) {
+          return;
+        }
+
+        storage.remove(key);
+      }
+
       held.set(message.clientActionID, message);
     }
   };
@@ -81,16 +87,24 @@ export function createUnsentStore(storage: TabStorage): UnsentStore {
       held.set(message.clientActionID, message);
     },
     update: (clientActionID, change) => {
-      const message = list().find((candidate) => candidate.clientActionID === clientActionID);
+      const local = held.get(clientActionID);
 
-      if (message === undefined) {
+      const previous =
+        local === undefined ? storage.read(`${MESSAGE_PREFIX}${clientActionID}`) : null;
+
+      const message = local ?? parseUnsentMessage(previous ?? '');
+
+      if (
+        message?.clientActionID !== clientActionID ||
+        readDiscards(storage).includes(message.filesID)
+      ) {
         return;
       }
 
-      if (held.has(clientActionID)) {
-        held.set(clientActionID, { ...message, ...change });
+      if (local === undefined) {
+        put({ ...message, ...change }, previous);
       } else {
-        put({ ...message, ...change });
+        held.set(clientActionID, { ...message, ...change });
       }
     },
     discard: (clientActionID) => {

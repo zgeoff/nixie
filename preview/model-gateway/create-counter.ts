@@ -30,6 +30,7 @@ export function createCounter(
   log: GatewayLog,
 ) {
   let failed = false;
+  let outstanding = 0;
 
   const write = (store: Store) => {
     const part = `${path}.part`;
@@ -72,7 +73,7 @@ export function createCounter(
   }
 
   // The sidecar is the sole writer. Keep the read, reset and atomic replacement in one synchronous turn.
-  const update = (micros: number) => {
+  const update = (micros?: number) => {
     let store: Store;
 
     try {
@@ -85,7 +86,7 @@ export function createCounter(
     const now = new Date(clock());
 
     const trips: Period[] = [];
-    let changed = micros !== 0;
+    let changed = micros !== undefined && micros !== 0;
 
     for (const counts of [store.providers.anthropic, store.routes.preview]) {
       for (const name of ['day', 'month'] as const) {
@@ -96,7 +97,7 @@ export function createCounter(
 
         const count = counts[name];
 
-        count.micros += micros;
+        count.micros += micros ?? 0;
 
         check(Number.isSafeInteger(count.micros));
 
@@ -114,6 +115,11 @@ export function createCounter(
       }
     }
 
+    if (micros !== undefined && outstanding === 0 && !failed) {
+      delete store.lost;
+      changed = true;
+    }
+
     if (changed) {
       write(store);
 
@@ -125,11 +131,11 @@ export function createCounter(
     return store;
   };
 
-  const admit = () => {
+  const admit = (stage: 'check' | 'forward') => {
     let store: Store;
 
     try {
-      store = update(0);
+      store = update();
     } catch {
       return renderAPIError(
         503,
@@ -138,7 +144,7 @@ export function createCounter(
       );
     }
 
-    if (failed || store.lost) {
+    if (failed || (store.lost && outstanding === 0)) {
       return renderAPIError(
         503,
         'api_error',
@@ -157,10 +163,30 @@ export function createCounter(
       }
     }
 
+    // The sole writer owns the v4 lost mark while replies are pending. A restart or rollback
+    // has no outstanding requests and must treat the same mark as a lost count.
+    if (stage === 'forward') {
+      if (!store.lost) {
+        try {
+          write({ ...store, lost: true });
+        } catch {
+          return renderAPIError(
+            503,
+            'api_error',
+            'the model gateway cannot write its counter store',
+          );
+        }
+      }
+
+      outstanding++;
+    }
+
     return null;
   };
 
   const record = (dollars: number | null, reason: ChargeReason, estimated: boolean) => {
+    outstanding--;
+
     if (dollars !== null) {
       try {
         const micros = toMicros(dollars);
@@ -173,19 +199,17 @@ export function createCounter(
 
         return;
       } catch {
-        // A failed charge needs a durable lost mark even if the next write succeeds.
+        failed = true;
+
+        log({ event: 'count.lost', reason: 'update_failed' });
+
+        return;
       }
     }
 
-    log({ event: 'count.lost', reason: dollars === null ? reason : 'update_failed' });
+    failed = true;
 
-    try {
-      write({ ...read(), lost: true });
-    } catch {
-      failed = true;
-
-      log({ event: 'counter.mark_failed' });
-    }
+    log({ event: 'count.lost', reason });
   };
 
   return { admit, count: record };

@@ -105,9 +105,31 @@ test('it finishes a release that an earlier attempt tagged in part', async () =>
 
   const result = await ctx.tag();
 
-  expect({ exitCode: result.exitCode, last: ctx.readTagged().at(-1) }).toStrictEqual({
+  expect({ exitCode: result.exitCode, tagged: ctx.readTagged() }).toStrictEqual({
     exitCode: 0,
-    last: 'r/nixie:1.2.3',
+    tagged: [
+      'r/nixie-computer:1.2.3',
+      'r/nixie-draw:1.2.3',
+      'r/nixie-backup:1.2.3',
+      'r/nixie:1.2.3',
+    ],
+  });
+});
+
+test('it tags nothing when every tag already names the right digest', async () => {
+  const ctx = setupTest();
+
+  ctx.writeTag('r/nixie-code:1.2.3', ctx.digests.code);
+  ctx.writeTag('r/nixie-computer:1.2.3', ctx.digests.computer);
+  ctx.writeTag('r/nixie-draw:1.2.3', ctx.digests.draw);
+  ctx.writeTag('r/nixie-backup:1.2.3', ctx.digests.backup);
+  ctx.writeTag('r/nixie:1.2.3', ctx.digests.nixie);
+
+  const result = await ctx.tag();
+
+  expect({ exitCode: result.exitCode, tagged: ctx.readTagged() }).toStrictEqual({
+    exitCode: 0,
+    tagged: [],
   });
 });
 

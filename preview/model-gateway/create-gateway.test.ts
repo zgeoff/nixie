@@ -126,6 +126,7 @@ test('it forwards bytes and query to a local stand-in without following redirect
 
 test.each([
   ['/', 404],
+  ['/preview/v1/messages/count_tokens', 403],
   ['/preview/v1/messages/batches', 403],
   ['/preview/~in.example/v1/messages', 403],
 ] as const)('it refuses %s before forwarding', async (target, status) => {
@@ -441,7 +442,12 @@ test('it refuses after restart when an unbounded reply was lost', async () => {
 
   const restarted = ctx.open();
 
-  const response = await restarted.answer(new Request('http://localhost/preview/v1/models'));
+  const response = await restarted.answer(
+    new Request('http://localhost/preview/v1/messages', {
+      method: 'POST',
+      body: JSON.stringify({ model: ctx.config.model }),
+    }),
+  );
 
   expect(response.status).toBe(503);
   expect(ctx.read()).toMatchObject({ lost: true });
@@ -472,7 +478,13 @@ test.each([
 
   const restarted = ctx.open();
 
-  const response = await restarted.answer(new Request('http://localhost/preview/v1/models'));
+  const response = await restarted.answer(
+    new Request('http://localhost/preview/v1/messages', {
+      method: 'POST',
+      body: JSON.stringify({ model: ctx.config.model }),
+    }),
+  );
+
   const result = await response.json();
 
   expect(response.status).toBe(403);
@@ -490,9 +502,14 @@ test('it resets both limits at UTC month start', async () => {
   await ctx.post(JSON.stringify({ model: ctx.config.model }));
 
   ctx.setTime('2026-04-01T00:00:00Z');
-  ctx.setReply(() => Response.json({ data: [] }));
+  ctx.setReply(() => Response.json({ usage: { input_tokens: 0, output_tokens: 0 } }));
 
-  const response = await ctx.gateway.answer(new Request('http://localhost/preview/v1/models'));
+  const response = await ctx.gateway.answer(
+    new Request('http://localhost/preview/v1/messages', {
+      method: 'POST',
+      body: JSON.stringify({ model: ctx.config.model }),
+    }),
+  );
 
   expect(response.status).toBe(200);
 
@@ -536,54 +553,169 @@ test('it logs a failed update when the counter becomes unreadable during a charg
   expect(ctx.lines).toStrictEqual([
     '{"event":"counter.read_failed"}',
     '{"event":"count.lost","reason":"update_failed"}',
-    '{"event":"counter.mark_failed"}',
   ]);
 });
 
-test('it logs both failed writes when the lost mark cannot be saved', async () => {
+test('it refuses before forwarding if the counter cannot be marked', async () => {
   const ctx = setupTest('2026-03-30');
-  const body = JSON.stringify({ model: ctx.config.model });
-
-  ctx.setReply(() => Response.json({ usage: { input_tokens: 10, output_tokens: 1 } }));
 
   mkdirSync(`${ctx.store}.part`);
 
-  await ctx.post(body);
+  const response = await ctx.post(JSON.stringify({ model: ctx.config.model }));
 
-  expect(ctx.lines).toStrictEqual([
-    '{"event":"counter.write_failed"}',
-    '{"event":"count.lost","reason":"update_failed"}',
-    '{"event":"counter.write_failed"}',
-    '{"event":"counter.mark_failed"}',
-  ]);
+  expect(response.status).toBe(503);
+  expect(ctx.calls).toStrictEqual([]);
+  expect(ctx.lines).toStrictEqual(['{"event":"counter.write_failed"}']);
 });
 
-test('it keeps refusing when the lost mark cannot be saved', async () => {
+test('it preserves prior charges and refuses after a failed write and restart', async () => {
   const ctx = setupTest('2026-03-30');
   const body = JSON.stringify({ model: ctx.config.model });
 
-  ctx.setReply(() => Response.json({ usage: { input_tokens: 10, output_tokens: 1 } }));
-
-  mkdirSync(`${ctx.store}.part`);
+  ctx.setReply(() => Response.json({ usage: { input_tokens: 100, output_tokens: 4 } }));
 
   await ctx.post(body);
 
-  const refused = await ctx.post(body);
+  ctx.setReply(() => {
+    mkdirSync(`${ctx.store}.part`);
 
-  expect(refused.status).toBe(503);
+    return Response.json({ usage: { input_tokens: 10, output_tokens: 1 } });
+  });
+
+  await ctx.post(body);
+
+  rmSync(`${ctx.store}.part`, { recursive: true });
+
+  const response = await ctx
+    .open()
+    .answer(new Request('http://localhost/preview/v1/messages', { method: 'POST', body }));
+
+  expect(response.status).toBe(503);
+  expect(ctx.calls).toHaveLength(2);
+
+  expect(ctx.read()).toMatchObject({
+    version: 4,
+    lost: true,
+    providers: { anthropic: { day: { micros: 12 } } },
+  });
+});
+
+test('it retains a lost mark when an overlapping stream settles successfully', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model });
+
+  const stream = new TransformStream<Uint8Array, Uint8Array>();
+
+  const writer = stream.writable.getWriter();
+
+  ctx.setReply(
+    () => new Response(stream.readable, { headers: { 'content-type': 'text/event-stream' } }),
+  );
+
+  const first = await ctx.post(body);
+
+  ctx.setReply(() => new Response(null));
+
+  await ctx.post(body);
+
+  const reading = first.text();
+
+  await writer.write(new TextEncoder().encode('data: {"type":"error"}\n\n'));
+  await writer.close();
+
+  await reading;
+
+  const response = await ctx
+    .open()
+    .answer(new Request('http://localhost/preview/v1/messages', { method: 'POST', body }));
+
+  expect(response.status).toBe(503);
+  expect(ctx.calls).toHaveLength(2);
+  expect(ctx.read()).toMatchObject({ lost: true });
+});
+
+test('it refuses model listings before forwarding', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  const response = await ctx.gateway.answer(new Request('http://localhost/preview/v1/models'));
+
+  expect(response.status).toBe(403);
+  expect(ctx.calls).toStrictEqual([]);
+});
+
+test('it charges final usage when the reader cancels before transport EOF', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  const events = [
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":100}}}',
+    'data: {"type":"message_delta","usage":{"output_tokens":4}}',
+    'data: {"type":"message_stop"}',
+    '',
+  ];
+
+  ctx.setReply(
+    () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(events.join('\n\n')));
+          },
+        }),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+  );
+
+  const response = await ctx.post(JSON.stringify({ model: ctx.config.model, max_tokens: 20 }));
+
+  const reader = response.body?.getReader();
+
+  await reader?.read();
+  await reader?.cancel();
+
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 12 } } } });
+  expect(ctx.lines).toStrictEqual([]);
+});
+
+test.each([null, '', 'data: {"type":"ping"}\n\n'])(
+  'it estimates a successful stream with no usage for %j',
+  async (text) => {
+    const ctx = setupTest('2026-03-30');
+    const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+
+    ctx.setReply(() => new Response(text, { headers: { 'content-type': 'text/event-stream' } }));
+
+    const response = await ctx.post(body);
+
+    await response.text();
+
+    expect(ctx.read()).toMatchObject({
+      providers: { anthropic: { day: { micros: body.length + 4096 + 50 } } },
+    });
+  },
+);
+
+test('it refuses when another reply trips the limit during upload', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model });
+
+  const upload = new TransformStream<Uint8Array, Uint8Array>();
+
+  const writer = upload.writable.getWriter();
+
+  ctx.setReply(() => Response.json({ usage: { input_tokens: 0, output_tokens: 4_000_000 } }));
+
+  const pending = ctx.gateway.answer(
+    new Request('http://localhost/preview/v1/messages', { method: 'POST', body: upload.readable }),
+  );
+
+  await ctx.post(body);
+  await writer.write(new TextEncoder().encode(body));
+  await writer.close();
+
+  const response = await pending;
+
+  expect(response.status).toBe(403);
   expect(ctx.calls).toHaveLength(1);
-});
-
-test('it forwards token counts without charging', async () => {
-  const ctx = setupTest('2026-03-30');
-  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
-
-  ctx.setReply(() => Response.json({ input_tokens: 25 }));
-
-  await ctx.post(body, '/preview/v1/messages/count_tokens');
-
-  expect(ctx.calls).toStrictEqual(['https://api.anthropic.com/v1/messages/count_tokens']);
-  expect(ctx.read()).toMatchObject({ providers: { anthropic: { month: { micros: 0 } } } });
 });
 
 test('it logs only the status of a refusal and returns its body', async () => {

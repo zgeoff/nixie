@@ -24,7 +24,7 @@ async function runCLI(): Promise<void> {
     images.map(async (image) => {
       const current = await readTagDigest(image.tag);
 
-      return { ...image, current };
+      return { ref: image.ref, digest: image.digest, tag: image.tag, current };
     }),
   );
 
@@ -34,7 +34,7 @@ async function runCLI(): Promise<void> {
     throw new Error(refusal);
   }
 
-  for (const image of images) {
+  for (const image of states.filter((state) => state.current === null)) {
     await $`docker buildx imagetools create --prefer-index=false --tag ${image.tag} ${image.ref}`;
 
     const current = await readTagDigest(image.tag);
