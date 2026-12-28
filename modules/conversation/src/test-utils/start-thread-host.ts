@@ -20,7 +20,7 @@ export async function startThreadHost(
   options: Pick<
     TestConversationOptions,
     'checkModel' | 'findToolOperations' | 'readAgentID' | 'readPersona'
-  > = {},
+  > & { readonly removed?: ReadonlySet<string> } = {},
 ) {
   // Each inbox that a prompt was rendered for, oldest first.
   const inboxes: ConversationInbox[] = [];

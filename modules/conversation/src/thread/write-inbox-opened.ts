@@ -40,9 +40,11 @@ export async function writeInboxOpened(
     ...(inbox.startedBy === null ? {} : { startedBy: inbox.startedBy }),
   });
 
+  const operations = await readRunOperations(tx, parts, inboxID, inbox);
+
   await parts.chat.begin(tx.wired, inboxID, {
     run: assignment,
-    ...(inbox.operations === null ? {} : { operations: inbox.operations }),
+    ...(operations === null ? {} : { operations }),
   });
 
   await tx.append({
@@ -63,4 +65,21 @@ export async function writeInboxOpened(
   });
 
   return { inboxID, assignmentID: assignment.id };
+}
+
+// A follow-up runs with what is left of its limit. A tool removed since the work before would
+// otherwise stop the run, and with it every message to the thread. The inbox keeps the whole limit.
+async function readRunOperations(
+  tx: WriteTx<ChatScope>,
+  parts: Pick<ThreadParts, 'chat'>,
+  inboxID: string,
+  inbox: NewInbox,
+): Promise<readonly string[] | null> {
+  if (inbox.continuesInboxID === null || inbox.operations === null) {
+    return inbox.operations;
+  }
+
+  const allowed = await parts.chat.readAllowed(tx.wired, inboxID);
+
+  return inbox.operations.filter((name) => allowed?.operations.includes(name) === true);
 }

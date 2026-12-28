@@ -46,6 +46,9 @@ type TalkHostOptions = Pick<
 > & {
   // Operations every thread may call, beside the yard's.
   readonly operations?: readonly string[];
+
+  // Operations that no thread may call once a test adds them here, as a changed table leaves them.
+  readonly removed?: ReadonlySet<string>;
 };
 
 // The conversation on a host whose workers run, with a scripted model that can dig, post letters and
@@ -78,12 +81,10 @@ export async function startTalkHost(options: TalkHostOptions = {}) {
       assistantID: assistant.id,
       scripted,
       surfaces: [buildPlainSurface()],
-      operationsFor: () => [
-        'yard.dig',
-        'yard.mail',
-        'conversation.forget',
-        ...(options.operations ?? []),
-      ],
+      operationsFor: () =>
+        ['yard.dig', 'yard.mail', 'conversation.forget', ...(options.operations ?? [])].filter(
+          (name) => options.removed?.has(name) !== true,
+        ),
       onUpdate: (update) => {
         updates.push(update.kind);
       },

@@ -166,6 +166,7 @@ export interface ThreadParts {
     | 'readWaiting'
     | 'countWaits'
     | 'readTurnState'
+    | 'readAllowed'
   >;
   readonly messages: Pick<Threads<typeof CHAT_MESSAGE_TYPES>, 'deliver' | 'readDelivered'>;
 

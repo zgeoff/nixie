@@ -298,10 +298,19 @@ test('it gives work that a check starts no tool that the check lacks', async () 
 
   const threads = await ctx.readThreads();
 
+  const refused = ctx.requests
+    .flatMap((request) => request.messages)
+    .find((message) => message.role === 'result' && message.toolUseID === 'call-2');
+
   expect({
     tools: child?.tools.map((tool) => tool.name),
     started: threads.length,
-  }).toStrictEqual({ tools: ['threads_create', 'turn_end_silently'], started: 2 });
+    refused,
+  }).toMatchObject({
+    tools: ['threads_create', 'turn_end_silently'],
+    started: 2,
+    refused: { isError: true, text: 'A name in tools is no tool of yours.' },
+  });
 });
 
 test('it keeps the limits of the work that started a check through your follow-up', async () => {
@@ -342,6 +351,40 @@ test('it keeps the limits of the work that started a check through your follow-u
 
   expect(ctx.requests.at(-1)?.tools.map((tool) => tool.name)).toStrictEqual([
     'threads_create',
+    'turn_end_silently',
+  ]);
+});
+
+test('it follows up on work with the tools still installed, once one of its tools is gone', async () => {
+  const names: Record<string, string> = { yard_dig: 'yard.dig', yard_mail: 'yard.mail' };
+
+  const removed = new Set<string>();
+
+  const ctx = await startThreadHost({
+    removed,
+    findToolOperations: (_wired, tools) =>
+      Promise.resolve(tools.flatMap((tool) => names[tool] ?? [])),
+  });
+
+  ctx.scriptCheck({ text: 'Posted.' });
+
+  await ctx.you().act('conversation.create', {
+    message: 'Post it.',
+    tools: ['yard_dig', 'yard_mail'],
+  });
+
+  await ctx.settle();
+
+  const [thread] = await ctx.readThreads();
+
+  removed.add('yard.mail');
+  ctx.scriptChat({ text: 'Nothing new.' });
+
+  await ctx.send(thread?.threadID ?? '', 'Anything since?');
+  await ctx.settle();
+
+  expect(ctx.requests.at(-1)?.tools.map((tool) => tool.name)).toStrictEqual([
+    'yard_dig',
     'turn_end_silently',
   ]);
 });

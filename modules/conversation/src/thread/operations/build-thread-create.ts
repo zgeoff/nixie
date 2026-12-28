@@ -150,6 +150,7 @@ async function readCreatePlan(
 
   const none: readonly string[] = [];
   let operations: readonly string[] | null = isBlind || tools?.length === 0 ? none : null;
+  const sender = caller.kind === 'inbox' ? caller.inbox : null;
 
   if (!isBlind && tools !== undefined && tools.length > 0) {
     const found = await parts.options.findToolOperations?.(tx.wired, tools);
@@ -158,10 +159,13 @@ async function readCreatePlan(
       return buildRefused('unknown-tool');
     }
 
+    // The runner refuses a wider run in words that name its thread, so this refuses first.
+    if (sender !== null && !(await readHasEach(tx, parts, sender.inboxID, found))) {
+      return buildRefused('unknown-tool');
+    }
+
     operations = found;
   }
-
-  const sender = caller.kind === 'inbox' ? caller.inbox : null;
 
   return { kind: 'planned', plan: { agentID, sender, returnOn, isBlind, operations, model } };
 }
@@ -170,6 +174,18 @@ type Refused = Exclude<CreateRefusal, { readonly fileID: string }>['kind'];
 
 function buildRefused(kind: Refused): Planned {
   return { kind: 'refused', refusal: { kind } };
+}
+
+// Whether the runner thread may call every one of the operations now.
+async function readHasEach(
+  tx: WriteTx<ChatScope>,
+  parts: ThreadParts,
+  inboxID: string,
+  operations: readonly string[],
+): Promise<boolean> {
+  const allowed = await parts.chat.readAllowed(tx.wired, inboxID);
+
+  return operations.every((name) => allowed?.operations.includes(name) === true);
 }
 
 interface Creating {
