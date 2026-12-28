@@ -54,6 +54,34 @@ test('it clicks a button by its label as a person does and waits for the text it
   expect(shown).toInclude('SowSown by hand');
 });
 
+test('it clicks a button that the page pushes out of view once the button is found', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button onclick=\"document.body.append('Sown')\">Sow</button><script>new MutationObserver(() => { if (document.querySelector('[data-late]') === null) { const late = document.createElement('div'); late.dataset.late = ''; late.style.height = '3000px'; document.body.prepend(late); } }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-clicked-by-test'] })</script>",
+  );
+
+  await page.clickButton('Sow');
+
+  const shown = await page.waitForText('Sown');
+
+  expect(shown.match(/Sown/gu)).toHaveLength(1);
+});
+
+test('it clicks again when the page moves the button from under the pointer', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button onclick=\"document.body.append('Sown')\">Sow</button><script>document.querySelector('button').addEventListener('mousedown', () => { const late = document.createElement('div'); late.style.height = '3000px'; document.body.prepend(late); }, { once: true })</script>",
+  );
+
+  await page.clickButton('Sow');
+
+  const shown = await page.waitForText('Sown');
+
+  expect(shown.match(/Sown/gu)).toHaveLength(1);
+});
+
 test('it takes the page off screen and back, and says whether a button could be pressed meanwhile', async () => {
   const ctx = setupTest();
 

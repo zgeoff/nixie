@@ -1,6 +1,10 @@
 import { expect } from 'bun:test';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 
+// How long one click waits for its button to sit still in view. Chrome needs 2 frames for that, so a
+// try that waits longer only waits for a button that moved away.
+const clickTryMs = 1000;
+
 // Opens one Chrome tab for a test, closed when the test finishes, with the steps an owner takes in
 // it on the web client at url. readCode gets a fresh code, as nixie enrol-code prints one.
 export async function openBrowserPage(url: string, readCode: () => Promise<string>) {
@@ -97,12 +101,16 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     });
   };
 
-  // Clicks as a person does, so a button that is hidden, transparent or covered fails the test.
+  // Clicks as a person does, so a button that is hidden, transparent or covered fails the test. A
+  // late read can move the button out of view or from under the pointer, so each try finds it again,
+  // until the button hears a click. A click that leaves the page counts as heard.
   const clickButton = async (label: string): Promise<void> => {
     const script = `(() => {
       const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
       document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
+      globalThis.isClickHeardByTest = false;
       button?.setAttribute('data-clicked-by-test', '');
+      button?.addEventListener('click', () => { globalThis.isClickHeardByTest = true; }, { capture: true, once: true });
       button?.scrollIntoView({ block: 'nearest' });
       return button !== undefined;
     })()`;
@@ -112,11 +120,15 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         const isFound: unknown = await view.evaluate(script);
 
         expect(isFound).toBe(true);
+
+        await view.click('[data-clicked-by-test]', { timeout: clickTryMs });
+
+        const isHeard: unknown = await view.evaluate('globalThis.isClickHeardByTest !== false');
+
+        expect(isHeard).toBe(true);
       },
       { label },
     );
-
-    await view.click('[data-clicked-by-test]');
   };
 
   return {
