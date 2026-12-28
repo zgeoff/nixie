@@ -3,14 +3,14 @@
 A moment is a stretch of your conversation that nixie keeps under a title, so that you and nixie can
 read its exact words again later. A reflection is a model's own reading of a moment, written after
 the conversation has moved on. Set up a task that reflects each night on the moments that have no
-reflection yet. The model chooses which moments to read. The brief asks it to take the oldest 3
-first. nixie doesn't enforce that order or limit.
+reflection yet. The model chooses which moments to read. In the brief, ask the model to read up to 3
+moments, oldest first. nixie doesn't enforce that order or limit.
 
 Leave memory on so the task can read kept moments. Along with the 4 tools in the message, nixie
 gives the task 2 tools to read memory, `memory_recall` and `memory_list_unused`. The task also has
 built-in tools, including ones to check the time and send a message.
 
-1. Send nixie this message in the conversation:
+1. Send nixie this message in the conversation.
 
    ```text
    Start a task each day at 04:00, called "Reflect on moments". Leave memory on for this task.
@@ -27,6 +27,6 @@ built-in tools, including ones to check the time and send a message.
 2. The next morning, open "Moments". If the task added a reflection, pick a moment marked "1
    reflection". The reflection shows the model that wrote it and the date.
 
-To change the time, or how many moments it takes, tell nixie in the conversation. To end the task,
-press "Stop" beside it on "Tasks". To remove a reflection that you don't want, press "Remove this
-reflection" beside it.
+To change the time or how many moments the model reads, tell nixie in the conversation. To end the
+task, press "Stop" beside it on "Tasks". To remove a reflection that you don't want, press "Remove
+this reflection" beside it.
