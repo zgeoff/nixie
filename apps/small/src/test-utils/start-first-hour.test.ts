@@ -117,7 +117,7 @@ test('it signs in to the small distribution with a host code, and asks nobody', 
   });
 });
 
-test('it reminds you at the time of a reminder that you approved', async () => {
+test('it reminds you at the time of a reminder that you approved, and keeps it in a backup', async () => {
   const ctx = await setupTest();
 
   await ctx.signIn('the kitchen tablet');
@@ -139,12 +139,26 @@ test('it reminds you at the time of a reminder that you approved', async () => {
 
   await ctx.waitForText('It is time for the ferns.');
 
+  // Forget the message that asked, so nixie makes a later backup.
+  const asked = await ctx.waitForText('Remind me to water the ferns at half past nine.');
+  const earlier = await ctx.waitForBackup(0);
+
+  await ctx
+    .openClient()
+    .act('conversation.forget', { messageID: asked.messageID }, { clientActionID: 'forget' });
+
+  const backup = await ctx.waitForBackup(earlier);
+
+  await ctx.restore(backup);
+  await ctx.signIn('the kitchen tablet, again');
+  await ctx.openClient().act('kernel.resume', {}, { clientActionID: 'resume' });
+
   const messages = await ctx.readMessages();
 
   expect(
     messages.map((message) => (message.state === 'present' ? message.text : message.state)),
   ).toStrictEqual([
-    'Remind me to water the ferns at half past nine.',
+    'forgotten',
     'I asked you about the reminder.',
     'The reminder is set.',
     expect.stringContaining('Water the ferns'),
