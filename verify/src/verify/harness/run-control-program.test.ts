@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
 import { controlHeaderName } from './constants.ts';
 import { controlRoutes } from './control-routes.ts';
 import { runControlProgram } from './run-control-program.ts';
@@ -103,7 +104,11 @@ if (command === 'start') {
       body: JSON.stringify(input),
     });
 
-    return answer.json();
+    const text = await answer.text();
+
+    invariant(answer.ok, `${path} answered ${String(answer.status)}: ${text}`);
+
+    return JSON.parse(text);
   };
 
   return {
@@ -121,12 +126,14 @@ test('it brings the speech service back when it resets the data', async () => {
 
   await ctx.post(controlRoutes.updateSpeechService.path, { state: 'off' });
 
+  const statusBeforeReset = await ctx.readSpeechStatus();
   const reset = await ctx.post(controlRoutes.resetData.path, {});
-  const speechStatus = await ctx.readSpeechStatus();
+  const statusAfterReset = await ctx.readSpeechStatus();
 
   // the service asks a plain request to open a socket, and answers 503 while it is off
-  expect({ reset, speechStatus }).toStrictEqual({
+  expect({ statusBeforeReset, reset, statusAfterReset }).toStrictEqual({
+    statusBeforeReset: 503,
     reset: { model: 'scripted' },
-    speechStatus: 426,
+    statusAfterReset: 426,
   });
 });
