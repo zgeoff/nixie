@@ -10,11 +10,11 @@
 nixie forgets a memory item by destroying its entire family of encryption keys. Forgetting a source
 leaves the memory and its citations intact. Model providers control any copies they retain.
 
-Forget erases the text and its keys from the live store. The next scheduled backup removes those
-keys from backup storage. A backup you made by hand or fetched before Forget still holds the text
-and its keys. Your root key can still open it.
-[The backup runbook](../runbooks/backup-and-restore.md#after-a-forget) explains how to replace those
-backups.
+Forget erases the text and its keys from the live store. It also triggers a refresh of managed
+backups. When the backup job publishes the new keys, it removes the old ones from storage. A backup
+you made by hand or fetched before Forget still holds the text and its keys. Your root key can still
+open it. [The backup runbook](../runbooks/backup-and-restore.md#after-a-forget) explains how to
+replace those backups.
 
 A copy of the store keeps its keys in a second file. A restore over a live store joins the copy's
 data with the live store's newer keys, so what was forgotten after the copy stays forgotten. With no
