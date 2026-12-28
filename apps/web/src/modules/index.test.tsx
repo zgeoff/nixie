@@ -647,7 +647,12 @@ test('it lets you forget a run with no listed files from the tool result', async
 
     return (
       <>
-        <button type="button" onClick={() => setKey(key + 1)}>
+        <button
+          type="button"
+          onClick={() => {
+            setKey(key + 1);
+          }}
+        >
           Reopen
         </button>
         <ActionContents key={key} actionID={actionID} shows="input-and-result" offersForget />
