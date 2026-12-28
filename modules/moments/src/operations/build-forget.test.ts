@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { forgetAndReadTraces } from '@heynixie/kernel/test-utils';
 import { startMomentHost } from '../test-utils/start-moment-host.ts';
 
@@ -21,6 +22,8 @@ test('it erases a moment and every copy it holds, and leaves the conversation as
   const record = await ctx.readRecord('home');
   const log = await ctx.host().readOpenedLog();
 
+  expect(traces.after.filter((trace) => trace.startsWith('log: moments.'))).toStrictEqual([]);
+
   expect({
     before: traces.before,
     after: traces.after,
@@ -37,6 +40,50 @@ test('it erases a moment and every copy it holds, and leaves the conversation as
     copies: [[]],
   });
 });
+
+test.each(['an incomplete projection', 'a missing tool subject'])(
+  'it leaves a moment and its tool copy intact until a rebuild repairs %s',
+  async (fault) => {
+    const ctx = await startMomentHost({ omitToolSubject: fault === 'a missing tool subject' });
+    const look = await ctx.look('the bean bed');
+    const last = await ctx.say('It is dry.');
+    const kept = await ctx.keep(look, last);
+
+    const target = { momentID: kept.momentID, version: 1 };
+
+    if (fault === 'an incomplete projection') {
+      await seedStaleProjections(ctx.host().store, { owner: 'moments', name: 'stretches' });
+    }
+
+    const blocked = await ctx.you('moments.forget', target);
+    const before = await ctx.host().readOpenedLog();
+
+    await ctx.rebuild();
+
+    const retried = await ctx.you('moments.forget', target);
+    const after = await ctx.host().readOpenedLog();
+
+    const collectStates = (log: typeof before) =>
+      log
+        .filter((event) => event.envelope.kind.startsWith('moments.'))
+        .map((event) => [event.envelope.kind, event.envelope.payload.kind]);
+
+    expect({ blocked: blocked.kind, retried: retried.kind }).toStrictEqual({
+      blocked: 'failed',
+      retried: 'done',
+    });
+
+    expect(collectStates(before)).toIncludeSameMembers([
+      ['moments.moment-written', 'present'],
+      ['moments.tool-use-kept', 'present'],
+    ]);
+
+    expect(collectStates(after)).toIncludeSameMembers([
+      ['moments.moment-written', 'erased'],
+      ['moments.tool-use-kept', 'erased'],
+    ]);
+  },
+);
 
 test('it keeps what the conversation was told of a moment that a task kept, and tells it of the forget', async () => {
   const ctx = await startMomentHost();
@@ -100,9 +147,12 @@ test.each([
       forget: () => ctx.you('moments.forget', { momentID: kept.momentID, version: 2 }),
     });
 
-    expect({ before: traces.before, after: traces.after }).toStrictEqual({
-      before: expect.arrayContaining(['log: kernel.action-started']),
+    const versions = traces.after.filter((trace) => trace.startsWith('log: moments.'));
+
+    expect({ before: traces.before, after: traces.after, versions }).toStrictEqual({
+      before: expect.arrayContaining(['log: kernel.action-started', 'log: moments.moment-edited']),
       after: expect.arrayContaining(['log: kernel.action-started']),
+      versions: [],
     });
   },
 );

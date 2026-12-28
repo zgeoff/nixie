@@ -12,8 +12,6 @@ import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
-import { buildErasedDescription } from './build-erased-description.ts';
-import { canHaveRun } from './can-have-run.ts';
 import { CardFieldList } from './card-field-list.tsx';
 import { CardIntro } from './card-intro.tsx';
 import { CardLine } from './card-line.tsx';
@@ -190,7 +188,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   // what the card said as it first showed, to set beside a new drawing
   const [first] = useState(question);
   const version = pickDrawingVersion(question);
-  const drawing = useQuestionDrawing(question);
+  const drawing = useQuestionDrawing(forgotten.kept, forgotten.isForgotten);
   const drawn = drawing.value;
   const fields = drawn?.fields ?? [];
   const isWhole = props.fold === undefined || props.fold.isOpen;
@@ -296,15 +294,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   // Whether an answer to this card can change the action. Sending again after a lost answer can't.
   const takesEdits = question.choices.some((choice) => choice.takesEdits === true);
-
-  // The words the card drew are words that a forget erased.
-  const erased =
-    drawn !== null &&
-    ((isErasing && canHaveRun(outcome)) || (outcome !== null && forgotten.isForgotten))
-      ? buildErasedDescription(drawn, question.operation, forgotten.isForgotten)
-      : null;
-
-  const description = erased ?? (drawn === null ? null : { ...drawn, fields: followed.fields });
+  const description = drawn === null ? null : { ...drawn, fields: followed.fields };
   const sentence = description?.sentence ?? question.operation;
   const hasChanged = isStale || pickDrawingVersion(first) !== version;
 
@@ -336,7 +326,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   return (
     <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
       {props.fold === undefined ? null : <CardLine fold={props.fold} sentence={sentence} />}
-      {outcome === null && isWhole && hasChanged ? (
+      {outcome === null && isWhole && hasChanged && !isCatchingUp ? (
         <div aria-label="What changed" className={changed} ref={changedRef} role="alert">
           <p>This changed after you opened it. Check it before you answer.</p>
           <DescriptionChanges changes={changes} />

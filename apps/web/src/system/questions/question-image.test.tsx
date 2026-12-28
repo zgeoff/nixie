@@ -101,7 +101,10 @@ test('it drops only the erased picture and reads its size again without the file
     }),
   });
 
-  await rendered.findByText('beds.png (image/png)', { exact: false });
+  await rendered.findByText('A stored file', { exact: false });
+
+  expect(rendered.container).not.toHaveTextContent('beds.png');
+  expect(rendered.queryByRole('img', { name: /beds.png/u })).toBeNull();
 
   ctx.timer.advance(burstQuietMs);
 

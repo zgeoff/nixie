@@ -13,6 +13,7 @@ import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
+import type { WireEvent } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
 import { QuestionsPage } from './questions-page.tsx';
 
@@ -42,11 +43,11 @@ function setupTest() {
         await user.click(line);
       }
     },
-    pushEvent: (eventKind: string) => {
+    pushEvent: (eventKind: string, subject?: WireEvent['subject']) => {
       streams.opened[0]?.push({
         kind: 'event',
         event: buildMockWireEvent({
-          subject: { type: 'kernel.action', id: 'action-1' },
+          subject: subject ?? { type: 'kernel.action', id: 'action-1' },
           eventKind,
         }),
       });
@@ -795,7 +796,68 @@ test.each([true, false])(
   },
 );
 
-test('it hides the forgotten action on an answered card and keeps the questionâ€™s reason and credits', async () => {
+test.each(['threads.message', 'files.file'])(
+  'it refreshes an open drawing after erasing a %s without losing the edit',
+  async (type) => {
+    const ctx = setupTest();
+    const timer = buildStubTimer();
+
+    const question = buildMockQuestion({
+      choices: [
+        { choice: 'approve', label: 'Water', takesEdits: true },
+        { choice: 'reject', label: 'Reject' },
+      ],
+      description: {
+        kind: 'drawn',
+        value: {
+          sentence: 'Water the tomato bed',
+          fields: [{ label: 'Bed', value: 'Tomatoes', edit: { path: ['bed'], kind: 'text' } }],
+        },
+        version: 'version-1',
+      },
+    });
+
+    ctx.stub.updateValue('kernel.questions', [question]);
+
+    const rendered = renderWithRouter(
+      <LiveProvider onRefused={() => {}}>
+        <QuestionsPage />
+      </LiveProvider>,
+      { nixie: { ...ctx.nixie, startTimer: timer.startTimer } },
+    );
+
+    await ctx.openCards(rendered);
+    await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+    await ctx.user.type(rendered.getByRole('textbox', { name: 'Bed' }), ' and peas');
+
+    invariant(question.description.kind === 'drawn');
+
+    ctx.stub.updateValue('kernel.questions', [
+      {
+        ...question,
+        description: {
+          kind: 'drawn',
+          value: { ...question.description.value, sentence: 'Water the remaining bed' },
+          version: 'version-2',
+        },
+      },
+    ]);
+
+    ctx.pushEvent('events.erased', { type, id: 'removed' });
+
+    await waitFor(() => {
+      act(() => {
+        timer.advance(burstQuietMs);
+      });
+
+      expect(rendered.getByRole('region')).toHaveTextContent('Water the remaining bed');
+    });
+
+    expect(rendered.getByRole('textbox', { name: 'Bed' })).toHaveValue('Tomatoes and peas');
+  },
+);
+
+test('it keeps an answered questionâ€™s description, reason and credits after its action is forgotten', async () => {
   const ctx = setupTest();
   const timer = buildStubTimer();
 
@@ -858,7 +920,9 @@ test('it hides the forgotten action on an answered card and keeps the questionâ€
   await ctx.openCards(rendered);
   await rendered.findByText('Tomatoes');
 
-  ctx.stub.updateValue('kernel.result', { input: { kind: 'forgotten' }, result: null });
+  const readResult = mock(() => ({ input: { kind: 'forgotten' }, result: null }) as const);
+
+  ctx.stub.updateValueByInput('kernel.result', readResult);
   ctx.pushEvent('events.erased');
 
   await waitFor(() => {
@@ -866,8 +930,10 @@ test('it hides the forgotten action on an answered card and keeps the questionâ€
       timer.advance(burstQuietMs);
     });
 
-    expect(rendered.queryByText('Tomatoes')).toBeNull();
+    expect(readResult).toHaveBeenCalled();
   });
+
+  expect(rendered.getByText('Tomatoes')).toBeVisible();
 
   const text = rendered.getByRole('region').textContent;
 
@@ -878,7 +944,7 @@ test('it hides the forgotten action on an answered card and keeps the questionâ€
     hasMark: text.includes('Always asks'),
     ending: rendered.getByRole('status').textContent,
   }).toStrictEqual({
-    hasSentence: false,
+    hasSentence: true,
     hasReason: true,
     hasCredit: true,
     hasMark: true,

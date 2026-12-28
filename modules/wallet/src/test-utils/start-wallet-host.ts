@@ -365,6 +365,18 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
     readRefsToOpen: (input: unknown) =>
       running.testHost.host.readPorts((wired) => running.parts.wallet.readRefsToOpen(wired, input)),
 
+    holdCheckoutReport: () => {
+      const reached = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+
+      cutAt.set('after-press', () => {
+        reached.resolve();
+
+        return released.promise;
+      });
+
+      return { reached: reached.promise, release: released.resolve };
+    },
     forgetItemAfterPress: () => {
       cutAt.set('after-press', async () => {
         const log = await running.testHost.readOpenedLog();

@@ -63,7 +63,14 @@ const taskSessions: WebModule<string> = {
 // The Wallet page lists the cards, which only the vault adds, locks and forgets.
 const walletCards: WebModule<string> = {
   name: 'wallet-cards',
-  watches: [{ eventKindPrefix: 'vault.', operations: ['wallet.read'] }],
+  watches: [
+    { eventKindPrefix: 'vault.', operations: ['wallet.read'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['vault.entry'],
+      operations: ['wallet.read'],
+    },
+  ],
 };
 
 // The pages of the standard distribution, in the order the bar lists them.

@@ -132,9 +132,7 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
         }
 
         const recordSent = async (attempt: FillAttempt) => {
-          const keptFor = isUnsent ? null : entry;
-
-          await writeFailedPage(tx, plan.files, attempt.page, keptFor);
+          await writeFailedPage(tx, plan.files, attempt.page);
 
           if (attempt.kind !== 'pressed') {
             return isUnsent

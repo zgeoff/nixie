@@ -53,9 +53,9 @@ export function createCalls(options: CallsOptions) {
   const kit = defineFeature<CallsTables>()({
     name: 'calls',
 
-    // The key and the settings hold no word of the user, and a forget would leave the key behind.
+    // Only the call owner can hang up the live session. Forgetting settings would leave the key behind.
     subjects: {
-      call: { shortIDPrefix: 'cal', forget: 'plain' },
+      call: { shortIDPrefix: 'cal', forget: 'never' },
       settings: { shortIDPrefix: 'cst', forget: 'never' },
       speech: { shortIDPrefix: 'csp', forget: 'never' },
     },

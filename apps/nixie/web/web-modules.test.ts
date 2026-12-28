@@ -40,6 +40,12 @@ test('it reads the wallet again when a card of the vault changes', () => {
   const watches = webModules.flatMap((module) => module.watches ?? []);
 
   expect(watches).toContainEqual({ eventKindPrefix: 'vault.', operations: ['wallet.read'] });
+
+  expect(watches).toContainEqual({
+    eventKindPrefix: 'events.erased',
+    subjectPrefixes: ['vault.entry'],
+    operations: ['wallet.read'],
+  });
 });
 
 test('it reads the tasks again as a coding session changes, because its row stands beside them', () => {

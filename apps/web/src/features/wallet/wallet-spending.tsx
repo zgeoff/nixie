@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ReadProblem } from './read-problem.tsx';
@@ -17,6 +18,7 @@ const heading = css({ fontWeight: 'semibold' });
 // The month's total for each card, and for each shop, highest first.
 export function WalletSpending(props: WalletSpendingProps): ReactNode {
   const nixie = useNixieClient();
+  const isCatchingUp = useCatchingUp('wallet.read');
 
   const read = useQuery(
     buildOperationQuery(nixie, 'wallet.read', { month: props.month, limit: 1 }),
@@ -34,7 +36,7 @@ export function WalletSpending(props: WalletSpendingProps): ReactNode {
     );
   }
 
-  if (read.data === undefined) {
+  if (read.data === undefined || isCatchingUp) {
     return <p className={pageStyles.muted}>Loading the spending…</p>;
   }
 

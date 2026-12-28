@@ -34,10 +34,6 @@ async function setupTest() {
           kind,
           subject: { type, id },
           clear,
-          references:
-            type === INSTANCE_TYPE
-              ? [{ role: 'copies', target: { type: WIDGET_TYPE, id: 'tide' } }]
-              : [],
         },
         atMs,
       );

@@ -17,7 +17,7 @@ import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-t
 import type { LiveWatch } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { buildSubjectNameKey } from '../subjects/build-subject-name-key.ts';
-import { FILE_SUBJECT_TYPE } from '../subjects/constants.ts';
+import { FILE_SUBJECT_TYPE, MESSAGE_SUBJECT_TYPE } from '../subjects/constants.ts';
 import type { OperationName, WireEvent } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { CatchUpContext } from './catch-up-context.ts';
@@ -44,7 +44,12 @@ const systemWatches: readonly LiveWatch[] = [
   {
     eventKindPrefix: ERASED_EVENT_KIND,
     subjectPrefixes: [FILE_SUBJECT_TYPE],
-    operations: ['files.open'],
+    operations: ['files.open', 'kernel.questions'],
+  },
+  {
+    eventKindPrefix: ERASED_EVENT_KIND,
+    subjectPrefixes: [MESSAGE_SUBJECT_TYPE],
+    operations: ['kernel.questions'],
   },
   { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held-answer-dropped', operations: ['kernel.questions'] },

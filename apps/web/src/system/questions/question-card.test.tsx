@@ -1371,7 +1371,7 @@ test('it keeps the card open and says why when nixie refuses what the card offer
   });
 });
 
-test('it takes the words off a card whose action you forget while the card follows its send', async () => {
+test('it keeps the question description and hides the failed send reason after action erasure', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('kernel.result', {
@@ -1388,7 +1388,11 @@ test('it takes the words off a card whose action you forget while the card follo
         choice: 'approve',
         answer: {
           kind: 'answered',
-          result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+          result: {
+            kind: 'sent',
+            actionID: 'action-1',
+            outcome: { kind: 'failed', reason: 'The shop is closed' },
+          },
         },
       }}
       question={buildMockQuestion({
@@ -1407,8 +1411,12 @@ test('it takes the words off a card whose action you forget while the card follo
   );
 
   await waitFor(() => {
-    expect(rendered.container).not.toHaveTextContent(/Ola|beans/u);
+    expect(rendered.getByRole('status')).toHaveTextContent(
+      'Approved, but sending it failed: no reason given.',
+    );
   });
 
-  expect(rendered.getByRole('status')).toHaveTextContent('Approved. nixie is sending it.');
+  expect(rendered.getByText('Send the seed order to Ola')).toBeVisible();
+  expect(rendered.getByText('two bags of beans')).toBeVisible();
+  expect(rendered.container).not.toHaveTextContent('The shop is closed');
 });

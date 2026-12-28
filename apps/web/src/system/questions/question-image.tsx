@@ -23,33 +23,33 @@ const PICTURE_TYPES: ReadonlySet<string> = new Set([
 
 // A stored file on a card. A picture shows scaled to the card, with a ring at the point that the action
 // names, or else with its name and its size below. Any other file shows by its name and its size, and
-// so does a picture that was forgotten or can't load.
+// so does a picture that can't load. An erased file has no facts to show.
 export function QuestionImage(props: QuestionImageProps): ReactNode {
   const field = props.field;
+
+  const erased = useQuery<boolean>({
+    queryKey: ['erased-file', field.file.id],
+    enabled: false,
+    gcTime: Infinity,
+  });
 
   if (field.facts === undefined) {
     return formatFileLine(field);
   }
 
-  if (!PICTURE_TYPES.has(field.facts.type)) {
-    return <FileLine field={field} />;
+  const shown = erased.data === true ? { label: field.label, file: field.file } : field;
+  const isPicture = PICTURE_TYPES.has(field.facts.type);
+
+  if (isPicture && field.point !== undefined) {
+    return erased.data === true ? formatFileLine(shown) : <LoadedImage field={field} />;
   }
 
-  return field.point === undefined ? (
+  return (
     <>
-      <LoadedImage field={field} />
-      <FileLine field={field} />
+      {isPicture && erased.data !== true ? <LoadedImage field={field} /> : null}
+      <FileLine field={shown} />
     </>
-  ) : (
-    <LoadedImage field={field} />
   );
-}
-
-function FileLine(props: QuestionImageProps): ReactNode {
-  const info = useFileInfo(props.field.file.id);
-  const bytes = info.data?.kind === 'done' ? info.data.value.bytes : undefined;
-
-  return formatFileLine(props.field, bytes);
 }
 
 // The same height before and after the picture loads, so it never moves the buttons below it.
@@ -107,4 +107,11 @@ function LoadedImage(props: QuestionImageProps): ReactNode {
       </div>
     </div>
   );
+}
+
+function FileLine(props: QuestionImageProps): ReactNode {
+  const info = useFileInfo(props.field.file.id);
+  const bytes = info.data?.kind === 'done' ? info.data.value.bytes : undefined;
+
+  return formatFileLine(props.field, bytes);
 }

@@ -37,12 +37,12 @@ function setupTest() {
   });
 
   // Tells the page of an erase, as a forget in another tab does.
-  const pushErase = (): void => {
+  const pushErase = (type = 'wallet.item'): void => {
     streams.opened[0]?.push({
       kind: 'event',
       event: buildMockWireEvent({
         eventKind: 'events.erased',
-        subject: { type: 'wallet.item', id: 'subject-1' },
+        subject: { type, id: 'subject-1' },
       }),
     });
   };
@@ -59,10 +59,10 @@ function setupTest() {
     },
 
     // Tells the page of an erase, and waits until the page has read the wallet again.
-    readAgainAfterErase: async () => {
+    readAgainAfterErase: async (type = 'wallet.item') => {
       const before = countReads();
 
-      pushErase();
+      pushErase(type);
 
       await waitFor(() => {
         timer.advance(burstQuietMs);
@@ -81,11 +81,66 @@ function setupTest() {
             startTimer: timer.startTimer,
             client: { ...stub.nixie.client, follow: streams.clientFollow },
           },
-          modules: [walletModule],
+          modules: [
+            walletModule,
+            {
+              name: 'wallet-cards',
+              watches: [
+                {
+                  eventKindPrefix: 'events.erased',
+                  subjectPrefixes: ['cards.entry'],
+                  operations: ['wallet.read'],
+                },
+              ],
+            },
+          ],
         },
       ),
   };
 }
+
+test('it hides an erased card label and ignores an older wallet response', async () => {
+  const ctx = setupTest();
+  const wallet = buildMockWallet('Replacement kettle');
+
+  const before = {
+    ...wallet,
+    cards: [
+      {
+        entryID: 'subject-1',
+        groupID: 'group-1',
+        label: 'Travel card',
+        isLocked: false,
+        spent: '28.31 USD',
+      },
+    ],
+  };
+
+  ctx.stub.updateValue('wallet.read', before);
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Travel card');
+
+  const late = ctx.stub.hold('wallet.read');
+
+  await ctx.readAgainAfterErase('cards.entry');
+
+  expect(rendered.queryByText('Travel card')).toBeNull();
+
+  ctx.stub.release('wallet.read');
+  ctx.stub.updateValue('wallet.read', wallet);
+
+  await ctx.readAgainAfterErase('cards.entry');
+  await rendered.findByText('Forgotten cards');
+
+  ctx.stub.updateValue('wallet.read', before);
+  late.resolve();
+
+  await rendered.findByText('Replacement kettle');
+
+  expect(rendered.queryByText('Travel card')).toBeNull();
+});
 
 test('it shows none of the words of a purchase forgotten elsewhere when you go back to the wallet', async () => {
   const ctx = setupTest();

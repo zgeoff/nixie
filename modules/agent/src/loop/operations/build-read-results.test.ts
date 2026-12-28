@@ -112,7 +112,7 @@ test('it reads a 40,000-character result whole in pages under the byte limit', a
   });
 });
 
-test('it tells the assistant every reason that a result has no words', () => {
+test('it distinguishes forgetting an action from losing its transcript result', () => {
   const loop = buildLoopFeature(
     new Map(),
     () => Promise.resolve(false),
@@ -120,9 +120,10 @@ test('it tells the assistant every reason that a result has no words', () => {
     (text) => text,
   );
 
-  expect(loop.feature.operations['agent.read-results'].description).toInclude(
-    "A result that was forgotten, has expired or can't be opened has a null text",
-  );
+  const description = loop.feature.operations['agent.read-results'].description;
+
+  expect(description).toInclude('Forgetting an action leaves its transcript result searchable.');
+  expect(description).toInclude('expired, was erased or cannot be opened');
 });
 
 test('it keeps previous results in the transcript and in search', async () => {
@@ -131,8 +132,12 @@ test('it keeps previous results in the transcript and in search', async () => {
   await ctx.dig('north bean', 'south bean');
 
   const before = await ctx.readPage({});
+  const forgotten = await ctx.forgetAction(before.results[0]?.actionID ?? '');
 
-  await ctx.forgetAction(before.results[0]?.actionID ?? '');
+  invariant(forgotten.kind === 'done');
+
+  expect(forgotten.value.erasedEvents).toBeGreaterThan(0);
+
   await ctx.settle();
 
   const listed = await ctx.readPage({});

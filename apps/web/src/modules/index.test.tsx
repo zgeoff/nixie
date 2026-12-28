@@ -131,7 +131,7 @@ test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
     title: 'once nixie runs a forget that a pause held',
     outcome: { kind: 'released', choice: 'approve' },
   },
-])('it takes the words nixie erased off the card $title', async (row) => {
+])('it keeps the closed question’s own words $title', async (row) => {
   const rendered = renderWithRouter(
     <QuestionCard
       areNamesSettled
@@ -156,9 +156,10 @@ test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
     },
   );
 
-  await expect(rendered.findByText('Forget note')).resolves.toBeInTheDocument();
+  await rendered.findByText('Forget the note Shed keys');
 
-  expect(rendered.queryByText(/Shed keys/u)).toBeNull();
+  expect(rendered.getByText('Shed keys')).toBeVisible();
+  expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).toBeNull();
 });
 
 test('it says that a question came from the conversation by name', async () => {

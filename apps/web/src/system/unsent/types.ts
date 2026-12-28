@@ -142,7 +142,7 @@ export interface UnsentSender {
   // Tries every message that waits to try again, now.
   readonly wake: () => void;
 
-  // Asks nixie again about each message, after something was forgotten.
+  // Checks each pending post on reconnect or after an action was forgotten.
   readonly lookAgain: () => void;
 
   // Asks nixie again about each message that waits for your approval, after an action ended.

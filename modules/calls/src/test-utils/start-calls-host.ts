@@ -375,7 +375,6 @@ export async function startCallsHost() {
 
       await forget(found.envelope.subject);
     },
-    forgetCall: (callID: string) => forget({ type: 'calls.call', id: callID }),
     forget,
 
     // Forgets the action that a tool request of a call ran.

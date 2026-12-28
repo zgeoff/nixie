@@ -889,15 +889,29 @@ test('it refuses an answer once the time of the ring has passed, before the ring
   expect(answered).toStrictEqual({ refused: { kind: 'ring-over' } });
 });
 
-test('it says no reason on a call whose ring was forgotten', async () => {
+test('it leaves a call to hang-up and keeps spoken messages independently forgettable', async () => {
   const ctx = await setupTest();
-  const callID = await ctx.ring('The gate code is on the shed.');
+  const live = await ctx.startLive();
 
-  await ctx.act('calls.answer', { callID, tabID: 'tab-one-1' });
-  await ctx.forgetCall(callID);
-  await ctx.join(callID);
+  const subject = { type: 'calls.call', id: live.callID };
+  const words = 'The gate code is on the shed.';
 
-  expect(ctx.readSession().said).toStrictEqual([]);
+  live.session.emit({ kind: 'heard', text: words });
+
+  await ctx.settle();
+
+  const forgotten = await ctx.act('kernel.forget', { subject });
+
+  const wasClosed = live.session.isClosed();
+
+  await ctx.act('calls.hang-up', { callID: live.callID });
+  await ctx.forgetMessage(words);
+
+  expect({ forgotten, wasClosed, isClosed: live.session.isClosed() }).toStrictEqual({
+    forgotten: { refused: { code: 'never-forgotten', subject, endedBy: 'calls' } },
+    wasClosed: false,
+    isClosed: true,
+  });
 });
 
 test('it starts no second call while one goes on or rings', async () => {

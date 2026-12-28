@@ -194,8 +194,19 @@ test('it stops the repeat and keeps the message that already arrived', async () 
   const messages = await ctx.readDueMessages();
   const listed = await ctx.owner.act('reminders.list', {});
 
-  expect({ after: traces.after, timers, messages, listed }).toStrictEqual({
+  const versions = traces.after.filter((trace) => trace.startsWith('log: reminders.'));
+
+  expect({
+    before: traces.before,
+    after: traces.after,
+    versions,
+    timers,
+    messages,
+    listed,
+  }).toStrictEqual({
+    before: expect.arrayContaining(['log: reminders.set']),
     after: expect.arrayContaining(['log: kernel.action-started']),
+    versions: [],
     timers: [],
     messages: [expect.objectContaining({ value: expect.objectContaining({ name: 'Ladder' }) })],
     listed: { reminders: [], next: null },

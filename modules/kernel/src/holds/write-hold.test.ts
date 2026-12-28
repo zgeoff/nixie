@@ -13,7 +13,7 @@ import type { WriteTx } from '../types.ts';
 import { buildTestPump } from './test-utils/build-test-pump.ts';
 import type { PumpOutside, PumpScope } from './test-utils/build-test-pump.ts';
 
-async function setupTest() {
+async function setupTest(resultsKeptMs?: number) {
   const job = { type: 'pump.job', id: 'job-1' } as const;
   const engine = { type: 'pump.engine', id: 'engine-1' } as const;
 
@@ -59,6 +59,7 @@ async function setupTest() {
 
   const first = await startTestHost({
     features: [pump],
+    ...(resultsKeptMs === undefined ? {} : { resultsKeptMs }),
     workers: 'running',
     policy: async (_wired, input) => {
       const kind = pickRuling(input.operation, input.check.kind);
@@ -157,6 +158,7 @@ async function setupTest() {
         return row.action_id;
       });
     },
+    expire: () => running.host.runWorker('kernel.result-expiry'),
     readSow: (id: string) => running.host.readActionPayloads(id),
     readRestoredFrom: () => running.host.host.restoredFrom,
     writeRestored: () => running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
@@ -1032,3 +1034,35 @@ test.each(['approved', 'preparing'])(
     expect(ctx.outside.sown).toStrictEqual([]);
   },
 );
+
+test('it keeps an approval when its provisional result expires before a restore', async () => {
+  const ctx = await setupTest(1000);
+
+  ctx.askAbout('pump.sow');
+
+  const asked = await ctx.sowOnce();
+
+  invariant(asked.kind === 'asked');
+
+  const original = await ctx.readCard();
+
+  invariant(original !== null);
+
+  ctx.clock.advance(1000);
+
+  await ctx.expire();
+
+  const expired = await ctx.readSow(asked.actionID);
+
+  await ctx.writeRestored();
+  await ctx.rebuild();
+
+  const card = await ctx.readCard();
+
+  expect(expired).toMatchObject({
+    started: { kind: 'present' },
+    settled: { kind: 'erased', why: 'expiry' },
+  });
+
+  expect(card?.questionID).toBe(original.questionID);
+});

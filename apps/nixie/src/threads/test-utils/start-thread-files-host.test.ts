@@ -212,7 +212,7 @@ test('it keeps the words of a message whose file was forgotten', async () => {
   });
 });
 
-test('it forgets an upload with the message that brought it, and keeps a file made elsewhere', async () => {
+test('it keeps both the upload and the generated file after forgetting their message', async () => {
   const ctx = await setupTest();
   const painted = await ctx.paint('job');
   const uploaded = await ctx.upload('wren.png');
@@ -220,10 +220,11 @@ test('it forgets an upload with the message that brought it, and keeps a file ma
 
   invariant(sent.kind === 'accepted', 'the message was sent');
 
-  await ctx.forgetMessage('home', sent.messageID);
+  const forgotten = await ctx.forgetMessage('home', sent.messageID);
 
   const names = [await ctx.readName('home', painted), await ctx.readName('home', uploaded)];
 
+  expect(forgotten.kind).toBe('forgotten');
   expect(names).toStrictEqual(['beans.png', 'wren.png']);
 });
 

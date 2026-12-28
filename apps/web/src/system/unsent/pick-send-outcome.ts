@@ -9,7 +9,7 @@ import { FORGOTTEN_REASON, LOST_REASONS } from './constants.ts';
 export type SendOutcome =
   | { readonly status: 'unanswered' }
 
-  // you had nixie forget it since, so this browser drops its copy too
+  // The posting action was forgotten, so the browser drops the pending message.
   | { readonly status: 'forgotten' }
   | { readonly status: 'refused'; readonly reason: string; readonly isHeld: boolean }
   | { readonly status: 'unknown'; readonly reason: string }

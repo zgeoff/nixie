@@ -90,7 +90,6 @@ export function buildInspect<View extends PageView>(kit: VaultKit, plan: FillPla
           ? null
           : await writePageKept(tx, plan.files, {
               staged,
-              entry: null,
               fields: fields.map((field) => ({
                 control: field.control,
                 role: field.role,

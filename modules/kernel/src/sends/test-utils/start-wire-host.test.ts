@@ -1513,7 +1513,32 @@ test('it waits for the sending feature to return before forgetting the action', 
   ]);
 });
 
-test('it records a late answer of a forgotten wire, without its words', async () => {
+test('it gives the wire its late receipt but keeps no copy for the forgotten action', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+  const receipt = Promise.withResolvers<string>();
+
+  const host = await startWireHost(line);
+
+  line.attempt = () => receipt.promise;
+
+  const sent = await host.send('north 7');
+
+  await ctx.events.forget(host, sent);
+
+  receipt.resolve('received at north 7');
+
+  await host.pass(0);
+
+  const kept = await host.readOutcomeTexts();
+
+  expect({ ended: line.ended, kept }).toStrictEqual({
+    ended: [{ kind: 'done', sent: 'received at north 7', confirmedBy: null }],
+    kept: [{ sent: null }],
+  });
+});
+
+test('it hides the late failure reason after the sending action was forgotten', async () => {
   const ctx = setupTest();
   const line = ctx.buildLine();
   const refusal = Promise.withResolvers<string>();

@@ -288,6 +288,47 @@ test('it saves no checkout page or purchase when the total changes before typing
   });
 });
 
+test('it drops the item when the checkout refuses a payment after its action was forgotten', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', nowShows: '9.00 EUR', text: 'Pay 9.00 EUR' });
+
+  const report = ctx.holdCheckoutReport();
+
+  const pending = await ctx.assistant().act(
+    'wallet.pay',
+    {
+      viewID: 'vue_1',
+      submit: 'E9',
+      amount: { value: '8.00', currency: 'EUR' },
+      item: 'a folding easel',
+    },
+    { waitForOutcomeMs: 0 },
+  );
+
+  invariant(pending.kind === 'sending', pending.kind);
+
+  await report.reached;
+
+  const forgotten = await ctx.you().act('kernel.forget', {
+    subject: { type: 'kernel.action', id: pending.actionID },
+  });
+
+  report.release();
+
+  await waitForQuiet();
+
+  const words = await ctx.readWords();
+  const wallet = await ctx.readWallet();
+
+  expect({
+    result: forgotten.kind,
+    charges: ctx.countCharges(),
+    purchases: wallet.purchases,
+    kept: words.includes('folding easel'),
+  }).toStrictEqual({ result: 'done', charges: 0, purchases: [], kept: false });
+});
+
 test('it drops the pending item when the user forgets a queued payment', async () => {
   const ctx = await setupTest();
 

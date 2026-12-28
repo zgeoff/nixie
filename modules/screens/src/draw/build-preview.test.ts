@@ -458,9 +458,12 @@ test('it keeps a preview if the source of a picture goes during rendering', asyn
   expect(drawn.kind).toBe('done');
 });
 
-test.each(['files', 'screens'] as const)(
-  'it waits for the %s projection before forgetting private widget files',
-  async (owner) => {
+test.each([
+  { owner: 'files', result: 'failed' },
+  { owner: 'screens', result: 'refused' },
+] as const)(
+  'it waits for the $owner projection before forgetting private widget files',
+  async (row) => {
     const ctx = await setupTest();
     const widget = await ctx.addWidget();
 
@@ -471,14 +474,17 @@ test.each(['files', 'screens'] as const)(
     await ctx.restart();
     await ctx.conversation.run('screens.retire', { instanceID: widget.instanceID });
     await ctx.conversation.run('screens.retire', { widgetID: widget.widgetID });
-    await ctx.markIncomplete(owner);
+    await ctx.markIncomplete(row.owner);
 
     const input = { widgetID: widget.widgetID, name: 'Tides', instanceIDs: [widget.instanceID] };
 
     const blocked = await ctx.desk.act('screens.forget-widget', input);
     const before = await ctx.read((tx) => tx.readSubjectState(subject));
 
-    expect({ result: blocked.kind, before }).toStrictEqual({ result: 'failed', before: 'present' });
+    expect({ result: blocked.kind, before }).toStrictEqual({
+      result: row.result,
+      before: 'present',
+    });
 
     await ctx.restart();
 

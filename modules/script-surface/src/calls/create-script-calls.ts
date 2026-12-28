@@ -77,6 +77,7 @@ type CallInput =
 // step runs.
 export function createScriptCalls(parts: CallsParts): ScriptCalls {
   const step = parts.step;
+  const subject = { type: SCRIPT_SUBJECT_TYPE, id: step.thread.id };
 
   const waiting = new Map<string, { readonly want: Want; readonly kind: string }>();
   const flying = new Set<string>();
@@ -97,7 +98,11 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
       return;
     }
 
-    const inputs = step.commit((tx) => resolveInputs(tx, parts, wants));
+    const inputs = step.commit(async (tx) => {
+      const erased = await tx.readIsErased(subject);
+
+      return erased ? null : resolveInputs(tx, parts, wants);
+    });
 
     for (const [index, want] of wants.entries()) {
       void startCall(want, inputs, index);
@@ -106,7 +111,7 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
 
   const startCall = async (
     want: Want,
-    inputs: Promise<readonly CallInput[]>,
+    inputs: Promise<readonly CallInput[] | null>,
     index: number,
   ): Promise<void> => {
     const key = formatKey(want);
@@ -116,7 +121,7 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
     try {
       const read = await inputs;
 
-      if (parts.stopping.aborted) {
+      if (read === null || parts.stopping.aborted) {
         return;
       }
 
@@ -172,7 +177,7 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
   const keep = (
     batch: readonly Landed[],
     heard: readonly HeardCall[],
-  ): Promise<readonly HeardCall[]> => {
+  ): Promise<readonly HeardCall[] | null> => {
     const settled = batch.filter((one) => !isOpen(one.result));
 
     for (const one of batch) {
@@ -183,15 +188,21 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
       }
     }
 
-    return settled.length === 0
-      ? Promise.resolve([])
-      : step.commit((tx) => writeHeardCalls(tx, parts, settled, heard));
+    return step.commit(async (tx) => {
+      const erased = await tx.readIsErased(subject);
+
+      return erased ? null : writeHeardCalls(tx, parts, settled, heard);
+    });
   };
 
   const readWaiting = async (heard: readonly HeardCall[]): Promise<CallsRound> => {
     const messages = await step.unread();
     const found = await look([...waiting.values()].map((one) => one.want));
     const kept = await keep(found, heard);
+
+    if (kept === null) {
+      return { kind: 'stopping' };
+    }
 
     return kept.length > 0
       ? { kind: 'heard', heard: kept }
@@ -247,6 +258,10 @@ export function createScriptCalls(parts: CallsParts): ScriptCalls {
         const batch = landed.splice(0);
 
         const kept = await keep(batch, heard);
+
+        if (kept === null) {
+          return { kind: 'stopping' };
+        }
 
         if (kept.length > 0) {
           return { kind: 'heard', heard: kept };

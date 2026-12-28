@@ -1,4 +1,4 @@
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
 import { allowAll } from '@heynixie/kernel';
@@ -441,6 +441,17 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       return file;
     },
 
+    seedDamagedInstance: async (instanceID: string) => {
+      const row = await running.host.read(running.parts.screens.feature, (tx) =>
+        tx.db
+          .selectFrom('screens_instances')
+          .select('event_id')
+          .where('instance_id', '=', instanceID)
+          .executeTakeFirstOrThrow(),
+      );
+
+      await seedDamagedPayload(running.host.store, row.event_id);
+    },
     markIncomplete: (owner: 'screens' | 'files') =>
       seedStaleProjections(running.host.store, {
         owner,

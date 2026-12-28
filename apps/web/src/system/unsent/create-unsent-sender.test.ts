@@ -617,7 +617,7 @@ test('it still sends a message the browser won’t store, and says that a reload
   });
 });
 
-test('it drops a message from every tab and the browser once nixie says that you forgot it', async () => {
+test('it drops a pending message from every tab and browser storage after its posting action is forgotten', async () => {
   const ctx = setupTest();
   const first = ctx.openPage();
 
@@ -830,7 +830,7 @@ test('it drops a message that waited for your approval once nixie posted it', as
   expect(ctx.stub.calls).toHaveLength(1);
 });
 
-test('it drops a maybe sent message once you had nixie forget it', async () => {
+test('it drops a possibly sent message after its posting action is forgotten', async () => {
   const ctx = setupTest();
   const page = ctx.openPage();
 
@@ -1207,7 +1207,7 @@ test('it never shows a message again that you discarded in another tab while it 
   });
 });
 
-test('it drops a message you had nixie forget while an older answer about it was on its way', async () => {
+test('it ignores a late receipt once the posting action is known to be forgotten', async () => {
   const ctx = setupTest();
   const page = ctx.openPage();
 

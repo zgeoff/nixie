@@ -1659,6 +1659,46 @@ test('it waits for a call that the program never waited for', async () => {
   });
 });
 
+test('it keeps a fetch that finishes after Forget without writing its answer back to the script', async () => {
+  const ctx = await setupTest();
+
+  const page = Promise.withResolvers<string>();
+
+  ctx.outside.fetch = () => page.promise;
+
+  await ctx.run([
+    "await nixie.yard.fetch({ page: 'news' }); return nixie.yard.fetch({ page: 'next' })",
+  ]);
+
+  await waitFor(() => {
+    expect(ctx.fetched).toHaveLength(1);
+  });
+
+  const [script] = await ctx.readScripts();
+
+  const forgotten = await ctx.act('kernel.forget', {
+    subject: { type: 'scripts.script', id: script?.script_id },
+  });
+
+  page.resolve('late news');
+
+  await waitFor(async () => {
+    const [ended] = await ctx.readScripts();
+
+    expect(ended?.state).toBe('stopped');
+  });
+
+  const pages = await ctx.readPayloads('yard.fetched');
+  const heard = await ctx.readPayloads('scripts.heard');
+
+  expect({ forgotten: forgotten.kind, pages, heard, fetched: ctx.fetched }).toStrictEqual({
+    forgotten: 'done',
+    pages: [{ kind: 'present', payload: { text: 'late news' } }],
+    heard: [],
+    fetched: ['news'],
+  });
+});
+
 test('it reports an unavailable result when a waiting script loses its code', async () => {
   const ctx = await setupTest();
 

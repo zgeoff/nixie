@@ -5,15 +5,14 @@ import type { Question } from './types.ts';
 import { useForgottenAction } from './use-forgotten-action.ts';
 
 export interface ForgottenCard {
-  // whether the page has read that the words this card drew are gone
+  // Whether the action was forgotten. The question keeps its own description.
   readonly isForgotten: boolean;
 
-  // the question as nixie still keeps it, which a forget can take words from
+  // The stored question, including the description it kept when it closed.
   readonly kept: Question;
 }
 
-// Whether a forget erased what a card says. The page keeps an ended card as it drew it, and the list
-// no longer holds its question, so an ended card reads its own question again.
+// An ended card leaves the open list. Read its question separately from its action result.
 export function useForgottenCard(question: Question, isEnded: boolean): ForgottenCard {
   const nixie = useNixieClient();
   const isActionForgotten = useForgottenAction(question.actionID, isEnded);
