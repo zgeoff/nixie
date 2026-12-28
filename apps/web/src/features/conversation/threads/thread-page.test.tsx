@@ -158,6 +158,51 @@ test('it says that a check had already ended when your stop comes too late', asy
   expect(alert).toHaveTextContent('That check had already ended.');
 });
 
+test('it says why a check did not stop, in the words of nixie', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.stop-check', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+    sentence: 'There is no thread with that ID.',
+  });
+
+  const rendered = ctx.render();
+
+  const stop = await rendered.findByRole('button', { name: 'Stop check' });
+
+  await ctx.user.click(stop);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent('The check did not stop. There is no thread with that ID.');
+});
+
+test('it keeps a message that nixie refuses in the thread, with the reason', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.send', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'unavailable' },
+    sentence: 'The agent in that thread cannot act now. Its history stays readable.',
+  });
+
+  const rendered = ctx.render();
+
+  const box = await rendered.findByRole('textbox', { name: 'Message' });
+
+  await ctx.user.type(box, 'Include a bike.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Send' }));
+
+  await waitFor(() => {
+    expect(rendered.getByRole('list', { name: 'Messages' })).toHaveTextContent(
+      /Include a bike\..*Not sent · The agent in that thread cannot act now\./u,
+    );
+  });
+});
+
 test('it says that no thread has an ID that nixie refuses', async () => {
   const ctx = setupTest();
 

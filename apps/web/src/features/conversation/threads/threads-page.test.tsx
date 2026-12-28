@@ -78,6 +78,29 @@ test('it starts a thread with its first message and opens it', async () => {
   ]);
 });
 
+test('it says why a thread did not start, and keeps your message in the box', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('conversation.create', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'unavailable' },
+    sentence: "You can't start a thread from here.",
+  });
+
+  const rendered = ctx.render();
+
+  const box = await rendered.findByRole('textbox', { name: 'First message' });
+
+  await ctx.user.type(box, 'Compare the sailings.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Start thread' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent("The thread did not start. You can't start a thread from here.");
+  expect(box).toHaveValue('Compare the sailings.');
+});
+
 test.each([
   ['kernel.question-raised', 'waiting', 'Ferry faresWaiting'],
   ['agent.turn-ended', 'failed', 'Ferry faresFailed'],
