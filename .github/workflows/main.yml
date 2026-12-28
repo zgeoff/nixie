@@ -508,7 +508,8 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/nixie-backup@${{ needs.images.outputs.backup }}
         run: bun run --silent ci:release:pack-npm-packages
 
-      # release.json goes up last, so a release that lacks it still has to ship
+      # release.json goes up after the images are tagged and before npm publishes. A release that lacks
+      # it still has to ship its images. One that has it can still lack its npm packages.
       - name: Check whether this version has shipped
         id: release
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -563,7 +564,10 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # Ships the current version when no earlier run finished it, whichever run tagged it.
+  # Ships the current version's images while its release lacks release.json, whichever main run made the
+  # release. If this job fails after it tags an image, open the main run that tagged it and re-run its
+  # failed jobs, which ship the images that run built. A later main run builds its own, and is refused
+  # when a digest differs, so that a version tag never moves.
   release-images:
     needs: [release, images, pack]
     if: >-
@@ -685,6 +689,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+  # Publishes the npm packages of the main run that shipped the images, so both come from one commit.
+  # If this job fails, re-run the failed jobs of that main run. Don't re-run all its jobs, and don't
+  # wait for a later main run: each finds release.json on the release, and skips this job.
   publish:
     needs: [release, pack, release-images]
     if: >-

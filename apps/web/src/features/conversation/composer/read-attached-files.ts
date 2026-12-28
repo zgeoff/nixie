@@ -1,5 +1,6 @@
 import { PICTURE_LIMITS, RECORDING_LIMITS } from './constants.ts';
 import { pickFileKind } from './pick-file-kind.ts';
+import { readSupportedRecording } from './read-supported-recording.ts';
 import type { AttachedFile } from './types.ts';
 
 export interface AttachRequest {
@@ -56,7 +57,14 @@ export async function readAttachedFiles(request: AttachRequest): Promise<Attache
         countLeft('recording', RECORDING_LIMITS.count),
       );
 
-      const read = notice === null ? await readOrNull(file, request.readRecording) : null;
+      const read =
+        notice === null
+          ? await readOrNull(file, async (picked) => {
+              const opened = await request.readRecording(picked);
+
+              return readSupportedRecording(opened);
+            })
+          : null;
 
       if (read === null) {
         notices.add(notice ?? unreadRecordingNotice);

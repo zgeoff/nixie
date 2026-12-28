@@ -10,4 +10,8 @@ export const PICTURE_LIMITS = {
   types: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
 } as const;
 
-export const RECORDING_LIMITS = { count: 1, bytes: 50 * MIB } as const;
+export const RECORDING_LIMITS = {
+  count: 1,
+  bytes: 50 * MIB,
+  types: new Set(['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/ogg', 'audio/flac', 'audio/aac']),
+} as const;

@@ -127,6 +127,31 @@ test('it sends a recording on Enter, and drops words that are only blank space',
   expect(ctx.rendered.queryByRole('list', { name: 'Attached files' })).toBeNull();
 });
 
+test.each([
+  ['wren.m4a', 'audio/x-m4a', 'audio/mp4'],
+  ['wren.m4a', 'video/mp4', 'audio/mp4'],
+  ['wren.wav', 'audio/x-wav', 'audio/wav'],
+  ['wren.m4a', '', 'audio/mp4'],
+])('it sends a picked %s with the type %p as %s', async (name, type, expected) => {
+  const ctx = setupTest();
+
+  await ctx.user.upload(
+    ctx.rendered.getByLabelText('Recording'),
+    new File(['song'], name, { type }),
+  );
+
+  await ctx.rendered.findByText(name);
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+
+  const [sent] = ctx.onSend.mock.calls[0]?.[0].files ?? [];
+
+  expect({ name: sent?.name, type: sent?.type, text: await sent?.text() }).toStrictEqual({
+    name,
+    type: expected,
+    text: 'song',
+  });
+});
+
 test('it sends the photo as the browser opened it, with the message', async () => {
   const opened = new File(['jpeg'], 'balcony.jpg', { type: 'image/jpeg' });
 
