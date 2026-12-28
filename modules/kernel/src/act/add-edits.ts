@@ -2,9 +2,9 @@ import { P, match } from 'ts-pattern';
 import type { ActionResult, UserEdit } from '../types.ts';
 import { scrubJSON } from './scrub-json.ts';
 
-// The result with what the user changed as they approved the action, known secrets cut, on a kind
-// that ends or sends it. No record of a result keeps the edits, so a forget of the input takes them
-// too.
+// The action stores approval edits separately from its settlement. We scrub known secrets
+// before attaching the edits to the result. Delivered notices can keep their own copies
+// after the user forgets the action.
 export function addEdits(
   result: ActionResult,
   changes: readonly UserEdit[],
