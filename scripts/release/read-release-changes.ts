@@ -44,7 +44,7 @@ interface LastRelease {
 
 // A version ships when its release holds release.json, from a commit that can be later than its tag.
 // In a rehearsal, and in the first release that ships, no earlier version has that file, so the
-// nearest earlier tag stands in. A release.json that is malformed throws, and gets no stand-in.
+// nearest earlier tag stands in.
 async function readLastRelease(tag: string): Promise<LastRelease> {
   const nearest = await readNearestTag(tag, []);
 
