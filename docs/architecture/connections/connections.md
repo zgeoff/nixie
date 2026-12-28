@@ -27,7 +27,7 @@ without seeing the token itself.
 
 If the action waited for approval, the browser that approved it can finish the sign-in. Otherwise
 the browser that asked can finish it. The server ties a random value called state to that session
-and the pending request. Forgetting the action takes the pending request with it.
+and the pending request. If the user forgets that action, nixie refuses to finish the sign-in.
 
 The user might return to a locked browser. The return page can receive the code without connecting
 the account. The user can then unlock the browser and finish. Someone who copies the return address
