@@ -975,7 +975,7 @@ test("it lists the task's places on the card, with a rule for its sites and one 
   ]);
 });
 
-test.each([
+test.each<[string, string, 'done' | 'asked']>([
   ['jo@xn--bcher-kva.example', 'jo@bücher.example', 'done'],
   ['jo@bücher.example', 'jo@xn--bcher-kva.example', 'done'],
   ['jo@bücher.example', 'sam@xn--bcher-kva.example', 'asked'],

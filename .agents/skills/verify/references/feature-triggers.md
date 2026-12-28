@@ -35,8 +35,8 @@ bun verify browser snapshot --until-text 'Tides noted.'
 bun verify task --name 'Harbour log'
 ```
 
-The report starts no turn in the conversation. Find the task run and its due time on the task's page
-and under "Past runs".
+The report doesn't start a turn in the conversation. Find the task run and its due time on the
+task's page and under "Past runs".
 
 For the other triggers, change `when` in the JSON of `--task`:
 
