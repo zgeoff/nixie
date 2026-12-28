@@ -18,6 +18,7 @@ export function buildCountedStream(
   let pending = '';
   let dataLines: string[] = [];
   let reported: Fields = {};
+  let usage: ReadUsage | undefined;
   let ended = false;
   let started = false;
   let errored = false;
@@ -44,6 +45,7 @@ export function buildCountedStream(
     }
 
     reported = foldEvent(reported, event, seen);
+    usage = readUsage(reported, seen, usage);
     errored ||= event['type'] === 'error';
     started ||= event['type'] !== 'error' && event['type'] !== 'ping';
   };
@@ -65,7 +67,7 @@ export function buildCountedStream(
       }
     }
 
-    onProgress(readUsage(reported, seen), !started && errored);
+    onProgress(usage ?? readUsage({}), !started && errored);
   };
 
   const finish = (end: StreamEnd) => {
@@ -77,7 +79,7 @@ export function buildCountedStream(
 
     readEvents(`${decoder.decode()}\n`);
     dispatchEvent();
-    onEnd(readUsage(reported, seen), end, !started && errored, errored);
+    onEnd(usage ?? readUsage({}), end, !started && errored, errored);
   };
 
   return new ReadableStream<Uint8Array>({

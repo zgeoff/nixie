@@ -1546,50 +1546,68 @@ test('it shows the picture of an unsent message after a reload', async () => {
   expect(picture).toBeVisible();
 });
 
-test('it removes a lost post whose action still returns the ID of a forgotten message', async () => {
-  const stub = buildStubNixie({
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
+test.each(['forgotten', 'failed', 'denied'])(
+  'it drops a recovered copy when the read is %s',
+  async (result) => {
+    const stub = buildStubNixie({
+      'kernel.actors': [],
+      'kernel.questions': [],
+    });
 
-  stub.updateValueByInput('conversation.read', (input) =>
-    pickField(input, 'messageID') === 'msg-1'
-      ? [
-          {
-            messageID: 'msg-1',
-            author: { kind: 'actor', actorID: 'actor-owner' },
-            atMs: 1_800_000_000_000,
-            state: 'forgotten',
-          },
-        ]
-      : [],
-  );
+    stub.updateValueByInput('conversation.read', (input) =>
+      pickField(input, 'messageID') === 'msg-1'
+        ? [
+            {
+              messageID: 'msg-1',
+              author: { kind: 'actor', actorID: 'actor-owner' },
+              atMs: 1_800_000_000_000,
+              state: 'forgotten',
+            },
+          ]
+        : [],
+    );
 
-  stub.nixie.storage.write(
-    'nixie.unsent.message.press-1',
-    JSON.stringify({
-      clientActionID: 'press-1',
-      operation: 'conversation.post',
-      text: 'Water the ferns.',
-      sessionID: 'session-1',
-      writtenAtMs: 1_800_000_000_000,
-    }),
-  );
+    stub.nixie.storage.write(
+      'nixie.unsent.message.press-1',
+      JSON.stringify({
+        clientActionID: 'press-1',
+        operation: 'conversation.post',
+        text: 'Water the ferns.',
+        sessionID: 'session-1',
+        writtenAtMs: 1_800_000_000_000,
+      }),
+    );
 
-  stub.settlePress('press-1', {
-    kind: 'done',
-    actionID: 'action-1',
-    value: { messageID: 'msg-1' },
-  });
+    stub.settlePress('press-1', {
+      kind: 'done',
+      actionID: 'action-1',
+      value: { messageID: 'msg-1' },
+    });
 
-  const ctx = renderConversation(stub);
+    if (result === 'failed') {
+      stub.updateResult('conversation.read', {
+        kind: 'failed',
+        actionID: 'action-2',
+        reason: 'Read failed',
+      });
+    } else if (result === 'denied') {
+      stub.updateResult('conversation.read', {
+        kind: 'denied',
+        actionID: 'action-2',
+        reason: { text: 'Quiet hours', credits: [] },
+      });
+    }
 
-  await waitFor(() => {
-    expect(stub.nixie.storage.read('nixie.unsent.message.press-1')).toBeNull();
-  });
+    const ctx = renderConversation(stub);
 
-  expect(ctx.rendered.queryByText('Water the ferns.')).toBeNull();
-});
+    await waitFor(() => {
+      expect(stub.nixie.storage.read('nixie.unsent.message.press-1')).toBeNull();
+    });
+
+    expect(ctx.rendered.queryByText('Water the ferns.')).toBeNull();
+    expect(stub.calls.filter((call) => call.operation === 'conversation.post')).toStrictEqual([]);
+  },
+);
 
 test('it shows a message that nixie posted before its answer was lost, and waits for no reply to it', async () => {
   const stub = buildStubNixie({
@@ -1615,20 +1633,25 @@ test('it shows a message that nixie posted before its answer was lost, and waits
     value: { messageID: 'message-1' },
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
-  );
+  const gate = stub.hold('conversation.read');
+  const ctx = renderConversation(stub);
 
-  await rendered.findByText('Sent');
+  await waitFor(() => {
+    expect(stub.calls.some((call) => pickField(call.input, 'messageID') === 'message-1')).toBe(
+      true,
+    );
+  });
 
-  expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+  act(() => {
+    ctx.tell(buildMockWireEvent({ eventKind: 'kernel.action-settled' }));
+  });
+
+  gate.resolve();
+
+  await ctx.rendered.findByText('Sent');
+
+  expect(stub.finds).toStrictEqual(['press-1']);
+  expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
 });
 
 test('it interrupts a later turn under a new ID after an interrupt that got no answer', async () => {

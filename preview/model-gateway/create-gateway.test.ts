@@ -1184,7 +1184,8 @@ test.each([
   { cache: {}, micros: 51_520 },
   { cache: { ephemeral_5m_input_tokens: 80, ephemeral_1h_input_tokens: null }, micros: 51_570 },
   { cache: { ephemeral_1h_input_tokens: 2100 }, micros: 51_620 },
-  { cache: { ephemeral_1h_input_tokens: 0 }, micros: 9904 },
+  { cache: { ephemeral_1h_input_tokens: 0 }, micros: 51_520 },
+  { cache: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 2000 }, micros: 50_770 },
 ])('it charges $micros micros after a partial cache update', async (row) => {
   const micros = row.micros;
   const ctx = setupTest('2026-03-30');
@@ -1206,6 +1207,28 @@ test.each([
   await response.text();
 
   expect(ctx.read()).toMatchObject({ providers: { anthropic: { month: { micros } } } });
+});
+
+test('it keeps the reported prompt size when estimating a decreasing stream', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+  const usage = { input_tokens: 98_000, cache_creation_input_tokens: 3000 };
+
+  const events = [
+    { type: 'message_start', message: { usage } },
+    { type: 'message_delta', usage: { input_tokens: 12, output_tokens: 8 } },
+    { type: 'message_stop' },
+  ];
+
+  const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
+
+  ctx.setReply(() => new Response(text, { headers: { 'content-type': 'text/event-stream' } }));
+
+  const response = await ctx.post(body);
+
+  await response.text();
+
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 101_050 } } } });
 });
 
 test.each([

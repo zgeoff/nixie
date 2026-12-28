@@ -61,14 +61,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   const timers = new Map<string, () => void>();
   const listeners = new Set<() => void>();
 
-  const state: { isOpen: boolean; asks: number; entries: readonly UnsentEntry[] } = {
-    isOpen: false,
-
-    // how often something happened that makes nixie's earlier answers old
-    asks: 0,
-    entries: [],
-  };
-
+  const state = { isOpen: false, asks: 0, rechecks: 0, entries: new Array<UnsentEntry>() };
   const pickView = () => ({ sessionID: options.sessionID, nowMs: nixie.now(), looked });
 
   const addPosted = (message: UnsentMessage, post: UnsentPost): void => {
@@ -169,7 +162,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   };
 
   const lookUp = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
-    const asksSoFar = state.asks;
+    const rechecksSoFar = state.rechecks;
 
     const found = await runWithinLimit(deadline, message, () =>
       send.readPosted(nixie.client, message.clientActionID),
@@ -187,11 +180,9 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       removeMessage(message);
     } else if (found === null) {
       looked.add(message.clientActionID);
-    } else if (asksSoFar === state.asks) {
+    } else if (rechecksSoFar === state.rechecks) {
       // otherwise it may be forgotten since, and the round asks again
-      const isEarlier = !sending.has(message.clientActionID);
-
-      settlePost(message, { value: found.value, isEarlier });
+      settlePost(message, { value: found.value, isEarlier: !sending.has(message.clientActionID) });
     }
   };
 
@@ -438,8 +429,6 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     try {
       await storage.files.write(message.filesID, given);
 
-      files.delete(message.filesID);
-
       const ended =
         storage.read(SIGNED_OUT_KEY) === options.sessionID || nixie.sessionSignal.aborted;
 
@@ -447,6 +436,12 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         removeMessage(message);
       } else {
         store.put(message);
+
+        if (store.isStored(message.clientActionID)) {
+          files.delete(message.filesID);
+        } else {
+          await storage.files.remove(message.filesID);
+        }
       }
     } catch {
       // the message stays in this page alone, and says so
@@ -574,6 +569,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       runAll();
     },
     lookAgain: (messageID) => {
+      state.rechecks += 1;
       state.asks += 1;
 
       if (typeof messageID === 'string') {
