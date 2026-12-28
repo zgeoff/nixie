@@ -129,7 +129,7 @@ export function createGateway(
       if (refused) {
         log({ event: 'upstream.refused', status: upstream.status });
       } else if (!upstream.ok) {
-        log({ event: 'upstream.failed' });
+        log({ event: 'upstream.failed', status: upstream.status });
       }
 
       const text = upstream.body === null ? null : await upstream.text().catch(() => null);

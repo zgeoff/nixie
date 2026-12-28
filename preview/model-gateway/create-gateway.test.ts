@@ -819,6 +819,11 @@ test.each([500, 502, 504])('it estimates spend and relays an upstream %i', async
 
   expect([response.status, await response.text()]).toStrictEqual([status, 'interrupted']);
   expect(ctx.read()).toMatchObject({ providers: { anthropic: { month: { micros } } } });
+
+  expect(ctx.lines).toStrictEqual([
+    JSON.stringify({ event: 'count.estimated', reason: 'upstream_failed', micros }),
+    JSON.stringify({ event: 'upstream.failed', status }),
+  ]);
 });
 
 test.each([401, 429, 503, 529])('it logs only the status of a free %i', async (status) => {

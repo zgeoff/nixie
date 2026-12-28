@@ -211,8 +211,6 @@ export type LoopRecord = RecordBase &
         // The names of the tools it loaded, which outlive their forms.
         readonly loads: readonly string[];
 
-        // The tool use finished, but nixie could not see what its words came from.
-
         // The tool use ended the turn, as the silent end does.
         readonly endsTurn: boolean;
 
