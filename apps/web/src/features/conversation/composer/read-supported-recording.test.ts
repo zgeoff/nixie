@@ -12,6 +12,9 @@ test.each([
   ['heron.mp3', 'audio/mp3', 'audio/mpeg'],
   ['heron.flac', 'audio/x-flac', 'audio/flac'],
   ['heron.aac', 'audio/x-aac', 'audio/aac'],
+  ['heron.aac', 'audio/vnd.dlna.adts', 'audio/aac'],
+  ['heron.ogg', 'application/ogg', 'audio/ogg'],
+  ['heron.ogg', 'video/ogg', 'audio/ogg'],
   ['heron.mp3', '', 'audio/mpeg'],
   ['heron.M4A', '', 'audio/mp4'],
   ['heron.mp4', '', 'audio/mp4'],
@@ -58,6 +61,28 @@ test.each([
   const read = await readSupportedRecording(file);
 
   expect(read).toBe(file);
+});
+
+test.each([
+  ['heron.ogg', 'video/ogg'],
+  ['heron.ogg', 'application/ogg'],
+  ['heron.ogg', ''],
+])('it leaves %s with the type %p as it is when it holds an Ogg video', async (name, type) => {
+  const file = new File(['OggS', Uint8Array.of(0x80), 'theora OggS', '\u0001vorbis'], name, {
+    type,
+  });
+
+  const read = await readSupportedRecording(file);
+
+  expect(read).toBe(file);
+});
+
+test('it takes an Ogg recording whose title names a video format', async () => {
+  const read = await readSupportedRecording(
+    new File(['OggS OpusHead OggS OpusTags TITLE=theora'], 'heron.ogg', { type: 'video/ogg' }),
+  );
+
+  expect(read.type).toBe('audio/ogg');
 });
 
 test('it takes an MP4 whose tracks are all sound', async () => {

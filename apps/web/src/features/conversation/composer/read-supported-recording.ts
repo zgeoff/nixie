@@ -16,12 +16,13 @@ export async function readSupportedRecording(file: File): Promise<File> {
 
   const bytes = await file.arrayBuffer();
 
-  return hasVideoTrack(new Uint8Array(bytes))
+  return hasVideo(new Uint8Array(bytes))
     ? file
     : new File([file], file.name, { type, lastModified: file.lastModified });
 }
 
-// Other names that browsers give the types nixie takes. A browser can call an M4A a video.
+// Other names that browsers give the types nixie takes. A browser can call an M4A or an Ogg recording
+// a video.
 const supportedTypes: ReadonlyMap<string, string> = new Map([
   ['audio/mp3', 'audio/mpeg'],
   ['audio/m4a', 'audio/mp4'],
@@ -32,6 +33,9 @@ const supportedTypes: ReadonlyMap<string, string> = new Map([
   ['audio/x-wav', 'audio/wav'],
   ['audio/x-flac', 'audio/flac'],
   ['audio/x-aac', 'audio/aac'],
+  ['audio/vnd.dlna.adts', 'audio/aac'],
+  ['application/ogg', 'audio/ogg'],
+  ['video/ogg', 'audio/ogg'],
 ]);
 
 const typesByEnding: ReadonlyMap<string, string> = new Map([
@@ -56,21 +60,32 @@ function findSupportedType(file: File): string | undefined {
 const handlerTag = new TextEncoder().encode('hdlr');
 const videoTag = new TextEncoder().encode('vide');
 
-// Whether an MP4 has a track of moving pictures. Each track's handler box gives its kind 12 bytes
-// after the start of the box's own tag.
-function hasVideoTrack(bytes: Uint8Array): boolean {
-  const [first = 0] = handlerTag;
+const theoraTag = Uint8Array.of(0x80, ...new TextEncoder().encode('theora'));
+
+// Whether an MP4 has a track of moving pictures, or an Ogg file has a Theora stream. Each MP4
+// track's handler box gives its kind 12 bytes after the start of the box's own tag. A Theora stream
+// opens with its own tag, and nixie refuses an Ogg file of any other kind of video from its bytes.
+function hasVideo(bytes: Uint8Array): boolean {
+  return (
+    collectTagStarts(bytes, handlerTag).some((start) => hasTag(bytes, start + 12, videoTag)) ||
+    collectTagStarts(bytes, theoraTag).length > 0
+  );
+}
+
+function collectTagStarts(bytes: Uint8Array, tag: Uint8Array): number[] {
+  const [first = 0] = tag;
+  const starts: number[] = [];
   let at = bytes.indexOf(first);
 
   while (at !== -1) {
-    if (hasTag(bytes, at, handlerTag) && hasTag(bytes, at + 12, videoTag)) {
-      return true;
+    if (hasTag(bytes, at, tag)) {
+      starts.push(at);
     }
 
     at = bytes.indexOf(first, at + 1);
   }
 
-  return false;
+  return starts;
 }
 
 function hasTag(bytes: Uint8Array, start: number, tag: Uint8Array): boolean {
