@@ -100,11 +100,17 @@ export function buildForgetWidget(kit: ScreensKit, parts: ScreensParts) {
         ...given.instanceIDs.map((id) => ({ type: INSTANCE_TYPE, id })),
       ],
     }),
-    describe: (given) => ({
-      sentence: `Forget the widget ${given.name}, with every revision and instance`,
-      fields: [],
-      approveLabel: 'Forget',
-    }),
+    describe: async (given, tx) => {
+      const newest = await readRevision(tx, parts.versions, given.widgetID);
+
+      const name = newest === null ? 'a widget' : `the widget ${newest.body.name}`;
+
+      return {
+        sentence: `Forget ${name}, with every revision and instance`,
+        fields: [],
+        approveLabel: 'Forget',
+      };
+    },
     sources: () => [],
     apply: async (tx, given) => {
       const step = await readStep(tx, given);

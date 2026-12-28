@@ -340,6 +340,43 @@ test('it forgets a retired widget with every revision and file, and nothing else
   ]);
 });
 
+test('it leaves the name of a widget you forget out of the receipt', async () => {
+  const ctx = await setupTest();
+
+  await ctx.conversation.run('screens.retire', { instanceID: ctx.instanceID });
+  await ctx.conversation.run('screens.retire', { widgetID: ctx.widgetID });
+
+  await ctx.desk.run('screens.forget-widget', {
+    widgetID: ctx.widgetID,
+    name: 'Tides',
+    instanceIDs: [ctx.instanceID],
+  });
+
+  const sentences = await ctx.readReceipts('screens.forget-widget');
+
+  expect(sentences).toStrictEqual(['Forget a widget, with every revision and instance']);
+});
+
+test('it names the widget while its forget waits for your answer', async () => {
+  const ctx = await setupTest();
+
+  await ctx.conversation.run('screens.retire', { instanceID: ctx.instanceID });
+  await ctx.conversation.run('screens.retire', { widgetID: ctx.widgetID });
+
+  ctx.rules.ruling = 'ask';
+  ctx.rules.asksAbout = 'screens.forget-widget';
+
+  await ctx.desk.act('screens.forget-widget', {
+    widgetID: ctx.widgetID,
+    name: 'Tides',
+    instanceIDs: [ctx.instanceID],
+  });
+
+  const sentences = await ctx.readReceipts('screens.forget-widget');
+
+  expect(sentences).toStrictEqual(['Forget the widget Tides, with every revision and instance']);
+});
+
 test('it keeps a text as plain text when the ending of its path gives no type', async () => {
   const ctx = await setupTest();
 
