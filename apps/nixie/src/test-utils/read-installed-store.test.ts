@@ -7,11 +7,12 @@ test('it runs one install for every read of the same time and key, and another f
   const workers = recordWorkers();
   const installedAtMs = Date.UTC(2026, 2, 4, 9);
 
-  const [first, again, later] = await Promise.all([
+  const [first, again] = await Promise.all([
     readInstalledStore(installedAtMs),
     readInstalledStore(installedAtMs),
-    readInstalledStore(installedAtMs + 60_000),
   ]);
+
+  const later = await readInstalledStore(installedAtMs + 60_000);
 
   expect({
     isShared: first.data === again.data,
