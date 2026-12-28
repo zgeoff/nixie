@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.189.0](https://github.com/zgeoff/nixie/compare/v0.188.0...v0.189.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* limit forgetting to the selected item ([#2846](https://github.com/zgeoff/nixie/issues/2846))
+* retire migration code from installation and tests ([#2847](https://github.com/zgeoff/nixie/issues/2847))
+
+### Bug Fixes
+
+* **agent:** recover from failed summaries and capped replies ([#2840](https://github.com/zgeoff/nixie/issues/2840)) ([e7b00de](https://github.com/zgeoff/nixie/commit/e7b00defa0c131da72d416bfb4c55472d823da81))
+* limit forgetting to the selected item ([#2846](https://github.com/zgeoff/nixie/issues/2846)) ([7511e0c](https://github.com/zgeoff/nixie/commit/7511e0c8407d96fa85380ab33c0649aea5685cf0))
+
+
+### Code Refactoring
+
+* retire migration code from installation and tests ([#2847](https://github.com/zgeoff/nixie/issues/2847)) ([8f03ee4](https://github.com/zgeoff/nixie/commit/8f03ee47da449fae18fef7dcd56653fd655bc9f8))
+
 ## [0.188.0](https://github.com/zgeoff/nixie/compare/v0.187.2...v0.188.0) (2026-12-28)
 
 
