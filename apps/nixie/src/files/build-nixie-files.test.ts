@@ -426,6 +426,7 @@ test('it lets the conversation read a picture that you sent to a task, and no ot
 
   const service = buildNixieFiles(actors, createOutsideStorage().storage, (bytes) => bytes, {
     isListening: () => Promise.resolve(false),
+    pickSharedThread: () => Promise.resolve(null),
   });
 
   const testHost = await startTestHost({

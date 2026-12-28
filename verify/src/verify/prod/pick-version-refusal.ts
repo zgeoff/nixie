@@ -3,6 +3,11 @@ export interface ServedVersion {
   readonly podImage: string;
   readonly templateImage: string;
   readonly isReady: boolean;
+  readonly generation: number | undefined;
+  readonly observedGeneration: number | undefined;
+  readonly currentRevision: string | undefined;
+  readonly updateRevision: string | undefined;
+  readonly podRevision: string | undefined;
 
   // The version the caller expects, such as the one a deploy just applied.
   readonly expected: string | undefined;
@@ -39,6 +44,33 @@ export function pickVersionRefusal(served: ServedVersion): VersionPick {
     return {
       kind: 'refused',
       message: `nixie's pod runs ${version}, and the deploy expects ${served.expected}`,
+    };
+  }
+
+  const unfinished = `nixie's pod runs ${version}, but the rollout has not finished`;
+
+  if (served.generation === undefined || served.observedGeneration !== served.generation) {
+    return {
+      kind: 'refused',
+      message: `${unfinished}: generation ${served.generation ?? 'unknown'}, observed ${served.observedGeneration ?? 'unknown'}`,
+    };
+  }
+
+  if (
+    served.updateRevision === undefined ||
+    served.updateRevision === '' ||
+    served.currentRevision !== served.updateRevision
+  ) {
+    return {
+      kind: 'refused',
+      message: `${unfinished}: StatefulSet revision ${served.currentRevision ?? 'unknown'}, update revision ${served.updateRevision ?? 'unknown'}`,
+    };
+  }
+
+  if (served.podRevision !== served.updateRevision) {
+    return {
+      kind: 'refused',
+      message: `${unfinished}: pod revision ${served.podRevision ?? 'unknown'}, update revision ${served.updateRevision}`,
     };
   }
 

@@ -239,7 +239,9 @@ async function setupTest() {
 
       invariant(grant !== null, 'the subject is open');
 
-      return testHost.host.writePorts((wired) => rules.offerGrant(wired, subject, grant));
+      return testHost.host.writePorts((wired) =>
+        rules.offerGrant(wired, subject, grant, [], false),
+      );
     },
     openCards: async () => {
       await testHost.runWorker('rules.grant-offers');

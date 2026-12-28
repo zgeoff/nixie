@@ -28,9 +28,9 @@ and the assistant hears it.
 
 ## How to drive it
 
-Start fresh, because a second sign-in as `hallway tablet` adds an ID to both names. Sign in, and
-name the user's own browser in the calls, because it is a screen too. Write a widget, publish it and
-place it:
+Start fresh and sign in once. When two screens share a name, nixie adds an ID to both names. Use the
+signed-in browser as the screen. On `local`, keep `hallway tablet` in both `where` clauses below. On
+`preview`, replace it with `Preview browser` in both. Write, publish and place the widget.
 
 ```wringer
 bun verify action script-reply --text 'The tides are up.' --tool-calls '{"calls":[{"name":"screens_list","input":{}},{"name":"screens_write_widget","input":{"name":"Tides","manifest":{},"put":[{"path":"index.html","text":"<h1 id=port></h1><button id=go>Refresh</button><script>const draw = () => { port.textContent = nixie.inputs.port }; draw(); nixie.onInputsChanged(draw); go.onclick = () => nixie.send(`refresh`, {}, { wake: true })</script>"}]}},{"name":"screens_publish_widget","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"},"revision":1}},{"name":"screens_add_instance","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"},"name":"Harbour","inputs":{"port":"North"}}},{"name":"screens_set_layout","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"columns":["1fr"],"rows":["1fr"],"regions":[{"region":"main","column":1,"row":1}]}},{"name":"screens_place","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"region":"main","instanceID":{"from":"screens_add_instance","field":"instanceID"}}}]}'

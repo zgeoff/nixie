@@ -358,6 +358,7 @@ jobs:
 
       - name: Draw a preview in the image that ships
         env:
+          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
           NIXIE_RENDER_IMAGE: localhost:5000/nixie-render@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:check-draw-image
 

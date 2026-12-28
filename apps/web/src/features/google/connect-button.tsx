@@ -22,8 +22,9 @@ export function ConnectButton(props: ConnectButtonProps): ReactNode {
   const press = useSecretPress('google.connect');
 
   const connect = useMutation({
-    mutationFn: () => runOperation(press, props.input),
-    onSuccess: (done) => {
+    mutationFn: async () => {
+      const done = await runOperation(press, props.input);
+
       if (done.kind === 'ran') {
         globalThis.location.assign(done.value.authorizeURL);
       }

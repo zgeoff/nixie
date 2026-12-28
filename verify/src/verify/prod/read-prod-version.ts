@@ -6,14 +6,27 @@ import type { Env } from './types.ts';
 
 const containersSchema = z.array(z.object({ name: z.string(), image: z.string() }));
 const conditionsSchema = z.array(z.object({ type: z.string(), status: z.string() })).default([]);
+const labelsSchema = z.object({ 'controller-revision-hash': z.string().optional() });
 
 const podSchema = z.object({
+  metadata: z.object({ labels: labelsSchema.optional() }).optional(),
   spec: z.object({ containers: containersSchema }),
   status: z.object({ conditions: conditionsSchema }),
 });
 
 const templateSchema = z.object({ spec: z.object({ containers: containersSchema }) });
-const statefulSetSchema = z.object({ spec: z.object({ template: templateSchema }) });
+
+const statefulSetSchema = z.object({
+  metadata: z.object({ generation: z.number().optional() }).optional(),
+  spec: z.object({ template: templateSchema }),
+  status: z
+    .object({
+      observedGeneration: z.number().optional(),
+      currentRevision: z.string().optional(),
+      updateRevision: z.string().optional(),
+    })
+    .optional(),
+});
 
 // The version prod serves, from the image of nixie's pod. NIXIE_PROD_VERSION, when set, names the
 // version a deploy just applied.
@@ -36,6 +49,11 @@ export async function readProdVersion(env: Env): Promise<{ version: string }> {
     podImage: getNixieImage(pod.spec.containers),
     templateImage: getNixieImage(statefulSet.spec.template.spec.containers),
     isReady: pod.status.conditions.some(isReadyCondition),
+    generation: statefulSet.metadata?.generation,
+    observedGeneration: statefulSet.status?.observedGeneration,
+    currentRevision: statefulSet.status?.currentRevision,
+    updateRevision: statefulSet.status?.updateRevision,
+    podRevision: pod.metadata?.labels?.['controller-revision-hash'],
     expected: expected === '' ? undefined : expected,
   });
 

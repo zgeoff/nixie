@@ -5,8 +5,8 @@ import { startImportedHistory } from './start-imported-history.ts';
 async function setupTest(store: 'combined' | 'journey' = 'combined') {
   return {
     ...(await startImportedHistory(store)),
-    runID: 'b185c6b0-c17b-493b-aa4c-e6a02cfa9e46',
     photoFile: 'fle_5ypf',
+    widgetFile: 'fle_785l',
   };
 }
 
@@ -106,8 +106,12 @@ test('it shares a task file with a one-off run of that task alone', async () => 
 
 test('it imports both code outputs and keeps the run and message payloads', async () => {
   const ctx = await setupTest();
+  const runID = await ctx.readCodeRunID('meterraw01');
   const messageID = await ctx.readMessageID('SYNTH-alpha');
   const exported = await ctx.exportLog();
+  const logRunID = await ctx.readCodeRunID('meterlog01');
+
+  expect(logRunID).toBe(runID);
 
   expect([
     await ctx.probeCodeFile('meterraw01'),
@@ -115,7 +119,7 @@ test('it imports both code outputs and keeps the run and message payloads', asyn
     await ctx.probeCodeFile(ctx.photoFile),
   ]).toStrictEqual([true, true, false]);
 
-  expect(exported.eventsFor('code.run-imported', ctx.runID)).toStrictEqual([
+  expect(exported.eventsFor('code.run-imported', runID)).toStrictEqual([
     expect.objectContaining({ payload_status: 'present' }),
   ]);
 
@@ -129,20 +133,25 @@ test('it imports both code outputs and keeps the run and message payloads', asyn
 
 test('it forgets an imported run and still recognizes both files as code outputs', async () => {
   const ctx = await setupTest();
-  const forgotten = await ctx.forgetRun(ctx.runID);
+  const runID = await ctx.readCodeRunID('meterraw01');
+  const forgotten = await ctx.forgetRun(runID);
   const exported = await ctx.exportLog();
 
   expect(forgotten).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    changed: ctx.runID,
+    changed: runID,
     sources: [],
     value: { kind: 'forgotten', erasedEvents: 1 },
   });
 
-  expect(exported.eventsFor('code.run-imported', ctx.runID)).toStrictEqual([
+  expect(exported.eventsFor('code.run-imported', runID)).toStrictEqual([
     expect.objectContaining({ payload_status: 'erased', payload: null }),
   ]);
+
+  const logRunID = await ctx.readCodeRunID('meterlog01');
+
+  expect(logRunID).toBe(runID);
 
   expect([
     await ctx.probeCodeFile('meterraw01'),
@@ -153,9 +162,10 @@ test('it forgets an imported run and still recognizes both files as code outputs
 
 test('it keeps the imported run erased and its outputs identifiable after replay', async () => {
   const ctx = await setupTest();
+  const runID = await ctx.readCodeRunID('meterraw01');
   const original = await ctx.exportLog();
 
-  await ctx.forgetRun(ctx.runID);
+  await ctx.forgetRun(runID);
 
   const rebuilt = await ctx.rebuild();
   const exported = await rebuilt.exportLog();
@@ -165,13 +175,18 @@ test('it keeps the imported run erased and its outputs identifiable after replay
     await rebuilt.readFileBytes('meterlog01'),
   ]).toStrictEqual([new TextEncoder().encode('412,413'), new TextEncoder().encode('reading 412')]);
 
+  const rebuiltRunID = await rebuilt.readCodeRunID('meterraw01');
+  const logRunID = await rebuilt.readCodeRunID('meterlog01');
+
+  expect([rebuiltRunID, logRunID]).toStrictEqual([runID, runID]);
+
   expect([
     await rebuilt.probeCodeFile('meterraw01'),
     await rebuilt.probeCodeFile('meterlog01'),
     await rebuilt.probeCodeFile(ctx.photoFile),
   ]).toStrictEqual([true, true, false]);
 
-  expect(exported.eventsFor('code.run-imported', ctx.runID)).toStrictEqual([
+  expect(exported.eventsFor('code.run-imported', runID)).toStrictEqual([
     expect.objectContaining({ payload_status: 'erased', payload: null }),
   ]);
 
@@ -247,7 +262,7 @@ test('it keeps the same revision when a widget is rewritten with the same import
   expect(written).toStrictEqual({ widgetID: 'tidewidget', revision: 3 });
 });
 
-test('it publishes an imported widget after you forget the original picture', async () => {
+test('it forgets the original picture and publishes the imported widget with its own copy', async () => {
   const ctx = await setupTest();
   const heron = await ctx.readImage('img_heron1');
 
@@ -260,7 +275,27 @@ test('it publishes an imported widget after you forget the original picture', as
   });
 
   const before = await ctx.readPublishedRevision('tidewidget');
+  const photo = await ctx.readFileBytes(ctx.photoFile);
+  const listed = await ctx.listFile(ctx.photoFile);
+  const photoID = await ctx.resolveFile(ctx.photoFile);
+  const widgetFileID = await ctx.resolveFile(ctx.widgetFile);
+
+  invariant(photo instanceof Uint8Array);
+
   const read = await ctx.forgetAndReadImage(heron.imageID);
+  const opened = await ctx.openFile(photoID);
+  const widgetPhoto = await ctx.readFileBytes(ctx.widgetFile);
+
+  expect(photoID).toBe(heron.picture.fileID);
+  expect(widgetFileID).not.toBe(photoID);
+  expect(listed).toStrictEqual([]);
+
+  expect(opened).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'no-file' },
+  });
+
+  expect(widgetPhoto).toStrictEqual(photo);
 
   const published = await ctx.actOnScreens('screens.publish-widget', {
     widgetID: 'tidewidget',

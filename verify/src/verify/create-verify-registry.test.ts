@@ -51,15 +51,27 @@ async function setupTest() {
 
   const writeKubectl = (health: string, log: string): void => {
     const image = `ghcr.io/zgeoff/nixie:1.2.3@sha256:${'a'.repeat(64)}`;
-    const containers = JSON.stringify([{ name: 'nixie', image }]);
+    const spec = { containers: [{ name: 'nixie', image }] };
+
+    const pod = {
+      metadata: { labels: { 'controller-revision-hash': 'green' } },
+      spec,
+      status: { conditions: [{ type: 'Ready', status: 'True' }] },
+    };
+
+    const statefulSet = {
+      metadata: { generation: 4 },
+      spec: { template: { spec } },
+      status: { observedGeneration: 4, currentRevision: 'green', updateRevision: 'green' },
+    };
 
     writeFileSync(
       join(binPath, 'kubectl'),
       [
         '#!/bin/sh',
         'case "$*" in',
-        `  *"get pod nixie-0"*) echo '{"spec":{"containers":${containers}},"status":{"conditions":[{"type":"Ready","status":"True"}]}}';;`,
-        `  *"get statefulset nixie"*) echo '{"spec":{"template":{"spec":{"containers":${containers}}}}}';;`,
+        `  *"get pod nixie-0"*) echo '${JSON.stringify(pod)}';;`,
+        `  *"get statefulset nixie"*) echo '${JSON.stringify(statefulSet)}';;`,
         `  *"get --raw"*) echo '{"status":"${health}"}';;`,
         `  *"logs nixie-0"*) echo '${log}';;`,
         '  *) exit 1;;',

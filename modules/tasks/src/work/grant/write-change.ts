@@ -61,7 +61,7 @@ export async function writeChange(
 
   // Nothing left to ask of what the task had means that the user's rules cover all of it.
   const uncovered =
-    isMore && wasRunAgain ? await writeOffer(tx, parts, before, change.cause) : null;
+    isMore && wasRunAgain ? await writeOffer(tx, parts, before, change.cause, true) : null;
 
   const wasCovered =
     isMore && wasRunAgain && uncovered === null ? before.definition : before.covered;
@@ -79,10 +79,10 @@ export async function writeChange(
     (wasRunAgain && !isRunAgain(changed.task)) ||
     (isCardOpen && change.fields.some((field) => ON_CARD.has(field)));
 
+  await writeRulesSettled(tx, parts, before.task_id);
+
   const rules =
     isMore || isCardStale ? await writeOffer(tx, parts, changed.task, change.cause) : null;
-
-  await writeRulesSettled(tx, parts, before.task_id);
 
   const wait = await parts.waits.read(tx.wired, before.task_id);
 
