@@ -351,10 +351,10 @@ of the empty store can replace the keys you need.
    step 6 of [Install](#install) runs `nixie enrol-code`.
 
 8. On a new cluster, only after you verify the restore and resume nixie, reapply the saved storage
-   policy for the same access key. Check that it can write to both repositories again. Leave the
-   Kubernetes Secret unchanged. Don't run `pulumi up` to change permissions.
+   policy for the same access key. Check that you can write to both repositories with that key.
+   Leave the Kubernetes Secret unchanged. Don't run `pulumi up` to change permissions.
 
-   Restart backups:
+   Restart backups.
 
    ```bash
    kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
