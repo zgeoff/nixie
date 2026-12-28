@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.194.2](https://github.com/zgeoff/nixie/compare/v0.194.1...v0.194.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* keep saved image prices out of profile edits ([#2895](https://github.com/zgeoff/nixie/issues/2895)) ([1247538](https://github.com/zgeoff/nixie/commit/124753898471f723d9ba152988603a9a2e604958))
+* show each cancelled approval once in chat history ([#2897](https://github.com/zgeoff/nixie/issues/2897)) ([bd8504a](https://github.com/zgeoff/nixie/commit/bd8504a6ae21f0af64a5d342bc9b4b3ad6007b51))
+
 ## [0.194.1](https://github.com/zgeoff/nixie/compare/v0.194.0...v0.194.1) (2026-12-28)
 
 
