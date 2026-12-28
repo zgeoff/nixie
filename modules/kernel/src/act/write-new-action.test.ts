@@ -10,7 +10,7 @@ import type { ActionResult } from '../types.ts';
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: {},
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
@@ -21,7 +21,55 @@ async function setupTest() {
     apply: () => done({ rows: 4 }),
   };
 
+  const look = kit.operation({
+    ...shape,
+    input: z.object({ eventID: z.string() }),
+    description: 'Looks at what was planted.',
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    apply: async (tx, input) => {
+      const read = await tx.readPayloads([input.eventID]);
+
+      return done({ rows: read.size });
+    },
+  });
+
+  const squint = kit.operation({
+    ...shape,
+    input: z.object({ eventID: z.string() }),
+    description: 'Looks at what was planted, and fails.',
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    apply: async (tx, input) => {
+      await tx.readPayloads([input.eventID]);
+
+      throw new Error('the light is poor');
+    },
+  });
+
+  const plant = kit.operation({
+    ...shape,
+    output: z.object({ eventID: z.string() }),
+    description: 'Plants a bed.',
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    apply: async (tx) => {
+      const subject = tx.newSubject('garden.bed');
+
+      const planted = await tx.append({ kind: 'garden.planted', subject });
+
+      return done({ eventID: planted.eventID });
+    },
+  });
+
   const garden = kit.feature({
+    projections: [
+      kit.projection({
+        name: 'beds',
+        version: 1,
+        kinds: ['garden.planted'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
     operations: {
       'garden.count': kit.operation({
         ...shape,
@@ -33,6 +81,9 @@ async function setupTest() {
           widensAccess: false,
         }),
       }),
+      'garden.plant': plant,
+      'garden.look': look,
+      'garden.squint': squint,
       'garden.dig': kit.operation({
         ...shape,
         description: 'Digs a bed and counts its rows.',
@@ -98,6 +149,44 @@ test('#act marks an inspection read routine in its started and settled records',
     expect.objectContaining({ phase: 'commit', ruling: 'allow', routine: true }),
     expect.objectContaining({ state: 'done', routine: true }),
   ]);
+});
+
+test('#act keeps no list of what an inspection read, and still tells the caller', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.capability().act('garden.plant', { bed: 'herb' });
+
+  invariant(planted.kind === 'done', 'the bed is planted');
+
+  const result = await ctx
+    .capability(undefined, { inspection: true })
+    .act('garden.look', { eventID: planted.value.eventID });
+
+  const clear = await ctx.readActionClear(result);
+
+  expect({ result, settled: clear.at(-1) }).toStrictEqual({
+    result: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { rows: 1 },
+      sources: [{ type: 'garden.bed', id: expect.any(String) }],
+    },
+    settled: { state: 'done', reads: [], routine: true },
+  });
+});
+
+test('#act keeps no list of what an inspection read before it failed', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.capability().act('garden.plant', { bed: 'herb' });
+
+  invariant(planted.kind === 'done', 'the bed is planted');
+
+  const result = await ctx
+    .capability(undefined, { inspection: true })
+    .act('garden.squint', { eventID: planted.value.eventID });
+
+  const clear = await ctx.readActionClear(result);
+
+  expect(clear.at(-1)).toStrictEqual({ state: 'failed', reads: [] });
 });
 
 test('#act leaves a read outside inspection unmarked', async () => {

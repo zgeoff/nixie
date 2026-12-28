@@ -420,3 +420,83 @@ test('it refreshes the visible thread while a read of the previous thread is sti
 
   held.resolve();
 });
+
+test('it reads the activity again for an action, and never for an event that no action wrote', async () => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'kernel.activity': {
+      records: [],
+      nextAfterSeq: 1,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
+    'places.list': { places: [], total: 0, nextAfter: null },
+  });
+
+  const Lists = () => {
+    useQueries({
+      queries: [
+        buildOperationQuery(stub.nixie, 'kernel.activity', {}),
+        buildOperationQuery(stub.nixie, 'places.list', {}),
+      ],
+    });
+
+    return null;
+  };
+
+  renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <Lists />
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+      modules: [
+        { name: 'shed', watches: [{ eventKindPrefix: 'shed.', operations: ['places.list'] }] },
+      ],
+    },
+  );
+
+  const countReads = (operation: string) =>
+    stub.calls.filter((call) => call.operation === operation).length;
+
+  await waitFor(() => {
+    expect(stub.calls).toHaveLength(2);
+  });
+
+  // The read of the places says that the page has heard the event.
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'shed.opened' }),
+  });
+
+  await waitFor(() => {
+    expect(countReads('places.list')).toBe(2);
+  });
+
+  timer.advance(1000);
+
+  const afterShed = countReads('kernel.activity');
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.action-settled' }),
+  });
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(countReads('kernel.activity')).toBeGreaterThan(afterShed);
+  });
+
+  expect({ afterShed, afterAction: countReads('kernel.activity') }).toStrictEqual({
+    afterShed: 1,
+    afterAction: 2,
+  });
+});

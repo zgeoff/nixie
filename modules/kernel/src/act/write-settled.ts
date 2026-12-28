@@ -14,8 +14,8 @@ export type SettledResult = Exclude<
 >;
 
 // Records the action's result, which sits in the payload, so forgetting the action forgets what it
-// returned. The clear fields hold only its state and IDs. A routine read keeps no result, so nothing
-// the user looked at is copied into history.
+// returned. The clear fields hold only its state and IDs. A page's own read keeps no list of what it
+// read, because a page reads again and again, and when it is done, no result.
 export function writeSettled(
   ktx: KernelWriteTx,
   actionID: ActionID,
@@ -63,7 +63,8 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
   const freesKey =
     settle.freesKey === true || (result.kind === 'denied' && result.canRetry === true);
 
-  const isRoutine = row.routine === 1 && result.kind === 'done';
+  const isPageRead = row.routine === 1;
+  const isRoutine = isPageRead && result.kind === 'done';
 
   // Known secrets go before the plain-data check, so the caller and the log get the same result.
   const kept = pickStoredResult(actionID, scrubResult(result, ktx.scrubText));
@@ -73,8 +74,8 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
     subject: { type: 'kernel.action', id: actionID },
     clear: {
       state: kept.result.kind,
-      reads: reads.map((read) => ({ type: read.type, id: read.id })),
-      ...pickClearSources(kept.result, settle.sources ?? []),
+      reads: isPageRead ? [] : reads.map((read) => ({ type: read.type, id: read.id })),
+      ...(isPageRead ? {} : pickClearSources(kept.result, settle.sources ?? [])),
       ...('earlierShortID' in kept.result ? pick(kept.result, ['earlierShortID']) : {}),
       ...(isRoutine ? { routine: true } : {}),
       ...(freesKey ? { freesKey: true } : {}),

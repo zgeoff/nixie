@@ -981,6 +981,10 @@
 @heynixie/kernel UntypedCapability.origin
 @heynixie/kernel UntypedCapability.reach
 @heynixie/kernel UntypedCapability.stopped
+@heynixie/kernel UpgradeRefusal
+@heynixie/kernel UpgradeRefusal.detail
+@heynixie/kernel UpgradeRefusal.kind
+@heynixie/kernel UpgradeRefusal.reason
 @heynixie/kernel UseBinding
 @heynixie/kernel UseBinding.enterRead
 @heynixie/kernel UseBinding.feature

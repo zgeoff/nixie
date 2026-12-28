@@ -94,11 +94,19 @@ cause. The component never changes that job once it exists, so delete it with `k
 
 ## Upgrade
 
-1. Read the release notes for a setting that came or went.
+1. Read the release notes for a setting that came or went. Check that the volume has
+   [room for the upgrade](../runbooks/backup-and-restore.md#make-room-for-an-upgrade), because
+   Kubernetes stops the old release before the new one can refuse to start. nixie then stays down
+   until you make room or put the old release back, as below.
 2. Change the version of the component, and `image` with its digest, then run `pulumi up`.
 
    Expect: the StatefulSet updated, and your browser still signed in. A changed setting or secret
    restarts nixie the same way.
+
+An upgrade that rebuilds a large store can take longer than the 30 minutes that `pulumi up` waits.
+When the log holds no `nixie.start_refused` line, leave the pod to finish, then run
+`pulumi up --refresh`. When the pod is killed during a rebuild, the next start keeps the copy it
+took and rebuilds from the beginning, with no step from you.
 
 When the new release refuses to start, `pulumi up` waits for up to 30 minutes. Read why in
 `kubectl --namespace nixie logs nixie-0 --container nixie`, and press Ctrl+C. When the log says that

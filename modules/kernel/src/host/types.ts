@@ -524,6 +524,7 @@ export type StartResult<Ops extends OperationMap> =
         | 'capabilities'
         | 'key'
         | 'migrate'
+        | 'no-room'
         | 'newer-store'
         | 'projection'
         | 'prefix-clash'

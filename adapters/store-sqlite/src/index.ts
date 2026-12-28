@@ -10,7 +10,7 @@ export { readWayBack, type RefusedStart } from './backup/read-way-back.ts';
 export { restoreBackup } from './backup/restore-backup.ts';
 export type { BackupRestoreRequest, RestoredBackup } from './backup/types.ts';
 export { writeBackup, type BackupRequest } from './backup/write-backup.ts';
-export type { UpgradeCopyRequest } from './backup/write-upgrade-copy.ts';
+export type { UpgradeCopyRequest } from './backup/types.ts';
 
 export {
   checkStoreCopy,

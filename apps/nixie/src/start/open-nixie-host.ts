@@ -21,6 +21,7 @@ import type {
   OpenedInstallation,
   SubjectRef,
   UntypedCapability,
+  UpgradeRefusal,
 } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
@@ -156,7 +157,7 @@ export interface NixieOpening {
   readonly rootKeyTexts: readonly string[];
 
   // Runs once before an upgrade changes the store, such as to copy it. null keeps no copy.
-  readonly beforeUpgrade: (() => Promise<void>) | null;
+  readonly beforeUpgrade: (() => Promise<UpgradeRefusal | null>) | null;
 
   // Ends any upgrade on every good start, once the host is whole, such as to take the keys out of
   // each copy.

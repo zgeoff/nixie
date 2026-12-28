@@ -33,9 +33,9 @@ export interface LiveProviderProps {
   readonly onLocked?: () => void;
 }
 
-// The system views' own reads. A held approval that nixie drops asks its question again, and every
-// action writes an event, so activity changes with any. A pause holds sends and its end lets them go,
-// which their results say.
+// The system views' own reads. A held approval that nixie drops asks its question again. Activity
+// changes only with an action, and each one writes events of its own. A pause holds sends and its end
+// lets them go, which their results say.
 const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held-answer-dropped', operations: ['kernel.questions'] },
@@ -52,10 +52,15 @@ const systemWatches: readonly LiveWatch[] = [
     subjectPrefixes: ['kernel.'],
     operations: ['kernel.result', 'kernel.questions'],
   },
-  { eventKindPrefix: '', operations: ['kernel.activity'] },
+  { eventKindPrefix: 'kernel.', operations: ['kernel.activity'] },
+  {
+    eventKindPrefix: ERASED_EVENT_KIND,
+    subjectPrefixes: ['kernel.'],
+    operations: ['kernel.activity'],
+  },
 ];
 
-// Activity changes on every event and reads up to 200 records a page, so a busy turn reads it at
+// Activity changes on every action and reads up to 200 records a page, so a busy turn reads it at
 // most once a second.
 const batchedOperations: ReadonlySet<OperationName> = new Set(['kernel.activity']);
 

@@ -11,7 +11,7 @@ export interface RefusedStart {
 // What to do after a start that this release's reading of the store refused, or null when the
 // refusal has nothing to do with the release. Call it once the refused start has closed the store.
 export async function readWayBack(refused: RefusedStart): Promise<string | null> {
-  if (!isOneOf(refused.reason, ['projection', 'migrate', 'newer-store'])) {
+  if (!isOneOf(refused.reason, ['projection', 'migrate', 'newer-store', 'no-room'])) {
     return null;
   }
 

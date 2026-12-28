@@ -155,7 +155,9 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
       feed.addReader({
         operation: 'kernel.activity',
         shouldRead: (event) =>
-          event.eventKind !== ERASED_EVENT_KIND || event.subject.type === 'kernel.action',
+          event.eventKind === ERASED_EVENT_KIND
+            ? event.subject.type === 'kernel.action'
+            : event.eventKind.startsWith('kernel.'),
         read: (event) => {
           if (event === null) {
             return readAgain(queryClient, turnActionsKey);

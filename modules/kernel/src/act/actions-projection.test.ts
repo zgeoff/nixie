@@ -125,6 +125,60 @@ test('it indexes only explicit sources on a refusal and keeps its reads separate
   expect(read).toStrictEqual({ live: rows, rebuilt: rows });
 });
 
+test('it indexes nothing that an older routine read listed, live and after a rebuild', async () => {
+  const projection = await createProjectionStore({
+    owner: KERNEL_OWNER,
+    projection: ACTIONS_PROJECTION,
+    readRows: async (db) => [
+      {
+        reads: await db.selectFrom('kernel_action_reads').selectAll().execute(),
+        sources: await db.selectFrom('kernel_action_sources').selectAll().execute(),
+        actions: await db.selectFrom('kernel_actions').select(['state', 'routine']).execute(),
+      },
+    ],
+  });
+
+  const subject = { type: 'kernel.action', id: 'look' };
+
+  await projection.append(
+    {
+      kind: 'kernel.action-started',
+      subject,
+      clear: {
+        operation: 'garden.list',
+        actorID: 'owner',
+        cause: [],
+        inputDigest: 'digest-3',
+        askedAtMs: 1000,
+        routine: true,
+      },
+    },
+    1000,
+  );
+
+  await projection.append(
+    {
+      kind: 'kernel.action-settled',
+      subject,
+      clear: {
+        state: 'done',
+        reads: [{ type: 'garden.bed', id: 'north' }],
+        sources: [{ type: 'garden.bed', id: 'south' }],
+        routine: true,
+      },
+    },
+    2000,
+  );
+
+  const read = await projection.readLiveAndRebuilt();
+
+  const rows = [
+    { reads: [], sources: [], actions: [{ state: 'done' as const, routine: 1 as const }] },
+  ];
+
+  expect(read).toStrictEqual({ live: rows, rebuilt: rows });
+});
+
 test('it holds the same keys after a rebuild, and none for an action refused for a tap', async () => {
   const ctx = await setupTest();
 
