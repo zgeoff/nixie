@@ -11,7 +11,7 @@ import type { ActionResult, Listing, ShortIDs, SubjectRef } from '@heynixie/kern
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { renderHeld } from '@heynixie/rules';
 import type { Message } from '@heynixie/threads';
-import { createToolSurface } from '@heynixie/tool-surface';
+import { buildRegularSurface } from '../list-nixie-surfaces.ts';
 
 const FILES: Readonly<Record<string, ThreadFileInfo>> = {
   'file-1': { name: 'a "bed".png', mediaType: 'image/png', bytes: 8 },
@@ -77,7 +77,7 @@ export async function startModelWords(listing: Listing) {
       ]),
   };
 
-  const surface = openSurfaces(host, { ...wording, startsLoaded: 'all' }, [createToolSurface()]);
+  const surface = openSurfaces(host, { ...wording, startsLoaded: 'all' }, [buildRegularSurface()]);
 
   const openTools = (result: ActionResult) =>
     surface.forStep({

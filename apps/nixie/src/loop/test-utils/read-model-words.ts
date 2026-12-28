@@ -1,7 +1,7 @@
 import type { ToolUse } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
-import type { ActionID, ActionResult, JsonObject, Listing } from '@heynixie/kernel';
+import type { ActionID, ActionResult, JsonObject, Listing, SubjectRef } from '@heynixie/kernel';
 import type { QuestionID, SendID } from '@heynixie/kernel/test-utils';
 import { lateResult, runStopped, text, threads, wakeLimitReached } from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
@@ -434,4 +434,19 @@ function buildUse(input: unknown): ToolUse {
     loaded: null,
     signal: new AbortController().signal,
   };
+}
+
+export async function readResultQuotes(sources: readonly SubjectRef[]) {
+  const model = await startModelWords(LISTING);
+
+  const use = buildUse({ bedID: 'bed_4k2a', startAtMs: null });
+
+  const outcome = await model.runTool(use, {
+    kind: 'done',
+    actionID: ACTION,
+    value: VALUE,
+    sources,
+  });
+
+  return outcome.sources;
 }

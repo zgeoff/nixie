@@ -46,13 +46,14 @@ Forget an earlier message while the turn is held. Check that the turn continues.
 
 After the turn, wait for "The count is in." Reload the conversation and open the work summary for
 that reply. Open a notebook write by its ref. Press "Forget", then "Forget for good". Check that the
-note in Notebook still has its text and the transcript still holds the tool call. Find the same
-action in Activity by its ID and check that its input and result are gone:
+note in Notebook still has its text and the transcript still holds the tool call. Find the erased
+action's `subject_id` in the query below. Open `/activity?action=<subject_id>` and check that the
+action's input and result are gone.
 
 ```wringer
 bun verify browser goto /activity
 bun verify browser snapshot --until-text 'notebook.write'
-bun verify db query "select seq, kind, erased, payload is null as is_empty from events_log where subject_type = 'kernel.action' order by seq desc limit 12"
+bun verify db query "select seq, subject_id, kind, erased, payload is null as is_empty from events_log where subject_type = 'kernel.action' order by seq desc limit 12"
 ```
 
 ## Gotchas

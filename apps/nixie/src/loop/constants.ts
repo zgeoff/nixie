@@ -1,3 +1,14 @@
+// Result expiry starts at an action and can cross any subject whose events quote another result.
+// Keep this list in step with the features that write quotes.
+export const RESULT_QUOTE_TYPES: ReadonlySet<string> = new Set([
+  'kernel.action',
+  'threads.message',
+  'scripts.outcome',
+  'scripts.script',
+  'calls.call',
+  'agent.thread',
+]);
+
 // Stands under the conversation's prompt while the idle clock is on, so the model knows why a bare
 // time reaches it.
 export const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else has.';
