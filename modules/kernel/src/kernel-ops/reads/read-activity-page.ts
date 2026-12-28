@@ -1,10 +1,6 @@
 import { toTagged } from '@zgeoff/std';
 import { expressionBuilder, sql } from 'kysely';
 import { match } from 'ts-pattern';
-import { z } from 'zod';
-import { ACTION_SETTLED } from '../../act/constants.ts';
-import { parseActionClear } from '../../act/parse-action-clear.ts';
-import type { ActionClears } from '../../act/parse-action-clear.ts';
 import { parseStoredRuling } from '../../act/parse-stored-ruling.ts';
 import { parseSummary } from '../../act/parse-summary.ts';
 import { selectWaitingIDs } from '../../act/select-waiting-ids.ts';
@@ -21,6 +17,8 @@ import { collectActionText } from '../decisions/collect-action-text.ts';
 import { hasEveryWord } from '../decisions/has-every-word.ts';
 import { parseQueryWords } from '../decisions/parse-query-words.ts';
 import { ACTIVITY_LIMIT } from '../kernel-op-schemas.ts';
+import { SUBJECTS, parseSettledClear, readActionCheck, readReadRows } from './read-action-check.ts';
+import type { ActionGate } from './read-action-check.ts';
 
 export interface ActivityRead {
   readonly request: ActivityRequest;
@@ -28,9 +26,12 @@ export interface ActivityRead {
   // The action that reads, which never lists itself as open.
   readonly readingID: ActionID;
 
-  // The most actions a query reads in one call, and the most it opens in one batch.
+  // The most actions a query or a gated read reads in one call, and the most in one batch.
   readonly scanMost: number;
   readonly scanBatch: number;
+
+  // Null when the caller reads every action.
+  readonly gate: ActionGate | null;
 }
 
 interface RowFilter extends ActivityRequest {
@@ -62,14 +63,17 @@ export async function readActivityPage(
       : { order: 'oldest-first', afterSeq: request.afterSeq ?? 0, limit };
 
   // A read with no query takes one row more than the limit, so the page knows whether another
-  // follows. A query's scan says so with the seq it stopped at.
+  // follows. A query's scan says so with the seq it stopped at. A gate scans for one match more
+  // than the limit, so hasMore never counts an action the caller may not see.
   const found =
-    request.query === undefined
+    request.query === undefined && read.gate === null
       ? { rows: await readActionRows(ktx, page, filter, limit + 1), stoppedAtSeq: null }
       : await readMatchingRows(context, ktx, {
           page,
           filter,
-          words: parseQueryWords(request.query),
+          words: request.query === undefined ? [] : parseQueryWords(request.query),
+          gate: read.gate,
+          matchMost: read.gate === null ? limit : limit + 1,
           scanMost: read.scanMost,
           scanBatch: read.scanBatch,
         });
@@ -173,6 +177,10 @@ interface MatchScan {
   readonly page: PageRequest;
   readonly filter: RowFilter;
   readonly words: readonly string[];
+  readonly gate: ActionGate | null;
+
+  // The matches that end the scan.
+  readonly matchMost: number;
   readonly scanMost: number;
   readonly scanBatch: number;
 }
@@ -185,9 +193,9 @@ interface MatchedRows {
   readonly stoppedAtSeq: number | null;
 }
 
-// Reads batches in the page's order and keeps the rows whose words match, until the page holds limit
-// matches, the scan reaches the end, or it has read scanMost actions. Each batch reads one row past
-// those it opens, so the scan knows whether another action follows without opening it.
+// Reads batches in the page's order and keeps the rows that match and pass the gate, until it has
+// matchMost, reaches the end, or has read scanMost actions. Each batch reads one row past those it
+// opens, so the scan knows whether another action follows without opening it.
 async function readMatchingRows(
   context: KernelContext,
   ktx: KernelReadTx,
@@ -204,17 +212,28 @@ async function readMatchingRows(
 
     const batch = listed.slice(0, most);
 
-    const texts = await readActionTexts(context, ktx, batch);
+    const texts =
+      scan.words.length === 0
+        ? new Map<string, readonly string[]>()
+        : await readActionTexts(context, ktx, batch);
+
+    const isReadable = await readActionCheck(context, ktx, scan.gate, batch);
 
     for (const [index, row] of batch.entries()) {
       scanned += 1;
 
-      if (hasEveryWord(texts.get(row.action_id) ?? [], scan.words)) {
+      const isMatch = hasEveryWord(texts.get(row.action_id) ?? [], scan.words);
+
+      // The gate is asked only of a match, so a query asks it of few actions.
+      const isShown = isMatch ? await isReadable(row) : false;
+
+      if (isShown) {
         matched.push(row);
       }
 
-      if (matched.length === scan.page.limit) {
-        const isMore = index < listed.length - 1;
+      if (matched.length === scan.matchMost) {
+        // With a gate, the match past the limit is what says that more follows.
+        const isMore = scan.gate === null && index < listed.length - 1;
 
         return { rows: matched, stoppedAtSeq: isMore ? toSeq(row) : null };
       }
@@ -345,17 +364,6 @@ function readRulingRows(ktx: KernelReadTx, actionIDs: readonly string[]) {
     .execute();
 }
 
-function readReadRows(ktx: KernelReadTx, actionIDs: readonly string[]) {
-  return ktx.db
-    .selectFrom('kernel_action_reads')
-    .select(['action_id', 'subject_type', 'subject_id'])
-    .where('action_id', 'in', actionIDs)
-    .orderBy('action_id')
-    .orderBy('subject_type')
-    .orderBy('subject_id')
-    .execute();
-}
-
 function readSendRows(ktx: KernelReadTx, actionIDs: readonly string[]) {
   return ktx.db
     .selectFrom('kernel_sends')
@@ -379,8 +387,6 @@ async function readWaiting(
 
   return new Set(rows.map((row) => row.action_id));
 }
-
-const SUBJECTS = z.array(z.object({ type: z.string(), id: z.string() }));
 
 function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
   const rulings = parts.rulings.get(row.action_id) ?? [];
@@ -427,12 +433,6 @@ function toRecordFacts(row: ActionRow, parts: PageParts): ActionRecordFacts {
       };
     }),
   };
-}
-
-function parseSettledClear(
-  envelope: EventEnvelope | undefined,
-): Pick<ActionClears[typeof ACTION_SETTLED], 'sources' | 'earlierShortID'> {
-  return envelope === undefined ? {} : parseActionClear(ACTION_SETTLED, envelope.clear);
 }
 
 function parseRulingReason(read: PayloadRead | undefined): StoredReason {

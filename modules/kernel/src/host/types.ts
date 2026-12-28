@@ -36,7 +36,7 @@ import type {
   WiredReadPort,
   WiredTx,
 } from '../types.ts';
-import type { ActivityPage, ActivityRequest } from './activity/types.ts';
+import type { ActivityPage, ActivityRequest, CanReadAction } from './activity/types.ts';
 import type {
   Answer,
   AnsweredAsk,
@@ -433,6 +433,10 @@ export interface HostPlan<
 
   // Gets each line for the person who runs nixie. Pass one that cuts every known secret.
   readonly log: Log;
+
+  // Asked before a caller other than the user reads anything of one past action. An action it
+  // refuses reads as one that doesn't exist. Left out, each caller reads every action.
+  readonly canReadAction?: CanReadAction;
 
   // The name and type of a file a card shows, or null when nothing holds it. Left out, a card shows
   // no file's name.

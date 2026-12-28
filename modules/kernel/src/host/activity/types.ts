@@ -1,5 +1,5 @@
 import type { SubjectRef } from '../../core-tier/types.ts';
-import type { ActionID, Outcome, SendID } from '../../types.ts';
+import type { ActionID, Outcome, SendID, WiredReadPort } from '../../types.ts';
 import type { ActionCheck, Ruling } from '../policy/types.ts';
 import type { ActionResult } from '../types.ts';
 
@@ -39,8 +39,8 @@ export interface ActivityPage {
   readonly nextBeforeSeq: number | null;
   readonly hasMore: boolean;
 
-  // True when a query read its most actions before it filled the page; the cursor then points at
-  // the last action it read.
+  // True when a query, or a read that canReadAction narrows, read its most actions before it filled
+  // the page; the cursor then points at the last action it read.
   readonly isStoppedEarly: boolean;
 }
 
@@ -87,3 +87,19 @@ export interface ActionRecord {
     readonly tooLate?: true;
   }[];
 }
+
+// Whether the caller may see an action: what it was given, what its card says, what it returned and
+// what it refers to. reads and sources are the subjects it read and drew on.
+export type CanReadAction = WiredReadPort<
+  [
+    caller: { readonly actorID: string; readonly cause: readonly SubjectRef[] },
+    action: {
+      readonly actionID: ActionID;
+      readonly actorID: string;
+      readonly cause: readonly SubjectRef[];
+      readonly reads: readonly SubjectRef[];
+      readonly sources: readonly SubjectRef[];
+    },
+  ],
+  boolean
+>;

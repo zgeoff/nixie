@@ -73,6 +73,7 @@ export interface KernelOpening {
   readonly failures: FailureRecorder;
   readonly outbox: Outbox;
   readonly onAnswered: KernelContext['onAnswered'];
+  readonly canReadAction: KernelContext['canReadAction'];
   readonly readPrivateFiles: Service['readPrivateFiles'];
   readonly readFileFacts: ReadFileFacts | null;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
@@ -170,6 +171,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     inputChecks: opening.inputChecks,
     outbox: opening.outbox,
     onAnswered: opening.onAnswered,
+    canReadAction: opening.canReadAction,
     readPrivateFiles: (ktx, item) =>
       opening.readPrivateFiles?.(opening.wired.wireRead(ktx.tx), item) ?? Promise.resolve([]),
     readFileFacts: (ktx, file) => {

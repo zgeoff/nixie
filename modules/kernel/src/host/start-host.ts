@@ -282,6 +282,7 @@ async function runStart<
     failures: start.failures,
     outbox: plan.outbox,
     onAnswered: plan.onAnswered ?? null,
+    canReadAction: plan.canReadAction ?? null,
     readPrivateFiles: start.services.find((service) => service.readPrivateFiles !== undefined)
       ?.readPrivateFiles,
     readFileFacts: plan.readFileFacts ?? null,

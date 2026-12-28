@@ -9,6 +9,7 @@ import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { ActionResult, KernelOperations, OutputOf } from '../../types.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { READ_IMPACT } from './build-activity-entry.ts';
+import { pickActionGate, readActionCheck } from './read-action-check.ts';
 
 const DESCRIPTION = [
   'Reads what one past action was given and what it returned, by the ID that kernel.activity lists.',
@@ -30,11 +31,28 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
 
       const row = await ktx.db
         .selectFrom('kernel_actions')
-        .select(['started_event_id', 'input_event_id', 'settled_event_id'])
+        .select([
+          'action_id',
+          'actor_id',
+          'cause',
+          'started_event_id',
+          'input_event_id',
+          'settled_event_id',
+        ])
         .where('action_id', '=', request.actionID)
         .executeTakeFirst();
 
       if (row === undefined) {
+        return { kind: 'refused', refusal: { code: 'unknown-action' } };
+      }
+
+      const gate = pickActionGate(kit.context, ktx.wired, tx.action);
+
+      const isReadable = await readActionCheck(kit.context, ktx, gate, [row]);
+      const isShown = await isReadable(row);
+
+      // An action the caller may not see reads as one that doesn't exist.
+      if (!isShown) {
         return { kind: 'refused', refusal: { code: 'unknown-action' } };
       }
 

@@ -309,8 +309,8 @@ const cursor = z.int().min(0);
 
 export const ACTIVITY_LIMIT = { default: 50, most: 200 } as const;
 
-// The most records one word search reads in a call. Opening each sealed result costs the host's
-// main thread, and 5,000 keep a call near 100 ms.
+// The most records one word search, or one gated read, reads in a call. Opening each sealed result
+// costs the host's main thread, and 5,000 keep a word search near 100 ms.
 export const ACTIVITY_SCAN_MOST = 5000;
 
 // The longest word search.

@@ -109,6 +109,9 @@ export interface TestHostOptions<
   // Reads the name and type of a file a card shows; by default a card shows no file's name.
   readonly readFileFacts?: ReadFileFacts;
 
+  // Narrows what a caller other than the user reads of past actions; nothing by default.
+  readonly canReadAction?: NonNullable<HostPlan<readonly Feature[]>['canReadAction']>;
+
   // Hears each answer to a card the rules raised; nobody does by default.
   readonly onAnswered?: NonNullable<HostPlan<readonly Feature[]>['onAnswered']>;
 
@@ -326,6 +329,7 @@ async function startOnStore<
     },
     ...(options.readFileFacts === undefined ? {} : { readFileFacts: options.readFileFacts }),
     ...(options.onAnswered === undefined ? {} : { onAnswered: options.onAnswered }),
+    ...(options.canReadAction === undefined ? {} : { canReadAction: options.canReadAction }),
     ...(options.ports === undefined ? {} : { ports: options.ports }),
   };
 

@@ -155,6 +155,7 @@ async function setupTest() {
       readIsWorkResolved: () => Promise.resolve(true),
       listAddedActors: () => [],
       workTypes: new Set(),
+      canReadAction: null,
       refusedPlaces: createRefusedPlaces({ now: clock.now, scrubText: (text) => text }),
       startedAt: { seq: 0 },
       network: null,

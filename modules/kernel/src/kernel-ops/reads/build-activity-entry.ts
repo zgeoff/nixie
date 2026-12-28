@@ -2,6 +2,7 @@ import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { KernelOperations } from '../../types.ts';
 import { KERNEL_TOOL_NAMES } from '../constants.ts';
 import { ACTIVITY_SCAN_MOST, KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
+import { pickActionGate } from './read-action-check.ts';
 import { readActivityPage } from './read-activity-page.ts';
 
 const DESCRIPTION = [
@@ -31,15 +32,20 @@ export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List what nixie did and why.', fields: [] }),
 
-    apply: async (tx, request) => ({
-      kind: 'done',
-      value: await readActivityPage(kit.context, kit.enter(tx), {
-        request,
-        readingID: tx.action.id,
-        scanMost: ACTIVITY_SCAN_MOST,
-        scanBatch: SCAN_BATCH,
-      }),
-    }),
+    apply: async (tx, request) => {
+      const ktx = kit.enter(tx);
+
+      return {
+        kind: 'done',
+        value: await readActivityPage(kit.context, ktx, {
+          request,
+          readingID: tx.action.id,
+          scanMost: ACTIVITY_SCAN_MOST,
+          scanBatch: SCAN_BATCH,
+          gate: pickActionGate(kit.context, ktx.wired, tx.action),
+        }),
+      };
+    },
   };
 
   return { operation, outside: null, impact: null, storesResult: false };

@@ -57,6 +57,7 @@ import type {
   AnyOperation,
   AnyScope,
   Applied,
+  CanReadAction,
   CauseStopped,
   Clock,
   Description,
@@ -350,6 +351,9 @@ export interface KernelContext {
     ktx: KernelReadTx,
     item: SubjectRef,
   ) => Promise<readonly SubjectRef[]>;
+
+  // Whether a caller other than the user may see an action, or null when each caller sees all.
+  readonly canReadAction: CanReadAction | null;
 
   // The name and type of a file a card shows, or null when the distribution reads none.
   readonly readFileFacts: (ktx: KernelReadTx, file: SubjectRef) => Promise<FileFacts | null>;

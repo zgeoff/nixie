@@ -310,6 +310,7 @@ async function setupTest() {
           readingID: toTagged<ActionID>('none'),
           scanMost,
           scanBatch,
+          gate: null,
         });
 
         const records = page.records.map((record) => record.summary?.sentence ?? null);
