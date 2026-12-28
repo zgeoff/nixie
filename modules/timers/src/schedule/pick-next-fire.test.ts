@@ -202,6 +202,11 @@ test.each([
     { frequency: 'monthly', byDay: ['mon', 'tue', 'wed', 'thu', 'fri'], at: ['08:00'] },
     '2027-03-09T08:00',
   ],
+  [{ frequency: 'monthly', byDay: ['mon'], byMonthDay: [1], at: ['09:00'] }, '2027-11-01T09:00'],
+  [
+    { frequency: 'monthly', starts: '2027-04-01', byMonthDay: [30, 31], at: ['09:00'] },
+    '2027-04-30T09:00',
+  ],
   [{ frequency: 'monthly', byMonthDay: [1, -1], at: ['09:00'] }, '2027-03-31T09:00'],
   [{ frequency: 'monthly', starts: '2027-01-31', at: ['09:00'] }, '2027-03-31T09:00'],
   [{ frequency: 'yearly', starts: '2027-03-14', at: ['08:00'] }, '2027-03-14T08:00'],

@@ -1,3 +1,4 @@
+import { pickSharedReach } from '../grant/pick-shared-reach.ts';
 import type { WholeDefinition } from '../state/stored-definition.ts';
 import type { TaskRules } from '../types.ts';
 
@@ -14,17 +15,8 @@ export function pickHeldByBoth(
   now: Holdings,
   collectWiderPlaces: TaskRules['collectWiderPlaces'],
 ): Holdings {
-  const widerPlaces = new Set(collectWiderPlaces(began.places, now.places));
-
-  // null stands for everything, so the other list is all that both hold.
-  const actions =
-    began.actions === null || now.actions === null
-      ? (began.actions ?? now.actions)
-      : pickBoth(began.actions, now.actions, (action) => action.name);
-
   return {
-    actions,
-    places: began.places.filter((place) => !widerPlaces.has(place)),
+    ...pickSharedReach(began, now, collectWiderPlaces),
     skills: pickBoth(began.skills, now.skills, (skill) => skill),
     accounts: pickBoth(began.accounts, now.accounts, (account) => `${account.type} ${account.id}`),
     context: {

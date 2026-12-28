@@ -29,17 +29,18 @@ browser that opens it. You share its data with whoever else opens this pull requ
 
 ## Check a feature there
 
-The commands of the maps work on a preview as they do on `local`, with these differences.
+Before you reset the preview, check which services you need for the map.
 
 - To follow a map that queues replies, run `action reset-data --model scripted`, then `sign-in`. The
   preview starts with the real model, and refuses `action script-reply` until then.
 - Run `action reset-data` only when nobody else is using the preview, because it deletes everything
   they made there. Run it again with no `--model` when you finish, so the next person finds the real
   model.
-- Each preview has $2 to spend on the real model. When you push a commit, the next person to open
-  the link replaces the preview's data and starts a new $2. Once the $2 is spent, a turn on the real
-  model fails, and nixie says the model provider refused the request for the account. To go on, run
-  `action reset-data --model scripted`, or push a commit and open the link.
+- Switching models leaves the other services in place. Use `local` for the stand-ins in the
+  [recordings map](feature-recordings.md) and the [texts map](feature-texts.md).
+- The gateway refuses real model requests once spending reaches $2 for the UTC day or $2 for the UTC
+  month. It records charges after replies, so requests already in progress can take spending over
+  either limit. A new preview starts at zero. To keep checking, switch to scripted replies.
 - On the real model, wait for a turn to end with
   `browser snapshot --wait-ms 60000 --until-no-text 'button "Interrupt"'`. When no reply stands
   under your message yet, run the command again. Judge the reply by reading it.

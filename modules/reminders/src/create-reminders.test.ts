@@ -558,6 +558,18 @@ test('it keeps a reminder to come, and tries again, when its thread has ended', 
   });
 });
 
+test('it returns the start date of a daily reminder', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.owner.act('reminders.set', {
+    name: 'Sketch',
+    note: 'Draw a tree',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'], starts: '2027-01-04' } } },
+  });
+
+  expect(result.timing).toBe('every day at 09:00 from Mon 4 Jan 2027 (Australia/Sydney)');
+});
+
 test('it returns the time in words and the next 3 times of an hourly repeat within its hours', async () => {
   const ctx = await setupTest();
 
@@ -1155,6 +1167,49 @@ test('it shows every caller every reminder, whoever set it', async () => {
     listed: { kind: 'done', value: { reminders: [{ reminderID }] } },
     cancelled: { kind: 'done' },
   });
+});
+
+test('it shows both day constraints on the approval card', async () => {
+  const ctx = await setupTest();
+
+  ctx.hold('reminders.set');
+
+  await ctx.assistant.attempt('reminders.set', {
+    name: 'Sketch',
+    note: 'Draw a tree',
+    when: {
+      schedule: {
+        repeat: { frequency: 'monthly', byDay: ['mon'], byMonthDay: [1], at: ['09:00'] },
+      },
+    },
+  });
+
+  const cards = await ctx.readOpenCards();
+
+  expect(
+    cards.map((card) => card.description?.fields.find((field) => field.label === 'When')),
+  ).toStrictEqual([
+    {
+      label: 'When',
+      value: 'every month, on day 1 but only on Monday at 09:00 (Australia/Sydney)',
+    },
+  ]);
+});
+
+test('it lists the full timing of a reminder that skips missed times', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setReminder({
+    name: 'Sketch',
+    note: 'Draw a tree',
+    when: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, catchUp: 'skip' } },
+  });
+
+  const listed = await ctx.owner.act('reminders.list', {});
+
+  expect(listed.reminders.map((reminder) => reminder.timing)).toStrictEqual([
+    'every day at 09:00 (Australia/Sydney), skipping missed times',
+  ]);
 });
 
 test('it shows the time in words and the next time on the card of a set, and lets the words change', async () => {

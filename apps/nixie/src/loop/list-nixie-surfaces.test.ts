@@ -306,7 +306,7 @@ test('it shows the assistant when a new task starts as a date, in the list of wh
   );
 });
 
-test('it keeps every part of a schedule on the card when its words would leave one out', async () => {
+test('it shows the start date and skipped times on the trigger card', async () => {
   const ctx = setupTest();
 
   const schedule = {
@@ -328,7 +328,9 @@ test('it keeps every part of a schedule on the card when its words would leave o
   await journey.act('conversation.post', { text: 'Wake each day from September.' });
   await journey.waitForReply('It is set.');
 
-  expect(journey.readResults().at(-1)).toContain(`time.repeats ${JSON.stringify({ schedule })}`);
+  expect(journey.readResults().at(-1)).toContain(
+    'every day at 09:00 from Wed 1 Sep 2027 (Australia/Sydney), skipping missed times',
+  );
 });
 
 test('it takes the time of a listed trigger back as the time of the same trigger', async () => {

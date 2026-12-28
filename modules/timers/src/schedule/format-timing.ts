@@ -28,8 +28,9 @@ export function formatTiming(
   ];
 
   const words = parts.filter((part) => part !== '').join(' ');
+  const missed = schedule.catchUp === 'skip' ? ', skipping missed times' : '';
 
-  return `${words} (${schedule.zone === 'owner' ? zone : schedule.zone})`;
+  return `${words} (${schedule.zone === 'owner' ? zone : schedule.zone})${missed}`;
 }
 
 const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -162,15 +163,26 @@ function joinWords(words: readonly string[]): string {
 
 function formatDays(repeat: Repeat, days: readonly string[]): string {
   const monthDays = repeat.byMonthDay ?? [];
-  const all = [...days, ...monthDays.map((day) => formatMonthDay(day))];
 
-  if (all.length === 0) {
-    return '';
+  if (monthDays.length === 0) {
+    return days.length === 0 ? '' : `on ${joinWords(days)}`;
   }
 
-  const skipsMonths = repeat.frequency === 'monthly' && monthDays.some((day) => day > 28);
+  const dates = monthDays.map((day) => {
+    const date = formatMonthDay(day);
 
-  return `on ${joinWords(all)}${skipsMonths ? ' (skipping shorter months)' : ''}`;
+    if (repeat.frequency !== 'monthly' || day <= 28) {
+      return date;
+    }
+
+    return monthDays.length === 1
+      ? `${date} (skipping shorter months)`
+      : `${date} (when it exists)`;
+  });
+
+  const weekdays = days.length === 0 ? '' : ` but only on ${joinWords(days)}`;
+
+  return `on ${joinWords(dates)}${weekdays}`;
 }
 
 function formatMonthDay(day: number): string {
@@ -195,12 +207,11 @@ function formatTimes(repeat: Repeat): string {
 
 const EPOCH_DATE = '1970-01-01';
 
-// The start date matters only to a repeat that skips periods. Minutes and hours count from the epoch
-// when nobody names a start, so that date names none either.
+// Minutes and hours count from the epoch when nobody names a start.
 function formatStart(repeat: Repeat): string {
   const isElapsed = repeat.frequency === 'minutely' || repeat.frequency === 'hourly';
 
-  if ((repeat.interval ?? 1) === 1 || repeat.starts === undefined) {
+  if (repeat.starts === undefined) {
     return '';
   }
 

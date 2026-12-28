@@ -192,12 +192,22 @@ test('it registers the root key and each secret file as a secret', async () => {
   });
 });
 
-test('it mounts the key of a home model from settings that Pulumi works out', async () => {
+test('it writes tool overrides and mounts a model key from settings Pulumi resolves', async () => {
   const ctx = await setupTest();
 
   createNixie('nixie', {
     ...buildTestNixieArgs(),
-    settings: { home_models: output([{ id: 'attic', model: 'moss-7b' }]) },
+    settings: {
+      home_models: output([{ id: 'attic', model: 'moss-7b' }]),
+      mcp_tool_overrides: output({
+        'postbox.send': {
+          changes_data: true,
+          destinations: { recipient: 'address' },
+          content: ['subject', 'body'],
+          check: null,
+        },
+      }),
+    },
     secretFiles: { 'home_models.attic.key_path': 'an invented key' },
   });
 
@@ -210,6 +220,7 @@ test('it mounts the key of a home model from settings that Pulumi works out', as
         'config.yaml': [
           '"origin": "https://nixie.example.com"',
           '"home_models": [{"id":"attic","model":"moss-7b","key_path":"/run/secrets/home-models.attic.key"}]',
+          '"mcp_tool_overrides": {"postbox.send":{"changes_data":true,"destinations":{"recipient":"address"},"content":["subject","body"],"check":null}}',
           '',
         ].join('\n'),
       },

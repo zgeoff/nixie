@@ -54,7 +54,7 @@ export interface RuleProposal {
   readonly refused: readonly string[];
   readonly refusedPlaces: readonly string[];
 
-  // What asks wherever the rules stand, as words for the assistant.
+  // how other rules decide calls beyond the grant's places
   readonly elsewhere: string;
 }
 

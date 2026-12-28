@@ -78,7 +78,6 @@ test.each([
     overrides: { baseURL },
     issue: 'use https',
   })),
-  { name: 'a maxTokens of 0', overrides: { maxTokens: 0 }, issue: 'set maxTokens' },
   {
     name: 'a base URL that is not http',
     overrides: { baseURL: 'file:///tmp/x' },
@@ -129,6 +128,22 @@ test.each([
     issue: expect.toSatisfy(
       (issue: string) => issue.startsWith('baseURL') && !issue.includes('fern-hidden'),
     ),
+  });
+});
+
+test('it ignores cache lifetime and output limits in deployment settings', () => {
+  const ctx = setupTest({ cacheLifetime: 'long', maxTokens: 256 });
+
+  expect(ctx.parsed).toStrictEqual({
+    kind: 'valid',
+    profile: {
+      api: 'anthropic-messages',
+      model: 'claude-haiku-5-5',
+      baseURL: 'https://model.test',
+      effort: 'high',
+      credential: { kind: 'api_key' },
+      cacheLifetime: 'short',
+    },
   });
 });
 

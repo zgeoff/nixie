@@ -5,7 +5,6 @@ import type { ProviderAPI, ProviderCredential, ProviderProfile } from '../types.
 import { PRIVATE_IPV4 } from './private-ipv4.ts';
 
 const APIS = ['anthropic-messages', 'openai-responses'] as const satisfies readonly ProviderAPI[];
-const LIFETIMES = ['short', 'long'] as const;
 
 export type ParsedProfile =
   | { readonly kind: 'valid'; readonly profile: ProviderProfile }
@@ -22,7 +21,6 @@ export function parseProviderProfile(input: unknown): ParsedProfile {
   const model = input['model'];
   const baseURL = input['baseURL'];
   const effort = input['effort'];
-  const cacheLifetime = input['cacheLifetime'] ?? 'short';
 
   if (typeof api !== 'string' || !isOneOf(api, APIS)) {
     return { kind: 'invalid', issue: 'set api to anthropic-messages or openai-responses' };
@@ -36,10 +34,6 @@ export function parseProviderProfile(input: unknown): ParsedProfile {
     return { kind: 'invalid', issue: 'set effort to low, medium, high, xhigh or max' };
   }
 
-  if (typeof cacheLifetime !== 'string' || !isOneOf(cacheLifetime, LIFETIMES)) {
-    return { kind: 'invalid', issue: 'set cacheLifetime to short or long' };
-  }
-
   const urlIssue = pickBaseURLIssue(baseURL, input['within'] !== undefined);
 
   if (urlIssue !== null || typeof baseURL !== 'string') {
@@ -47,11 +41,6 @@ export function parseProviderProfile(input: unknown): ParsedProfile {
   }
 
   const credential = parseCredential(api, input['credential'] ?? 'api_key');
-  const maxTokens = input['maxTokens'];
-
-  if (maxTokens !== undefined && !isPositiveInteger(maxTokens)) {
-    return { kind: 'invalid', issue: 'set maxTokens to a whole number above 0, or leave it out' };
-  }
 
   if (typeof credential === 'string') {
     return { kind: 'invalid', issue: credential };
@@ -65,8 +54,7 @@ export function parseProviderProfile(input: unknown): ParsedProfile {
       baseURL,
       credential,
       effort,
-      cacheLifetime,
-      ...(maxTokens === undefined ? {} : { maxTokens }),
+      cacheLifetime: 'short',
     },
   };
 }
@@ -140,8 +128,4 @@ function parseCredential(api: ProviderAPI, kind: unknown): ProviderCredential | 
   return kind === 'chatgpt_plan'
     ? 'sign in to your ChatGPT plan on the "Models" page'
     : 'set credential to api_key or claude_plan';
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }

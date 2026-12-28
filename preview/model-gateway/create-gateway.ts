@@ -41,9 +41,8 @@ export function createGateway(
     }
 
     const path = url.pathname.slice('/preview'.length);
-    const endpoint = findEndpoint(request.method, path);
 
-    if (!endpoint) {
+    if (request.method !== 'POST' || path !== '/v1/messages') {
       return renderAPIError(
         403,
         'permission_error',
@@ -57,13 +56,13 @@ export function createGateway(
       );
     }
 
-    const refusal = counter.admit();
+    const refusal = counter.admit('check');
 
     if (refusal) {
       return refusal;
     }
 
-    const input = await readBody(request, endpoint, config.model);
+    const input = await readBody(request, config.model);
 
     if (input instanceof Response) {
       return input;
@@ -73,26 +72,30 @@ export function createGateway(
       return renderAPIError(503, 'api_error', 'the model gateway is stopping');
     }
 
+    const denied = counter.admit('forward');
+
+    if (denied) {
+      return denied;
+    }
+
     const bound = input.bound;
     let latest = readUsage({});
     let absent = false;
-    const spends = endpoint === 'messages';
 
     // Shutdown and cancellation can race the last chunk. Only the first to remove the reply charges it.
-    const finish = (usage: ReadUsage, complete: boolean, spent: boolean, reason: ChargeReason) => {
+    const finish = (usage: ReadUsage, noReply: boolean, reason: ChargeReason) => {
       if (!pending.delete(cut)) {
         return;
       }
 
-      if (spent || (complete && usage.isFinal && usage.counts !== null)) {
-        const estimated = !complete || !usage.isFinal || usage.counts === null;
+      const estimated = !noReply && (!usage.isFinal || usage.counts === null);
+      const charge = noReply ? 0 : pickCharge(config.prices, usage, bound);
 
-        counter.count(pickCharge(config.prices, usage, complete, bound), reason, estimated);
-      }
+      counter.count(charge, reason, estimated);
     };
 
     const cut = (reason: ChargeReason) => {
-      finish(latest, false, spends && !absent, reason);
+      finish(latest, absent, reason);
     };
 
     pending.add(cut);
@@ -118,7 +121,7 @@ export function createGateway(
     };
 
     if (!upstream.ok || upstream.body === null) {
-      pending.delete(cut);
+      finish(latest, !upstream.ok, 'no_usage');
 
       if (!upstream.ok) {
         log({ event: 'upstream.refused', status: upstream.status });
@@ -141,7 +144,7 @@ export function createGateway(
         buildCountedStream(
           upstream.body,
           (usage, end, noReply, errored) => {
-            const complete = end === 'complete';
+            const reason = end === 'complete' ? 'no_usage' : 'cut';
 
             if (errored) {
               log({ event: 'upstream.stream_error' });
@@ -151,13 +154,7 @@ export function createGateway(
               log({ event: 'upstream.body_failed' });
             }
 
-            if (noReply) {
-              pending.delete(cut);
-            } else {
-              const reason = complete ? 'no_usage' : 'cut';
-
-              finish(usage, complete, spends || !complete || !usage.isFinal, reason);
-            }
+            finish(usage, noReply, reason);
           },
           progress,
         ),
@@ -178,7 +175,7 @@ export function createGateway(
     const usage = isRecord(parsed) ? parsed['usage'] : null;
     const fields = isRecord(usage) ? usage : {};
 
-    finish(readUsage(fields), true, spends, 'no_usage');
+    finish(readUsage(fields), false, 'no_usage');
 
     return new Response(text, init);
   };
@@ -198,31 +195,11 @@ export function createGateway(
   return { answer, stop };
 }
 
-function findEndpoint(method: string, path: string) {
-  if (method === 'GET' && /^\/v1\/models(?:\/[^/]+)?$/u.test(path)) {
-    return 'models';
-  }
-
-  if (method === 'POST' && path === '/v1/messages') {
-    return 'messages';
-  }
-
-  if (method === 'POST' && path === '/v1/messages/count_tokens') {
-    return 'count_tokens';
-  }
-
-  return null;
-}
-
 function refuse(message: string) {
   return renderAPIError(400, 'invalid_request_error', message);
 }
 
-async function readBody(request: Request, endpoint: string, model: string) {
-  if (endpoint === 'models') {
-    return { body: null, bound: null, stream: false };
-  }
-
+async function readBody(request: Request, model: string) {
   const body = await request.arrayBuffer();
 
   const text = new TextDecoder().decode(body);
@@ -230,7 +207,7 @@ async function readBody(request: Request, endpoint: string, model: string) {
   const parsed = parseJSONOrNull(text);
 
   if (!isRecord(parsed) || typeof parsed['model'] !== 'string' || !parsed['model']) {
-    return refuse(`the model gateway needs a JSON body that names its model for ${endpoint}`);
+    return refuse('the model gateway needs a JSON body that names its model for messages');
   }
 
   if (hasDuplicateKey(text)) {
@@ -253,7 +230,7 @@ async function readBody(request: Request, endpoint: string, model: string) {
 
   return {
     body,
-    bound: endpoint === 'messages' ? buildBound(parsed, body.byteLength) : null,
+    bound: buildBound(parsed, body.byteLength),
     stream: parsed['stream'] === true,
   };
 }

@@ -138,6 +138,7 @@ test.each([
   'the result of this action expired: it is old enough that it was removed, which is no error',
   'the record of this action is missing',
   'the record of this action is damaged',
+  'the record of this action is unreadable',
 ])('it marks a send as maybe sent when nixie says that %s', (reason) => {
   expect(
     pickSendOutcome(

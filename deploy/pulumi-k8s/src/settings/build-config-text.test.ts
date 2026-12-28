@@ -48,6 +48,7 @@ test('it writes the path of a secret file into the entry that its key names', ()
 
 test.each([
   { name: 'no such list', settings: {}, issue: 'settings has no list home_models' },
+  { name: 'a mapping', settings: { home_models: {} }, issue: 'settings has no list home_models' },
   {
     name: 'one value in place of the list',
     settings: { home_models: 'misplaced' },

@@ -2,16 +2,22 @@ import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { createFixtureAuthenticator } from '@heynixie/devices/test-utils';
 import { createFolderStorage } from '@heynixie/files';
+import type { ThreadFiles } from '@heynixie/files';
+import { createLiveFeeds } from '@heynixie/http-surface';
 import { field } from '@heynixie/kernel';
-import type { Presence } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { openNodeFolder } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { createTestLockClient } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { serveWeb } from '../serve/serve-web.ts';
+import { buildNixie } from '../start/build-nixie.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { buildScriptedModels } from './build-scripted-models.ts';
 import { copyImportedJourneyStore } from './copy-imported-journey-store.ts';
@@ -31,16 +37,30 @@ export async function startImportedHistory() {
   await cp(join(import.meta.dir, 'fixtures/imported/files'), filesDir, { recursive: true });
 
   const scripted = buildScriptedProvider();
+  const clock = manualClock(Date.parse('2026-03-02T12:00:00Z'));
+  const live = createLiveFeeds({ clock, ids: systemIDs, log: throwHookFailure });
+  const origin = 'https://nixie.example';
+  const files: { reader?: ThreadFiles } = {};
 
   const started = await startInlineNixie(
     { ...store, homeZone: 'Australia/Sydney' },
     {
-      origin: 'https://nixie.example',
+      origin,
+      live,
       fileStorage: createFolderStorage(openNodeFolder(filesDir)),
-      clock: manualClock(Date.parse('2026-03-02T12:00:00Z')),
+      clock,
       ids: systemIDs,
       model: { ...buildScriptedModels(), harness: () => scripted.provider },
       log: throwHookFailure,
+    },
+    {
+      buildNixie: (actors, parts) => {
+        const distribution = buildNixie(actors, parts);
+
+        files.reader = distribution.built.files.readThreadFile;
+
+        return distribution;
+      },
     },
   );
 
@@ -57,30 +77,21 @@ export async function startImportedHistory() {
   return {
     removeFilesFolder: () => rm(filesDir, { recursive: true }),
 
-    // Taps the imported passkey in the signed-in browser.
-    tapPasskey: async () => {
-      const purpose = { kind: 'act', operation: 'rules.change', inputDigest: 'a rule' } as const;
+    askReveal: async () => {
+      const session = await signInDevice(nixie, 'Laptop');
 
-      const listed = await nixie.you.act('devices.list', {});
+      const transport = serveWeb(nixie, { clock, live, log: throwHookFailure });
 
-      invariant(listed.kind === 'done', () => `the list of browsers ended ${listed.kind}`);
+      const send = (input: string, init: RequestInit) =>
+        transport.answerRequest(new Request(input, init));
 
-      const sessionID = listed.value[0]?.sessionID;
+      const browser = buildNixieClient({
+        baseURL: origin,
+        fetch: send,
+        headers: { [clientHeaderName]: 'test', authorization: `Bearer ${session.token}` },
+      });
 
-      invariant(sessionID !== undefined, 'no browser is signed in');
-
-      const asked = await nixie.devices.taps.ask({ sessionID, purpose });
-
-      invariant(asked.kind === 'asked', () => `no tap was asked for: ${asked.kind}`);
-
-      const evidence = await authenticator.assert(asked.options);
-
-      return nixie.devices.taps.verify({ sessionID, purpose, evidence });
-    },
-
-    // Shows the password of the one entry, with what a tap of a passkey opens.
-    showPassword: async (passkeyID: string, presence: Presence) => {
-      const vault = await nixie.you.act('vault.read-entries', {});
+      const vault = await browser.act('vault.read-entries', {});
 
       invariant(vault.kind === 'done', () => `the read of the vault ended ${vault.kind}`);
 
@@ -88,8 +99,19 @@ export async function startImportedHistory() {
 
       invariant(ref !== undefined, 'the vault holds no password');
 
-      const needs = await nixie.tapKeys.readNeeds({ operation: 'secrets.reveal', input: { ref } });
+      const request = { operation: 'secrets.reveal', input: { ref } } as const;
 
+      const asked = await browser.session.askTap({ purpose: { kind: 'act', ...request } });
+
+      invariant(asked.kind === 'asked', `the tap ended ${asked.kind}`);
+
+      const evidence = await authenticator.assert(asked.options);
+
+      const passkeyID = asked.passkeys.find(
+        (one) => one.credentialID === authenticator.credentialID,
+      )?.passkeyID;
+
+      const needs = asked.tapKey;
       const kept = needs?.copies.find((one) => one.passkeyID === passkeyID);
 
       invariant(needs?.opens && kept, 'the passkey has a copy that opens the password');
@@ -104,23 +126,13 @@ export async function startImportedHistory() {
 
       invariant(key !== null, 'the lock opens');
 
-      const shown: { result: unknown } = { result: null };
+      const tap = { evidence: z.json().parse(evidence), key: { keyID: needs.opens.keyID, key } };
 
-      await nixie.tapKeys.run(
-        { keyID: needs.opens.keyID, key, passkeyID },
-        needs.for,
-        async (noteAction) => {
-          shown.result = await nixie.you.act(
-            'secrets.reveal',
-            { ref },
-            { onStarted: noteAction, presence },
-          );
-
-          return true;
-        },
-      );
-
-      return shown.result;
+      return {
+        passkeyID,
+        reveal: (input: { ref: string } = request.input) =>
+          browser.act(request.operation, input, { tap }),
+      };
     },
     listTasks: () =>
       nixie.host
@@ -130,25 +142,13 @@ export async function startImportedHistory() {
       nixie.host
         .capability(nixie.actors.owner, ['kernel.questions'])
         .act('kernel.questions', { state: 'open' }),
-    issueOperatorCode: () => nixie.hostCommands.act('devices.issue-operator-code', {}),
-    enrol: (code: string) =>
-      nixie.openCapability({ kind: 'signed-out' }).actByName('devices.enrol', {
-        clientActionID: 'enrol-laptop',
-        code,
-        deviceName: 'Laptop',
-      }),
-
-    // Opens a file by its original short ID as the assistant in a thread.
-    openFile: async (shortID: string, threadID: string) => {
+    readThreadFile: async (shortID: string, threadID: string) => {
       const subject = await nixie.host.shortIDs.resolve(shortID);
 
       invariant(subject !== null, `no imported file ${shortID}`);
+      invariant(files.reader, 'the distribution has no thread file reader');
 
-      return nixie.host
-        .capability(nixie.actors.assistant, ['files.open'], {
-          cause: [{ type: 'threads.thread', id: threadID }],
-        })
-        .actByName('files.open', { file: subject.id });
+      return files.reader.readInfo(threadID, subject.id);
     },
 
     // Reads an opened file by its original short ID, as the web route does.
@@ -156,6 +156,10 @@ export async function startImportedHistory() {
       const subject = await nixie.host.shortIDs.resolve(shortID);
 
       invariant(subject !== null, `no imported file ${shortID}`);
+
+      const opened = await nixie.you.actByName('files.open', { file: subject.id });
+
+      invariant(opened.kind === 'done', `the open ended ${opened.kind}`);
 
       const read = await nixie.files.readOpened(subject.id);
 
@@ -194,13 +198,7 @@ export async function startImportedHistory() {
 
     // Forgets the message of the conversation that says exactly the text.
     forgetMessage: async (text: string) => {
-      const owner = nixie.host.capability(
-        nixie.actors.owner,
-        ['conversation.read', 'kernel.forget'],
-        { cause: [{ type: 'threads.thread', id: 'conversation' }] },
-      );
-
-      const read = await owner.act('conversation.read', {});
+      const read = await nixie.you.act('conversation.read', {});
 
       invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
@@ -208,11 +206,17 @@ export async function startImportedHistory() {
 
       invariant(message !== undefined, `no message says ${text}`);
 
-      const forgotten = await owner.act('kernel.forget', {
-        subject: { type: 'threads.message', id: message.messageID },
+      const forgotten = await nixie.you.act('conversation.forget', {
+        messageID: message.messageID,
       });
 
       invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+
+      const after = await nixie.you.act('conversation.read', {});
+
+      invariant(after.kind === 'done', `the read ended ${after.kind}`);
+
+      return after.value.find((one) => one.messageID === message.messageID)?.state;
     },
 
     // Acts on the screens as you, and gives the value, or what refused it.

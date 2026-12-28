@@ -268,7 +268,10 @@ test('it names only the tool that a change adds, with each limit before and afte
         value:
           'Add the rule "tools of this task": Allow garden.dig when it doesn\'t let nixie do more, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
       },
-      { label: 'Asks you first', value: 'Before it reaches any place outside nixie' },
+      {
+        label: 'Outside this grant',
+        value: 'Your other rules decide whether nixie asks before reaching a place outside nixie',
+      },
     ],
     approveLabel: 'Let the task run without asking',
   });

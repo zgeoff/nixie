@@ -1441,7 +1441,7 @@ test('it gives a one-off whose model goes the one that its task was changed to b
   });
 });
 
-test("it shows the trigger's description for times whose words would leave out a start date", async () => {
+test('it shows the start date for tasks that repeat every day or every other day', async () => {
   const ctx = await setupTest();
 
   const repeat = { frequency: 'daily', at: ['09:00'], starts: '2027-04-05' };
@@ -1466,7 +1466,7 @@ test("it shows the trigger's description for times whose words would leave out a
   const shown = [await readTask(ctx, plain), await readTask(ctx, skipping)];
 
   expect(shown.map((task) => task.startsWhen)).toStrictEqual([
-    'time.repeats comes',
+    'every day at 09:00 from Mon 5 Apr 2027 (UTC)',
     'every 2 days at 09:00 from Mon 5 Apr 2027 (UTC)',
   ]);
 });

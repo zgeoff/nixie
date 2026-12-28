@@ -57,33 +57,29 @@ test('it opens no card for an imported task on start', async () => {
   });
 });
 
-test('it lets the assistant open an imported task file in the task but refuses access in the conversation', async () => {
+// The import has no live task thread and the task lacks files.look. These IDs only
+// check the saved sharing rules, including how they apply to a one-off run.
+test('it keeps the file shared with the imported task alone and lets the user read its bytes', async () => {
   const ctx = await setupTest();
-  const inTask = await ctx.openFile('meterraw01', 'tasks/meterrun01');
-  const inConversation = await ctx.openFile('meterraw01', 'conversation');
+  const inTask = await ctx.readThreadFile('meterraw01', 'tasks/meterrun01');
+  const inConversation = await ctx.readThreadFile('meterraw01', 'conversation');
   const text = await ctx.readFileText('meterraw01');
 
-  expect({ inTask, inConversation, text }).toMatchObject({
-    inTask: { kind: 'done', value: { name: 'raw.csv', bytes: 7 } },
-    inConversation: { kind: 'refused', refusal: { kind: 'no-file' } },
+  expect({ inTask, inConversation, text }).toStrictEqual({
+    inTask: expect.objectContaining({ name: 'raw.csv', bytes: 7 }),
+    inConversation: null,
     text: '412,413',
   });
 });
 
 test('it shares a task file with a one-off run of that task alone', async () => {
   const ctx = await setupTest();
-  const own = await ctx.openFile('meterraw01', 'tasks/meterrun01/once000001');
-  const other = await ctx.openFile('meterraw01', 'tasks/otherjob01/once000001');
+  const own = await ctx.readThreadFile('meterraw01', 'tasks/meterrun01/once000001');
+  const other = await ctx.readThreadFile('meterraw01', 'tasks/otherjob01/once000001');
 
   expect({ own, other }).toStrictEqual({
-    own: expect.objectContaining({
-      kind: 'done',
-      value: expect.objectContaining({ name: 'raw.csv', bytes: 7 }),
-    }),
-    other: expect.objectContaining({
-      kind: 'refused',
-      refusal: expect.objectContaining({ kind: 'no-file' }),
-    }),
+    own: expect.objectContaining({ name: 'raw.csv', bytes: 7 }),
+    other: null,
   });
 });
 
@@ -103,21 +99,21 @@ test('it reads an imported file from the files folder after a start', async () =
 
 test('it verifies an imported passkey and opens a locked entry with it', async () => {
   const ctx = await setupTest();
-  const issued = await ctx.issueOperatorCode();
+  const tapped = await ctx.askReveal();
+  const shown = await tapped.reveal();
 
-  invariant(issued.kind === 'done', 'the host issued no code');
+  expect({ passkeyID: tapped.passkeyID, shown }).toStrictEqual({
+    passkeyID: 'aaaaaaaa-0000-4000-8000-0000000000c1',
+    shown: { kind: 'done', actionID: expect.any(String), value: { value: 'sow-deep-at-dawn-7' } },
+  });
+});
 
-  await ctx.enrol(issued.value.code);
+test('it refuses an imported passkey tap when the reveal names another secret', async () => {
+  const ctx = await setupTest();
+  const tapped = await ctx.askReveal();
+  const result = await tapped.reveal({ ref: 'garden/token/1' });
 
-  const tapped = await ctx.tapPasskey();
-
-  invariant(tapped.kind === 'tapped', () => `the tap ended ${tapped.kind}`);
-
-  expect(tapped.passkeyID).toBe('aaaaaaaa-0000-4000-8000-0000000000c1');
-
-  const shown = await ctx.showPassword(tapped.passkeyID, tapped.presence);
-
-  expect(shown).toMatchObject({ kind: 'done', value: { value: 'sow-deep-at-dawn-7' } });
+  expect(result).toStrictEqual({ kind: 'tap-refused', why: 'other-purpose' });
 });
 
 test('it keeps the same revision when a widget is rewritten with the same imported picture', async () => {
@@ -164,14 +160,14 @@ test('it publishes an imported widget after you forget the original picture', as
 
 test('it publishes an imported widget after you forget the message containing its photo', async () => {
   const ctx = await setupTest();
-
-  await ctx.forgetMessage('SYNTH-alpha');
+  const state = await ctx.forgetMessage('SYNTH-alpha');
 
   const published = await ctx.actOnScreens('screens.publish-widget', {
     widgetID: 'tidewidget',
     revision: 2,
   });
 
+  expect(state).toBe('forgotten');
   expect(published).toMatchObject({ instanceIDs: expect.any(Array), screenIDs: expect.any(Array) });
 });
 

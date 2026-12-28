@@ -91,7 +91,7 @@
     "check:name-leaks": "chex name-leaks",
     "ci:images:check-backup-image": "bun scripts/images/check-backup-image.ts",
     "ci:images:check-code-image": "rig docker apps/nixie/src/code/build-code-feature.docker.test.ts",
-    "ci:images:check-computer-image": "rig docker adapters/computer-guest/src/main.docker.test.ts",
+    "ci:images:check-computer-image": "rig docker adapters/computer-guest/src/main.docker.test.ts modules/computer/src/control/build-take-over.docker.test.ts",
     "ci:compose:check-backup-credentials": "bun scripts/compose/check-backup-credentials.ts",
     "ci:compose:check-recipe": "bun apps/nixie/src/image/run-recipe-check.ts",
     "ci:compose:write-pinned-recipe": "bun scripts/compose/write-pinned-recipe.ts",

@@ -33,18 +33,18 @@ interface EntryFile extends EntryField {
   readonly path: string;
 }
 
-type SettingEntry = Exclude<Extract<NixieSetting, readonly unknown[]>[number], string>;
+type SettingList = Extract<NixieSetting, readonly unknown[]>;
+
+type SettingEntry = Exclude<SettingList[number], string>;
 
 // The list with the path in the entry's field. A refusal names the key and never repeats a setting,
 // since a misplaced secret could sit in one.
 function buildFilledList(list: NixieSetting | undefined, file: EntryFile): readonly SettingEntry[] {
-  const entries =
-    typeof list === 'object' ? list.filter((entry) => typeof entry !== 'string') : null;
-
-  if (entries === null) {
+  if (!isSettingList(list)) {
     throw new Error(`secretFiles can't take ${file.key}: settings has no list ${file.list}`);
   }
 
+  const entries = list.filter((entry) => typeof entry !== 'string');
   const index = entries.findIndex((one) => one['id'] === file.id);
   const entry = entries[index];
 
@@ -61,4 +61,8 @@ function buildFilledList(list: NixieSetting | undefined, file: EntryFile): reado
   }
 
   return entries.with(index, { ...entry, [file.field]: file.path });
+}
+
+function isSettingList(value: NixieSetting | undefined): value is SettingList {
+  return Array.isArray(value);
 }

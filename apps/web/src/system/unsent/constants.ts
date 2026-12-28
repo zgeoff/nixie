@@ -14,4 +14,5 @@ export const LOST_REASONS: readonly string[] = [
   'the result of this action expired: it is old enough that it was removed, which is no error',
   'the record of this action is missing',
   'the record of this action is damaged',
+  'the record of this action is unreadable',
 ];
