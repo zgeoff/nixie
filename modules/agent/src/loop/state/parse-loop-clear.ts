@@ -176,7 +176,7 @@ const turnEnded = z.object({
   omitted: z.boolean().default(false),
 });
 
-// A summary that an import wrote names no turn, no request and no zone.
+// Older summaries can lack a turn, a request and a zone.
 const compacted = z
   .object({
     turnID: z.string().nullable(),

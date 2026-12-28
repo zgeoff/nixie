@@ -9,7 +9,6 @@
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
-    "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/sandboxes": "workspace:*",
@@ -19,6 +18,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/events": "workspace:*",
     "@heynixie/sandbox": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }

@@ -49,9 +49,6 @@ export function notebook(options: NotebookOptions) {
       await kit.uses.messages.deliver(tx.wired, options.threadID, 'forgotten', {
         key: `forgotten/${note.noteID}`,
         value: { shortID: note.shortID, ownerName: toSentenceStart(options.ownerName) },
-
-        // Naming the note as a copy would erase this line with it.
-
         wake: false,
       });
     },

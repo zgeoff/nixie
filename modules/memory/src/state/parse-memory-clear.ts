@@ -30,10 +30,10 @@ const storedMemory = z.object({
 
 const storedVersion = z.object({ [MEMORY_CLEAR_KEY]: storedMemory });
 
-// An import writes a pin and a retirement with no memory fields.
+// Older pins and retirements can lack memory fields.
 const storedStateChange = z.object({ [MEMORY_CLEAR_KEY]: z.object(storedMaker).optional() });
 
-// Who made a change here, or null for an imported change.
+// Who made a change here, or null when the event names no maker.
 interface ChangeMaker {
   readonly madeBy: 'owner' | 'assistant' | 'end-time';
   readonly threadID: string | null;

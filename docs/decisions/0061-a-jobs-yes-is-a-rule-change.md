@@ -9,8 +9,8 @@
 
 Approving a [task's access](../architecture/assistant/tasks.md) still changes your rules. The
 original restriction to actions inside nixie no longer applies. A grant can cover places listed on
-the card. When the task loses a tool or place, nixie withdraws the corresponding permission once the
-work that started with it ends.
+the card. When the task loses a tool or place, nixie withdraws the corresponding permission once all
+work that began with that permission ends.
 
 ## Decision at the time
 

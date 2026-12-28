@@ -19,12 +19,12 @@
     "@heynixie/threads": "workspace:*",
     "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
-    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@heynixie/storage": "workspace:*",
-    "@zgeoff/testing": "catalog:"
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:"
   }
 }

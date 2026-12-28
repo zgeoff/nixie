@@ -35,10 +35,10 @@
         "@atcx/client": "catalog:",
         "@atcx/contract": "catalog:",
         "@heynixie/kernel": "workspace:*",
-        "@orpc/server": "catalog:",
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
+        "@orpc/server": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -281,11 +281,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
-        "@zgeoff/std": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@zgeoff/std": "catalog:",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },
@@ -418,7 +418,6 @@
         "@heynixie/web-pages": "workspace:*",
         "@heynixie/working-line": "workspace:*",
         "@orpc/client": "catalog:",
-        "@orpc/server": "catalog:",
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
@@ -431,6 +430,7 @@
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/screen-page": "workspace:*",
         "@heynixie/web": "workspace:*",
+        "@orpc/server": "catalog:",
         "@tanstack/react-router": "catalog:",
         "@types/react": "catalog:",
         "@zgeoff/rig": "catalog:",
@@ -690,7 +690,6 @@
       "name": "@heynixie/code",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/sandboxes": "workspace:*",
@@ -700,6 +699,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/events": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
@@ -732,13 +732,13 @@
         "@heynixie/threads": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
-        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/conversation": {
@@ -765,7 +765,6 @@
       "name": "@heynixie/devices",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@simplewebauthn/server": "catalog:",
         "kysely": "catalog:",
@@ -774,6 +773,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/events": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -1195,10 +1195,10 @@
         "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/logger": "workspace:*",
-        "@heynixie/storage": "workspace:*",
         "ts-pattern": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -1206,9 +1206,7 @@
       "name": "@heynixie/secrets",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/storage": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "re2js": "catalog:",
@@ -1218,6 +1216,8 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -1277,10 +1277,12 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/backup-set": "workspace:*",
-        "@zgeoff/kysely-bun-sqlite": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/kysely-bun-sqlite": "catalog:",
       },
     },
     "modules/tasks": {
@@ -1375,25 +1377,23 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/threads": "workspace:*",
-        "@zgeoff/std": "catalog:",
-        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/vault": {
       "name": "@heynixie/vault",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/secrets": "workspace:*",
-        "@heynixie/storage": "workspace:*",
         "@heynixie/timers": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
@@ -1402,6 +1402,8 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
