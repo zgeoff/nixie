@@ -236,6 +236,30 @@ test('it gives an agent no allow that a rule gives the assistant', async () => {
   });
 });
 
+test('it lets a rule that names an agent allow what asks the assistant', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({
+    name: 'forget-notes',
+    ruling: 'allow',
+    actors: [agent.actor.id],
+    effects: ['notebook.forget'],
+  });
+
+  const note = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' });
+
+  invariant(note.kind === 'done', 'the note is written');
+
+  const byAgent = await nixie.host
+    .capability(agent.actor, ['notebook.forget'])
+    .act('notebook.forget', { noteID: note.value.noteID, version: 1 });
+
+  expect(byAgent.kind).toBe('done');
+});
+
 test('it lets an agent do with a tool it was given what a rule for every caller allows', async () => {
   const ctx = await setupTest();
   const agent = await ctx.createAgent({ tools: ['reminders_set'] });

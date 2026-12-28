@@ -9,8 +9,7 @@ import { buildRetire } from './operations/build-retire.ts';
 import type { AgentsParts } from './operations/types.ts';
 import { pickCreationRuling } from './policy/pick-creation-ruling.ts';
 import { readAccessRefusal } from './policy/read-access-refusal.ts';
-import { readCeilingCallers } from './policy/read-ceiling-callers.ts';
-import type { CeilingCaller } from './policy/read-ceiling-callers.ts';
+import { readCeiling } from './policy/read-ceiling.ts';
 import { createAgentDirectory } from './state/create-agent-directory.ts';
 import { createAgentVersions } from './state/create-agent-versions.ts';
 import { IDENTITY_MIGRATION } from './state/identity-migration.ts';
@@ -76,8 +75,10 @@ export function agents(options: AgentsOptions) {
         return pickCreationRuling(input, ruling, options);
       }),
 
-    // For the rules: the callers whose limits an agent's action is held to as well.
-    readCallers: kit.readPort((tx, asked: CeilingCaller) => readCeilingCallers(tx, parts, asked)),
+    // For the rules: the actor whose ask and deny rules also bind the named one.
+    readCeiling: kit.readPort((tx, actorID: string) =>
+      readCeiling(tx, options.originalActor, actorID),
+    ),
 
     // Records the original agent under the installed assistant, once. Call it at each start.
     registerOriginal: kit.port((tx): Promise<OriginalRegistration> =>
