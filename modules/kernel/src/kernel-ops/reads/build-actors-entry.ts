@@ -27,23 +27,13 @@ export function buildActorsEntry(kit: KernelOpsKit): KernelOperationEntry {
         .orderBy('role')
         .execute();
 
-      const named = kit.context.listNamedActors();
-
-      const names = new Map(named.map((listed) => [listed.actor.id, listed.actor.label]));
-
-      // Your name comes from the installation alone.
-      names.delete(kit.context.yourActorID);
-
-      // A listed name is the current one, such as after you rename your first agent.
-      const installed = rows.map((row) => ({
-        id: row.actor_id,
-        role: row.role,
-        label: names.get(row.actor_id) ?? row.label,
-      }));
+      const installed = rows.map((row) => ({ id: row.actor_id, role: row.role, label: row.label }));
 
       const recorded = new Set(installed.map((actor) => actor.id));
 
-      const added = named
+      // A role that a release dropped keeps its record, and that record names it.
+      const added = kit.context
+        .listAddedActors()
         .filter((listed) => !recorded.has(listed.actor.id))
         .map((listed) => ({
           id: listed.actor.id,

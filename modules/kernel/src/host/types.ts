@@ -396,7 +396,7 @@ export interface HostPlan<
   readonly findActor?: FindActor;
 
   // Names every actor added beyond the roles, retired ones included, from memory and ready before
-  // start. A label here replaces a role's own in kernel.actors, except yours. findActor decides.
+  // start. It only lists them, and findActor alone decides what may act.
   readonly listActors?: ListActors;
 
   // Whether everyone who delegated the work can be resolved now, such as from its assignment, read

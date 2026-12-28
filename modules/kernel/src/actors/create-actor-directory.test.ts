@@ -764,7 +764,7 @@ test('#createActorDirectory throws when the listing names one actor twice', () =
 
   const directory = createActorDirectory([], undefined, () => [entry, entry]);
 
-  expect(() => directory.listNamed()).toThrow('the listed actors name one actor twice');
+  expect(() => directory.listAdded()).toThrow('the listed actors name one actor twice');
 });
 
 test.each([

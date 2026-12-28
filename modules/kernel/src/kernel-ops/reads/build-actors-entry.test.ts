@@ -60,9 +60,7 @@ test('#kernel.actors keeps the label of a retired added actor, with no role, aft
   ]);
 });
 
-test('#kernel.actors names an installed actor as it is listed now, once and under its role', async () => {
-  let name = 'Wren';
-
+test('#kernel.actors keeps the installed name of an actor whose ID the listing gives another name', async () => {
   const host = await startTestHost({
     features: [buildTestGarden({ label: 'a bed' })],
     actors: [
@@ -71,14 +69,12 @@ test('#kernel.actors names an installed actor as it is listed now, once and unde
     ],
     listActors: () => [
       {
-        actor: { id: 'actor-7', label: name },
+        actor: { id: 'actor-7', label: 'Slate' },
         lifetime: { type: 'crew.helper', id: 'h1' },
         state: 'active',
       },
     ],
   });
-
-  name = 'Slate';
 
   const listed = await host.capability().act('kernel.actors', {});
 
@@ -86,7 +82,7 @@ test('#kernel.actors names an installed actor as it is listed now, once and unde
     kind: 'done',
     actionID: expect.any(String),
     value: [
-      { id: 'actor-7', role: 'helper', label: 'Slate' },
+      { id: 'actor-7', role: 'helper', label: 'Wren' },
       { id: 'owner', role: 'owner', label: 'Ash' },
     ],
     sources: [],

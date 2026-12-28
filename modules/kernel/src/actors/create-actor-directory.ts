@@ -28,9 +28,8 @@ export interface ActorDirectory {
   // Whether the lookup still knows the added actor and says it is retired.
   readonly isRetired: (actorID: string) => boolean;
 
-  // The actors as the distribution lists them, installed ones it names among them, without any
-  // system actor.
-  readonly listNamed: () => readonly ListedActor[];
+  // The added actors as the distribution lists them, without any that names an installed one.
+  readonly listAdded: () => readonly ListedActor[];
 }
 
 // The installed actors and the ones the distribution adds. An installed or system ID is never looked
@@ -90,8 +89,8 @@ export function createActorDirectory(
       return entry.state === 'active' && isCausedBy(cause, entry.lifetime);
     },
     isRetired: (actorID) => findAdded(actorID).state === 'retired',
-    listNamed: () => {
-      const listed = listActors().filter((entry) => !isSystemActorID(entry.actor.id));
+    listAdded: () => {
+      const listed = listActors().filter((entry) => !isFixed(entry.actor.id));
 
       const ids = new Set(listed.map((entry) => entry.actor.id));
 

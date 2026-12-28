@@ -259,7 +259,7 @@ async function runStart<
     findLifetime: directory.findLifetime,
     isActorBound: directory.isBound,
     isActorRetired: directory.isRetired,
-    listNamedActors: directory.listNamed,
+    listAddedActors: directory.listAdded,
     workTypes: collectWorkTypes(plan.features),
     readIsWorkResolved: plan.readIsWorkResolved ?? null,
     store: gate.store,

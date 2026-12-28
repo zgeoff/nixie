@@ -153,7 +153,7 @@ async function setupTest() {
       isActorBound: () => true,
       isActorRetired: () => false,
       readIsWorkResolved: () => Promise.resolve(true),
-      listNamedActors: () => [],
+      listAddedActors: () => [],
       workTypes: new Set(),
       refusedPlaces: createRefusedPlaces({ now: clock.now, scrubText: (text) => text }),
       startedAt: { seq: 0 },
