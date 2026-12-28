@@ -3045,6 +3045,15 @@ test.each([
     effects: [['yard.plant', 'shed.paint'], ['shed.paint'], ['yard.plant']],
   },
   {
+    field: 'tool beside a rejected tool without declared effects',
+    actions: ['yard_plant', 'shed_paint'],
+    places: [],
+    extraTools: ['tasks_stop'],
+    extraPlaces: [],
+    added: ['shed.paint'],
+    effects: [['shed.paint'], ['yard.plant']],
+  },
+  {
     field: 'tool beside a rejected place',
     actions: ['yard_plant', 'shed_paint'],
     places: [],
