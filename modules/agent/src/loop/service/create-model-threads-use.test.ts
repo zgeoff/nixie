@@ -230,7 +230,7 @@ test.each([
   },
 );
 
-test('#startFresh keeps earlier messages out of context when a message is forgotten', async () => {
+test('#startFresh brings nothing back when a message from before or after the fresh start is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.script(

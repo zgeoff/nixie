@@ -181,7 +181,7 @@ test('it gives no edit once the action is forgotten', async () => {
   });
 });
 
-test('it cuts off the prepare of an approved action that is forgotten, and keeps no word of its edit', async () => {
+test('it cuts off the prepare of an approved action that is forgotten, and keeps its edit in the answer', async () => {
   const ctx = await startTestBoard();
   const actionID = await ctx.pin('beans');
 

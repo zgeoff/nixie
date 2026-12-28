@@ -422,7 +422,7 @@ test('it keeps the updated match after both boxes are forgotten', async () => {
   expect(ctx.broken).toStrictEqual([]);
 });
 
-test('it keeps each wait and its timer after the box in its match is forgotten', async () => {
+test('it keeps each wait on a forgotten box, however it was set, and keeps their timers', async () => {
   const ctx = await setupTest();
 
   await ctx.createBox('red');
@@ -1261,7 +1261,7 @@ test('it finds the wait that stands for the same limits, whatever their order', 
   });
 });
 
-test('it removes the timer when the thread ends while the source is away', async () => {
+test('it leaves no timer of a wait on a forgotten box, when its source was away as the wait was checked and its thread ended', async () => {
   const ctx = await setupTest();
 
   await ctx.createBox('red');

@@ -9,7 +9,8 @@ export interface OpenedNote {
   readonly isNewDisk: boolean;
 }
 
-// The desktop keeps its opening even if the action or thread is forgotten.
+// Notes that the action opened the desktop by its own right. Forgetting the action ends the right and
+// leaves the note. Forgetting its thread leaves both.
 export async function writeOpened(
   tx: WriteTx<ComputerScope>,
   note: OpenedNote,

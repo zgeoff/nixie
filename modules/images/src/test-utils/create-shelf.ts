@@ -2,7 +2,8 @@ import { files } from '@heynixie/files';
 import type { StagedFile } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
 
-// The parcel names the origin of a listed picture. The picture outlives the parcel.
+// A feature that keeps pictures of its own, as a message that brings a photo or a code run that writes
+// a picture does. Forgetting the parcel leaves the picture that came in it.
 export function createShelf() {
   const kit = defineFeature<object>()({
     name: 'shelf',

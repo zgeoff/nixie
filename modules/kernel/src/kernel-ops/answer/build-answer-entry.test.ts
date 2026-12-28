@@ -361,7 +361,7 @@ test.each([
   { name: 'the answer is judged', check: 'new' },
   { name: 'an answer to paused work is kept', check: 'answer' },
 ])(
-  '#kernel.answer keeps the failure reason after forgetting the action when $name',
+  "#kernel.answer keeps why an action's impact failed as $name, once that action is forgotten",
   async (row) => {
     const ctx = await setupTest();
     const held = await ctx.askToPlant('herbs');

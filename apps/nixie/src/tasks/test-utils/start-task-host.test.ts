@@ -1076,7 +1076,7 @@ test("it keeps the conversation's question open when a task it started asks the 
 });
 
 test.each([['tasks.created'], ['agent.message']])(
-  'it forgets the task even when the clear fields of %s are damaged',
+  'it forgets a task when its %s record is damaged',
   async (kind) => {
     const ctx = await setupTest();
 

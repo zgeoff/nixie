@@ -116,7 +116,8 @@ export interface LoopSettings {
   readonly summaryTokens: number;
   readonly recentTokens: number;
 
-  // How many tokens of the recent messages a rebuilt transcript opens with, such as after an import.
+  // How many tokens of the recent messages a rebuilt transcript opens with, such as after an
+  // old result expires.
   readonly rebuildTokens: number;
   readonly maxRequestsPerTurn: number;
 

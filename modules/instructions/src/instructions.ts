@@ -96,7 +96,9 @@ export function instructions(options: InstructionsOptions) {
       return renderPrompt(entry, { persona: pickPersona(), values }, collectUsed()[prompt]);
     },
 
-    // Reads the current persona in the caller's transaction. Empty when there is none.
+    // The persona alone, for a small request in the assistant's voice. Empty when there is none. It
+    // reads in its caller's transaction. Activity lists the persona as read only when that caller is an
+    // action, and a read from a worker or a turn leaves no record there.
     readPersona: kit.readPort(async (tx): Promise<string> => {
       const held = await readHeldPrompt(tx, parts, PERSONA_NAME);
 

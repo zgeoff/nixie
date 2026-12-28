@@ -22,8 +22,9 @@ export interface AskedSummary {
   readonly contextTokens: number | null;
 }
 
-// The summary belongs to the transcript. A failed request leaves it unchanged.
-// The new turn follows the summary, so omit it here.
+// Sends the transcript with the summary instruction after it. A forget of a message that the summary
+// covers leaves the summary as it is. A failed request or an answer that is no summary leaves the
+// transcript as it is. The new turn follows the summary, so omit it here.
 export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<Moved> {
   const turnID = asked.turnID;
 

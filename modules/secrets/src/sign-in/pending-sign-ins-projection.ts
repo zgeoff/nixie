@@ -98,7 +98,8 @@ export const PENDING_SIGN_INS_PROJECTION: Projection<ServiceTables> = {
       .exhaustive();
   },
 
-  // Remove the pending row when the sign-in’s own request is erased.
+  // A forget of the sign-in leaves nothing to finish. A forget of the action that asked leaves the row,
+  // and the return is refused when it finds the action forgotten.
   forget: async (db, event) => {
     if (event.kind === SIGN_IN_KINDS.asked) {
       await db

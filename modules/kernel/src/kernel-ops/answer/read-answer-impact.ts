@@ -95,7 +95,8 @@ async function readTargetImpact(
     return ANSWER_ONLY;
   }
 
-  // Activity names the action whose input determines the impact of this answer.
+  // The places, or why the impact failed, can come from the action's input, so the answer lists the
+  // action among what it read.
   target.reads.push({ type: 'kernel.action', id: actionID });
 
   const impact = await installed.operation.impact(parsed.value, {

@@ -13,7 +13,7 @@ import type { InstructionsParts, InstructionsScope } from './types.ts';
 
 const inputSchema = z.strictObject({});
 
-// List prompt metadata without opening the prompt text.
+// It holds no text, so it names no prompt as a source.
 export function buildList(
   parts: InstructionsParts,
 ): Operation<InstructionsScope, Record<string, never>, ListOutput> {

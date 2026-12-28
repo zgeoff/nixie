@@ -26,7 +26,9 @@ export interface ForgetTraces {
 
 const PLAIN_WORDS = /^[ !#-[\]-~]{8,}$/u;
 
-// Opens the log before and after a forget. Independent results and copies can still hold the words.
+// Forgets the source, and says where its words were before and where they still are. The log is read
+// with each sealed part opened, and the store as the bytes of its data file. A forget leaves every
+// other record that holds the words, such as a copy or the result of an action that read the source.
 export async function forgetAndReadTraces(
   testHost: Pick<TestHost<OperationMap>, 'store' | 'readOpenedLog'>,
   check: ForgetCheck,

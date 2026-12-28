@@ -77,7 +77,7 @@ interface ViewsTable {
   viewed_at_ms: number;
 }
 
-// The desktop keeps the ID of each action that opened it, even after the action is forgotten.
+// Each finished action that opened the desktop by itself. A row stays when its action is forgotten.
 interface OpeningsTable {
   action_id: string;
   event_id: string;
@@ -108,7 +108,7 @@ interface ControlTable {
   // of the newest take-over or hand-back, or 0
   held_seq: number;
 
-  // the newest hand-back, until its words are forgotten
+  // the newest hand-back, or null once its event is erased
   handed_back_event_id: string | null;
   ask_event_id: string | null;
   ask_thread: string | null;

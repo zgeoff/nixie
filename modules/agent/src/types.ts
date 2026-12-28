@@ -182,11 +182,13 @@ export interface ContextQuery {
   // The user's IANA zone as the thread's step read it, for each time a source writes.
   readonly zone: string;
 
-  // Changes whenever a compaction drops earlier context, so a source resends what it gave before.
+  // Changes with each compaction, rebuild or fresh start of the transcript. Erased context alone leaves
+  // it the same, so it can't tell a source what the model still holds.
   readonly epoch: string;
 
-  // The shown items of every block the model's next request still carries, so a source sends an item
-  // once per epoch and again only at a new version.
+  // The shown items of every block the model's next request still carries, so a source can leave out
+  // what the model holds. An item goes missing once its block is dropped or erased, which can happen
+  // within one epoch, and a source may then send the same version again.
   readonly givenItems: readonly string[];
 
   // How much the thread's model can hold, which a source may fit its blocks to.
