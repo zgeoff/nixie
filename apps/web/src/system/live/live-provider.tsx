@@ -65,10 +65,6 @@ const sharedReads: Pick<QueryFilters, 'predicate'> = {
   predicate: (query) => query.meta?.['hasLiveReader'] !== true,
 };
 
-// The reads that show words a forget may have just erased. Each drops them as the erase arrives, so
-// none stays on the page until the new read, which comes after the last erase of the forget.
-const erasableOperations: ReadonlySet<OperationName> = new Set(['kernel.result']);
-
 // Holds the tab's one live stream above every page, so a route change keeps it open.
 export function LiveProvider(props: LiveProviderProps): ReactNode {
   const nixie = useNixieClient();
@@ -96,6 +92,13 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         batcher.schedule(operation);
 
         return Promise.resolve(true);
+      }
+
+      // A burst can erase several actions. Each affected result was reset as its event arrived.
+      if (operation === 'kernel.result' && event?.eventKind === ERASED_EVENT_KIND) {
+        return readAgain(queryClient, buildOperationKey(operation), {
+          predicate: (query) => query.state.data === undefined,
+        });
       }
 
       return readAgain(queryClient, buildOperationKey(operation), sharedReads);
@@ -146,11 +149,14 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         dropOld: () => {
           dropOld(operation);
         },
-        dropErased: () => {
-          dropOld(operation);
-
-          if (erasableOperations.has(operation)) {
-            dropWords(queryClient, buildOperationKey(operation));
+        dropErased: (event) => {
+          if (operation === 'kernel.result') {
+            dropWords(queryClient, [
+              ...buildOperationKey(operation),
+              { actionID: event.subject.id },
+            ]);
+          } else {
+            dropOld(operation);
           }
         },
         read: async (event) => {

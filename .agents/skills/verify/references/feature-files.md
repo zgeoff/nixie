@@ -17,10 +17,8 @@ files in the order of their paths. The user can filter, open, download and forge
 - older: the page loads 30 files at a time, and the next ones as the user scrolls to the end or
   presses "Show older files".
 - empty: with no files, the page says "No files yet."
-- forget: "Forget" on a tile opens a question, "Keep" closes it, and "Forget for good" forgets the
-  file. For a file that a code run wrote, the tile and the question name what goes with it, and
-  nixie forgets the whole code run. The page removes the tiles of the forgotten files at once. The
-  file's mark goes with it.
+- forget: press "Forget" on a tile, then "Keep" to cancel or "Forget for good" to erase that file
+  and its mark. You can still open the other files from the same run.
 - uploads: a photo that the user sent in a message stays off the page. Can't be driven: the
   browser's own file picker chooses the photo.
 - task-link: a file that a task made links to the task. Can't be driven: `action script-reply` can't
@@ -56,16 +54,16 @@ bun verify browser goto '/files?kind=image'
 bun verify browser snapshot --until-text 'wave.png'
 ```
 
-To forget the code run, press "Forget" on the filtered page, which has one tile. Read the events of
-the code run and its files before and after, and see `erased` go from 0 to 1 on each:
+Forget the picture on the filtered page. Check that only the picture's events change from
+`erased = 0` to `erased = 1`. Open the full list and check that you still see the table:
 
 ```wringer
 bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'code.send', 'files.file')"
 bun verify browser click --role button --name Forget
-bun verify browser snapshot --until-text 'forgets the whole code run'
+bun verify browser snapshot --until-text 'Forget for good'
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser goto /files
-bun verify browser snapshot --until-text 'No files yet.'
+bun verify browser snapshot --until-text 'tides.csv'
 bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'code.send', 'files.file')"
 ```
 

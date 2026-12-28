@@ -159,8 +159,7 @@ function collectToolUseInputs(event: AnswerEvent): Map<string, JsonObject> {
   );
 }
 
-// Whether a held answer no longer fits what the thread holds now: the user interrupted, something came
-// that the model has yet to read, or something its request held was forgotten since.
+// An interrupt or new input can make a held answer stale.
 async function readIsStale(
   tx: ReadTx<LoopScope>,
   run: StepRun,

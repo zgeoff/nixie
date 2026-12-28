@@ -10,6 +10,7 @@ import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { formatEntrySpeaker } from './format-entry-speaker.ts';
 import type { MomentEntry, MomentMessage, MomentToolUse } from './types.ts';
@@ -50,8 +51,6 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
   const text = entry.text;
   const FileView = useWebModules().find((module) => module.FileView !== undefined)?.FileView;
 
-  // kept past the forget that drops its words
-
   return (
     <li>
       <strong className={speaker}>{formatEntrySpeaker(entry, props.threadID)}</strong>
@@ -75,7 +74,7 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
               <FileView file={file} key={file} />
             ),
           )}
-          <EntryForget messageID={entry.messageID} onForgotten={() => {}} />
+          <EntryForget messageID={entry.messageID} threadID={props.threadID} />
         </>
       )}
     </li>
@@ -84,7 +83,7 @@ function MessageEntry(props: MessageEntryProps): ReactNode {
 
 interface EntryForgetProps {
   readonly messageID: string;
-  readonly onForgotten: () => void;
+  readonly threadID: string;
 }
 
 function EntryForget(props: EntryForgetProps): ReactNode {
@@ -113,19 +112,23 @@ function EntryForget(props: EntryForgetProps): ReactNode {
     );
   }
 
+  const subject = { type: MESSAGE_SUBJECT_TYPE, id: props.messageID };
+
   return (
     <ForgetConfirmation
+      {...(props.threadID === CONVERSATION_THREAD_ID
+        ? {}
+        : { call: { operation: 'kernel.forget' as const, input: { subject } } })}
       label="Forget this message"
       onClosed={() => {
         setOpen(false);
       }}
       onForgotten={() => {
-        props.onForgotten();
         void queryClient.invalidateQueries({ queryKey: buildOperationKey('moments.read') });
       }}
       question="Forget this message for good? nixie erases its text."
       shownBy="moments.read"
-      subject={{ type: MESSAGE_SUBJECT_TYPE, id: props.messageID }}
+      subject={subject}
     />
   );
 }

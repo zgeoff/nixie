@@ -10,7 +10,7 @@ const COPYLESS_KINDS: ReadonlySet<LoopRecord['kind']> = new Set([
   'cleared',
 ]);
 
-// What a thread's transcript holds since it was last erased whole, as forgetting a task erases it.
+// What a thread's transcript holds since it was last erased whole.
 export function dropErasedTranscript(records: readonly LoopRecord[]): readonly LoopRecord[] {
   // One that was erased before its first request holds none of those kinds.
   if (records.every((record) => record.erased)) {

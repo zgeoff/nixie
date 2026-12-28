@@ -99,7 +99,6 @@ async function setupTest() {
         toolUseID: 'use-1',
         name,
         input,
-        seen: [],
         seenItems: [],
         loaded,
         signal: new AbortController().signal,

@@ -2,12 +2,7 @@ import { done } from '@heynixie/kernel';
 import type { ActionOrigin, ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
 import type { QueryVector } from '@heynixie/search';
 import { z } from 'zod';
-import {
-  MAX_RELATED_ITEMS,
-  MEMORY_ITEM_TYPE,
-  READS_MEMORY,
-  SURFACED_KIND,
-} from '../../constants.ts';
+import { MAX_RELATED_ITEMS, READS_MEMORY, SURFACED_KIND } from '../../constants.ts';
 import { toShownMemory } from '../../context/to-shown-memory.ts';
 import { contextInput } from '../../inputs/context-input.ts';
 import type { ContextInput, ToldPin } from '../../inputs/context-input.ts';
@@ -20,7 +15,6 @@ import { buildIndex } from '../../topics/build-index.ts';
 import type { MemoryIndex } from '../../topics/build-index.ts';
 import { indexLeftOutOutput } from '../../topics/index-left-out-output.ts';
 import { indexTopicOutput } from '../../topics/index-topic-output.ts';
-import { listIndexItems } from '../../topics/list-index-items.ts';
 import type { MemoryScope } from '../../types.ts';
 import { writeSurfaced } from '../../usage/write-surfaced.ts';
 import {
@@ -79,8 +73,7 @@ export function buildContext(
     content: ['text', 'relatedTo'],
     recordsUse: [SURFACED_KIND],
 
-    // Both are copies of words that belong to messages and actions. The record of this action names
-    // none of them, so a forget of one couldn't erase it there.
+    // Keep the turn's text out of the activity record.
     secret: { input: ['text', 'relatedTo'] },
     impact: () => READS_MEMORY,
     describe: () => ({ sentence: 'Read the memory for a turn', fields: [] }),
@@ -150,7 +143,7 @@ async function readIndex(tx: ReadTx<MemoryScope>, parts: MemoryParts): Promise<M
 
   const rows = await readLabelRows(tx, parts.labels);
 
-  const index = buildIndex(
+  return buildIndex(
     rows.filter((row) => row.state === 'active' && !row.isPinned),
     {
       tokens: parts.index.tokens,
@@ -158,13 +151,6 @@ async function readIndex(tx: ReadTx<MemoryScope>, parts: MemoryParts): Promise<M
       ownerName: parts.ownerName,
     },
   );
-
-  await parts.items.readMany(
-    tx,
-    listIndexItems(index.topics).map((held) => ({ type: MEMORY_ITEM_TYPE, id: held.itemID })),
-  );
-
-  return index;
 }
 
 type MatchedItems = Pick<ContextOutput, 'triggered' | 'related' | 'searchMode' | 'fallback'>;

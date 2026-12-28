@@ -683,7 +683,77 @@ test('it keeps the original place through a forget between a deny at the commit 
   });
 });
 
-test('it keeps the original place when a forget of the action comes between a deny of its approval and the record', async () => {
+test('it leaves a claimed action forgotten when its prepare ends and its key is retried', async () => {
+  const ctx = await setupTest();
+  const pier = await ctx.writePier('https://harbour.example');
+
+  const input = { eventID: pier.eventID, depth: '6 m' };
+  const options = { once: 'run-2/dredge' };
+
+  ctx.outside.prepare = waitForAbort;
+
+  const dredging = ctx.you.act('harbour.dredge', input, options);
+
+  await ctx.begun;
+
+  const activity = await ctx.you.act('kernel.activity', { state: 'open' });
+
+  invariant(activity.kind === 'done', activity.kind);
+
+  const action = activity.value.records.find((record) => record.operation === 'harbour.dredge');
+
+  invariant(action !== undefined, 'the preparation has started');
+
+  const subject = { type: 'kernel.action', id: action.id };
+
+  await ctx.you.act('kernel.forget', { subject });
+
+  await dredging;
+
+  const retry = await ctx.you.act('harbour.dredge', input, options);
+  const again = await ctx.you.act('kernel.forget', { subject });
+
+  expect({ retry, again, prepares: ctx.outside.prepares }).toMatchObject({
+    retry: { kind: 'failed', reason: 'the record of this action was forgotten' },
+    again: { value: { erasedEvents: 0 } },
+    prepares: 1,
+  });
+});
+
+test('it leaves an approved action forgotten when its prepare ends', async () => {
+  const ctx = await setupTest();
+  const pier = await ctx.writePier('https://reef.example');
+
+  ctx.rule.says = 'ask';
+  ctx.outside.prepare = waitForAbort;
+
+  const asked = await ctx.you.act('harbour.dredge', { eventID: pier.eventID, depth: '3 m' });
+
+  invariant(asked.kind === 'asked', asked.kind);
+
+  const approval = ctx.approve();
+  const subject = { type: 'kernel.action', id: asked.actionID };
+
+  await ctx.begun;
+
+  await ctx.you.act('kernel.forget', { subject });
+
+  await approval;
+
+  const open = await ctx.you.act('kernel.activity', { state: 'open' });
+  const result = await ctx.you.act('kernel.result', { actionID: asked.actionID });
+  const again = await ctx.you.act('kernel.forget', { subject });
+
+  expect({ open, result, again }).toMatchObject({
+    open: { value: { records: [] } },
+    result: {
+      value: { result: { kind: 'failed', reason: 'the record of this action was forgotten' } },
+    },
+    again: { value: { erasedEvents: 0 } },
+  });
+});
+
+test('it records no later ruling on a forgotten action', async () => {
   const ctx = await setupTest();
   const pier = await ctx.writePier('https://tide.example');
 
@@ -719,17 +789,8 @@ test('it keeps the original place when a forget of the action comes between a de
   expect({ hasBuoy: texts.includes('buoy.example'), record }).toStrictEqual({
     hasBuoy: true,
     record: {
-      log: [
-        'started',
-        'ruled 0 new before-prepare ask',
-        'settled asked',
-        'settled withdrawn',
-        'ruled 1 answer before-prepare deny',
-      ],
-      row: [
-        'new ask: The reason for this ruling was forgotten.',
-        'answer deny: The reason for this ruling was forgotten.',
-      ],
+      log: ['started', 'ruled 0 new before-prepare ask', 'settled asked', 'settled withdrawn'],
+      row: ['new ask: The reason for this ruling was forgotten.'],
     },
   });
 });

@@ -3,9 +3,7 @@ import { WEB_KINDS } from '../constants.ts';
 import type { WebTables } from '../types.ts';
 import { parseFetchedClear } from './parse-fetched-clear.ts';
 
-// onForgotten runs when you forget a page, and never when its words go for room. A rebuild runs it
-// again for each page that was forgotten, so it only drops what memory holds.
-export function buildPagesProjection(onForgotten: () => void): Projection<WebTables> {
+export function buildPagesProjection(): Projection<WebTables> {
   return {
     name: 'pages',
     version: 1,
@@ -30,8 +28,6 @@ export function buildPagesProjection(onForgotten: () => void): Projection<WebTab
           .execute();
       } else {
         await db.deleteFrom('web_pages').where('page_id', '=', event.subject.id).execute();
-
-        onForgotten();
       }
     },
   };

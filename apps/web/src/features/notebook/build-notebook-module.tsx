@@ -26,10 +26,22 @@ export function buildNotebookModule(options: NotebookModuleOptions): WebModule<'
       { eventKindPrefix: 'notebook.', operations: NOTEBOOK_READS },
 
       // a forget writes no notebook event, and what links to a forgotten record reads as gone
-      { eventKindPrefix: 'events.erased', operations: NOTEBOOK_READS },
+      {
+        eventKindPrefix: 'events.erased',
+        subjectPrefixes: [NOTE_SUBJECT_TYPE],
+        operations: NOTEBOOK_READS,
+      },
+      {
+        eventKindPrefix: 'events.erased',
+        subjectPrefixes: [
+          'threads.message',
+          'kernel.action',
+          ...options.linkedRecords.map((link) => link.type),
+        ],
+        operations: ['notebook.read', 'notebook.list-broken-links'],
+      },
     ],
     subjects: { types: [NOTE_SUBJECT_TYPE], name: nameNoteSubject },
-    forgets: (subject) => ({ operation: 'notebook.forget', input: { noteID: subject.id } }),
     erasingOperations: ['notebook.forget'],
   };
 }

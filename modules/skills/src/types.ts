@@ -190,7 +190,6 @@ export interface ListedCatalogQuery extends Omit<CatalogQuery, 'threadID'> {
 export interface CatalogBlock {
   readonly title: string;
   readonly text: string;
-  readonly sources: readonly SubjectRef[];
   readonly shownItems: readonly string[];
 }
 

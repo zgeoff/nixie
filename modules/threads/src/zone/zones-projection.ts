@@ -4,9 +4,7 @@ import { parseThreadClear } from '../state/parse-thread-clear.ts';
 import type { ThreadsTables } from '../types.ts';
 import { parseMessageZone } from './parse-message-zone.ts';
 
-// The zone of each message of the user's that carries one, on any thread. A table holds it because an
-// action that opened the message would name it as a source, and a forget of the message would then
-// erase the result of every action that read a local time.
+// Keep one zone per message so the previous zone becomes current again when the newest is forgotten.
 export const ZONES_PROJECTION: Projection<ThreadsTables> = {
   name: 'zones',
   version: 1,

@@ -102,7 +102,7 @@ function setupTest() {
             references: [{ role: 'copies', target: bed }],
           });
 
-          // A quote of the copy, which a forget of the bed erases only by its event ID.
+          // The quote and the cutting both survive forgetting the bed.
           await tx.append({
             kind: 'garden.weeded',
             subject: tx.newSubject('garden.graft'),
@@ -557,26 +557,33 @@ test('it ends a worker that waits for a wake at stop, and no commit runs it agai
   });
 });
 
-test('it runs a worker that wakes on forgets again at a forget, and not at a drop, a commit or a second forget', async () => {
-  const ctx = setupTest();
+test.each([
+  { forgets: true, rounds: [0, 20] },
+  { forgets: ['garden.bed'], rounds: [0, 20] },
+  { forgets: ['garden.cutting'], rounds: [0] },
+] as const)(
+  'it wakes on the first matching forget and ignores drops and writes for $forgets',
+  async (row) => {
+    const ctx = setupTest();
 
-  const started = await ctx.start({
-    name: 'watcher',
-    everyMs: 60_000,
-    wakesOn: { forgets: true },
-    work: () => Promise.resolve(),
-  });
+    const started = await ctx.start({
+      name: 'watcher',
+      everyMs: 60_000,
+      wakesOn: { forgets: row.forgets },
+      work: () => Promise.resolve(),
+    });
 
-  const bed = await started.weedWithCutting();
+    const bed = await started.weedWithCutting();
 
-  await started.advance(10);
-  await started.drop(bed.id);
-  await started.advance(10);
-  await started.forget(bed.id);
-  await started.advance(10);
-  await started.forget(bed.id);
+    await started.advance(10);
+    await started.drop(bed.id);
+    await started.advance(10);
+    await started.forget(bed.id);
+    await started.advance(10);
+    await started.forget(bed.id);
 
-  await waitForQuiet();
+    await waitForQuiet();
 
-  expect(ctx.readRounds('watcher')).toStrictEqual([0, 20]);
-});
+    expect(ctx.readRounds('watcher')).toStrictEqual([...row.rounds]);
+  },
+);

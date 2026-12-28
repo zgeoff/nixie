@@ -1,5 +1,4 @@
 import type { ToolOutcome, ToolSurface } from '@heynixie/agent';
-import type { SubjectRef } from '@heynixie/kernel';
 import { MOST_RESULT_CHARS } from '../constants.ts';
 import type { ToolRequest, ToolText } from '../types.ts';
 import { parseToolInput } from './parse-tool-input.ts';
@@ -25,7 +24,6 @@ export interface ToolResults {
   readonly texts: readonly ToolText[];
 
   // What the results show the model, which counts only once the service has taken them.
-  readonly sources: readonly SubjectRef[];
   readonly items: readonly string[];
 }
 
@@ -36,7 +34,6 @@ export async function runToolRequests(
   options: RequestOptions,
 ): Promise<ToolResults | null> {
   const texts: ToolText[] = [];
-  const sources: SubjectRef[] = [];
   const items: string[] = [];
 
   for (const request of requests) {
@@ -44,10 +41,7 @@ export async function runToolRequests(
       return null;
     }
 
-    const came = await runToolRequest(request, options, {
-      sources: [...options.given.sources, ...sources],
-      items: [...options.given.items, ...items],
-    });
+    const came = await runToolRequest(request, options, [...options.given.items, ...items]);
 
     await options.keep({
       toolUseID: request.id,
@@ -58,21 +52,10 @@ export async function runToolRequests(
     const shown = came.outcome;
 
     texts.push({ id: request.id, text: came.text });
-    sources.push(...(shown === null || shown.sources === 'untraced' ? [] : shown.sources));
-
-    if (shown?.actionID !== undefined) {
-      sources.push({ type: 'kernel.action', id: shown.actionID });
-    }
-
     items.push(...(shown?.shownItems ?? []));
   }
 
-  return { texts, sources, items };
-}
-
-interface Seen {
-  readonly sources: readonly SubjectRef[];
-  readonly items: readonly string[];
+  return { texts, items };
 }
 
 interface Came {
@@ -85,7 +68,7 @@ interface Came {
 async function runToolRequest(
   request: ToolRequest,
   options: RequestOptions,
-  seen: Seen,
+  seenItems: readonly string[],
 ): Promise<Came> {
   const input = parseToolInput(request.input);
 
@@ -102,8 +85,7 @@ async function runToolRequest(
       toolUseID: request.id,
       name: request.name,
       input,
-      seen: seen.sources,
-      seenItems: seen.items,
+      seenItems,
       loaded: null,
       signal: options.signal,
     });

@@ -37,7 +37,7 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
     <ForgetConfirmation
       subject={{ type: 'kernel.action', id: props.actionID }}
       label="Forget this action"
-      question="Forget this action for good?"
+      question="Forget this action for good? nixie withdraws any pending questions and abandons pending sends for this action."
       shownBy="kernel.result"
       onClosed={() => {
         setOpen(false);
@@ -46,8 +46,11 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
         props.onForgotten();
 
         // The page drops the words itself, because the live updates may be away.
-        void queryClient.resetQueries({ queryKey: buildOperationKey('kernel.result') });
-        void dropActionWords(queryClient);
+        void queryClient.resetQueries({
+          queryKey: [...buildOperationKey('kernel.result'), { actionID: props.actionID }],
+        });
+
+        void dropActionWords(queryClient, props.actionID);
         void readAgain(queryClient, buildOperationKey('kernel.activity'));
       }}
     />

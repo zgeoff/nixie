@@ -517,6 +517,42 @@ test('it returns a picture as a file, and no page', async () => {
   ]);
 });
 
+test('it erases a fetched picture when the user forgets the fetch action', async () => {
+  const ctx = await startWebHost();
+  const picture = await encodeTestPicture({ width: 12, height: 14 }, 'png');
+
+  const url = 'https://orchard.test/pear.png';
+
+  ctx.writeSite(
+    url,
+    () => new Response(new Uint8Array(picture), { headers: { 'content-type': 'image/png' } }),
+  );
+
+  const fetched = await ctx.fetch({ url });
+
+  if (fetched.kind !== 'done') {
+    throw new Error(fetched.kind);
+  }
+
+  const readFiles = async () => {
+    const files = await ctx.readKindPayloads('files.saved');
+
+    return files.map((file) => file.kind);
+  };
+
+  const before = await readFiles();
+
+  const forgotten = await ctx.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: fetched.actionID },
+  });
+
+  expect({ before, result: forgotten.kind, after: await readFiles() }).toStrictEqual({
+    before: ['present'],
+    result: 'done',
+    after: ['erased'],
+  });
+});
+
 test('it returns a file with no text as its type alone', async () => {
   const ctx = await startWebHost();
 
@@ -577,7 +613,7 @@ test('it leaves a site alone for as long as the site asks, and says until when',
   ]);
 });
 
-test('it ends the pause of every site when you forget a page', async () => {
+test('it honours a site’s retry delay after you forget a different site’s page', async () => {
   const ctx = await startWebHost();
 
   ctx.writePage('https://tides.test/spring', 'Slow down.', {
@@ -585,17 +621,22 @@ test('it ends the pause of every site when you forget a page', async () => {
     headers: { 'content-type': 'text/plain', 'retry-after': '60' },
   });
 
-  ctx.writePage('https://tides.test/neap', 'Low at noon.');
+  ctx.writePage('https://quay.test/map', 'A harbour map.');
 
-  await ctx.fetch({ url: 'https://tides.test/spring' });
+  await ctx.fetch({ url: 'https://quay.test/map' });
 
   const pageID = await ctx.readNewestPageID();
 
+  await ctx.fetch({ url: 'https://tides.test/spring' });
   await ctx.act('kernel.forget', { subject: { type: 'web.page', id: pageID } });
 
   const result = await ctx.fetch({ url: 'https://tides.test/neap' });
 
-  expect(result).toMatchObject({ value: { text: 'Low at noon.' } });
+  expect(result).toMatchObject({
+    refusal: { kind: 'paused', host: 'tides.test', untilMs: 60_000 },
+  });
+
+  expect(ctx.requests).toHaveLength(2);
 });
 
 test('it asks for a second page only once it has the first', async () => {

@@ -68,4 +68,16 @@ export const CODE_MIGRATIONS: readonly Migration[] = [
       );
     },
   },
+  {
+    name: 'drop-run-output-links',
+    up: async (db) => {
+      await sql`DROP TABLE code_outputs`.execute(db);
+      await sql`DROP TABLE code_runs`.execute(db);
+      await sql`CREATE TABLE code_runs (run_id TEXT PRIMARY KEY) STRICT`.execute(db);
+
+      await sql`CREATE TABLE code_outputs (
+        file_id TEXT PRIMARY KEY,
+        is_stream INTEGER NOT NULL) STRICT`.execute(db);
+    },
+  },
 ];

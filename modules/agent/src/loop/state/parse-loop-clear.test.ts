@@ -95,6 +95,17 @@ test.each([
     { turnID: 't-1', wake: true, key: 'idle:1', scopeID: 'r-1' },
     { kind: 'input', wake: true, turnID: 't-1', key: 'idle:1', scopeID: 'r-1' },
   ],
+  [
+    'agent.context',
+    { turnID: 't-1', shownItems: ['skills:h7r2@1'], zone: 'Asia/Tokyo' },
+    {
+      kind: 'context',
+      turnID: 't-1',
+      sources: [],
+      shownItems: ['skills:h7r2@1'],
+      zone: 'Asia/Tokyo',
+    },
+  ],
   ['agent.wake', { key: 'idle:1' }, { kind: 'wake', key: 'idle:1' }],
   ['agent.cursor', { messageID: 'm-1' }, { kind: 'cursor', messageID: 'm-1' }],
   [
@@ -480,7 +491,6 @@ test.each([
   ['agent.input', { turnID: 't-1', wake: true }, 'key'],
   ['agent.wake', {}, 'key'],
   ['agent.cursor', {}, 'messageID'],
-  ['agent.context', { turnID: 't-1' }, 'sources'],
   ['agent.context', { turnID: 't-1', sources: [] }, 'shownItems'],
   ['agent.opened', { reason: 'bored', digest: 'd-1', model: 'fern' }, 'reason'],
   ['agent.opened', { reason: 'first', digest: 'd-1', model: 'fern' }, 'provider'],

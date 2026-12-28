@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { LoopRecord } from '../state/types.ts';
 import { collectSeenResults } from './collect-seen-results.ts';
 
-test('it collects the sources and shown items of results that ran or a gate stopped, after the last compaction and not erased', () => {
+test('it collects the shown items of results that ran or a gate stopped, after the last compaction and not erased', () => {
   const ended = (
     [
       [1, 'done', 'before-compaction', false],
@@ -41,10 +41,6 @@ test('it collects the sources and shown items of results that ran or a gate stop
   };
 
   expect(collectSeenResults([...ended.slice(0, 1), compacted, ...ended.slice(1)])).toStrictEqual({
-    seen: [
-      { type: 'skill', id: 'read' },
-      { type: 'skill', id: 'shown' },
-    ],
     seenItems: ['skills:read@1', 'skills:shown@1'],
   });
 });
@@ -86,12 +82,11 @@ test('it withholds items between calls even when the reply that asked for both w
   ];
 
   expect(collectSeenResults(records)).toStrictEqual({
-    seen: [{ type: 'script', id: 'read' }],
     seenItems: [],
   });
 });
 
-test('it drops the sources and shown items of results before the last renewal', () => {
+test('it drops the shown items of results before the last renewal', () => {
   const records: LoopRecord[] = [
     {
       seq: 1,
@@ -139,12 +134,11 @@ test('it drops the sources and shown items of results before the last renewal', 
   ];
 
   expect(collectSeenResults(records)).toStrictEqual({
-    seen: [{ type: 'skill', id: 'after-renewal' }],
     seenItems: ['skills:after-renewal@1'],
   });
 });
 
-test('it keeps the sources and shown items of the open turn that a renewal moved to another model', () => {
+test('it keeps the shown items of the open turn that a renewal moved to another model', () => {
   const records: LoopRecord[] = [
     {
       seq: 1,
@@ -189,12 +183,11 @@ test('it keeps the sources and shown items of the open turn that a renewal moved
   ];
 
   expect(collectSeenResults(records)).toStrictEqual({
-    seen: [{ type: 'skill', id: 'before-the-move' }],
     seenItems: ['skills:before-the-move@1'],
   });
 });
 
-test("it drops the sources and shown items of results in a quiet wake's turn, which the model never sees again", () => {
+test("it drops the shown items of results in a quiet wake's turn, which the model never sees again", () => {
   const records: LoopRecord[] = [
     {
       seq: 1,
@@ -225,5 +218,5 @@ test("it drops the sources and shown items of results in a quiet wake's turn, wh
     },
   ];
 
-  expect(collectSeenResults(records)).toStrictEqual({ seen: [], seenItems: [] });
+  expect(collectSeenResults(records)).toStrictEqual({ seenItems: [] });
 });

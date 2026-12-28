@@ -88,13 +88,6 @@ export interface ActionsRequest {
   readonly limit: number;
 }
 
-export interface ReadActions {
-  readonly actions: readonly OwnAction[];
-
-  // the subjects that the actions with an input drew on
-  readonly drawnOn: readonly SubjectRef[];
-}
-
 // Who asked for an action, and what that work may do and use.
 export interface ActionAsker {
   readonly actor: Actor;
@@ -145,7 +138,10 @@ export interface ActionsEnv {
     tx: ReadTransaction,
     about: QuestionsAbout,
   ) => Promise<OpenQuestions>;
-  readonly readActions: (tx: ReadTransaction, request: ActionsRequest) => Promise<ReadActions>;
+  readonly readActions: (
+    tx: ReadTransaction,
+    request: ActionsRequest,
+  ) => Promise<readonly OwnAction[]>;
   readonly rejectHeldApprovals: (tx: WriteTransaction, request: RejectionRequest) => Promise<void>;
   readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
   readonly withdrawQuestions: (tx: WriteTransaction, request: ChangeRequest) => Promise<number>;

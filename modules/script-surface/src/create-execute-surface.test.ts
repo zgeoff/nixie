@@ -204,7 +204,6 @@ async function setupTest() {
           toolUseID,
           name,
           input,
-          seen: [],
           seenItems: [],
           loaded: null,
           signal: AbortSignal.any([turns.signal, step.stopped]),

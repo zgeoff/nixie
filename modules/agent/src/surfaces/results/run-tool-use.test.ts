@@ -63,7 +63,6 @@ function setupTest() {
         toolUseID: 'use-1',
         name: 'garden_log',
         input: sent,
-        seen: [],
         seenItems: [],
         loaded: null,
         signal: new AbortController().signal,

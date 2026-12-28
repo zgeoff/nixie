@@ -82,7 +82,7 @@ export interface Message<V = unknown> {
   // <feature>.<name>, as stored.
   readonly type: string;
 
-  // null once something it copies was forgotten.
+  // null when the message itself is erased or unreadable.
   readonly value: V | null;
   readonly atMs: number;
 
@@ -350,7 +350,7 @@ export interface OwnThreads {
   // forgotten message keeps its place, with no value.
   readonly readRecord: ReadRecord;
 
-  // Erases what one message on one of the feature's threads says, with every copy of it. The
+  // Erases what one message on one of the feature's threads says. The
   // message keeps its place, its sender and its time.
   readonly forgetMessage: ForgetMessage;
 }

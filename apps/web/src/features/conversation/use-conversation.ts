@@ -51,9 +51,8 @@ interface Earlier {
 
 const pageSize = 100;
 
-// The newest page, earlier pages, and every message, forget and turn since. The live feed has it read on
-// from the newest message shown, and read which shown messages are forgotten, on each event of either
-// and after any time the stream was away, so a change made meanwhile still shows, once.
+// The page reads new messages as they arrive. After a disconnect it also checks the
+// messages already shown for any erasures it missed.
 export function useConversation(
   isEarlierWanted: boolean,
   linkedMessageID?: string,
@@ -197,13 +196,20 @@ export function useConversation(
       }),
       feed.addReader({
         operation: 'conversation.read',
-        shouldRead: (event) =>
-          event.eventKind === ERASED_EVENT_KIND && event.subject.type === 'threads.message',
+
+        // Catch up on reconnect. While connected, the event already identifies the message.
+        shouldRead: () => false,
         read: (_event, signal) => runSafely(readForgotten, signal),
       }),
       feed.subscribe((event) => {
         if (event.kind === 'opened') {
           apply({ kind: 'opened' });
+        } else if (
+          event.kind === 'event' &&
+          event.event.eventKind === ERASED_EVENT_KIND &&
+          event.event.subject.type === 'threads.message'
+        ) {
+          apply({ kind: 'forgotten', messageIDs: [event.event.subject.id] });
         } else if (
           event.kind === 'event' &&
           event.event.eventKind === 'threads.said' &&

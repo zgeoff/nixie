@@ -558,7 +558,7 @@ test('it reads both pages after an erase followed by a new message', async () =>
     buildMockWireEvent({
       seq: 2,
       eventKind: 'events.erased',
-      subject: { type: 'kernel.action', id: 'subject-1' },
+      subject: { type: 'kernel.action', id: 'action-1' },
     }),
   );
 
@@ -677,7 +677,7 @@ test.each([
     page.tell(
       buildMockWireEvent({
         eventKind: 'events.erased',
-        subject: { type: 'kernel.action', id: 'subject-1' },
+        subject: { type: 'kernel.action', id: 'action-1' },
       }),
     );
 
@@ -692,6 +692,33 @@ test.each([
     expect(page.rendered.queryByText(row.line)).toBeNull();
   },
 );
+
+test('it keeps a tool summary while another item is forgotten', async () => {
+  const ctx = setupTest();
+  const page = renderConversation(ctx.stub);
+
+  const line = await page.rendered.findByText('Test the soil of the ferns · 3.0s');
+
+  ctx.stub.hold('kernel.activity');
+
+  for (const type of ['memory.item', 'kernel.action']) {
+    page.tell(buildMockWireEvent({ eventKind: 'events.erased', subject: { type, id: 'other' } }));
+  }
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'threads.message', id: 'msg-1' },
+    }),
+  );
+
+  await waitFor(() => {
+    expect(page.rendered.queryByText('How are the ferns?')).toBeNull();
+  });
+
+  expect(line).toBeVisible();
+  expect(line).toHaveTextContent('Test the soil of the ferns');
+});
 
 test('it keeps no words of the tools once you leave the page', async () => {
   const ctx = setupTest();
@@ -815,7 +842,7 @@ test('it brings no forgotten words back when the forget comes while the records 
   page.tell(
     buildMockWireEvent({
       eventKind: 'events.erased',
-      subject: { type: 'kernel.action', id: 'subject-1' },
+      subject: { type: 'kernel.action', id: 'action-1' },
     }),
   );
 

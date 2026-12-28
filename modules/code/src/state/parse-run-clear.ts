@@ -1,8 +1,6 @@
 import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
 
-// A run that lists no files is refused, because reading it as one with no files would leave them out of
-// a forget unseen.
 const storedRun = z.object({ files: z.array(z.string()), streams: z.array(z.string()) });
 
 interface RunClear {

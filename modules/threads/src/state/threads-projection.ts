@@ -17,7 +17,7 @@ const MESSAGE_KINDS: ReadonlySet<string> = new Set([
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: 6,
+  version: 7,
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();
@@ -28,29 +28,17 @@ export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   },
   apply: (db, event) => writeThreadEvent(db, event),
 
-  // A rebuild feeds an erased event here alone, so this writes what apply would have. A live forget
-  // finds apply's work done, and the thread may have moved on since, so it changes no thread.
-  forget: async (db, event) => {
-    const message = await db
-      .selectFrom('threads_messages')
-      .select('state')
-      .where('message_id', '=', event.subject.id)
-      .executeTakeFirst();
+  forget: async (db, event, isReplaying) => {
+    if (isReplaying === true) {
+      await writeThreadEvent(db, event);
+    }
 
     if (MESSAGE_KINDS.has(event.kind)) {
-      if (message === undefined) {
-        await writeThreadEvent(db, event);
-      }
-
       await db
         .updateTable('threads_messages')
         .set({ wakes: 0, is_forgotten: 1 })
         .where('event_id', '=', event.eventID)
         .execute();
-    }
-
-    if (event.kind === THREAD_KINDS.dropped && message?.state !== 'dropped') {
-      await writeThreadEvent(db, event);
     }
   },
 };

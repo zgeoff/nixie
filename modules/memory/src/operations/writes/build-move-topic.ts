@@ -63,13 +63,6 @@ export function buildMoveTopic(
       const plan = buildMovePlan(rows, input);
       const moves = plan.kind === 'planned' ? plan.moves : [];
 
-      // The card shows these words, so a forget of an item has to find the card.
-      await readMemoryItems(
-        tx,
-        parts.items,
-        moves.map((move) => move.row.itemID),
-      );
-
       return {
         sentence: `Move ${moves.length} memory ${moves.length === 1 ? 'item' : 'items'} to another topic`,
         fields: [

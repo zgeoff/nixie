@@ -68,6 +68,63 @@ async function setupTest() {
   };
 }
 
+test('it indexes only explicit sources on a refusal and keeps its reads separate', async () => {
+  const projection = await createProjectionStore({
+    owner: KERNEL_OWNER,
+    projection: ACTIONS_PROJECTION,
+    readRows: async (db) => {
+      const reads = await db.selectFrom('kernel_action_reads').select('subject_id').execute();
+      const sources = await db.selectFrom('kernel_action_sources').select('subject_id').execute();
+
+      return [{ reads, sources }];
+    },
+  });
+
+  const subject = { type: 'kernel.action', id: 'review' };
+
+  await projection.append(
+    {
+      kind: 'kernel.action-started',
+      subject,
+      clear: {
+        operation: 'garden.review',
+        actorID: 'owner',
+        cause: [],
+        inputDigest: 'digest-2',
+        askedAtMs: 1000,
+      },
+    },
+    1000,
+  );
+
+  await projection.append(
+    {
+      kind: 'kernel.action-settled',
+      subject,
+      clear: {
+        state: 'refused',
+        reads: [
+          { type: 'garden.bed', id: 'north' },
+          { type: 'garden.bed', id: 'south' },
+        ],
+        sources: [{ type: 'garden.bed', id: 'north' }],
+      },
+    },
+    2000,
+  );
+
+  const read = await projection.readLiveAndRebuilt();
+
+  const rows = [
+    {
+      reads: [{ subject_id: 'north' }, { subject_id: 'south' }],
+      sources: [{ subject_id: 'north' }],
+    },
+  ];
+
+  expect(read).toStrictEqual({ live: rows, rebuilt: rows });
+});
+
 test('it holds the same keys after a rebuild, and none for an action refused for a tap', async () => {
   const ctx = await setupTest();
 

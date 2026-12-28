@@ -271,3 +271,26 @@ test.each([
     }).toStrictEqual({ live: [isTurnOpen], rebuilt: [isTurnOpen] });
   },
 );
+
+test('it keeps the open thread after forgetting and rebuilding', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendToThread('threads.opened', 'studio', {
+    feature: 'desk',
+    kind: 'desk',
+    cause: [],
+    startedBy: null,
+    withheld: [],
+    inheritedUses: [],
+  });
+
+  await ctx.erase({ subject: { type: 'threads.thread', id: 'studio' } });
+
+  const kept = [
+    { thread_id: 'studio', is_stepping: 0, is_turn_open: 0, message_id: null, state: null },
+  ] as const;
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows).toStrictEqual({ live: kept, rebuilt: kept });
+});

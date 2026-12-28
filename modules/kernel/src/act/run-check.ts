@@ -17,7 +17,7 @@ export type Checked =
       readonly refusal: unknown;
       readonly sentence?: string;
 
-      // what the check read, which a forget of any of them follows to the stored refusal
+      // what Activity shows the check read before refusing
       readonly reads: readonly SubjectRef[];
     }
   | {

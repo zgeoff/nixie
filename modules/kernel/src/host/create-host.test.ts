@@ -1273,11 +1273,13 @@ test('#shortIDs.resolve finds no subject for the short ID of a subject that was 
 
   invariant(shortID !== null, 'a bed with an event has a short ID');
 
+  const before = await started.host.shortIDs.resolve(shortID);
+
   await started.forgetBed(bed);
 
-  const resolved = await started.host.shortIDs.resolve(shortID);
+  const after = await started.host.shortIDs.resolve(shortID);
 
-  expect(resolved).toBeNull();
+  expect({ before, after }).toStrictEqual({ before: bed, after: null });
 });
 
 test('#start refuses a plan with no policy, and closes its store', async () => {

@@ -1,13 +1,9 @@
-import type { SubjectRef } from '@heynixie/kernel';
 import type { Step } from '@heynixie/threads';
 import type { CallsScope } from '../types.ts';
 
 export type CallStep = Step<CallsScope>;
 
 export interface Given {
-  // What its own tool results copied words from.
-  readonly sources: SubjectRef[];
-
   // The tools' instructions and other items that its results showed it.
   readonly items: string[];
 }

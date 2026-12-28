@@ -106,10 +106,7 @@ function renderActionStatus(result: ActionResult, owner: string): string | null 
         .with({ kind: 'failed' }, () => FAILED)
         .with({ kind: 'abandoned', by: 'owner' }, () => `cancelled, because ${owner} dropped it`)
         .with({ kind: 'abandoned', by: 'ruling' }, () => formatHeldBack(owner))
-        .with(
-          { kind: 'abandoned', by: 'forget' },
-          () => 'cancelled, because something it was about was forgotten',
-        )
+        .with({ kind: 'abandoned', by: 'forget' }, () => 'cancelled when a record was forgotten')
         .with({ kind: 'abandoned', by: 'stop' }, () => CANCELLED)
         .exhaustive(),
     )

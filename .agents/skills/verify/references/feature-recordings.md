@@ -15,7 +15,7 @@ the composer, and needs no key.
   outside the recording never reaches the service.
 - a task: it can ask only about a recording that it made. Can't be driven whole: a scripted task has
   no way to make a recording. To see the refusal, drive a task that asks about the user's recording.
-- a forget: when the user forgets the file, the answers from it go, and the questions stay.
+- a forget: forget the recording. You can still read the earlier questions and answers.
 - voice typing: "Turn on voice typing" asks for the microphone, then reads "Voice typing on". Can't
   be driven: a blocked microphone, and one that doesn't start, because the browser of a check always
   allows its stand-in.

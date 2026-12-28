@@ -120,6 +120,16 @@ async function writeOutcome(
     payload: ended.answer === null ? pickOutcomePayload(scrubbed) : {},
   });
 
+  if (isForgotten) {
+    // Keep the fact that the send ended without giving the forgotten action a new result.
+    ktx.afterCommit(() => {
+      deps.waiters.resolve(row.send_id, scrubbed);
+      deps.context.failures.clearSend(toTagged<ActionID>(row.action_id));
+    });
+
+    return;
+  }
+
   await writeEndedResult(ktx, deps, row, { outcome: scrubbed, ...ended });
 }
 

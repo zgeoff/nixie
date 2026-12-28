@@ -21,8 +21,11 @@ export function createReadDropper(queryClient: QueryClient): ReadDropper {
 
   return {
     dropOldReads: (queryKey) => {
-      // an answer still on its way may hold the state from before the forget
-      void queryClient.cancelQueries({ queryKey });
+      // A page with its own live reader knows which events invalidate its pending request.
+      void queryClient.cancelQueries({
+        queryKey,
+        predicate: (query) => query.meta?.['hasLiveReader'] !== true,
+      });
 
       for (const query of cache.findAll({ queryKey })) {
         if (query.getObserversCount() === 0) {

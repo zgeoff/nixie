@@ -17,7 +17,7 @@ export const ACTIONS_PROJECTION: Projection<KernelTables> = {
 
   // A new version makes the next start read every action again. On a busy machine that took 28
   // seconds for a store of 42,598 events, where a plain start took 1.2.
-  version: 17,
+  version: 18,
   kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
@@ -30,7 +30,12 @@ export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   forget: async (db, envelope) => {
     await writeActionEvent(db, envelope);
 
-    if (envelope.kind === ACTION_SETTLED) {
+    // Forget leaves separate quotes and send outcomes until the usual expiry deadline.
+    if (
+      envelope.kind === ACTION_SETTLED &&
+      envelope.payload.kind === 'erased' &&
+      envelope.payload.why !== 'forget'
+    ) {
       await db
         .updateTable('kernel_actions')
         .set({ holds_result: 0 })
@@ -161,13 +166,9 @@ async function writeActionEvent(
       .execute();
   }
 
-  // A refusal or a failure can quote anything the action read.
-  const quoted = clear.state === 'refused' || clear.state === 'failed' ? clear.reads : [];
+  const sources = clear.sources ?? [];
 
-  // One insert of both can pass the store's limit on values.
-  const batches = [clear.sources ?? [], quoted].filter((batch) => batch.length > 0);
-
-  for (const sources of batches) {
+  if (sources.length > 0) {
     await db
       .insertInto('kernel_action_sources')
       .values(

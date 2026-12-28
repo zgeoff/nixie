@@ -11,8 +11,7 @@ import type { ToolUseOutcome } from '../types.ts';
 
 export type RequestPurpose = 'turn' | 'compaction';
 
-// What cut a request off before it ended: a restart of nixie, a forget of something it held, or the
-// user's interrupt.
+// Older transcripts also record requests interrupted when the user forgot a source.
 export type RequestCut = 'restart' | 'forget' | 'user';
 
 // Why a transcript opened.

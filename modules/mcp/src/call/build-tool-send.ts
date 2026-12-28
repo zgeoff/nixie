@@ -461,7 +461,7 @@ function isAllowed(
   );
 }
 
-// Keeps the pictures with the call, so forgetting the call forgets them.
+// Each picture stays in Files after the user forgets the call.
 async function writeReply(
   files: Pick<Files, 'save'>,
   wired: Parameters<Files['save']>[0],

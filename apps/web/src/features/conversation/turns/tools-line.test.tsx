@@ -145,7 +145,12 @@ test('it forgets what a tool was given and what came back, and says what stays',
 
   const question = await rendered.findByRole('group', { name: 'Forget this action' });
 
+  expect(question).toHaveTextContent('withdraws any pending questions and abandons pending sends');
   expect(question).toHaveTextContent('Other records and past conversations stay.');
+
+  expect(question).toHaveTextContent(
+    'Backups you made yourself can still contain it. nixie refreshes managed backups if enabled.',
+  );
 
   const confirm = within(question).getByRole('button', { name: 'Forget for good' });
 

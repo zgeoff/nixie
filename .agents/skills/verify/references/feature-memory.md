@@ -74,8 +74,8 @@ bun verify model received '--text=Changed in memory by'
   `Lapsed from memory [mem_`.
 - To see a related fact, queue `script-reply` with `--reminder`, as the
   [reminders map](feature-reminders.md) shows. Word the reminder to match a fact that the transcript
-  doesn't hold yet, such as one saved before a forget, which opens a new transcript. The request
-  after the reminder's result holds the fact.
+  doesn't hold yet, such as one saved before you pressed "Start fresh". The request after the
+  reminder's result holds the fact.
 - To see the notes that link to a fact, script `memory_remember`, `notebook_write`, `notebook_link`
   and `memory_recall` in one reply. Give `notebook_link` the IDs of the first two results, with
   `"fromNoteID":{"from":"notebook_write","field":"noteID"}` and

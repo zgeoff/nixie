@@ -7,13 +7,14 @@ import type { RulesTables } from './rules-tables.ts';
 export function buildGrantOffersProjection(): Projection<RulesTables> {
   return {
     name: 'rule-grant-offers',
-    version: 1,
+    version: 2,
     kinds: [GRANT_OFFERED_KIND, GRANT_OFFER_CLOSED_KIND],
     reset: async (db) => {
       await db.deleteFrom('rules_grant_offers').execute();
     },
     apply: writeRow,
-    forget: async () => {},
+    forget: (db, event, isReplaying) =>
+      isReplaying === true ? writeRow(db, event) : Promise.resolve(),
   };
 }
 

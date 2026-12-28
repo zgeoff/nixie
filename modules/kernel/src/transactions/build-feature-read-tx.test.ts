@@ -777,12 +777,26 @@ test('#readOwnActions leaves the census intact when a bed is forgotten', async (
   invariant(planted.kind === 'done', 'the bean was planted');
 
   const taken = await ctx.takeCensus();
-  const forgotten = await ctx.forgetBed(planted.value);
 
-  expect({ taken: taken.kind, erasedEvents: forgotten.erasedEvents }).toStrictEqual({
-    taken: 'done',
-    erasedEvents: 1,
+  invariant(taken.kind === 'done', taken.kind);
+
+  const before = await ctx.readActionPayloads(taken.actionID);
+  const activity = await ctx.capability().act('kernel.activity', { actionID: taken.actionID });
+
+  await ctx.forgetBed(planted.value);
+
+  const after = await ctx.readActionPayloads(taken.actionID);
+
+  expect(activity).toMatchObject({
+    value: { records: [{ reads: [{ type: 'kernel.action', id: planted.actionID }] }] },
   });
+
+  expect(before.settled).toMatchObject({
+    kind: 'present',
+    payload: { result: { value: taken.value } },
+  });
+
+  expect(after.settled).toStrictEqual(before.settled);
 });
 
 test("#readOwnActions refuses an operation that another feature owns, by name, as derived bytes refuse another owner's event", async () => {

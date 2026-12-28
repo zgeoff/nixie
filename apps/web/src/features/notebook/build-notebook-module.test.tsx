@@ -166,19 +166,18 @@ test('it opens a linked record at the page the distribution gives it', async () 
   expect(memory).toHaveAttribute('href', '/memory');
 });
 
-test('it forgets a note through the notebook, which tells the assistant', () => {
-  const notebook = buildNotebookModule({ linkedRecords: [] });
-
-  expect(notebook.forgets?.({ type: 'notebook.note', id: 'note-1' })).toStrictEqual({
-    operation: 'notebook.forget',
-    input: { noteID: 'note-1' },
+test.each([
+  ['notebook.note', NOTEBOOK_READS],
+  ['kernel.action', ['notebook.read', 'notebook.list-broken-links']],
+  ['threads.message', ['notebook.read', 'notebook.list-broken-links']],
+  ['memory.item', ['notebook.read', 'notebook.list-broken-links']],
+  ['garden.bed', []],
+] as const)('it updates only the notebook reads affected by removing %s', (type, reads) => {
+  const notebook = buildNotebookModule({
+    linkedRecords: [{ type: 'memory.item', words: 'a memory', to: '/memory' }],
   });
-});
 
-test('it reads the notebook again after a forget anywhere', () => {
-  const notebook = buildNotebookModule({ linkedRecords: [] });
-
-  expect(collectWatchedOperations(notebook.watches ?? [], 'events.erased')).toStrictEqual([
-    ...NOTEBOOK_READS,
-  ]);
+  expect(collectWatchedOperations(notebook.watches ?? [], 'events.erased', type)).toStrictEqual(
+    reads,
+  );
 });

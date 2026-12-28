@@ -185,9 +185,6 @@ export interface ContextQuery {
   // Changes whenever a compaction drops earlier context, so a source resends what it gave before.
   readonly epoch: string;
 
-  // The sources of every block the model's next request still carries.
-  readonly given: readonly SubjectRef[];
-
   // The shown items of every block the model's next request still carries, so a source sends an item
   // once per epoch and again only at a new version.
   readonly givenItems: readonly string[];
@@ -227,7 +224,6 @@ export interface ContextQuery {
 export interface ContextBlock {
   readonly title: string;
   readonly text: string;
-  readonly sources: readonly SubjectRef[];
 
   // One per item the block gave, as <namespace>:<id>@<version>, such as memory:k3f9@4. The
   // loop stores shown items in the clear, so a shown item holds an ID and a version, never words.
@@ -267,9 +263,6 @@ export interface GateQuery {
   // The name of the operation's own tool, whichever surface the model used.
   readonly toolName: string;
 
-  // The sources of every result the thread's model has received since its last compaction.
-  readonly seen: readonly SubjectRef[];
-
   // The shown items of every result the thread's next request still carries, so a gate knows what the
   // model holds apart from what a result copied words from.
   readonly seenItems: readonly string[];
@@ -308,7 +301,6 @@ export interface ToolUse {
   readonly toolUseID: string;
   readonly name: string;
   readonly input: unknown;
-  readonly seen: readonly SubjectRef[];
   readonly seenItems: readonly string[];
 
   // The tools in the request that this use's answer came from, each in the form the model read. null

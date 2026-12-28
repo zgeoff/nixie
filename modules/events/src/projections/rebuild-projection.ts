@@ -128,7 +128,7 @@ async function replayEvent(
   try {
     await (payload.kind === 'present'
       ? projection.apply(tx, { ...envelope, data: payload.payload })
-      : replayed.forget(tx, projection, envelope));
+      : replayed.forget(tx, projection, envelope, true));
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
 
@@ -177,7 +177,7 @@ async function replaySkipping(
           await replayEvent(inner, keyRing, projection, {
             envelope,
             record: records.get(row.event_id),
-            forget: (forgetTx) => projection.forget(forgetTx, envelope),
+            forget: (forgetTx) => projection.forget(forgetTx, envelope, true),
           });
         }
       });

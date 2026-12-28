@@ -7,13 +7,14 @@ import type { RulesTables } from './rules-tables.ts';
 export function buildTaskRulesProjection(): Projection<RulesTables> {
   return {
     name: 'rule-task-rules',
-    version: 6,
+    version: 7,
     kinds: [TASK_RULE_WRITTEN_KIND],
     reset: async (db) => {
       await db.deleteFrom('rules_task_rules').execute();
     },
     apply: insertRow,
-    forget: async () => {},
+    forget: (db, event, isReplaying) =>
+      isReplaying === true ? insertRow(db, event) : Promise.resolve(),
   };
 }
 

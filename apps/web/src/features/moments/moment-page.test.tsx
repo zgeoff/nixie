@@ -10,6 +10,7 @@ import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-even
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { conversationModule } from '../conversation/conversation-module.tsx';
 import { buildMomentsModule } from './build-moments-module.tsx';
 import { formatDay } from './format-day.ts';
 import { MomentPage } from './moment-page.tsx';
@@ -22,7 +23,6 @@ function setupTest() {
   const stub = buildStubNixie({
     'kernel.actors': [],
     'moments.read': buildMockMomentRead(),
-    'moments.list-holding': { momentIDs: ['moment-1'], hasToolUses: false },
     'moments.edit': { version: 2 },
     'moments.note': { version: 2 },
     'moments.remove-reflection': { version: 2 },
@@ -917,9 +917,12 @@ test('it says why nixie refuses the edges you marked, and keeps them marked', as
   });
 });
 
-test('it forgets one message only after you confirm, and refreshes the moment', async () => {
+test('it forgets a task message in a moment even when the conversation is installed', async () => {
   const ctx = setupTest();
-  const rendered = ctx.open();
+
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ threadID: 'tasks/task-1' }));
+
+  const rendered = ctx.open([conversationModule, ctx.moments]);
 
   const message = await rendered.findByText('Which bed gets water first?');
 

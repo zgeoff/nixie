@@ -15,9 +15,7 @@ export function makeStatusContext(options: StatusContextOptions): ContextSource 
   return (query) => {
     const lines = query.opening === null ? [] : renderStatusLines(options, query.opening, query);
 
-    return Promise.resolve(
-      lines.map((text) => ({ title: 'Status', text, sources: [], isStatus: true })),
-    );
+    return Promise.resolve(lines.map((text) => ({ title: 'Status', text, isStatus: true })));
   };
 }
 

@@ -291,8 +291,7 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   // part changed. Left out, the thread hears of no such change.
   readonly readPersona?: (tx: ReadTx<S>, threadID: string) => Promise<string>;
 
-  // The words that ask for a summary of about so many words. Left out, the agent's own. Quote nothing
-  // that the user can forget, because a copy of the request names only what the transcript quotes.
+  // The instruction for a summary of the requested length.
   readonly renderCompaction?: (
     tx: ReadTx<S>,
     threadID: string,
@@ -311,7 +310,7 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
 
 // What a feature does with the threads a model runs for it.
 export interface ModelThreads extends OwnThreads {
-  // Erases what the model read and said on the thread, as forgetting a task does.
+  // Erases what the model read and said on the thread.
   readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<ForgetResult>;
 
   // The thread's next turn knows nothing of what came before. The old transcript still reads, and a

@@ -5,7 +5,6 @@ import { z } from 'zod';
 import {
   DEFAULT_RECALL_LIMIT,
   MAX_RECALL_CHARACTERS,
-  MEMORY_ITEM_TYPE,
   MEMORY_SUBJECTS,
   READS_MEMORY,
   SURFACED_KIND,
@@ -160,12 +159,6 @@ async function readTopicPage(
 
   const page = cutPage(held, input.after, parts.index.topicPage);
 
-  // Opens the words it shows, so a forget of an item finds this answer.
-  await parts.items.readMany(
-    tx,
-    page.entries.map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.itemID })),
-  );
-
   return {
     kind: 'topic',
     lines: page.entries.map((row) => ({
@@ -218,18 +211,6 @@ async function readTopicsPage(
   const active = rows.filter((row) => row.state === 'active');
   const counts = collectTopicCounts(active);
   const page = cutPage(counts, input.after, parts.index.topicPage);
-
-  const isNamed = (row: LabelRow) =>
-    page.entries.some(
-      (count) =>
-        count.subject === row.subject && count.topic.toLowerCase() === row.topic.toLowerCase(),
-    );
-
-  // A topic's name is the words of the items under it, so a forget of one finds this answer.
-  await parts.items.readMany(
-    tx,
-    active.filter((row) => isNamed(row)).map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.itemID })),
-  );
 
   return {
     kind: 'topics',

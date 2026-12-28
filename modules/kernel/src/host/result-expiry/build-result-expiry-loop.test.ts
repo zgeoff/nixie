@@ -523,6 +523,40 @@ test('it leaves the write-ahead log alone when no result is due', async () => {
   expect(checkpoints).toStrictEqual([]);
 });
 
+test('it expires a send outcome and quote on schedule after the user forgets the action', async () => {
+  const ctx = await setupTest();
+  const actionID = await ctx.order('no stock');
+
+  await ctx.quote(actionID);
+  await ctx.capability().act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+
+  const readKinds = async () => {
+    const outcomes = await ctx.readKindPayloads('kernel.send-outcome');
+    const quotes = await ctx.readKindPayloads('shed.log-written');
+
+    return [...outcomes, ...quotes].map((payload) => payload.kind);
+  };
+
+  ctx.clock.advance(31_535_999_999);
+
+  await ctx.runWorker('kernel.result-expiry');
+
+  const before = await readKinds();
+
+  ctx.clock.advance(1);
+
+  await ctx.runWorker('kernel.result-expiry');
+
+  const after = await readKinds();
+  const result = await ctx.readResult(actionID);
+
+  expect({ before, after, result }).toMatchObject({
+    before: ['present', 'present'],
+    after: ['erased', 'erased'],
+    result: { reason: 'the record of this action was forgotten' },
+  });
+});
+
 test('it still says a forgotten result was forgotten', async () => {
   const ctx = await setupTest();
   const actionID = await ctx.count('north');

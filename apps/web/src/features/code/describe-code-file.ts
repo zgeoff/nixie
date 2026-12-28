@@ -1,7 +1,7 @@
-import type { FileOrigin, ListedFile } from '../../system/modules/types.ts';
+import type { ListedFile, Origin } from '../../system/modules/types.ts';
 import { CODE_RUN_SUBJECT_TYPE } from './constants.ts';
 
-export function describeCodeFile(file: ListedFile): Promise<FileOrigin | null> {
+export function describeCodeFile(file: ListedFile): Promise<Origin | null> {
   const origin =
     file.madeWith?.type === CODE_RUN_SUBJECT_TYPE ? { label: 'A code run wrote it' } : null;
 

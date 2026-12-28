@@ -10,7 +10,7 @@ export function describeForgetRefusal(refusal: ForgetRefusal): string {
     .with(
       { code: 'kept-by-nixie' },
       () =>
-        `nixie can't forget ${type} ${id}, because it is one of nixie's own records. Forget the action it belongs to.`,
+        `nixie can't forget ${type} ${id}. Forgetting the action closes its pending work, but the question and any send keep their own records.`,
     )
     .with(
       { code: 'never-forgotten' },

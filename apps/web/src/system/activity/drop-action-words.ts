@@ -1,18 +1,34 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { readAgain } from '../act/read-again.ts';
 import { HELD_ACTIONS_KEY } from './constants.ts';
 import type { ActionRecord } from './types.ts';
 
-// Takes the words off each record that a page holds, then reads the records again. A failed read so
-// leaves no forgotten words, and each line keeps its place meanwhile. Answers whether the page now
-// shows what nixie holds.
-export async function dropActionWords(queryClient: QueryClient): Promise<boolean> {
-  // a read in flight puts back what it found when it is cancelled, so it goes first
-  await queryClient.cancelQueries({ queryKey: HELD_ACTIONS_KEY });
+// Keep every other action visible while the page reads the erased one again.
+// A read already in flight may still bring back the old words.
+export async function dropActionWords(
+  queryClient: QueryClient,
+  actionID: string,
+  queryKey: QueryKey = HELD_ACTIONS_KEY,
+): Promise<boolean> {
+  const matching = queryClient
+    .getQueriesData<readonly ActionRecord[]>({ queryKey })
+    .filter(
+      ([key, records]) =>
+        records?.some((record) => record.id === actionID) ||
+        queryClient.isFetching({ queryKey: key, exact: true }) > 0,
+    );
 
-  queryClient.setQueriesData<readonly ActionRecord[]>({ queryKey: HELD_ACTIONS_KEY }, (records) =>
-    records?.map((record) => ({ ...record, summary: null })),
-  );
+  const reads = matching.map(async ([key]) => {
+    await queryClient.cancelQueries({ queryKey: key, exact: true });
 
-  return readAgain(queryClient, HELD_ACTIONS_KEY);
+    queryClient.setQueryData<readonly ActionRecord[]>(key, (records) =>
+      records?.map((record) => (record.id === actionID ? { ...record, summary: null } : record)),
+    );
+
+    return readAgain(queryClient, key);
+  });
+
+  const current = await Promise.all(reads);
+
+  return current.every(Boolean);
 }

@@ -682,6 +682,9 @@
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+      },
     },
     "modules/code": {
       "name": "@heynixie/code",
@@ -1136,6 +1139,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },
@@ -1181,6 +1185,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },

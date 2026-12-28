@@ -29,7 +29,6 @@ export function makeModelsContext(options: ModelsContextOptions): ContextSource 
           {
             title: 'Status',
             text: `${warning} The Models page, at /models, takes it. Tell ${options.ownerName} once, unprompted.`,
-            sources: [],
             isStatus: true,
           },
         ];

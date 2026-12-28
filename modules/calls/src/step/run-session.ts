@@ -163,7 +163,6 @@ export async function runSession(
       return;
     }
 
-    session.given.sources.push(...results.sources);
     session.given.items.push(...results.items);
     mail.put({ kind: 'took-results' });
   };

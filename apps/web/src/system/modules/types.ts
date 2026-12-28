@@ -121,12 +121,6 @@ export interface Origin {
   readonly hash?: string;
 }
 
-// Where a file came from, as the page that lists files shows it.
-export interface FileOrigin extends Origin {
-  // What a forget of the file takes with it, which the page shows before you press anything.
-  readonly forgetNote?: string;
-}
-
 // A thread as a message from it shows it.
 export interface SourceThread {
   readonly threadID: string;
@@ -240,7 +234,7 @@ export interface WebModule<Feature extends string> {
   readonly forgets?: (subject: SubjectRef) => ForgetCall<Feature>;
 
   // What this module can say of where a file came from. null for nothing.
-  readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;
+  readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<Origin | null>;
 
   // The page of a thread that this module's feature runs, which a message from it links to. null for
   // any other thread, and for one whose subject was forgotten.

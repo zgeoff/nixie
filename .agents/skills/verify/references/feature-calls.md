@@ -20,8 +20,7 @@ afterwards.
   every other page of each open browser.
 - comes back: the call says "Reconnecting" while nixie or the speech service is away, then goes on.
   The new speech session is told what was said, what each tool gave back and what became of a card.
-- forget: the call takes a new speech session when the user forgets something the call was given.
-  Any other forget leaves the call alone.
+- forget: forget a spoken line during the call. You can keep speaking in the same session.
 - refused by a rule: a rule that denies the speech service ends the call within a minute.
 - locked: a browser that locks by itself keeps "Mute" and "Hang up" on its cover. "Lock now" asks
   first, because it ends the call.

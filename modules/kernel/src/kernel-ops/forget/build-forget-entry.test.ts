@@ -157,7 +157,7 @@ test.each([
     subject: { type: 'kernel.question', id: 'q-1' },
     refusal: { code: 'kept-by-nixie' },
     message:
-      "nixie can't forget kernel.question q-1, because it is one of nixie's own records. Forget the action it belongs to.",
+      "nixie can't forget kernel.question q-1. Forgetting the action closes its pending work, but the question and any send keep their own records.",
   },
 ])('#kernel.forget refuses $named before the user is asked, and says why', async (row) => {
   const ctx = await setupTest();
@@ -173,7 +173,7 @@ test.each([
   });
 });
 
-test('#kernel.forget takes a subject that only the cause of an action names', async () => {
+test('#kernel.forget refuses a subject that only the cause of an action names', async () => {
   const ctx = await setupTest();
 
   const planted = await ctx
@@ -186,7 +186,7 @@ test('#kernel.forget takes a subject that only the cause of an action names', as
 
   expect({ planted: planted.kind, forgotten: forgotten.kind }).toStrictEqual({
     planted: 'done',
-    forgotten: 'done',
+    forgotten: 'refused',
   });
 });
 

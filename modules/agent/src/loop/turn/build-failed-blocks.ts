@@ -5,7 +5,6 @@ export function buildFailedBlocks(detail: string): ContextBlock[] {
     {
       title: 'Context that could not be read',
       text: `Part of your context failed to load: ${detail}`,
-      sources: [],
     },
   ];
 }

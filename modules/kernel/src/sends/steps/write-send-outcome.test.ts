@@ -456,19 +456,47 @@ test('it fails a forget, and keeps the send, when the store fails as its feature
   });
 });
 
-test('it erases the answer of an ended send, and keeps what the send was to say, when what its action read is forgotten', async () => {
+test('it keeps both the intent and answer when the item a send read is forgotten', async () => {
   const ctx = await setupTest();
   const board = await ctx.openBoard();
 
-  await ctx.refuse('west', 'the service says marker-said-8802', board.eventID);
+  await ctx.refuse('west', 'the service declined', board.eventID);
 
-  const before = await ctx.readIntentKinds();
+  const before = await ctx.readOutcomePayloads();
 
   await ctx.forgetBoard(board.subject.id);
 
-  expect({
-    before,
-    after: await ctx.readIntentKinds(),
-    texts: ctx.readTextsInFile(['marker-said-8802']),
-  }).toStrictEqual({ before: ['present'], after: ['present'], texts: [] });
+  const after = await ctx.readOutcomePayloads();
+  const intents = await ctx.readIntentKinds();
+
+  expect(before).toStrictEqual([{ kind: 'present', payload: { reason: 'the service declined' } }]);
+  expect({ after, intents }).toStrictEqual({ after: before, intents: ['present'] });
+});
+
+test('it records a late refusal without settling a forgotten action again', async () => {
+  const ctx = await setupTest();
+  const board = await ctx.openBoard();
+  const actionID = await ctx.holdLate(board.eventID);
+
+  await ctx.forgetAction(actionID);
+
+  ctx.answerAttempt(() => Promise.reject(new SendRefusedError('no stock', { changed: 'nothing' })));
+
+  await waitFor(async () => {
+    const outcomes = await ctx.readOutcomePayloads();
+
+    expect(outcomes).toHaveLength(1);
+  });
+
+  const result = await ctx.capability().act('kernel.result', { actionID });
+  const open = await ctx.capability().act('kernel.activity', { state: 'open' });
+  const again = await ctx.forgetAction(actionID);
+
+  expect({ open, result, again }).toMatchObject({
+    open: { value: { records: [] } },
+    result: {
+      value: { result: { kind: 'failed', reason: 'the record of this action was forgotten' } },
+    },
+    again: { value: { erasedEvents: 0 } },
+  });
 });

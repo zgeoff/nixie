@@ -11,7 +11,6 @@ export const codeModule: WebModule<'code'> = {
 
   // nixie keeps no name for a run, so a page shows its ID
   subjects: { types: [CODE_RUN_SUBJECT_TYPE], name: () => Promise.resolve(null) },
-  forgets: (subject) => ({ operation: 'code.forget', input: { run: subject.id } }),
   describeFile: describeCodeFile,
   markFiles: markCodeFiles,
   erasingOperations: ['code.forget'],

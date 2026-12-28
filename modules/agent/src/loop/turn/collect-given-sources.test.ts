@@ -45,7 +45,7 @@ function setupTest() {
   };
 }
 
-test('it gives every shown item and source the transcript still carries, so a source sends an item once', () => {
+test('it gives every shown item the transcript still carries, so a source sends an item once', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -57,10 +57,6 @@ test('it gives every shown item and source the transcript still carries, so a so
   );
 
   expect(collectGivenSources(records)).toStrictEqual({
-    given: [
-      { type: 'memory.item', id: 'pin' },
-      { type: 'memory.item', id: 'trigger' },
-    ],
     givenItems: ['memory:pin@1', 'memory:trigger@3'],
   });
 });
@@ -111,7 +107,7 @@ test('it keeps only the context that came after a renewal', () => {
   expect(collectGivenSources(records).givenItems).toStrictEqual(['memory:after@1']);
 });
 
-test('it drops the shown items and sources of a context record a forget erased', () => {
+test('it drops the shown items of a context record a forget erased', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -123,7 +119,6 @@ test('it drops the shown items and sources of a context record a forget erased',
   Object.assign(records[1] ?? {}, { erased: true });
 
   expect(collectGivenSources(records)).toStrictEqual({
-    given: [{ type: 'memory.item', id: 'kept' }],
     givenItems: ['memory:kept@1'],
   });
 });

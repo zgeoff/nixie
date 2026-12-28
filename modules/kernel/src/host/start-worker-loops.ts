@@ -198,13 +198,16 @@ function toBackOff(loop: WorkerLoop): BackOff {
 }
 
 function isWokenBy(loop: WorkerLoop, commit: Commit): boolean {
+  const forgets = loop.wakesOn?.forgets ?? [];
   const kinds = loop.wakesOn?.kinds ?? [];
   const subjectTypes = loop.wakesOn?.subjectTypes ?? [];
 
   return (
     kinds.some((kind) => commit.kinds.has(kind)) ||
     subjectTypes.some((type) => commit.subjectTypes.has(type)) ||
-    (loop.wakesOn?.forgets === true && commit.hasForgotten)
+    (forgets === true
+      ? commit.forgottenTypes.size > 0
+      : forgets.some((type) => commit.forgottenTypes.has(type)))
   );
 }
 

@@ -732,10 +732,6 @@ test('it gives the catalog of the skills kept before a restart', async () => {
     {
       title: 'Skills',
       text: expect.stringContaining('- compost: Turns the heap.\n- garden: Plans a bed.\n'),
-      sources: [
-        { type: 'skills.skill', id: expect.any(String) },
-        { type: 'skills.skill', id: expect.any(String) },
-      ],
       shownItems: [expect.stringMatching(/^skills-catalog:[0-9a-f]{64}@1$/u)],
     },
   ]);
@@ -1195,7 +1191,7 @@ test('it gives the catalog and the gate of each thread the skills of its own lis
       signal,
     );
 
-    return { skills: blocks.map((block) => block.sources.length), gate: decision.kind };
+    return { skills: blocks.map((block) => block.text.includes('- garden:')), gate: decision.kind };
   };
 
   const conversation = await readThread('conversation');
@@ -1203,8 +1199,8 @@ test('it gives the catalog and the gate of each thread the skills of its own lis
   const shed = await readThread('shed');
 
   expect({ conversation, attic, shed }).toStrictEqual({
-    conversation: { skills: [1], gate: 'stop' },
-    attic: { skills: [0], gate: 'run' },
+    conversation: { skills: [true], gate: 'stop' },
+    attic: { skills: [false], gate: 'run' },
     shed: { skills: [], gate: 'run' },
   });
 });

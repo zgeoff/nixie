@@ -17,7 +17,7 @@ export async function readCallWords(
   calls: readonly CallRecords[],
   scrubText: (text: string) => string,
 ): Promise<readonly CallWords[]> {
-  // A forget of the action erases the result alone, and the input is part of the same call.
+  // Hide the input alongside an expired result.
   const records = calls
     .filter((call) => call.ended?.erased !== true)
     .flatMap((call) => (call.ended === null ? [call.input] : [call.input, call.ended]));

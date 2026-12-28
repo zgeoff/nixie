@@ -829,6 +829,43 @@ test('it leaves a one-off waiting after your message for a time and for a letter
   });
 });
 
+test('it tells a resting parent that a child was removed without repeating its name', async () => {
+  const ctx = await setupTest({ asks: ['yard.plant'] });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_create', input: { name: 'Orchard', brief: 'Plant pear trees.' } }],
+      when: ctx.isFor('Nursery'),
+    },
+    { text: 'Started.', when: ctx.isFor('Nursery') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'pear' } }], when: ctx.isFor('Orchard') },
+    { text: 'Waiting.', when: ctx.isFor('Orchard') },
+    { text: 'Noted.', when: ctx.isFor('Nursery') },
+  );
+
+  await ctx.createTask({
+    name: 'Nursery',
+    brief: 'Review the seedlings.',
+    when: ctx.daily,
+    report: 'none',
+    actions: ['yard_plant', 'tasks_create'],
+  });
+
+  await ctx.pass(3_600_000);
+
+  const tasks = await ctx.readTasks();
+
+  const child = tasks.find((task) => task.name === 'Orchard');
+
+  await ctx.act('tasks.forget', { taskID: child?.taskID });
+  await ctx.pass(86_400_000);
+
+  const notice = collectTaskInputs(ctx, 'Nursery').find((text) => text.includes('was removed'));
+
+  expect(notice).toContain('A task that you started was removed.');
+  expect(notice).not.toContain('Orchard');
+});
+
 test('it gives a message to a one-off between its starts to the next start, after its brief', async () => {
   const ctx = await setupTest();
 

@@ -70,7 +70,7 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
 // The week's count, as one more status line of a transcript that opens.
 function makeWeekSource(weekLine: string): ContextSource {
   return (query) => {
-    const block = { title: 'Status', text: weekLine, sources: [], isStatus: true } as const;
+    const block = { title: 'Status', text: weekLine, isStatus: true } as const;
     const blocks = query.opening === null ? [] : [block];
 
     return Promise.resolve(blocks);

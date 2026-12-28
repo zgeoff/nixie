@@ -11,7 +11,6 @@ export async function readLastForgetSeq(
       .selectFrom('events_log as record')
       .select('record.seq')
       .where('record.kind', '=', ERASED_KIND)
-      .where('record.subject_type', 'in', types)
       .where((eb) =>
         eb.exists(
           eb
@@ -20,6 +19,7 @@ export async function readLastForgetSeq(
             .select('ref.event_id')
             .whereRef('ref.event_id', '=', 'record.event_id')
             .where('ref.role', '=', 'erases')
+            .where('erased.subject_type', 'in', types)
             .where('erased.erased_why', '=', 'forget'),
         ),
       )

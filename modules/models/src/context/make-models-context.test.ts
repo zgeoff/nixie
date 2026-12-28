@@ -39,7 +39,6 @@ async function setupTest() {
           text: '',
           zone: 'UTC',
           epoch: 'epoch-1',
-          given: [],
           givenItems: [],
           contextWindow: 100_000,
           model: 'pear-1',
@@ -67,7 +66,6 @@ test('it tells the model that the key it runs on ends soon, once the warning tim
     {
       title: 'Status',
       text: 'The key of The orchard works until 2027-03-04. Connect a new one before then. The Models page, at /models, takes it. Tell Wren once, unprompted.',
-      sources: [],
       isStatus: true,
     },
   ]);

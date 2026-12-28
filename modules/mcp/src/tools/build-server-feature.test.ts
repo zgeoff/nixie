@@ -146,7 +146,7 @@ test('it says that nothing changed when an older server is silent through the ha
   expect(pruned).not.toHaveProperty('value.result.outcome.mayHaveGone');
 });
 
-test('it loses the pictures of a call that is forgotten', async () => {
+test('it keeps the saved pictures when the user forgets a call', async () => {
   const ctx = await setupTest({ tools: [buildPaintingTool()] });
   const painted = await ctx.you().actByName('orchard.paint', {});
 

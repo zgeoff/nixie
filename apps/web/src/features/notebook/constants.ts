@@ -8,5 +8,4 @@ export const NOTEBOOK_READS = [
   'notebook.read',
   'notebook.versions',
   'notebook.list-broken-links',
-  'notebook.list-linking',
 ] as const;

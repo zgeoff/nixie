@@ -167,7 +167,6 @@ async function setupTest(startsLoaded: StartsLoaded) {
       toolUseID: 'use-1',
       name,
       input,
-      seen: [],
       seenItems: [],
       loaded: null,
       signal: new AbortController().signal,

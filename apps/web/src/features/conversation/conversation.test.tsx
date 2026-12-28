@@ -657,77 +657,35 @@ test('it reads no more once the page hides during the read it began because a me
   expect(countReads()).toBe(before + 1);
 });
 
-test('it reads no more forgotten messages once the page hides during that read', async () => {
-  const page = buildStubPage();
-  const streams = buildLiveStreams();
-  const message = buildMockMessage({ messageID: 'msg-1', text: 'The key is under the pot.' });
-
+test('it removes only the reported message without rereading the history', async () => {
   const stub = buildStubNixie({
-    'conversation.read': [message],
+    'conversation.read': [
+      buildMockMessage({ messageID: 'msg-1', text: 'Find a shovel.' }),
+      buildMockMessage({ messageID: 'msg-2', text: 'Bring gloves.' }),
+    ],
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        page: page.view,
-      },
-    },
-  );
+  const page = renderConversation(stub);
 
-  const countReads = () =>
-    stub.calls.filter((call) => call.operation === 'conversation.read').length;
+  await page.rendered.findByText('Find a shovel.');
 
-  await rendered.findByText('The key is under the pot.');
+  const reads = () => stub.calls.filter((call) => call.operation === 'conversation.read').length;
+  const before = reads();
 
-  const before = countReads();
-  const first = stub.hold('conversation.read');
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({
-      eventKind: 'events.erased',
-      subject: { type: 'threads.message', id: 'subject-1' },
-    }),
-  });
+  for (const id of ['other-thread', 'msg-1']) {
+    page.tell(
+      buildMockWireEvent({ eventKind: 'events.erased', subject: { type: 'threads.message', id } }),
+    );
+  }
 
   await waitFor(() => {
-    expect(countReads()).toBe(before + 1);
+    expect(page.rendered.queryByText('Find a shovel.')).toBeNull();
   });
 
-  act(page.hide);
-
-  stub.hold('conversation.read');
-
-  // a full page, after which a page on screen reads the next one
-  stub.updateValue(
-    'conversation.read',
-    Array.from({ length: 100 }, (_, index) => ({
-      messageID: `msg-${index + 1}`,
-      atMs: message.atMs,
-      author: message.author,
-      state: 'forgotten' as const,
-    })),
-  );
-
-  first.resolve();
-
-  await waitFor(() => {
-    expect(rendered.queryByText('The key is under the pot.')).toBeNull();
-  });
-
-  expect(countReads()).toBe(before + 1);
+  expect(page.rendered.getByText('Bring gloves.')).toBeVisible();
+  expect(reads()).toBe(before);
 });
 
 test('it reads the newest page no more when a read fails after the page hides', async () => {
@@ -792,17 +750,7 @@ test('it drops the words of a message forgotten while the first page was on its 
   const message = buildMockMessage({ messageID: 'msg-1', text: 'The key is under the pot.' });
   const stub = buildStubNixie({ 'kernel.actors': [], 'kernel.questions': [] });
 
-  // the page was read before the forget, and what was forgotten after it
-  stub.updateValueByInput('conversation.read', (input) => [
-    pickField(input, 'forgotten') === true
-      ? {
-          messageID: message.messageID,
-          atMs: message.atMs,
-          author: message.author,
-          state: 'forgotten',
-        }
-      : message,
-  ]);
+  stub.updateValue('conversation.read', [message]);
 
   const first = stub.hold('conversation.read');
   const page = renderConversation(stub);
@@ -816,7 +764,7 @@ test('it drops the words of a message forgotten while the first page was on its 
   page.tell(
     buildMockWireEvent({
       eventKind: 'events.erased',
-      subject: { type: 'threads.message', id: 'subject-1' },
+      subject: { type: 'threads.message', id: message.messageID },
     }),
   );
 
@@ -857,12 +805,7 @@ test('it reads the first page anew when it can not read what was forgotten meanw
 
   const failing = stub.hold('conversation.read');
 
-  page.tell(
-    buildMockWireEvent({
-      eventKind: 'events.erased',
-      subject: { type: 'threads.message', id: 'subject-1' },
-    }),
-  );
+  page.open();
 
   await waitFor(() => {
     expect(countReads('forgotten')).toBe(1);
@@ -987,7 +930,7 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
   // nothing new and nothing forgotten yet
   stub.updateValue('conversation.read', []);
 
-  const first = stub.hold('conversation.read');
+  const failing = stub.hold('conversation.read');
 
   page.show();
 
@@ -1004,21 +947,6 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
     expect(countForgottenReads()).toBe(1);
   });
 
-  const failing = stub.hold('conversation.read');
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({
-      eventKind: 'events.erased',
-      subject: { type: 'threads.message', id: 'subject-1' },
-    }),
-  });
-
-  await waitFor(() => {
-    expect(countForgottenReads()).toBe(2);
-  });
-
-  first.resolve();
   failing.reject(new TypeError('Failed to fetch'));
 
   await rendered.findByText('The conversation did not load.', { exact: false });

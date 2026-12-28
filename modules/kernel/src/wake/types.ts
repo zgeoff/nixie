@@ -7,8 +7,8 @@ export interface Commit {
   readonly kinds: ReadonlySet<string>;
   readonly subjectTypes: ReadonlySet<string>;
 
-  // True when it forgot something, and not when it only expired or dropped words.
-  readonly hasForgotten: boolean;
+  // Only the types forgotten, excluding expired and dropped records.
+  readonly forgottenTypes: ReadonlySet<string>;
 }
 
 export type CommitListener = (commit: Commit) => void;

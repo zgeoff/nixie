@@ -27,30 +27,7 @@ export async function readForgetRefusal(
     return { kind: 'refused', refusal: { code: 'kept-by-nixie', subject } };
   }
 
-  const isKnown = await readIsKnown(ktx, context, subject);
+  const isKnown = await context.log.probeHeld(ktx.tx, subject);
 
   return isKnown ? null : { kind: 'refused', refusal: { code: 'unknown-subject', subject } };
-}
-
-// A subject with no event of its own can still name the cause of work.
-async function readIsKnown(
-  ktx: KernelReadTx,
-  context: Pick<KernelContext, 'log'>,
-  subject: SubjectRef,
-): Promise<boolean> {
-  const isHeld = await context.log.probeHeld(ktx.tx, subject);
-
-  if (isHeld) {
-    return true;
-  }
-
-  const caused = await ktx.db
-    .selectFrom('kernel_action_causes')
-    .select('action_id')
-    .where('subject_type', '=', subject.type)
-    .where('subject_id', '=', subject.id)
-    .limit(1)
-    .executeTakeFirst();
-
-  return caused !== undefined;
 }

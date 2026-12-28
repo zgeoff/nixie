@@ -364,8 +364,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
     readPresent: (tx, subject) => readPresent(tx, subject),
 
-    readQuotes: (tx, subject) => readQuotes(tx, subject),
-
     eraseQuotes: async (tx, subject, by) => {
       const erased: string[] = [];
 

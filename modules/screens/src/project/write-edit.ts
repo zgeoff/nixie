@@ -8,7 +8,7 @@ import { readWidgetNames } from '../widgets/read-widget-names.ts';
 import type { EditRefusal, StagedCopy, StagedEdit } from './types.ts';
 
 export interface EditWriteParts {
-  readonly files: Pick<Files, 'save' | 'readMadeWith'>;
+  readonly files: Pick<Files, 'save'>;
   readonly versions: WidgetVersions;
   readonly library: PictureLibrary | null;
   readonly limits: ScreensLimits;

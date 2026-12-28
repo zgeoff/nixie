@@ -3,12 +3,14 @@ import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx, OutsideApply } from '../kernel-parts.ts';
 import type { ActionID, ActionResult, Presence } from '../types.ts';
 import { checkApplied } from './apply-action.ts';
+import { FORGOTTEN_REASON } from './constants.ts';
 import { describeError } from './describe-error.ts';
 import { POLICY_WAITED, judgeAction } from './judge-action.ts';
 import { OutsideDeniedError } from './outside-denied-error.ts';
 import { OutsideFailedError } from './outside-failed-error.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
+import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import type { ActDeps, ActionAsker, WaitMarks } from './types.ts';
 import { writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
@@ -32,15 +34,21 @@ export async function runOutside(deps: ActDeps, request: OutsideRequest): Promis
   const result = ran.result;
   const stored = pickStoredForm(request.installed, result);
 
-  return deps.context.write((ktx) =>
-    writeSettledAs(ktx, {
+  return deps.context.write(async (ktx) => {
+    const isForgotten = await readIsActionForgotten(deps.context.log, ktx, request.actionID);
+
+    if (isForgotten) {
+      return { kind: 'failed', actionID: request.actionID, reason: FORGOTTEN_REASON };
+    }
+
+    return writeSettledAs(ktx, {
       actionID: request.actionID,
       result,
       reads: ran.reads ?? [],
       stored,
       ...(ran.canRetry ? { freesKey: true } : {}),
-    }),
-  );
+    });
+  });
 }
 
 interface RanOutside {

@@ -371,3 +371,32 @@ test('it keeps what the rules of a task cover until the task comes back from a s
     rebuilt: rows.rebuilt.map(pickCovered),
   }).toStrictEqual({ live: [kept], rebuilt: [kept] });
 });
+
+test('it counts a forgotten run’s turns exactly once live and after a rebuild', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendTask(
+    TASK_KINDS.created,
+    'task-1',
+    { isOngoing: true, definition: { ...buildMockDefinition() }, startedBy: null },
+    1000,
+  );
+
+  await ctx.appendRun(
+    TASK_KINDS.runOpened,
+    'run-1',
+    { taskID: 'task-1', threadID: 'thread-1', startedBy: null },
+    1100,
+  );
+
+  await ctx.appendRun(TASK_KINDS.metered, 'run-1', { turns: 1, dollars: 0.5 }, 1200);
+  await ctx.erase({ subject: { type: 'tasks.run', id: 'run-1' } });
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows.live).toMatchObject([
+    { runs: [{ state: 'open', used_turns: 1, used_dollars: 0.5 }] },
+  ]);
+
+  expect(rows.rebuilt).toStrictEqual(rows.live);
+});

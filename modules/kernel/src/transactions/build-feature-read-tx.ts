@@ -293,11 +293,13 @@ async function readOwnActions(
     );
   }
 
-  const read = await scope.readActions(tx, { operation, limit });
+  const actions = await scope.readActions(tx, { operation, limit });
 
-  scope.reads?.push(...read.drawnOn);
+  for (const action of actions) {
+    scope.reads?.push({ type: 'kernel.action', id: action.id });
+  }
 
-  return read.actions;
+  return actions;
 }
 
 // A hold's reason is its owner's words, so a feature sees only the holds on all of nixie and those

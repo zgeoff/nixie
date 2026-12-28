@@ -16,6 +16,6 @@ export function pickAbandonedText(by: AbandonedBy, ownerName: string): string {
     )
     .with('ruling', () => `${formatHeldBack(ownerName)}.`)
     .with('stop', () => "The work this call belonged to stopped, so nixie didn't send it.")
-    .with('forget', () => "Something this call was about was forgotten, so nixie didn't send it.")
+    .with('forget', () => 'A record was forgotten, so nixie cancelled this send.')
     .exhaustive();
 }

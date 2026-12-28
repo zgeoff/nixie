@@ -102,7 +102,6 @@ async function tryOpenSpeech(
       session: opened.session,
       context: context.text,
       given: {
-        sources: [],
         items: [],
       },
     };

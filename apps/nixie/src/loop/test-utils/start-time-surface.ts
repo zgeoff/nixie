@@ -64,7 +64,6 @@ export async function startTimeSurface() {
         name,
         input,
         threadID: 'home/1',
-        seen: [],
         seenItems: [],
         loaded: null,
         signal: new AbortController().signal,

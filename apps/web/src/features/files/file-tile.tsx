@@ -25,7 +25,6 @@ export interface FileTileProps {
   // what a module says of the file, such as "Sent to you"
   readonly mark: string | null;
 
-  // The second argument is true when every file made with this one went too.
   readonly onForgotten: () => void;
 }
 
@@ -46,8 +45,7 @@ export function FileTile(props: FileTileProps): ReactNode {
   const file = props.file;
   const name = formatFileName(file.name);
   const named = { id: file.file, name };
-  const asked = useFileOrigins(file);
-  const forgetNote = asked.origins.find((origin) => origin.forgetNote !== undefined)?.forgetNote;
+  const origins = useFileOrigins(file);
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
 
@@ -61,11 +59,8 @@ export function FileTile(props: FileTileProps): ReactNode {
       <span className={pageStyles.muted}>
         Saved <ShownTime atMs={file.savedAtMs} />
       </span>
-      <FileOrigins origins={asked.origins} />
+      <FileOrigins origins={origins} />
       {props.mark === null ? null : <span className={pageStyles.muted}>{props.mark}</span>}
-      {isForgetting || forgetNote === undefined ? null : (
-        <p className={pageStyles.muted}>{forgetNote}</p>
-      )}
       {isForgetting ? (
         <ForgetConfirmation
           label="Forget this file"
@@ -82,7 +77,7 @@ export function FileTile(props: FileTileProps): ReactNode {
           <Download file={named} />
           <button
             className={pageStyles.button}
-            disabled={isCatchingUp || asked.isPending}
+            disabled={isCatchingUp}
             onClick={() => {
               setForgetting(true);
             }}

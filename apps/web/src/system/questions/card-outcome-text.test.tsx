@@ -48,7 +48,7 @@ function setupTest() {
       streams.opened.at(-1)?.push({
         kind: 'event',
         event: buildMockWireEvent({
-          subject: { type: 'kernel.action', id: 'subject-1' },
+          subject: { type: 'kernel.action', id: 'action-1' },
           eventKind,
         }),
       });

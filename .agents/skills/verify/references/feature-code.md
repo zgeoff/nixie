@@ -16,10 +16,9 @@ each file that the model sends, as the [files map](feature-files.md) says.
   input files. The closed part "What nixie will run" opens to show the program.
 - activity: the code run's row on the "Activity" page opens to show the program, then what it
   printed.
-- forget: the user forgets a code run that wrote a file on the Files page, as the
-  [files map](feature-files.md) says.
-- forgotten-input: the user forgets a file that a program read. What the program printed goes, and
-  the files it wrote stay.
+- forget: forget a file on the [Files page](feature-files.md). You can still open its code run.
+- forgotten-input: forget a file that a program read. You can still see the output and open the
+  files it wrote.
 - skill: a program reads the files of each skill that the call names, under `/skills/`. nixie
   refuses a skill that isn't on the list of the thread that asks, such as one that the user switched
   off.
@@ -56,12 +55,12 @@ bun verify model input
 To check a forgotten input, have a first program write and send a file, and a second one read it and
 write a file of its own, as the [files map](feature-files.md) says. Forget the first file on the
 Files page, and see that the second program's file stays. Then open the second program's row on the
-activity page, and see that its result is forgotten:
+activity page and look for the output you saw before you forgot the file:
 
 ```wringer
 bun verify browser goto /activity
 bun verify browser click --role button --name '▸ Run a bash program in a sandbox with no network → done'
-bun verify browser snapshot --until-text 'was forgotten'
+bun verify browser snapshot
 ```
 
 To check a fetched page as an input, fetch one as the [web map](feature-web.md) says, and take the

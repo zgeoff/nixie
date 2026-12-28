@@ -430,7 +430,6 @@ function buildUse(input: unknown): ToolUse {
     toolUseID: 'use-1',
     name: LISTING.toolName,
     input,
-    seen: [],
     seenItems: [],
     loaded: null,
     signal: new AbortController().signal,

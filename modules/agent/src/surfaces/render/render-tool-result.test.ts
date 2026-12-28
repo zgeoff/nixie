@@ -122,13 +122,13 @@ test.each<[string, ActionResult, string, boolean]>([
     true,
   ],
   [
-    'withdrawn because what it was about was forgotten',
+    'withdrawn when an earlier version forgot a related record',
     {
       kind: 'withdrawn',
       actionID: toTagged<ActionID>('a1'),
       by: { kind: 'forget', subject: { type: 'garden.bed', id: 'b1' } },
     },
-    'Something this call was about was forgotten before your human answered, so it did not run.',
+    'A record was forgotten before your human answered, so it did not run.',
     true,
   ],
   [
@@ -267,7 +267,7 @@ test.each<[string, ActionResult, string, boolean]>([
       actionID: toTagged<ActionID>('a1'),
       outcome: { kind: 'abandoned', by: 'forget' },
     },
-    "Something this call was about was forgotten, so nixie didn't send it.",
+    'A record was forgotten, so nixie cancelled this send.',
     true,
   ],
   [

@@ -184,17 +184,22 @@ test('it keeps the upload once the message that brought it is forgotten', async 
   });
 });
 
-test('#readMadeWith gives the message that brought an upload, even once it is forgotten', async () => {
+test('it lists the origin of an upload even after its message is forgotten', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
   const sent = await host.sendUpload('home', 'fence.png', picture);
-  const before = await host.readMadeWith(sent.file);
+  const before = await host.readList({ file: sent.file });
 
   await host.forgetMessage(sent.message);
 
-  const after = await host.readMadeWith(sent.file);
+  const after = await host.readList({ file: sent.file });
 
-  expect([before, after]).toStrictEqual([{ type: 'shed.sitting', id: sent.message }, before]);
+  const origin = { type: 'shed.sitting', id: sent.message };
+
+  expect([before.files[0]?.['madeWith'], after.files[0]?.['madeWith']]).toStrictEqual([
+    origin,
+    origin,
+  ]);
 });
 
 test('it cuts a secret from a file that a feature stages, and records the size that is left', async () => {

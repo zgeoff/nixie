@@ -27,7 +27,6 @@ export async function readInstructions(
         operation: one.operation,
         name: one.name,
         toolName: one.toolName,
-        seen: use.seen,
         seenItems: [...use.seenItems, ...shownItems],
       },
       use.signal,

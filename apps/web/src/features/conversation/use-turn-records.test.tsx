@@ -94,6 +94,36 @@ test('it reads once when the newest records reach past the oldest message shown'
   expect(rendered.getByText('none')).toBeVisible();
 });
 
+test('it keeps the transcript when another thread is erased', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render([500]);
+
+  await rendered.findByText('rebuilt');
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'agent.thread', id: 'tasks/field' },
+    }),
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'agent.turn-ended',
+      subject: { type: 'agent.thread', id: 'conversation' },
+      clear: { outcome: 'failed' },
+    }),
+  });
+
+  await waitFor(() => {
+    expect(ctx.collectLimits()).toStrictEqual([200, 400, 400]);
+  });
+
+  expect(rendered.getByText('rebuilt')).toBeVisible();
+});
+
 test('it drops the records as a forget lands, though the read after it fails', async () => {
   const ctx = setupTest();
   const rendered = ctx.render([500]);
@@ -106,7 +136,7 @@ test('it drops the records as a forget lands, though the read after it fails', a
     kind: 'event',
     event: buildMockWireEvent({
       eventKind: 'events.erased',
-      subject: { type: 'agent.thread', id: 'subject-1' },
+      subject: { type: 'agent.thread', id: 'conversation' },
     }),
   });
 
@@ -142,7 +172,7 @@ test('it drops the records as a forget lands while the read of an earlier page i
     kind: 'event',
     event: buildMockWireEvent({
       eventKind: 'events.erased',
-      subject: { type: 'agent.thread', id: 'subject-1' },
+      subject: { type: 'agent.thread', id: 'conversation' },
     }),
   });
 
@@ -188,7 +218,7 @@ test('it reads the records again after a forget, which may take the words of a s
     kind: 'event',
     event: buildMockWireEvent({
       eventKind: 'events.erased',
-      subject: { type: 'agent.thread', id: 'subject-1' },
+      subject: { type: 'agent.thread', id: 'conversation' },
     }),
   });
 

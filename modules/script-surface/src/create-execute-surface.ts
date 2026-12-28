@@ -6,7 +6,7 @@ import { sandboxes } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import { threads } from '@heynixie/threads';
 import type { Step } from '@heynixie/threads';
-import { OUTCOME_SUBJECT_TYPE, SURFACE_OPERATIONS } from './constants.ts';
+import { OUTCOME_SUBJECT_TYPE, SCRIPT_SUBJECT_TYPE, SURFACE_OPERATIONS } from './constants.ts';
 import { openExecute } from './execute/open-execute.ts';
 import { makeFunctionPicker } from './functions/make-function-picker.ts';
 import { buildReadResult } from './operations/build-read-result.ts';
@@ -189,7 +189,7 @@ export function createExecuteSurface(options: CreateExecuteSurfaceOptions) {
       kit.worker({
         name: 'endings',
         everyMs: ENDINGS_LOOK_MS,
-        wakesOn: { forgets: true, subjectTypes: ['kernel.stop'] },
+        wakesOn: { forgets: [SCRIPT_SUBJECT_TYPE], subjectTypes: ['kernel.stop'] },
         runsWhileHeld: true,
         work: async (context) => {
           const openIDs = await context.read((tx) => readOpenIDs(tx));

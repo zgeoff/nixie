@@ -15,6 +15,7 @@ import {
   THREADS_SERVICE,
   THREAD_KINDS,
   THREAD_SUBJECT_TYPE,
+  WAIT_SUBJECT_TYPE,
 } from '../constants.ts';
 import { text } from '../messages/own-types.ts';
 import { readDelivered } from '../messages/read-delivered.ts';
@@ -355,7 +356,7 @@ export function createThreadsService(
 
     // A forgotten wait ends in a pause too, and tells its source, so the source's timers stop.
     runsWhileHeld: true,
-    wakesOn: { forgets: true },
+    wakesOn: { forgets: [WAIT_SUBJECT_TYPE] },
     work: (ctx) => runWaitsCheck(ctx, triggerDeps, sourceGoneMs),
   });
 

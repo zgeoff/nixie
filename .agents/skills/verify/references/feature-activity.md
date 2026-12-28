@@ -16,8 +16,7 @@ you can open each tool it used, and forget what the tool was given and what came
 - forget: in the conversation, press "Used 1 tool" under a turn that ended, open a tool, and press
   "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list, and its words go.
 - working-line: beside the spinner, a line appears in a turn that has used a tool and is 6 seconds
-  old. It goes when a card waits, when you forget anything, and when the turn ends. After a forget,
-  the spinner stays alone until the next turn.
+  old. You stop seeing it when a card waits or the turn ends.
 
 ## How a user reaches it
 
@@ -42,7 +41,7 @@ bun verify browser click --role button --name Send
 bun verify browser snapshot --until-text 'Counting the herons'
 ```
 
-To see the line go, forget an earlier message while the turn is held.
+Forget an earlier message while the turn is held. Check that the turn continues.
 
 After the turn, stay on the page. Wait for "The count is in.", then click "Used 4 tools" and a
 "notebook_write" by their refs, because each button's name starts with an arrow. Press "Forget",
@@ -58,8 +57,6 @@ bun verify db query "select seq, kind, erased, payload is null as is_empty from 
 
 - The conversation lists only the tools of a turn that ended while the page was open. A reload drops
   the list, so open the tool before you leave the page.
-- When you forget something in the middle of a turn, nixie starts the turn's model request again.
-  Queue a second reply before you forget, or the turn fails.
 - When a turn never asks for its queued working line, the line stays in the queue and answers the
   next turn's request.
 - When you leave the conversation and come back in the same turn, the same line shows again within a

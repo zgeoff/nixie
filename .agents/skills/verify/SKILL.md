@@ -126,10 +126,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   the item's short ID:
   `db query "select kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where short_id = '<short ID>'"`.
   An erased event keeps its row and loses its payload, which held the text.
-- `model received` counts every request since `up` or `action reset-data`. To check that a forgotten
-  text stays out of later requests, use a text that no other check sends, so only your own requests
-  change the count. Count the requests that hold it just before the forget, and again after the next
-  turn. Expect the same count.
+- Check a separate copy too. Have the assistant read a note, forget the note, then open the
+  transcript. You should still see what the assistant read. A later model request can repeat it.
 - Click an entry or one of several buttons with the same name by its ref, from the last
   `browser snapshot`: `browser click --ref <ref>`.
 

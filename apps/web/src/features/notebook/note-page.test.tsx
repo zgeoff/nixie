@@ -31,7 +31,6 @@ function setupTest() {
       ],
       next: null,
     },
-    'notebook.list-linking': { notes: [] },
   });
 }
 
@@ -613,7 +612,7 @@ test('it asks what a forget takes, then forgets the version you were asked about
     forgot: stub.calls.find((call) => call.operation === 'notebook.forget')?.input,
   }).toStrictEqual({
     asked:
-      "Forget “Spare key” for good? It goes with its 3 versions and its 1 link. You are looking at version 1, and every version goes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.Forget for goodKeep",
+      'Forget “Spare key” for good? It goes with its 3 versions and its 1 link. You are looking at version 1, and every version goes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you made yourself can still contain it. nixie refreshes managed backups if enabled.Forget for goodKeep',
     status: 'The note is forgotten.',
     forgot: { noteID: 'note-1', version: 3 },
   });

@@ -190,6 +190,15 @@ test('it imports an already erased record as erased, with no key, payload or att
     },
   ]);
 
+  const subject = { type: 'history.thread', id: 'main' };
+
+  const erased = await ctx.read(async (tx) => ({
+    alreadyErased: await ctx.log.readIsErased(tx, subject),
+    erasedHere: await ctx.log.readIsErased(tx, subject, 0),
+  }));
+
+  expect(erased).toStrictEqual({ alreadyErased: true, erasedHere: false });
+
   const read = await ctx.read(async (tx) => ({
     envelope: await ctx.log.readEnvelope(tx, 'old-forgotten'),
     payload: await ctx.log.readPayload(tx, 'old-forgotten'),
