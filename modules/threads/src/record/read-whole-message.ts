@@ -7,9 +7,9 @@ import { scrubTextValue } from './scrub-text-value.ts';
 import { toRecordEntry } from './to-record-entry.ts';
 import type { RecordPage } from './types.ts';
 
-// unknown-message: no thread holds words under the ID. inside-character: start falls between the
-// two halves of one character, which no page's next ever does. past-end: start is at or past the
-// end of the text, which no page's next ever is.
+// unknown-message: no thread the caller may read holds words under the ID. inside-character: start
+// falls between the two halves of one character, which no page's next ever does. past-end: start is
+// at or past the end of the text, which no page's next ever is.
 export type WholeMessagePage =
   | { readonly kind: 'page'; readonly page: RecordPage }
   | { readonly kind: 'unknown-message' }
@@ -28,10 +28,14 @@ export interface WholeRead {
 
   // The types that hold words.
   readonly types: readonly string[];
+
+  // Whether the caller may read the thread that holds the message.
+  readonly canRead: (threadID: string) => Promise<boolean>;
 }
 
-// One page of one message of any thread, from a place in its text. The page counts the whole
-// result, its pasted spans included. A forgotten message reads as one page with no text.
+// One page of one message of any thread the caller may read, from a place in its text. The page
+// counts the whole result, its pasted spans included. A forgotten message reads as one page with no
+// text.
 export async function readWholeMessage(
   tx: ReadTx<ThreadsScope>,
   read: WholeRead,
@@ -45,7 +49,8 @@ export async function readWholeMessage(
     .where('state', 'in', ['unread', 'taken', 'shown'])
     .executeTakeFirst();
 
-  if (row === undefined) {
+  // Before the words are opened, so no answer about their length or state reaches the caller.
+  if (row === undefined || !(await read.canRead(row.thread_id))) {
     return { kind: 'unknown-message' };
   }
 

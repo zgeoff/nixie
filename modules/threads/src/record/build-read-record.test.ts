@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Actor, WriteTx } from '@heynixie/kernel';
+import type { Actor, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
@@ -10,6 +10,7 @@ import { buildDesk, buildScript } from '../test-utils/index.ts';
 import type { DeskScope } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
 import type { PastedSpan, Text } from '../types.ts';
+import type { CanReadRecord } from './types.ts';
 
 async function setupTest() {
   const user: Actor = { id: 'user', label: 'User' };
@@ -29,6 +30,8 @@ async function setupTest() {
 
   const secrets = new Set<string>();
 
+  // Who may read which thread, open to all until a test narrows it.
+  const audience: { mayRead: CanReadRecord } = { mayRead: () => Promise.resolve(true) };
   const session = buildFakeEncoderSession({ meanings: { flat: 1, apartment: 1, cake: 2 } });
 
   const searching = search.create({
@@ -51,6 +54,7 @@ async function setupTest() {
     isKindNamed: () => true,
     wakeLimit: { times: 4, tells: 'home' },
     isRecordSearchable: true,
+    canReadRecord: (wired, caller, threadID) => audience.mayRead(wired, caller, threadID),
     scrubText: (text) =>
       [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
   });
@@ -80,6 +84,18 @@ async function setupTest() {
     description: service.owner.operations['threads.read'].description,
     clock: host.clock,
     answers,
+    audience,
+    readAs: async (actorID: 'user' | 'assistant', cause: readonly SubjectRef[], input: object) => {
+      const actor = actorID === user.id ? user : assistant;
+
+      const result = await host.host
+        .capability(actor, ['threads.read'], { cause })
+        .actByName('threads.read', input);
+
+      return result.kind === 'done' ? pageSchema.parse(result.value) : result;
+    },
+    forgetMessage: (threadID: string, messageID: string) =>
+      inDesk((tx) => desk.work.forgetMessage(tx.wired, threadID, messageID)),
     writeSecret: (secret: string) => {
       secrets.add(secret);
     },
@@ -864,4 +880,134 @@ test('it refuses threads.read to a run narrowed without it', async () => {
   const transcript = await ctx.readTranscript();
 
   expect(transcript).toContain('threads.read: {"kind":"unreachable"}');
+});
+
+test.each([
+  { read: 'browses it', input: {} },
+  { read: 'browses its newest first', input: { newestFirst: true } },
+  { read: 'searches it by words', input: { query: 'beans' } },
+  { read: 'searches it by meaning, before any meaning is ready', input: { about: 'flat' } },
+])('it refuses a thread the caller may not read as an unknown one when it $read', async (row) => {
+  const ctx = await setupTest();
+  const id = await ctx.startJob('beans', 'plant the beans');
+
+  ctx.audience.mayRead = (_wired, _caller, threadID) => Promise.resolve(threadID !== id);
+
+  const read = await ctx.readPage({ ...row.input, threadID: id, include: ['others'] });
+
+  expect(read).toStrictEqual({
+    actionID: expect.any(String),
+    kind: 'refused',
+    refusal: { kind: 'unknown-thread' },
+    sentence: 'There is no such thread.',
+  });
+});
+
+test.each([
+  { read: 'whole', input: {} },
+  { read: 'from a place in its text', input: { after: 'm2' } },
+  { read: 'past its end', input: { after: 'm999' } },
+])(
+  'it refuses a message of a thread the caller may not read as an unknown one when asked for it $read',
+  async (row) => {
+    const ctx = await setupTest();
+    const id = await ctx.startJob('beans', 'plant the beans');
+    const listed = await ctx.readPage({ include: ['others'] }, id);
+
+    const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
+
+    ctx.audience.mayRead = (_wired, _caller, threadID) => Promise.resolve(threadID !== id);
+
+    const read = await ctx.readPage({ ...row.input, messageID });
+
+    expect(read).toStrictEqual({
+      actionID: expect.any(String),
+      kind: 'refused',
+      refusal: { kind: 'unknown-message' },
+      sentence: 'There is no message with words under that ID.',
+    });
+  },
+);
+
+test('it refuses a forgotten message of a thread the caller may not read as an unknown one', async () => {
+  const ctx = await setupTest();
+  const id = await ctx.startJob('beans', 'plant the beans');
+  const listed = await ctx.readPage({ include: ['others'] }, id);
+
+  const messageID = 'entries' in listed ? (listed.entries[0]?.messageID ?? '') : '';
+
+  await ctx.forgetMessage(id, messageID);
+
+  ctx.audience.mayRead = (_wired, _caller, threadID) => Promise.resolve(threadID !== id);
+
+  const read = await ctx.readPage({ messageID });
+
+  expect(read).toStrictEqual({
+    actionID: expect.any(String),
+    kind: 'refused',
+    refusal: { kind: 'unknown-message' },
+    sentence: 'There is no message with words under that ID.',
+  });
+});
+
+test('it refuses the own thread of a run that may not read it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.say('when is the party');
+
+  ctx.audience.mayRead = () => Promise.resolve(false);
+
+  const read = await ctx.readPage({});
+
+  expect(read).toStrictEqual({
+    actionID: expect.any(String),
+    kind: 'refused',
+    refusal: { kind: 'unknown-thread' },
+    sentence: 'There is no such thread.',
+  });
+});
+
+test('it reads the other threads as before when one is kept from the caller', async () => {
+  const ctx = await setupTest();
+  const id = await ctx.startJob('beans', 'plant the beans');
+
+  await ctx.tell('home', { text: 'the gate is open' });
+
+  ctx.audience.mayRead = (_wired, _caller, threadID) => Promise.resolve(threadID !== id);
+
+  const read = await ctx.readTexts({ include: ['others'] });
+
+  expect(read).toStrictEqual([['others', 'the gate is open']]);
+});
+
+test('it reads a thread kept from the assistant for the user when the audience lets the user', async () => {
+  const ctx = await setupTest();
+  const id = await ctx.startJob('beans', 'plant the beans');
+
+  ctx.audience.mayRead = (_wired, caller) => Promise.resolve(caller.actorID === 'user');
+
+  const read = await ctx.readAs('user', [], { threadID: id, include: ['others'] });
+
+  expect(read).toMatchObject({ entries: [{ text: 'plant the beans' }], next: null });
+});
+
+test("it asks who may read a script's starter with the whole cause of the script's call", async () => {
+  const ctx = await setupTest();
+
+  const asked: unknown[] = [];
+
+  ctx.audience.mayRead = (_wired, caller, threadID) => {
+    asked.push({ caller, threadID });
+
+    return Promise.resolve(true);
+  };
+
+  const cause = [
+    { type: 'threads.thread', id: 'script' },
+    { type: 'threads.thread', id: 'home' },
+  ];
+
+  await ctx.readAs('assistant', cause, {});
+
+  expect(asked).toStrictEqual([{ caller: { actorID: 'assistant', cause }, threadID: 'home' }]);
 });

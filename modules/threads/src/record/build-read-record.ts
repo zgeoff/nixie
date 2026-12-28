@@ -13,7 +13,7 @@ import type { RecordCursor } from './pick-record-cursor.ts';
 import { readFoundPage } from './read-found-page.ts';
 import { readRecordPage } from './read-record-page.ts';
 import { readWholeMessage } from './read-whole-message.ts';
-import type { RecordPage } from './types.ts';
+import type { CanReadRecord, RecordPage } from './types.ts';
 
 const speaker = z.enum(['user', 'assistant', 'others']);
 
@@ -156,14 +156,18 @@ const DEFAULT_LIMIT = 20;
 // The least likeness that a search by meaning counts as a match.
 const MIN_SIMILARITY = 0.3;
 
-// Reads what was said on a thread: the words it was sent and the words it said. Every thread whose
-// run holds the operation may read every other. listWordTypes gives the types of message that hold
-// words, known once the host starts.
-export function buildReadRecord(
-  search: SearchQueries,
-  listWordTypes: () => readonly string[],
-  scrubText: (text: string) => string,
-): ReadRecordOperation {
+export interface ReadRecordDeps {
+  readonly search: SearchQueries;
+
+  // The types of message that hold words, known once the host starts.
+  readonly listWordTypes: () => readonly string[];
+  readonly scrubText: (text: string) => string;
+  readonly canReadRecord: CanReadRecord;
+}
+
+// Reads what was said on a thread: the words it was sent and the words it said. A run that holds the
+// operation reads each thread that canReadRecord lets its caller read.
+export function buildReadRecord(deps: ReadRecordDeps): ReadRecordOperation {
   return {
     description: DESCRIPTION,
     toolName: 'log_read',
@@ -178,18 +182,20 @@ export function buildReadRecord(
     prepare: (request) =>
       request.about === undefined
         ? Promise.resolve({ kind: 'none', reason: 'no-text' })
-        : search.encodeQuery(request.about),
+        : deps.search.encodeQuery(request.about),
     apply: async (tx, request, vector) => {
       const cursor = pickRecordCursor(request.after);
       const readerID = findAskingThread(tx.action.cause);
+      const caller = { actorID: tx.action.actor.id, cause: tx.action.cause };
+      const canRead = (threadID: string) => deps.canReadRecord(tx.wired, caller, threadID);
 
       if (request.messageID !== undefined) {
         const start = cursor.kind === 'message' ? cursor.start : 0;
 
         const read = await readWholeMessage(
           tx,
-          { messageID: request.messageID, start, readerID, types: listWordTypes() },
-          scrubText,
+          { messageID: request.messageID, start, readerID, types: deps.listWordTypes(), canRead },
+          deps.scrubText,
         );
 
         return read.kind === 'page' ? done(read.page) : refuse({ kind: read.kind });
@@ -197,7 +203,13 @@ export function buildReadRecord(
 
       const threadID = request.threadID ?? readerID;
 
-      if (threadID === null || (await readThreadRow(tx, threadID)) === null) {
+      // A thread the caller may not read answers as one that does not exist, ahead of any refusal
+      // that only a real thread could get.
+      if (
+        threadID === null ||
+        (await readThreadRow(tx, threadID)) === null ||
+        !(await canRead(threadID))
+      ) {
         return refuse({ kind: 'unknown-thread' as const });
       }
 
@@ -207,7 +219,7 @@ export function buildReadRecord(
 
       const filter: RecordFilter = {
         threadID,
-        types: listWordTypes(),
+        types: deps.listWordTypes(),
         include: request.include ?? ['user', 'assistant'],
         ...(request.from === undefined ? {} : { fromMs: request.from }),
         ...(request.to === undefined ? {} : { toMs: request.to }),
@@ -225,7 +237,7 @@ export function buildReadRecord(
             limit,
             readerID,
           },
-          scrubText,
+          deps.scrubText,
         );
 
         return done(page);
@@ -235,7 +247,7 @@ export function buildReadRecord(
       // that waits for its vector never holds this one up.
       const covered = request.about === undefined ? null : await readCoveredIDs(tx, filter);
 
-      const found = search.readHits({
+      const found = deps.search.readHits({
         text: request.query ?? '',
         query: vector,
         isEveryWord: true,
@@ -262,7 +274,7 @@ export function buildReadRecord(
           limit,
           readerID,
         },
-        scrubText,
+        deps.scrubText,
       );
 
       return done(page);

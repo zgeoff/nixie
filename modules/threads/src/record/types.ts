@@ -1,4 +1,4 @@
-import type { WiredRead, WiredTx } from '@heynixie/kernel';
+import type { SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { PastedSpan } from '../messages/types.ts';
 import type { Message } from '../types.ts';
 
@@ -35,6 +35,18 @@ export interface RecordPage {
   // Pass it back as after for the next page, or null on the last.
   readonly next: string | null;
 }
+
+// Who asks to read what was said, as the kernel knows the read's action.
+export interface RecordCaller {
+  readonly actorID: string;
+  readonly cause: readonly SubjectRef[];
+}
+
+export type CanReadRecord = (
+  wired: WiredRead,
+  caller: RecordCaller,
+  threadID: string,
+) => Promise<boolean>;
 
 export type ReadRecord = (
   wired: WiredRead,

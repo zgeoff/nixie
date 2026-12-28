@@ -9,7 +9,7 @@ import type {
 import type { THREADS_SERVICE } from '../constants.ts';
 import type { WakeLimit } from '../messages/write-delivery.ts';
 import type { ReadRecordOperation } from '../record/build-read-record.ts';
-import type { ReadRecord } from '../record/types.ts';
+import type { CanReadRecord, ReadRecord } from '../record/types.ts';
 import type { ReadRestoredOperation } from '../restores/build-read-restored.ts';
 import type { ListWaitsOperation } from '../triggers/operations/build-list-waits.ts';
 import type { StopWaitOperation } from '../triggers/operations/build-stop-wait.ts';
@@ -57,6 +57,10 @@ export interface ThreadsOptions {
   // Offers threads.read, which reads the record and searches it, and needs search.create() in the
   // plan. Left out, nothing reads the record but the user's own view.
   readonly isRecordSearchable?: true;
+
+  // Asked by threads.read before it shows a thread's words, the caller's own too; no reads as not
+  // found. readRecord, the user's own view, never asks. Left out, threads.read reads every thread.
+  readonly canReadRecord?: CanReadRecord;
 
   // Takes every known secret out of a text, for the reads that page or shorten one.
   readonly scrubText?: (text: string) => string;

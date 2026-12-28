@@ -535,7 +535,14 @@ export function createThreadsService(
     ...[...known.types].flatMap(([name, type]) => (type.hasWords === true ? [name] : [])),
   ];
 
-  const read = kit.operation(buildReadRecord(record.search, listWordTypes, record.scrubText));
+  const read = kit.operation(
+    buildReadRecord({
+      search: record.search,
+      listWordTypes,
+      scrubText: record.scrubText,
+      canReadRecord: options.canReadRecord ?? allowEveryRead,
+    }),
+  );
 
   return {
     ...parts,
@@ -569,4 +576,9 @@ function listStepWork(installed: InstalledUse): readonly Effect[] {
   return isRunnable(use) && use[runnerKey].options.reaches !== undefined
     ? [`${installed.feature}.step`]
     : [];
+}
+
+// Stands in for a canReadRecord the distribution leaves out.
+function allowEveryRead(): Promise<boolean> {
+  return Promise.resolve(true);
 }
