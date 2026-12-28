@@ -1,17 +1,34 @@
 import { expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineFeature, done, field, listOperations } from '@heynixie/kernel';
 import { countCalls, manualClock, readOutside, startTestHost } from '@heynixie/kernel/test-utils';
+import { createRules } from '@heynixie/rules';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
+import { listNixieSurfaces } from '../loop/list-nixie-surfaces.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { assembleNixie } from './assemble-nixie.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
+import { buildNixieFeatures } from './build-nixie-features.ts';
+import type { NixieFeatures } from './build-nixie-features.ts';
+import { buildNixieTables } from './build-nixie-tables.ts';
+import type { NixieTables } from './build-nixie-tables.ts';
 import { buildNixie } from './build-nixie.ts';
 import { LONG_QUESTION_OPERATIONS, TASK_SETTING_TOOLS } from './constants.ts';
+import { makeNixieReach } from './make-nixie-reach.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
+import { startInlineNixie } from './test-utils/start-inline-nixie.ts';
 import { buildTestNixie } from './test-utils/start-test-nixie.ts';
+import type { UntypedFeature } from './types.ts';
 
 function setupTest() {
   return {
@@ -24,6 +41,71 @@ function setupTest() {
         ...(code === undefined ? {} : { code }),
         ...(mountedSecrets === undefined ? {} : { mountedSecrets }),
       }),
+
+    // Starts nixie on an installed store with rules that take the assistant's work as delegated by a
+    // guest, whom they can't resolve while isResolved is false.
+    startDelegated: async () => {
+      const stack = createTestStack();
+
+      const folder = await mkdtemp(join(tmpdir(), 'nixie-delegated-'));
+
+      stack.defer(() => rm(folder, { recursive: true, force: true }));
+
+      const store = await writeInstalledStore(folder);
+
+      const clock = manualClock(systemClock.now());
+      const callers = { isResolved: true };
+
+      const started = await startInlineNixie(
+        { ...store, homeZone: 'UTC' },
+        { clock, ids: systemIDs, log: throwHookFailure },
+        {
+          buildNixie: (actors, parts) => {
+            const built = buildNixieFeatures(
+              actors,
+              parts,
+              makeNixieReach((): NixieTables => tables),
+              listNixieSurfaces,
+            );
+
+            const ruling = createRules({
+              maxMandateHours: 24,
+              grants: null,
+              consent: buildNixieConsent(actors, { canTap: false, isPresent: () => false }),
+              readZone: () => Promise.resolve('UTC'),
+              readCallers: () => {
+                const guest = { actor: { id: 'guest', label: 'a guest' }, cause: [] };
+                const chain = callers.isResolved ? [guest] : null;
+
+                return Promise.resolve(chain);
+              },
+            });
+
+            const features: [...NixieFeatures['features'], ...UntypedFeature[]] = [
+              ...built.features,
+            ];
+
+            features.splice(
+              features.findIndex((feature) => feature.name === 'rules'),
+              1,
+              ruling.feature,
+            );
+
+            const tables = buildNixieTables(parts, features);
+
+            return assembleNixie(actors, parts, { ...built, ruling }, tables);
+          },
+        },
+      );
+
+      invariant(started.kind === 'started', () => `no start: ${JSON.stringify(started)}`);
+
+      stack.defer(async () => {
+        await started.nixie.stop({ graceMs: 0 });
+      });
+
+      return { nixie: started.nixie, clock, callers };
+    },
 
     // Starts a host under the rules' own policy that installs the rules beside one feature,
     // whose action uses a named thing, and installs no assistant. The policy reads who is signed in.
@@ -326,5 +408,68 @@ test('it lets a rule allow an action by the short ID of the thing it uses, on a 
     value: { kind: 'unlocked' },
     sources: [],
     changed: expect.any(String),
+  });
+});
+
+test("it holds your approval while who asked for it can't be resolved, and runs it once they can", async () => {
+  const delegated = await setupTest().startDelegated();
+
+  const nixie = delegated.nixie;
+
+  await nixie.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask before a reminder', ruling: 'ask', effects: ['reminders.set'] },
+  });
+
+  const asked = await nixie.host
+    .capability(nixie.actors.assistant, ['reminders.set'])
+    .act('reminders.set', {
+      name: 'Gate',
+      note: 'Oil the gate',
+      when: { at: delegated.clock.now() + 86_400_000 },
+    });
+
+  invariant(asked.kind === 'asked', () => `the reminder asks: ${JSON.stringify(asked)}`);
+
+  const cards = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(cards.kind === 'done', `the cards read ended ${cards.kind}`);
+
+  const card = cards.value.find((question) => question.id === asked.questionID);
+
+  invariant(card?.description.kind === 'drawn', 'the card is open');
+
+  delegated.callers.isResolved = false;
+
+  const answered = await nixie.you.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  expect(answered).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: expect.toBeArray(),
+    value: {
+      kind: 'held',
+      by: [
+        {
+          subject: { type: 'kernel.actor', id: nixie.actors.assistant.id },
+          reason: 'kernel.unresolved-caller',
+          sinceMs: expect.any(Number),
+        },
+      ],
+    },
+  });
+
+  delegated.callers.isResolved = true;
+
+  await waitFor(async () => {
+    delegated.clock.advance(60_000);
+
+    const read = await nixie.you.act('kernel.result', { actionID: asked.actionID });
+
+    expect(read).toMatchObject({ value: { result: { kind: 'done' } } });
   });
 });
