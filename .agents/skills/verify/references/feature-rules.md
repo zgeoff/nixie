@@ -23,8 +23,7 @@ a while with a mandate, a set of allow rules that ends by itself.
   action, even when the action lets nixie do more. A rule from the assistant never lifts that
   question.
 - host: `nixie rules`, `nixie proposals` and `nixie mandates` list, answer and end the same things
-  on the machine that runs nixie. Can't be driven with `bun verify`, which has no command that runs
-  the nixie CLI.
+  on the machine that runs nixie.
 
 ## How a user reaches it
 
@@ -81,6 +80,15 @@ bun verify action script-reply --text 'It is on.'
 
 To check the condition, open the rule under its mandate, and test `memory.remember` with
 `{"text":"The user keeps bees.","subject":"owner"}` in "Input, as a JSON object".
+
+To run a host command on `local`, take `cli` and `db` from `data.endpoints` of `bun verify status`,
+and run `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> rules list`. Run the others the same
+way, with these words in place of `rules list`:
+
+- `proposals list` shows the cards that wait, each with its `shortID`.
+- `proposals approve <shortID>` or `proposals reject <shortID> --reason '<text>'` answers a card.
+  Queue a reply first, for the turn that the answer starts.
+- `mandates list` shows the mandates in force, and `mandates end <mandate>` ends one.
 
 To open a card that gives a task its rules, queue the reply below and send a message. The card pops
 up in the conversation, and waits in `/approvals` too. Press "Let the task run without asking" on
