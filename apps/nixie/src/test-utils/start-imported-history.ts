@@ -271,8 +271,7 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
         .act('images.read', { imageID: field.id('images.image').parse(imageID) });
     },
 
-    // Forgets the message of the conversation that says exactly the text.
-    forgetMessage: async (text: string) => {
+    readMessageID: async (text: string) => {
       const read = await nixie.you.act('conversation.read', {});
 
       invariant(read.kind === 'done', `the read ended ${read.kind}`);
@@ -281,13 +280,12 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
 
       invariant(message !== undefined, `no message says ${text}`);
 
-      const forgotten = await nixie.you.act('conversation.forget', {
-        messageID: message.messageID,
-      });
+      return message.messageID;
+    },
+    forgetMessage: async (messageID: string) => {
+      const forgotten = await nixie.you.act('conversation.forget', { messageID });
 
       invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
-
-      return { messageID: message.messageID, state: await readMessageState(message.messageID) };
     },
 
     readPublishedRevision: async (widgetID: string) => {
