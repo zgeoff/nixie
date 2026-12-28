@@ -2029,16 +2029,73 @@ test.each([
   },
 );
 
-test('it withdraws approval after the run ends for a tool removed and restored during the run', async () => {
+test.each([
+  {
+    actions: ['yard_plant', 'shed_paint'],
+    kept: 'yard.plant',
+    effects: ['yard.plant', 'shed.paint'],
+  },
+  { actions: ['shed'], kept: 'shed.paint', effects: ['shed.order', 'shed.paint'] },
+])(
+  'it withdraws approval after a run that narrowed $actions to $kept and restored it',
+  async (row) => {
+    const ctx = await setupTest({ isRuled: true });
+
+    const taskID = await ctx.createTask({
+      name: 'Borders',
+      brief: 'Plant asters.',
+      when: ctx.daily,
+      actions: row.actions,
+    });
+
+    await ctx.answer('approve');
+
+    const gate = Promise.withResolvers<void>();
+
+    ctx.script(
+      { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Borders') },
+      { text: 'Good.', when: ctx.isForConversation },
+    );
+
+    await ctx.pass(3_600_000);
+    await ctx.act('tasks.change', { taskID, actions: [row.kept] });
+
+    const removed = await ctx.act('rules.list', {});
+
+    await ctx.act('tasks.change', { taskID, actions: row.actions });
+
+    const during = await ctx.act('rules.list', {});
+
+    gate.resolve();
+
+    await ctx.settle();
+
+    const original = expect.objectContaining({
+      body: expect.objectContaining({ effects: row.effects }),
+    });
+
+    expect({ removed, during, after: await ctx.act('rules.list', {}) }).toStrictEqual({
+      removed: [original],
+      during: [original],
+      after: [expect.objectContaining({ body: expect.objectContaining({ effects: [row.kept] }) })],
+    });
+  },
+);
+
+test.each([
+  { places: ['address ivy@seed.example', 'address elm@seed.example'] },
+  { places: ['address'] },
+])('it keeps only the address retained when a run narrowed and restored $places', async (row) => {
+  const places = row.places;
+
   const ctx = await setupTest({ isRuled: true });
 
-  const actions = ['yard_plant', 'shed_paint'];
-
   const taskID = await ctx.createTask({
-    name: 'Borders',
-    brief: 'Plant asters.',
+    name: 'Plots',
+    brief: 'Plant tulips.',
     when: ctx.daily,
-    actions,
+    actions: ['yard_plant'],
+    places,
   });
 
   await ctx.answer('approve');
@@ -2046,16 +2103,16 @@ test('it withdraws approval after the run ends for a tool removed and restored d
   const gate = Promise.withResolvers<void>();
 
   ctx.script(
-    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Borders') },
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Plots') },
     { text: 'Good.', when: ctx.isForConversation },
   );
 
   await ctx.pass(3_600_000);
-  await ctx.act('tasks.change', { taskID, actions: ['yard_plant'] });
 
-  const removed = await ctx.act('rules.list', {});
+  const original = await ctx.act('rules.list', {});
 
-  await ctx.act('tasks.change', { taskID, actions });
+  await ctx.act('tasks.change', { taskID, places: ['address ivy@seed.example'] });
+  await ctx.act('tasks.change', { taskID, places });
 
   const during = await ctx.act('rules.list', {});
 
@@ -2063,17 +2120,72 @@ test('it withdraws approval after the run ends for a tool removed and restored d
 
   await ctx.settle();
 
-  const original = expect.objectContaining({
-    body: expect.objectContaining({ effects: ['yard.plant', 'shed.paint'] }),
+  const after = await ctx.act('rules.list', {});
+
+  expect(during).toStrictEqual(original);
+
+  expect(after).toIncludeSameMembers([
+    expect.objectContaining({
+      body: expect.objectContaining({ impact: { destinations: 'none', widensAccess: false } }),
+    }),
+    expect.objectContaining({
+      body: expect.objectContaining({
+        impact: {
+          destinations: [{ kind: 'address', in: ['ivy@seed.example'] }],
+          widensAccess: false,
+        },
+      }),
+    }),
+  ]);
+});
+
+test('it keeps a fresh approval for a place restored during a run', async () => {
+  const ctx = await setupTest({ isRuled: true });
+
+  const places = ['address fern@seed.example'];
+
+  const taskID = await ctx.createTask({
+    name: 'Herbs',
+    brief: 'Plant thyme.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
   });
 
-  expect({ removed, during, after: await ctx.act('rules.list', {}) }).toStrictEqual({
-    removed: [original],
-    during: [original],
-    after: [
-      expect.objectContaining({ body: expect.objectContaining({ effects: ['yard.plant'] }) }),
-    ],
-  });
+  await ctx.answer('approve');
+  await ctx.act('tasks.change', { taskID, places });
+  await ctx.answer('reject');
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Herbs') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, places: [] });
+  await ctx.act('tasks.change', { taskID, places });
+  await ctx.answer('approve');
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.act('rules.list', {});
+
+  expect(after).toIncludeSameMembers([
+    expect.objectContaining({
+      body: expect.objectContaining({ impact: { destinations: 'none', widensAccess: false } }),
+    }),
+    expect.objectContaining({
+      body: expect.objectContaining({
+        impact: {
+          destinations: [{ kind: 'address', in: ['fern@seed.example'] }],
+          widensAccess: false,
+        },
+      }),
+    }),
+  ]);
 });
 
 test('it keeps a fresh approval for a tool restored during a run', async () => {

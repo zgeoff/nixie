@@ -120,6 +120,27 @@ test.each<{
   expect(collected).toStrictEqual({ kinds: [], lines: [], mayRefuse: row.mayRefuse });
 });
 
+test.each([
+  ['LEE@EXAMPLE.ORG', ['notebook.write']],
+  ['lee@outside.test', []],
+  ['excepted@example.org', []],
+])('it checks whether the deny of %s can stop a call inside a wildcard', (id, mayRefuse) => {
+  const collected = collectRefusedPlaces({
+    rules: [
+      {
+        name: 'blocked',
+        ruling: 'deny',
+        impact: { destinations: [{ kind: 'address', in: [id] }] },
+        except: [{ impact: { destinations: [{ kind: 'address', in: ['excepted@example.org'] }] } }],
+      },
+    ],
+    actions: [buildMockRuledAction()],
+    places: [{ line: 'address *@example.org', place: { kind: 'address', id: '*@example.org' } }],
+  });
+
+  expect(collected).toStrictEqual({ kinds: [], lines: [], mayRefuse });
+});
+
 test('it names no place for an ask', () => {
   const collected = collectRefusedPlaces({
     rules: [{ name: 'ask', ruling: 'ask', impact: { destinations: [{ kind: 'address' }] } }],

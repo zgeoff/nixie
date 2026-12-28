@@ -62,7 +62,7 @@ export interface Grants {
     tx: WriteTx<RulesScope>,
     subject: SubjectRef,
     grant: Pick<Grant, 'operations' | 'places'>,
-    history?: readonly (readonly [seq: number, operations: readonly string[]])[],
+    history?: readonly (readonly [seq: number, kept: Pick<Grant, 'operations' | 'places'>])[],
   ) => Promise<void>;
 }
 
@@ -188,6 +188,7 @@ export function createGrants(deps: GrantsDeps): Grants {
     tx: WriteTx<RulesScope>,
     row: WrittenRow,
     has: Pick<TrimmedRule, 'effects' | 'places'>,
+    earlier: readonly Pick<TrimmedRule, 'effects' | 'places'>[],
   ): Promise<void> => {
     const held = await readHeld(tx, row);
 
@@ -196,7 +197,7 @@ export function createGrants(deps: GrantsDeps): Grants {
     }
 
     const head = held.head;
-    const trimmed = pickTrimmed({ ...has, ...held.rule });
+    const trimmed = pickTrimmed({ ...has, ...held.rule }, earlier);
 
     if (trimmed.kind === 'leave') {
       return;
@@ -278,9 +279,10 @@ export function createGrants(deps: GrantsDeps): Grants {
 
       const current = readEffects(grant.operations);
 
-      const earlier = history.map(([seq, operations]) => ({
+      const earlier = history.map(([seq, kept]) => ({
         seq,
-        effects: readEffects(operations),
+        effects: readEffects(kept.operations),
+        places: kept.places,
       }));
 
       for (const row of rows) {
@@ -295,15 +297,12 @@ export function createGrants(deps: GrantsDeps): Grants {
                 .where('kind', 'in', ['write', 'edit'])
                 .executeTakeFirst();
 
-        const effects = earlier.reduce(
-          (kept, change) =>
-            written !== undefined && written.seq < change.seq
-              ? kept.intersection(change.effects)
-              : kept,
-          current,
+        await writeOneTrimmed(
+          tx,
+          row,
+          { effects: current, places: grant.places },
+          earlier.filter((change) => written !== undefined && written.seq < change.seq),
         );
-
-        await writeOneTrimmed(tx, row, { effects, places: grant.places });
       }
     },
     writeTakenBack: async (tx, from) => {

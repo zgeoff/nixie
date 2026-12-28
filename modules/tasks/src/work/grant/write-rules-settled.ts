@@ -1,10 +1,13 @@
 import type { WriteTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { pickEventWords } from '../../state/pick-event-words.ts';
 import type { TasksScope } from '../../types.ts';
 import { pickGivenChoice } from '../choice/pick-given-choice.ts';
 import { pickKeptOperations } from '../choice/pick-kept-operations.ts';
 import { readTaskTools } from '../read-task-tools.ts';
 import { parseDefinition } from '../state/parse-definition.ts';
+import { parseSealedPlaces } from '../state/parse-sealed-places.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
 import { readWholeTask } from '../state/read-whole-task.ts';
@@ -49,25 +52,30 @@ export async function writeRulesSettled(
       pickGivenChoice(definition, parts.options.settingTools),
     );
 
-  const changes =
+  // Each change stores the previous definition. Its places stay sealed in the event that set it.
+  const intermediate =
     openedSeq === undefined
       ? []
       : await tx.db
-          .selectFrom('tasks_changes')
-          .select(['seq', 'before_definition'])
-          .where('task_id', '=', taskID)
-          .where('kind', '=', 'changed')
-          .where('seq', '>', openedSeq)
-          .orderBy('seq')
+          .selectFrom('tasks_changes as later')
+          .innerJoin('tasks_changes as prior', 'prior.change_id', 'later.before_event_id')
+          .select(['prior.seq', 'prior.definition_event_id', 'later.before_definition'])
+          .where('later.task_id', '=', taskID)
+          .where('later.kind', '=', 'changed')
+          .where('later.seq', '>', openedSeq)
+          .where('prior.seq', '>', openedSeq)
+          .orderBy('prior.seq')
           .execute();
 
-  // Each intermediate definition stands from one change until the next, which stores it.
-  const history = changes.flatMap((change, index) => {
-    const next = changes[index + 1];
+  const payloads = await tx.readPayloads(intermediate.map((change) => change.definition_event_id));
 
-    return next === undefined || next.before_definition === null
-      ? []
-      : [[change.seq, pickOperations(parseDefinition(next.before_definition))] as const];
+  const history = intermediate.map((change) => {
+    invariant(change.before_definition !== null, 'a change keeps the previous definition');
+
+    const sealed = pickEventWords(payloads.get(change.definition_event_id), parseSealedPlaces);
+    const operations = pickOperations(parseDefinition(change.before_definition));
+
+    return [change.seq, { operations, places: sealed?.places ?? [] }] as const;
   });
 
   await rules.trim(

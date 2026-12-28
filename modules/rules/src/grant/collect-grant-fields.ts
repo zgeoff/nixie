@@ -1,6 +1,7 @@
 import { renderQuoted } from '../mandate/render-quoted.ts';
 import { collectWiderPlaces } from './collect-wider-places.ts';
 import { renderPlaces } from './render-places.ts';
+import { toPlaceEntry } from './to-place-entry.ts';
 import type { Grant } from './types.ts';
 
 interface CardField {
@@ -17,7 +18,8 @@ export function collectGrantFields(grant: Grant): readonly CardField[] {
     (operation) => had?.operations.includes(operation) !== true,
   );
 
-  const places = had === null ? grant.places : collectWiderPlaces(grant.places, had.places);
+  const listed = grant.places.filter((place) => toPlaceEntry(place).kind !== 'payment-frame');
+  const places = had === null ? listed : collectWiderPlaces(listed, had.places);
 
   return [
     ...(tools.length === 0

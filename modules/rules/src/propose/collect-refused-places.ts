@@ -1,3 +1,5 @@
+import { PLACE_LIST_NAME } from '../constants.ts';
+import { isPlacesMatch } from '../match/is-places-match.ts';
 import { isSiteKind } from '../match/is-site-kind.ts';
 import type { RuleBody, RuledAction, RuledPlace } from '../types.ts';
 import { isMetBy } from './is-met-by.ts';
@@ -63,7 +65,12 @@ export function collectRefusedPlaces(
         return [action.operation];
       }
 
-      if (matching.length > 0) {
+      if (
+        matching.length > 0 ||
+        (possible !== undefined &&
+          place.id.includes('*') &&
+          rules.some((rule) => isPartlyDenied(rule, action, place)))
+      ) {
         possible?.add(action.operation);
       }
 
@@ -118,6 +125,28 @@ function buildReachingAction(action: RuledAction, place: RuledPlace): RuledActio
       contacts: isSiteKind(place.kind) ? [place] : [],
     },
   };
+}
+
+function isPartlyDenied(rule: RuleBody, action: RuledAction, pattern: RuledPlace): boolean {
+  const destinations = rule.impact?.destinations;
+
+  if (destinations === undefined || destinations === 'none') {
+    return false;
+  }
+
+  const reach = [{ kind: pattern.kind, in: [pattern.id] }];
+
+  return destinations.some((entry) =>
+    (entry.in ?? []).some((id) => {
+      if (id.includes('*') || PLACE_LIST_NAME.test(id)) {
+        return false;
+      }
+
+      const reaching = buildReachingAction(action, { kind: entry.kind, id });
+
+      return isPlacesMatch(reach, reaching.impact, true) && isMetBy(rule, reaching);
+    }),
+  );
 }
 
 function collectWholeKinds(rule: RuleBody): string[] {

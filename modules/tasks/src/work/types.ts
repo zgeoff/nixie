@@ -115,7 +115,7 @@ export interface TaskRules {
     [
       task: SubjectRef,
       kept: Pick<TaskGrant, 'operations' | 'places'>,
-      history?: readonly (readonly [seq: number, operations: readonly string[]])[],
+      history?: readonly (readonly [seq: number, kept: Pick<TaskGrant, 'operations' | 'places'>])[],
     ],
     void
   >;
