@@ -23,13 +23,10 @@ takes a passkey tap.
 
 ## How to drive it
 
-Add a passkey from the lock screen, then add the account of
-[sign-in-to-account](feature-sign-in-to-account.md) and lock it:
+Add a passkey on `/passkeys`, as the [devices map](feature-devices.md) says. Then add the account of
+[sign-in-to-account](feature-sign-in-to-account.md), and lock it:
 
 ```wringer
-bun verify browser click --role button --name 'Lock now'
-bun verify browser click --role button --name 'Add a passkey'
-bun verify browser click --role button --name 'Open with your passkey'
 bun verify browser goto /vault
 bun verify browser click --role button --name 'Set up locks'
 bun verify browser snapshot --until-text 'Your recovery code'
