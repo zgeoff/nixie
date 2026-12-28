@@ -45,7 +45,7 @@ import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import type { ThreadSkills } from '@heynixie/skills';
-import { pickTaskTools, pickToolName, toTaskID } from '@heynixie/tasks';
+import { pickToolName, toTaskID } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
@@ -73,12 +73,14 @@ import type { NixieTasksOptions } from '../tasks/build-nixie-tasks.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
+import { collectNixieOperations } from './collect-nixie-operations.ts';
 import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
 import { logUnusedPrompts } from './log-unused-prompts.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeThreadNames } from './make-thread-names.ts';
+import { pickNixieTaskTools } from './pick-nixie-task-tools.ts';
 import { SESSION_PARTS } from './session-parts.ts';
 import { TOOL_WORDING } from './tool-wording.ts';
 
@@ -372,24 +374,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const surfaces = needs.listSurfaces(execute);
 
-  const collectOperations = (features: readonly Feature[]) =>
-    Object.fromEntries(
-      [...features, threading.owner].flatMap((feature) => Object.entries(feature.operations)),
-    );
-
-  const listTools = () => {
-    const features = reach.listFeatures();
-
-    return pickTaskTools({
-      grantable: reach.listGrantable(),
-      usable: reach.forKind(TASKS_FEATURE),
-      triggers: NIXIE_TRIGGERS,
-      operations: collectOperations(features),
-      features,
-      surfaces,
-    });
-  };
-
   const listTriggers = () => {
     const usable = reach.forKind(TASKS_FEATURE);
 
@@ -401,12 +385,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const tasked = buildNixieTasks({
     threadID: CONVERSATION_THREAD_ID,
-    listTools,
+    listTools: () => pickNixieTaskTools({ reach, threadsOwner: threading.owner, surfaces }),
     listTriggers,
     settingTools: TASK_SETTING_TOOLS,
     pickSkills: skilling.pickNamed,
     accounts: needs.taskAccounts,
-    toToolName: (operation) => pickToolName(operation, collectOperations(reach.listFeatures())),
+    toToolName: (operation) =>
+      pickToolName(operation, collectNixieOperations([...reach.listFeatures(), threading.owner])),
     readPassed: telling.readPassed,
     renderSystem: (_wired, task) =>
       Promise.resolve(
@@ -524,9 +509,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
     // What keeps a send that the user stopped from going.
     guardPolicy: chatting.guardPolicy,
-
-    listTaskTools: () =>
-      listTools().map((tool) => ({ name: tool.name, operation: tool.operation })),
     features: [
       chatting.feature,
       skilling.feature,

@@ -18,8 +18,8 @@ import { z } from 'zod';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
-import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { listNixieTaskTools } from '../start/test-utils/list-nixie-task-tools.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
@@ -1915,7 +1915,7 @@ test("it lets you open a file that the conversation's code wrote", async () => {
 });
 
 test('it names the operation each task tool runs, under its tool name', () => {
-  const tools = buildListedNixie().built.assistant.listTaskTools();
+  const tools = listNixieTaskTools();
 
   expect(tools.filter((tool) => tool.operation.startsWith('reminders.'))).toStrictEqual([
     { name: 'reminders_set', operation: 'reminders.set' },
@@ -1928,9 +1928,7 @@ test('it names the operation each task tool runs, under its tool name', () => {
 });
 
 test('it lets a task be granted the code tools with no code runner, so a job keeps its grant', () => {
-  const names = buildListedNixie()
-    .built.assistant.listTaskTools()
-    .map((tool) => tool.name);
+  const names = listNixieTaskTools().map((tool) => tool.name);
 
   expect(names.filter((name) => /^(?:code_|files_send)/u.test(name)).toSorted()).toStrictEqual([
     'code_run',

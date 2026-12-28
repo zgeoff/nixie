@@ -11,6 +11,7 @@ import { buildNixie } from './build-nixie.ts';
 import { LONG_QUESTION_OPERATIONS, TASK_SETTING_TOOLS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
+import { listNixieTaskTools } from './test-utils/list-nixie-task-tools.ts';
 import { buildTestNixie } from './test-utils/start-test-nixie.ts';
 
 function setupTest() {
@@ -263,7 +264,7 @@ test('it gives the conversation and a task the activity, and only you what a pas
   const built = ctx.build();
 
   const conversation = new Set(built.capabilities.forKind('conversation'));
-  const tasks = new Set(built.built.assistant.listTaskTools().map((tool) => tool.operation));
+  const tasks = new Set(listNixieTaskTools().map((tool) => tool.operation));
 
   expect({
     conversation: ['kernel.activity', 'kernel.result'].map((operation) =>
@@ -277,8 +278,7 @@ test('it gives the conversation and a task the activity, and only you what a pas
 });
 
 test('it knows each memory tool that a task may hold and the tool that opens a moment, so a task without memory gets none', () => {
-  const ctx = setupTest();
-  const tasks = ctx.build().built.assistant.listTaskTools();
+  const tasks = listNixieTaskTools();
 
   expect(
     tasks

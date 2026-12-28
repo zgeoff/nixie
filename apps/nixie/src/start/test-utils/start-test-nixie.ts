@@ -1,5 +1,6 @@
 import type { AgentSurface } from '@heynixie/agent';
 import type { Network } from '@heynixie/network';
+import type { NixieReach } from '../../loop/build-nixie-assistant.ts';
 import { listNixieSurfaces } from '../../loop/list-nixie-surfaces.ts';
 import type { NixieExecute } from '../../loop/list-nixie-surfaces.ts';
 import { assembleNixie } from '../assemble-nixie.ts';
@@ -94,12 +95,35 @@ export function buildTestNixie(
     return buildNixie(actors, parts);
   }
 
-  const built = buildNixieFeatures(
-    actors,
-    parts,
-    makeNixieReach((): NixieTables => tables),
-    surfaces?.listSurfaces ?? listNixieSurfaces,
-  );
+  return wireTestNixie(actors, parts, add, surfaces).nixie;
+}
+
+interface WiredTestNixie {
+  readonly nixie: Nixie;
+
+  // What the assistant was wired with, which the plan doesn't hold.
+  readonly reach: NixieReach;
+  readonly surfaces: readonly AgentSurface[];
+}
+
+// The same plan, beside what its assistant reads the tables and the model's surfaces through.
+export function wireTestNixie(
+  actors: Actors,
+  parts: NixieParts,
+  add?: AddToNixie,
+  surfaces?: PickedSurfaces,
+): WiredTestNixie {
+  const reach = makeNixieReach((): NixieTables => tables);
+  const listSurfaces = surfaces?.listSurfaces ?? listNixieSurfaces;
+  const listed: AgentSurface[] = [];
+
+  const built = buildNixieFeatures(actors, parts, reach, (execute) => {
+    const own = listSurfaces(execute);
+
+    listed.push(...own);
+
+    return own;
+  });
 
   const added = add?.(built.vault, built.spending, built) ?? { features: [], rows: {} };
 
@@ -127,7 +151,7 @@ export function buildTestNixie(
     grantable: keepRows(addRows(own.grantable, added.rows), isKept),
   };
 
-  return assembleNixie(actors, parts, built, tables);
+  return { nixie: assembleNixie(actors, parts, built, tables), reach, surfaces: listed };
 }
 
 // The table without the rows that the test takes out, whichever way a caller reads it.
