@@ -120,7 +120,7 @@ test('it lets a page with its own live reader finish a pending request', async (
 
   onTestFinished(observer.subscribe(() => {}));
 
-  const pending = ctx.queryClient.fetchQuery(options);
+  const pending = ctx.queryClient.query(options);
 
   ctx.dropper.dropOldReads(['beds']);
   reply.resolve('A row of lavender');

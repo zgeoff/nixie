@@ -14,7 +14,7 @@ export async function dropActionWords(
     .getQueriesData<readonly ActionRecord[]>({ queryKey })
     .filter(
       ([key, records]) =>
-        records?.some((record) => record.id === actionID) ||
+        records?.some((record) => record.id === actionID) === true ||
         queryClient.isFetching({ queryKey: key, exact: true }) > 0,
     );
 

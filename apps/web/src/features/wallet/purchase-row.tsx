@@ -59,7 +59,9 @@ export function PurchaseRow(props: PurchaseRowProps): ReactNode {
           call={{ operation: 'wallet.forget', input: { purchaseID: purchase.purchaseID } }}
           question="Forget what you bought and its private checkout page? The shop, date and amounts stay."
           shownBy="wallet.read"
-          onClosed={() => setForget('closed')}
+          onClosed={() => {
+            setForget('closed');
+          }}
           onForgotten={() => {
             setForget('forgotten');
             void queryClient.invalidateQueries({ queryKey: buildOperationKey('wallet.read') });
@@ -71,7 +73,9 @@ export function PurchaseRow(props: PurchaseRowProps): ReactNode {
           className={pageStyles.button}
           type="button"
           disabled={isCatchingUp}
-          onClick={() => setForget('asking')}
+          onClick={() => {
+            setForget('asking');
+          }}
         >
           Forget item
         </button>

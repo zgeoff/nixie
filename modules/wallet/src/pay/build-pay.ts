@@ -131,17 +131,13 @@ export function buildPay<View extends CheckoutView>(kit: WalletKit, plan: PayOpt
         const sent = outcome.kind === 'done' ? outcome.sent : null;
         const mayHavePaid = outcome.kind === 'done' || outcome.mayHaveGone === true;
 
-        if (sent?.kind === 'unsent' || !mayHavePaid) {
-          // The item was kept while payment was pending. No purchase will own it.
-          await tx.forget({ type: ITEM_SUBJECT_TYPE, id: intent.itemID });
+        if (sent === null || sent.kind === 'unsent') {
+          // Keep the item only when a purchase could have gone through.
+          await (sent === null && mayHavePaid
+            ? writeUnconfirmedEnd(tx, plan, intent)
+            : tx.dropWords({ type: ITEM_SUBJECT_TYPE, id: intent.itemID }));
 
-          return sent?.kind === 'unsent' ? sent.refusal : undefined;
-        }
-
-        if (sent === null) {
-          await writeUnconfirmedEnd(tx, plan, intent);
-
-          return;
+          return sent?.refusal;
         }
 
         if (sent.kind === 'unconfirmed' && sent.page !== null) {

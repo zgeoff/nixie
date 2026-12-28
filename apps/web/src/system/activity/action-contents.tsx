@@ -121,8 +121,8 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
       {props.shows === 'input-and-result' &&
         done?.sources?.map((subject) => {
-          const SourceControl = modules.find((module) =>
-            module.subjects?.types.includes(subject.type),
+          const SourceControl = modules.find(
+            (module) => module.subjects?.types.includes(subject.type) === true,
           )?.SourceControl;
 
           return SourceControl === undefined ? null : (

@@ -37,7 +37,9 @@ export function ForgetRun(props: SourceControlProps): ReactNode {
         label="Forget run"
         question="Forget this run and its private output files? Saved files and tool results stay."
         shownBy={props.shownBy}
-        onClosed={() => setState('closed')}
+        onClosed={() => {
+          setState('closed');
+        }}
         onForgotten={() => {
           setState('forgotten');
           props.onForgotten?.(run);
@@ -51,7 +53,9 @@ export function ForgetRun(props: SourceControlProps): ReactNode {
       type="button"
       className={pageStyles.button}
       disabled={isCatchingUp}
-      onClick={() => setState('asking')}
+      onClick={() => {
+        setState('asking');
+      }}
     >
       Forget run
     </button>

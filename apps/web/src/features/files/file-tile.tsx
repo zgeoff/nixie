@@ -52,7 +52,7 @@ export function FileTile(props: FileTileProps): ReactNode {
   const madeWith = file.madeWith;
 
   const SourceControl = useWebModules().find(
-    (module) => madeWith !== null && module.subjects?.types.includes(madeWith.type),
+    (module) => madeWith !== null && module.subjects?.types.includes(madeWith.type) === true,
   )?.SourceControl;
 
   const isCatchingUp = useCatchingUp('files.list');
