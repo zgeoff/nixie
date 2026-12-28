@@ -181,7 +181,88 @@ test('it names only the approvals and sends cancelled by this stop outside the v
   expect(line).toBeVisible();
 });
 
-test('it keeps the cancellation recorded by an earlier stop as a separate answer', async () => {
+test('it shows a cancelled approval once when a late answer finds its card closed by the stop', async () => {
+  const ctx = setupTest();
+
+  const closedState = {
+    kind: 'answered',
+    byActorID: 'actor-you',
+    choice: 'reject',
+    atMs: ctx.startMs + 4000,
+    presence: null,
+    answeredFrom: { type: 'kernel.action', id: 'stop-1' },
+  } as const;
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records:
+      isRecord(input) && 'query' in input
+        ? [
+            buildMockActionRecord({
+              id: 'answer-1',
+              operation: 'kernel.answer',
+              atMs: ctx.startMs + 5000,
+            }),
+            buildMockActionRecord({
+              id: 'stop-1',
+              operation: 'conversation.stop',
+              atMs: ctx.startMs + 4000,
+            }),
+          ]
+        : [
+            buildMockActionRecord({
+              id: 'action-1',
+              operation: 'web.fetch',
+              cause: [{ type: 'threads.thread', id: 'conversation' }],
+            }),
+          ],
+    nextAfterSeq: 2,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
+  ctx.stub.updateValueByInput('kernel.questions', (input) =>
+    isRecord(input) && input['state'] === 'answered'
+      ? [buildMockQuestion({ operation: 'web.fetch', state: closedState })]
+      : [],
+  );
+
+  ctx.stub.updateValueByInput('kernel.result', (input) =>
+    isRecord(input) && input['actionID'] === 'answer-1'
+      ? {
+          result: {
+            kind: 'done',
+            actionID: 'answer-1',
+            value: {
+              kind: 'closed',
+              state: closedState,
+              result: {
+                kind: 'rejected',
+                actionID: 'action-1',
+                note: 'The conversation was stopped.',
+              },
+            },
+          },
+          input: { kind: 'present', value: { choice: 'approve' } },
+        }
+      : {
+          result: { kind: 'done', actionID: 'stop-1', value: { stopped: [] } },
+          input: { kind: 'present', value: { sendIDs: [] } },
+        },
+  );
+
+  const page = renderConversation(ctx.stub);
+
+  await page.rendered.findByText('Stopped. Cancelled web.fetch.');
+
+  const lines = page.rendered.getAllByText(/Cancelled/u);
+
+  expect(lines.map((line) => line.textContent)).toStrictEqual(['Stopped. Cancelled web.fetch.']);
+});
+
+test('it shows no cancellation for an approval you rejected with the same note as a stop', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('agent.turns', []);
@@ -190,6 +271,11 @@ test('it keeps the cancellation recorded by an earlier stop as a separate answer
     records:
       isRecord(input) && 'query' in input
         ? [
+            buildMockActionRecord({
+              id: 'stop-1',
+              operation: 'conversation.stop',
+              atMs: ctx.startMs + 5000,
+            }),
             buildMockActionRecord({
               id: 'answer-1',
               operation: 'kernel.answer',
@@ -209,23 +295,129 @@ test('it keeps the cancellation recorded by an earlier stop as a separate answer
     isStoppedEarly: false,
   }));
 
+  ctx.stub.updateValueByInput('kernel.questions', (input) =>
+    isRecord(input) && input['state'] === 'answered'
+      ? [
+          buildMockQuestion({
+            operation: 'web.fetch',
+            state: {
+              kind: 'answered',
+              byActorID: 'actor-you',
+              choice: 'reject',
+              atMs: ctx.startMs + 4000,
+              presence: null,
+              answeredFrom: null,
+            },
+          }),
+        ]
+      : [],
+  );
+
+  ctx.stub.updateValueByInput('kernel.result', (input) =>
+    isRecord(input) && input['actionID'] === 'answer-1'
+      ? {
+          result: {
+            kind: 'done',
+            actionID: 'answer-1',
+            value: {
+              kind: 'answered',
+              result: {
+                kind: 'rejected',
+                actionID: 'action-1',
+                note: 'The conversation was stopped.',
+              },
+            },
+          },
+          input: { kind: 'present', value: { choice: 'reject' } },
+        }
+      : {
+          result: { kind: 'done', actionID: 'stop-1', value: { stopped: [] } },
+          input: { kind: 'present', value: { sendIDs: [] } },
+        },
+  );
+
+  const page = renderConversation(ctx.stub);
+
+  await page.rendered.findByText('Stopped.');
+
+  expect(page.rendered.queryByText(/Cancelled/u)).toBeNull();
+});
+
+test('it names an approval in the line of its stop when the answer to its card arrives late', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateValueByInput('kernel.activity', (input) => ({
+    records:
+      isRecord(input) && 'query' in input
+        ? [
+            buildMockActionRecord({
+              id: 'stop-1',
+              operation: 'conversation.stop',
+              atMs: ctx.startMs + 4000,
+            }),
+          ]
+        : [],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  }));
+
   ctx.stub.updateValue('kernel.result', {
-    result: {
-      kind: 'done',
-      actionID: 'answer-1',
-      value: {
-        kind: 'answered',
-        result: { kind: 'rejected', actionID: 'action-1', note: 'The conversation was stopped.' },
-      },
-    },
-    input: { kind: 'present', value: { choice: 'reject' } },
+    result: { kind: 'done', actionID: 'stop-1', value: { stopped: [] } },
+    input: { kind: 'present', value: { sendIDs: [] } },
   });
 
   const page = renderConversation(ctx.stub);
 
-  const line = await page.rendered.findByText('Cancelled web.fetch.');
+  await page.rendered.findByText('Stopped.');
 
-  expect(line).toBeVisible();
+  page.open();
+
+  // the opened stream reads the history once more by itself
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.filter(
+        (call) =>
+          call.operation === 'kernel.questions' &&
+          isRecord(call.input) &&
+          call.input['state'] === 'answered',
+      ),
+    ).toHaveLength(2);
+  });
+
+  ctx.stub.updateValueByInput('kernel.questions', (input) =>
+    isRecord(input) && input['state'] === 'answered'
+      ? [
+          buildMockQuestion({
+            operation: 'web.fetch',
+            state: {
+              kind: 'answered',
+              byActorID: 'actor-you',
+              choice: 'reject',
+              atMs: ctx.startMs + 4000,
+              presence: null,
+              answeredFrom: { type: 'kernel.action', id: 'stop-1' },
+            },
+          }),
+        ]
+      : [],
+  );
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'kernel.question-answered',
+      subject: { type: 'kernel.question', id: 'question-1' },
+    }),
+  );
+
+  await waitFor(() => {
+    ctx.timer.advance(1000);
+
+    expect(page.rendered.getByText('Stopped. Cancelled web.fetch.')).toBeVisible();
+  });
 });
 
 test('it offers a retry when the stop history fails to load', async () => {
