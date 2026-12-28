@@ -30,7 +30,7 @@ test('it reads the manifest of a set', () => {
 
 test('it reads a set with a staged copy of its files', () => {
   const ctx = setupTest();
-  const manifest = { ...ctx.manifest, stagedFiles: ['sealed'], why: 'schedule' };
+  const manifest: Manifest = { ...ctx.manifest, stagedFiles: ['sealed'], why: 'schedule' };
 
   expect(parseManifest(JSON.stringify(manifest))).toStrictEqual(manifest);
 });

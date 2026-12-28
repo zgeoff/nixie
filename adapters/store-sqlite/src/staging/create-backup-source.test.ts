@@ -80,8 +80,12 @@ async function setupTest() {
   return {
     hooks,
     forget,
-    removeFolder: () => rmSync(filesDir, { recursive: true }),
-    removeStagedFile: () => rmSync(join(staged, 'files', saved.value)),
+    removeFolder: () => {
+      rmSync(filesDir, { recursive: true });
+    },
+    removeStagedFile: () => {
+      rmSync(join(staged, 'files', saved.value));
+    },
     id: saved.value,
     stage: () => source.copyStore(staged),
     check: () => source.openCopy(staged),

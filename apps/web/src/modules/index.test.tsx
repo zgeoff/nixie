@@ -23,6 +23,7 @@ import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
 import { burstQuietMs } from '../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../system/live/live-provider.tsx';
 import { collectWatchedOperations } from '../system/modules/collect-watched-operations.ts';
+import type { LiveWatch } from '../system/modules/types.ts';
 import type { CardOutcome } from '../system/questions/pick-question-cards.ts';
 import { QuestionCard } from '../system/questions/question-card.tsx';
 import { QuestionsPage } from '../system/questions/questions-page.tsx';
@@ -82,9 +83,13 @@ test.each([
 test('it refreshes file reads and widget text without refreshing unrelated lists on file erasure', () => {
   const wallet = buildWalletModule({ cardsPage: '/cards', linkPayer: () => null });
 
-  const watches = [filesModule, screensModule, imagesModule, callsModule, wallet].flatMap(
-    (module) => module.watches ?? [],
-  );
+  const watches = [
+    filesModule,
+    screensModule,
+    imagesModule,
+    callsModule,
+    wallet,
+  ].flatMap<LiveWatch>((module) => module.watches ?? []);
 
   expect(collectWatchedOperations(watches, 'events.erased', 'files.file')).toStrictEqual([
     'files.list',

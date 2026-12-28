@@ -41,7 +41,7 @@ export function buildMomentsModule(options: MomentsModuleOptions): WebModule<'mo
         ? []
         : [
             {
-              eventKindPrefix: 'events.erased',
+              eventKindPrefix: 'events.erased' as const,
               subjectPrefixes: [options.memory.type],
               operations: ['moments.read', 'moments.find-items'] as const,
             },
