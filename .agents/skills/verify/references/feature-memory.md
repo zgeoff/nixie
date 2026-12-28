@@ -22,9 +22,10 @@ moves, pins, retires, restores, forgets and exports facts there.
 - export: "Export" saves a file from the browser. Can't be driven: the page says that it saved the
   file, and no command reads the download.
 - host: `nixie memory-show`, `memory-edit`, `memory-retire`, `memory-restore`, `memory-forget`,
-  `memory-pin` and `memory-unpin` do what an opened fact's buttons do, and
-  `nixie reset --only memories` forgets every fact. Can't be driven with `bun verify`, which has no
-  command that runs the nixie CLI.
+  `memory-pin` and `memory-unpin` do what an opened fact's buttons do. On `local`, take `db` and
+  `cli` from `data.endpoints` in `bun verify status`. To forget every fact in the test store, run
+  `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> reset --only memories --yes`. Without
+  `--yes`, nixie explains the reset and exits with status 2.
 
 ## How a user reaches it
 

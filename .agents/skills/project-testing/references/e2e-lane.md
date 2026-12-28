@@ -7,13 +7,22 @@ of the real nixie. rig builds it once, before the tests, from the `nixie` progra
 [`run-fault-nixie.ts`](../../../../apps/nixie/src/test-utils/recover/run-fault-nixie.ts), starts
 nixie's own command. The product holds no fault point, and the release build refuses the entry.
 
+## Ship backups
+
+Outside CI, set `NIXIE_RESTIC_BINARY` to the path of the restic executable. Otherwise the tests that
+use restic in [ship-backups.test.ts](../../../../apps/backup-job/e2e/ship-backups.test.ts) and
+[ship-backup.test.ts](../../../../apps/nixie/e2e/ship-backup.test.ts) skip even with restic on
+`PATH`.
+
 ## Name a fault point
 
 Pass `start` of
 [`createFaultNixie`](../../../../apps/nixie/src/test-utils/recover/create-fault-nixie.ts) a fault
-point, written `<moment>:<event kind>`, such as `before-commit:conversation.posted`. nixie kills
+point, written `<moment>:<event kind>`, such as `before-commit:threads.delivered`. nixie kills
 itself with SIGKILL at the first commit of a transaction that appends an event of that kind.
 
+- Use the kind stored in `events_log`. For a posted message, `conversation.posted` is the message
+  type.
 - Use `before-commit` to lose the transaction. nixie dies before it sends the commit to SQLite.
 - Use `after-commit` to keep the transaction and lose everything after it. nixie dies after SQLite
   commits, before its own code gets SQLite's answer.
