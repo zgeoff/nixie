@@ -42,6 +42,7 @@ import type {
   AnsweredAsk,
   Question,
   QuestionState,
+  ReadFileFacts,
   UserEdit,
   WithdrawnBy,
 } from './asks/types.ts';
@@ -488,13 +489,6 @@ export interface ListedActor {
 }
 
 export type ListActors = () => readonly ListedActor[];
-
-export type ReadFileFacts = WiredReadPort<[file: SubjectRef], FileFacts | null>;
-
-export interface FileFacts {
-  readonly name: string;
-  readonly type: string;
-}
 
 export interface ActorRole {
   readonly role: string;

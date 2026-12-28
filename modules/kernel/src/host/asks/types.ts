@@ -8,6 +8,7 @@ import type {
   QuestionID,
   SendID,
   UnknownReason,
+  WiredReadPort,
 } from '../../types.ts';
 import type { PolicyFacts, RulingReason } from '../types.ts';
 
@@ -87,6 +88,13 @@ export interface Question<Choice extends string = string> {
   // When the user put it off until, or null. It can be answered before then.
   readonly laterUntilMs: number | null;
   readonly state: QuestionState<Choice>;
+}
+
+export type ReadFileFacts = WiredReadPort<[file: SubjectRef], FileFacts | null>;
+
+export interface FileFacts {
+  readonly name: string;
+  readonly type: string;
 }
 
 // What an open question asks about, for a reader that draws no card, such as the one that tells the
