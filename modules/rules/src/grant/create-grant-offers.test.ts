@@ -210,7 +210,7 @@ test.each([
     effects: rules.map((body) => body?.effects),
   }).toStrictEqual({
     added: [{ label: 'Added tools', value: row.operation }],
-    effects: [row.effects, ['garden.sow']],
+    effects: [[...row.effects], ['garden.sow']],
   });
 });
 

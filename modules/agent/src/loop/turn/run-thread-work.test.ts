@@ -2154,7 +2154,7 @@ test.each([
   }).toStrictEqual({
     waiting: 1,
     models: ['greenhouse-1', row.model, row.model],
-    renewals: row.renewals,
+    renewals: [...row.renewals],
   });
 });
 

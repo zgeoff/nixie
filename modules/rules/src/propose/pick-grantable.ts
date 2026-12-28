@@ -6,7 +6,9 @@ export function pickGrantable(
   hasPlaces: boolean,
   operation: GrantedOperation,
 ): GrantedOperation | null {
-  const left = hasPlaces ? consent.alwaysAsk : [...consent.alwaysAsk, ...consent.neverStanding];
+  const left: readonly string[] = hasPlaces
+    ? consent.alwaysAsk
+    : [...consent.alwaysAsk, ...consent.neverStanding];
 
   if (left.includes(operation.operation)) {
     return null;
