@@ -5,8 +5,9 @@ import type { ReadZone } from '@heynixie/timers';
 import type { ConversationInbox, ThreadPorts, ThreadTables } from '../thread/types.ts';
 
 export interface CreateConversationOptions extends ThreadPorts {
-  // The actor ID of the installed assistant, which every thread runs as.
-  readonly agentID: string;
+  // The registry's ID of the original agent, which every thread runs as, or null when nothing binds
+  // it. It is never an actor ID. Without it, no thread starts or takes a message and no agent reads one.
+  readonly readOriginalAgentID: (wired: WiredRead) => Promise<string | null>;
 
   // The actor IDs whose actions are the user's own.
   readonly userIDs: readonly string[];

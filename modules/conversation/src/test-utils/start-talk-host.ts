@@ -24,7 +24,7 @@ const THREAD = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
 
 type TalkHostOptions = Pick<
   TestConversationOptions,
-  'renderCompaction' | 'renderSystem' | 'checkModel' | 'findToolOperations'
+  'renderCompaction' | 'renderSystem' | 'checkModel' | 'findToolOperations' | 'readOriginalAgentID'
 > & {
   // Operations every thread may call, beside the yard's.
   readonly operations?: readonly string[];
@@ -127,6 +127,21 @@ export async function startTalkHost(options: TalkHostOptions = {}) {
           cause: [THREAD, { type: 'threads.thread', id: 'task-1' }],
         })
         .actByName('yard.mail', { to: 'Sam' }),
+
+    // The agent as it acts from one of its runner threads.
+    agentAt: (inboxID: string) =>
+      testHost.host.capability(
+        assistant,
+        [
+          'conversation.create',
+          'conversation.send',
+          'conversation.history',
+          'conversation.find',
+          'conversation.read',
+          'conversation.forget',
+        ],
+        { cause: [{ type: 'threads.thread', id: inboxID }] },
+      ),
     asking,
     jobs,
     updates,

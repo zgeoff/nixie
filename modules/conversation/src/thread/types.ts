@@ -144,7 +144,7 @@ export type PublicationRow = ThreadTables['conversation_publications'];
 export interface ThreadParts {
   readonly options: Pick<
     CreateConversationOptions,
-    | 'agentID'
+    | 'readOriginalAgentID'
     | 'userIDs'
     | 'checkModel'
     | 'findToolOperations'
@@ -175,6 +175,9 @@ export interface ThreadParts {
 export type Caller =
   | { readonly kind: 'user' }
   | { readonly kind: 'inbox'; readonly inbox: CallerInbox }
+
+  // The agent from an inbox whose binding does not hold, which reaches nothing.
+  | { readonly kind: 'unbound' }
   | { readonly kind: 'other' };
 
 export interface CallerInbox {

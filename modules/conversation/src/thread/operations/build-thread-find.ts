@@ -33,7 +33,9 @@ export function buildThreadFind(kit: ChatKit, parts: ThreadParts) {
       });
 
       // A blind review gets no list, so it learns of no other work.
-      if (caller.kind === 'other' || (caller.kind === 'inbox' && caller.inbox.isBlind)) {
+      const isListed = caller.kind === 'user' || (caller.kind === 'inbox' && !caller.inbox.isBlind);
+
+      if (!isListed) {
         return done<FindOutput>({ items: [], next: null });
       }
 

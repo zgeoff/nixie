@@ -7,7 +7,7 @@ import type { Caller, ThreadParts } from './types.ts';
 
 export interface ForgetAsk {
   readonly messageID: string;
-  readonly caller: Caller;
+  readonly caller: Exclude<Caller, { readonly kind: 'unbound' }>;
 }
 
 // The runner thread that holds the message a forget names, as the caller may reach it. Forgetting
@@ -59,8 +59,13 @@ async function readHolder(
     .execute();
 
   for (const publication of published) {
-    if (caller.kind !== 'inbox') {
+    if (caller.kind === 'user') {
       return publication.inbox_id;
+    }
+
+    // Anything else reaches the main chat alone.
+    if (caller.kind !== 'inbox') {
+      return null;
     }
 
     const [readable] = await readPublications(tx, {

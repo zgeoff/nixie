@@ -83,6 +83,8 @@ export function buildThreadCreate(kit: ChatKit, parts: ThreadParts) {
 }
 
 interface CreatePlan {
+  readonly agentID: string;
+
   // The agent's inbox that asked and its thread, or null for the user.
   readonly sender: { readonly inboxID: string; readonly threadID: string } | null;
   readonly returnOn: ReturnOn;
@@ -101,11 +103,15 @@ async function readCreatePlan(
   caller: Caller,
   asked: CreateInput,
 ): Promise<Planned> {
-  if (caller.kind === 'other' || (caller.kind === 'inbox' && caller.inbox.isBlind)) {
+  const agentID = await parts.options.readOriginalAgentID(tx.wired);
+
+  const mayStart = caller.kind === 'user' || (caller.kind === 'inbox' && !caller.inbox.isBlind);
+
+  if (!mayStart || agentID === null) {
     return buildRefused('unavailable');
   }
 
-  if (asked.agentID !== undefined && asked.agentID !== parts.options.agentID) {
+  if (asked.agentID !== undefined && asked.agentID !== agentID) {
     return buildRefused('unknown-agent');
   }
 
@@ -155,7 +161,7 @@ async function readCreatePlan(
 
   const sender = caller.kind === 'inbox' ? caller.inbox : null;
 
-  return { kind: 'planned', plan: { sender, returnOn, isBlind, operations, model } };
+  return { kind: 'planned', plan: { agentID, sender, returnOn, isBlind, operations, model } };
 }
 
 type Refused = Exclude<CreateRefusal, { readonly fileID: string }>['kind'];
@@ -203,7 +209,7 @@ async function writeThreadCreated(
   await tx.append({
     kind: THREAD_KINDS.memberAdded,
     subject: membership,
-    clear: { threadID, agentID: parts.options.agentID },
+    clear: { threadID, agentID: plan.agentID },
   });
 
   if (plan.model !== null) {

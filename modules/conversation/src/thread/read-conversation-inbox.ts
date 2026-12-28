@@ -2,23 +2,31 @@ import type { ReadTx } from '@heynixie/kernel';
 import type { ChatScope, CreateConversationOptions } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { MAIN_MEMBERSHIP_ID } from './constants.ts';
+import { readBoundAgentID } from './read-bound-agent-id.ts';
 import { modelSettingSchema } from './schema/model-setting-schema.ts';
 import { readInboxRow } from './state/read-inbox-row.ts';
 import type { ConversationInbox, InboxRow, ModelSetting } from './types.ts';
 
-// What one runner thread of the conversation is for, or null for one it doesn't know.
+// What one runner thread of the conversation is for, or null for one it doesn't know or whose agent
+// has no binding.
 export async function readConversationInbox(
   tx: ReadTx<ChatScope>,
-  options: Pick<CreateConversationOptions, 'agentID'>,
+  options: Pick<CreateConversationOptions, 'readOriginalAgentID'>,
   inboxID: string,
 ): Promise<ConversationInbox | null> {
   if (inboxID === CONVERSATION_THREAD_ID) {
+    const agentID = await readBoundAgentID(tx, options, MAIN_MEMBERSHIP_ID);
+
+    if (agentID === null) {
+      return null;
+    }
+
     return {
       inboxID,
       threadID: inboxID,
       membershipID: MAIN_MEMBERSHIP_ID,
       assignmentID: null,
-      agentID: options.agentID,
+      agentID,
       kind: 'main',
       isFollowUp: false,
       isBlind: false,
@@ -34,12 +42,18 @@ export async function readConversationInbox(
     return null;
   }
 
+  const agentID = await readBoundAgentID(tx, options, row.membership_id);
+
+  if (agentID === null) {
+    return null;
+  }
+
   return {
     inboxID,
     threadID: row.thread_id,
     membershipID: row.membership_id,
     assignmentID: row.assignment_id,
-    agentID: options.agentID,
+    agentID,
     kind: row.kind,
     isFollowUp: row.continues_inbox_id !== null,
     isBlind: row.is_blind === 1,

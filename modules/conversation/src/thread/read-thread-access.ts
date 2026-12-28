@@ -28,7 +28,7 @@ export function readThreadAccess(
       return thread === undefined ? NONE : BOTH;
     })
     .with({ kind: 'inbox' }, (asking) => readAgentAccess(tx, asking.inbox, threadID))
-    .with({ kind: 'other' }, () => Promise.resolve(NONE))
+    .with({ kind: 'other' }, { kind: 'unbound' }, () => Promise.resolve(NONE))
     .exhaustive();
 }
 

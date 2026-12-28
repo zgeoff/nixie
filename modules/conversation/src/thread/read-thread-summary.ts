@@ -57,7 +57,7 @@ function readIsReadable(
 
       return found.length > 0;
     })
-    .with({ kind: 'other' }, () => Promise.resolve(false))
+    .with({ kind: 'other' }, { kind: 'unbound' }, () => Promise.resolve(false))
     .exhaustive();
 }
 

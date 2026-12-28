@@ -8,7 +8,7 @@ import type { ConversationCaller } from './types.ts';
 // A runner record holds all an inbox was given, so an agent reads only its own participant's.
 export async function readIsRecordReadable(
   tx: ReadTx<ChatScope>,
-  options: Pick<CreateConversationOptions, 'userIDs'>,
+  options: Pick<CreateConversationOptions, 'userIDs' | 'readOriginalAgentID'>,
   asker: ConversationCaller,
   inboxID: string,
 ): Promise<boolean> {
@@ -18,6 +18,6 @@ export async function readIsRecordReadable(
   return match(caller)
     .with({ kind: 'user' }, () => membershipID !== null)
     .with({ kind: 'inbox' }, (asking) => asking.inbox.membershipID === membershipID)
-    .with({ kind: 'other' }, () => false)
+    .with({ kind: 'other' }, { kind: 'unbound' }, () => false)
     .exhaustive();
 }

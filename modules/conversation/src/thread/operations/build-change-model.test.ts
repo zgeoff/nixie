@@ -19,7 +19,7 @@ test('it keeps the model you choose for one thread and no other', async () => {
 
   const changed = await ctx.you().act('conversation.change-model', {
     threadID: first.threadID,
-    agentID: 'assistant',
+    agentID: 'agent-original',
     model: { provider: 'orchard', model: 'pebble' },
   });
 
@@ -45,7 +45,7 @@ test('it refuses a model that nothing knows, and an agent that is not in the thr
 
   const unknown = await ctx.you().act('conversation.change-model', {
     threadID: 'conversation',
-    agentID: 'assistant',
+    agentID: 'agent-original',
     model: { provider: 'orchard', model: 'boulder' },
   });
 

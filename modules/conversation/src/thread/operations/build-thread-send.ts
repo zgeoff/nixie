@@ -5,6 +5,7 @@ import invariant from 'tiny-invariant';
 import type { ChatKit, ChatScope } from '../../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { ASSIGNMENT_SUBJECT, THREAD_KINDS } from '../constants.ts';
+import { readBoundAgentID } from '../read-bound-agent-id.ts';
 import { readCaller } from '../read-caller.ts';
 import { readThreadAccess } from '../read-thread-access.ts';
 import { resolveRecipientInbox } from '../resolve-recipient-inbox.ts';
@@ -107,6 +108,14 @@ async function writeThreadPost(
 
   if (recipients.length === 0) {
     return buildRefused('own-thread');
+  }
+
+  for (const recipient of recipients) {
+    const agentID = await readBoundAgentID(tx, parts.options, recipient.membershipID);
+
+    if (agentID === null) {
+      return buildRefused('unavailable');
+    }
   }
 
   const inboxIDs: string[] = [];

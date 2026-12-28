@@ -8,13 +8,13 @@ import { readPredecessorHistory } from './read-predecessor-history.ts';
 // The system prompt of each inbox: the distribution's, and for a follow-up the work before it. The
 // runner is read when a prompt is, because the runner is declared with this.
 export function makeSystemReader(
-  options: Pick<CreateConversationOptions, 'agentID' | 'ownerName' | 'renderSystem'>,
+  options: Pick<CreateConversationOptions, 'readOriginalAgentID' | 'ownerName' | 'renderSystem'>,
   readRunner: () => Pick<ModelThreads, 'readRecord'>,
 ): (tx: ReadTx<ChatScope>, threadID: string) => Promise<string> {
   return async (tx, threadID) => {
     const inbox = await readConversationInbox(tx, options, threadID);
 
-    invariant(inbox !== null, 'the runner runs only the inboxes of this feature');
+    invariant(inbox !== null, 'the runner steps only a bound inbox of this feature');
 
     const system = await options.renderSystem(tx.wired, inbox);
 

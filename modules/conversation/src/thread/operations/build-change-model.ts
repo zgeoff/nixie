@@ -37,9 +37,10 @@ export function buildChangeModel(kit: ChatKit, parts: ThreadParts) {
         cause: tx.action.cause,
       });
 
-      const membershipID = await readChangedMembershipID(tx, parts, caller, asked);
+      const agentID = await parts.options.readOriginalAgentID(tx.wired);
+      const membershipID = await readChangedMembershipID(tx, caller, { asked, agentID });
 
-      if (membershipID === null) {
+      if (membershipID === null || agentID === null) {
         return refuse({ kind: 'not-found' as const });
       }
 
@@ -56,7 +57,7 @@ export function buildChangeModel(kit: ChatKit, parts: ThreadParts) {
         await tx.append({
           kind: THREAD_KINDS.memberAdded,
           subject,
-          clear: { threadID: CONVERSATION_THREAD_ID, agentID: parts.options.agentID },
+          clear: { threadID: CONVERSATION_THREAD_ID, agentID },
         });
       }
 
@@ -71,14 +72,22 @@ export function buildChangeModel(kit: ChatKit, parts: ThreadParts) {
   });
 }
 
+interface Change {
+  readonly asked: ChangeModelInput;
+
+  // The original agent's, or null with no binding.
+  readonly agentID: string | null;
+}
+
 // The membership whose model the caller may change: the agent's own here, or any the user names.
 async function readChangedMembershipID(
   tx: ReadTx<ChatScope>,
-  parts: ThreadParts,
   caller: Caller,
-  asked: ChangeModelInput,
+  change: Change,
 ): Promise<string | null> {
-  if (asked.agentID !== undefined && asked.agentID !== parts.options.agentID) {
+  const asked = change.asked;
+
+  if (asked.agentID !== undefined && asked.agentID !== change.agentID) {
     return null;
   }
 

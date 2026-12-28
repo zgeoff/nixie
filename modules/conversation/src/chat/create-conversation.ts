@@ -169,7 +169,7 @@ export function createConversation(options: CreateConversationOptions) {
   const readOwnInbox = async (tx: ReadTx<ChatScope>, threadID: string) => {
     const inbox = await readConversationInbox(tx, options, threadID);
 
-    invariant(inbox !== null, 'the runner runs only the inboxes of this feature');
+    invariant(inbox !== null, 'the runner steps only a bound inbox of this feature');
 
     return inbox;
   };

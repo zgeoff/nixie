@@ -44,7 +44,7 @@ test('it names no inbox it does not know', async () => {
   const unknown = await ctx.readInbox('conversation-inbox/none');
 
   expect({ known, unknown }).toMatchObject({
-    known: { kind: 'main', agentID: 'assistant', assignmentID: null },
+    known: { kind: 'main', agentID: 'agent-original', assignmentID: null },
     unknown: null,
   });
 });

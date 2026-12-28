@@ -16,7 +16,10 @@ const THREAD_OPERATIONS = [
 // A talk host whose model may work in threads. Each inbox's prompt names its kind, so a test gives
 // the main chat and the work beside it answers of their own.
 export async function startThreadHost(
-  options: Pick<TestConversationOptions, 'checkModel' | 'findToolOperations'> = {},
+  options: Pick<
+    TestConversationOptions,
+    'checkModel' | 'findToolOperations' | 'readOriginalAgentID'
+  > = {},
 ) {
   // Each inbox that a prompt was rendered for, oldest first.
   const inboxes: ConversationInbox[] = [];

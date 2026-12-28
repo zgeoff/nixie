@@ -30,18 +30,23 @@ export function buildChatForget(
   options: Pick<CreateConversationOptions, 'ownerName' | 'readToolUses' | 'wordForUser'>,
   threads: ThreadParts,
 ) {
-  // The thread that holds a message, which is the main chat's for any other target.
-  const readHolder = async (tx: AskedTx, input: ForgetInput): Promise<ChatThread> => {
+  // The thread that holds a message, which is the main chat's for any other target, or null for an
+  // agent with no binding, which may forget nothing.
+  const readHolder = async (tx: AskedTx, input: ForgetInput): Promise<ChatThread | null> => {
     const target = pickForgetTarget(input);
-
-    if (target.kind !== 'message') {
-      return main;
-    }
 
     const caller = await readCaller(tx, threads.options, {
       actorID: tx.action.actor.id,
       cause: tx.action.cause,
     });
+
+    if (caller.kind === 'unbound') {
+      return null;
+    }
+
+    if (target.kind !== 'message') {
+      return main;
+    }
 
     return readForgetThread(tx, threads, main, { messageID: target.messageID, caller });
   };
@@ -69,6 +74,11 @@ export function buildChatForget(
         .exhaustive(),
     check: async (input, tx) => {
       const chat = await readHolder(tx, input);
+
+      if (chat === null) {
+        return refuse({ kind: 'not-found' as const });
+      }
+
       const gone = await readGone(chat, options, tx, pickForgetTarget(input));
 
       return gone === null ? undefined : refuse(gone);
@@ -108,6 +118,10 @@ export function buildChatForget(
       const target = pickForgetTarget(input);
 
       const chat = await readHolder(tx, input);
+
+      if (chat === null) {
+        return refuse({ kind: 'not-found' as const });
+      }
 
       // A card can wait for days, so it looks again.
       const gone = await readGone(chat, options, tx, target);

@@ -19,7 +19,9 @@ export async function readLegacyPage(
   caller: Caller,
   query: RecordQuery,
 ): Promise<ConversationMessage[]> {
-  if (caller.kind === 'inbox' && caller.inbox.membershipID !== MAIN_MEMBERSHIP_ID) {
+  const isElsewhere = caller.kind === 'inbox' && caller.inbox.membershipID !== MAIN_MEMBERSHIP_ID;
+
+  if (caller.kind === 'unbound' || isElsewhere) {
     return [];
   }
 
