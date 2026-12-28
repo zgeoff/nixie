@@ -1221,10 +1221,13 @@ test.each([
   await page.view.press('Enter');
   await page.view.click('a[href*="item="]');
   await page.clickButton(row.change);
+  await page.waitForSelector(`[role=group][aria-label="${row.confirm}"]`);
 
-  const asked = await page.waitForText(row.confirm);
+  const asked = await page.view.evaluate<string>(
+    `document.querySelector('[role=group][aria-label="${row.confirm}"] > span').textContent`,
+  );
 
-  expect(asked).toInclude(row.question);
+  expect(asked).toBe(row.question);
 });
 
 test('it forgets the selected file and keeps the message that delivered it', async () => {
@@ -1342,21 +1345,34 @@ test('it forgets an action from the conversation and keeps the program’s files
   await page.waitForText('exitCode');
 
   await page.view.evaluate(
-    `[...document.querySelector('section[aria-label=Result]').parentElement.querySelectorAll(':scope > button')].find((button) => button.textContent === 'Forget').click()`,
+    `[...document.querySelector('section[aria-label=Result]').parentElement.querySelectorAll(':scope > button')].find((button) => button.textContent === 'Forget').setAttribute('data-forget-action', '')`,
   );
 
-  const asked = await page.waitForText('Other records and past conversations stay.');
-
+  await page.view.click('[data-forget-action]');
   await page.waitForSelector('[aria-label="Forget this action"] button:enabled');
+
+  const asked = await page.view.evaluate<string>(
+    `document.querySelector('[aria-label="Forget this action"] > span').textContent`,
+  );
+
   await page.clickButton('Forget for good');
 
   const shown = await page.waitForText('This was forgotten.');
   const file = await you.act('files.open', { file: ran.files[0].fileID });
   const copy = await you.act('files.open', { file: ran.stdout.fileID });
 
-  expect(asked).toInclude('Forget this action for good?');
-  expect(shown).not.toInclude('exitCode');
-  expect({ file: file.kind, copy: copy.kind }).toStrictEqual({ file: 'done', copy: 'done' });
+  expect({
+    asked,
+    hasResult: shown.includes('exitCode'),
+    file: file.kind,
+    copy: copy.kind,
+  }).toStrictEqual({
+    asked:
+      'Forget this action for good? nixie withdraws any pending questions and abandons pending sends for this action. Other records and past conversations stay. Backups you made yourself can still contain it. nixie refreshes managed backups if enabled.',
+    hasResult: false,
+    file: 'done',
+    copy: 'done',
+  });
 });
 
 test('it loads the older files as you scroll, marks the one it sent you, and downloads one from a blob', async () => {
@@ -1666,30 +1682,31 @@ test('it lets you press an old approval or forget old words only after a tab you
   await laptop.act('conversation.forget', { messageID: message.messageID });
   await chat.show();
   await chat.waitForPaint();
+  await chat.waitForText('Catching up…');
+  await approvals.waitForText('Catching up…');
 
   const early = {
-    chat: await chat.waitForText('Catching up…'),
-    approvals: await approvals.waitForText('Catching up…'),
     canForget: await chat.readPressable(),
     canApprove: await approvals.readPressable(),
   };
 
+  // the erase in the stream drops the words while the read stays held
+  const dropped = await chat.waitForText('— forgotten');
+
   await chat.releaseReplies();
   await approvals.releaseReplies();
+  await approvals.waitForText('This no longer waits');
+  await chat.waitForButton('Forget');
 
   const forgotten = await chat.waitForText('— forgotten');
 
-  await approvals.waitForText('This no longer waits');
-  await chat.waitForSelector('main button:enabled');
-
   expect({
-    hadWords: early.chat.includes('The key is under the blue pot.'),
+    hadWords: dropped.includes('The key is under the blue pot.'),
     canForget: early.canForget,
     canApprove: early.canApprove,
     hasWords: forgotten.includes('The key is under the blue pot.'),
     couldApprove: await approvals.readPressable(),
   }).toStrictEqual({
-    // the erase in the stream drops the words before the held read answers
     hadWords: false,
     canForget: false,
     canApprove: false,
