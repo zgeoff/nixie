@@ -4,6 +4,7 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { AGENT_SUBJECT_TYPE } from '../constants.ts';
+import { isMemoryTool } from '../grant/is-memory-tool.ts';
 import { isNarrowerGrant } from '../grant/is-narrower-grant.ts';
 import { pickGrant } from '../grant/pick-grant.ts';
 import { readNameRefusal } from '../grant/read-name-refusal.ts';
@@ -12,6 +13,7 @@ import { agentRefusalSchema, editInputSchema, editOutputSchema } from '../schema
 import type { AgentRefusal, EditInput } from '../schema/constants.ts';
 import { readAgent } from '../state/read-agent.ts';
 import type { AgentsReadTx, AgentsScope } from '../state/types.ts';
+import type { AgentsOptions } from '../types.ts';
 import { AGENT_CONTENT } from './constants.ts';
 import { describeAgentRefusal } from './describe-agent-refusal.ts';
 import type { AgentsParts } from './types.ts';
@@ -21,7 +23,7 @@ export function buildEdit(
 ): Operation<AgentsScope, EditInput, z.infer<typeof editOutputSchema>, AgentRefusal> {
   return {
     description:
-      "Changes an agent's name, persona, instructions, model, shared memory or tools. A field left out stays as it is, and null clears a persona, instructions or model. Taking away a tool or shared memory stops the agent's work and withdraws what it asked.",
+      "Changes an agent's name, persona, instructions, model, shared memory or tools. A field left out stays as it is, and null clears a persona, instructions or model. Turning shared memory off while tools is left out also takes away each tool that needs it, and turning it on again gives none back. Taking away a tool or shared memory stops the agent's work and withdraws what it asked.",
     input: editInputSchema,
     output: editOutputSchema,
     refusal: agentRefusalSchema,
@@ -42,9 +44,11 @@ export function buildEdit(
     describe: async (input, tx) => {
       const stored = await readAgent(tx, parts, { kind: 'agent', agentID: input.agentID });
 
+      const tools = pickEditedTools(input, stored?.body ?? null, parts.options);
+
       return {
         sentence: `Change the agent ${stored?.body?.name ?? ''}`.trim(),
-        fields: describeChanges(input),
+        fields: describeChanges({ ...input, ...(tools === null ? {} : { tools }) }),
         basis: String(stored?.version ?? ''),
       };
     },
@@ -148,12 +152,13 @@ async function readEditPlan(
   }
 
   const current = stored.body;
+  const tools = pickEditedTools(input, current, parts.options);
 
   const grant =
-    input.tools === undefined
+    tools === null
       ? null
       : pickGrant({
-          tools: input.tools,
+          tools,
           memory: input.memory ?? current.sharedMemory,
           permitted: parts.options.listPermitted(),
           memoryOperations: parts.options.memoryOperations,
@@ -190,6 +195,32 @@ async function readEditPlan(
     body,
     superseded: isNarrowerGrant(current, body) ? { type: 'agents.lifetime', id: lifetimeID } : null,
   };
+}
+
+// The tools that the edit asks for, or null when it leaves them as they are. Turning shared memory
+// off keeps those that work without it, so the user never has to name the ones that go. A tool that
+// isn't permitted now goes too, because nothing can tell whether it needs the memory.
+function pickEditedTools(
+  input: EditInput,
+  current: AgentBody | null,
+  options: Pick<AgentsOptions, 'listPermitted' | 'memoryOperations'>,
+): string[] | null {
+  if (input.tools !== undefined) {
+    return input.tools;
+  }
+
+  if (input.memory !== false || current?.sharedMemory !== true) {
+    return null;
+  }
+
+  return options
+    .listPermitted()
+    .filter(
+      (tool) =>
+        current.operations.includes(tool.operation) &&
+        !isMemoryTool(tool, options.memoryOperations),
+    )
+    .map((tool) => tool.toolName);
 }
 
 function describeChanges(input: EditInput): DescriptionField[] {

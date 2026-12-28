@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import type { PermittedTool } from '../types.ts';
+import { isMemoryTool } from './is-memory-tool.ts';
 
 // Who asks for tools or memory for an agent. agent: an agent asking, which gives no more than it
 // holds. ownOperations is null for one whose limit the registry doesn't keep.
@@ -48,11 +49,7 @@ export function pickGrant(request: GrantRequest): PickedGrant {
 
   const names = [...new Set(request.tools)];
   const unknown = names.filter((name) => !byName.has(name));
-
-  const isMemoryTool = (tool: PermittedTool) =>
-    [tool.operation, ...(tool.covers ?? [])].some((operation) =>
-      request.memoryOperations.includes(operation),
-    );
+  const needsMemory = (tool: PermittedTool) => isMemoryTool(tool, request.memoryOperations);
 
   // What the requester could give, so a refusal never offers a tool that the next call would refuse.
   const isGivable = (tool: PermittedTool) =>
@@ -63,7 +60,7 @@ export function pickGrant(request: GrantRequest): PickedGrant {
         (agent) =>
           agent.mayUse(tool.operation) &&
           (agent.ownOperations === null || agent.ownOperations.includes(tool.operation)) &&
-          (agent.hasSharedMemory || !isMemoryTool(tool)),
+          (agent.hasSharedMemory || !needsMemory(tool)),
       )
       .exhaustive();
 
@@ -84,7 +81,7 @@ export function pickGrant(request: GrantRequest): PickedGrant {
     return { kind: 'no-shared-memory' };
   }
 
-  const needing = request.memory ? [] : asked.filter((tool) => isMemoryTool(tool));
+  const needing = request.memory ? [] : asked.filter((tool) => needsMemory(tool));
 
   if (needing.length > 0) {
     return { kind: 'needs-shared-memory', tools: needing.map((tool) => tool.toolName) };

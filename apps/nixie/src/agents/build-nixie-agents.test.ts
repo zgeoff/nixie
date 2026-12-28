@@ -398,6 +398,24 @@ test.each([
   },
 );
 
+test("it takes your assistant's memory tools from an agent whose shared memory you turn off, for good", async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['memory_recall', 'reminders_set'], memory: true });
+
+  const nixie = ctx.readRunning().nixie;
+  const agentID = agent.agentID;
+
+  const off = await nixie.you.act('agents.edit', { agentID, version: 1, memory: false });
+  const on = await nixie.you.act('agents.edit', { agentID, version: 2, memory: true });
+  const settings = await nixie.you.act('agents.read', { agentID });
+
+  expect([off, on, settings]).toMatchObject([
+    { kind: 'done', value: { version: 2 } },
+    { kind: 'done', value: { version: 3 } },
+    { kind: 'done', value: { memory: true, tools: ['reminders_set'] } },
+  ]);
+});
+
 test('it ends what a retired agent may do, with a capability it already holds and a new one', async () => {
   const ctx = await setupTest();
   const agent = await ctx.createAgent({ tools: ['reminders_set'] });

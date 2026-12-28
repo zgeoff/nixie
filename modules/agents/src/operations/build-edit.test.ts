@@ -6,18 +6,22 @@ import { agents } from '../agents.ts';
 async function setupTest() {
   const current: { value: ReturnType<typeof agents> | null } = { value: null };
 
+  const permitted = [
+    { operation: 'agents.list', toolName: 'agents_list' },
+    { operation: 'agents.read', toolName: 'agents_read' },
+    { operation: 'notes.recall', toolName: 'notes_recall' },
+    { operation: 'shelf.open', toolName: 'shelf_open', covers: ['notes.recall'] },
+  ];
+
   const ctx = await startTestDistribution((given) => {
     const registry = agents({
       isOwner: (actor) => actor.id === given.owner.id,
       ownerName: 'Kit',
       originalActor: given.assistant,
       installedActors: [given.owner, given.assistant],
-      listPermitted: () => [
-        { operation: 'agents.list', toolName: 'agents_list' },
-        { operation: 'agents.read', toolName: 'agents_read' },
-      ],
+      listPermitted: () => permitted,
       keptOperations: [],
-      memoryOperations: [],
+      memoryOperations: ['notes.recall'],
     });
 
     current.value = registry;
@@ -32,6 +36,7 @@ async function setupTest() {
   };
 
   return Object.assign(ctx, {
+    permitted,
     readRegistry,
     readAgent: (agentID: string) =>
       ctx.kernel.host.readPorts((wired) => readRegistry().readAgent(wired, agentID)),
@@ -117,6 +122,131 @@ test('it keeps the capabilities of an agent when an edit only adds to its grant'
   expect({ byHeld: byHeld.kind, lifetime: after.identity.lifetime }).toStrictEqual({
     byHeld: 'done',
     lifetime: before.identity.lifetime,
+  });
+});
+
+test('it takes away the tools that need shared memory when an edit turns it off', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.owner.act('agents.create', {
+    name: 'Slate',
+    memory: true,
+    tools: ['agents_list', 'notes_recall', 'shelf_open'],
+  });
+
+  await ctx.owner.act('agents.edit', { agentID: created.agentID, version: 1, memory: false });
+
+  const settings = await ctx.owner.act('agents.read', { agentID: created.agentID });
+  const read = await ctx.readAgent(created.agentID);
+
+  invariant(read.kind === 'active', 'the agent stays active');
+
+  expect({ settings, access: read.access }).toStrictEqual({
+    settings: {
+      agentID: created.agentID,
+      state: 'active',
+      isOriginal: false,
+      version: 2,
+      name: 'Slate',
+      persona: null,
+      instructions: null,
+      model: null,
+      memory: false,
+      tools: ['agents_list'],
+    },
+    access: { kind: 'listed', operations: ['agents.list'] },
+  });
+});
+
+test('it gives back no tool that went with shared memory when an edit turns it on again', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.owner.act('agents.create', {
+    name: 'Slate',
+    memory: true,
+    tools: ['agents_list', 'notes_recall', 'shelf_open'],
+  });
+
+  await ctx.owner.act('agents.edit', { agentID: created.agentID, version: 1, memory: false });
+  await ctx.owner.act('agents.edit', { agentID: created.agentID, version: 2, memory: true });
+
+  const read = await ctx.readAgent(created.agentID);
+
+  invariant(read.kind === 'active', 'the agent stays active');
+
+  expect({ memory: read.profile.sharedMemory, access: read.access }).toStrictEqual({
+    memory: true,
+    access: { kind: 'listed', operations: ['agents.list'] },
+  });
+});
+
+test('it takes away a tool the assistant lacks when shared memory goes off, so it never returns', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.owner.act('agents.create', {
+    name: 'Slate',
+    memory: true,
+    tools: ['agents_list', 'shelf_open'],
+  });
+
+  const shelf = ctx.permitted.splice(3, 1);
+
+  await ctx.owner.act('agents.edit', { agentID: created.agentID, version: 1, memory: false });
+
+  ctx.permitted.push(...shelf);
+
+  const read = await ctx.readAgent(created.agentID);
+
+  invariant(read.kind === 'active', 'the agent stays active');
+
+  expect(read.access).toStrictEqual({ kind: 'listed', operations: ['agents.list'] });
+});
+
+test('it refuses an edit that turns shared memory off and asks for a tool that needs it', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.owner.act('agents.create', {
+    name: 'Slate',
+    memory: true,
+    tools: ['agents_list', 'notes_recall'],
+  });
+
+  const result = await ctx.owner.attempt('agents.edit', {
+    agentID: created.agentID,
+    version: 1,
+    memory: false,
+    tools: ['agents_list', 'notes_recall'],
+  });
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'needs-shared-memory', tools: ['notes_recall'] },
+  });
+});
+
+test('it shows the tools that stay on the card of an edit that turns shared memory off', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.owner.act('agents.create', {
+    name: 'Slate',
+    memory: true,
+    tools: ['agents_list', 'notes_recall'],
+  });
+
+  ctx.hold('agents.edit');
+
+  await ctx.owner.attempt('agents.edit', { agentID: created.agentID, version: 1, memory: false });
+
+  const [card] = await ctx.readOpenCards();
+
+  invariant(card, 'the edit raised a card');
+
+  expect(card.description).toStrictEqual({
+    sentence: 'Change the agent Slate',
+    fields: [
+      { label: 'Shared memory', value: 'Off' },
+      { label: 'Tools', value: 'agents_list' },
+    ],
   });
 });
 
