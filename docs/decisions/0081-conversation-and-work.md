@@ -14,10 +14,10 @@ who answers the next message never transfers an outstanding action, its permissi
 Choosing where to send a report changes no permission. The
 [capability for each assignment](0064-capabilities-decide-reach.md) limits what the agent can do.
 
-A thread is a context boundary, and an agent is an identity. An agent starts with its own thread's
-context and receives only the messages and results addressed to it. An agent with a read tool can
-deliberately read any ordinary thread, whoever started it or worked there. Reading grants no right
-to act. A report marked for the user alone stays private.
+A thread is a context boundary, and an agent is an identity. An agent automatically gets only the
+messages that it sent or received in its own thread, including results returned to it. An agent with
+a read tool can deliberately read any ordinary thread, whoever started it or worked there. Reading
+grants no right to act. A report marked for the user alone stays private.
 
 ## Why
 

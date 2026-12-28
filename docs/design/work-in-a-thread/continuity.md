@@ -107,9 +107,12 @@ await nixie.threads.find({ query: 'Saturday sailings' });
 await nixie.threads.read({ threadID: 'fares', messageID: 'r1' });
 // → { messageID: 'r1', text: 'Morning $42. Evening $48. Both include the bike.' }
 
-// Search what was said in every ordinary thread. Add threadID or agentID to narrow it.
+// Search what was said on every ordinary thread. Add threadID to search one thread, or agentID to
+// keep to threads that agent takes part in.
 await nixie.log.read({ query: 'bike' });
-// → { entries: [{ threadID: 'fares', messageID: 'r1', text: 'Morning $42. …' }], next: null }
+// → { entries: [{ messageID: 'r1', threadID: 'fares', who: 'assistant', sentBy: { thread: 'fares' },
+//       atMs: 1790000000000, text: 'Morning $42. Evening $48. Both include the bike.', isCut: false }],
+//     next: null }
 ```
 
 - Keep the original request and recipient on the assignment. Use the existing delivery record for

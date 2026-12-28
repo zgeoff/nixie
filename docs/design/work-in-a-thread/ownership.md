@@ -63,8 +63,9 @@ the audience of a report or decides which chat gets a late result.
 
 Use the existing tool naming convention. Keep `conversation.read` and `conversation.post` compatible
 for old clients. The runner already exposes `threads.read` as `log_read` and `nixie.log.read`. Keep
-those names. A `log_read` search covers every ordinary thread unless the caller names a thread or an
-agent. Accept the public thread ID and resolve its inboxes inside the host. Apply the
+those names. A `log_read` search covers every ordinary thread unless the caller names one thread, or
+an agent whose threads to search. With no thread and no search, `log_read` reads the caller's own
+thread. Accept the public thread ID and resolve its inboxes inside the host. Apply the
 [same exclusions](#reading-a-conversation) to every way of reading, including direct message IDs and
 scripts. Keep code and tool discovery in agreement.
 
@@ -242,9 +243,10 @@ list still cannot look anything up.
 
 Keep these limits on every lookup.
 
-- Leave out a report for you alone, including the copy in the thread where an agent wrote it. Keep
-  it out of prompts, memory writes, summaries, search and attachment grants in every other thread.
-  The agent that wrote it still has its own reply when you follow up in that thread.
+- Leave out a report for you alone, including the copy in the thread where an agent wrote it. Do the
+  same for every other reply of that check and its follow-ups. Keep them out of prompts, memory
+  writes, summaries, search and attachment grants in every other thread. The agent that wrote them
+  still has them when you follow up in that thread.
 - Keep [saved model inputs](prompts.md#inspect-the-input) for you alone.
 - Redact known secrets. Return no erased words.
 - Return what was said, with no raw tool results. Check access to a file separately, because a known
@@ -307,9 +309,9 @@ fired, keep the schedule alone until the first start.
 
 Give each migrated thread one membership for its recorded agent. Never create another participant
 from a quoted name or a reply reference. Keep the old inbox for an active occurrence until it
-finishes. Use a new inbox for the next assignment. For continuing work, carry forward only permitted
-context. Record each mapping once and replay it from events. Never allocate replacement IDs during a
-projection rebuild.
+finishes. Use a new inbox for the next assignment. For continuing work, carry forward only the
+messages that participant sent or received. Record each mapping once and replay it from events.
+Never allocate replacement IDs during a projection rebuild.
 
 For each existing conversation, task and script, compare the following before upgrade and after two
 projection rebuilds.

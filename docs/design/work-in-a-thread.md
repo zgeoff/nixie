@@ -70,10 +70,12 @@ check fresh. Give it no way to write shared memory or publish private material e
    underway may still finish.
 5. **Read the report.** Only you see it in Trip. The reviewer cannot retrieve it by ID, search or
    attachment. Your usual agent's chat in Trip cannot retrieve it either, there or from Ferry fares.
-   Both can read the rest of Ferry fares with a read tool. Follow the link to Ferry fares.
-6. **Ask a follow-up.** Write in Ferry fares after the check finishes. Use the same thread and
-   history with a new assignment. The agent still has the reply it wrote there. The reply stays in
-   Ferry fares. Next Friday's check starts another thread even if you are still talking in this one.
+   With a read tool, both can read the brief and your messages in Ferry fares, but none of the
+   check's replies. Follow the link to Ferry fares.
+6. **Ask a follow-up.** Write in Ferry fares after the check finishes. Use the same thread with a
+   new assignment. The agent starts with the messages it sent and received there, including its
+   report. The reply stays in Ferry fares. Next Friday's check starts another thread even if you are
+   still talking in this one.
 
 ## Contracts for review
 
@@ -182,8 +184,9 @@ check back.
 
 - Record the firing and its delivery together using the
   [existing retry key](work-in-a-thread/ownership.md#commit-and-replay). A new occurrence has its
-  own assignment and inbox in the same visible thread. Give it that thread's history and its
-  scheduled limits. Never mix a chat reply and a scheduled report in one turn.
+  own assignment and inbox in the same visible thread. Give the check its scheduled limits and the
+  messages this participant sent or received in that thread. With a read tool, the agent can look up
+  the rest. Never mix a chat reply and a scheduled report in one turn.
 - For the scheduled participant only, route new chat posts to the check while it is active. Show the
   active check beside the message box. Other participants receive the shared post in their own
   inboxes. Leave earlier deliveries intact. Restore the scheduled participant's chat when the check
@@ -211,10 +214,11 @@ check back.
   Treat summaries, activity, moments and pending proposals the same way. Never check membership,
   assignment or ancestry on a lookup. A lookup wakes nobody and adds no recipient. It grants no
   tool, account, file or approval.
-- Mark a report for you alone when you set up the work. Keep its words out of every lookup, both
-  where it was published and in the thread where an agent wrote it. Even your usual agent's chat in
-  Trip cannot read this check's report. The agent that wrote it keeps its own reply in the context
-  of the thread where it worked.
+- Mark a report for you alone when you set up the work. Keep the report out of every lookup, both
+  where it was published and in the thread where an agent wrote it. Do the same for every other
+  reply of that check and its follow-ups. Even your usual agent's chat in Trip cannot read this
+  check's report. The agent that wrote these replies keeps them in the context of the thread where
+  it worked.
 - Choose who gets a report when you set up the work. Keep the existing choices to wake the
   recipient, deliver on its next turn or keep the result with the work. Never infer recipients from
   who spoke last. Showing you a report doesn't by itself deliver it to an agent.
@@ -241,10 +245,11 @@ check back.
   for user messages even when background work fills its slots.
 - Give each firing one durable outcome. Preserve the instruction's overlap behaviour and deliver
   messages left between fresh starts once. A skipped check never advances the previous start time.
-- In a reused thread include the conversation from the previous check and intervening chat. In a
+- In a reused thread, start with the messages this participant sent or received, both in earlier
+  checks and in the chat between them. Leave out a post that never reached this participant. In a
   fresh thread start with only the schedule, its opening context and notes for this firing. Keep old
   action results and pending approvals bound to their original work. Do not reuse a summary that
-  contains excluded material.
+  contains anything left out here.
 - Only you can answer the check's card through an authenticated action. Match the question and
   version you saw to the pending action, its actor and its assignment. Reject stale answers. Quoting
   a card in chat grants nothing. A single approval creates no standing permission.

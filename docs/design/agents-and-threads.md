@@ -96,11 +96,12 @@ await threads.create({
 Changing Rowan's model in Trip keeps the same agent and history. Slate and the trial keep their own
 model choices.
 
-A review is an ordinary thread. The reviewer starts with your brief and none of the discussion in
+A review is an ordinary thread. The reviewer starts with your brief and none of the messages in
 Trip. Supply the original figures yourself, because a brief written by your usual agent could give
-away its conclusion. A reviewer with a read tool can still look up Trip. Ask the reviewer to work
-only from your figures, or start the thread with `tools: []`. Open the review thread to discuss the
-corrected total of $94 directly. Only you see the private report in Trip.
+away its conclusion. Shared memory can still carry facts from Trip, and a reviewer with a read tool
+can look up the thread. Ask the reviewer to work only from your figures, or start the thread with
+`tools: []`. Open the review thread to discuss the corrected total of $94 directly. Only you see the
+private report in Trip.
 
 You can configure an agent's persona, instructions, preferred model and permissions. Turn shared
 memory on or off for each agent. With memory off, the agent cannot read or write shared memory.
@@ -142,7 +143,8 @@ current work.
 For example, an agent might read these words about nixie.
 
 > You can work in several threads at once. Each piece of work has its own context. You don't
-> automatically see what happens in your other threads, but you can read their records.
+> automatically see what happens in your other threads. With a read tool, you can read their
+> records.
 >
 > Each time you work, nixie assembles the context available to you and sends it to a model.
 > Different threads can use different models.

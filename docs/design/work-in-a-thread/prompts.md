@@ -65,12 +65,12 @@ Today we tell the model to speak as the task and treat chat messages as requests
 In chat, we tell it you'll receive its text. Instead, tell the model who's speaking and who'll
 receive the reply for this assignment.
 
-| In order                          | What to include                                                                                                                                                                                   |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared guidance                   | Start with the editable [explanation of nixie](../agents-and-threads.md#what-the-agent-learns-about-nixie). Explain who wrote a message and how to treat pasted material, quotes and tool output. |
-| Agent                             | Identify the assigned agent. Include its optional persona and instructions. State whether it can use shared memory.                                                                               |
-| Work                              | Explain who receives text, how the work ends, whether another turn can start and where a result goes. Include applicable instructions for enabled features and timers.                            |
-| Turn input, after the system text | Supply the actual tool definitions and ordered messages. Put the brief in the opening input. Include only permitted context, summaries, memory, files and results.                                |
+| In order                          | What to include                                                                                                                                                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared guidance                   | Start with the editable [explanation of nixie](../agents-and-threads.md#what-the-agent-learns-about-nixie). Explain who wrote a message and how to treat pasted material, quotes and tool output.                                  |
+| Agent                             | Identify the assigned agent. Include its optional persona and instructions. State whether it can use shared memory.                                                                                                                |
+| Work                              | Explain who receives text, how the work ends, whether another turn can start and where a result goes. Include applicable instructions for enabled features and timers.                                                             |
+| Turn input, after the system text | Supply the actual tool definitions and ordered messages. Put the brief in the opening input. Include only the messages and results that reached or came from this participant, their summary, and the memory and files it may use. |
 
 Let the user edit shared wording, layout, persona and agent instructions. Show generated facts about
 identity, permissions, delivery and silent completion read-only. Render them once in the order
@@ -90,8 +90,9 @@ separate prompts for calls and summarization.
 - Save edits for the next new turn. Pin the rendered text, source versions and tool definitions for
   that turn. Reuse them on restart subject to [access changes](ownership.md#changes-during-work). If
   the transcript still opens with older definitions, replace those definitions at the turn boundary
-  without losing permitted history. Record the new opening with the rendered definitions before the
-  first request that uses them. A prompt edit alone never starts a turn.
+  without losing the messages this participant sent or received. Record the new opening with the
+  rendered definitions before the first request that uses them. A prompt edit alone never starts a
+  turn.
 
 ## Inspect the input
 

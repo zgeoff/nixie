@@ -162,7 +162,9 @@ nor reliable prevention of duplicates.
    through restart.
 3. Join, remove and rejoin around queued posts, a private report, an approval and a late result.
    Check that the private report stays out of direct reads, search, summaries and attachments.
-   Replay old events and expect no delivery to a new participant.
+   Replay old events and expect no delivery to a new participant. Start a scheduled check in the
+   thread for an agent that joined late. Expect none of the earlier posts in its context unless you
+   shared them.
 4. Race two bookings from one post, including a nested script and a restart after dispatch. Approve
    one card only. Expect one authorized send, even after replay. Verify that two independent lookups
    can still run in parallel. Never count polite model behaviour as enforcement.
