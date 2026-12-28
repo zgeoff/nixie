@@ -115,16 +115,35 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
     return after.value.find((one) => one.messageID === messageID)?.state;
   };
 
-  const readFileBytes = async (shortID: string) => {
+  const resolveFile = async (shortID: string) => {
     const subject = await nixie.host.shortIDs.resolve(shortID);
 
     invariant(subject !== null, `no imported file ${shortID}`);
 
-    const opened = await nixie.you.actByName('files.open', { file: subject.id });
+    return subject.id;
+  };
+
+  const listFile = async (shortID: string) => {
+    const file = await resolveFile(shortID);
+    const listed = await nixie.you.actByName('files.list', { file, limit: 1 });
+
+    invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+    const madeWith = z.object({ type: z.string(), id: z.string() }).nullable();
+    const entry = z.object({ file: z.literal(file), madeWith });
+
+    return z.object({ files: z.array(entry) }).parse(listed.value).files;
+  };
+
+  const openFile = (file: string) => nixie.you.actByName('files.open', { file });
+
+  const readFileBytes = async (shortID: string) => {
+    const file = await resolveFile(shortID);
+    const opened = await openFile(file);
 
     invariant(opened.kind === 'done', `the open ended ${opened.kind}`);
 
-    const read = await nixie.files.readOpened(subject.id);
+    const read = await nixie.files.readOpened(file);
 
     return read.kind === 'read' ? read.bytes : read.kind;
   };
@@ -238,6 +257,18 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
       return files.reader.readInfo(threadID, subject.id);
     },
 
+    listFile,
+    openFile,
+    resolveFile,
+    readCodeRunID: async (shortID: string) => {
+      const listed = await listFile(shortID);
+
+      const madeWith = listed[0]?.madeWith;
+
+      invariant(madeWith?.type === 'code.run', `no code run for ${shortID}`);
+
+      return madeWith.id;
+    },
     readFileBytes,
     readFileText: async (shortID: string) => {
       const bytes = await readFileBytes(shortID);

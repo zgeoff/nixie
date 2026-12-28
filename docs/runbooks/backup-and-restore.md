@@ -270,31 +270,35 @@ the forget, or fetched, holds both the text and the keys it had then, so your ro
 the text there. nixie never deletes such a folder. Replace your older ones yourself:
 
 1. Make a new backup, as [Back up](#back-up) says.
-2. Make an empty folder for a trial restore. Restore the new backup into it without `--yes`, with a
-   data path and a files folder of its own and no backup folder, so the restore never touches your
-   live store or the sets that wait for your backup job:
+2. Use `env -i` for both restores and the trial start. The file named by `NIXIE_CONFIG_PATH`
+   overrides the trial paths and can make the restore delete sets waiting for your backup job. Give
+   each command the path to your live root key file as `<root_key_path>`. Make a fresh folder
+   outside your live folders and check the restore without `--yes`.
 
    ```bash
-   mkdir <trial_folder>
-   NIXIE_DATA_PATH=<trial_folder>/nixie.db NIXIE_FILES_DIR=<trial_folder>/files \
-     NIXIE_BACKUP_DIR= nixie restore --from <new_backup_folder>
+   mkdir <trial_folder> &&
+   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
+     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
+     nixie restore --from <new_backup_folder>
    ```
 
-   Expect: `warning: there is no store at <trial_folder>/nixie.db`, then `refused unconfirmed:`.
-   When the warning names your live store, stop, and fix the data path.
+   Continue only if you see `warning: there is no store at <trial_folder>/nixie.db` and then
+   `refused unconfirmed:`. When the backup holds files, check that the destination is
+   `<trial_folder>/files`. Stop if the destination differs or a warning lists sets to remove.
 
 3. Run the same restore with `--yes`:
 
    ```bash
-   NIXIE_DATA_PATH=<trial_folder>/nixie.db NIXIE_FILES_DIR=<trial_folder>/files \
-     NIXIE_BACKUP_DIR= nixie restore --from <new_backup_folder> --yes
+   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
+     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
+     nixie restore --from <new_backup_folder> --yes
    ```
 
    Expect: `restored <trial_folder>/nixie.db from <new_backup_folder>`.
 
 4. Start nixie on the restored store with only the settings below. `env -i` leaves out the rest of
    your live settings, so the trial runs no model and serves no port. Your live nixie can keep
-   running. Give your live `NIXIE_ROOT_KEY_PATH` as `<root_key_path>`:
+   running.
 
    ```bash
    env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \

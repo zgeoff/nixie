@@ -69,22 +69,18 @@ await Bun.write("combined.db.gz", Bun.gzipSync(await Bun.file(copy.dataPath).byt
 console.log(copy.dataPath);'
 ```
 
-4. Before starting nixie, query the database at the printed path. The current schema drops the link
-   between a code run and its outputs.
+4. Query the database at the printed path for the two copies of the photo.
 
 ```sql
-SELECT short_id, run_id
-FROM events_short_ids JOIN code_outputs ON file_id = subject_id
-WHERE subject_type = 'files.file' AND short_id IN ('meterraw01', 'meterlog01');
-
-SELECT short_id
+SELECT feature, short_id
 FROM events_short_ids JOIN files_files ON file_id = subject_id
-WHERE subject_type = 'files.file' AND feature = 'images' AND media_type = 'image/png';
+WHERE subject_type = 'files.file' AND feature IN ('images', 'screens') AND media_type = 'image/png';
 ```
 
-5. Check that both meter files share one code run and the second query finds one photo. In
-   `start-imported-history.test.ts`, set `runID` to the shared `run_id` and `photoFile` to the
-   photo's `short_id`.
+5. In `start-imported-history.test.ts`, set `photoFile` to the `images` short ID and `widgetFile` to
+   the `screens` short ID. The test reads the code run ID from `files.list` for both meter files.
+   The files keep that link in `files_files.made_with_id` after the migration removes it from
+   `code_outputs`.
 6. In the imported fixtures folder, replace `combined.db.gz` and replace `files/` with the generated
    `v2-files/` folder. Keep the generated file names so the store can find the files.
 7. From the current repo root, run

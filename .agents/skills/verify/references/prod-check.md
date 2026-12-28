@@ -51,8 +51,11 @@ Ask your caller where the deployment keeps each one.
 
 Read the failed check's `message` in `data.results`:
 
-- `prod-version`: the pod runs another version, or its rollout has not finished. Run `doctor` again
-  each minute. After 10 minutes, report the version in the message, and go to step 8.
+- `prod-version`: the pod runs another version, is unready or has a rollout in progress. Even when
+  the image stays the same, the controller must observe the latest StatefulSet generation. The
+  StatefulSet's current revision and the pod's `controller-revision-hash` label must both match the
+  update revision. Run `doctor` again each minute. After 10 minutes, report the message and go to
+  step 8.
 - `prod-health`: nixie is `degraded` or `unready`. Report the status and each part that is down in
   the message, and go to step 8.
 - `prod-errors`: nixie logged an error line since its container started, up to an hour back. Report

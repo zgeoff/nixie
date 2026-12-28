@@ -32,6 +32,57 @@ test.each([
   expect(() => getReplyContent(reply, body)).toThrow('no result of fields_list holds fieldID');
 });
 
+test.each([
+  {
+    pages: [
+      {
+        input: {},
+        result:
+          '{"reminders":[{"name":"Tea","reminderID":"new"},{"name":"Tea","reminderID":"old"}],"next":null}',
+      },
+    ],
+    expected: 'new',
+  },
+  {
+    pages: [
+      { input: {}, result: '{"reminders":[{"name":"Tea","reminderID":"new"}],"next":7}' },
+      {
+        input: { after: 7 },
+        result: '{"reminders":[{"name":"Tea","reminderID":"old"}],"next":null}',
+      },
+    ],
+    expected: 'new',
+  },
+  {
+    pages: [
+      { input: {}, result: '{"reminders":[{"name":"Coffee","reminderID":"new"}],"next":7}' },
+      {
+        input: { after: 7 },
+        result: '{"reminders":[{"name":"Tea","reminderID":"old"}],"next":null}',
+      },
+    ],
+    expected: 'old',
+  },
+])('it takes the newest Tea reminder from %j', (row) => {
+  const body = buildScriptedBody(row.pages.map((page) => ({ name: 'reminders_list', ...page })));
+
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'reminders_cancel',
+        input: {
+          reminderID: { from: 'reminders_list', where: { name: 'Tea' }, field: 'reminderID' },
+        },
+      },
+    ],
+  });
+
+  expect(getReplyContent(reply, body)).toStrictEqual({
+    name: 'reminders_cancel',
+    input: { reminderID: row.expected },
+  });
+});
+
 test('it keeps an item from the preceding page of the same list', () => {
   const body = buildScriptedBody([
     {

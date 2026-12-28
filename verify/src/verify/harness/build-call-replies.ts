@@ -84,9 +84,15 @@ function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
     listItems(result, earlier.field),
   );
 
-  const found = items
-    .filter((item) => isRecord(item))
-    .findLast((item) => Object.hasOwn(item, earlier.field) && matches(item));
+  const records = items.filter((item) => isRecord(item));
+
+  const matchesField = (item: Readonly<Record<string, unknown>>) =>
+    Object.hasOwn(item, earlier.field) && matches(item);
+
+  const found =
+    earlier.from === 'reminders_list'
+      ? records.find((item) => matchesField(item))
+      : records.findLast((item) => matchesField(item));
 
   invariant(
     found !== undefined,
