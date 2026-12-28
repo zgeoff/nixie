@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { RuleBody } from '../types.ts';
+import type { Trimmed } from './pick-trimmed.ts';
 import { pickVersionTrim } from './pick-version-trim.ts';
 
 function setupTest() {
@@ -25,7 +26,7 @@ function setupTest() {
   return { rule };
 }
 
-test.each([
+test.each<{ title: string; seq: number; expected: Trimmed }>([
   {
     title: 'retires a grant that lost both tools across successive changes',
     seq: 1,

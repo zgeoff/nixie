@@ -290,7 +290,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
         update(message, { failures, retryAtMs: nixie.now() + pickRetryDelay(failures) });
       })
-      .with({ status: 'forgotten' }, () => removeMessage(message))
+      .with({ status: 'forgotten' }, removeMessage.bind(undefined, message))
       .with({ status: 'signed-out' }, endSession)
       .with({ status: 'unknown' }, (unknown) => {
         refuse(message, { kind: 'maybe-sent', reason: unknown.reason });

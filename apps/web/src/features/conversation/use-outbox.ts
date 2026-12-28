@@ -3,6 +3,7 @@ import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { UnsentEntry } from '../../system/unsent/types.ts';
 import { useUnsentMessages } from '../../system/unsent/use-unsent-messages.ts';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { EMPTY_DRAFT } from './composer/constants.ts';
 import type { ComposedMessage, Draft } from './composer/types.ts';
 import { pickPostedMessageID } from './pick-posted-message-id.ts';
@@ -32,6 +33,7 @@ export function useOutbox(): Outbox {
   const feed = useLiveFeed();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
+  const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
   const entries = unsent.entries.filter((entry) => entry.message.about === null);
   const latest = useRef(entries);
   const isShown = useRef(false);
@@ -42,6 +44,24 @@ export function useOutbox(): Outbox {
   // that still runs right after it opens, so no earlier send waits on its own.
   useEffect(() => {
     const turns = new Map<string, readonly string[]>();
+    const inputs = new Map<string, readonly string[]>();
+
+    // The end preview can beat the log. Its turn-ended event follows every input in the log.
+    const endInputs = (turnID: string) => {
+      const messages = inputs.get(turnID);
+
+      if (messages !== undefined) {
+        inputs.delete(turnID);
+
+        const posted = new Set(latest.current.map(pickPostedMessageID));
+
+        setTaken((current) => {
+          const previous = [...current].filter((id) => posted.has(id));
+
+          return new Set([...previous, ...messages]);
+        });
+      }
+    };
 
     const collectPosts = () =>
       latest.current
@@ -51,8 +71,27 @@ export function useOutbox(): Outbox {
     return feed.subscribe((event) => {
       if (event.kind === 'opened') {
         turns.clear();
+        inputs.clear();
 
+        setTaken(new Set());
         setPassed(new Set(collectPosts()));
+      } else if (
+        event.kind === 'event' &&
+        event.event.subject.type === 'agent.thread' &&
+        event.event.subject.id === CONVERSATION_THREAD_ID
+      ) {
+        const turnID = pickField(event.event.clear, 'turnID');
+        const messageID = pickField(event.event.clear, 'messageID');
+
+        if (typeof turnID !== 'string') {
+          return;
+        }
+
+        if (event.event.eventKind === 'agent.input' && typeof messageID === 'string') {
+          inputs.set(turnID, [...(inputs.get(turnID) ?? []), messageID]);
+        } else if (event.event.eventKind === 'agent.turn-ended') {
+          endInputs(turnID);
+        }
       } else if (event.kind === 'preview' && event.preview.threadID === CONVERSATION_THREAD_ID) {
         const preview = event.preview;
 
@@ -64,6 +103,8 @@ export function useOutbox(): Outbox {
 
           turns.delete(preview.turnID);
 
+          endInputs(preview.turnID);
+
           setPassed(
             (current) => new Set(posts.filter((id) => current.has(id) || answered.includes(id))),
           );
@@ -72,12 +113,17 @@ export function useOutbox(): Outbox {
     });
   }, [feed]);
 
-  const newest = entries.findLast(
-    (entry) =>
+  const newest = entries.findLast((entry) => {
+    const messageID = pickPostedMessageID(entry);
+
+    return (
       entry.state === 'sent' &&
       entry.isEarlier !== true &&
-      !passed.has(entry.message.clientActionID),
-  );
+      !passed.has(entry.message.clientActionID) &&
+      messageID !== null &&
+      !taken.has(messageID)
+    );
+  });
 
   return {
     isShown,

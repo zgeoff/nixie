@@ -634,6 +634,74 @@ test('it keeps the sent message and working indicator while the page reloads', a
   expect(ctx.rendered.getByRole('progressbar', { name: 'nixie is working' })).toBeVisible();
 });
 
+test.each([
+  ['goes idle', 'msg-2', 0],
+  ['keeps working', 'msg-1', 1],
+] as const)(
+  'it %s when Stop ends a turn whose last input was %s without a reply',
+  async (_result, messageID, indicators) => {
+    const user = userEvent.setup();
+
+    const stub = buildStubNixie({
+      'conversation.read': [buildMockMessage({ text: 'Plant mint' })],
+      'conversation.post': { messageID: 'msg-2' },
+      'kernel.actors': [],
+      'kernel.questions': [],
+    });
+
+    const ctx = renderConversation(stub);
+    const turn = { threadID: 'conversation', turnID: 'turn-1' };
+
+    ctx.open();
+
+    await ctx.rendered.findByLabelText('Message');
+
+    ctx.preview({ kind: 'turn-started', ...turn });
+    ctx.preview({ kind: 'tool-use', ...turn, name: 'garden_water' });
+
+    await ctx.rendered.findByRole('button', { name: 'Interrupt' });
+    await user.type(ctx.rendered.getByLabelText('Message'), 'Plant basil');
+    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+    await ctx.rendered.findByText('Sent');
+
+    stub.updateValue('conversation.read', [
+      buildMockMessage({ messageID: 'msg-2', text: 'Plant basil' }),
+    ]);
+
+    ctx.tell(
+      buildMockWireEvent({
+        eventKind: 'threads.delivered',
+        subject: { type: 'threads.message', id: 'msg-2' },
+        clear: { threadID: 'conversation' },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(ctx.rendered.queryByText('Sent')).toBeNull();
+    });
+
+    ctx.preview({ kind: 'tool-use-ended', ...turn, name: 'garden_water', outcome: 'done' });
+
+    ctx.tell(
+      buildMockWireEvent({
+        eventKind: 'agent.input',
+        subject: { type: 'agent.thread', id: 'conversation' },
+        clear: { turnID: turn.turnID, messageID },
+      }),
+    );
+
+    ctx.preview({ kind: 'turn-ended', ...turn, outcome: 'interrupted' });
+
+    await waitFor(() => {
+      expect(ctx.rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
+    });
+
+    expect(ctx.rendered.queryAllByRole('progressbar', { name: 'nixie is working' })).toHaveLength(
+      indicators,
+    );
+  },
+);
+
 test.each([1, 2])(
   'it keeps working on a later post when the first turn ends with %i messages loaded',
   async (loaded) => {

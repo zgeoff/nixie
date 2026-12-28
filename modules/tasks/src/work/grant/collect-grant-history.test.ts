@@ -2,15 +2,15 @@ import { expect, test } from 'bun:test';
 import type { PayloadOpened } from '@heynixie/kernel';
 import { collectGrantHistory } from './collect-grant-history.ts';
 
-test.each([
+test.each<{ title: string; second: PayloadOpened; places: string[] }>([
   {
     title: 'keeps each definition with its own sealed places',
-    second: { kind: 'present' as const, payload: { places: ['host fern.test'] } },
+    second: { kind: 'present', payload: { places: ['host fern.test'] } },
     places: ['host fern.test'],
   },
   {
     title: 'keeps no places for an erased definition',
-    second: { kind: 'erased' as const, why: null },
+    second: { kind: 'erased', why: null },
     places: [],
   },
 ])('it $title', (row) => {
