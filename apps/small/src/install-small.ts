@@ -32,7 +32,6 @@ export async function installSmall(
         },
         listSmallSurfaces,
       ).plan,
-      imports: [],
     }),
   });
 

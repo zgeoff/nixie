@@ -22,7 +22,7 @@ export function checkDataFile(dataPath: string): DataFileIssue | null {
   if (stats.size === 0) {
     return {
       reason: 'partial',
-      detail: `the file at ${dataPath} is empty, left by an install or import that stopped part way; move the file aside and check what it holds before you run again`,
+      detail: `the file at ${dataPath} is empty. Keep the file and check the data path before installing at a new path`,
     };
   }
 

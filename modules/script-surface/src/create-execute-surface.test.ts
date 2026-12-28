@@ -26,7 +26,6 @@ import { buildBench, buildYard } from '@heynixie/threads/test-utils';
 import type { BenchScope } from '@heynixie/threads/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { SCRIPT_KINDS, SCRIPT_SUBJECT_TYPE } from './constants.ts';
 import { createExecuteSurface } from './create-execute-surface.ts';
 import { buildShed } from './test-utils/build-shed.ts';
 
@@ -523,17 +522,6 @@ async function setupTest() {
         tx.db.selectFrom('scripts_scripts').selectAll().execute(),
       ),
 
-    // Leaves the one script as a release stored it that named each function by its operation alone.
-    writeOldFunctions: (functions: readonly string[]) =>
-      running.host.write(current.parts.execute.feature, async (tx) => {
-        const row = await tx.db.selectFrom('scripts_scripts').selectAll().executeTakeFirstOrThrow();
-
-        await tx.append({
-          kind: SCRIPT_KINDS.fixed,
-          subject: { type: SCRIPT_SUBJECT_TYPE, id: row.script_id },
-          clear: { zone: row.zone, functions: [...functions], seed: row.seed },
-        });
-      }),
     readPayloads: (kind: string) => running.host.readKindPayloads(kind),
     forgetAndReadTraces: (words: string, forget: () => Promise<unknown>) =>
       forgetAndReadTraces(running.host, { words, forget }),
@@ -1958,37 +1946,26 @@ test('it says what an area can do, with the form of each function and the words 
   expect(outcome.text).toContain('Another time to say. To open a door, use nixie.doors.open.');
 });
 
-test.each([
-  ['now', null],
-  ['by the operation alone, as an older release did', ['yard.plant']],
-])(
-  'it finishes a script once an upgrade renames its function, stored %s',
-  async (_how, functions) => {
-    const ctx = await setupTest();
+test('it finishes a script once an upgrade renames its function', async () => {
+  const ctx = await setupTest();
 
-    await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
-    await ctx.waitForOutcome();
+  await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
+  await ctx.waitForOutcome();
 
-    ctx.turns.uses = [];
+  ctx.turns.uses = [];
+  ctx.wording.tools = { 'yard.plant': { name: 'seeds_sow' } };
 
-    if (functions !== null) {
-      await ctx.writeOldFunctions(functions);
-    }
+  await ctx.restart();
+  await ctx.answer('approve');
 
-    ctx.wording.tools = { 'yard.plant': { name: 'seeds_sow' } };
+  const message = await ctx.waitForMessage();
 
-    await ctx.restart();
-    await ctx.answer('approve');
-
-    const message = await ctx.waitForMessage();
-
-    expect(message.value).toMatchObject({
-      state: 'returned',
-      result: 'planted oak',
-      actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
-    });
-  },
-);
+  expect(message.value).toMatchObject({
+    state: 'returned',
+    result: 'planted oak',
+    actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
+  });
+});
 
 test('it counts the start of a script as work that may reach outside, so no restore starts one again', async () => {
   const ctx = await setupTest();

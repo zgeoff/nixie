@@ -1,9 +1,7 @@
 import { chmod, chown, lstat, mkdir, rm } from 'node:fs/promises';
 import type { DiskEntry } from './build-disk-entries.ts';
 
-// Creates the home, the profile and the files, and gives each its owner and mode. A copy that the
-// server made, such as the move from an earlier release, wrote its files as root, so a start sets
-// the owners again.
+// Files copied by the server can belong to root. Restore access for the desktop user on startup.
 export async function prepareDisk(entries: readonly DiskEntry[]): Promise<void> {
   for (const entry of entries) {
     await removeStandIn(entry.path);

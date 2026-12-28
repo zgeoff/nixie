@@ -346,7 +346,6 @@ test('it closes the keyword indexes that staging opened, once the distribution c
     roles: { owner: 'Owner' },
     build: () => ({
       plan: buildTestPlan({ features: [buildSearchGarden().feature], services: [service] }),
-      imports: [],
     }),
   });
 

@@ -298,7 +298,6 @@
 @heynixie/kernel Impact.undoable
 @heynixie/kernel Impact.uses
 @heynixie/kernel Impact.widensAccess
-@heynixie/kernel Import
 @heynixie/kernel InstalledUse
 @heynixie/kernel InstalledUse.feature
 @heynixie/kernel InstalledUse.use
@@ -1094,7 +1093,7 @@
 @heynixie/kernel collectValueParts.value
 @heynixie/kernel createInstallation
 @heynixie/kernel createInstallation.build
-@heynixie/kernel createInstallation.build.imports
+@heynixie/kernel createInstallation.build.initialize
 @heynixie/kernel createInstallation.build.plan
 @heynixie/kernel createInstallation.clock
 @heynixie/kernel createInstallation.ids
@@ -1199,9 +1198,6 @@
 @heynixie/kernel startHost.reason
 @heynixie/kernel startHost.stopTimeoutMs
 @heynixie/kernel toBroughtReach
-@heynixie/kernel/test-utils ImportInto
-@heynixie/kernel/test-utils ImportInto.act
-@heynixie/kernel/test-utils ImportInto.write
 @heynixie/kernel/test-utils ImportSummary
 @heynixie/kernel/test-utils ImportSummary.manifest
 @heynixie/kernel/test-utils ImportSummary.sourceFingerprint

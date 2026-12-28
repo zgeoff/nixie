@@ -3,8 +3,6 @@ import { isStoreFailure } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { ERASED_KIND } from './constants.ts';
 import { createDerivedAttachments } from './derived/create-derived-attachments.ts';
-import type { LogInternals } from './log-internals.ts';
-import { registerLogInternals } from './log-internals.ts';
 import { buildStoredPayload } from './log/build-stored-payload.ts';
 import { isDamagedRecord } from './log/damaged-record-error.ts';
 import { eraseEventRecord } from './log/erase-event-record.ts';
@@ -35,8 +33,9 @@ import { writeEventRecord } from './log/write-event-record.ts';
 import { writeLastForgetSeq } from './log/write-last-forget-seq.ts';
 import { applyToProjections } from './projections/apply-to-projections.ts';
 import { createForgetPass } from './projections/create-forget-pass.ts';
-import type { ForgetPass } from './projections/create-forget-pass.ts';
+import type { ForgetPass, ForgetPassDeps } from './projections/create-forget-pass.ts';
 import { createMemoryFeed } from './projections/create-memory-feed.ts';
+import type { MemoryFeed } from './projections/create-memory-feed.ts';
 import { forgetInProjections } from './projections/forget-in-projections.ts';
 import { readIsWhole } from './projections/read-is-whole.ts';
 import { readProjectionVersions } from './projections/read-projection-versions.ts';
@@ -55,6 +54,11 @@ import type {
   StoppedProjection,
   WhyErased,
 } from './types.ts';
+
+interface LogInternals extends ForgetPassDeps {
+  readonly ids: IDSource;
+  readonly memory: MemoryFeed;
+}
 
 export interface EventLogOptions {
   readonly keyRing: KeyRing;
@@ -186,12 +190,8 @@ export function openEventLog(options: EventLogOptions): EventLog {
               shortID: draft.shortID ?? null,
               references: draft.references ?? [],
               clear: draft.clear ?? {},
-              origin: 'native',
-              content: {
-                kind: 'present',
-                payload,
-                attachments: draft.attachments ?? [],
-              },
+              payload,
+              attachments: draft.attachments ?? [],
             },
           );
 
@@ -482,8 +482,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
     derived: createDerivedAttachments(keyRing, refuseUnboundKeyRing),
   };
 
-  registerLogInternals(log, internals);
-
   return log;
 }
 
@@ -541,8 +539,8 @@ async function writeErasedEvent(
       count: erasure.erasedEventIDs.length,
       target: 'subject' in erasure.target ? 'subject' : 'event',
     },
-    origin: 'native',
-    content: { kind: 'present', payload: {}, attachments: [] },
+    payload: {},
+    attachments: [],
   });
 
   if (erasure.by.why === 'forget') {

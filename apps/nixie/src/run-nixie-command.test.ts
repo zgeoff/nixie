@@ -554,7 +554,7 @@ test('it refuses a second install of the same store with exit code 1', async () 
 
   expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
     code: 1,
-    line: `refused exists: a file is already at ${ctx.dataPath}, left by an earlier install or import; move the file aside and check what it holds before you run again`,
+    line: `refused exists: a file is already at ${ctx.dataPath}. If nixie already runs from this path, keep using that installation. To start an existing store, run nixie start with its original root key. For a fresh install, keep the file and choose a new path`,
   });
 });
 

@@ -40,6 +40,15 @@ For work that has to change something outside nixie, the server can record a
 Making a copy can take much longer than reading a page. The server uses a separate connection for
 the copy so the user can keep working.
 
+## Installing nixie
+
+The kernel marks a new store as staged before it prepares the features. The standard distribution
+then writes the starter rules on the user's behalf. The kernel keeps workers idle and refuses
+operations that would send anything. A distribution with no setup actions skips starting the host.
+
+Only the final transaction marks the installation active. If setup stops halfway through, the server
+refuses to start from the staged store. The installer leaves an existing file alone.
+
 ## Opening a store after an upgrade
 
 A migration changes how the database stores information. The server keeps a record of migrations it

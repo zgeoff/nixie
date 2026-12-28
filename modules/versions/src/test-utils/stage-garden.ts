@@ -6,8 +6,8 @@ import {
   openLocalKeyRing,
 } from '@heynixie/events';
 import type { EraseTarget } from '@heynixie/events';
-import { importEvents, seedStaleProjections } from '@heynixie/events/test-utils';
-import type { ImportRecord } from '@heynixie/events/test-utils';
+import { seedHistory, seedStaleProjections } from '@heynixie/events/test-utils';
+import type { HistoryRecord } from '@heynixie/events/test-utils';
 import { createInstallation } from '@heynixie/kernel';
 import {
   buildTestPlan,
@@ -16,7 +16,7 @@ import {
   manualClock,
   startInstalledHost,
 } from '@heynixie/kernel/test-utils';
-import type { ImportInto, StopOptions } from '@heynixie/kernel/test-utils';
+import type { StopOptions } from '@heynixie/kernel/test-utils';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';
@@ -33,10 +33,8 @@ const GARDEN_TABLES = [
   'garden_bed_flags',
 ];
 
-// The garden feature on a store the test fills itself on its first start, as an import does. The
-// test holds the key, so it can erase through the log, and start a second host on the same store,
-// which rebuilds each projection the log marks stale.
-export async function stageGarden() {
+// Install before starting the first host so every host replays the same history.
+export async function stageGarden(records: readonly HistoryRecord[] = []) {
   const hosts: { readonly stop: (options: StopOptions) => Promise<unknown> }[] = [];
 
   // Registered before the store's own close, so each host stops before the store closes.
@@ -65,28 +63,18 @@ export async function stageGarden() {
 
   const opening = { keyRing, clock, ids, roles: { owner: 'Owner' } };
   const kept = { ...store, close: () => Promise.resolve() };
-  const pending: ImportRecord[] = [];
-  const created = { isCreated: false };
 
-  const importPending = async (into: ImportInto<'owner'>) => {
-    await into.write((tx, stagedLog) => importEvents(tx, stagedLog, pending));
-  };
+  const created = await createInstallation(kept, {
+    ...opening,
+    build: () => ({
+      plan: buildTestPlan({ features: [buildGarden().feature] }),
+      initialize: () => store.withWriteTransaction((tx) => seedHistory(tx, opening, records)),
+    }),
+  });
+
+  invariant(created.kind === 'created', () => `no installation: ${JSON.stringify(created)}`);
 
   const startGardenHost = async () => {
-    if (!created.isCreated) {
-      const result = await createInstallation(kept, {
-        ...opening,
-        build: () => ({
-          plan: buildTestPlan({ features: [buildGarden().feature] }),
-          imports: [importPending],
-        }),
-      });
-
-      invariant(result.kind === 'created', () => `no installation: ${JSON.stringify(result)}`);
-
-      created.isCreated = true;
-    }
-
     const garden = buildGarden().feature;
 
     const started = await startInstalledHost(kept, { ...opening, features: [garden] });
@@ -117,11 +105,6 @@ export async function stageGarden() {
     clock,
     get ownerID() {
       return readCapability().actor.id;
-    },
-    importRecords: (records: readonly ImportRecord[]) => {
-      pending.push(...records);
-
-      return Promise.resolve();
     },
     start: async () => {
       capability = await startGardenHost();

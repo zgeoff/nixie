@@ -20,7 +20,6 @@ export interface InstallationRequest {
 export interface ResolvedInstallation {
   readonly kind: 'resolved';
   readonly installationID: string;
-  readonly state: 'staged' | 'active';
 
   // Each declared role's actor.
   readonly actors: ReadonlyMap<string, Actor>;
@@ -69,23 +68,21 @@ export async function resolveInstallation(
   ]);
 
   let installationID: string;
-  let installationState: 'staged' | 'active';
 
   if (gate.kind === 'create') {
     await log.bindKeyRing(tx);
 
     installationID = request.ids.uuid();
-    installationState = gate.state;
 
     await db
       .insertInto('kernel_installation')
       .values({
         singleton: 1,
         installation_id: installationID,
-        state: gate.state,
+        state: 'staged',
         actors: recorded,
         created_at_ms: request.nowMs,
-        activated_at_ms: gate.state === 'active' ? request.nowMs : null,
+        activated_at_ms: null,
         summary: null,
       })
       .execute();
@@ -93,7 +90,6 @@ export async function resolveInstallation(
     invariant(facts.row !== null, 'an installation that opens has a row');
 
     installationID = facts.row.installationID;
-    installationState = facts.row.state;
 
     await db.updateTable('kernel_installation').set({ actors: recorded }).execute();
   }
@@ -104,7 +100,7 @@ export async function resolveInstallation(
     relabel: changes.relabel,
   });
 
-  return { kind: 'resolved', installationID, state: installationState, actors };
+  return { kind: 'resolved', installationID, actors };
 }
 
 interface ActorWrites {

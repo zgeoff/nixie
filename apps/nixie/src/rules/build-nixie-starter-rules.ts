@@ -119,8 +119,7 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
   ];
 }
 
-// Every rule that a new nixie and an imported one start with: the generic ones, and the work nixie
-// does in the background, allowed by name. The solver's host is the site that answers a page's
+// Starter rules allow background work by name. The solver's host is the site that answers a page's
 // challenge. An installation without a solver has its rule too, so one set up later may be asked.
 export function buildNixieStarterRules(actors: Actors, solverHost: string): readonly RuleBody[] {
   return [

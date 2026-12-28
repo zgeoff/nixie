@@ -58,7 +58,7 @@ async function setupTest() {
       createInstallation(store, {
         ...platform,
         roles: wanted,
-        build: () => ({ plan: buildTestPlan({ features: [orchard] }), imports: [] }),
+        build: () => ({ plan: buildTestPlan({ features: [orchard] }) }),
       }),
 
     // Starts a feature that is new to the store, so the start upgrades it, whose worker records
@@ -117,7 +117,7 @@ async function setupTest() {
       createInstallation(store, {
         ...platform,
         roles,
-        build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+        build: () => ({ plan: buildTestPlan({ features: [] }) }),
       }),
     startWithTable: async (
       installation: OpenedInstallation,
@@ -135,6 +135,26 @@ async function setupTest() {
     orchard,
   };
 }
+
+test('#startHost opens the installation without loading the saved summary', async () => {
+  const ctx = await setupTest();
+
+  await ctx.create();
+
+  const statements = ctx.store.recordStatements();
+
+  const installation = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
+
+  invariant(installation.kind === 'opened');
+
+  const started = await ctx.startOrchard(installation);
+
+  const summaryReads = statements
+    .map((statement) => statement.sql)
+    .filter((sql) => /^select .*?(?:summary|\*).*? from "kernel_installation"/u.test(sql));
+
+  expect({ kind: started.kind, summaryReads }).toStrictEqual({ kind: 'started', summaryReads: [] });
+});
 
 test('#openInstallation reads the actors that the installation made, the same on each start', async () => {
   const ctx = await setupTest();
@@ -202,7 +222,7 @@ test('#openInstallation refuses a store with no installation, and one that anoth
   ]);
 });
 
-test('#openInstallation refuses a store whose install or import never finished', async () => {
+test('#openInstallation refuses a store whose installation never finished', async () => {
   const ctx = await setupTest();
 
   await expect(
@@ -211,7 +231,7 @@ test('#openInstallation refuses a store whose install or import never finished',
       {
         ...ctx.platform,
         roles: ctx.roles,
-        build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+        build: () => ({ plan: buildTestPlan({ features: [] }) }),
       },
       { afterStaging: () => Promise.reject(new Error('stopped')) },
     ),
@@ -223,7 +243,7 @@ test('#openInstallation refuses a store whose install or import never finished',
     kind: 'refused',
     reason: 'staged',
     detail:
-      'an install or import staged this store and never finished; move the file aside, then run the install or import again',
+      'installation stopped before activation. Keep the staged file and retry the install at a new path',
   });
 });
 
@@ -299,7 +319,7 @@ test('#openInstallation leaves the copy to the start when only a feature changes
   await createInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+    build: () => ({ plan: buildTestPlan({ features: [] }) }),
   });
 
   const installation = await openInstallation(ctx.store, {
@@ -446,7 +466,7 @@ test('#startHost ends the upgrade before the first worker does its work, so noth
   await createInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+    build: () => ({ plan: buildTestPlan({ features: [] }) }),
   });
 
   const installation = await openInstallation(ctx.store, {
@@ -477,7 +497,7 @@ test('#startHost reports an upgrade whose end step throws, and still starts and 
   await createInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+    build: () => ({ plan: buildTestPlan({ features: [] }) }),
   });
 
   const installation = await openInstallation(ctx.store, {

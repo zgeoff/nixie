@@ -1,9 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
-import { importEvents } from '@heynixie/events/test-utils';
-import type { ImportRecord } from '@heynixie/events/test-utils';
+import { seedHistory } from '@heynixie/events/test-utils';
+import type { HistoryRecord } from '@heynixie/events/test-utils';
 import { createInstallation, createKernelPorts, defineFeature } from '@heynixie/kernel';
-import type { ImportInto } from '@heynixie/kernel/test-utils';
 import {
   buildTestPlan,
   capabilityAllExcept,
@@ -66,15 +65,8 @@ async function setupTest() {
   return {
     sent,
     ids,
-    install: async (records: readonly ImportRecord[]) => {
+    install: async (records: readonly HistoryRecord[]) => {
       const first = create();
-
-      const bring = (into: ImportInto<'owner'>) =>
-        into.write(async (tx, log) => {
-          const result = await importEvents(tx, log, records);
-
-          invariant(result.kind === 'imported', () => JSON.stringify(result));
-        });
 
       const created = await createInstallation(
         { ...store, close: () => Promise.resolve() },
@@ -82,7 +74,7 @@ async function setupTest() {
           ...opening,
           build: () => ({
             plan: buildTestPlan({ features: [first.feature], services: [first.service] }),
-            imports: [bring],
+            initialize: () => store.withWriteTransaction((tx) => seedHistory(tx, opening, records)),
           }),
         },
       );

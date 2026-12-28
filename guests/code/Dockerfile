@@ -8,7 +8,7 @@ FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91
 # The Python base installs apt and pip in its own layers, and a deletion in a later layer hides their
 # files and still ships them. This stage deletes them, and the last stage copies the whole result
 # into one new layer, which holds none of the deleted bytes.
-FROM python:3.13.18-slim-bookworm@sha256:a5a7017efc5969e00ae2b91c8eb0631049a569652aa4ffc4501769049ae45c72 AS assemble
+FROM python:3.15.3-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017 AS assemble
 
 # bash, coreutils, findutils, grep, sed, tar and util-linux (which holds setpriv) come with the base.
 #

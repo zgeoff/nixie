@@ -1,7 +1,7 @@
 import type { ActionResult } from '@heynixie/kernel';
 import { P, match } from 'ts-pattern';
 import { formatHeldBack } from '../../words/render/format-held-back.ts';
-import { CUT_ACTION_TEXTS, LOST_RESULT_TEXTS } from '../constants.ts';
+import { CUT_ACTION_TEXT, LOST_RESULT_TEXTS } from '../constants.ts';
 
 // The family of an action that waits for the user's answer.
 const PROPOSAL_FAMILY = 'action';
@@ -110,7 +110,7 @@ function renderActionStatus(result: ActionResult, owner: string): string | null 
         .with({ kind: 'abandoned', by: 'stop' }, () => CANCELLED)
         .exhaustive(),
     )
-    .with({ kind: 'failed', reason: P.union(...CUT_ACTION_TEXTS) }, () => UNKNOWN)
+    .with({ kind: 'failed', reason: CUT_ACTION_TEXT }, () => UNKNOWN)
     .with({ kind: 'failed' }, { kind: 'denied' }, { kind: 'refused' }, () => FAILED)
     .with({ kind: 'revoked' }, { kind: 'stopped' }, () => CANCELLED)
     .otherwise(() => null);

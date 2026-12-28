@@ -1,7 +1,6 @@
 import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import { readRuledContacts } from '../act/read-ruled-contacts.ts';
-import type { EventLog } from '../core-tier/types.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
 import { portsKey } from '../feature-kit/ports-key.ts';
@@ -9,9 +8,7 @@ import { readIsAllHeld, readRestoredCopyID } from '../holds/read-holds.ts';
 import { installationKey } from '../installation/installation-key.ts';
 import type { HeldInstallation } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
-import type { InstallationRequest } from '../installation/resolve-installation.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
-import type { KernelContext } from '../kernel-parts.ts';
 import { createClosedNetwork } from '../reach/create-closed-network.ts';
 import { openWorkNetwork } from '../reach/open-work-network.ts';
 import { readDoneAction } from '../reach/read-done-action.ts';
@@ -28,7 +25,6 @@ import type {
   ServiceContext,
   StartResult,
 } from '../types.ts';
-import { addUseProjections } from './add-use-projections.ts';
 import { bindKits, bindUses, buildPortScope } from './bind-kits.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
 import { buildInstalled } from './build-installed.ts';
@@ -36,20 +32,18 @@ import { buildKernelReads } from './build-kernel-reads.ts';
 import { buildListing } from './build-listing.ts';
 import { buildShortIDs } from './build-short-ids.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
-import { RESERVED_NAMES, collectFeatures } from './collect-features.ts';
+import { RESERVED_NAMES } from './collect-features.ts';
 import { collectSendFree } from './collect-send-free.ts';
-import { collectServices } from './collect-services.ts';
 import { collectWorks } from './collect-works.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
-import { findCapabilitiesIssue } from './find-capabilities-issue.ts';
 import { findRootKeyIssue } from './find-root-key-issue.ts';
 import { findWakeTypeIssue } from './find-wake-type-issue.ts';
 import { findWorkIssue } from './find-work-issue.ts';
+import { openHostStore } from './open-host-store.ts';
+import type { OpenedStore } from './open-host-store.ts';
 import { openKernel } from './open-kernel.ts';
 import type { OpenedKernel } from './open-kernel.ts';
-import { openLoggedStore } from './open-logged-store.ts';
-import type { LoggedStore, OpenPoints } from './open-logged-store.ts';
 import { runUpgradeEnd } from './run-upgrade-end.ts';
 import { createScrubber } from './scrub/create-scrubber.ts';
 import { stopServices } from './stop-services.ts';
@@ -63,8 +57,6 @@ export interface StartOptions {
 }
 
 const DEFAULT_STOP_TIMEOUT_MS = 5000;
-
-type Refusal = Extract<StartResult<never>, { kind: 'refused' }>;
 
 // Takes the opened installation's store over, and ends an upgrade only once the host is whole. A
 // refusal closes the store and changes nothing past the step that refused, and stop closes it too.
@@ -133,16 +125,12 @@ export interface KernelHostStart<
   // The kernel's own parts, which the test kit opens feature transactions through.
   readonly opened: OpenedKernel | null;
   readonly services: readonly NamedService[];
-
-  // The log as it opened, before the host watches it for wakes, which an import writes old events
-  // through. null when the start was refused.
-  readonly log: EventLog | null;
 }
 
 export interface KernelStartOptions extends StartOptions {
-  // start opens an active installation. conversion opens a staged one for its imports, with no
+  // start opens an active installation. setup opens a staged one for starter actions, with no
   // worker, no send and no operation that declares one.
-  readonly step: 'start' | 'conversion';
+  readonly step: 'start' | 'setup';
 
   // The test kit starts no worker loop, and runs each worker's work when a test asks.
   readonly workers: 'running' | 'manual';
@@ -161,24 +149,6 @@ export async function startKernelHost<
   plan: KernelPlan<Features, Services>,
   options: KernelStartOptions,
 ): Promise<KernelHostStart<Features, Services>> {
-  const services = plan.services ?? [];
-  const collected = collectServices(services, plan.features);
-
-  if (collected.kind === 'refused') {
-    await plan.store.close();
-
-    return {
-      result: { kind: 'refused', reason: 'installation', detail: collected.issue },
-      opened: null,
-      services: [],
-      log: null,
-    };
-  }
-
-  // Each service's owner joins the features, so it migrates, projects, binds and runs its workers as
-  // a feature does. The plan's own features keep their order after the owners.
-  const installed = { ...plan, features: addUseProjections(services, collected) };
-
   // Made before the store opens, because the replay in the opening can already stop an index.
   const failures = createFailureRecorder({
     clock: plan.clock,
@@ -192,50 +162,30 @@ export async function startKernelHost<
     ...(options.upgrade === undefined ? {} : { beforeUpgrade: options.upgrade.beforeUpgrade }),
   };
 
-  const refusal = await openStoreClosingOnThrow(
-    installed,
-    {
-      step: options.step,
-      declared: plan.actors,
-      nowMs: plan.clock.now(),
-      ids: plan.ids,
-    },
-    points,
-    collected.rowNames,
-  );
-
-  if (refusal.kind === 'refused') {
-    await plan.store.close();
-
-    return { result: refusal, opened: null, services: [], log: null };
-  }
-
   const cleanup: StartCleanup = { stop: () => plan.store.close() };
 
   try {
-    return await runStart(installed, options, refusal, {
-      cleanup,
-      services,
-      uses: collected.uses,
-      failures,
-    });
+    const store = await openHostStore(plan, options.step, points);
+
+    if (store.kind === 'refused') {
+      await plan.store.close();
+
+      return { result: store, opened: null, services: [] };
+    }
+
+    return await runStart<Features, Services>(
+      { ...plan, features: store.features },
+      options,
+      store,
+      {
+        cleanup,
+        services: plan.services ?? [],
+        uses: store.uses,
+        failures,
+      },
+    );
   } catch (error) {
     await cleanup.stop().catch(() => {});
-
-    throw error;
-  }
-}
-
-async function openStoreClosingOnThrow(
-  plan: KernelPlan<readonly Feature[]>,
-  request: InstallationRequest,
-  points: OpenPoints,
-  rowNames: readonly string[],
-): ReturnType<typeof openStore> {
-  try {
-    return await openStore(plan, request, points, rowNames);
-  } catch (error) {
-    await plan.store.close().catch(() => {});
 
     throw error;
   }
@@ -268,11 +218,11 @@ async function runStart<
 >(
   plan: InstalledPlan<Features, Services>,
   options: KernelStartOptions,
-  refusal: OpenedStore,
+  store: OpenedStore,
   start: StartServices,
 ): Promise<KernelHostStart<Features, Services>> {
   const cleanup = start.cleanup;
-  const conversion = options.step === 'conversion';
+  const setup = options.step === 'setup';
 
   // A scrub a reader blocks stays pending, and the host retries it on the clock.
   const scrubber = createScrubber(plan.store);
@@ -299,7 +249,7 @@ async function runStart<
 
   const opened = openKernel({
     store: gate.store,
-    log: refusal.log,
+    log: store.log,
     writeLine: plan.log,
     keyRing: plan.keyRing,
     clock: plan.clock,
@@ -321,21 +271,21 @@ async function runStart<
     readPrivateFiles: start.services.find((service) => service.readPrivateFiles !== undefined)
       ?.readPrivateFiles,
     readFileFacts: plan.readFileFacts ?? null,
-    operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
+    operations: setup ? collectSendFree(store.operations) : store.operations,
     inputChecks: start.services.flatMap((service) =>
       service.checkInput === undefined ? [] : [{ service: service.key, check: service.checkInput }],
     ),
 
-    // A conversion reaches nothing outside, so it takes no brought feature, which could send.
-    bringers: conversion ? [] : plan.features.filter((feature) => feature.features !== null),
+    // Setup reaches nothing outside, so it takes no brought feature, which could send.
+    bringers: setup ? [] : plan.features.filter((feature) => feature.features !== null),
     taken: new Set([...plan.features.map((feature) => feature.name), ...RESERVED_NAMES]),
     installed: new Set([
       ...plan.features.map((feature) => feature.name),
       ...start.services.map((service) => service.key),
     ]),
-    owners: refusal.owners,
-    shortIDPrefixes: refusal.shortIDPrefixes,
-    forgetKinds: refusal.forgetKinds,
+    owners: store.owners,
+    shortIDPrefixes: store.shortIDPrefixes,
+    forgetKinds: store.forgetKinds,
     wired,
     signal: controller.signal,
   });
@@ -426,7 +376,7 @@ async function runStart<
   // Before any service runs, because one that is getting ready may already ask for the network.
   const keptCopyID = await opened.context.read(readRestoredCopyID);
 
-  opened.context.restored.copyID = refusal.copy?.copyID ?? keptCopyID;
+  opened.context.restored.copyID = store.copy?.copyID ?? keptCopyID;
 
   // Each service starts once, after every use is bound and before any worker runs.
   for (const service of start.services) {
@@ -450,7 +400,6 @@ async function runStart<
       result: { kind: 'refused', reason: 'installation', detail: startedIssue },
       opened: null,
       services: [],
-      log: null,
     };
   }
 
@@ -461,10 +410,10 @@ async function runStart<
     services: running,
     controller,
     stopTimeoutMs,
-    workers: conversion ? 'manual' : options.workers,
+    workers: setup ? 'manual' : options.workers,
     scrubber,
-    actors: refusal.installation.actors,
-    sends: conversion ? 'held' : (options.sends ?? 'running'),
+    actors: store.installation.actors,
+    sends: setup ? 'held' : (options.sends ?? 'running'),
     gate,
   });
 
@@ -476,8 +425,8 @@ async function runStart<
   await waitForServices(running, plan.clock, plan.log);
 
   // Before any sweep or worker: what was about to go out may have gone since the copy was taken.
-  if (refusal.copy !== null) {
-    const copy = refusal.copy;
+  if (store.copy !== null) {
+    const copy = store.copy;
 
     await opened.context.write((ktx) => opened.parts().sends.writeRestored(ktx, copy));
 
@@ -494,8 +443,8 @@ async function runStart<
 
   opened.context.allHeld.isHeld = await opened.context.read(readIsAllHeld);
 
-  // The start sweep probes sends, which a conversion never reaches out for.
-  if (!conversion) {
+  // The start sweep probes sends, which setup must skip.
+  if (!setup) {
     await opened.parts().sends.sweep();
   }
 
@@ -511,60 +460,5 @@ async function runStart<
     result: { kind: 'started', host: created.host },
     opened,
     services: running,
-    log: refusal.log,
-  };
-}
-
-type CollectedOperations = Extract<
-  ReturnType<typeof collectFeatures>,
-  { kind: 'collected' }
->['operations'];
-
-interface OpenedStore extends LoggedStore {
-  readonly operations: CollectedOperations;
-  readonly shortIDPrefixes: ReadonlyMap<string, string>;
-  readonly forgetKinds: KernelContext['forgetKinds'];
-}
-
-async function openStore(
-  plan: KernelPlan<readonly Feature[]>,
-  request: InstallationRequest,
-  points: OpenPoints,
-  rowNames: readonly string[],
-): Promise<OpenedStore | Refusal> {
-  if (typeof plan.policy !== 'function') {
-    return { kind: 'refused', reason: 'installation', detail: 'start needs a policy' };
-  }
-
-  const collected = collectFeatures(plan.features);
-
-  if (collected.kind === 'refused') {
-    return { kind: 'refused', reason: 'installation', detail: collected.issue };
-  }
-
-  // Before the store opens, so a refused start changes nothing.
-  const capabilitiesIssue = findCapabilitiesIssue(plan.capabilities, plan.features, rowNames);
-
-  if (capabilitiesIssue !== null) {
-    return { kind: 'refused', reason: 'capabilities', detail: capabilitiesIssue };
-  }
-
-  const wakeIssue = findWakeTypeIssue(plan.features, collectCauseTypes(plan.features));
-
-  if (wakeIssue !== null) {
-    return { kind: 'refused', reason: 'installation', detail: wakeIssue };
-  }
-
-  const logged = await openLoggedStore(plan, request, points);
-
-  if (logged.kind === 'refused') {
-    return logged;
-  }
-
-  return {
-    ...logged,
-    operations: collected.operations,
-    shortIDPrefixes: collected.shortIDPrefixes,
-    forgetKinds: collected.forgetKinds,
   };
 }

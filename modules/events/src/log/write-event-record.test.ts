@@ -39,27 +39,16 @@ test.each<readonly [string, Partial<EventRecord>]>([
   [
     'attachments, in the order given',
     {
-      content: {
-        kind: 'present',
-        payload: {},
-        attachments: [
-          { attachmentID: 'b-photo', bytes: new Uint8Array([1, 2, 3]) },
-          { attachmentID: 'a-photo', bytes: new Uint8Array([]) },
-        ],
-      },
+      payload: {},
+      attachments: [
+        { attachmentID: 'b-photo', bytes: new Uint8Array([1, 2, 3]) },
+        { attachmentID: 'a-photo', bytes: new Uint8Array([]) },
+      ],
     },
   ],
   ['clear fields that JSON changes', { clear: { depth: -0, bed: { rows: [-0, 'é', null] } } }],
   ['a time that SQLite stores as another number', { atMs: -0 }],
   ['text that SQLite stores as other text', { actorID: 'actor-\uD800' }],
-  [
-    'an import erased at a known time',
-    { origin: 'imported', content: { kind: 'erased', erasedAtMs: 4000 } },
-  ],
-  [
-    'an import erased at an unknown time',
-    { origin: 'imported', content: { kind: 'erased', erasedAtMs: null } },
-  ],
 ])('it returns the envelope the log reads back, with %s', async (_name, fields) => {
   const ctx = await setupTest();
 

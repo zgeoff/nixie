@@ -6,11 +6,10 @@ export async function forgetInProjections(
   tx: WriteTransaction,
   projections: readonly BoundProjection[],
   envelope: EventEnvelope,
-  isReplaying = false,
 ): Promise<void> {
   for (const projection of projections) {
     if (projection.kinds.includes(envelope.kind)) {
-      await forgetInProjection(tx, projection, envelope, isReplaying);
+      await forgetInProjection(tx, projection, envelope);
     }
   }
 }

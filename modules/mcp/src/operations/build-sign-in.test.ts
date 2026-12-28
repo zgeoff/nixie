@@ -4,7 +4,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import type { MCPOptions } from '../create-mcp.ts';
-import { buildMCPImportEvents } from '../test-utils/build-mcp-import-events.ts';
+import { buildHistoricalConnection } from '../test-utils/build-historical-connection.ts';
 import { createSignInSite } from '../test-utils/create-sign-in-site.ts';
 import type { SignInSiteOptions } from '../test-utils/create-sign-in-site.ts';
 import { createStandIn } from '../test-utils/create-stand-in.ts';
@@ -216,33 +216,19 @@ test('it lists the tools of an imported server after a sign-in when a rule asks 
 
   ctx.asking.add('mcp.list-tools');
 
-  const imported = buildMCPImportEvents(
-    [
-      {
-        serverID: 'server-9',
-        shortID: 'mcp_9999',
-        name: 'orchard',
-        url: 'https://orchard.example/mcp',
-        within: null,
-        about: null,
-        clientID: 'nixie-orchard',
-        scopes: ['trees.read'],
-        atMs: 0,
-        actorID: 'owner',
-      },
-    ],
-    () => 'event-9',
-  );
-
-  const content = imported.records[0]?.content;
-
-  invariant(content?.kind === 'present', 'the import brings the server');
+  const payload = buildHistoricalConnection({
+    name: 'orchard',
+    url: 'https://orchard.example/mcp',
+    about: null,
+    clientID: 'nixie-orchard',
+    scopes: ['trees.read'],
+  });
 
   await ctx.host.write(ctx.parts.mcp.feature, (tx) =>
     tx.append({
       kind: MCP_KINDS.connected,
       subject: { type: SERVER_SUBJECT_TYPE, id: 'server-9' },
-      payload: content.payload,
+      payload,
     }),
   );
 

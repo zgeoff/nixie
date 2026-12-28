@@ -339,7 +339,7 @@ async function startOnStore<
     const created = await createInstallation(hostStore, {
       ...opening,
       ids: withActorIDs(shared.ids, Object.values(byRole)),
-      build: () => ({ plan, imports: [] }),
+      build: () => ({ plan }),
     });
 
     if (created.kind === 'refused') {

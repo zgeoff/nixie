@@ -1,8 +1,7 @@
 import type { WriteTransaction } from '@heynixie/storage';
 import { KERNEL_OWNER } from '../../schema/kernel-owner.ts';
 
-// A send whose attempt started before the process died, with no outcome. The kernel writes such a
-// row only from its own events, which only an import could bring onto a staged store.
+// Setup must leave even a pending send untouched until normal startup.
 export async function seedStartedSend(
   tx: WriteTransaction,
   sendID: string,
