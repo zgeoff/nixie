@@ -5,9 +5,11 @@ you planned a trip. Try another model in a separate thread and you still work wi
 For an independent opinion, ask another agent with limited permissions and shared memory turned off.
 You can edit the system prompt and inspect the input behind a reply beside the conversation.
 
-Use these examples to review the proposed behaviour. Names are provisional. Follow the
-[design discussion in Linear](https://linear.app/zgeoff/issue/GEO-3088) for the choices that remain
-open.
+Follow [one Friday check through a restart](work-in-a-thread.md) to review the proposed
+architecture. The
+[decision to separate conversation and work](../decisions/0081-conversation-and-work.md) holds even
+with one agent. Names are provisional. We track
+[open choices in Linear](https://linear.app/zgeoff/issue/GEO-3088).
 
 ## Who does the work
 
@@ -21,7 +23,7 @@ flowchart LR
   friday[Friday schedule] --> trip
   trip --> assistant[Default agent]
   trial --> assistant
-  trip -->|Ask for a second opinion| review[Review thread]
+  trip -->|Delegate to a new thread| review[Review thread]
   review --> reviewer[Reviewer]
   reviewer -->|Report the total| trip
 ```
@@ -29,24 +31,34 @@ flowchart LR
 ## Try a model or switch agents
 
 ```ts
-const trial = await threads.open({ model: candidate });
-await threads.changeModel({ threadID: trip.id, model: candidate });
-await threads.changeAgent({ threadID: trial.id, agentID: anotherAgent.id });
+const trial = await conversation.open({ model: candidate });
+// → { id: 'trial', chatWorkID: 'experiment' }
+await work.changeModel({ workID: trip.chatWorkID, model: candidate });
+await conversation.switchAgent({ threadID: trial.id, agentID: anotherAgent.id, share: [] });
 
+// To get a separate review as in the diagram, delegate instead of switching.
 const reviewer = await agents.create({ name: 'Reviewer', persona: null, memory: false });
-await work.start({
+await work.delegate({
   agentID: reviewer.id,
+  blind: true,
   brief: 'Check the total of $96 for three $28 fares and one $10 booking fee.',
   reportTo: trip.id,
 });
+// → { workID: 'fare-review', threadID: 'review-thread' }
 ```
 
-When you change the model in the trip thread, you keep the same agent and history. The trial stays
-separate. You can also replace the agent in a thread. Earlier messages and actions keep their
-original authors.
+Changing the trip chat's model keeps the same agent and history. The trial and Friday check keep
+their own model choices. You can also switch agents in a thread. Earlier messages and actions keep
+their original authors.
 
-The reviewer works in a new thread. With the figures in the brief, the reviewer can report the
-corrected total of $94 to the trip thread without reading your conversation.
+In the diagram you delegate the review. The reviewer works in a new thread and reports the corrected
+total of $94 to the trip thread. In the [Friday example](work-in-a-thread.md#walkthrough) you switch
+agents to keep talking to the reviewer in the trip thread. Both start fresh work. For a blind
+review, supply the original figures and question yourself. A brief written by your usual agent could
+give away its conclusion.
+
+When you start a thread without naming an agent, your default agent answers. When an agent starts
+work without naming another agent, it continues as itself. Opening a thread never creates an agent.
 
 You can configure an agent's persona, instructions, preferred model and permissions. Turn shared
 memory on or off for each agent. With memory off, the agent cannot read or write shared memory.
@@ -54,9 +66,9 @@ memory on or off for each agent. With memory off, the agent cannot read or write
 Clone the agent to try different instructions, then retire the clone when you're done. A clone gets
 a new identity. If both agents can write to shared memory, either can affect what the other learns.
 
-An agent starting work continues as itself unless it names another agent. Agents can exchange
-messages across threads. Your distribution can require your approval before an agent creates another
-agent. An agent cannot gain permissions for the work by delegating it or taking it over.
+Agents can exchange messages across threads. Your distribution can require your approval before an
+agent creates another agent. An agent cannot gain permissions for the work by delegating it or
+taking it over.
 
 ## Leave work running
 
@@ -76,7 +88,7 @@ from the agent's persona, its instructions and the details of the current work.
 
 For example, an agent might read these words about nixie.
 
-> You can work in several threads at once. Each thread has its own working context. You don't
+> You can work in several threads at once. Each piece of work has its own context. You don't
 > automatically see what happens in your other threads, but you can read their records when you have
 > permission.
 >
@@ -87,27 +99,32 @@ For example, an agent might read these words about nixie.
 >
 > Other agents may also exist in nixie. Each has its own identity and configuration.
 
+The same explanation applies when an agent starts work in the background. Use the brief to tell the
+agent what to do. Never use it to change the agent's identity or how it describes itself.
+
 An agent can inspect the parts of its prompt it has permission to read and propose edits. The agent
 can tell from the prompt who wrote a message. A message from the same agent in another thread grants
 no authority to act on your behalf.
 
 ## Inspect a reply
 
-With **Show what the model was sent** on, you select a reply in the conversation on the left and
-read the saved input or a labelled reconstruction as plain text on the right. You can step through
-requests behind that reply without piecing together the context yourself.
+Turn on **Show what the model was sent**. Select a reply in the conversation on the left. Read the
+saved input or a labelled reconstruction as plain text on the right. You can step through requests
+behind that reply without piecing together the context yourself.
 
 When you can open a [saved request](../architecture/assistant/request-copies.md), you get the full
 request body in order, with secrets nixie knows removed. That includes the system prompt, tools,
 memory, summaries, messages and tool results sent in that request.
 
 Without a copy, nixie labels the reconstruction and marks any gaps. It uses only records you can
-still read and never restores forgotten text. Editing today's prompt never rewrites yesterday's
-request.
+still read. Editing today's prompt never rewrites yesterday's request. When you
+[forget a message](../decisions/0072-forget-is-narrow.md), a saved request or a transcript can still
+contain the words of that message.
 
 ## Scope
 
-One agent speaks in a thread at a time. This sketch leaves out three things.
+You address one agent at a time in a thread. Other work can still report there. Keep the
+conversation page and add controls where you use them. Leave the following out of scope.
 
 - Several agents talking together
 - Private memory per agent
