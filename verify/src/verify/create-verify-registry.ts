@@ -149,7 +149,7 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'reset-data',
       summary:
-        "Start nixie fresh, on an empty store and the real time, and sign every browser out, so run `sign-in` next. It drops the queued replies and the count of the model's requests too. --model picks the model that answers from then on: `scripted`, which is the only one on `local`, or `real`, which a preview starts with",
+        "Start nixie fresh, on an empty store and the real time, and sign every browser out, so run `sign-in` next. It drops the model's queued replies and the count of its requests too. The replies that `action speak` queued stay until `up --restart`. --model picks the model that answers from then on: `scripted`, which is the only one on `local`, or `real`, which a preview starts with",
       effect: 'write',
       timeoutMs: 120_000,
       input: controlRoutes.resetData.input,
