@@ -44,12 +44,16 @@ export type ChangePlan =
   | { readonly kind: 'refused'; readonly refusal: z.infer<typeof changeRefusal> }
   | InvalidInput;
 
+interface ChangeAction extends Pick<ActionOrigin, 'actor' | 'cause' | 'onlyUses'> {
+  readonly askedAtMs: number;
+}
+
 // What a change would do now, or why it can't. The check, the impact, the card and the apply all ask.
 export async function readChangePlan(
   tx: ReadTx<TasksScope>,
   parts: TaskParts,
   input: ChangeTaskInput,
-  action: Pick<ActionOrigin, 'actor' | 'cause' | 'onlyUses'> | null,
+  action: ChangeAction | null,
 ): Promise<ChangePlan> {
   const found = await readTask(tx, input.taskID);
 
@@ -71,6 +75,7 @@ export async function readChangePlan(
 
   const facts = await readSettingFacts(tx, parts, action, input);
 
+  const askedAtMs = action?.askedAtMs ?? tx.nowMs;
   const when = input.when === undefined ? before.when : input.when;
   const places = parseAskedPlaces(parts, input.places);
 
@@ -86,6 +91,7 @@ export async function readChangePlan(
       ...(input.when === undefined ? {} : { startsOn: input.when?.on ?? null }),
     },
     facts,
+    askedAtMs,
   );
 
   if (next.kind === 'refused') {

@@ -117,6 +117,7 @@ test.each([
     provider: 'claude-plan',
   },
   { api: 'openai-responses', model: 'gpt-5.5', provider: 'openai-key' },
+  { api: 'openai-responses', model: 'gpt-4.1', provider: 'openai-key' },
   { api: 'anthropic-messages', model: 'anthropic/claude-haiku-5.5', provider: 'openrouter' },
 ])('it runs $model on $provider with no address and no context window', (row) => {
   const full = setupTest().full;
@@ -136,6 +137,33 @@ test.each([
     kind: 'set',
     settings: {
       choice: { provider: row.provider, model: row.model, effort: 'medium' },
+      home: null,
+      homeModels: [],
+      keyPath: '/run/secrets/model-key',
+      impdURL: 'http://127.0.0.1:7070',
+      impdTokenPath: '/run/secrets/impd-token',
+      image: `guest@sha256:${'a'.repeat(64)}`,
+      codeImage: null,
+      computerImage: null,
+      renderImage: null,
+    },
+  });
+});
+
+test('it keeps the first choice when the model no longer lists its effort', () => {
+  const settings = readNixieSettings({
+    ...setupTest().full,
+    NIXIE_MODEL_API: 'openai-responses',
+    NIXIE_MODEL: 'gpt-4.1',
+    NIXIE_MODEL_EFFORT: 'max',
+    NIXIE_MODEL_BASE_URL: '',
+    NIXIE_MODEL_CONTEXT_WINDOW: '',
+  }).settings;
+
+  expect(pickModelSettings(settings)).toStrictEqual({
+    kind: 'set',
+    settings: {
+      choice: { provider: 'openai-key', model: 'gpt-4.1', effort: 'max' },
       home: null,
       homeModels: [],
       keyPath: '/run/secrets/model-key',

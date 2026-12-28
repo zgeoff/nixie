@@ -309,7 +309,20 @@ function parseCounts(value: unknown): Counts {
     return { start, resetsAt, micros, raise, trippedAt };
   };
 
-  return { day: parseCount(value['day']), month: parseCount(value['month']) };
+  const day = parseCount(value['day']);
+  const month = parseCount(value['month']);
+
+  const start = new Date(day.start);
+
+  check(Number.isFinite(start.getTime()));
+
+  const expected = buildCounts(start);
+
+  check(day.start === expected.day.start && month.start === expected.month.start);
+  check(isReset(day.resetsAt, expected.day.resetsAt));
+  check(isReset(month.resetsAt, expected.month.resetsAt));
+
+  return { day, month };
 }
 
 function isTime(value: unknown): value is string {
@@ -342,6 +355,13 @@ function buildCount(period: Period, now: Date): Count {
     raise: null,
     trippedAt: null,
   };
+}
+
+function isReset(value: string, expected: string): boolean {
+  return (
+    value.slice(0, 10) === expected.slice(0, 10) &&
+    /^T00:00(?::00(?:\.0+)?)?Z$/u.test(value.slice(10))
+  );
 }
 
 function toMicros(dollars: number) {

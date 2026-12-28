@@ -1,9 +1,10 @@
 import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { createFixtureAuthenticator } from '@heynixie/devices/test-utils';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
 import type { ThreadFiles } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
@@ -11,10 +12,15 @@ import { field } from '@heynixie/kernel';
 import type { WiredReadPort } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { openNodeFolder } from '@heynixie/store-sqlite';
-import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import {
+  openInlineStore,
+  readTableRows,
+  throwHookFailure,
+} from '@heynixie/store-sqlite/test-utils';
 import { createTestLockClient } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
 import { serveWeb } from '../serve/serve-web.ts';
 import { buildNixie } from '../start/build-nixie.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -23,6 +29,7 @@ import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { buildScriptedModels } from './build-scripted-models.ts';
 import { copyImportedJourneyStore } from './copy-imported-journey-store.ts';
 import { createTestStack } from './create-test-stack.ts';
+import type { InstalledStore } from './write-installed-store.ts';
 
 export async function startImportedHistory() {
   const stack = createTestStack();
@@ -37,6 +44,29 @@ export async function startImportedHistory() {
 
   await cp(join(import.meta.dir, 'fixtures/imported/files'), filesDir, { recursive: true });
 
+  const start = () => startCopy(store, filesDir, stack);
+
+  const first = await start();
+
+  return {
+    ...first,
+    rebuild: async () => {
+      await first.stop();
+
+      const opened = await openInlineStore(store.dataPath, { log: throwHookFailure });
+
+      try {
+        await seedStaleProjections(opened);
+      } finally {
+        await opened.close();
+      }
+
+      return start();
+    },
+  };
+}
+
+async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDisposableStack) {
   const scripted = buildScriptedProvider();
   const clock = manualClock(Date.parse('2026-03-02T12:00:00Z'));
   const live = createLiveFeeds({ clock, ids: systemIDs, log: throwHookFailure });
@@ -69,14 +99,41 @@ export async function startImportedHistory() {
   invariant(started.kind === 'started', () => `no start: ${JSON.stringify(started)}`);
 
   const nixie = started.nixie;
+  const stop = makeStopHost({ nixie });
 
-  stack.defer(async () => {
-    await nixie.stop({ graceMs: 0 });
-  });
+  stack.defer(stop);
 
   const authenticator = await createFixtureAuthenticator();
 
+  const readMessageState = async (messageID: string) => {
+    const after = await nixie.you.act('conversation.read', {});
+
+    invariant(after.kind === 'done', `the read ended ${after.kind}`);
+
+    return after.value.find((one) => one.messageID === messageID)?.state;
+  };
+
   return {
+    stop,
+    readMessageState,
+    exportLog: async () => {
+      const path = join(dirname(store.dataPath), `log-${crypto.randomUUID()}.db`);
+
+      const written = await nixie.hostCommands.act('log.export', { path });
+
+      invariant(written.kind === 'done', `the export ended ${written.kind}`);
+
+      const rows = readTableRows(path, 'events');
+
+      return {
+        archive: rows.filter(
+          (row) =>
+            row['subject_type'] === 'history.thread' || row['subject_type'] === 'history.record',
+        ),
+        eventsFor: (kind: string, id: string) =>
+          rows.filter((row) => row['kind'] === kind && row['subject_id'] === id),
+      };
+    },
     removeFilesFolder: () => rm(filesDir, { recursive: true }),
 
     askReveal: async () => {
@@ -214,8 +271,7 @@ export async function startImportedHistory() {
         .act('images.read', { imageID: field.id('images.image').parse(imageID) });
     },
 
-    // Forgets the message of the conversation that says exactly the text.
-    forgetMessage: async (text: string) => {
+    readMessageID: async (text: string) => {
       const read = await nixie.you.act('conversation.read', {});
 
       invariant(read.kind === 'done', `the read ended ${read.kind}`);
@@ -224,17 +280,12 @@ export async function startImportedHistory() {
 
       invariant(message !== undefined, `no message says ${text}`);
 
-      const forgotten = await nixie.you.act('conversation.forget', {
-        messageID: message.messageID,
-      });
+      return message.messageID;
+    },
+    forgetMessage: async (messageID: string) => {
+      const forgotten = await nixie.you.act('conversation.forget', { messageID });
 
       invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
-
-      const after = await nixie.you.act('conversation.read', {});
-
-      invariant(after.kind === 'done', `the read ended ${after.kind}`);
-
-      return after.value.find((one) => one.messageID === message.messageID)?.state;
     },
 
     readPublishedRevision: async (widgetID: string) => {

@@ -1695,7 +1695,11 @@ test('it lets you press an old approval or forget old words only after a tab you
 
   await chat.releaseReplies();
   await approvals.releaseReplies();
-  await approvals.waitForText('This no longer waits');
+
+  await approvals.waitForText(
+    'It was already answered: approved. You answered it in the browser “Laptop”.',
+  );
+
   await chat.waitForButton('Forget');
 
   const forgotten = await chat.waitForText('— forgotten');

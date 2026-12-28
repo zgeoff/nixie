@@ -5,6 +5,7 @@ import { readDone } from '../../system/act/read-done.ts';
 import type { WebModule } from '../../system/modules/types.ts';
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
+import { pickSendOutcome } from '../../system/unsent/pick-send-outcome.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { buildPostInput } from './build-post-input.ts';
 import { ConversationProvider } from './conversation-provider.tsx';
@@ -56,15 +57,25 @@ export const conversationModule: WebModule<'conversation'> = {
           return found;
         }
 
-        const result = await client.act('conversation.read', { messageID });
+        try {
+          const result = await client.act('conversation.read', { messageID });
 
-        const messages = readDone('conversation.read', result);
+          const messages = readDone('conversation.read', result);
 
-        return messages.some(
-          (message) => message.messageID === messageID && message.state === 'forgotten',
-        )
-          ? 'forgotten'
-          : found;
+          return messages.some(
+            (message) => message.messageID === messageID && message.state === 'forgotten',
+          )
+            ? 'forgotten'
+            : found;
+        } catch (error) {
+          const status = pickSendOutcome(error).status;
+
+          if (status === 'signed-out' || status === 'unanswered') {
+            throw error;
+          }
+
+          return 'forgotten';
+        }
       },
     },
   ],

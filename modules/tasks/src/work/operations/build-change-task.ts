@@ -49,12 +49,12 @@ export function buildChangeTask(
     describeRefusal: describeChangeRefusal,
     effects: ['tasks.change', OWN_NOTES_EFFECT],
     check: async (input, tx) => {
-      const plan = await readChangePlan(tx, parts, input, tx.action);
+      const plan = await readChangePlan(tx, parts, input, { ...tx.action, askedAtMs: tx.nowMs });
 
       return plan.kind === 'change' ? undefined : plan;
     },
     impact: async (input, tx) => {
-      const plan = await readChangePlan(tx, parts, input, tx.action);
+      const plan = await readChangePlan(tx, parts, input, { ...tx.action, askedAtMs: tx.nowMs });
 
       return {
         ...CHANGES_TASKS,
@@ -67,6 +67,9 @@ export function buildChangeTask(
 
       return {
         sentence: 'Change a task',
+        ...(plan.kind === 'change' && input.accounts !== undefined
+          ? { basis: JSON.stringify(plan.definition.accounts) }
+          : {}),
         fields: plan.kind === 'change' ? await readCardFields(tx, parts, plan) : [],
       };
     },

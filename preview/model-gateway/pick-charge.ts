@@ -7,7 +7,7 @@ export function pickCharge(
   bound: { bytes: number; output: number } | null,
 ): number | null {
   const counts = usage.counts;
-  const total = counts === null ? 0 : counts.input + counts.short + counts.hour + counts.read;
+  const total = usage.total;
   const long = prices.long_prompt;
   const rates = total > long.over_tokens ? long : prices;
 

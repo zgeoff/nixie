@@ -51,13 +51,29 @@ export function buildGrantRules(
   deps: GrantRulesDeps,
 ): Operation<RulesScope, GrantRulesInput, z.output<typeof grantOutputSchema>, GrantRulesRefusal> {
   const readPlan = async (tx: ReadTx<RulesScope>, input: GrantRulesInput) => {
-    const grant = await deps.readGrant(tx.wired, input.subject);
+    const current = await deps.readGrant(tx.wired, input.subject);
 
-    if (grant === null) {
+    if (current === null) {
       return null;
     }
 
+    const restored = input.restored;
+
+    const grant =
+      restored === undefined
+        ? current
+        : {
+            ...current,
+            operations: current.operations.filter((operation) =>
+              restored.operations.includes(tx.fingerprint(operation)),
+            ),
+            places: current.places.filter((place) =>
+              restored.places.includes(tx.fingerprint(place)),
+            ),
+          };
+
     return {
+      current,
       grant,
       proposed:
         grant.operations.length === 0
@@ -128,8 +144,8 @@ export function buildGrantRules(
         ],
         approveLabel: `Let the ${toSubjectNoun(input.subject.type)} run without asking`,
         basis: JSON.stringify({
-          operations: grant.operations,
-          places: grant.places,
+          operations: plan.current.operations,
+          places: plan.current.places,
           settings: grant.settings,
           had: grant.had,
           changes: changes.map((change) => [

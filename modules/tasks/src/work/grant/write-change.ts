@@ -75,7 +75,9 @@ export async function writeChange(
     return changed;
   }
 
-  const isCardStale = isCardOpen && change.fields.some((field) => ON_CARD.has(field));
+  const isCardStale =
+    (wasRunAgain && !isRunAgain(changed.task)) ||
+    (isCardOpen && change.fields.some((field) => ON_CARD.has(field)));
 
   const rules =
     isMore || isCardStale ? await writeOffer(tx, parts, changed.task, change.cause) : null;

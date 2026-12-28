@@ -27,20 +27,25 @@ test also runs any later migrations on its own copy.
 
 ```sh
 bun -e '
+import { Database } from "bun:sqlite";
 import { copyImportedJourneyStore } from "./copy-imported-journey-store.ts";
 for (const variant of ["empty", "journey"]) {
-  const { store, report } = await copyImportedJourneyStore(".", variant);
+  const { store } = await copyImportedJourneyStore(".", variant);
   const bytes = await Bun.file(store.dataPath).bytes();
   await Bun.write(variant + ".db.gz", Bun.gzipSync(bytes));
-  if (variant === "empty") console.log(report.manifest.actors.find(a => a.role === "owner").id);
+  using db = new Database(store.dataPath, { readonly: true });
+  console.log(variant, db.query("SELECT role, actor_id FROM kernel_actors").all());
 }'
 ```
 
 4. Copy only the two gzip files to the imported fixtures folder.
-5. Each import creates new IDs, so set `ownerID` in `copy-imported-journey-store.test.ts` to the
-   printed ID. In `read-journey-store-origin.test.ts`, set the expected ID for the `owner` role to
-   the same value.
-6. From the current repo root, run
+5. Each store has its own actor IDs. In `copy-imported-journey-store.test.ts`, use the `empty` rows
+   for `ownerID`, `hostID`, `signInID` and `screenID` (roles `owner`, `host`, `sign-in` and
+   `screen`). Keep the imported rule bodies even if new installations ship different rules. In
+   `read-journey-store-origin.test.ts`, use the same `empty` owner ID for `ownerID`.
+6. In `copy-imported-journey-store.test.ts`, set `actorID` in the expected `retired` change to the
+   `journey` store’s `owner` ID.
+7. From the current repo root, run
    `bun run test apps/nixie/src/test-utils/copy-imported-journey-store.test.ts apps/nixie/src/test-utils/read-journey-store-origin.test.ts`.
 
 ## Recreate the combined store

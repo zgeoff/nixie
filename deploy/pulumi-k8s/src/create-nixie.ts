@@ -31,6 +31,10 @@ export function createNixie(
 ): Nixie {
   assertSecretFileKeys(Object.keys(args.secretFiles ?? {}));
 
+  if (args.settings?.['origin'] !== undefined) {
+    throw new Error("settings can't take origin: give origin only as a component argument");
+  }
+
   const component = new ComponentResource(
     'heynixie:k8s:Nixie',
     name,
@@ -169,7 +173,8 @@ function createData(
 }
 
 function createConfig(args: NixieArgs, opts: CustomResourceOptions): Input<string> {
-  const settings = all({ origin: args.origin, ...args.settings });
+  const { origin: _, ...otherSettings } = args.settings ?? {};
+  const settings = all({ origin: args.origin, ...otherSettings });
 
   const config = new core.v1.ConfigMap(
     'nixie-config',
@@ -177,7 +182,7 @@ function createConfig(args: NixieArgs, opts: CustomResourceOptions): Input<strin
       metadata: { namespace: args.namespace },
       data: {
         [CONFIG_FILE]: settings.apply((values) =>
-          buildConfigText(values, Object.keys(args.secretFiles ?? {})),
+          buildConfigText(values, Object.keys(args.secretFiles ?? {}), args),
         ),
       },
     },

@@ -20,12 +20,19 @@ export function pickTaskAccounts(
   asked: readonly string[] | null,
   known: readonly TaskAccount[],
   onlyUses: readonly UseLimit[],
+  askedAtMs = Infinity,
 ): PickedAccounts {
-  const usable = known.filter((account) => isUseAllowed(onlyUses, account));
+  const usable = known.filter(
+    (account) => account.connectedAtMs <= askedAtMs && isUseAllowed(onlyUses, account),
+  );
 
-  const find = (name: string) =>
-    usable.find((account) => account.id === name) ??
-    usable.find((account) => toAccountName(account, known) === name);
+  const find = (name: string) => {
+    const found =
+      known.find((account) => account.id === name) ??
+      known.find((account) => toAccountName(account, known) === name);
+
+    return found !== undefined && usable.includes(found) ? found : undefined;
+  };
 
   const unknown = (asked ?? []).filter((name) => find(name) === undefined);
 

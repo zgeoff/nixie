@@ -1470,6 +1470,122 @@ test('it refuses a change that changes nothing, one of a task that ended, and on
   ]);
 });
 
+test('it makes a change card stale when a different account takes the same name', async () => {
+  const ctx = await setupTest({ asks: ['tasks.change'] });
+  const taskID = await ctx.createTask({ name: 'Sort', brief: 'Sort letters.', when: ctx.daily });
+
+  ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Letters', connectedAtMs: 0 });
+
+  await ctx.attempt('tasks.change', { taskID, accounts: ['Letters'] });
+
+  const [card] = await ctx.readQuestions();
+
+  invariant(card?.description.kind === 'drawn');
+
+  ctx.accounts.shift();
+
+  ctx.accounts.push({
+    type: 'post.box',
+    id: 'blue',
+    name: 'Letters',
+    connectedAtMs: ctx.clock.now(),
+  });
+
+  const answer = await ctx.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  expect(answer).toStrictEqual({ kind: 'stale', current: expect.anything() });
+});
+
+test.each([
+  {
+    title: 'refuses a duplicate name',
+    account: 'Letters',
+    removed: 0,
+    edits: [],
+    expected: { accounts: [], brief: 'Sort letters.' },
+  },
+  {
+    title: 'refuses a duplicate name with a brief edit',
+    account: 'Letters',
+    removed: 0,
+    edits: [{ path: ['brief'], value: 'File letters.' }],
+    expected: { accounts: [], brief: 'Sort letters.' },
+  },
+  {
+    title: 'refuses a replacement account with a brief edit',
+    account: 'Letters',
+    removed: 1,
+    edits: [{ path: ['brief'], value: 'File letters.' }],
+    expected: { accounts: [], brief: 'Sort letters.' },
+  },
+  {
+    title: 'accepts the original ID with a brief edit despite a duplicate name',
+    account: 'red',
+    removed: 0,
+    edits: [{ path: ['brief'], value: 'File letters.' }],
+    expected: { accounts: ['red'], brief: 'File letters.' },
+  },
+])('it $title on a refreshed change card', async (row) => {
+  const ctx = await setupTest({ asks: ['tasks.change'] });
+  const taskID = await ctx.createTask({ name: 'Sort', brief: 'Sort letters.', when: ctx.daily });
+
+  ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Letters', connectedAtMs: 0 });
+
+  await ctx.attempt('tasks.change', { taskID, accounts: [row.account], brief: 'Read letters.' });
+  await ctx.pass(60_000);
+
+  ctx.accounts.splice(0, row.removed, {
+    type: 'post.box',
+    id: 'blue',
+    name: 'Letters',
+    connectedAtMs: ctx.clock.now(),
+  });
+
+  const [card] = await ctx.readQuestions();
+
+  invariant(card?.description.kind === 'drawn');
+
+  await ctx.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+    edits: row.edits,
+  });
+
+  const task = await ctx.act('tasks.read', { taskID });
+
+  expect(task).toMatchObject(row.expected);
+});
+
+test('it refuses a replacement account connected after the change was requested', async () => {
+  const ctx = await setupTest({ asks: ['tasks.change'] });
+  const taskID = await ctx.createTask({ name: 'Sort', brief: 'Sort letters.', when: ctx.daily });
+
+  ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Letters', connectedAtMs: 0 });
+
+  await ctx.attempt('tasks.change', { taskID, accounts: ['Letters'] });
+  await ctx.pass(60_000);
+
+  ctx.accounts.shift();
+
+  ctx.accounts.push({
+    type: 'post.box',
+    id: 'blue',
+    name: 'Letters',
+    connectedAtMs: ctx.clock.now(),
+  });
+
+  await ctx.answer('approve');
+
+  const task = await ctx.act('tasks.read', { taskID });
+
+  expect(task).toMatchObject({ accounts: [] });
+});
+
 test('it shows each part of a change before and after on the card', async () => {
   const ctx = await setupTest({ asks: ['tasks.change'] });
 
@@ -2849,4 +2965,298 @@ test.each([
     }),
     expect.objectContaining({ text: 'Noted.' }),
   ]);
+});
+
+test.each([
+  {
+    field: 'tool',
+    restored: { actions: ['yard_plant', 'shed_paint'] },
+    kept: { actions: ['yard_plant'] },
+  },
+  {
+    field: 'place',
+    restored: { places: ['address lily@seed.example'] },
+    kept: { places: [] },
+  },
+])('it offers a restored $field once when the run releases its approval', async (row) => {
+  const ctx = await setupTest({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Lilies',
+    brief: 'Plant lilies.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+    ...row.restored,
+  });
+
+  await ctx.answer('approve');
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Lilies') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, ...row.kept });
+  await ctx.act('tasks.change', { taskID, ...row.restored });
+
+  const during = await ctx.readQuestions();
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readQuestions();
+
+  expect({ during, after: after.map((card) => card.operation) }).toStrictEqual({
+    during: [],
+    after: ['rules.grant'],
+  });
+});
+
+test.each([
+  {
+    field: 'tool',
+    actions: ['yard_plant', 'shed_paint'],
+    places: [],
+    extraTools: ['shed_order'],
+    extraPlaces: [],
+    added: ['shed.paint'],
+    effects: [['shed.paint'], ['yard.plant']],
+  },
+  {
+    field: 'place',
+    actions: ['yard_plant'],
+    places: ['address lily@seed.example'],
+    extraTools: ['shed_order'],
+    extraPlaces: [],
+    added: ['address lily@seed.example'],
+    effects: [['yard.plant'], ['yard.plant']],
+  },
+  {
+    field: 'tool and place',
+    actions: ['yard_plant', 'shed_paint'],
+    places: ['address lily@seed.example'],
+    extraTools: ['shed_order'],
+    extraPlaces: ['address ivy@seed.example'],
+    added: ['shed.paint', 'address lily@seed.example'],
+    effects: [['yard.plant', 'shed.paint'], ['shed.paint'], ['yard.plant']],
+  },
+  {
+    field: 'tool beside a rejected tool without declared effects',
+    actions: ['yard_plant', 'shed_paint'],
+    places: [],
+    extraTools: ['tasks_stop'],
+    extraPlaces: [],
+    added: ['shed.paint'],
+    effects: [['shed.paint'], ['yard.plant']],
+  },
+  {
+    field: 'tool beside a rejected place',
+    actions: ['yard_plant', 'shed_paint'],
+    places: [],
+    extraTools: [],
+    extraPlaces: ['address ivy@seed.example'],
+    added: ['shed.paint'],
+    effects: [['shed.paint'], ['yard.plant']],
+  },
+  {
+    field: 'place beside a rejected place',
+    actions: ['yard_plant'],
+    places: ['address lily@seed.example'],
+    extraTools: [],
+    extraPlaces: ['address ivy@seed.example'],
+    added: ['address lily@seed.example'],
+    effects: [['yard.plant'], ['yard.plant']],
+  },
+])('it leaves rejected changes off the offer for a restored $field', async (row) => {
+  const ctx = await setupTest({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Lilies',
+    brief: 'Plant lilies.',
+    when: ctx.daily,
+    actions: row.actions,
+    places: row.places,
+  });
+
+  await ctx.answer('approve');
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Lilies') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, actions: ['yard_plant'], places: [] });
+
+  await ctx.act('tasks.change', {
+    taskID,
+    actions: [...row.actions, ...row.extraTools],
+    places: [...row.places, ...row.extraPlaces],
+  });
+
+  await ctx.answer('reject');
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readQuestions();
+
+  const [card] = after;
+
+  invariant(card?.description.kind === 'drawn', 'the restored grant has a card');
+
+  await ctx.answer('approve');
+
+  const listed = await ctx.act('rules.list', {});
+
+  const impact = z.object({ destinations: z.unknown() });
+  const body = z.object({ effects: z.array(z.string()), impact });
+  const rules = z.array(z.object({ body })).parse(listed);
+  const fields = card.description.value.fields;
+  const added = fields.filter((field) => field.label.startsWith('Added'));
+
+  expect({
+    offers: after.map((one) => one.operation),
+    added: added.map((field) => ('value' in field ? field.value : null)),
+    effects: rules.map((rule) => rule.body.effects),
+    destinations: rules.map((rule) => rule.body.impact.destinations),
+    rejected: JSON.stringify(fields).match(/shed\.order|ivy@seed/gu),
+  }).toStrictEqual({
+    offers: ['rules.grant'],
+    added: [...row.added],
+    effects: row.effects.map((effects) => [...effects]),
+    destinations: [
+      ...row.places.map(() => [{ kind: 'address', in: ['lily@seed.example'] }]),
+      ...row.actions.map(() => 'none'),
+    ],
+    rejected: null,
+  });
+});
+
+test('it keeps the unanswered tool on the replacement card for a restored place', async () => {
+  const ctx = await setupTest({ isRuled: true });
+
+  const places = ['address lily@seed.example'];
+
+  const taskID = await ctx.createTask({
+    name: 'Lilies',
+    brief: 'Plant lilies.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+    places,
+  });
+
+  await ctx.answer('approve');
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Lilies') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, places: [] });
+  await ctx.act('tasks.change', { taskID, actions: ['yard_plant', 'shed_order'], places });
+
+  const [before] = await ctx.readQuestions();
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readQuestions();
+
+  invariant(before !== undefined, 'the tool had an open offer');
+
+  expect(after[0]?.id).not.toBe(before.id);
+
+  expect(after).toMatchObject([
+    {
+      operation: 'rules.grant',
+      description: {
+        value: {
+          fields: expect.arrayContaining([
+            { label: 'Added tools', value: 'shed.order' },
+            { label: 'Added places', value: 'address lily@seed.example' },
+          ]),
+        },
+      },
+    },
+  ]);
+});
+
+test('it keeps a rejected tool offer closed when the run ends', async () => {
+  const ctx = await setupTest({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Lilies',
+    brief: 'Plant lilies.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  await ctx.answer('approve');
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Lilies') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, actions: ['yard_plant', 'shed_paint'] });
+  await ctx.answer('reject');
+  await ctx.act('tasks.change', { taskID, brief: 'Plant white lilies.' });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readQuestions();
+
+  expect(after).toStrictEqual([]);
+});
+
+test('it closes the grant card as soon as a running task loses its last trigger', async () => {
+  const ctx = await setupTest({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Lilies',
+    brief: 'Plant lilies.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Lilies') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const before = await ctx.readQuestions();
+
+  await ctx.act('tasks.change', { taskID, when: null });
+
+  const during = await ctx.readQuestions();
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({ before: before.map((card) => card.operation), during }).toStrictEqual({
+    before: ['rules.grant'],
+    during: [],
+  });
 });

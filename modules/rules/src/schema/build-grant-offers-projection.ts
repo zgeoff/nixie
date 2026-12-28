@@ -7,7 +7,7 @@ import type { RulesTables } from './rules-tables.ts';
 export function buildGrantOffersProjection(): Projection<RulesTables> {
   return {
     name: 'rule-grant-offers',
-    version: 2,
+    version: 3,
     kinds: [GRANT_OFFERED_KIND, GRANT_OFFER_CLOSED_KIND],
     reset: async (db) => {
       await db.deleteFrom('rules_grant_offers').execute();
@@ -35,7 +35,7 @@ async function writeRow(db: ProjectionDB, event: EventEnvelope): Promise<void> {
       offer_id: event.subject.id,
       subject_type: clear.subjectType,
       subject_id: clear.subjectID,
-      cause: JSON.stringify(clear.cause),
+      cause: JSON.stringify({ cause: clear.cause, restored: clear.restored }),
     })
     .onConflict((conflict) => conflict.doNothing())
     .execute();

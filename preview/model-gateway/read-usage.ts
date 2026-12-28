@@ -1,11 +1,25 @@
 import { isRecord } from './is-record.ts';
 import type { Fields } from './types.ts';
 
-export function readUsage(fields: Fields, seen?: ReadonlySet<string>) {
+interface PromptBounds {
+  writes: number;
+  reportedHour: number;
+  total: number;
+}
+
+export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?: PromptBounds) {
   const hasInput = typeof fields['input_tokens'] === 'number' && (!seen || seen.has('start'));
+  const previousWrites = previous?.writes ?? 0;
+  const parsed = parseCounts(fields, previous);
+  const counts = parsed?.counts ?? null;
+  const writes = counts ? counts.short + counts.hour : previousWrites;
+  const total = counts ? counts.input + counts.read + writes : 0;
 
   return {
-    counts: seen?.has('decreasing-usage') === true ? null : parseCounts(fields),
+    counts: seen?.has('decreasing-usage') === true ? null : counts,
+    writes,
+    reportedHour: parsed?.reportedHour ?? previous?.reportedHour ?? 0,
+    total: Math.max(previous?.total ?? 0, total),
     hasInput,
     isFinal:
       hasInput &&
@@ -13,7 +27,7 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>) {
   };
 }
 
-function parseCounts(fields: Fields) {
+function parseCounts(fields: Fields, previous?: PromptBounds) {
   const cache = fields['cache_creation'];
 
   if (cache !== undefined && cache !== null && !isRecord(cache)) {
@@ -27,7 +41,6 @@ function parseCounts(fields: Fields) {
   const short = cache?.['ephemeral_5m_input_tokens'] ?? 0;
   const hour = cache?.['ephemeral_1h_input_tokens'] ?? 0;
 
-  // A malformed count invalidates the report. Use the request bound for the entire reply.
   if (
     !isCount(input) ||
     !isCount(output) ||
@@ -52,8 +65,15 @@ function parseCounts(fields: Fields) {
     }
   }
 
-  // The total and the lifetime split can disagree. Charge any unclassified writes at one hour.
-  return { input, output, read, short, hour: Math.max(writes, short + hour) - short };
+  // A later split can explain unclassified writes, but a zero cannot erase a reported hour count.
+  const totalWrites = Math.max(previous?.writes ?? 0, writes, short + hour);
+  const reportedHour = Math.max(previous?.reportedHour ?? 0, hour);
+  const billedHour = Math.max(reportedHour, totalWrites - short);
+
+  return {
+    counts: { input, output, read, short: totalWrites - billedHour, hour: billedHour },
+    reportedHour,
+  };
 }
 
 function isCount(value: unknown): value is number {

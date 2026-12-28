@@ -13,6 +13,7 @@ interface TestProviderOptions {
   readonly id: string;
   readonly connect?: Provider<TestProfile>['connect'];
   readonly models?: readonly OfferedModel[];
+  readonly efforts?: readonly string[];
   readonly origin?: string;
   readonly canPinUpstream?: true;
   readonly isPlan?: true;
@@ -27,7 +28,7 @@ export function buildTestProvider(options: TestProviderOptions): Provider<TestPr
       id: 'pear-1',
       name: 'Pear 1',
       contextWindow: 100_000,
-      efforts: ['medium', 'high'],
+      efforts: options.efforts ?? ['medium', 'high'],
       prices: { input: 2, output: 10 },
     },
   ];
