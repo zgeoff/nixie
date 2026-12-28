@@ -138,7 +138,7 @@ export interface RequestEnded {
   // Why it failed, or null when it answered or was cut off.
   readonly error: FailureKind | null;
 
-  // What cut it off, when something did. One that a forget cut counts as no try.
+  // What cut it off, when something did.
   readonly cutBy?: 'restart' | 'user';
 }
 

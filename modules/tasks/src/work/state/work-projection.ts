@@ -24,7 +24,7 @@ const TABLES = [
 // go with the event that created it.
 export const WORK_PROJECTION: Projection<TasksTables> = {
   name: 'work',
-  version: 4,
+  version: 5,
   kinds: Object.values(TASK_KINDS),
   reset: async (db) => {
     await db.deleteFrom('tasks_transcript_cleanup').execute();
