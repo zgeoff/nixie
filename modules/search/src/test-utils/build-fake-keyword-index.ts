@@ -14,12 +14,10 @@ export function buildFakeKeywordIndex(): KeywordIndex {
     },
     readMatches: (words, query) => {
       const excluded = new Set((query.excludedWords ?? []).map((word) => word.toLowerCase()));
-      const excludedKeys = new Set(query.excludedKeys);
 
       const kept = words.map((word) => word.toLowerCase()).filter((word) => !excluded.has(word));
 
       return [...entries]
-        .filter(([key]) => !excludedKeys.has(key))
         .filter(([, held]) => query.isEveryWord !== true || kept.every((word) => held.has(word)))
         .map(([key, held]) => ({ key, score: kept.filter((word) => held.has(word)).length }))
         .filter((found) => found.score > 0 && found.score >= (query.minScore ?? 0))

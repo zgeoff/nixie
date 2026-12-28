@@ -21,14 +21,12 @@ export function buildWordIndex(wordScores: Readonly<Record<string, number>> = {}
     },
     readMatches: (words, query) => {
       const excludedWords = new Set((query.excludedWords ?? []).map((word) => word.toLowerCase()));
-      const excludedKeys = new Set(query.excludedKeys);
 
       const kept = words
         .map((word) => word.toLowerCase())
         .filter((word) => !excludedWords.has(word));
 
       return [...entries]
-        .filter(([key]) => !excludedKeys.has(key))
         .map(([key, held]) => ({
           key,
           score: kept

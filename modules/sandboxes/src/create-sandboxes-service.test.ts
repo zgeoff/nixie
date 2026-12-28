@@ -673,19 +673,15 @@ test('it notices within a minute that a host went away, and within 30 s that it 
 
   ctx.fake.silence = null;
 
-  const backAtMs = ctx.getClock().now();
-
   await ctx.passTime(30_000);
 
   const back = ctx.readHost();
 
   expect({ atStart, gone, back }).toStrictEqual({
-    atStart: { isReady: true, lastAnswerAtMs: expect.any(Number), reason: null },
-    gone: { isReady: false, lastAnswerAtMs: atStart.lastAnswerAtMs, reason: 'connection refused' },
-    back: { isReady: true, lastAnswerAtMs: expect.any(Number), reason: null },
+    atStart: { isReady: true, reason: null },
+    gone: { isReady: false, reason: 'connection refused' },
+    back: { isReady: true, reason: null },
   });
-
-  expect(back.lastAnswerAtMs).toBeWithin(backAtMs, backAtMs + 30_001);
 });
 
 test('it asks a host again a second after an open finds it silent', async () => {
@@ -788,7 +784,6 @@ test('it counts a ping with no answer in 5 s as a silent host', async () => {
     asked: 'rejected',
     host: {
       isReady: false,
-      lastAnswerAtMs: expect.any(Number),
       reason: 'the sandbox host did not answer within 5 seconds',
     },
   });

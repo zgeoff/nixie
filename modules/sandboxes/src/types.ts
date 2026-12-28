@@ -179,9 +179,6 @@ export interface SandboxRow {
 export interface SandboxHost {
   readonly isReady: boolean;
 
-  // Null until the host first answers.
-  readonly lastAnswerAtMs: number | null;
-
   // The runtime's own message, and null while the host is ready.
   readonly reason: string | null;
 }

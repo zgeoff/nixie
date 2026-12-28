@@ -47,9 +47,6 @@ export interface ProviderProfile {
 
   // set for a model that the provider package doesn't list, such as one that runs at home
   readonly unlisted?: { readonly contextWindow: number };
-
-  // the most output tokens of one answer; the provider package's own limit for the model when unset
-  readonly maxTokens?: number;
 }
 
 // Dollars per million tokens. A cache write kept for an hour takes cacheWrite1h, and any other takes

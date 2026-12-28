@@ -54,7 +54,7 @@ export function makeWatchedRuntime(
     try {
       const result = await work;
 
-      state.recordAnswer(clock.now());
+      state.recordAnswer();
 
       return result;
     } catch (error) {

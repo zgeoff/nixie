@@ -539,45 +539,6 @@ test('it ends a stream the caller aborts with a failure that keeps the usage rep
   });
 });
 
-test("it sends the profile's maxTokens as the answer's output limit", async () => {
-  const ctx = setupTest([
-    buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
-  ]);
-
-  await ctx.readEvents({ ...ctx.messagesProfile({ kind: 'api_key' }), maxTokens: 256 });
-
-  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
-
-  expect(body).toMatchObject({ max_tokens: 256 });
-});
-
-test.each([
-  { profile: 256, request: 64, sent: 64 },
-  { profile: 64, request: 256, sent: 64 },
-])(
-  "it sends the smaller of the profile's limit of $profile and the request's of $request",
-  async (row) => {
-    const ctx = setupTest([
-      buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
-    ]);
-
-    await ctx.readRequestEvents(
-      { ...ctx.messagesProfile({ kind: 'api_key' }), maxTokens: row.profile },
-      {
-        cacheKey: 'ask-1',
-        system: 'Name a vegetable.',
-        tools: [],
-        messages: [{ role: 'user', text: 'One word.' }],
-        maxTokens: row.request,
-      },
-    );
-
-    const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? '{}');
-
-    expect(body).toMatchObject({ max_tokens: row.sent });
-  },
-);
-
 test.each([
   { limit: 64, sent: { max_tokens: 64, thinking: { type: 'disabled' } } },
   { limit: 4096, sent: { max_tokens: 4096, thinking: { type: 'enabled', budget_tokens: 3072 } } },

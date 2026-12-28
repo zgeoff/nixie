@@ -23,19 +23,18 @@ test('it scores a word with its own score in place of 5, in any case', () => {
   ]);
 });
 
-test('it leaves out excluded words, excluded keys and scores under the floor', () => {
-  const index = buildWordIndex();
+test('it leaves out excluded words and scores under the floor', () => {
+  const index = buildWordIndex({ whistles: 3 });
 
   index.set('kettle', ['kettle', 'robin']);
-  index.set('teapot', ['teapot', 'kettle', 'robin']);
+  index.set('teapot', ['whistles', 'robin']);
   index.set('mug', ['mug', 'robin']);
 
   expect(
-    index.readMatches(['kettle', 'robin'], {
+    index.readMatches(['kettle', 'whistles', 'robin'], {
       limit: 5,
       minScore: 5,
       excludedWords: ['Robin'],
-      excludedKeys: ['teapot'],
     }),
   ).toStrictEqual([{ key: 'kettle', score: 5 }]);
 });

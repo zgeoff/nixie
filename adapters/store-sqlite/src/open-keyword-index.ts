@@ -13,7 +13,6 @@ export interface KeywordQuery {
   // In an index of 1 or 2 entries BM25 gives every word about zero weight, so a floor above zero
   // drops every match.
   readonly minScore?: number;
-  readonly excludedKeys?: readonly string[];
 
   // A query word drops out when each of its stems is a stem of one of these words.
   readonly excludedWords?: readonly string[];
@@ -98,20 +97,15 @@ function readKeywordMatches(
     return [];
   }
 
-  const excludedKeys = query.excludedKeys ?? [];
-
-  const excluded =
-    excludedKeys.length === 0 ? '' : `AND key NOT IN (${excludedKeys.map(() => '?').join(', ')})`;
-
   const join = query.isEveryWord === true ? 'AND' : 'OR';
 
   const rows = db
     .query(
       `SELECT key, rank FROM keyword_index
-        WHERE keyword_index MATCH ? AND rank <= ? ${excluded}
+        WHERE keyword_index MATCH ? AND rank <= ?
         ORDER BY rank LIMIT ?`,
     )
-    .all(buildMatchExpression(kept, join), -(query.minScore ?? 0), ...excludedKeys, query.limit);
+    .all(buildMatchExpression(kept, join), -(query.minScore ?? 0), query.limit);
 
   return rows.flatMap((row) => {
     const parsed = parseMatchRow(row);

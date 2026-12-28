@@ -1,10 +1,19 @@
 # 0021: Keep fetch sandboxes single-use
 
 - Date: 2026-10-22
+- Updated: 2026-12-28
 - Decided by: the user
 - Status: decided
 
-## Decision
+## Outcome
+
+nixie still uses each of these sandboxes once, but no longer fetches from inside one. The server
+requests the page and follows its redirects. It then opens a fresh sandbox with no network, which
+turns the HTML or other text that the site sent into the text and links the assistant reads. The
+server handles pictures without this sandbox.
+[Reading a web page](../architecture/connections/web-pages.md) describes the current design.
+
+## Decision at the time
 
 Run each queued fetch in a fresh sandbox.
 

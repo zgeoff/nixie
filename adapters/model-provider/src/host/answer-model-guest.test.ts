@@ -561,12 +561,13 @@ test.each(
         request: buildRequest('fern-1', row.moved),
       }),
       small: () => ({
-        profile: { ...profile, cacheLifetime: 'short', maxTokens: 1000 },
+        profile: { ...profile, cacheLifetime: 'short' },
         request: {
           cacheKey: 'small',
           system: '',
           tools: [],
           messages: [{ role: 'user', text: 'Hi' }],
+          maxTokens: 1000,
         },
       }),
       unlisted: () => ({
