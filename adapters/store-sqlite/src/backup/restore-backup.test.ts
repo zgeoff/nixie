@@ -1008,7 +1008,9 @@ test('#readWayBack says to start the old release when the upgrade had no room', 
 
   const wayBack = await ctx.readWayBack('no-room');
 
-  expect(wayBack).toBe('Nothing in the store was changed. Start the release you had.');
+  expect(wayBack).toBe(
+    'Nothing in the store was changed. Before starting the old release, save complete copies of the schema folders outside the store directory. The old server can remove their keys.',
+  );
 });
 
 test('#readWayBack says nothing about a refusal that no release change causes', async () => {
