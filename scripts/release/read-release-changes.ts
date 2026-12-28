@@ -42,21 +42,20 @@ interface LastRelease {
   readonly revision: string;
 }
 
-// The last release before the tag that shipped, at the commit it shipped from, which can be later
-// than its own tag. A version with no release.json never shipped. When no earlier release has one, as
-// in a rehearsal, it is the nearest earlier tag.
+// A version ships when its release holds release.json, from a commit that can be later than its tag.
+// In a rehearsal, and in the first release that ships, no earlier version has that file, so the
+// nearest earlier tag stands in. A release.json that is malformed throws, and gets no stand-in.
 async function readLastRelease(tag: string): Promise<LastRelease> {
-  const parent = `refs/tags/${tag}^`;
+  const nearest = await readNearestTag(tag, []);
 
-  const described = await $`git describe --tags --abbrev=0 --match ${'v*'} ${parent}`.text();
+  if (nearest === undefined) {
+    throw new Error(`no release tag comes before ${tag}, so there is nothing to compare it with`);
+  }
 
-  const nearest = described.trim();
+  const skipped: string[] = [];
+  let candidate: string | undefined = nearest;
 
-  const merged = await $`git tag --list ${'v*'} --merged ${parent} --sort=-version:refname`.text();
-
-  const others = merged.split('\n').filter((other) => other !== '' && other !== nearest);
-
-  for (const candidate of [nearest, ...others]) {
+  while (candidate !== undefined) {
     const shipped = await probeShipped(candidate);
 
     if (shipped) {
@@ -64,9 +63,29 @@ async function readLastRelease(tag: string): Promise<LastRelease> {
 
       return { tag: candidate, revision };
     }
+
+    skipped.push(candidate);
+
+    candidate = await readNearestTag(tag, skipped);
   }
 
   return { tag: nearest, revision: `refs/tags/${nearest}` };
+}
+
+async function readNearestTag(
+  tag: string,
+  skipped: readonly string[],
+): Promise<string | undefined> {
+  const excluded = skipped.map((name) => `--exclude=${name}`);
+
+  // each lookup starts from the same commit, because one that starts from a skipped tag misses the
+  // tags of a branch merged after it; with --always, git prints a commit ID when no tag is left
+  const described =
+    await $`git describe --tags --always --abbrev=0 --match ${'v*'} ${excluded} ${`refs/tags/${tag}^`}`.text();
+
+  const found = described.trim();
+
+  return found.startsWith('v') ? found : undefined;
 }
 
 async function probeShipped(tag: string): Promise<boolean> {

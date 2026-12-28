@@ -181,9 +181,14 @@ test('it publishes nothing when the current tag is the only release tag', async 
 
   const result = await ctx.runScript('publish-release-json.ts');
 
-  expect({ exitCode: result.exitCode, uploads: ctx.readUploads() }).toStrictEqual({
+  expect({
+    exitCode: result.exitCode,
+    uploads: ctx.readUploads(),
+    stderr: result.stderr,
+  }).toStrictEqual({
     exitCode: 1,
     uploads: [],
+    stderr: expect.stringContaining('no release tag comes before v1.2.3'),
   });
 });
 
@@ -306,6 +311,70 @@ test.each([
   });
 });
 
+test('it goes past a skipped version to the nearest shipped one, not the highest', async () => {
+  const ctx = await setupTest();
+  const highest = await ctx.runGit('rev-parse', 'v1.2.3');
+
+  const nearest = await ctx.writeCommit(
+    ['garden 0 create-beds aa11', 'garden 1 add-notes cc33', 'shed 0 create-tools bb22'],
+    'port',
+  );
+
+  await ctx.runGit('tag', 'v1.1.9');
+
+  ctx.writeShipped('v1.2.3', JSON.stringify({ tag: 'v1.2.3', commit: highest.trim() }));
+  ctx.writeShipped('v1.1.9', JSON.stringify({ tag: 'v1.1.9', commit: nearest }));
+
+  await ctx.writeCommit(['garden 0 create-beds aa11'], 'port');
+  await ctx.runGit('tag', 'v1.2.4');
+  await ctx.writeCommit(['garden 0 create-beds aa11'], 'colour');
+  await ctx.runGit('tag', 'v1.2.5');
+
+  const result = await ctx.runScript('publish-release-json.ts', { TAG: 'v1.2.5' });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  expect(ctx.readRelease()).toMatchObject({
+    since: 'v1.1.9',
+    migrations: [],
+    settings: { added: ['colour'], removed: ['port'] },
+  });
+});
+
+test('it finds a shipped version on a merged branch behind a skipped one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runGit('checkout', '--quiet', '-b', 'side', 'v1.2.2');
+
+  const shipped = await ctx.writeCommit(['garden 0 create-beds aa11'], 'port');
+
+  await ctx.runGit('tag', 'v1.2.9');
+
+  ctx.writeShipped('v1.2.9', JSON.stringify({ tag: 'v1.2.9', commit: shipped }));
+
+  await ctx.runGit('checkout', '--quiet', '-b', 'trunk', 'v1.2.3');
+  await ctx.writeCommit(['garden 0 create-beds aa11'], 'hue');
+  await ctx.runGit('tag', 'v1.3.0');
+  await ctx.runGit('merge', '--quiet', '--strategy=ours', '--message=merge the side', 'side');
+  await ctx.writeCommit(['garden 0 create-beds aa11'], 'colour');
+  await ctx.runGit('tag', 'v1.3.1');
+
+  const result = await ctx.runScript('publish-release-json.ts', { TAG: 'v1.3.1' });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  expect(ctx.readRelease()).toMatchObject({
+    since: 'v1.2.9',
+    settings: { added: ['colour'], removed: ['port'] },
+  });
+});
+
 test.each([
   ['before its own tag', 'v1.2.2~1'],
   ['after the commit that ships now', 'later'],
@@ -348,7 +417,7 @@ test('it publishes nothing when gh cannot read the last release', async () => {
   });
 });
 
-test('it stops before release.json when an upload fails,and a rerun uploads only the rest', async () => {
+test('it stops before release.json when an upload fails, and a rerun uploads only the rest', async () => {
   const ctx = await setupTest();
   const failed = await ctx.runScript('publish-release-json.ts', { FAILS: 'release.json' });
 
