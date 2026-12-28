@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { pickMailRefusal } from './pick-mail-refusal.ts';
 
-test('it passes when nixie reads the mailbox and each failure is older than the check mail', () => {
+test('it accepts last-known running health without evidence of a fresh poll', () => {
   const log = [
     '{"time":"2027-03-09T04:00:00.000Z","event":"trigger_source.health","source":"mail","health":"running"}',
     '{"time":"2027-03-09T04:10:00.000Z","event":"mail.host_read_failed","level":"error","failures":1,"reason":"Fastmail answered with status 503"}',
@@ -28,7 +28,50 @@ test('it counts each failed read and each mail that nixie could not read, and qu
   expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00.000Z'))).toStrictEqual({
     state: { health: 'running', failedReads: 3 },
     refusal:
-      '3 read(s) of the mailbox failed since the check mail went, as these lines of the log say: mail.host_read_failed, mail.unreadable',
+      '3 mailbox failure(s) in the check window or still unresolved: mail.host_read_failed, mail.unreadable',
+  });
+});
+
+test('it counts a worker failure after an unreadable message without quoting either error', () => {
+  const log = [
+    '{"time":"2027-03-09T04:00:00Z","event":"trigger_source.health","source":"mail","health":"running"}',
+    '{"time":"2027-03-09T04:16:00Z","event":"mail.unreadable","hostID":"M2"}',
+    '{"time":"2027-03-09T04:17:00Z","event":"kernel.worker_failed","worker":"mail.poll","error":"private detail"}',
+  ].join('\n');
+
+  expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00Z'))).toStrictEqual({
+    state: { health: 'running', failedReads: 2 },
+    refusal:
+      '2 mailbox failure(s) in the check window or still unresolved: mail.unreadable, kernel.worker_failed',
+  });
+});
+
+test('it keeps a later worker failure when a host error already failed a round', () => {
+  const log = [
+    '{"time":"2027-03-09T04:16:00.000Z","event":"mail.host_read_failed","failures":1}',
+    '{"time":"2027-03-09T04:16:00.001Z","event":"kernel.worker_failed","worker":"mail.poll"}',
+    '{"time":"2027-03-09T04:16:30.000Z","event":"mail.host_read_failed","failures":2}',
+    '{"time":"2027-03-09T04:18:00.000Z","event":"kernel.worker_failed","worker":"mail.poll"}',
+  ].join('\n');
+
+  expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00Z'))).toStrictEqual({
+    state: { health: null, failedReads: 3 },
+    refusal:
+      '3 mailbox failure(s) in the check window or still unresolved: mail.host_read_failed, kernel.worker_failed',
+  });
+});
+
+test('it counts an unresolved worker failure before the window and a separate failed read inside it', () => {
+  const log = [
+    '{"time":"2027-03-09T04:00:00.000Z","event":"mail.host_read_failed","failures":1}',
+    '{"time":"2027-03-09T04:00:00.001Z","event":"kernel.worker_failed","worker":"mail.poll","error":"Error"}',
+    '{"time":"2027-03-09T04:16:00.000Z","event":"mail.host_read_failed","failures":2}',
+  ].join('\n');
+
+  expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00Z'))).toStrictEqual({
+    state: { health: null, failedReads: 2 },
+    refusal:
+      '2 mailbox failure(s) in the check window or still unresolved: kernel.worker_failed, mail.host_read_failed',
   });
 });
 
@@ -68,8 +111,7 @@ test.each([
 
   expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00.000Z'))).toStrictEqual({
     state: { health: 'running', failedReads: 1 },
-    refusal:
-      '1 read(s) of the mailbox failed since the check mail went, as these lines of the log say: kernel.worker_failed',
+    refusal: '1 mailbox failure(s) in the check window or still unresolved: kernel.worker_failed',
   });
 });
 
@@ -100,6 +142,7 @@ test.each([
     'no health',
     '{"time":"2027-03-09T04:00:00.000Z","event":"trigger_source.health","source":"other","health":"running"}',
   ],
+  ['no health', '{"event":"trigger_source.health","source":"mail","health":"private detail"}'],
   ['no health', ''],
 ])('it fails when the mailbox last reported %s', (health, log) => {
   expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00.000Z')).refusal).toBe(

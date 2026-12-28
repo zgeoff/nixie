@@ -29,7 +29,8 @@ export function createCounter(
   clock: () => number,
   log: GatewayLog,
 ) {
-  let failed = false;
+  let failure: 'lost' | 'update_failed' | null = null;
+  let outstanding = 0;
 
   const write = (store: Store) => {
     const part = `${path}.part`;
@@ -72,7 +73,7 @@ export function createCounter(
   }
 
   // The sidecar is the sole writer. Keep the read, reset and atomic replacement in one synchronous turn.
-  const update = (micros: number) => {
+  const update = (micros?: number) => {
     let store: Store;
 
     try {
@@ -85,7 +86,7 @@ export function createCounter(
     const now = new Date(clock());
 
     const trips: Period[] = [];
-    let changed = micros !== 0;
+    let changed = micros !== undefined && micros !== 0;
 
     for (const counts of [store.providers.anthropic, store.routes.preview]) {
       for (const name of ['day', 'month'] as const) {
@@ -96,7 +97,7 @@ export function createCounter(
 
         const count = counts[name];
 
-        count.micros += micros;
+        count.micros += micros ?? 0;
 
         check(Number.isSafeInteger(count.micros));
 
@@ -114,6 +115,14 @@ export function createCounter(
       }
     }
 
+    if (micros !== undefined && outstanding === 0 && failure === null) {
+      delete store.lost;
+      changed = true;
+    } else if (!store.lost && (outstanding > 0 || micros !== undefined)) {
+      store.lost = true;
+      changed = true;
+    }
+
     if (changed) {
       write(store);
 
@@ -125,20 +134,36 @@ export function createCounter(
     return store;
   };
 
-  const admit = () => {
+  const admit = (stage: 'check' | 'forward') => {
     let store: Store;
 
     try {
-      store = update(0);
+      store = update();
     } catch {
       return renderAPIError(
         503,
         'api_error',
-        'the model gateway cannot read its counter store, so it refuses every request',
+        'the model gateway cannot read or update its counter store, so it refuses every request',
       );
     }
 
-    if (failed || store.lost) {
+    if (failure === 'update_failed') {
+      return renderAPIError(
+        503,
+        'api_error',
+        'the model gateway could not record a charge. An operator must reconcile the counter store, clear the lost mark and restart the gateway',
+      );
+    }
+
+    if (failure === 'lost') {
+      return renderAPIError(
+        503,
+        'api_error',
+        'the model gateway lost a count. Wait for pending replies to finish before clearing the lost mark in the counter store',
+      );
+    }
+
+    if (store.lost && outstanding === 0) {
       return renderAPIError(
         503,
         'api_error',
@@ -157,12 +182,37 @@ export function createCounter(
       }
     }
 
+    // The sole writer owns the v4 lost mark while replies are pending. A restart or rollback
+    // has no outstanding requests and must treat the same mark as a lost count.
+    if (stage === 'forward') {
+      if (!store.lost) {
+        try {
+          write({ ...store, lost: true });
+        } catch {
+          return renderAPIError(
+            503,
+            'api_error',
+            'the model gateway cannot write its counter store',
+          );
+        }
+      }
+
+      outstanding++;
+    }
+
     return null;
   };
 
   const record = (dollars: number | null, reason: ChargeReason, estimated: boolean) => {
-    if (dollars !== null) {
-      try {
+    outstanding--;
+
+    try {
+      if (dollars === null) {
+        failure ??= 'lost';
+
+        log({ event: 'count.lost', reason });
+        update(0);
+      } else {
         const micros = toMicros(dollars);
 
         if (estimated) {
@@ -170,21 +220,15 @@ export function createCounter(
         }
 
         update(micros);
-
-        return;
-      } catch {
-        // A failed charge needs a durable lost mark even if the next write succeeds.
       }
-    }
 
-    log({ event: 'count.lost', reason: dollars === null ? reason : 'update_failed' });
-
-    try {
-      write({ ...read(), lost: true });
+      if (outstanding === 0 && failure === 'lost') {
+        failure = null;
+      }
     } catch {
-      failed = true;
+      failure = 'update_failed';
 
-      log({ event: 'counter.mark_failed' });
+      log({ event: 'count.lost', reason: 'update_failed' });
     }
   };
 

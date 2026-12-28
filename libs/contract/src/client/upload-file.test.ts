@@ -67,11 +67,15 @@ test.each([{ status: 403 }, { status: 422 }])(
   },
 );
 
-test('it throws a refused session as an oRPC call does', async () => {
-  const ctx = setupTest(() => new Response(null, { status: 401 }));
+test.each([
+  [401, 'UNAUTHORIZED'],
+  [403, 'FORBIDDEN'],
+])('it throws the oRPC error that HTTP %i names', async (status, code) => {
+  const ctx = setupTest(() => new Response(null, { status }));
 
   await expect(ctx.upload(new File(['la'], 'song.mp3'))).rejects.toMatchObject({
-    code: 'UNAUTHORIZED',
+    code,
+    data: { status },
   });
 });
 

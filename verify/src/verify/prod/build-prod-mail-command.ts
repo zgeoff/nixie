@@ -15,7 +15,7 @@ export function buildProdMailCommand(env: Env) {
   return {
     path: ['prod', 'mail'],
     summary:
-      "Read from prod's log that nixie reads the assistant's mailbox, and that no read failed since a check mail went to it",
+      "Check the mailbox's last logged health and logged failures since the check mail. This cannot confirm a fresh poll or delivery.",
     effect: 'read',
     args: argsSchema,
     data: z.strictObject({ health: z.string().nullable(), failedReads: z.int().nonnegative() }),

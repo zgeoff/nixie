@@ -35,14 +35,34 @@ test('it holds only what the run began with and the task still has', () => {
   });
 });
 
-test('it holds the list of one side when the other had every tool', () => {
-  const sow = { name: 'shed.sow', source: 'nixie' as const };
-
+test.each<[string[] | null, string[] | null]>([
+  [null, ['shed.sow', 'tasks.create', 'tasks.stop']],
+  [['shed.sow', 'tasks.create', 'tasks.stop'], null],
+  [['shed'], ['shed.sow']],
+  [['shed.sow'], ['shed']],
+])('it holds only shed.sow when actions change from %j to %j', (before, after) => {
   const held = pickHeldByBoth(
-    buildMockWholeDefinition({ actions: null }),
-    buildMockWholeDefinition({ actions: [sow] }),
+    buildMockWholeDefinition({
+      actions: before?.map((name) => ({ name, source: 'nixie' as const })) ?? null,
+    }),
+    buildMockWholeDefinition({
+      actions: after?.map((name) => ({ name, source: 'nixie' as const })) ?? null,
+    }),
     () => [],
   );
 
-  expect(held.actions).toStrictEqual([sow]);
+  expect(held.actions).toStrictEqual([{ name: 'shed.sow', source: 'nixie' }]);
+});
+
+test.each([
+  ['host', 'host a.example'],
+  ['host a.example', 'host'],
+])('it holds only the narrower place when places change from %s to %s', (before, after) => {
+  const held = pickHeldByBoth(
+    buildMockWholeDefinition({ places: [before] }),
+    buildMockWholeDefinition({ places: [after] }),
+    (asked, had) => asked.filter((place) => !had.includes('host') && !had.includes(place)),
+  );
+
+  expect(held.places).toStrictEqual(['host a.example']);
 });

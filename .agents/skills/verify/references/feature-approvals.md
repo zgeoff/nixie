@@ -38,8 +38,8 @@ conversation. A card that a call raised pops up on every page but the approvals 
 
 ## How to drive it
 
-No starter rule allows the forget of a note, so nixie holds that call until you write a rule for it.
-Write a note as the [notebook map](feature-notebook.md) says, and queue
+With the starter rules, you decide each time the assistant asks to forget a note. Write a note as
+the [notebook map](feature-notebook.md) says, and queue
 `action script-reply --forget-note <note ID> --text '<reply>'`. Send a message as the
 [chat map](feature-chat.md) says, then queue the reply for the turn that your answer starts, and
 answer in the pop-up:
@@ -50,8 +50,10 @@ bun verify action script-reply --text 'Thanks, I have your answer.'
 bun verify browser goto /
 bun verify browser click --role button --name 'Forget note'
 bun verify db query "select operation, state from kernel_actions where operation = 'notebook.forget' order by asked_at_ms desc limit 1"
-bun verify model received --text 'Your human approved it at'
+bun verify model received --text 'approved it at'
 ```
+
+Check the name before the approval time in `bun verify model input`. The preview uses Juniper Vale.
 
 A task's card has "Edit" and "Remember a permission", which a forget's card lacks. To hold one, take
 `tasks.create` out of the actions of the rule `allow-tasks`, as the [rules map](feature-rules.md)

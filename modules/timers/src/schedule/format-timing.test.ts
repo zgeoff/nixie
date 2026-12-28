@@ -63,7 +63,7 @@ test.each([
   ],
   [
     { repeat: { frequency: 'monthly', starts: '2027-01-31', at: ['09:00'] } },
-    'every month, on day 31 (skipping shorter months) at 09:00 (Australia/Sydney)',
+    'every month, on day 31 (skipping shorter months) at 09:00 from Sun 31 Jan 2027 (Australia/Sydney)',
   ],
   [
     { repeat: { frequency: 'monthly', byMonthDay: [31], at: ['09:00'] } },
@@ -71,11 +71,31 @@ test.each([
   ],
   [
     { repeat: { frequency: 'weekly', starts: '2027-03-10', at: ['08:00'] } },
-    'every Wednesday at 08:00 (Australia/Sydney)',
+    'every Wednesday at 08:00 from Wed 10 Mar 2027 (Australia/Sydney)',
   ],
   [
     { repeat: { frequency: 'yearly', starts: '2027-03-14', at: ['08:00'] } },
-    'every year, on day 14, in March at 08:00 (Australia/Sydney)',
+    'every year, on day 14, in March at 08:00 from Sun 14 Mar 2027 (Australia/Sydney)',
+  ],
+  [
+    { repeat: { frequency: 'daily', interval: 1, starts: '2027-03-01', at: ['08:00'] } },
+    'every day at 08:00 from Mon 1 Mar 2027 (Australia/Sydney)',
+  ],
+  [
+    { repeat: { frequency: 'hourly' }, catchUp: 'skip' },
+    'every hour (Australia/Sydney), skipping missed times',
+  ],
+  [
+    { repeat: { frequency: 'monthly', byDay: ['mon'], byMonthDay: [1], at: ['09:00'] } },
+    'every month, on day 1 but only on Monday at 09:00 (Australia/Sydney)',
+  ],
+  [
+    { repeat: { frequency: 'monthly', byMonthDay: [1, 31], at: ['09:00'] } },
+    'every month, on day 1 and day 31 (when it exists) at 09:00 (Australia/Sydney)',
+  ],
+  [
+    { repeat: { frequency: 'monthly', byMonthDay: [30, 31], at: ['09:00'] } },
+    'every month, on day 30 (when it exists) and day 31 (when it exists) at 09:00 (Australia/Sydney)',
   ],
   [
     { repeat: { frequency: 'yearly', byMonth: [3, 9], byMonthDay: [15], at: ['08:00'] } },

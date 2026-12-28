@@ -13,7 +13,7 @@ you can open each tool it used, and forget what the tool was given and what came
   row shows already are left out. The opened row of a written note shows the note's words, even when
   the note is private. An opened row also says when a program waits for the user's approval, and
   when an approved program has not finished. An opened row has no "Forget".
-- forget: in the conversation, press "Used 1 tool" under a turn that ended, open a tool, and press
+- forget: in the conversation, open a completed turn's work summary, open a tool, and press
   "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list, and its words go.
 - working-line: beside the spinner, a line appears in a turn that has used a tool and is 6 seconds
   old. The line disappears when a card waits or the turn ends.
@@ -43,9 +43,9 @@ bun verify browser snapshot --until-text 'Counting the herons'
 
 Forget an earlier message while the turn is held. Check that the turn continues.
 
-After the turn, stay on the page. Wait for "The count is in.", then click "Used 4 tools" and a
-"notebook_write" by their refs, because each button's name starts with an arrow. Press "Forget",
-then "Forget for good". Then find the same action on the Activity page, under its operation's name:
+After the turn, wait for "The count is in." Reload the conversation and open the work summary for
+that reply. Open a notebook write by its ref. Press "Forget", then "Forget for good". Find the same
+action on the Activity page under its operation's name:
 
 ```wringer
 bun verify browser goto /activity
@@ -55,8 +55,6 @@ bun verify db query "select seq, kind, erased, payload is null as is_empty from 
 
 ## Gotchas
 
-- The conversation lists only the tools of a turn that ended while the page was open. A reload drops
-  the list, so open the tool before you leave the page.
 - When a turn never asks for its queued working line, the line stays in the queue and answers the
   next turn's request.
 - When you leave the conversation and come back in the same turn, the same line shows again within a

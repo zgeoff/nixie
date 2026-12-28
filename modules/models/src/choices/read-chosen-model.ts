@@ -99,6 +99,7 @@ async function readReady<Profile>(
 
   const actionID = connection.row?.action_id ?? null;
   const connectedSeq = connection.row?.connected_seq ?? null;
+  const effectiveChoice = { ...choice, effort: pickEffort(choice, model) };
 
   // A pinned upstream may not know the provider's tool search.
   const canLoadTools = choice.upstream === undefined ? model.canLoadTools : false;
@@ -106,14 +107,11 @@ async function readReady<Profile>(
   return {
     kind: 'ready',
     provider: provider.id,
-    choice,
+    choice: effectiveChoice,
     model: model.id,
     contextWindow: Math.min(model.contextWindow, facts.mostTokens ?? Infinity),
     ...(connectedSeq === null ? {} : { connectedSeq }),
-    profile: provider.buildProfile(
-      { ...choice, effort: pickEffort(choice, model) },
-      findAdded(facts.added, choice),
-    ),
+    profile: provider.buildProfile(effectiveChoice, findAdded(facts.added, choice)),
     isPriced: model.prices !== null,
     ...(model.pictures === undefined ? {} : { pictures: model.pictures }),
     ...(canLoadTools === undefined ? {} : { canLoadTools }),

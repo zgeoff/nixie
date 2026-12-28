@@ -4,52 +4,39 @@ import { collectToolResults } from './collect-tool-results.ts';
 import type { controlRoutes } from './control-routes.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
-interface ReplyCondition {
-  readonly when?: (body: ScriptedBody) => boolean;
-}
-
 type NotebookScript = Pick<
   z.output<typeof controlRoutes.addReply.input>,
   'notebook' | 'retireNote' | 'forgetNote'
 >;
 
-export function buildNotebookReplies(
-  script: NotebookScript,
-  when: ReplyCondition,
-): ScriptedReply[] {
+export function buildNotebookReplies(script: NotebookScript): ScriptedReply[] {
   return [
-    ...(script.notebook === undefined ? [] : buildNoteWrites(script.notebook, when)),
+    ...(script.notebook === undefined ? [] : buildNoteWrites(script.notebook)),
     ...(script.retireNote === undefined
       ? []
-      : [{ ...when, toolUse: { name: 'notebook_retire', input: { noteID: script.retireNote } } }]),
-    ...(script.forgetNote === undefined ? [] : buildNoteForget(script.forgetNote, when)),
+      : [{ toolUse: { name: 'notebook_retire', input: { noteID: script.retireNote } } }]),
+    ...(script.forgetNote === undefined ? [] : buildNoteForget(script.forgetNote)),
   ];
 }
 
 // A note, a private note, and a link from the private note to the first. The link names each note
 // by the result of the write that carried its title and its privacy, so a refused write, or a note from an earlier
 // turn, never gets linked: the request fails instead.
-function buildNoteWrites(
-  notebook: NonNullable<NotebookScript['notebook']>,
-  when: ReplyCondition,
-): ScriptedReply[] {
+function buildNoteWrites(notebook: NonNullable<NotebookScript['notebook']>): ScriptedReply[] {
   return [
     {
-      ...when,
       toolUse: {
         name: 'notebook_write',
         input: { title: notebook.title, body: notebook.body, tags: ['verify'] },
       },
     },
     {
-      ...when,
       toolUse: {
         name: 'notebook_write',
         input: { title: notebook.privateTitle, body: notebook.privateBody, isPrivate: true },
       },
     },
     {
-      ...when,
       toolUse: {
         name: 'notebook_link',
         input: (body: ScriptedBody) => ({
@@ -79,11 +66,10 @@ function getWrittenNoteID(body: ScriptedBody, title: string, isPrivate: boolean)
 }
 
 // The forget names the version that the model read, so the model reads the note first.
-function buildNoteForget(noteID: string, when: ReplyCondition): ScriptedReply[] {
+function buildNoteForget(noteID: string): ScriptedReply[] {
   return [
-    { ...when, toolUse: { name: 'notebook_read', input: { noteID } } },
+    { toolUse: { name: 'notebook_read', input: { noteID } } },
     {
-      ...when,
       toolUse: {
         name: 'notebook_forget',
         input: (body: ScriptedBody) => ({ noteID, version: getReadVersion(body, noteID) }),

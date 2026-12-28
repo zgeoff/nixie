@@ -15,16 +15,12 @@ const MESSAGE_MARK = '$message';
 
 // Each call in order, with the values that an earlier result holds filled in when the model asks.
 // The model reads the user's newest message from the log first when a call names it.
-export function buildCallReplies(
-  script: CallScript,
-  match: Pick<ScriptedReply, 'when'> = {},
-): ScriptedReply[] {
+export function buildCallReplies(script: CallScript): ScriptedReply[] {
   const calls = script.calls.map((call) => ({
     toolUse: {
       name: call.name,
       input: (body: ScriptedBody) => buildInput(body, call.input),
     },
-    ...match,
   }));
 
   if (!JSON.stringify(script.calls).includes(`"${MESSAGE_MARK}"`)) {
@@ -33,7 +29,7 @@ export function buildCallReplies(
 
   const read = { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 };
 
-  return [{ toolUse: { name: 'log_read', input: read }, ...match }, ...calls];
+  return [{ toolUse: { name: 'log_read', input: read } }, ...calls];
 }
 
 function buildInput(body: ScriptedBody, input: Readonly<Record<string, unknown>>) {

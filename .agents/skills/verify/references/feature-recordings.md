@@ -1,5 +1,8 @@
 # recordings
 
+Use `local` for the listening service stand-in. A preview has no stand-in even with scripted
+replies.
+
 The user sends a recording in the conversation, and the assistant asks a listening service about it.
 The user saves one key to turn this on, on the page `/recordings`. Voice typing is a control beside
 the composer, and needs no key.

@@ -30,7 +30,7 @@ test('it lists the images, the migrations, and the settings that came and went',
 
 test('it leaves out each section that would be empty', () => {
   const notes = buildReleaseNotes(['r/nixie:1.2.3@sha256:aa11'], {
-    since: null,
+    since: 'v1.2.2',
     migrations: [],
     addedSettings: [],
     removedSettings: [],

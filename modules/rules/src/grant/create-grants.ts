@@ -243,8 +243,8 @@ export function createGrants(deps: GrantsDeps): Grants {
         refusedPlaces: proposed.refusedPlaces,
         elsewhere:
           grant.places.length === 0
-            ? 'any call that reaches a place outside nixie'
-            : "any call that reaches a place outside nixie that isn't in places",
+            ? 'Other rules decide whether nixie asks before reaching a place outside nixie'
+            : "Other rules decide whether nixie asks before reaching a place outside nixie that isn't in places",
       };
     },
     writeChange: async (tx, change) => {

@@ -42,8 +42,9 @@ Ask your caller where the deployment keeps each one.
 5. Run `bun verify prod conversation`. Expect: a `data.messageCount` from 0 to 5, because it reads
    only the newest 5 messages.
 6. Run `bun verify prod tasks`. Expect: a `data.taskCount`, of any size.
-7. When the release touches mail, run `prod mail` as the [mail map](feature-mail.md) says. Expect:
-   `data.health` is `running`.
+7. When the release touches mail, follow the [mail map](feature-mail.md), including the 60-second
+   wait. A pass shows the last known status was `running` and no read failure was logged since
+   `--since`. It cannot confirm a successful poll or delivery during the wait.
 8. Run `bun verify detach`, and remove the kubeconfig file. Do this step after a failure too.
 
 ## When the doctor fails
@@ -57,6 +58,6 @@ Read the failed check's `message` in `data.results`:
 - `prod-errors`: nixie logged an error line since its container started, up to an hour back. Report
   each event name in the message, and go to step 8.
 
-**Reply:** each doctor check's result, the status and the two counts from the reads, the mailbox's
-health when you ran `prod mail`, and each command that failed or was refused, with its `error.code`
-or its check's message.
+**Reply:** Give each doctor check's result, the status and the two counts from the reads. For
+`prod mail`, give the last logged health and the failure count when available. Report each failed or
+refused command with its `error.code` or the check's message.

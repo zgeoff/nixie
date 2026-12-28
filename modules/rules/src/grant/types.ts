@@ -15,7 +15,8 @@ export interface Grant {
   // there.
   readonly runsAgain: boolean;
 
-  // each operation the subject was given by name; none for one that was given everything
+  // List every operation the subject can use now, including when it was given everything.
+  // An empty list suppresses the offer.
   readonly operations: readonly string[];
 
   // the places outside nixie that its tools may reach, as parseGrantPlaces gives them
@@ -57,6 +58,6 @@ export interface GrantProposal {
   // every site
   readonly refusedPlaces: readonly string[];
 
-  // what asks wherever the rules stand: a call that reaches a place the subject wasn't given
+  // how other rules decide calls beyond the grant's places
   readonly elsewhere: string;
 }

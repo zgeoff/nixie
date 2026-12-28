@@ -68,7 +68,7 @@ function parsePlace(line: string, known: KnownPlaces): ParsedPlace {
 
     return {
       kind: 'invalid',
-      sentence: `${JSON.stringify(line)} isn't a place: no action reaches a place of that kind. The kinds are ${kinds}.`,
+      sentence: `${JSON.stringify(line)} isn't a place: this grant doesn't support that kind of place. The kinds are ${kinds}.`,
     };
   }
 

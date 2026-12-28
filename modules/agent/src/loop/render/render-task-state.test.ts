@@ -132,6 +132,13 @@ test.each([
       reason: 'the record of this action is damaged',
     },
   },
+  {
+    result: {
+      kind: 'failed',
+      actionID: toTagged<ActionID>('action-1'),
+      reason: 'the record of this action is unreadable',
+    },
+  },
 ] satisfies readonly { result: ActionResult }[])(
   'it claims no approval when $result.kind leaves the answer unknown',
   (row) => {

@@ -185,9 +185,9 @@ bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'forgotten'
 ```
 
-To download the copy of a request, turn copies on at `/models` with "Keep them for a day". Go back
-to `/`, queue a reply and send a message. Then turn on the switch, and press the button under the
-request's record:
+First check that [request copies](feature-models.md) are available. To download a copy, press "Keep
+them for a day" at `/models`. Go back to `/`, queue a reply and send a message. Then turn on the
+switch and press the button under the request's record:
 
 ```wringer
 bun verify browser click --role checkbox --name 'Show what the model was sent'

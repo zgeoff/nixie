@@ -50,6 +50,7 @@ export const LOST_RESULT_TEXTS = [
   'the result of this action expired: it is old enough that it was removed, which is no error',
   'the record of this action is missing',
   'the record of this action is damaged',
+  'the record of this action is unreadable',
 ] as const;
 
 const MIB = 1024 * 1024;

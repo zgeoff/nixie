@@ -57,6 +57,55 @@ test('it keeps a message in this page alone when the browser refuses to store it
   }).toStrictEqual({ first: 1, second: 0, isStored: false });
 });
 
+test('it removes only the stale copy when a stored message can no longer be saved', () => {
+  const ctx = setupTest();
+  const first = ctx.buildMessage('press-1', 1);
+  const second = ctx.buildMessage('press-2', 2);
+
+  ctx.first.put(first);
+  ctx.second.put(second);
+
+  ctx.device.refuses.texts = true;
+
+  ctx.first.update('press-1', { failures: 1 });
+
+  expect({
+    local: ctx.first.list(),
+    other: ctx.second.list(),
+    reload: createUnsentStore(ctx.device.buildTab()).list(),
+    isStored: ctx.first.isStored('press-1'),
+  }).toStrictEqual({
+    local: [{ ...first, failures: 1 }, second],
+    other: [second],
+    reload: [second],
+    isStored: false,
+  });
+});
+
+test('it preserves a change another tab made while the write failed', () => {
+  const ctx = setupTest();
+  const message = ctx.buildMessage('press-1', 1);
+
+  const tab = createUnsentStore({
+    ...ctx.device.buildTab(),
+    write: () => {
+      ctx.second.update('press-1', { isChosen: true });
+
+      return false;
+    },
+  });
+
+  ctx.first.put(message);
+  tab.update('press-1', { failures: 1 });
+
+  const updated = { ...message, isChosen: true };
+
+  expect({ local: tab.list(), other: ctx.second.list() }).toStrictEqual({
+    local: [updated],
+    other: [updated],
+  });
+});
+
 test('it changes no message that another tab removed', () => {
   const ctx = setupTest();
 

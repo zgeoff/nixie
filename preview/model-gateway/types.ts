@@ -22,8 +22,7 @@ export type GatewayLog = (
           | 'upstream.body_failed'
           | 'upstream.stream_error'
           | 'counter.read_failed'
-          | 'counter.write_failed'
-          | 'counter.mark_failed';
+          | 'counter.write_failed';
       }
     | { event: 'upstream.refused'; status: number }
     | { event: 'count.cut_off'; replies: number }

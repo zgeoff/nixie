@@ -77,7 +77,7 @@ export function buildCountedStream(
 
     readEvents(`${decoder.decode()}\n`);
     dispatchEvent();
-    onEnd(readUsage(reported, seen), end, !started && (end === 'complete' || errored), errored);
+    onEnd(readUsage(reported, seen), end, !started && errored, errored);
   };
 
   return new ReadableStream<Uint8Array>({
