@@ -1,10 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { runOperation } from '../../system/act/run-operation.ts';
-import { usePress } from '../../system/act/use-press.ts';
+import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { RecordingsRead } from './types.ts';
@@ -16,16 +15,16 @@ export interface KeyFormProps {
 // Takes a pasted key, and drops it from the page once nixie has it.
 export function KeyForm(props: KeyFormProps): ReactNode {
   const recordings = props.recordings;
-  const press = usePress('recordings.connect', recordings);
   const queryClient = useQueryClient();
   const [key, setKey] = useState('');
+  const [isSaved, setSaved] = useState(false);
 
-  const connect = useMutation({
-    mutationFn: () => runOperation(press, { key }),
-    onSuccess: () => {
+  const connect = useSecretSave('recordings.connect', recordings, {
+    onSaved: () => {
       setKey('');
+      setSaved(true);
     },
-    onSettled: () =>
+    refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('recordings.read') }),
   });
 
@@ -35,7 +34,10 @@ export function KeyForm(props: KeyFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate();
+
+        setSaved(false);
+
+        connect.mutate({ key });
       }}
     >
       <div className={pageStyles.form}>
@@ -57,15 +59,15 @@ export function KeyForm(props: KeyFormProps): ReactNode {
           {connect.isPending ? 'Saving…' : 'Save'}
         </button>
       </div>
-      {connect.isSuccess && recordings.isConnected ? (
+      {isSaved && recordings.isConnected ? (
         <p role="status">
           nixie has the key. It tries it with the first question about a recording.
         </p>
       ) : null}
-      <PressWait press={press} />
-      {connect.isError ? (
+      <PressWait press={connect.press} />
+      {connect.error === null ? null : (
         <p role="alert">{describePressError('The key was not saved.', connect.error)}</p>
-      ) : null}
+      )}
     </form>
   );
 }
