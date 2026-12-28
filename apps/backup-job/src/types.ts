@@ -75,7 +75,12 @@ export interface Repository {
   readonly check: () => Promise<void>;
 
   // Writes what a folder of the snapshot holds into a folder of this machine.
-  readonly restore: (snapshotID: string, folder: string, to: string) => Promise<void>;
+  readonly restore: (
+    snapshotID: string,
+    folder: string,
+    to: string,
+    file?: string,
+  ) => Promise<void>;
 
   // The names of the files right in a folder of the snapshot.
   readonly listFileNames: (snapshotID: string, folder: string) => Promise<readonly string[]>;

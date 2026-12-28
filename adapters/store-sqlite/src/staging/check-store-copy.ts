@@ -13,6 +13,9 @@ import { COPY_FILES } from '../write-store-copy.ts';
 export interface CopyCheckOptions {
   // Where it joins the copy's two files, on a disk that can hold a store. Nothing stays there.
   readonly storePath: string;
+  readonly listKeptFiles:
+    | ((store: Pick<Store, 'withReadTransaction'>) => Promise<readonly string[]>)
+    | undefined;
   readonly keyRing: KeyRing;
 
   // How many sealed values it opens.
@@ -22,7 +25,7 @@ export interface CopyCheckOptions {
 }
 
 export type CheckedCopy =
-  | { readonly kind: 'opens'; readonly takenAtMs: number }
+  | { readonly kind: 'opens'; readonly keptFiles: readonly string[] }
   | { readonly kind: 'broken'; readonly reason: string };
 
 // Joins the copy's two files as a restore does, into a store that goes at the end, and opens a sample
@@ -125,7 +128,11 @@ async function readCopy(store: Store, options: CopyCheckOptions): Promise<Checke
       : `${String(closed.length)} of ${String(sample.length)} sealed values don't open`;
   });
 
-  return issue === null
-    ? { kind: 'opens', takenAtMs: mark.takenAtMs }
-    : { kind: 'broken', reason: issue };
+  if (issue !== null) {
+    return { kind: 'broken', reason: issue };
+  }
+
+  const keptFiles = options.listKeptFiles === undefined ? [] : await options.listKeptFiles(store);
+
+  return { kind: 'opens', keptFiles };
 }

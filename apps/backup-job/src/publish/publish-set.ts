@@ -106,7 +106,10 @@ export async function publishSet(
     await removeUnfinishedData(data, mark);
 
     // An older snapshot may hold the last copy of a file that this one lacks.
-    if (!request.manifest.lacksFiles) {
+    // A legacy set reads live files that may have disappeared since the inventory was checked.
+    const usesLiveFiles = request.manifest.hasFilesFolder && request.manifest.stagedFiles !== true;
+
+    if (!usesLiveFiles && !request.manifest.lacksFiles) {
       await data.removeOldSnapshots(request.retention, mark);
 
       await removeUnusedKeys(repositories, listedKeys, listed.value, mark);

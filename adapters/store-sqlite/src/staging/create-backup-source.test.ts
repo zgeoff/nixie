@@ -81,8 +81,10 @@ async function setupTest() {
     hooks,
     forget,
     removeFolder: () => rmSync(filesDir, { recursive: true }),
+    removeStagedFile: () => rmSync(join(staged, 'files', saved.value)),
     id: saved.value,
     stage: () => source.copyStore(staged),
+    check: () => source.openCopy(staged),
     list: () => readdirSync(join(staged, 'files')),
     read: () => readFileSync(join(staged, 'files', saved.value), 'utf8'),
   };
@@ -98,6 +100,23 @@ test('it keeps the copied bytes available to the job after a live forget', async
     missing: false,
     files: [ctx.id],
     bytes: 'sealed bytes',
+  });
+});
+
+test('it still requires the missing snapshot file after a live forget', async () => {
+  const ctx = await setupTest();
+
+  await ctx.stage();
+
+  ctx.removeStagedFile();
+
+  await ctx.forget();
+
+  const opened = await ctx.check();
+
+  expect({ opened, files: ctx.list() }).toStrictEqual({
+    opened: { kind: 'opens', keptFiles: [ctx.id] },
+    files: [],
   });
 });
 

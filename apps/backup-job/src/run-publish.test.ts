@@ -29,8 +29,13 @@ function setupTest() {
     filesDir,
     data,
     keys,
-    stage: (set: number, logSeq: number, lacksFiles = false) =>
-      writeStagedSet(backupDir, { set, logSeq, lacksFiles }),
+    stage: (set: number, logSeq: number, lacksFiles = false) => {
+      const staged = writeStagedSet(backupDir, { set, logSeq, lacksFiles, stagedFiles: true });
+
+      mkdirSync(join(staged, 'files'));
+
+      return staged;
+    },
     stageOnLines: (set: number, logSeq: number, lines: Manifest['lines']) =>
       writeStagedSet(backupDir, { set, logSeq, lines }),
     writeFloor: (set: number) => {
@@ -129,14 +134,22 @@ test('it ships the files staged with a new set even after they leave the live fo
   expect(snapshot?.paths).toStrictEqual([join(folder, 'nixie.db'), files]);
 });
 
-test('it ships a set with the files folder, and leaves its receipt', async () => {
+test('it ships a legacy set with the live files folder without rotating any older backups', async () => {
   const ctx = setupTest();
 
   writeFileSync(join(ctx.filesDir, 'kettle'), 'sealed kettle');
+  writeStagedSet(ctx.backupDir, { set: 41, logSeq: 200 });
 
-  ctx.stage(41, 200);
+  const calls: RepositoryCall[] = [];
+
+  ctx.data.setHook((call) => {
+    calls.push(call);
+  });
 
   const ended = await ctx.run();
+
+  expect(calls).not.toContain('removeOldSnapshots');
+
   const [snapshot] = await ctx.data.listSnapshots();
 
   expect({ ended, receipt: ctx.readReceipt(41), snapshot }).toStrictEqual({
@@ -957,7 +970,7 @@ test('it fails a set that lost a copy, so nixie stages the next', async () => {
 test('it fails a set whose files it was not told the folder of', async () => {
   const ctx = setupTest();
 
-  ctx.stage(41, 200);
+  writeStagedSet(ctx.backupDir, { set: 41, logSeq: 200 });
 
   await runPublish(
     { data: ctx.data, keys: ctx.keys },

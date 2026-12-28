@@ -172,7 +172,7 @@ export function buildSmall(
   const backups = createBackups({
     source: options.backups,
     clock: options.clock,
-    listKeptFiles: null,
+    hasFilesFolder: false,
     readZone,
   });
 

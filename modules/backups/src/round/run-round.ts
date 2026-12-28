@@ -53,10 +53,7 @@ export async function runRound(context: Context, deps: RoundDeps): Promise<void>
   }
 
   if (!context.closing.aborted) {
-    // While restored, the local file inventory can differ from the newest stored copy.
-    const listKeptFiles = facts.isRestored ? null : deps.listKeptFiles;
-
-    await runCopyCheck(context, { ...deps, listKeptFiles }, facts);
+    await runCopyCheck(context, deps, facts);
   }
 }
 
@@ -195,7 +192,7 @@ async function stageSet(context: Context, deps: RoundDeps, why: StagedFacts['why
       set,
       why,
       stagedAtMs: context.atMs,
-      hasFilesFolder: deps.listKeptFiles !== null,
+      hasFilesFolder: deps.hasFilesFolder,
       ...mark,
     };
   });

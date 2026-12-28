@@ -140,7 +140,7 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
     readUpgradeCopies: () =>
       readdirSync(folder)
         .filter((name) => name.startsWith('small.db.schema-'))
-        .map((name) => ({ name, files: readdirSync(join(folder, name)) })),
+        .map((name) => ({ name, files: readdirSync(join(folder, name)).toSorted() })),
 
     // Backs up the store of the stopped distribution, and restores that backup over it.
     restoreStore: async () => {
@@ -202,13 +202,13 @@ test('it runs with no table and no operation of the vault that it leaves out', a
   );
 });
 
-test('it copies the store before an upgrade, and takes the keys out of the copy once it runs', async () => {
+test('it keeps both halves of the pre-upgrade snapshot after startup', async () => {
   const ctx = await setupTest();
 
   await ctx.startUpgraded();
 
   expect(ctx.readUpgradeCopies()).toStrictEqual([
-    { name: expect.stringMatching(/^small\.db\.schema-\d+$/u), files: ['nixie.db'] },
+    { name: expect.stringMatching(/^small\.db\.schema-\d+$/u), files: ['keys.db', 'nixie.db'] },
   ]);
 });
 

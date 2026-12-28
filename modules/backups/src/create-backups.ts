@@ -66,7 +66,7 @@ export function createBackups(options: BackupsOptions) {
               work: (context) =>
                 runRound(context, {
                   ...source,
-                  listKeptFiles: options.listKeptFiles,
+                  hasFilesFolder: options.hasFilesFolder,
                   readZone: options.readZone,
                   startedAtMs: readStartedAtMs(),
                   memory,

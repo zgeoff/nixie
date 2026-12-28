@@ -241,13 +241,14 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
 
       requireDone('check', ended);
     },
-    restore: async (snapshotID, folder, to) => {
+    restore: async (snapshotID, folder, to, file) => {
       const ended = await start([
         ...readFlags,
         'restore',
         `${snapshotID}:${folder}`,
         '--target',
         to,
+        ...(file === undefined ? [] : ['--include', `/${file}`]),
       ]);
 
       requireDone('restore', ended);

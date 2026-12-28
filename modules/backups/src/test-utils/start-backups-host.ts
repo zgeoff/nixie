@@ -34,10 +34,9 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
   // Whether the files folder lacks files that nixie keeps.
   const folder = { lacksFiles: false };
 
-  // What the newest pair in storage opens as, and which files nixie keeps.
-  const pair: { opened: OpenedCopy; keptFiles: readonly string[] } = {
-    opened: { kind: 'opens', takenAtMs: START_MS },
-    keptFiles: [],
+  // What the newest pair in storage opens as.
+  const pair: { opened: OpenedCopy } = {
+    opened: { kind: 'opens', keptFiles: [] },
   };
 
   // The host makes its clock as it starts, after the parts that read it.
@@ -64,7 +63,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
     const parts: BackupsOptions = {
       source: options.isOff === true ? null : source,
       clock: { now: () => time.readNow(), sleep: () => Promise.resolve() },
-      listKeptFiles: () => Promise.resolve(pair.keptFiles),
+      hasFilesFolder: true,
       readZone: () => Promise.resolve('Pacific/Auckland'),
     };
 

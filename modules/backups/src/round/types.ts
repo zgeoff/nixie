@@ -12,7 +12,7 @@ export interface BackupsMemory {
 }
 
 export interface RoundDeps
-  extends BackupSource, Pick<BackupsOptions, 'listKeptFiles' | 'readZone'> {
+  extends BackupSource, Pick<BackupsOptions, 'hasFilesFolder' | 'readZone'> {
   readonly startedAtMs: number;
   readonly memory: BackupsMemory;
 }

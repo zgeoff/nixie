@@ -56,6 +56,7 @@ export function createBackupSource(
       checkStoreCopy(folder, {
         // Beside the store, because it holds the keys and the data in one file.
         storePath: `${places.dataPath}.checking`,
+        listKeptFiles: places.listKeptFiles,
         keyRing,
         sample: CHECKED_VALUES,
         ids: deps.ids,

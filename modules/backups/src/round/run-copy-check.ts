@@ -69,7 +69,7 @@ export async function runCopyCheck(
     .with({ kind: 'clear' }, () => staging.clearFetch())
     .with({ kind: 'record' }, (failed) => record(failed.outcome, failed.reason))
     .with({ kind: 'open' }, async (ready) => {
-      const issue = await readPairIssue(context, deps, ready.pair);
+      const issue = await readPairIssue(deps, ready.pair);
 
       const outcome = issue === null ? 'opens' : 'broken';
 
@@ -84,26 +84,14 @@ interface FetchedPair {
 }
 
 // Why nixie could not come back whole from the pair, or null.
-async function readPairIssue(
-  context: WorkerContext<BackupsScope>,
-  deps: RoundDeps,
-  pair: FetchedPair,
-): Promise<string | null> {
+async function readPairIssue(deps: RoundDeps, pair: FetchedPair): Promise<string | null> {
   const opened = await openPair(deps.openCopy, pair.folder);
 
   if (opened.kind === 'broken') {
     return opened.reason;
   }
 
-  const listKeptFiles = deps.listKeptFiles;
-
-  if (listKeptFiles === null) {
-    return null;
-  }
-
-  const kept = await context.read((tx) =>
-    listKeptFiles(tx.wired, { savedBeforeMs: opened.takenAtMs }),
-  );
+  const kept = opened.keptFiles;
 
   const names = new Set(pair.fileNames);
 

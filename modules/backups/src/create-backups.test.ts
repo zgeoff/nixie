@@ -573,7 +573,7 @@ test('it checks the newest pair once a set is published, and again 30 days after
   });
 });
 
-test('it checks the newest pair between a restore and the resume, and stages nothing', async () => {
+test('it detects a missing snapshot file even while held after restore, and stages nothing', async () => {
   const ctx = await setupTest();
 
   await ctx.round();
@@ -583,8 +583,7 @@ test('it checks the newest pair between a restore and the resume, and stages not
   await ctx.recordReceipts();
   await ctx.writeRestored('older-copy');
 
-  // A file that you forgot after the restored backup, so the newest pair lacks it.
-  ctx.pair.keptFiles = ['kettle'];
+  ctx.pair.opened = { kind: 'opens', keptFiles: ['kettle'] };
 
   await ctx.round();
 
@@ -596,24 +595,22 @@ test('it checks the newest pair between a restore and the resume, and stages not
 
   expect({ asked, checks: await ctx.readChecks(), after: ctx.staging.readShared() }).toStrictEqual({
     asked: { sets: [], floor: 0, askedAtMs: ctx.startMs },
-    checks: [{ outcome: 'opens', reason: null }],
+    checks: [{ outcome: 'broken', reason: '1 of 1 kept files are missing' }],
     after: { sets: [], floor: 0, askedAtMs: null },
   });
 });
 
 test.each([
-  ['does not open', { kind: 'broken', reason: 'no mark' }, [], 'no mark'],
+  ['does not open', { kind: 'broken', reason: 'no mark' }, 'no mark'],
   [
     'lacks a file',
-    { kind: 'opens', takenAtMs: 5 },
-    ['kettle', 'spade'],
+    { kind: 'opens', keptFiles: ['kettle', 'spade'] },
     '1 of 2 kept files are missing',
   ],
 ] as const)('it counts a pair that %s as broken, and checks again a day later', async (...row) => {
   const ctx = await setupTest();
 
   ctx.pair.opened = row[1];
-  ctx.pair.keptFiles = row[2];
 
   await ctx.round();
 
@@ -638,7 +635,7 @@ test.each([
     waiting: waiting.items.length,
     asked: ctx.staging.readShared().askedAtMs,
   }).toStrictEqual({
-    checks: [{ outcome: 'broken', reason: row[3] }],
+    checks: [{ outcome: 'broken', reason: row[2] }],
     health: {
       isReady: false,
       reason: "the newest backup doesn't open. Last good backup: 3 Mar 2031, 22:00.",

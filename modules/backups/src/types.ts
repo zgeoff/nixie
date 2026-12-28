@@ -5,8 +5,8 @@ export type OpenedCopy =
   | {
       readonly kind: 'opens';
 
-      // From the mark in the copy itself.
-      readonly takenAtMs: number;
+      // External files named by the fetched database, even after a live forget.
+      readonly keptFiles: readonly string[];
     }
   | { readonly kind: 'broken'; readonly reason: string };
 
@@ -33,11 +33,7 @@ export interface BackupsOptions {
   // The host's own clock, which tells how late a backup is.
   readonly clock: Clock;
 
-  // The files saved before a time and still kept, or null when the files live in the store.
-  readonly listKeptFiles: WiredReadPort<
-    [asked: { readonly savedBeforeMs: number }],
-    readonly string[]
-  > | null;
+  readonly hasFilesFolder: boolean;
 
   // The user's time zone, for the line about the last backup in the health report.
   readonly readZone: WiredReadPort<[], string>;

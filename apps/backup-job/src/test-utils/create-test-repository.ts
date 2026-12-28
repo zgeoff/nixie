@@ -177,10 +177,12 @@ export function createTestRepository(name: string): TestRepository {
     check: async () => {
       await hooks.hook('check');
     },
-    restore: async (snapshotID, folder, to) => {
+    restore: async (snapshotID, folder, to, file) => {
       await hooks.hook('restore');
 
-      const files = [...getSnapshot(snapshotID).files].filter(([path]) => dirname(path) === folder);
+      const files = [...getSnapshot(snapshotID).files].filter(
+        ([path]) => dirname(path) === folder && (file === undefined || basename(path) === file),
+      );
 
       await mkdir(to, { recursive: true });
 

@@ -61,11 +61,12 @@ async function setupTest() {
         sample: 20,
         ids,
         log: () => {},
+        listKeptFiles: undefined,
       }),
   };
 }
 
-test('it opens a copy, says when it was taken, and leaves nothing behind', async () => {
+test('it opens a copy with no file service and leaves nothing behind', async () => {
   const ctx = await setupTest();
 
   await ctx.copy('saved');
@@ -77,7 +78,7 @@ test('it opens a copy, says when it was taken, and leaves nothing behind', async
     copy: readdirSync(join(ctx.folder, 'saved')).toSorted(),
     left: readdirSync(ctx.folder).filter((name) => name.includes('checking')),
   }).toStrictEqual({
-    checked: { kind: 'opens', takenAtMs: 9000 },
+    checked: { kind: 'opens', keptFiles: [] },
     copy: ['keys.db', 'nixie.db'],
     left: [],
   });

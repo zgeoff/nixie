@@ -1,7 +1,13 @@
 import { expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SET_FILES, parseReceipt } from '@heynixie/backup-set';
+import {
+  FETCH_FILES,
+  SET_FILES,
+  SHARED_FILES,
+  parseFetchAnswer,
+  parseReceipt,
+} from '@heynixie/backup-set';
 import { writeQuickRepository } from '@heynixie/backup-set/test-utils';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -135,7 +141,24 @@ async function setupTest() {
 
       return listed;
     },
-    stage: (set: number, logSeq: number) => writeStagedSet(backupDir, { set, logSeq }),
+    askForCheck: () => {
+      const request = join(backupDir, SHARED_FILES.fetchRequest);
+
+      mkdirSync(request);
+
+      writeFileSync(
+        join(request, FETCH_FILES.request),
+        JSON.stringify({ format: 1, askedAtMs: 5000 }),
+      );
+    },
+    readCheck: () => {
+      const fetched = join(backupDir, SHARED_FILES.fetched);
+
+      return {
+        answer: parseFetchAnswer(readFileSync(join(fetched, FETCH_FILES.answer), 'utf8')),
+        names: readdirSync(join(fetched, FETCH_FILES.pair)).toSorted(),
+      };
+    },
     stageWithFiles: (set: number, logSeq: number) => {
       const staged = writeStagedSet(backupDir, { set, logSeq, stagedFiles: true });
       const files = join(staged, SET_FILES.files);
@@ -177,7 +200,7 @@ test.skipIf(isResticMissing)(
       folder: join(ctx.folder, 'earlier'),
     });
 
-    ctx.stage(2, 200);
+    ctx.stageWithFiles(2, 200);
 
     const job = await ctx.runJob(['run']);
     const [blobs, data] = await Promise.all([ctx.readKeyBlobs(), ctx.readData()]);
@@ -218,7 +241,7 @@ test.skipIf(isResticMissing)(
         .then((snapshotID) => ctx.removeKeySnapshotAlone(snapshotID)),
     ]);
 
-    ctx.stage(2, 200);
+    ctx.stageWithFiles(2, 200);
 
     const job = await ctx.runJob(['run']);
     const [blobs, listed] = await Promise.all([ctx.readKeyBlobs(), ctx.readData()]);
@@ -264,7 +287,7 @@ test.skipIf(isResticMissing)(
       ctx.repositories.keys.writeFile(join(first, 'keys.db'), 'keys.db', mark),
     ]);
 
-    ctx.stage(2, 200);
+    ctx.stageWithFiles(2, 200);
 
     const job = await ctx.runJob(['run'], { NIXIE_BACKUP_RESTIC: ctx.writeRefusingRestic() });
 
@@ -323,7 +346,7 @@ test.skipIf(isResticMissing)(
 );
 
 test.skipIf(isResticMissing)(
-  'it fetches a pair back with the files, and leaves out a file that was half written',
+  'it restores only the databases for a check and includes staged files in a full fetch',
   async () => {
     const ctx = await setupTest();
 
@@ -336,8 +359,14 @@ test.skipIf(isResticMissing)(
     writeFileSync(join(files, 'spade.partial'), 'sealed spa');
 
     ctx.writeFile('kettle', 'later live contents');
+    ctx.askForCheck();
 
     await ctx.runJob(['run']);
+
+    expect(ctx.readCheck()).toStrictEqual({
+      answer: { format: 1, askedAtMs: 5000, outcome: 'fetched', fileNames: ['kettle'] },
+      names: ['keys.db', 'nixie.db'],
+    });
 
     const fetched = await ctx.runJob(['fetch', '--to', to]);
 
@@ -373,7 +402,7 @@ test.skipIf(isResticMissing)(
       folder: join(ctx.folder, 'earlier'),
     });
 
-    ctx.stage(2, 200);
+    ctx.stageWithFiles(2, 200);
 
     const job = await ctx.runJob(['run'], { NIXIE_BACKUP_KEY_PASSWORD: 'other-word' });
     const blobs = await ctx.readKeyBlobs();
@@ -410,7 +439,7 @@ test.skipIf(isResticMissing)(
       folder: join(ctx.folder, 'earlier'),
     });
 
-    ctx.stage(2, 200);
+    ctx.stageWithFiles(2, 200);
 
     await ctx.runJob(['run']);
 

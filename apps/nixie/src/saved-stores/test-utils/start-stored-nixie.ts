@@ -191,7 +191,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
           };
         },
         readLineID: () => Promise.resolve(LINE_ID),
-        openCopy: () => Promise.resolve({ kind: 'opens', takenAtMs: plan.clock.now() }),
+        openCopy: () => Promise.resolve({ kind: 'opens', keptFiles: [] }),
       },
       network: {
         localOrigins: new Set(),

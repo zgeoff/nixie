@@ -23,8 +23,8 @@ export type PublishEnd =
   | { readonly kind: 'locked' }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
-// Ships each set that waits, then answers a check. It holds the folder's lock throughout, because
-// each set keeps its own keys alone, so two jobs at once could each remove the other's.
+// Hold the folder lock through publication, retention and the restore check so another job
+// cannot rotate snapshots while this one is using them.
 export async function runPublish(
   repositories: Repositories,
   options: PublishOptions,

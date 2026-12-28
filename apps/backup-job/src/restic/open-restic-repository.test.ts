@@ -239,10 +239,12 @@ test('it lists and restores with no lock for a reader', async () => {
 
   await repository.listSnapshots();
   await repository.restore('d1', '/files', '/to');
+  await repository.restore('d1', '/set', '/to', 'nixie.db');
 
   expect(ctx.readArgs()).toStrictEqual([
     '--no-lock snapshots --json',
     '--no-lock restore d1:/files --target /to',
+    '--no-lock restore d1:/set --target /to --include /nixie.db',
   ]);
 });
 

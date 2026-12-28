@@ -393,7 +393,7 @@ export function buildNixieFeatures(
     clock: parts.clock,
 
     // Files in the store are in every copy of it.
-    listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
+    hasFilesFolder: parts.fileStorage?.isInStore === false,
     readZone,
   });
 

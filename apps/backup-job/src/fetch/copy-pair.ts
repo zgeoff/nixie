@@ -155,7 +155,9 @@ async function copySnapshots(
     request.files === 'copies' && filesFolder !== null
       ? repositories.data.restore(dataID, filesFolder, join(folder, FILES_FOLDER))
       : null,
-    repositories.data.restore(dataID, places.dataFolder, folder),
+
+    // A staged files folder sits beside the database. Only the files step may restore it.
+    repositories.data.restore(dataID, places.dataFolder, folder, SET_FILES.data),
     repositories.keys.restore(pair.keys.snapshotID, '/', folder),
   ]);
 
