@@ -2905,3 +2905,120 @@ test.each([
     expect.objectContaining({ text: 'Noted.' }),
   ]);
 });
+
+test.each([
+  {
+    field: 'tool',
+    restored: { actions: ['yard_plant', 'shed_paint'] },
+    kept: { actions: ['yard_plant'] },
+  },
+  {
+    field: 'place',
+    restored: { places: ['address lily@seed.example'] },
+    kept: { places: [] },
+  },
+])('it offers a restored $field once when the run releases its approval', async (row) => {
+  const ctx = await setupTest({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Lilies',
+    brief: 'Plant lilies.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+    ...row.restored,
+  });
+
+  await ctx.answer('approve');
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Lilies') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, ...row.kept });
+  await ctx.act('tasks.change', { taskID, ...row.restored });
+
+  const during = await ctx.readQuestions();
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readQuestions();
+
+  expect({ during, after: after.map((card) => card.operation) }).toStrictEqual({
+    during: [],
+    after: ['rules.grant'],
+  });
+});
+
+test('it keeps a rejected tool offer closed when the run ends', async () => {
+  const ctx = await setupTest({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Lilies',
+    brief: 'Plant lilies.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  await ctx.answer('approve');
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Lilies') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+  await ctx.act('tasks.change', { taskID, actions: ['yard_plant', 'shed_paint'] });
+  await ctx.answer('reject');
+  await ctx.act('tasks.change', { taskID, brief: 'Plant white lilies.' });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const after = await ctx.readQuestions();
+
+  expect(after).toStrictEqual([]);
+});
+
+test('it closes the grant card as soon as a running task loses its last trigger', async () => {
+  const ctx = await setupTest({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Lilies',
+    brief: 'Plant lilies.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    { text: 'Planted.', gate: gate.promise, when: ctx.isFor('Lilies') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const before = await ctx.readQuestions();
+
+  await ctx.act('tasks.change', { taskID, when: null });
+
+  const during = await ctx.readQuestions();
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({ before: before.map((card) => card.operation), during }).toStrictEqual({
+    before: ['rules.grant'],
+    during: [],
+  });
+});

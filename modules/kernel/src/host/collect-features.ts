@@ -2,8 +2,10 @@ import { KERNEL_SHORT_ID_PREFIXES, NAMESPACE_NAME, WORD_NAME } from '../constant
 import { kitKey } from '../feature-kit/kit-key.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
 import type { AnyScope, Feature, Worker } from '../types.ts';
+import { collectWorks } from './collect-works.ts';
 import { findDeclaredIssue } from './find-declared-issue.ts';
 import { findRecordsUseIssue } from './find-records-use-issue.ts';
+import { findWorkIssue } from './find-work-issue.ts';
 import { hasSecretFields } from './has-secret-fields.ts';
 import { isOperation } from './is-operation.ts';
 
@@ -40,6 +42,12 @@ export function collectFeatures(features: readonly Feature[]): CollectedFeatures
     }
 
     names.add(feature.name);
+  }
+
+  const workIssue = findWorkIssue(collectWorks(features, []), [...operations.values()]);
+
+  if (workIssue !== null) {
+    return { kind: 'refused', issue: workIssue };
   }
 
   const shortIDPrefixes = new Map([...prefixes].map(([prefix, type]) => [type, prefix]));

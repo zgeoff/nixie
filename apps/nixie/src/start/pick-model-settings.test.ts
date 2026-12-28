@@ -117,6 +117,7 @@ test.each([
     provider: 'claude-plan',
   },
   { api: 'openai-responses', model: 'gpt-5.5', provider: 'openai-key' },
+  { api: 'openai-responses', model: 'gpt-4.1', provider: 'openai-key' },
   { api: 'anthropic-messages', model: 'anthropic/claude-haiku-5.5', provider: 'openrouter' },
 ])('it runs $model on $provider with no address and no context window', (row) => {
   const full = setupTest().full;
@@ -146,6 +147,22 @@ test.each([
       computerImage: null,
       renderImage: null,
     },
+  });
+});
+
+test('it rejects an effort the listed model cannot use', () => {
+  const settings = readNixieSettings({
+    ...setupTest().full,
+    NIXIE_MODEL_API: 'openai-responses',
+    NIXIE_MODEL: 'gpt-4.1',
+    NIXIE_MODEL_EFFORT: 'max',
+    NIXIE_MODEL_BASE_URL: '',
+    NIXIE_MODEL_CONTEXT_WINDOW: '',
+  }).settings;
+
+  expect(pickModelSettings(settings)).toStrictEqual({
+    kind: 'invalid',
+    issue: 'gpt-4.1 does not support max, so set NIXIE_MODEL_EFFORT to medium',
   });
 });
 

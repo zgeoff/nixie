@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { ReadTx, SubjectRef, WiredRead, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
@@ -32,6 +33,7 @@ export interface GrantsDeps {
   readonly readZone: WiredReadPort<[], string>;
   readonly readUseNames: WiredReadPort<[], UseNames>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
+  readonly writeRestoredOffer: (tx: WriteTx<RulesScope>, subject: SubjectRef) => Promise<void>;
 }
 
 type TakenFrom = { readonly subject: SubjectRef } | { readonly actionID: string };
@@ -189,11 +191,11 @@ export function createGrants(deps: GrantsDeps): Grants {
     row: WrittenRow,
     has: Pick<TrimmedRule, 'effects' | 'places'>,
     earlier: readonly GrantHistoryEntry[],
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     const held = await readHeld(tx, row);
 
     if (held === null) {
-      return;
+      return false;
     }
 
     const written =
@@ -208,16 +210,20 @@ export function createGrants(deps: GrantsDeps): Grants {
             .executeTakeFirst();
 
     const head = held.head;
-    const trimmed = pickVersionTrim({ ...has, ...held.rule }, earlier, written);
+    const rule = { ...has, ...held.rule };
+    const trimmed = pickVersionTrim(rule, earlier, written);
 
     if (trimmed.kind === 'leave') {
-      return;
+      return false;
     }
 
-    if (trimmed.kind === 'retire') {
-      await items.retire(tx, head.item, head.version);
+    const wasRestored =
+      earlier.length > 0 && !isDeepStrictEqual(trimmed, pickVersionTrim(rule, [], undefined));
 
-      return;
+    if (trimmed.kind === 'retire') {
+      const retired = await items.retire(tx, head.item, head.version);
+
+      return wasRestored && retired.kind === 'applied';
     }
 
     const edited = await items.edit(tx, head.item, { base: head.version, body: trimmed.body });
@@ -239,6 +245,8 @@ export function createGrants(deps: GrantsDeps): Grants {
         leavesSome: trimmed.leavesSome,
       },
     });
+
+    return wasRestored;
   };
 
   return {
@@ -296,8 +304,17 @@ export function createGrants(deps: GrantsDeps): Grants {
         places: kept.places,
       }));
 
+      const has = { effects: current, places: grant.places };
+      let wasRestored = false;
+
       for (const row of rows) {
-        await writeOneTrimmed(tx, row, { effects: current, places: grant.places }, earlier);
+        const restored = await writeOneTrimmed(tx, row, has, earlier);
+
+        wasRestored ||= restored;
+      }
+
+      if (wasRestored) {
+        await deps.writeRestoredOffer(tx, subject);
       }
     },
     writeTakenBack: async (tx, from) => {

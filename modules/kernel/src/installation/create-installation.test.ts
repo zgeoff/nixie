@@ -276,6 +276,49 @@ test('#createInstallation without starter actions refuses an undeclared wake typ
   expect(installation?.state).toBe('staged');
 });
 
+test('#createInstallation without starter actions refuses an outside worker named for an effect', async () => {
+  const ctx = await setupTest();
+
+  const kit = defineFeature()({ name: 'studio', subjects: {}, migrations: [] });
+
+  const publish = kit.operation({
+    description: 'Publishes a recording.',
+    input: z.object({}),
+    output: z.null(),
+    effects: ['studio.notify'],
+    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'Publish the recording.', fields: [] }),
+    apply: () => done(null),
+  });
+
+  const studio = kit.feature({
+    operations: { 'studio.publish': publish },
+    workers: [
+      kit.worker({
+        name: 'notify',
+        everyMs: 60_000,
+        reaches: () => [{ origin: 'https://studio.example' }],
+        work: () => Promise.resolve(),
+      }),
+    ],
+  });
+
+  const created = await createInstallation(ctx.store, {
+    ...ctx.opening,
+    build: () => ({ plan: buildTestPlan({ features: [studio] }) }),
+  });
+
+  expect(created).toStrictEqual({
+    kind: 'refused',
+    reason: 'installation',
+    detail: 'studio.notify names work that goes outside and an operation; rename one of them',
+  });
+
+  const installation = await ctx.readInstallation();
+
+  expect(installation?.state).toBe('staged');
+});
+
 test('#createInstallation without starter actions refuses a missing policy', async () => {
   const ctx = await setupTest();
 
