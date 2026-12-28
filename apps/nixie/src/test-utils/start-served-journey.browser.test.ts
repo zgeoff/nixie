@@ -1695,7 +1695,10 @@ test('it lets you press an old approval or forget old words only after a tab you
 
   await chat.releaseReplies();
   await approvals.releaseReplies();
-  await approvals.waitForText('This no longer waits');
+
+  // the card says it no longer waits only until its own read of the question lands, which can come
+  // with the held list read, so wait for the words that stay once the card knows who answered
+  await approvals.waitForText('You answered it in the browser “Laptop”.');
   await chat.waitForButton('Forget');
 
   const forgotten = await chat.waitForText('— forgotten');
