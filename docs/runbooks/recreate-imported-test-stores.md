@@ -59,9 +59,27 @@ bun -e '
 import { copyCombinedV1Import } from "./copy-combined-v1-import.ts";
 const copy = await copyCombinedV1Import(".");
 if (copy.outcome.kind !== "imported") throw new Error("Import failed");
-await Bun.write("combined.db.gz", Bun.gzipSync(await Bun.file(copy.dataPath).bytes()));'
+await Bun.write("combined.db.gz", Bun.gzipSync(await Bun.file(copy.dataPath).bytes()));
+console.log(copy.dataPath);'
 ```
 
-4. In the imported fixtures folder, replace `combined.db.gz` and replace `files/` with the generated
-   `v2-files/` folder. The store names the files by their generated IDs. From the current repo root,
-   run `bun run test apps/nixie/src/test-utils/start-imported-history.test.ts`.
+4. Before starting nixie, query the database at the printed path. The current schema drops the link
+   between a code run and its outputs.
+
+```sql
+SELECT short_id, run_id
+FROM events_short_ids JOIN code_outputs ON file_id = subject_id
+WHERE subject_type = 'files.file' AND short_id IN ('meterraw01', 'meterlog01');
+
+SELECT short_id
+FROM events_short_ids JOIN files_files ON file_id = subject_id
+WHERE subject_type = 'files.file' AND feature = 'images' AND media_type = 'image/png';
+```
+
+5. Check that both meter files share one code run and the second query finds one photo. In
+   `start-imported-history.test.ts`, compare the code run ID and the photo's short ID with those in
+   the test that forgets the code run. Update either ID that changed.
+6. In the imported fixtures folder, replace `combined.db.gz` and replace `files/` with the generated
+   `v2-files/` folder. The store names the files by their generated IDs.
+7. From the current repo root, run
+   `bun run test apps/nixie/src/test-utils/start-imported-history.test.ts`.

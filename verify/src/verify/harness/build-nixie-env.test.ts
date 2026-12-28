@@ -40,6 +40,7 @@ test.each<[Asked, Record<string, unknown>]>([
     TMPDIR: '/scratch',
     PATH: '/usr/bin',
     NIXIE_DATA_PATH: '/scratch/data/nixie.db',
+    NIXIE_FILES_DIR: '/scratch/data/files',
     NIXIE_ROOT_KEY_PATH: '/scratch/data/root.key',
     NIXIE_REQUEST_COPIES: 'off',
     NIXIE_REQUEST_COPIES_DIR: '/scratch/data/request-copies',
