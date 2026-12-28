@@ -1,5 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { toSettledResult } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { openBrowserPage } from './open-browser-page.ts';
 
 function setupTest() {
@@ -52,6 +54,126 @@ test('it clicks a button by its label as a person does and waits for the text it
   const shown = await page.waitForText('Sown by');
 
   expect(shown).toInclude('SowSown by hand');
+});
+
+test('it clicks a button that the page pushes out of view once the button is found', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button onclick=\"document.body.append('Sown')\">Sow</button><script>new MutationObserver(() => { if (document.querySelector('[data-late]') === null) { const late = document.createElement('div'); late.dataset.late = ''; late.style.height = '3000px'; document.body.prepend(late); } }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-clicked-by-test'] })</script>",
+  );
+
+  await page.clickButton('Sow');
+
+  const shown = await page.waitForText('Sown');
+
+  expect(shown.match(/Sown/gu)).toHaveLength(1);
+});
+
+test('it clicks again when the page moves the button from under the pointer', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button onclick=\"document.body.append('Sown')\">Sow</button><script>document.querySelector('button').addEventListener('mousedown', () => { const late = document.createElement('div'); late.style.height = '3000px'; document.body.prepend(late); }, { once: true })</script>",
+  );
+
+  await page.clickButton('Sow');
+
+  const shown = await page.waitForText('Sown');
+
+  expect(shown.match(/Sown/gu)).toHaveLength(1);
+});
+
+test('it waits for a button that is off to turn on before it clicks', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button disabled onclick=\"document.body.append('Sown')\">Sow</button><script>let marks = 0; const button = document.querySelector('button'); new MutationObserver(() => { marks += 1; button.disabled = marks < 2; }).observe(button, { attributes: true, attributeFilter: ['data-clicked-by-test'] })</script>",
+  );
+
+  await page.clickButton('Sow');
+
+  const shown = await page.waitForText('Sown');
+
+  expect(shown.match(/Sown/gu)).toHaveLength(1);
+});
+
+test('it leaves no click listener on the page after a button that never turns on', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button disabled>Sow</button><script>globalThis.clickListeners = new Set(); const add = globalThis.addEventListener.bind(globalThis); const remove = globalThis.removeEventListener.bind(globalThis); globalThis.addEventListener = (type, listener, options) => { if (type === 'click') globalThis.clickListeners.add(listener); add(type, listener, options); }; globalThis.removeEventListener = (type, listener, options) => { if (type === 'click') globalThis.clickListeners.delete(listener); remove(type, listener, options); }</script>",
+  );
+
+  const clicked = await toSettledResult(page.clickButton('Sow'));
+  const heldCount = await page.view.evaluate<number>('globalThis.clickListeners.size');
+
+  expect({ status: clicked.status, heldCount }).toStrictEqual({ status: 'rejected', heldCount: 0 });
+});
+
+test('it clicks once a button that turns on late and leaves for a page with a button of the same label', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button onclick=\"if (location.search === '') { globalThis.isLeaving = true; location.search = '?next'; } else { document.body.append('Sown'); }\">Sow</button><script>const button = document.querySelector('button'); if (location.search === '') { let marks = 0; button.disabled = true; new MutationObserver(() => { marks += 1; button.disabled = marks < 2; }).observe(button, { attributes: true, attributeFilter: ['data-clicked-by-test'] }); }</script>",
+  );
+
+  const view = page.view;
+  const click = view.click.bind(view);
+
+  // A click that leaves returns once the next page has loaded, so the helper reads what it left.
+  view.click = async (
+    selector: number | string,
+    options?: number | Bun.WebView.ClickSelectorOptions,
+  ): Promise<void> => {
+    invariant(typeof selector === 'string' && typeof options !== 'number');
+
+    await click(selector, options);
+
+    await waitFor(async () => {
+      const isSettled: unknown = await view.evaluate(
+        "location.search === '?next' ? document.readyState === 'complete' : globalThis.isLeaving !== true",
+      );
+
+      expect(isSettled).toBe(true);
+    });
+  };
+
+  await page.clickButton('Sow');
+
+  const shown = await view.evaluate<{ search: string; text: string }>(
+    '({ search: location.search, text: document.body.innerText })',
+  );
+
+  expect(shown).toStrictEqual({ search: '?next', text: 'Sow' });
+});
+
+test('it clicks once a button whose own handler stops the click from going further', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button>Sow</button><script>document.querySelector('button').addEventListener('click', (event) => { event.stopImmediatePropagation(); document.body.append('Sown'); }, { capture: true })</script>",
+  );
+
+  await page.clickButton('Sow');
+
+  const shown = await page.waitForText('Sown');
+
+  expect(shown.match(/Sown/gu)).toHaveLength(1);
+});
+
+test('it clicks by hand again when the page clicks the button by script and moves it', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button onclick=\"document.body.append(event.isTrusted ? 'Sown by hand' : 'Sown by script')\">Sow</button><script>const button = document.querySelector('button'); button.addEventListener('mousedown', () => { const late = document.createElement('div'); late.style.height = '3000px'; document.body.prepend(late); button.click(); }, { once: true })</script>",
+  );
+
+  await page.clickButton('Sow');
+
+  const shown = await page.waitForText('Sown by hand');
+
+  expect(shown.match(/Sown by hand/gu)).toHaveLength(1);
 });
 
 test('it takes the page off screen and back, and says whether a button could be pressed meanwhile', async () => {

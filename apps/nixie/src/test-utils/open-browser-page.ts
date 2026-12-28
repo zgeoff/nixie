@@ -1,5 +1,10 @@
 import { expect } from 'bun:test';
+import { toSettledResult } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+
+// How long one click waits for its button to sit still in view. Chrome needs 2 frames for that, so a
+// try that waits longer only waits for a button that moved away.
+const clickTryMs = 1000;
 
 // Opens one Chrome tab for a test, closed when the test finishes, with the steps an owner takes in
 // it on the web client at url. readCode gets a fresh code, as nixie enrol-code prints one.
@@ -97,26 +102,52 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     });
   };
 
-  // Clicks as a person does, so a button that is hidden, transparent or covered fails the test.
+  // Clicks as a person does, so a button that is hidden, transparent or covered fails the test. Each
+  // try finds the button again until a click by hand reaches it, because a late read can move it or
+  // keep it off. The window hears the click before the page's own handlers can stop it.
   const clickButton = async (label: string): Promise<void> => {
     const script = `(() => {
       const button = [...document.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)} && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
       document.querySelector('[data-clicked-by-test]')?.removeAttribute('data-clicked-by-test');
+      globalThis.removeEventListener('click', globalThis.hearClickByTest, { capture: true });
+      globalThis.isClickHeardByTest = false;
+      globalThis.hearClickByTest = (event) => {
+        if (!event.isTrusted || !button?.contains(event.target)) return;
+        globalThis.isClickHeardByTest = true;
+        globalThis.removeEventListener('click', globalThis.hearClickByTest, { capture: true });
+      };
+      globalThis.addEventListener('click', globalThis.hearClickByTest, { capture: true });
       button?.setAttribute('data-clicked-by-test', '');
       button?.scrollIntoView({ block: 'nearest' });
       return button !== undefined;
     })()`;
 
-    await waitFor(
-      async () => {
-        const isFound: unknown = await view.evaluate(script);
+    try {
+      await waitFor(
+        async () => {
+          const isFound: unknown = await view.evaluate(script);
 
-        expect(isFound).toBe(true);
-      },
-      { label },
-    );
+          expect(isFound).toBe(true);
 
-    await view.click('[data-clicked-by-test]');
+          await view.click('[data-clicked-by-test]', { timeout: clickTryMs });
+
+          // A read that fails met a page that was leaving, so the click left it.
+          const heard = await toSettledResult(
+            view.evaluate('globalThis.isClickHeardByTest !== false'),
+          );
+
+          expect(heard.status === 'rejected' || heard.value === true).toBe(true);
+        },
+        { label },
+      );
+    } finally {
+      // A page that has gone holds nothing to clear, so a failed clear changes nothing.
+      await toSettledResult(
+        view.evaluate(
+          "(() => { globalThis.removeEventListener('click', globalThis.hearClickByTest, { capture: true }); delete globalThis.hearClickByTest; delete globalThis.isClickHeardByTest; })()",
+        ),
+      );
+    }
   };
 
   return {
