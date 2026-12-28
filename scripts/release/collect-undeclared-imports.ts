@@ -1,7 +1,8 @@
 import { builtinModules } from 'node:module';
 
 // The packages that a built module imports and its package.json doesn't declare, so nobody who
-// installs it would have them. Node's own modules count too, except those the package may use.
+// installs it would have them. It never reports a built-in module, such as node:path. Bun's list of
+// built-in modules also holds bun, ws and undici, so it never reports those either.
 export function collectUndeclaredImports(
   code: string,
   declared: readonly string[],

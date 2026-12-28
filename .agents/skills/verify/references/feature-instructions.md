@@ -16,6 +16,8 @@ The user also approves a change that the assistant proposes.
 - proposal: the assistant proposes a change, which waits on a card.
 - summaries: nixie uses the prompt "Summaries" to ask for a summary of a long conversation. Can't be
   driven: no command fills a conversation up to the size where the summary comes.
+- calls: nixie sends the prompt "Calls" to the speech service each time a call connects or
+  reconnects. Can't be driven: `speech sessions` leaves the prompt out of what it lists.
 - unused: the user sees on the page that a prompt isn't in use after an upgrade drops a part they
   changed, and the log has a `prompts.unused` line. Can't be driven: a test build has one version of
   nixie.
@@ -59,6 +61,7 @@ parallel.
 ## Gotchas
 
 - Name the text too when you click "Edit" or "Reset", such as "Reset Layout in Tasks". The prompts
-  are "The conversation", "Tasks" and "Summaries".
-- A change holds from the next turn on, so read the system prompt after another message.
-- A change lasts until `up --restart`, and shows in every other feature's turns.
+  are "The conversation", "Tasks", "Summaries" and "Calls", in that order.
+- A change holds from the next turn on, so read the system prompt after another message. A change to
+  "Calls" holds from the next time a call connects.
+- A change lasts until `up --restart`, and shows in every other feature that uses the changed text.
