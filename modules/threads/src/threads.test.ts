@@ -3868,3 +3868,37 @@ test('it refuses a reply reserved on another thread', async () => {
 
   await expect(ctx.runBench()).rejects.toThrow('the reply belongs to a different thread');
 });
+
+test('it keeps no slot for a thread that waits on a card, so another thread steps meanwhile', async () => {
+  const ctx = await setupTest();
+
+  ctx.askAbout('yard.plant');
+
+  const steps: string[] = [];
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    if (step.thread.id === 'check') {
+      const result = await step.act('call-1', 'yard.plant', { seed: 'peas' });
+
+      steps.push(`check ${result.kind}`);
+    } else {
+      steps.push(step.thread.id);
+    }
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('check');
+  await ctx.openBench('chat');
+  await ctx.tell('check', 'plant');
+  await ctx.runBench();
+  await ctx.tell('chat', 'hello');
+  await ctx.runBench();
+
+  expect({ steps, plants: ctx.outside.plants }).toStrictEqual({
+    steps: ['check asked', 'chat'],
+    plants: [],
+  });
+});
