@@ -416,7 +416,7 @@ test('it lets the page of a widget alone do anything in a frame of the drawing',
   ]);
 });
 
-test('it keeps no picture of a widget that was forgotten while it was drawn', async () => {
+test('it finishes the screen preview when a widget is forgotten during drawing', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 
@@ -434,10 +434,7 @@ test('it keeps no picture of a widget that was forgotten while it was drawn', as
 
   const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
 
-  expect(drawn).toMatchObject({
-    kind: 'failed',
-    reason: 'A forget came during this action, so nixie kept nothing from it.',
-  });
+  expect(drawn).toMatchObject({ kind: 'done' });
 });
 
 test('it keeps a preview if the source of a picture goes during rendering', async () => {

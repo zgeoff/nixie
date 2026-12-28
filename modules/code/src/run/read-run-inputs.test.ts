@@ -363,7 +363,7 @@ test.each([['../../etc/passwd'], ['/etc/passwd'], ['colours//green.txt'], ['./SK
   },
 );
 
-test('it keeps nothing from a code run whose note the user forgot while the program ran', async () => {
+test('it keeps what the program printed before the user forgot a note', async () => {
   const ctx = await setupTest();
   const noteID = await ctx.write('desk.note', 'frost-marker-7712', {});
 
@@ -385,10 +385,9 @@ test('it keeps nothing from a code run whose note the user forgot while the prog
 
   const result = await running;
 
-  expect(result).toStrictEqual({
-    kind: 'failed',
-    actionID: expect.any(String),
-    reason: 'A forget came during this action, so nixie kept nothing from it.',
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: { kind: 'ran', stdout: { text: 'frost-marker-7712' } },
   });
 });
 

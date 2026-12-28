@@ -772,7 +772,7 @@ test('it refuses to send a file once the conversation has ended, and says why', 
   });
 });
 
-test('it keeps nothing from a run whose input file was forgotten between its prepare and its commit', async () => {
+test('it keeps a program’s output when its input file is forgotten after it was read', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/greens.txt', 'kale');
 
@@ -794,10 +794,9 @@ test('it keeps nothing from a run whose input file was forgotten between its pre
 
   const result = await running;
 
-  expect(result).toStrictEqual({
-    kind: 'failed',
-    actionID: expect.any(String),
-    reason: 'A forget came during this action, so nixie kept nothing from it.',
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: { kind: 'ran', stdout: { text: 'kale' }, files: [{ path: 'out/copy.txt' }] },
   });
 });
 

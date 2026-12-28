@@ -121,7 +121,7 @@ export async function applyAction(
 
   // Drawn before apply changes what the words name. A read inside nixie keeps no words, so a turn's
   // own reads add nothing to the log.
-  const drawn =
+  let drawn =
     request.impact.changesData || isGoingOutside(request.impact)
       ? await drawDescription(deps, ktx.tx, request)
       : null;
@@ -188,6 +188,16 @@ export async function applyAction(
           throw new Error(
             `${request.installed.name} sends, so its apply returns what tx.send gave it; the result comes from the send's record`,
           );
+        }
+
+        // If this operation forgot an item, save the receipt as it looks now. Otherwise
+        // the receipt itself can put a fresh copy of the deleted text in activity.
+        if (
+          drawn !== null &&
+          request.impact.changesData &&
+          (await deps.context.log.readLastForgetSeq(inner)) > headSeq
+        ) {
+          drawn = await drawDescription(deps, inner, request);
         }
 
         return outcome;

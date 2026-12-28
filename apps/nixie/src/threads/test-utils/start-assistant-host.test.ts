@@ -172,7 +172,7 @@ test('it forgets a message, and tells the model which one by its short ID', asyn
     news: request.includes(`Your human forgot message ${String(shortID)}`),
     texts: await ctx.readTexts(),
   }).toStrictEqual({
-    forgotten: { kind: 'forgotten', sources: [] },
+    forgotten: { kind: 'forgotten' },
     turns: 1,
     isGone: false,
     news: true,
@@ -689,11 +689,13 @@ test('it brings the conversation a result that waited for the user, with a file 
   );
 });
 
-test('it cuts a request that carries a picture as soon as the user forgets the file', async () => {
+test('it finishes the request after you forget a picture the model received', async () => {
   const ctx = await setupTest();
   const file = await ctx.upload('beans.png');
 
-  ctx.script({ text: 'Broad beans.', gate: new Promise(() => {}) }, { text: 'It is gone.' });
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Broad beans.', gate: gate.promise });
 
   await ctx.post({ text: 'What is this?', files: [file] });
 
@@ -703,10 +705,12 @@ test('it cuts a request that carries a picture as soon as the user forgets the f
 
   await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
 
+  gate.resolve();
+
   await waitFor(async () => {
     const texts = await ctx.readTexts();
 
-    expect(texts).toContain('It is gone.');
+    expect(texts).toContain('Broad beans.');
   });
 
   expect({
@@ -714,7 +718,7 @@ test('it cuts a request that carries a picture as soon as the user forgets the f
     carried: ctx.requests.map((request) =>
       JSON.stringify(request.messages).includes('iVBORw0KGgo'),
     ),
-  }).toStrictEqual({ texts: ['What is this?', 'It is gone.'], carried: [true, false] });
+  }).toStrictEqual({ texts: ['What is this?', 'Broad beans.'], carried: [true] });
 });
 
 test('it answers a photo that comes with no words', async () => {
