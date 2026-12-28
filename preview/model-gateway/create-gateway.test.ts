@@ -48,6 +48,13 @@ function setupTest(at: string) {
 
   const read = (): unknown => JSON.parse(readFileSync(store, 'utf8'));
 
+  const clearLost = () => {
+    writeFileSync(
+      store,
+      JSON.stringify(read(), (key, value: unknown) => (key === 'lost' ? undefined : value)),
+    );
+  };
+
   return {
     config,
     lines,
@@ -58,6 +65,7 @@ function setupTest(at: string) {
     gateway,
     post,
     read,
+    clearLost,
     setTime: (time: string) => {
       now = Date.parse(time);
     },
@@ -403,6 +411,27 @@ test('it logs a lost count when an unbounded request fails upstream', async () =
   ]);
 });
 
+test('it forwards again when an operator clears a lost count without restarting', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model });
+
+  ctx.setReply(() => {
+    throw new Error('offline');
+  });
+
+  await ctx.post(body);
+
+  ctx.clearLost();
+  ctx.setReply(() => Response.json({ usage: { input_tokens: 100, output_tokens: 4 } }));
+
+  const response = await ctx.post(body);
+
+  expect(response.status).toBe(200);
+  expect(ctx.calls).toHaveLength(2);
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 12 } } } });
+  expect(ctx.read()).not.toHaveProperty('lost');
+});
+
 test('it logs a stored lost count on restart', async () => {
   const ctx = setupTest('2026-03-30');
 
@@ -597,6 +626,65 @@ test('it preserves prior charges and refuses after a failed write and restart', 
     version: 4,
     lost: true,
     providers: { anthropic: { day: { micros: 12 } } },
+  });
+});
+
+test('it requires a restart after a charge write fails even if the operator clears the mark', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model });
+
+  ctx.setReply(() => {
+    mkdirSync(`${ctx.store}.part`);
+
+    return Response.json({ usage: { input_tokens: 10, output_tokens: 1 } });
+  });
+
+  await ctx.post(body);
+
+  rmSync(`${ctx.store}.part`, { recursive: true });
+
+  ctx.clearLost();
+
+  const response = await ctx.post(body);
+  const refusal: unknown = await response.json();
+
+  expect(response.status).toBe(503);
+  expect(ctx.calls).toHaveLength(1);
+
+  expect(refusal).toMatchObject({
+    error: { message: expect.stringContaining('restart') },
+  });
+});
+
+test('it refuses while another reply is pending even if the operator clears a lost count', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model });
+
+  const stream = new TransformStream<Uint8Array, Uint8Array>();
+
+  ctx.setReply(
+    () => new Response(stream.readable, { headers: { 'content-type': 'text/event-stream' } }),
+  );
+
+  const first = await ctx.post(body);
+
+  ctx.setReply(() => new Response(null));
+
+  await ctx.post(body);
+
+  ctx.clearLost();
+
+  const response = await ctx.post(body);
+  const refusal: unknown = await response.json();
+
+  await first.body?.cancel();
+
+  expect(response.status).toBe(503);
+  expect(ctx.calls).toHaveLength(2);
+  expect(ctx.read()).toMatchObject({ lost: true });
+
+  expect(refusal).toMatchObject({
+    error: { message: expect.stringContaining('pending') },
   });
 });
 

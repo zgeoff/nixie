@@ -326,6 +326,16 @@ test.each<[string, Partial<RuleBody>]>([
   ['a recipient', { impact: { destinations: [{ kind: 'address', in: ['lee@post.example'] }] } }],
   ['an argument', { checks: [{ arg: 'title', op: 'eq', value: 'Seeds' }] }],
   ['impact', { impact: { undoable: true } }],
+  [
+    'an argument alongside grant fields',
+    {
+      effects: ['mail.read'],
+      cause: ['garden.visit'],
+      subjects: [{ type: 'garden.bed', id: 'peas' }],
+      impact: { destinations: 'none', widensAccess: false },
+      checks: [{ arg: 'title', op: 'eq', value: 'Seeds' }],
+    },
+  ],
   ['a thing used', { uses: [{ type: 'garden.bed', in: ['peas'] }] }],
 ])('it leaves an ask rule whose only exception reads %s', (_title, block) => {
   const ask = buildMockStoredRule({ name: 'ask', ruling: 'ask', except: [block] });
@@ -349,38 +359,56 @@ test.each<[string, Partial<RuleBody>]>([
   });
 });
 
-test.each(['weekly-mail', 'daily-mail'])(
-  'it keeps the earlier grant for %s when adding a new tool',
-  (id) => {
-    const earlier: NonNullable<RuleBody['except']>[number] = {
-      effects: ['mail.read'],
-      cause: ['tasks.run'],
-      subjects: [{ type: 'tasks.task', id }],
-      impact: { destinations: 'none', widensAccess: false },
-    };
+test.each([
+  ['weekly-mail', 'tasks.task', 'tasks.run'],
+  ['daily-mail', 'tasks.task', 'tasks.run'],
+  ['peas', 'garden.bed', 'garden.visit'],
+])('it keeps the earlier grant for %s when adding a new tool', (id, type, runType) => {
+  const earlier: NonNullable<RuleBody['except']>[number] = {
+    effects: ['mail.read'],
+    cause: [runType],
+    subjects: [{ type, id }],
+    impact: { destinations: 'none', widensAccess: false },
+  };
 
-    const ask = buildMockStoredRule({ name: 'ask', ruling: 'ask', except: [earlier] });
-    const subject = { type: 'tasks.task', id: 'weekly-mail' };
+  const ask = buildMockStoredRule({ name: 'ask', ruling: 'ask', except: [earlier] });
+  const subject = { type: 'tasks.task', id: 'weekly-mail' };
 
-    const proposed = collectGrantChanges({
-      consent: { alwaysAsk: [], neverStanding: [] },
-      rules: [ask],
-      subject,
-      runType: 'tasks.run',
-      actorID: 'assistant',
-      operations: [{ operation: 'mail.file', effects: ['mail.file'] }],
-      reaches: ['none'],
-      atMs: 0,
-    });
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [ask],
+    subject,
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [{ operation: 'mail.file', effects: ['mail.file'] }],
+    reaches: ['none'],
+    atMs: 0,
+  });
 
-    expect(proposed.changes[0]?.body.except).toStrictEqual([
-      earlier,
-      { ...earlier, subjects: [subject], effects: ['mail.file'] },
-    ]);
+  const added = {
+    effects: ['mail.file'],
+    cause: ['tasks.run'],
+    subjects: [subject],
+    impact: { destinations: 'none', widensAccess: false },
+  };
 
-    expect(proposed.mayStillAsk).toStrictEqual([]);
-  },
-);
+  expect(proposed).toStrictEqual({
+    changes: [
+      {
+        rule: ask,
+        blocks: 1,
+        body: { name: 'ask', ruling: 'ask', except: [earlier, added] },
+      },
+      {
+        rule: null,
+        blocks: 0,
+        body: { name: 'tools of the task weekly-mail', ruling: 'allow', ...added },
+      },
+    ],
+    mayStillAsk: [],
+    refused: [],
+  });
+});
 
 test.each<[string, Partial<RuleBody>]>([
   ['expires', { expiresAtMs: 10 }],

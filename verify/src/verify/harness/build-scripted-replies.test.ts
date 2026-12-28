@@ -627,7 +627,7 @@ test.each([
 ])('it reserves $expected for Tides when another scheduled task asks first', (row) => {
   const replies = buildScriptedReplies({ text: 'Ready.', ...row.script }, { nowMs: () => 0 });
 
-  const collectReplies = (system: string) =>
+  const collectReplies = (system: string): readonly string[] =>
     replies
       .filter((reply) => reply.when?.({ system: [{ type: 'text', text: system }] }) !== false)
       .map((reply) => ('toolUse' in reply ? reply.toolUse.name : reply.text));

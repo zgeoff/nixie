@@ -75,7 +75,7 @@ export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
   const excepted = live.flatMap((rule): readonly GrantChange[] => {
     const body = rule.body;
 
-    if (body.ruling !== 'ask' || !isFixedAsk(body, input)) {
+    if (body.ruling !== 'ask' || !isFixedAsk(body)) {
       return [];
     }
 
@@ -130,7 +130,7 @@ export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
         (rule) =>
           (rule.body.ruling === 'deny'
             ? !isCertainDeny(rule.body, probe.action)
-            : rule.body.ruling === 'ask' && !isFixedAsk(rule.body, input)) &&
+            : rule.body.ruling === 'ask' && !isFixedAsk(rule.body)) &&
           !isPlacesDeny(rule.body) &&
           (rule.body.expiresAtMs === undefined || rule.body.expiresAtMs > input.atMs) &&
           isMetBy(toFixedFields(rule.body), probe.action) &&
@@ -189,16 +189,19 @@ function pickGrantable(
   return effects.length === 0 && operation.effects.length > 0 ? null : { ...operation, effects };
 }
 
-function isFixedAsk(body: RuleBody, input: GrantChangeInput): boolean {
+function isFixedAsk(body: RuleBody): boolean {
   return (
     body.condition === undefined &&
     isFixedFields(body) &&
     (body.except ?? []).every((block) => {
       const subject = block.subjects?.[0];
+      const runType = block.cause?.[0];
 
       return (
         isFixedFields(block) ||
-        (subject?.type === input.subject.type && isGrantBlock(block, { ...input, subject }))
+        (subject !== undefined &&
+          runType !== undefined &&
+          isGrantBlock(block, { subject, runType }))
       );
     })
   );
@@ -209,7 +212,10 @@ function isFixedFields(fields: MatchFields): boolean {
 }
 
 // Whether a yes to this grant wrote the exception, whatever it lists by now.
-function isGrantBlock(block: MatchFields, input: GrantChangeInput): boolean {
+function isGrantBlock(
+  block: MatchFields,
+  input: Pick<GrantChangeInput, 'subject' | 'runType'>,
+): boolean {
   const written = buildGrantFields(input, [], block.impact?.destinations ?? 'none');
 
   return (
@@ -219,7 +225,7 @@ function isGrantBlock(block: MatchFields, input: GrantChangeInput): boolean {
 }
 
 function buildGrantFields(
-  input: GrantChangeInput,
+  input: Pick<GrantChangeInput, 'subject' | 'runType'>,
   operations: readonly GrantedOperation[],
   reach: PlaceReach,
 ): MatchFields {

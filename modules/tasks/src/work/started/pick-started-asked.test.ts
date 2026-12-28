@@ -91,7 +91,15 @@ test.each([
 
   const picked = ctx.pick({ places: ['host a.example'] }, held);
 
-  expect(picked).toMatchObject({ kind: 'asked', asked: { places: ['host a.example'] } });
+  expect(picked).toStrictEqual({
+    kind: 'asked',
+    asked: {
+      startsOn: null,
+      actions: ['shed.dig', 'diary.find'],
+      places: ['host a.example'],
+      context: { persona: false, memory: true },
+    },
+  });
 });
 
 test('it hands on the tools, places and context of the starter where the call names none, but no skill and no tool that starts tasks', () => {

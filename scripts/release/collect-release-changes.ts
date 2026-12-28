@@ -9,7 +9,7 @@ export interface ReleaseFiles {
 }
 
 export interface ReleaseChanges {
-  // The tag of the release before, or null when none of this line came before.
+  // The tag of the previous release on this line.
   readonly since: string;
   readonly migrations: readonly { readonly owner: string; readonly name: string }[];
   readonly addedSettings: readonly string[];

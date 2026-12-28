@@ -29,7 +29,7 @@ export function createCounter(
   clock: () => number,
   log: GatewayLog,
 ) {
-  let failed = false;
+  let failure: 'lost' | 'update_failed' | null = null;
   let outstanding = 0;
 
   const write = (store: Store) => {
@@ -115,8 +115,11 @@ export function createCounter(
       }
     }
 
-    if (micros !== undefined && outstanding === 0 && !failed) {
+    if (micros !== undefined && outstanding === 0 && failure === null) {
       delete store.lost;
+      changed = true;
+    } else if (!store.lost && (outstanding > 0 || micros !== undefined)) {
+      store.lost = true;
       changed = true;
     }
 
@@ -140,11 +143,27 @@ export function createCounter(
       return renderAPIError(
         503,
         'api_error',
-        'the model gateway cannot read its counter store, so it refuses every request',
+        'the model gateway cannot read or update its counter store, so it refuses every request',
       );
     }
 
-    if (failed || (store.lost && outstanding === 0)) {
+    if (failure === 'update_failed') {
+      return renderAPIError(
+        503,
+        'api_error',
+        'the model gateway could not record a charge. An operator must reconcile the counter store, clear the lost mark and restart the gateway',
+      );
+    }
+
+    if (failure === 'lost') {
+      return renderAPIError(
+        503,
+        'api_error',
+        'the model gateway lost a count. Wait for pending replies to finish before clearing the lost mark in the counter store',
+      );
+    }
+
+    if (store.lost && outstanding === 0) {
       return renderAPIError(
         503,
         'api_error',
@@ -187,8 +206,13 @@ export function createCounter(
   const record = (dollars: number | null, reason: ChargeReason, estimated: boolean) => {
     outstanding--;
 
-    if (dollars !== null) {
-      try {
+    try {
+      if (dollars === null) {
+        failure ??= 'lost';
+
+        log({ event: 'count.lost', reason });
+        update(0);
+      } else {
         const micros = toMicros(dollars);
 
         if (estimated) {
@@ -196,20 +220,16 @@ export function createCounter(
         }
 
         update(micros);
-
-        return;
-      } catch {
-        failed = true;
-
-        log({ event: 'count.lost', reason: 'update_failed' });
-
-        return;
       }
+
+      if (outstanding === 0 && failure === 'lost') {
+        failure = null;
+      }
+    } catch {
+      failure = 'update_failed';
+
+      log({ event: 'count.lost', reason: 'update_failed' });
     }
-
-    failed = true;
-
-    log({ event: 'count.lost', reason });
   };
 
   return { admit, count: record };
