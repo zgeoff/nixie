@@ -21,12 +21,9 @@ import { createJourneyResponder } from './create-journey-responder.ts';
 import { createTestStack } from './create-test-stack.ts';
 import { readJourneyReachable } from './read-journey-reachable.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
-import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { readModelToolResult } from './read-model-tool-result.ts';
 import { startServedJourney } from './start-served-journey.ts';
-import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
 import type { InstalledStore } from './write-installed-store.ts';
-import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 
 async function setupTest() {
@@ -43,8 +40,6 @@ async function setupTest() {
     copyImport: (variant: JourneyVariant) => copyImportedJourneyStore(folder, variant),
     readReachable: readJourneyReachable,
     readOrigin: readJourneyStoreOrigin,
-    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, stack),
-    readTexts: readModelRequestTexts,
     readConversation: async (you: NixieHost['you']) => {
       const read = await you.act('conversation.read', {});
 
@@ -69,8 +64,8 @@ async function setupTest() {
 
       return { you: started.nixie.you, stop };
     },
-    start: async (store: InstalledStore, port: number, options: ServedJourneyOptions = {}) => {
-      const served = await startServedJourney(store, port, { clock, ...options });
+    start: async (store: InstalledStore, port: number) => {
+      const served = await startServedJourney(store, port, { clock });
 
       stack.defer(async () => {
         await served.stop();
@@ -545,26 +540,17 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
 
-  const model = await ctx.writeModel(
+  const model = createJourneyResponder(
     Array.from({ length: 8 }, (): JourneyTurn => () => ({
       blocks: [{ type: 'text', text: 'Noted.' }],
       stopReason: 'end_turn',
     })),
   );
 
-  const first = await ctx.start(imported, 0, { model });
-  const laptop = await first.enrol('Laptop');
-
-  const readTexts = async (served: ServedJourney) => {
-    const read = await served.client(laptop.token).act('conversation.read', {});
-
-    return read.kind === 'done'
-      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-      : [];
-  };
+  const first = await ctx.startDirect(imported, model);
 
   const beforeRestart = await waitFor(async () => {
-    const texts = await readTexts(first);
+    const texts = await ctx.readConversation(first.you);
 
     expect(texts.at(-1)).toBe('Noted.');
 
@@ -573,14 +559,14 @@ test('it asks no questions and delivers each overdue reminder once across a rest
 
   await first.stop();
 
-  const second = await ctx.start(imported, first.port, { model });
+  const second = await ctx.startDirect(imported, model);
 
-  const you = second.client(laptop.token);
+  const you = second.you;
 
   await you.act('conversation.post', { text: 'Thanks.' });
 
   const afterRestart = await waitFor(async () => {
-    const texts = await readTexts(second);
+    const texts = await ctx.readConversation(you);
 
     expect(texts.slice(-2)).toStrictEqual(['Thanks.', 'Noted.']);
 
