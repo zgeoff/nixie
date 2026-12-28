@@ -117,7 +117,7 @@ services:
         read_only: true
         volume:
           subpath: files
-    # restic keeps its cache here
+    # restic writes its temporary files here, and the job runs it with no cache
     tmpfs:
       - /tmp:size=256m
     read_only: true

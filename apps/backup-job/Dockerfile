@@ -51,7 +51,7 @@ WORKDIR /app
 # the files, which it only reads
 ENV NIXIE_BACKUP_DIR=/backup
 ENV NIXIE_FILES_DIR=/files
-# restic keeps its cache under the home folder, and the user has none
+# the user has no home folder, so a program that looks for one gets the temp folder
 ENV HOME=/tmp
 
 ENTRYPOINT ["bun", "/app/main.js"]

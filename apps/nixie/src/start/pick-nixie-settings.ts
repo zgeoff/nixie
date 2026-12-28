@@ -52,6 +52,7 @@ type PlanSettings = Pick<
   NixiePlanOptions,
   | 'ownerName'
   | 'wakeAfterMs'
+  | 'passkeyWindowMinutes'
   | 'loop'
   | 'keyWarnDays'
   | 'taskRunners'
