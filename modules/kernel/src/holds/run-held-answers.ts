@@ -136,9 +136,12 @@ async function readIsReady(
     .executeTakeFirstOrThrow();
 
   if (question.send_id !== null) {
+    const choice = await readHeldChoice(ktx, context, row);
+
     const heldBy = await parts().sends.readAnswerHolds(
       ktx,
       QUESTION_SCHEMAS.sendID.parse(question.send_id),
+      choice,
     );
 
     return heldBy.length === 0;
@@ -160,6 +163,17 @@ async function readIsReady(
   });
 
   return unbound === null;
+}
+
+// Null once a forget took the answer's words.
+async function readHeldChoice(
+  ktx: KernelReadTx,
+  context: KernelContext,
+  row: HeldAnswerRow,
+): Promise<string | null> {
+  const read = await context.log.readPayload(ktx.tx, row.event_id);
+
+  return read.kind === 'present' ? parseHeldAnswer(read.payload).answer.choice : null;
 }
 
 // No round awaits the approval any more, so its failure is recorded as the loop's.
