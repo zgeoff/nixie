@@ -27,14 +27,14 @@ test('it refuses a data path with no store and leaves the path empty', () => {
   });
 });
 
-test('it refuses an empty file left at the data path, such as an install stopped right after creating it', () => {
+test('it refuses an empty file and tells you to keep it and check the data path', () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.dataPath, '');
 
   expect(checkDataFile(ctx.dataPath)).toStrictEqual({
     reason: 'partial',
-    detail: expect.stringContaining(`the file at ${ctx.dataPath} is empty`),
+    detail: `the file at ${ctx.dataPath} is empty. Keep the file and check the data path before installing at a new path`,
   });
 });
 

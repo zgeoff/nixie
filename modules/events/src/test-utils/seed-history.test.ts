@@ -160,6 +160,23 @@ test('it reads sealed history through the normal payload reader', async () => {
   });
 });
 
+test('it rejects an invalid erasure time instead of recording an unknown time', async () => {
+  const ctx = await setupTest();
+
+  await expect(
+    ctx.seed([
+      {
+        eventID: 'old-erasure',
+        atMs: 100,
+        actorID: 'old-actor',
+        kind: 'history.note',
+        subject: { type: 'history.note', id: 'old-note' },
+        content: { kind: 'erased', erasedAtMs: Number.NaN },
+      },
+    ]),
+  ).rejects.toThrow('erasedAtMs');
+});
+
 test.each([null, 4000])(
   'it reads an erasure at %s without a reason, key, payload or attachments',
   async (erasedAtMs) => {

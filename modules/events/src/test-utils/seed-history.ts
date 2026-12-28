@@ -30,6 +30,16 @@ export async function seedHistory(
       throw new Error(`invalid history event ${draft.eventID}: ${issue}`);
     }
 
+    if (
+      content.kind === 'erased' &&
+      content.erasedAtMs !== null &&
+      !Number.isSafeInteger(content.erasedAtMs)
+    ) {
+      throw new Error(
+        `invalid history event ${draft.eventID}: set erasedAtMs to whole milliseconds or null`,
+      );
+    }
+
     await writeEventRecord(tx, writer, {
       ...draft,
       payload,

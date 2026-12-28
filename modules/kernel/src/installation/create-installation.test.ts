@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
@@ -14,6 +14,7 @@ import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { readInstallation } from '../test-utils/read-installation.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
+import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 import type { Actor, Feature } from '../types.ts';
 import { createInstallation, createInstallationAt } from './create-installation.ts';
 import type { Import, ImportInto } from './create-installation.ts';
@@ -130,7 +131,8 @@ async function setupTest() {
         beforeUpgrade: null,
         endUpgrade: null,
       }),
-    start: () => startInstalledHost(store, { ...opening, features: [orchard] }),
+    start: (...additional: Feature[]) =>
+      startInstalledHost(store, { ...opening, features: [orchard, ...additional] }),
     seed: {
       importSummary: () =>
         opened.withWriteTransaction(async (tx) => {
@@ -301,6 +303,41 @@ test('#createInstallation lets setup act while two installed operations share a 
   ]);
 
   expect(results).toStrictEqual(['done']);
+});
+
+test('#createInstallation keeps a worker idle until the first normal start', async () => {
+  const ctx = await setupTest();
+
+  const kit = defineFeature()({ name: 'shed', subjects: {}, migrations: [] });
+  let rounds = 0;
+
+  const shed = kit.feature({
+    operations: {},
+    workers: [
+      kit.worker({
+        name: 'sweeper',
+        everyMs: 60_000,
+        work: () => {
+          rounds += 1;
+
+          return Promise.resolve();
+        },
+      }),
+    ],
+  });
+
+  await ctx.createBeside(shed, [waitForQuiet]);
+
+  const duringSetup = rounds;
+
+  const started = await ctx.start(shed);
+
+  invariant(started.kind === 'started');
+  onTestFinished(() => started.host.stop({ graceMs: 0 }));
+
+  await waitForQuiet();
+
+  expect({ duringSetup, rounds }).toStrictEqual({ duringSetup: 0, rounds: 1 });
 });
 
 test('#createInstallation leaves a pending send untouched during setup', async () => {
