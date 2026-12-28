@@ -60,7 +60,21 @@ test('it rejects a missing key before creating the database', async () => {
 
   const opened = ctx.open();
 
-  await expect(opened).rejects.toThrow('the test root key did not open');
+  await expect(opened).rejects.toThrow(`put the 32-byte root key at ${ctx.files.rootKeyPath}`);
+
+  expect(existsSync(ctx.files.dataPath)).toBeFalse();
+});
+
+test('it explains a wrong key length before creating the database', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(ctx.files.rootKeyPath, new Uint8Array(12), { mode: 0o600 });
+
+  const opened = ctx.open();
+
+  await expect(opened).rejects.toThrow(
+    `the root key at ${ctx.files.rootKeyPath} holds 12 bytes; it must hold exactly 32`,
+  );
 
   expect(existsSync(ctx.files.dataPath)).toBeFalse();
 });
