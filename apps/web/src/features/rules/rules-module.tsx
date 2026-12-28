@@ -24,7 +24,7 @@ export const rulesModule: WebModule<'rules'> = {
   ],
   watches: [
     { eventKindPrefix: 'rules.', operations: RULE_READS },
-    { eventKindPrefix: 'events.erased', operations: RULE_READS },
+    { eventKindPrefix: 'events.erased', subjectPrefixes: ['rules.'], operations: RULE_READS },
   ],
   subjects: { types: ['rules.rule'], name: nameRuleSubject },
   readLaterTimes: (read) => read('rules.read-later-times', {}),

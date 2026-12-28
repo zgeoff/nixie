@@ -131,7 +131,7 @@ test('it rebuilds the transcript for a request refused for its size and answers 
   });
 });
 
-test('it carries up to 30,000 tokens of recent messages into the transcript a forget rebuilds', async () => {
+test('it keeps long messages in the transcript without rebuilding when another message is forgotten', async () => {
   const ctx = await setupTest();
 
   const long = 'a row of beans, '.repeat(5500);
@@ -147,6 +147,10 @@ test('it carries up to 30,000 tokens of recent messages into the transcript a fo
   await ctx.forget(secret);
   await ctx.say('Carry on.');
   await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect(records.some((record) => record.kind === 'renewed')).toBe(false);
 
   expect(ctx.requests[2]?.messages[0]).toStrictEqual({
     role: 'user',

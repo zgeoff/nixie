@@ -48,7 +48,9 @@ export function useSentActions(threadID: string, sinceMs: number | null, placeAt
         ? feed.addReader({
             operation: 'kernel.activity',
             shouldRead: (event) =>
-              sentEventKinds.has(event.eventKind) || event.eventKind === ERASED_EVENT_KIND,
+              sentEventKinds.has(event.eventKind) ||
+              (event.eventKind === ERASED_EVENT_KIND &&
+                ['kernel.action', 'tasks.task', 'threads.message'].includes(event.subject.type)),
             dropErased: () => {
               setErasures((count) => count + 1);
             },

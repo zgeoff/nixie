@@ -37,7 +37,11 @@ const WATCHES: NonNullable<WebModule<'tasks'>['watches']> = [
   { eventKindPrefix: 'threads.', batch: true, operations: [...TASK_READS, ...THREAD_READS] },
 
   // a forget of a task, a message or a file takes its words out of what these show
-  { eventKindPrefix: 'events.erased', operations: [...TASK_READS, ...THREAD_READS] },
+  {
+    eventKindPrefix: 'events.erased',
+    subjectPrefixes: ['tasks.', 'threads.', 'files.', 'agent.', 'kernel.'],
+    operations: [...TASK_READS, ...THREAD_READS],
+  },
 ];
 
 export const tasksModule: WebModule<'tasks'> = {

@@ -104,7 +104,10 @@ test('it drops the records as a forget lands, though the read after it fails', a
 
   ctx.streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'agent.thread', id: 'subject-1' },
+    }),
   });
 
   await rendered.findByText('none');
@@ -137,7 +140,10 @@ test('it drops the records as a forget lands while the read of an earlier page i
 
   ctx.streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'agent.thread', id: 'subject-1' },
+    }),
   });
 
   await waitFor(() => {
@@ -180,7 +186,10 @@ test('it reads the records again after a forget, which may take the words of a s
 
   ctx.streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'agent.thread', id: 'subject-1' },
+    }),
   });
 
   await waitFor(() => {

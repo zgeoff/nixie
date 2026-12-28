@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",
+    "@heynixie/events": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/search": "workspace:*",
     "@heynixie/threads": "workspace:*",

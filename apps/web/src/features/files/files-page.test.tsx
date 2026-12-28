@@ -78,7 +78,10 @@ function setupTest() {
       for (let index = 0; index < count; index += 1) {
         streams.opened[0]?.push({
           kind: 'event',
-          event: buildMockWireEvent({ eventKind: 'events.erased' }),
+          event: buildMockWireEvent({
+            eventKind: 'events.erased',
+            subject: { type: 'files.file', id: 'subject-1' },
+          }),
         });
       }
     },

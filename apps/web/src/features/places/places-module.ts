@@ -18,7 +18,7 @@ export const placesModule: WebModule<'places'> = {
     { eventKindPrefix: 'places.', operations: ['places.list'] },
 
     // a forget erases a place with no event of its own
-    { eventKindPrefix: 'events.erased', operations: ['places.list'] },
+    { eventKindPrefix: 'events.erased', subjectPrefixes: ['places.'], operations: ['places.list'] },
   ],
   subjects: { types: [PLACE_SUBJECT_TYPE], name: namePlaceSubject },
   cardOfferCheck: { operation: 'places.mark', readStanding: readMarkStanding },

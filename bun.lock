@@ -973,6 +973,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/agent": "workspace:*",
+        "@heynixie/events": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/search": "workspace:*",
         "@heynixie/threads": "workspace:*",
@@ -1158,7 +1159,6 @@
       "name": "@heynixie/screens",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
         "@heynixie/http-surface": "workspace:*",
         "@heynixie/kernel": "workspace:*",

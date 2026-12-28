@@ -108,16 +108,19 @@ test('it serves a declared picture by the ID that the page names, even after the
   expect([before?.mediaType, await ctx.readFrame(address)]).toStrictEqual(['image/png', before]);
 });
 
-test('it gives an open page a new address once a picture on it is forgotten', async () => {
+test('it keeps the widget address when the original picture is forgotten', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint();
   const shown = await ctx.showWidget({ manifest: { images: [fileID] } });
 
   await ctx.forgetFile(fileID);
 
-  const scene = await ctx.tab.waitForScene((one) => pickPage(one).path !== shown.page.path);
+  ctx.tab.close();
 
-  expect(pickPage(scene).shownID).toBe(shown.page.shownID);
+  const again = await ctx.openTab('ses-desk');
+  const scene = await again.waitForScene();
+
+  expect(pickPage(scene).path).toBe(shown.page.path);
 });
 
 test('it keeps the idle screen’s own picture after the original is forgotten', async () => {

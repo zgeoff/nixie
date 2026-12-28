@@ -160,7 +160,7 @@ async function addActionSettledSeq(db: Kysely<unknown>): Promise<void> {
     .execute();
 }
 
-// The subjects each result came from, so a forget can find the results it must erase.
+// Activity can list results by the subjects they came from.
 async function addActionSources(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable('kernel_action_sources')

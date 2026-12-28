@@ -19,7 +19,11 @@ export const computerModule: WebModule<'computer'> = {
     { eventKindPrefix: 'computer.', operations: ['computer.read'] },
 
     // a forget takes the words of an ask to take over with no event of its own
-    { eventKindPrefix: 'events.erased', operations: ['computer.read'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['computer.', 'kernel.'],
+      operations: ['computer.read'],
+    },
   ],
   Provider: ComputerProvider,
   Notice: HandOverNotice,

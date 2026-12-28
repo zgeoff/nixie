@@ -17,7 +17,11 @@ export const vaultModule: WebModule<'vault'> = {
   ],
   watches: [
     { eventKindPrefix: 'vault.', operations: ['vault.read-entries', 'vault.read-lock'] },
-    { eventKindPrefix: 'events.erased', operations: ['vault.read-entries'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['vault.', 'files.'],
+      operations: ['vault.read-entries'],
+    },
   ],
   subjects: { types: [ENTRY_SUBJECT_TYPE, GROUP_SUBJECT_TYPE], name: nameVaultSubject },
   forgets: (subject) => ({ operation: 'vault.forget', input: { entryID: subject.id } }),

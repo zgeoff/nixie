@@ -15,7 +15,7 @@ import { writeMessageForgotten } from './write-message-forgotten.ts';
 const DESCRIPTION = [
   'Forgets one message of this conversation, or the record and the result of one tool call of yours.',
   'It erases the selected record. Other records, including past model requests and transcripts, can still repeat those words.',
-  'Use it when {{ owner.name }} asks you to forget something that was said or read here,.',
+  'Use it when {{ owner.name }} asks you to forget something that was said or read here.',
   "It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.",
 ].join(' ');
 
@@ -50,7 +50,6 @@ export function buildChatForget(
       uses: [pickSubject(input)],
     }),
 
-    // The answer holds no words, so no later forget may erase the record that the message went.
     sources: () => [],
     describe: (input, tx) =>
       match(pickForgetTarget(input))

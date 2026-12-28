@@ -25,10 +25,15 @@ export function buildMomentsModule(options: MomentsModuleOptions): WebModule<'mo
     watches: [
       { eventKindPrefix: 'moments.', operations: ['moments.find', 'moments.read'] },
 
-      // a forgotten message or tool use leaves a gap in each moment that has it, and a forgotten
-      // memory leaves the search for one to link
+      // The moment reads messages by reference and keeps its own copy of each tool result.
       {
         eventKindPrefix: 'events.erased',
+        subjectPrefixes: [
+          'moments.',
+          'threads.',
+          ...(options.memory === null ? [] : [options.memory.type]),
+          'kernel.',
+        ],
         operations: ['moments.find', 'moments.read', 'moments.find-items'],
       },
     ],

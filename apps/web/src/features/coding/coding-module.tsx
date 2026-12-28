@@ -23,7 +23,11 @@ export const codingModule: WebModule<'coding'> = {
     { eventKindPrefix: 'kernel.held', operations: ['coding.open'] },
     { eventKindPrefix: 'kernel.released', operations: ['coding.open'] },
 
-    { eventKindPrefix: 'events.erased', operations: ['coding.open'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['coding.', 'files.'],
+      operations: ['coding.open'],
+    },
   ],
   erasingOperations: ['coding.forget'],
   subjects: { types: [CODING_SUBJECT_TYPE], name: nameSessionSubject },

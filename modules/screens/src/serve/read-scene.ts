@@ -1,4 +1,3 @@
-import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { Scene, SceneBlock, ScenePage, SceneRegion } from '@heynixie/screen-page';
 import { buildInputKey } from '../instances/build-input-key.ts';
 import { readScreenName } from '../operations/read-screen-name.ts';
@@ -19,7 +18,7 @@ export interface BuiltScene {
   readonly nextEndAtMs: number | null;
 }
 
-type SceneParts = Pick<ScreensParts, 'live' | 'options' | 'versions'>;
+type SceneParts = Pick<ScreensParts, 'options' | 'versions'>;
 
 // Everything that one browser draws now, with an address for each of its pages and pictures.
 export async function readScene(
@@ -92,22 +91,7 @@ async function readPage(
     return null;
   }
 
-  const body = revision.body;
-  const manifest = body.manifest;
-  const forgottenIDs: string[] = [];
-
-  for (const file of [...body.files, ...body.images]) {
-    const heldIDs = file.originalID === null ? [file.fileID] : [file.fileID, file.originalID];
-
-    // A copy goes with a picture of the library too, which no forgotten file tells of.
-    const isErased = await tx.readIsErased({ type: FILE_SUBJECT_TYPE, id: file.fileID });
-
-    const isCopyGone = file.originalID !== null && isErased;
-
-    forgottenIDs.push(
-      ...heldIDs.filter((fileID) => isCopyGone || parts.live.isForgottenFile(fileID)),
-    );
-  }
+  const manifest = revision.body.manifest;
 
   const ticket = issue({
     kind: 'page',
@@ -115,7 +99,6 @@ async function readPage(
     instanceID: instance.instanceID,
     widgetID,
     revision: instance.revision,
-    forgottenIDs,
   });
 
   return {

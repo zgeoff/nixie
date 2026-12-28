@@ -696,7 +696,10 @@ test('it reads no more forgotten messages once the page hides during that read',
 
   streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'threads.message', id: 'subject-1' },
+    }),
   });
 
   await waitFor(() => {
@@ -809,7 +812,14 @@ test('it drops the words of a message forgotten while the first page was on its 
   });
 
   stub.release('conversation.read');
-  page.tell(buildMockWireEvent({ eventKind: 'events.erased' }));
+
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'threads.message', id: 'subject-1' },
+    }),
+  );
+
   first.resolve();
 
   await waitFor(() => {
@@ -847,7 +857,12 @@ test('it reads the first page anew when it can not read what was forgotten meanw
 
   const failing = stub.hold('conversation.read');
 
-  page.tell(buildMockWireEvent({ eventKind: 'events.erased' }));
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'threads.message', id: 'subject-1' },
+    }),
+  );
 
   await waitFor(() => {
     expect(countReads('forgotten')).toBe(1);
@@ -993,7 +1008,10 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
 
   streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'threads.message', id: 'subject-1' },
+    }),
   });
 
   await waitFor(() => {
