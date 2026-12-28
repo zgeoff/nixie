@@ -4,7 +4,6 @@
 - Updated: 2026-12-24
 - Decided by: the user
 - Status: decided
-- Not built yet: the automatic lock, in [Browser lock](../design/core/browser-lock.md)
 
 ## Decision
 

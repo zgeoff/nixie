@@ -3,7 +3,8 @@
 - Date: 2026-10-09
 - Decided by: the user
 - Status: decided
-- Not built yet: no sandbox calls nixie's tools
+- Applies when a sandbox calls a tool directly. [Scripts](../architecture/assistant/scripts.md)
+  return their calls to the host instead.
 
 ## Decision
 

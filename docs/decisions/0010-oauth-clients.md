@@ -3,12 +3,13 @@
 - Date: 2026-10-08
 - Decided by: the user
 - Status: decided
-- Not built yet: [Google](../design/features/google.md)
 
 ## Decision
 
 When you connect a Google account, register your own OAuth client. Use a separate Google Cloud
 project for each deployment.
+
+See [how nixie completes a sign-in](../architecture/connections/connections.md).
 
 ## Why
 

@@ -2,9 +2,11 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { createTestStack } from './create-test-stack.ts';
@@ -53,7 +55,11 @@ test('it writes a store that starts with the starter rules written at the instal
 
   invariant(listed.kind === 'done', `the rules read ended ${listed.kind}`);
 
-  expect(new Set(listed.value.map((rule) => rule.atMs))).toStrictEqual(new Set([installedAtMs]));
+  const shipped = buildNixieStarterRules(nixie.actors, CAPSOLVER_HOST);
+
+  expect(
+    listed.value.map((rule) => ({ body: rule.body, version: rule.version, atMs: rule.atMs })),
+  ).toIncludeSameMembers(shipped.map((body) => ({ body, version: 1, atMs: installedAtMs })));
 });
 
 test('it writes only the data file and the root key, each readable by its owner alone', async () => {

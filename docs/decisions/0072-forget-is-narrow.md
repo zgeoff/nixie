@@ -20,7 +20,7 @@ manual backups and exports. nixie refreshes managed backups after a forget. You 
 and its keys and can remove other copies yourself.
 
 Don't track reads or writes just to find other records when you forget an item. See
-[how the event log erases data](../architecture/event-log.md#erasing).
+[how the event log erases data](../architecture/platform/event-log.md#erasing).
 
 ## Why
 

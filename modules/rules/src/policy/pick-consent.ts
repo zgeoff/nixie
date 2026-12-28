@@ -1,11 +1,11 @@
-import type { Listing, PolicyInput, Presence, Ruling } from '@heynixie/kernel';
+import type { PolicyInput, Presence, Ruling } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { buildOffer } from '../propose/build-offer.ts';
-import type { RuledUse, UseNames } from '../types.ts';
+import type { OperationArguments, RuledUse, UseNames } from '../types.ts';
 import { isDenyUnchecked } from './is-deny-unchecked.ts';
 import { isNamed } from './is-named.ts';
 import { pickAlwaysAsk } from './pick-always-ask.ts';
@@ -19,12 +19,9 @@ export interface ConsentFacts {
   // the rules' ruling on this action
   readonly ruleRuling: (latestAfterSeq: number | null) => RulesRuling;
 
-  // what an offered rule pins: the things the action uses, by short ID, how the operation has each
-  // argument pinned, every argument it takes, and whether a feature that another feature brought declares it
+  // Look up the installed operation only when we offer a rule for it.
   readonly uses: readonly RuledUse[];
-  readonly pins: Listing['pins'];
-  readonly argumentNames: readonly string[];
-  readonly isBrought: boolean;
+  readonly resolveArguments: () => OperationArguments | null;
 
   // what the words of an offered rule call those things
   readonly names: UseNames;
@@ -245,10 +242,8 @@ function buildRuledAsk(
     credits.length > 0 || isNamed(consent.neverStanding, input)
       ? null
       : buildOffer(input, facts.uses, {
+          ...(facts.resolveArguments() ?? { pins: {}, argumentNames: [], isBrought: false }),
           contentArgs: input.contentArgs,
-          pins: facts.pins,
-          argumentNames: facts.argumentNames,
-          isBrought: facts.isBrought,
         });
 
   // an offered rule never ends, so its words hold no time for a zone to read

@@ -22,16 +22,16 @@ data with the live store's newer keys, so what was forgotten after the copy stay
 live store, a restore uses the copy's own keys, and what was forgotten since comes back. Each
 restore starts a new line of history. A restore refuses keys older than the data, and keys from
 another line, because those keys hold what another history kept or forgot.
-[The event log](../architecture/event-log.md#key-ring) says how the first start after a restore
-erases content whose key is gone, and [decision 0079](0079-a-restored-store-starts-held.md) says
-what else that start does.
+[The event log](../architecture/platform/event-log.md#key-ring) says how the first start after a
+restore erases content whose key is gone, and [decision 0079](0079-a-restored-store-starts-held.md)
+says what else that start does.
 
 When you forget an item, you erase its own contents. Other records keep their words, as
 [decision 0072](0072-forget-is-narrow.md) says. Separately, nixie erases what an action returned
 once it is older than `resultsKeptMs`, a year in the standard distribution, with each send outcome
 and each event that quotes it. nixie leaves a
-[damaged record](../architecture/event-log.md#what-the-root-key-protects) as it is, because only you
-may destroy one. An old result in a damaged record stays until you forget it.
+[damaged record](../architecture/platform/event-log.md#what-the-root-key-protects) as it is, because
+only you may destroy one. An old result in a damaged record stays until you forget it.
 
 ## Why
 

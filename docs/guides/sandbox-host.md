@@ -4,7 +4,7 @@ nixie calls the model from a small virtual machine, apart from nixie itself. The
 writes and the assistant's computer run in machines like it. They all run on a sandbox host, which
 is a Linux server with [impz](https://github.com/zgeoff/impz) on it. Until nixie has one, its pages
 open but the assistant never answers. To learn how nixie uses the host, read
-[Sandboxes](../architecture/sandboxes.md).
+[Sandboxes](../architecture/platform/sandboxes.md).
 
 ## Prepare the server
 

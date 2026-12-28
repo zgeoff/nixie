@@ -9,7 +9,8 @@
 
 Give standing consent for eligible actions through [rules](0059-the-rules-are-the-consent.md). When
 the policy asks about an action, nixie records a question in
-[the event log](../architecture/event-log.md), and the assistant keeps working while you decide.
+[the event log](../architecture/platform/event-log.md), and the assistant keeps working while you
+decide.
 
 Whoever raises a question declares its choices. A question about an action offers approve, reject or
 later. A reject or a later can carry a note, which the asker reads word for word, and an approve

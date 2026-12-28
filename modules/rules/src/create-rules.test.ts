@@ -59,8 +59,15 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     apply: () => Promise.resolve(done({ ok: true })),
   });
 
+  // Listing every operation reads even this unrelated description.
+  const shareDescription = { reads: 0 };
+
   const share = kit.operation({
-    description: 'Shares a note.',
+    get description() {
+      shareDescription.reads += 1;
+
+      return 'Shares a note.';
+    },
     input: z.object({ title: z.string() }),
     output: z.object({ ok: z.boolean() }),
     effects: ['notebook.publish'],
@@ -109,8 +116,16 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
 
   // what your zone reads as, or null when it can't be read
   const zone: { current: string | null; reads: number } = { current: 'UTC', reads: 0 };
+  const cards = { reads: 0, ids: new Map<string, string>() };
 
   const ruling = createRules({
+    readNamedUses: () => {
+      cards.reads += 1;
+
+      return Promise.resolve(
+        Array.from(cards.ids, ([id, name]) => ({ subject: { type: 'wallet.card', id }, name })),
+      );
+    },
     isShippedNote: (note) => shippedNotes.has(note),
     maxMandateHours: 24,
     grants: null,
@@ -249,6 +264,8 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
 
   return {
     zone,
+    shareDescription,
+    cards,
     shippedNotes,
     knownHosts,
     addCard: async () => {
@@ -1321,6 +1338,155 @@ test("it closes the assistant's card about a rule once you change that rule, and
     'Retire this rule: Ask before notebook.write.',
     'Write the note groceries.',
   ]);
+});
+
+test('it writes your rule without listing other operations', async () => {
+  const ctx = await setupTest();
+
+  const before = ctx.shareDescription.reads;
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: { name: 'note review', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  expect({ written, reads: ctx.shareDescription.reads - before }).toStrictEqual({
+    written: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [{ type: 'rules.rule', id: expect.any(String) }],
+      value: { rule: expect.stringMatching(/^rul_/u), version: 1 },
+      changed: 'write\nnote review\nask\nnotebook.write',
+    },
+    reads: 0,
+  });
+});
+
+test('it describes a plain rule without reading the time zone or names', async () => {
+  const ctx = await setupTest();
+
+  const description = await ctx.describeChange({
+    kind: 'write',
+    body: { name: 'note review', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  expect({
+    description,
+    zone: ctx.zone.reads,
+    names: ctx.cards.reads,
+  }).toStrictEqual({
+    description: {
+      sentence: 'Add this rule: Ask before notebook.write.',
+      fields: [{ label: 'Name', value: '"note review"' }],
+      approveLabel: 'Apply the rule change',
+    },
+    zone: 0,
+    names: 0,
+  });
+});
+
+test('it shows the local expiry and named exception even when an edit removes both', async () => {
+  const ctx = await setupTest();
+
+  ctx.zone.current = 'Asia/Tokyo';
+
+  const card = await ctx.addCard();
+
+  ctx.cards.ids.set(card, 'Travel');
+
+  const shortID = await ctx.readCardShortID(card);
+
+  const written = await ctx.owner.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'expenses',
+      ruling: 'allow',
+      effects: ['wallet.pay'],
+      except: [{ uses: [{ type: 'wallet.card', in: [shortID] }] }],
+      expiresAtMs: Date.UTC(2032, 2, 3, 1),
+    },
+  });
+
+  invariant(written.kind === 'done', 'the owner wrote the rule');
+
+  const description = await ctx.describeChange({
+    kind: 'edit',
+    rule: written.value.rule,
+    base: 1,
+    body: { name: 'expenses', ruling: 'ask', effects: ['wallet.pay'] },
+  });
+
+  expect(description).toStrictEqual({
+    sentence: 'Change this rule to: Ask before wallet.pay.',
+    fields: [
+      { label: 'Name', value: '"expenses"' },
+      {
+        label: 'Before',
+        value:
+          'Allow wallet.pay, until 2032-03-03T10:00:00+09:00, except when it uses wallet.card Travel.',
+      },
+      { label: 'After', value: 'Ask before wallet.pay.' },
+    ],
+    approveLabel: 'Apply the rule change',
+  });
+});
+
+test('it shows a named item on a new rule', async () => {
+  const ctx = await setupTest();
+  const card = await ctx.addCard();
+
+  ctx.cards.ids.set(card, 'Travel');
+
+  const shortID = await ctx.readCardShortID(card);
+
+  const description = await ctx.describeChange({
+    kind: 'write',
+    body: {
+      name: 'expenses',
+      ruling: 'deny',
+      effects: ['wallet.pay'],
+      uses: [{ type: 'wallet.card', in: [shortID] }],
+    },
+  });
+
+  expect(description).toStrictEqual({
+    sentence: 'Add this rule: Deny wallet.pay when it uses wallet.card Travel.',
+    fields: [{ label: 'Name', value: '"expenses"' }],
+    approveLabel: 'Apply the rule change',
+  });
+});
+
+test.each<{ body: Pick<RuleBody, 'ruling' | 'uses' | 'except'>; words: string }>([
+  {
+    body: {
+      ruling: 'allow',
+      uses: [{ type: 'wallet.card' }, { type: 'wallet.card', in: ['crd_2'] }],
+    },
+    words: 'Allow wallet.pay when it uses any wallet.card.',
+  },
+  {
+    body: {
+      ruling: 'deny',
+      except: [{ uses: [{ type: 'wallet.card' }, { type: 'wallet.card', in: ['crd_2'] }] }],
+    },
+    words: 'Deny wallet.pay, except when it uses any wallet.card.',
+  },
+])('it skips names for $words', async (row) => {
+  const ctx = await setupTest();
+
+  const description = await ctx.describeChange({
+    kind: 'write',
+    body: { name: 'expenses', effects: ['wallet.pay'], ...row.body },
+  });
+
+  expect({ description, reads: ctx.cards.reads }).toStrictEqual({
+    description: {
+      sentence: `Add this rule: ${row.words}`,
+      fields: [{ label: 'Name', value: '"expenses"' }],
+      approveLabel: 'Apply the rule change',
+    },
+    reads: 0,
+  });
 });
 
 test('it shows the whole rule on a card, before and after an edit', async () => {

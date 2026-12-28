@@ -7,20 +7,19 @@
 ## Decision
 
 An actor acts through its capability and reaches only what that capability reaches. The kernel keeps
-each actor as an identity with no role. The distribution's capabilities table has one row for each
-installed operation, and the row names who may ask for it: you, the conversation, a task, the host
-command, sign-in, or the context a turn starts with. Each capability reaches one column of the
-table, so a caller gains an operation only when someone names that caller in the operation's row. A
-task reaches only operations in the task column. The capability derived for a task can only narrow
-the reach of the capability it came from, and stopping the task's cause revokes the task's
-capability.
+each actor as an identity with no role. The distribution gives each operation it installs at startup
+a row in its capabilities table. Each row names the callers who can ask for that operation. For
+operations a feature brings in later, such as tools from a connected server, the distribution
+chooses callers for the feature as a whole.
+
+The capability derived for a task can only narrow the reach of the capability it came from, and
+stopping the task's cause revokes the task's capability.
 
 ## Why
 
 - One place decides reach, so the policy never checks again what the capability settled.
-- A new operation reaches the model only when its row in the table names the conversation or a task.
-  Find how to add a row in
-  [A feature from start to end](../architecture/features.md#a-feature-from-start-to-end).
+- The model gets access only when the distribution names its caller. Find how to add a row in
+  [Add a feature](../runbooks/add-a-feature.md).
 - A task holds only the reach it needs, and loses it when it stops.
 
 ## Rejected alternatives

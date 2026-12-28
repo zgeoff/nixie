@@ -19,7 +19,7 @@ while nixie runs.
 
 A [rule](0004-rule-engine.md) that you write can still name a price, such as "allow this when it
 costs at most $5". It decides one action by that action's own price. The
-[rules page](../design/core/rules.md) says how a rule reads an unknown price.
+[rules page](../architecture/policy/rules.md) says how a rule reads an unknown price.
 
 ## Why
 
