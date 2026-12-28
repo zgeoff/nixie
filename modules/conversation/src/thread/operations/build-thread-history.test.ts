@@ -122,3 +122,18 @@ test('it pages a long history from the newest back', async () => {
     older: pickDoneValue(older),
   }).toMatchObject({ newest: 50, older: { next: null, items: { length: 12 } } });
 });
+
+test('it gives your own chat a name, so a message from it is never from a forgotten thread', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptMain({ text: 'Hello.' });
+
+  const empty = await ctx.readThread('conversation');
+
+  await ctx.post('Good morning.');
+  await ctx.settle();
+
+  const page = await ctx.readThread('conversation');
+
+  expect([empty.subject, page.subject]).toStrictEqual(['Your chat', 'Your chat']);
+});

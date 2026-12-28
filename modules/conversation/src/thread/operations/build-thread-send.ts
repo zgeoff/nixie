@@ -4,7 +4,7 @@ import type { SendingAction } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import type { ChatKit, ChatScope } from '../../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
-import { ASSIGNMENT_SUBJECT, THREAD_KINDS } from '../constants.ts';
+import { ASSIGNMENT_SUBJECT, CHAT_NAME, THREAD_KINDS } from '../constants.ts';
 import { readBoundAgentID } from '../read-bound-agent-id.ts';
 import { readCaller } from '../read-caller.ts';
 import { readSubject } from '../read-subject.ts';
@@ -91,7 +91,7 @@ async function readDestination(
   threadID: string,
 ): Promise<string> {
   if (threadID === CONVERSATION_THREAD_ID) {
-    return 'Your chat';
+    return CHAT_NAME;
   }
 
   const thread = await readThreadRow(tx, threadID);

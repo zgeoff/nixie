@@ -5,7 +5,7 @@ import { match } from 'ts-pattern';
 import type { ConversationMessage } from '../../chat/schema/message-schema.ts';
 import type { ChatKit, ChatScope } from '../../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
-import { ASSIGNMENT_SUBJECT } from '../constants.ts';
+import { ASSIGNMENT_SUBJECT, CHAT_NAME } from '../constants.ts';
 import { pickPageItems } from '../pick-page-items.ts';
 import { readCaller } from '../read-caller.ts';
 import { readHistoryMessage } from '../read-history-message.ts';
@@ -185,7 +185,7 @@ async function readMainPage(
 
   return {
     threadID: CONVERSATION_THREAD_ID,
-    subject: '',
+    subject: CHAT_NAME,
     state: 'idle',
     items: items.map((item) => item.shown),
     next: merged.length > PAGE && oldest !== undefined ? String(oldest.seq) : null,
