@@ -53,12 +53,12 @@ async function setupTest() {
 
         return {
           plan: nixie.plan,
-          imports: [() => Promise.reject(new Error('the import stopped before it activated'))],
+          imports: [() => Promise.reject(new Error('setup stopped before activation'))],
         };
       },
     });
 
-    await expect(creation).rejects.toThrow('the import stopped before it activated');
+    await expect(creation).rejects.toThrow('setup stopped before activation');
   };
 
   return {
@@ -96,7 +96,7 @@ test('it reads an activated import as imported, with the summary the import reco
   });
 });
 
-test('it reads an import that never activated as staged, never as fresh', async () => {
+test('it reads an unfinished installation as staged, never as fresh', async () => {
   const ctx = await setupTest();
 
   await ctx.stage();

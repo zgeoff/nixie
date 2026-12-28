@@ -198,7 +198,7 @@ test('it refuses to install a nixie that ships a rule that lifts a question', as
     kind: 'refused',
     reason: 'starter-rules',
     detail:
-      'the starter rule open gate would allow what lets nixie do more without asking you, so the store stays staged; move the file aside, then run the install again',
+      'the starter rule open gate would allow what lets nixie do more without asking you, so the store stays staged. Keep the file and retry the install at a new path',
   });
 });
 

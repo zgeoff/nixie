@@ -2,6 +2,21 @@ import { expect, test } from 'bun:test';
 import { getApplied } from './get-applied.ts';
 import { stageGarden } from './stage-garden.ts';
 
+test('it rejects invalid history before starting the host', async () => {
+  const staging = stageGarden([
+    {
+      eventID: '',
+      atMs: 1,
+      actorID: 'actor',
+      kind: 'garden.bed-written',
+      subject: { type: 'garden.bed', id: 'bed' },
+      content: { kind: 'present', payload: {} },
+    },
+  ]);
+
+  await expect(staging).rejects.toThrow('set eventID');
+});
+
 test('it keeps what a first host wrote readable from a second host on the same store', async () => {
   const garden = await stageGarden();
 
@@ -19,9 +34,7 @@ test('it keeps what a first host wrote readable from a second host on the same s
 });
 
 test('it keeps the source item ID, short ID, version numbers, times and actors of an item whose versions 1 and 2 the source removed', async () => {
-  const ctx = await stageGarden();
-
-  await ctx.importRecords([
+  const ctx = await stageGarden([
     {
       eventID: 'event-source-3',
       atMs: 3000,
@@ -92,9 +105,7 @@ test('it keeps the source item ID, short ID, version numbers, times and actors o
 });
 
 test('it reads a version the source removed before the import as missing', async () => {
-  const ctx = await stageGarden();
-
-  await ctx.importRecords([
+  const ctx = await stageGarden([
     {
       eventID: 'event-source-3',
       atMs: 3000,
@@ -115,9 +126,7 @@ test('it reads a version the source removed before the import as missing', async
 });
 
 test('it reads a version the source had erased as forgotten, and the item from its later version', async () => {
-  const ctx = await stageGarden();
-
-  await ctx.importRecords([
+  const ctx = await stageGarden([
     {
       eventID: 'event-source-2',
       atMs: 2000,
@@ -151,9 +160,7 @@ test('it reads a version the source had erased as forgotten, and the item from i
 });
 
 test('it continues an imported item at the version after its last', async () => {
-  const ctx = await stageGarden();
-
-  await ctx.importRecords([
+  const ctx = await stageGarden([
     {
       eventID: 'event-source-7',
       atMs: 7000,
@@ -194,9 +201,7 @@ test('it continues an imported item at the version after its last', async () => 
 });
 
 test('it undoes the first edit after an import back to the imported body', async () => {
-  const ctx = await stageGarden();
-
-  await ctx.importRecords([
+  const ctx = await stageGarden([
     {
       eventID: 'event-source-7',
       atMs: 7000,
@@ -235,9 +240,7 @@ test('it undoes the first edit after an import back to the imported body', async
 });
 
 test('it reads a retired item whose history the feature check would refuse today', async () => {
-  const ctx = await stageGarden();
-
-  await ctx.importRecords([
+  const ctx = await stageGarden([
     {
       eventID: 'event-source-2',
       atMs: 2000,
@@ -284,9 +287,7 @@ test('it reads a retired item whose history the feature check would refuse today
 });
 
 test('it rebuilds the same rows for an imported item that starts past version 1 and lost a version', async () => {
-  const ctx = await stageGarden();
-
-  await ctx.importRecords([
+  const ctx = await stageGarden([
     {
       eventID: 'event-source-5',
       atMs: 5000,

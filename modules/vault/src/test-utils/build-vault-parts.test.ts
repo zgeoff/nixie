@@ -1,9 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
-import { importEvents } from '@heynixie/events/test-utils';
-import type { ImportRecord } from '@heynixie/events/test-utils';
+import { seedHistory } from '@heynixie/events/test-utils';
+import type { HistoryRecord } from '@heynixie/events/test-utils';
 import { createInstallation, createKernelPorts } from '@heynixie/kernel';
-import type { ImportInto } from '@heynixie/kernel/test-utils';
 import {
   buildTestPlan,
   capabilityAllExcept,
@@ -63,7 +62,7 @@ async function setupTest() {
   const lockID = ids.uuid();
   const lock = buildEarlierLock().lock;
 
-  const group: ImportRecord[] = [
+  const group: HistoryRecord[] = [
     {
       ...stamp(1000),
       kind: 'vault.group-added',
@@ -99,7 +98,7 @@ async function setupTest() {
     },
   };
 
-  const passwordEvents: ImportRecord[] = [
+  const passwordEvents: HistoryRecord[] = [
     {
       ...stamp(2000),
       kind: 'secrets.secret-stored',
@@ -123,7 +122,7 @@ async function setupTest() {
   ];
 
   return {
-    plain: (): ImportRecord[] => [
+    plain: (): HistoryRecord[] => [
       ...passwordEvents,
       {
         ...stamp(2000),
@@ -199,7 +198,7 @@ async function setupTest() {
         content: { kind: 'present', payload: {} },
       },
     ],
-    pending: (notice: ImportRecord): ImportRecord[] => [
+    pending: (notice: HistoryRecord): HistoryRecord[] => [
       ...passwordEvents,
       {
         ...stamp(1000),
@@ -237,7 +236,7 @@ async function setupTest() {
         payload: { key: 'vault/entry-0', topic: 'vault', dueAtMs: 9000, payload: {} },
       },
     } as const,
-    passkey: (copy: string): ImportRecord => ({
+    passkey: (copy: string): HistoryRecord => ({
       ...stamp(2000),
       kind: 'vault.lock-copy-added',
       subject: { type: 'vault.lock', id: ids.uuid() },
@@ -247,7 +246,7 @@ async function setupTest() {
     locked: (
       sealed: ReturnType<typeof buildEarlierLock>['sealed'],
       holds: 'password' | 'card' = 'password',
-    ): ImportRecord[] => {
+    ): HistoryRecord[] => {
       const origins = holds === 'card' ? [] : password.origins;
       const sites = holds === 'card' ? card : password;
 
@@ -346,15 +345,8 @@ async function setupTest() {
       return z.tuple([z.object({ subject_id: z.string() })]).parse(read.rows)[0].subject_id;
     },
 
-    seed: async (records: readonly ImportRecord[]) => {
+    seed: async (records: readonly HistoryRecord[]) => {
       const first = create();
-
-      const bring = (into: ImportInto<'owner'>) =>
-        into.write(async (tx, log) => {
-          const result = await importEvents(tx, log, [...group, ...records]);
-
-          invariant(result.kind === 'imported', () => JSON.stringify(result));
-        });
 
       const created = await createInstallation(
         { ...store, close: () => Promise.resolve() },
@@ -362,7 +354,9 @@ async function setupTest() {
           ...opening,
           build: () => ({
             plan: buildTestPlan({ features: [first.vault.feature], services: first.services }),
-            imports: [bring],
+            imports: [
+              (into) => into.write((tx) => seedHistory(tx, opening, [...group, ...records])),
+            ],
           }),
         },
       );

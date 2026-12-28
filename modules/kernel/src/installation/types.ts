@@ -3,9 +3,8 @@ import type { ActorRole } from '../host/types.ts';
 // unkeyed: an installation whose log lost the record of its key ring.
 export type InstallationState = 'empty' | 'partial' | 'staged' | 'active' | 'unkeyed';
 
-// What a call asks of the installation. start opens an active one. stage creates one on an empty
-// store that only an import writes to, and conversion opens it to import, until activation.
-export type InstallationStep = 'start' | 'stage' | 'conversion';
+// Stage creates the installation. Setup runs on the staged store. Start requires activation.
+export type InstallationStep = 'start' | 'stage' | 'setup';
 
 // An actor as the installation row records it when first stored, so a lost row can only come back
 // with the same ID.

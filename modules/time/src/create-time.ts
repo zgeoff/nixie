@@ -151,8 +151,8 @@ export function createTime(options: CreateTimeOptions) {
       await writeCleared(tx, waitID);
     }
 
-    // It fires when it comes, however late, and counts from when it was due. So a time that came before
-    // the wait's end is heard, and so is one that was due before an import set the wait.
+    // A wait can be overdue when the host starts. Count from the due time so a late
+    // wake still reaches a wait that was open then.
     const fired = await kit.uses.triggers.fire(tx.wired, timer.name, {
       atMs: tx.nowMs,
       fromMs: due.dueAtMs,

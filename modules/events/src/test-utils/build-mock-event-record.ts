@@ -11,12 +11,8 @@ export function buildMockEventRecord(fields: Partial<EventRecord> = {}): EventRe
     shortID: null,
     references: [],
     clear: {},
-    origin: 'native',
-    content: {
-      kind: 'present',
-      payload: { text: 'oil the hinge' },
-      attachments: [],
-    },
+    payload: { text: 'oil the hinge' },
+    attachments: [],
     ...fields,
   };
 }

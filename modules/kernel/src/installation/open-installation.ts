@@ -47,7 +47,7 @@ export interface OpenedInstallation<Role extends string = string> {
 export type InstallationRefused = Extract<StartResult<never>, { kind: 'refused' }>;
 
 // The installation and its actors, before any feature is built, so a feature can take an actor's
-// ID as a plain value. Refuses an empty store, and one whose install or import never finished. Makes
+// ID as a plain value. Refuses an empty store, and one whose installation never finished. Makes
 // an actor only for a role that is new to the installation. On a refusal the caller closes the store.
 export async function openInstallation<const Role extends string>(
   store: Store,

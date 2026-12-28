@@ -7,8 +7,7 @@ import { pickToolName } from './pick-tool-name.ts';
 const KEPT: ReadonlySet<string> = new Set(KEPT_OPERATIONS);
 
 export interface TaskToolFacts {
-  // The tasks column with a code runner set: every operation a task may be given, so an imported task
-  // keeps its choice whether or not a runner is set.
+  // A task keeps permission to use a tool even while this host lacks the service to run it.
   readonly grantable: readonly string[];
 
   // The same column as this deployment can run it.

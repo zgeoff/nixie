@@ -27,7 +27,7 @@ test('it refuses a data path with no store and leaves the path empty', () => {
   });
 });
 
-test('it refuses an empty file left at the data path, such as an import stopped right after creating it', () => {
+test('it refuses an empty file left at the data path, such as an install stopped right after creating it', () => {
   const ctx = setupTest();
 
   writeFileSync(ctx.dataPath, '');

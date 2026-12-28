@@ -20,7 +20,7 @@ export interface InstalledHostOptions<
   readonly features: Features;
   readonly services?: Services;
 
-  // Creates the installation first, with no import, as on a new store's first start.
+  // Creates the installation first, without starter actions.
   readonly isNew?: boolean;
 }
 

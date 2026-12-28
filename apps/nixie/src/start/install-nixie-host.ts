@@ -16,7 +16,7 @@ export type Installed =
 
 // Creates the installation in a new data file, with the starter rules written as yours, and
 // switches it on in one commit; a start refuses the store before that. Refuses any file already at
-// the path, because an empty file an interrupted import left looks like a new store.
+// the path, because an empty file an interrupted install left looks like a new store.
 export async function installNixieHost(
   config: NixieStartConfig,
   deps: NixieStartDeps,
@@ -42,7 +42,7 @@ export async function installNixieHost(
       return {
         kind: 'refused',
         reason: 'starter-rules',
-        detail: `${error.message}, so the store stays staged; move the file aside, then run the install again`,
+        detail: `${error.message}, so the store stays staged. Keep the file and retry the install at a new path`,
       };
     }
 
@@ -50,7 +50,7 @@ export async function installNixieHost(
   }
 }
 
-// Creates the standard distribution's installation on an empty store, running its imports, and
+// Creates the standard distribution's installation on an empty store, applying starter rules, and
 // closes the store and the search. Its parts run no turn and open no encoder, so it never reaches the
 // model.
 export function createNixieInstallation(

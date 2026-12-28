@@ -3,12 +3,11 @@ import type { RuleBody } from '@heynixie/rules';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
 import type { NixieRole } from '../start/types.ts';
 
-// Checked against what is installed, because an import acts by any name.
+// Checked against what is installed, because setup takes operation names as strings.
 const WRITE_RULE = 'rules.change' satisfies keyof NixieOperations;
 
-// The import that writes each starter rule as yours. Throws on a rule that would lift a question that
-// always asks, because only a rule you wrote yourself may, and on one that ends other than done, so the
-// installation is never switched on without a way to sign in.
+// Only you can waive a question that always asks. Stop setup if a starter rule would waive
+// one or if writing any rule fails, because sign-in depends on the starter rules.
 export function makeStarterRules(
   bodies: readonly RuleBody[],
   alwaysAsk: readonly string[],

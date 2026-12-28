@@ -12,12 +12,12 @@ import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { buildTestService } from '../test-utils/build-test-service.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
+import { readInstallation } from '../test-utils/read-installation.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
 import type { Actor, Feature } from '../types.ts';
 import { createInstallation, createInstallationAt } from './create-installation.ts';
 import type { Import, ImportInto } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
-import { readInstallation } from './read-installation.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
 import { seedStartedSend } from './test-utils/seed-started-send.ts';
 
@@ -46,7 +46,19 @@ async function setupTest() {
   };
 
   // A service whose owner keeps a table of its own, as the timers service does.
+  const serviceCalls: string[] = [];
+
   const pantry = buildTestService({
+    check: () => {
+      serviceCalls.push('checked');
+
+      return null;
+    },
+    start: () => {
+      serviceCalls.push('started');
+
+      return {};
+    },
     key: 'pantry',
     owner: defineFeature<{ pantry_shelves: { shelf_id: string } }>()({
       name: 'pantry',
@@ -89,12 +101,13 @@ async function setupTest() {
           .select('shelf_id')
           .execute(),
       ),
-    createWithPantry: () =>
+    serviceCalls,
+    createWithPantry: (imports: readonly Import<'owner' | 'assistant'>[] = []) =>
       createInstallation(store, {
         ...opening,
         build: () => ({
-          plan: buildTestPlan({ features: [orchard], services: [pantry.service] }),
-          imports: [],
+          plan: { ...buildTestPlan({ features: [orchard] }), services: [pantry.service] },
+          imports,
         }),
       }),
     createBeside: (shed: Feature, imports: readonly Import<'owner' | 'assistant'>[]) =>
@@ -197,7 +210,7 @@ test('#createInstallation refuses a store that is already installed', async () =
   });
 });
 
-test('#createInstallation runs each import in order, and an import acts as a role of the installation', async () => {
+test('#createInstallation runs setup actions in order as an installation role', async () => {
   const ctx = await setupTest();
 
   const results: unknown[] = [];
@@ -238,7 +251,7 @@ test('#createInstallation runs each import in order, and an import acts as a rol
   });
 });
 
-test('#createInstallation answers an import unreachable for an operation that declares a send, and attempts nothing', async () => {
+test('#createInstallation makes operations that declare sends unreachable during setup', async () => {
   const ctx = await setupTest();
 
   const results: unknown[] = [];
@@ -257,7 +270,7 @@ test('#createInstallation answers an import unreachable for an operation that de
   });
 });
 
-test('#createInstallation lets an import act while two installed operations share a tool name', async () => {
+test('#createInstallation lets setup act while two installed operations share a tool name', async () => {
   const ctx = await setupTest();
 
   const kit = defineFeature<Record<string, never>>()({
@@ -290,7 +303,7 @@ test('#createInstallation lets an import act while two installed operations shar
   expect(results).toStrictEqual(['done']);
 });
 
-test('#createInstallation leaves a started send that an import wrote as it was, with no sweep and no probe', async () => {
+test('#createInstallation leaves a pending send untouched during setup', async () => {
   const ctx = await setupTest();
 
   await ctx.create([
@@ -305,17 +318,20 @@ test('#createInstallation leaves a started send that an import wrote as it was, 
   });
 });
 
-test('#createInstallation passes on the throw of an import after another ran, and leaves a store that every open refuses', async () => {
+test('#createInstallation leaves the store staged when a later setup action throws', async () => {
   const ctx = await setupTest();
 
   const creating = ctx.create([
     async (into) => {
       await into.act('owner', 'orchard.plant', { name: 'quince' });
     },
-    () => Promise.reject(new Error('the second import found a broken row')),
+    () => Promise.reject(new Error('the second setup action found a broken row')),
   ]);
 
-  await expect(creating).rejects.toThrowWithMessage(Error, 'the second import found a broken row');
+  await expect(creating).rejects.toThrowWithMessage(
+    Error,
+    'the second setup action found a broken row',
+  );
 
   const opened = await ctx.open();
 
@@ -324,7 +340,7 @@ test('#createInstallation passes on the throw of an import after another ran, an
       kind: 'refused',
       reason: 'staged',
       detail:
-        'an install or import staged this store and never finished; move the file aside, then run the install or import again',
+        'installation stopped before activation. Keep the staged file and retry the install at a new path',
     },
     closes: ['closed'],
   });
@@ -346,16 +362,29 @@ test.each([
       kind: 'refused',
       reason: 'staged',
       detail:
-        'an install or import staged this store and never finished; move the file aside, then run the install or import again',
+        'installation stopped before activation. Keep the staged file and retry the install at a new path',
     });
   },
 );
+
+test('#createInstallation checks each service once before running setup', async () => {
+  const ctx = await setupTest();
+
+  await ctx.createWithPantry([() => Promise.resolve()]);
+
+  expect(ctx.serviceCalls).toStrictEqual(['checked', 'started']);
+});
 
 test('#createInstallation migrates each service owner before activation', async () => {
   const ctx = await setupTest();
   const created = await ctx.createWithPantry();
 
-  expect({ created: created.kind, shelves: await ctx.readShelves() }).toStrictEqual({
+  expect({
+    created: created.kind,
+    shelves: await ctx.readShelves(),
+    serviceCalls: ctx.serviceCalls,
+  }).toStrictEqual({
+    serviceCalls: ['checked'],
     created: 'created',
     shelves: [],
   });

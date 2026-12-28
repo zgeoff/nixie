@@ -202,7 +202,7 @@ test('#openInstallation refuses a store with no installation, and one that anoth
   ]);
 });
 
-test('#openInstallation refuses a store whose install or import never finished', async () => {
+test('#openInstallation refuses a store whose installation never finished', async () => {
   const ctx = await setupTest();
 
   await expect(
@@ -223,7 +223,7 @@ test('#openInstallation refuses a store whose install or import never finished',
     kind: 'refused',
     reason: 'staged',
     detail:
-      'an install or import staged this store and never finished; move the file aside, then run the install or import again',
+      'installation stopped before activation. Keep the staged file and retry the install at a new path',
   });
 });
 

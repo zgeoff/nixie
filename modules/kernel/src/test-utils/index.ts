@@ -1,5 +1,5 @@
 export type { ImportInto } from '../installation/create-installation.ts';
-export { readInstallation, type ImportSummary } from '../installation/read-installation.ts';
+export { readInstallation, type ImportSummary } from './read-installation.ts';
 export { buildMarket, buildStall } from './build-market.ts';
 export { capabilityAllExcept } from './capability-all-except.ts';
 export { listAllReach } from './list-all-reach.ts';

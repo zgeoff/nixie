@@ -139,7 +139,7 @@ test('#start refuses a store that holds events but neither an installation nor a
       kind: 'refused',
       reason: 'partial',
       detail:
-        'the store holds data but no installation, left by an install or import that stopped part way; move the file aside and check what it holds before you run again',
+        'the store holds data but no installation. Keep the file and check its contents before installing at a new path',
     },
     closes: ['closed', 'closed', 'closed'],
   });
@@ -157,7 +157,7 @@ test('#createInstallation refuses a store that holds actors but no installation'
     kind: 'refused',
     reason: 'partial',
     detail:
-      'the store holds data but no installation, left by an install or import that stopped part way; move the file aside and check what it holds before you run again',
+      'the store holds data but no installation. Keep the file and check its contents before installing at a new path',
   });
 });
 
@@ -176,7 +176,7 @@ test('#createInstallation names the cause when a projection cannot rebuild, and 
       kind: 'refused',
       reason: 'staged',
       detail:
-        'an install or import staged this store and never finished; move the file aside, then run the install or import again',
+        'installation stopped before activation. Keep the staged file and retry the install at a new path',
     },
   });
 });
