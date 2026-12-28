@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { startComputerHost } from './start-computer-host.ts';
 
 async function setupTest() {
@@ -49,4 +50,27 @@ test('it says nothing to a page while the test sends the bytes of the screen its
   await waitForQuiet();
 
   expect(page.screen).toBeEmpty();
+});
+
+test('it disconnects the host without ending the guest or clearing its tabs', async () => {
+  const ctx = await setupTest();
+
+  const url = 'https://seed.example/';
+
+  ctx.desktop.web.set(url, {});
+
+  const opened = await ctx.assistant.act('computer.browser-open', { url });
+
+  invariant(opened.kind === 'done', 'the tab opened');
+
+  await ctx.openPage();
+
+  invariant(ctx.desktop.connections.size > 0, 'the page is connected');
+
+  await ctx.desktop[Symbol.asyncDispose]();
+
+  expect({
+    connections: ctx.desktop.connections.size,
+    address: ctx.desktop.tabs.get(opened.value.tabID)?.address,
+  }).toStrictEqual({ connections: 0, address: url });
 });

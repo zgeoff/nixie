@@ -1,5 +1,4 @@
 import { onTestFinished } from 'bun:test';
-import { setImmediate } from 'node:timers/promises';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import type { Actor, Clock, Policy } from '@heynixie/kernel';
@@ -66,13 +65,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
   // Bun retains the callback, so keep only the stack after disposal.
   const cleanup = new AsyncDisposableStack();
 
-  cleanup.defer(async () => {
-    await setImmediate();
-
-    desktop.end();
-
-    await setImmediate();
-  });
+  cleanup.use(desktop);
 
   onTestFinished(cleanup.disposeAsync.bind(cleanup));
 
@@ -306,6 +299,8 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     // image makes the desktop move.
     restartComputer: async (changed: Partial<ComputerOptions> = {}) => {
       const next = createParts(changed);
+
+      await desktop[Symbol.asyncDispose]();
 
       const host = await testHost.restart(next.features, next.services);
 
