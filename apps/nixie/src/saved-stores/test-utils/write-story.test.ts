@@ -9,8 +9,8 @@ import { collectShapeIssues } from './collect-shape-issues.ts';
 import { SAVED_FILES, SAVED_STORES_FOLDER, STORY_MARK, STORY_START_MS } from './constants.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
-import { STORY_PARTS } from './story-parts.ts';
 import type { StoryPart } from './types.ts';
+import { WARM_STORY_PARTS } from './warm-story-parts.ts';
 import { writeSavedStore } from './write-saved-store.ts';
 import { writeStory } from './write-story.ts';
 
@@ -23,12 +23,12 @@ async function setupTest() {
 }
 
 // One test for every check, because running a part takes most of the time that a test has.
-test.each(STORY_PARTS.map((part) => [part.name ?? part.feature, part] as const))(
+test.each(WARM_STORY_PARTS.map((part) => [part.name ?? part.feature, part] as const))(
   'it writes only shapes that shapes.txt holds for %s, opens that store with the same answers, and logs no text of it',
   async (_name, part) => {
     const ctx = await setupTest();
     const shapes = await Bun.file(join(SAVED_STORES_FOLDER, SAVED_FILES.shapes)).text();
-    const story = await writeStory(ctx.story, part, collectDataKeys(STORY_PARTS));
+    const story = await writeStory(ctx.story, part, collectDataKeys(WARM_STORY_PARTS));
 
     await writeSavedStore(ctx.saved, [story]);
 

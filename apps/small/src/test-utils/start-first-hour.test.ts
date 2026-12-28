@@ -103,12 +103,11 @@ test('it signs in to the small distribution with a host code, and asks nobody', 
   });
 });
 
-test('it reminds you, redirects a parcel, forgets, and comes back from a backup', async () => {
+test("it reminds you at the time of a reminder that you approved, and a restore keeps the reminder's messages", async () => {
   const ctx = await setupTest();
 
   await ctx.signIn('the kitchen tablet');
 
-  // A reminder arrives.
   await ctx.ask(
     'Remind me to water the ferns at half past nine.',
     "return nixie.reminders.set({ name: 'Ferns', note: 'Water the ferns', when: { at: '2031-03-03T09:30:00' } })",
@@ -126,6 +125,34 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
 
   await ctx.waitForText('It is time for the ferns.');
 
+  const asked = await ctx.waitForText('Remind me to water the ferns at half past nine.');
+
+  await ctx
+    .openClient()
+    .act('conversation.forget', { messageID: asked.messageID }, { clientActionID: 'forget' });
+
+  await ctx.restoreBackup();
+  await ctx.signIn('the kitchen tablet, again');
+  await ctx.openClient().act('kernel.resume', {}, { clientActionID: 'resume' });
+
+  const messages = await ctx.readMessages();
+
+  expect(
+    messages.map((message) => (message.state === 'present' ? message.text : message.state)),
+  ).toStrictEqual([
+    'forgotten',
+    'I asked you about the reminder.',
+    'The reminder is set.',
+    expect.stringContaining('Water the ferns'),
+    'It is time for the ferns.',
+  ]);
+});
+
+test('it redirects a parcel, forgets the ask, and comes back from a backup once you resume', async () => {
+  const ctx = await setupTest();
+
+  await ctx.signIn('the kitchen tablet');
+
   // The carrier gets the key, and the model never does.
   await ctx.connectCarrier();
 
@@ -140,13 +167,20 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
   await ctx.approve();
   await ctx.waitForText('The carrier takes it there.');
 
+  ctx.model.push({ text: 'You are welcome.' });
+
+  await ctx
+    .openClient()
+    .act('conversation.post', { text: 'Thank you.' }, { clientActionID: 'thanks' });
+
+  await ctx.waitForText('You are welcome.');
+
   const asked = await ctx.waitForText('Have parcel GD48213 taken to 3 Fern Street.');
 
   await ctx
     .openClient()
     .act('conversation.forget', { messageID: asked.messageID }, { clientActionID: 'forget' });
 
-  // Restore a backup, and resume.
   await ctx.restoreBackup();
   await ctx.signIn('the kitchen tablet, again');
 
@@ -176,14 +210,11 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
       expect.objectContaining({ subject: expect.objectContaining({ type: 'kernel.everything' }) }),
     ],
     said: [
-      'Remind me to water the ferns at half past nine.',
-      'I asked you about the reminder.',
-      'The reminder is set.',
-      expect.stringContaining('Water the ferns'),
-      'It is time for the ferns.',
       'forgotten',
       'I asked you about the parcel.',
       'The carrier takes it there.',
+      'Thank you.',
+      'You are welcome.',
       'Are you there?',
       'I am back.',
     ],
