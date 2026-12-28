@@ -679,6 +679,41 @@ test("it shows a check's moment to the check and to you, and to no other work", 
   expect(after).toStrictEqual(kept);
 });
 
+test("it lists a check's moment among the actions to you, and to no other work", async () => {
+  const ctx = await setupTest();
+
+  const use = { name: 'actions_list', input: { query: 'Keep a stretch' } };
+
+  await ctx.runCheck(
+    ['execute', 'log_read', 'moments_keep', 'actions_list'],
+    [ctx.makeKeep('Tangerine fares'), use],
+  );
+
+  const own = ctx.readResults(ctx.isCheck).at(-1);
+
+  await ctx.runCheck(['actions_list'], [use]);
+  await ctx.runTask(['actions_list'], [use]);
+  await ctx.useInMain(use);
+
+  const yours = await ctx.nixie.you.act('kernel.activity', { query: 'Tangerine fares' });
+
+  invariant(yours.kind === 'done', `your read ended ${yours.kind}`);
+
+  expect({
+    own,
+    check: ctx.readResults(ctx.isCheck),
+    task: ctx.readResults(ctx.isTask),
+    main: ctx.readResults(ctx.isMain).at(-1),
+    yours: yours.value.records.map((record) => record.operation),
+  }).toStrictEqual({
+    own: expect.stringContaining('Tangerine fares'),
+    check: [expect.not.stringContaining('Tangerine')],
+    task: [expect.not.stringContaining('Tangerine')],
+    main: expect.not.stringContaining('Tangerine'),
+    yours: expect.arrayContaining(['moments.keep']),
+  });
+});
+
 test("it shows a check's moment to no follow-up in its thread", async () => {
   const ctx = await setupTest();
 
