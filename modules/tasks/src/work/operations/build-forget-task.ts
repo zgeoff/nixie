@@ -25,7 +25,8 @@ export function buildForgetTask(
   z.infer<typeof notFound>
 > {
   return {
-    description: 'Stops and forgets a task. Earlier conversations and work it produced stay.',
+    description:
+      'Stops and forgets a task: erases its name, its brief, its reports and the transcript of its work. Reports already delivered, files it saved and other conversations stay.',
     input: taskIDInput,
     output: forgotten,
     refusal: notFound,

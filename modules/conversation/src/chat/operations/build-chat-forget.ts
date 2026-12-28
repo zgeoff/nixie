@@ -122,7 +122,7 @@ async function readShownText(
 }
 
 const CALL_STAYS =
-  'What nixie wrote to make this call, in its own record. What the call made stays too, such as a file.';
+  'What nixie wrote to make this call and the result it read, in the transcript, where nixie can still find them. What the call made stays too, such as a file.';
 
 // A result can be very long, so the card names the call.
 async function readCallFields(

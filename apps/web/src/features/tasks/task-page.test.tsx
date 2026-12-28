@@ -528,7 +528,7 @@ test('it says what a forget takes with it before you confirm', async () => {
   });
 
   expect(asked).toHaveTextContent(
-    'Stop and forget this task for good? Other records and past conversations stay.',
+    'Stop and forget this task for good? nixie erases its name, its brief, its reports and the transcript of its work. Reports already delivered and files it saved stay. Other records and past conversations stay.',
   );
 });
 

@@ -395,7 +395,7 @@ test('it forgets an image on a second press, and then shows it as forgotten', as
   });
 
   expect(question).toHaveTextContent(
-    "Forget this picture? It leaves the images page and the assistant's image tools. A photo or file you sent stays in the conversation.",
+    'Forget this picture for good? nixie erases the picture, its prompt and its name. If nixie sent it in the conversation, the message stays without the picture. A photo or file you sent stays.',
   );
 
   expect({ before, after: ctx.readInputs('images.forget') }).toStrictEqual({

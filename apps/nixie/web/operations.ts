@@ -9283,7 +9283,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Stops and forgets a task. Earlier conversations and work it produced stay.
+    // Stops and forgets a task: erases its name, its brief, its reports and the transcript of its work. Reports already delivered, files it saved and other conversations stay.
     // effects: tasks.forget
     readonly 'tasks.forget': {
       readonly input: {

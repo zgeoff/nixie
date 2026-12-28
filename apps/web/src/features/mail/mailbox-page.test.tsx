@@ -277,6 +277,22 @@ test("it forgets a mail with the feature's own forget, on a second press", async
   expect(ctx.readChanges()).toStrictEqual([['mail.forget', { mailID: 'mail-1' }]]);
 });
 
+test('it says what forgetting a mail takes with it and what stays', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.list', { mails: [buildMockListedMail()], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  expect(rendered.getByRole('group', { name: 'Forget this mail' })).toHaveTextContent(
+    'Forget this mail for good? nixie erases its people, its words and its private attachments. Saved files stay. Your mail service keeps its own copy. Other records and past conversations stay.',
+  );
+});
+
 test('it warns of older backups once a mail is forgotten, and not before', async () => {
   const ctx = setupTest();
 

@@ -162,7 +162,7 @@ function TaskView(props: TaskViewProps): ReactNode {
             setForgetOpen(false);
           }}
           onForgotten={props.onForgotten}
-          question="Stop and forget this task for good?"
+          question="Stop and forget this task for good? nixie erases its name, its brief, its reports and the transcript of its work. Reports already delivered and files it saved stay."
           shownBy="tasks.read"
           subject={{ type: TASK_SUBJECT_TYPE, id: task.taskID }}
         />

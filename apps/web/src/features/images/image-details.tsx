@@ -67,7 +67,7 @@ export function ImageDetails(props: ImageDetailsProps): ReactNode {
 
             void queryClient.invalidateQueries({ queryKey: buildOperationKey('images.list') });
           }}
-          question="Forget this picture? It leaves the images page and the assistant's image tools. A photo or file you sent stays in the conversation."
+          question="Forget this picture for good? nixie erases the picture, its prompt and its name. If nixie sent it in the conversation, the message stays without the picture. A photo or file you sent stays."
           shownBy="images.read"
           subject={{ type: IMAGE_SUBJECT_TYPE, id: image.imageID }}
         />
