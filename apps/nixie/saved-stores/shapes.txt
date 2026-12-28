@@ -199,6 +199,7 @@ google.checked clear{permissions:{calendar:string,calendar-list:string,drive:str
 google.client-removed clear{} payload{} references[] attachments[]
 google.client-set clear{secretRef:string} payload{clientID:string} references[] attachments[]
 google.mail-queued clear{accountID:string} payload{} references[] attachments[]
+google.mail-sent clear{messageID:string,threadDigest:string} payload{threadGoogleID:string} references[] attachments[]
 google.mail-sent clear{threadDigest:string} payload{googleID:string,threadGoogleID:string} references[] attachments[]
 google.polled clear{place:string,sentSeq:number} payload{} references[] attachments[]
 google.run-told clear{isBroken:boolean,runID:string} payload{} references[] attachments[]
