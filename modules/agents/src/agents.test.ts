@@ -315,7 +315,7 @@ test.each([
   expect(result).toMatchObject({ kind: 'refused', refusal });
 });
 
-test('it keeps the persona, instructions and access of the original agent out of the registry', async () => {
+test('it sets none of the original agent in the registry, so its name stays that of its actor', async () => {
   const ctx = await setupTest();
   const original = await ctx.registerOriginal();
 
@@ -324,13 +324,20 @@ test('it keeps the persona, instructions and access of the original agent out of
   const result = await ctx.owner.attempt('agents.edit', {
     agentID: original.agentID,
     version: 1,
+    name: 'Wren',
     persona: 'Dry and brief.',
+    model: 'pebble',
     tools: ['agents_list'],
   });
 
-  expect(result).toMatchObject({
-    kind: 'refused',
-    refusal: { kind: 'original-agent', fields: ['persona', 'tools'] },
+  const listed = await ctx.owner.act('agents.list', {});
+
+  expect({ result, listed }).toMatchObject({
+    result: {
+      kind: 'refused',
+      refusal: { kind: 'original-agent', fields: ['name', 'persona', 'model', 'tools'] },
+    },
+    listed: { agents: [{ agentID: original.agentID, name: 'the assistant' }] },
   });
 });
 

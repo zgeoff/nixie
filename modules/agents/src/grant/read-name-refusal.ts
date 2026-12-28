@@ -18,14 +18,7 @@ export async function readNameRefusal(
       : [],
   );
 
-  // The original agent may take back the label of its own actor.
-  const isOriginal = agents.some(
-    (agent) => agent.row.agent_id === selfAgentID && agent.row.is_original === 1,
-  );
-
-  const installed = parts.options.installedActors
-    .filter((actor) => !(isOriginal && actor.id === parts.options.originalActor.id))
-    .map((actor) => actor.label);
+  const installed = parts.options.installedActors.map((actor) => actor.label);
 
   return pickNameRefusal({ name, taken: [...others, ...installed] });
 }

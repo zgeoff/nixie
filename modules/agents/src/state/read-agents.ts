@@ -6,6 +6,7 @@ import type { AgentRead } from '../types.ts';
 import type { AgentVersions } from './create-agent-versions.ts';
 import { toAgentRead } from './to-agent-read.ts';
 import type { AgentReadOptions } from './to-agent-read.ts';
+import { toInstalledRead } from './to-installed-read.ts';
 import type { AgentsReadTx, IdentityRow } from './types.ts';
 
 export interface AgentReadParts {
@@ -49,9 +50,11 @@ export async function readAgents(
   );
 
   return rows.map((row, index) => {
-    const read = reads[index];
+    const stored = reads[index];
 
-    invariant(read !== undefined, 'a batch holds a read for each item it was given');
+    invariant(stored !== undefined, 'a batch holds a read for each item it was given');
+
+    const read = toInstalledRead(row, stored, parts.options.originalActor);
 
     return {
       row,

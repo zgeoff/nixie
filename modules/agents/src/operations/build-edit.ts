@@ -83,8 +83,9 @@ interface EditRequest {
   readonly action: Pick<ActionOrigin, 'actor'>;
 }
 
-// The settings of the original agent that live outside the registry, so none is set here.
-const KEPT_ELSEWHERE = ['persona', 'instructions', 'memory', 'tools'] as const;
+// The settings of an agent. The original agent's live with the installed assistant and what the
+// distribution chooses for it, so the registry sets none of them on it.
+const SETTINGS = ['name', 'persona', 'instructions', 'model', 'memory', 'tools'] as const;
 
 async function readEditPlan(
   tx: AgentsReadTx,
@@ -116,10 +117,13 @@ async function readEditPlan(
     return { kind: 'refused', refusal: { kind: 'stale', current: stored.version } };
   }
 
-  const kept = KEPT_ELSEWHERE.filter((name) => input[name] !== undefined);
+  if (stored.row.is_original === 1) {
+    const fields = SETTINGS.filter((name) => input[name] !== undefined);
 
-  if (stored.row.is_original === 1 && kept.length > 0) {
-    return { kind: 'refused', refusal: { kind: 'original-agent', fields: kept } };
+    return {
+      kind: 'refused',
+      refusal: fields.length === 0 ? { kind: 'unchanged' } : { kind: 'original-agent', fields },
+    };
   }
 
   const current = stored.body;

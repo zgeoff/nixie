@@ -7,8 +7,8 @@ const edited = z.object({ version: z.int() });
 const listed = z.object({ agentID: z.string(), isOriginal: z.boolean() });
 const agentList = z.object({ agents: z.array(listed) });
 
-// The first agent renamed, one agent with every setting that is changed twice, a clone of it that is
-// retired and restored, one with only a name that is retired, and one that is forgotten.
+// The first agent, one agent with every setting that is renamed and changed twice, a clone of it that
+// is retired and restored, one with only a name that is retired, and one that is forgotten.
 export const AGENTS_STORY: StoryPart = {
   feature: 'agents',
   write: async (nixie) => {
@@ -17,12 +17,6 @@ export const AGENTS_STORY: StoryPart = {
     const first = agentList.parse(listing).agents.find((agent) => agent.isOriginal);
 
     invariant(first !== undefined, 'nixie records the first agent as it starts');
-
-    await nixie.act('agents.edit', {
-      agentID: first.agentID,
-      version: 1,
-      name: 'The head gardener',
-    });
 
     const keeperID = await writeAgent(nixie, 'agents.create', {
       name: 'The bee keeper',
@@ -36,6 +30,7 @@ export const AGENTS_STORY: StoryPart = {
     const narrowed = await nixie.act('agents.edit', {
       agentID: keeperID,
       version: 1,
+      name: 'The hive keeper',
       persona: 'You are brisk near a hive.',
       memory: false,
       tools: ['notebook_read'],
