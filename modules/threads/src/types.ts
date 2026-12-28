@@ -171,8 +171,9 @@ export type Delivered =
   | { readonly kind: 'unknown' }
   | FileRefusal;
 
-// What became of a message the feature delivered. unread: no step has taken it. present: a step took
-// it, or it only shows to the user. forgotten: nothing of what it said is left.
+// Delivery status for the sender. A message the thread read stays present even if its words
+// are erased later. A user-only message stays present until erased. Forgotten means the
+// message was erased before a step read it. Unread means it still waits.
 export type DeliveredState = 'unread' | 'present' | 'forgotten';
 
 export type ThreadState = 'open' | 'ended';

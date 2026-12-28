@@ -4,7 +4,7 @@ import type { CodeRunFileInput } from '../inputs/code-run-input.ts';
 import type { CodeInputPorts, CodeText } from '../types.ts';
 
 export type OwnedText =
-  | ({ readonly kind: 'read' } & CodeText)
+  | { readonly kind: 'read'; readonly text: string }
   | { readonly kind: 'refused'; readonly message: string };
 
 interface OwnedTextTx {
@@ -56,5 +56,7 @@ function toOwnedText(
     return { kind: 'refused', message: refusals.notAllowed };
   }
 
-  return read === null ? { kind: 'refused', message: refusals.missing } : { kind: 'read', ...read };
+  return read === null
+    ? { kind: 'refused', message: refusals.missing }
+    : { kind: 'read', text: read.text };
 }

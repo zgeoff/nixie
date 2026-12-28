@@ -221,6 +221,18 @@ async function writeThreadEvent(
         .where('message_id', 'in', clear.messageIDs)
         .execute();
 
+      // Keep the placeholder visible in the record without counting it as a message the
+      // thread heard. Older steps recorded only messageIDs.
+      if (clear.skipped !== undefined && clear.skipped.length > 0) {
+        await db
+          .updateTable('threads_messages')
+          .set({ state: 'shown' })
+          .where('thread_id', '=', id)
+          .where('message_id', 'in', clear.skipped)
+          .where('is_forgotten', '=', 1)
+          .execute();
+      }
+
       await db
         .updateTable('threads_threads')
         .set({ is_stepping: 1, next_at_ms: null })

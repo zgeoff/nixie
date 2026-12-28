@@ -40,9 +40,13 @@ export async function readDelivered(
 function pickDeliveredState(
   row: Pick<ThreadsTables['threads_messages'], 'is_forgotten' | 'state'>,
 ): DeliveredState {
+  if (row.state === 'taken') {
+    return 'present';
+  }
+
   if (row.is_forgotten === 1) {
     return 'forgotten';
   }
 
-  return row.state === 'taken' || row.state === 'shown' ? 'present' : 'unread';
+  return row.state === 'shown' ? 'present' : 'unread';
 }

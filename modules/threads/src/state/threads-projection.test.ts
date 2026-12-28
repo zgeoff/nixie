@@ -272,6 +272,53 @@ test.each([
   },
 );
 
+test('it keeps skipped placeholders out of the messages a step read, live and rebuilt', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendToThread('threads.opened', 'home', {
+    feature: 'desk',
+    kind: 'desk',
+    cause: [],
+    startedBy: null,
+    withheld: [],
+    inheritedUses: [],
+  });
+
+  for (const id of ['heard', 'missed']) {
+    await ctx.appendToMessage('threads.delivered', id, {
+      threadID: 'home',
+      type: 'desk.text',
+      sender: 'desk',
+      keyDigest: id,
+      from: { kind: 'feature', id: 'desk', actionID: null },
+      wakes: true,
+      wakesAtMs: 0,
+      wakesInRow: 0,
+      actionID: null,
+      isHeld: false,
+      isForUser: false,
+    });
+  }
+
+  await ctx.erase({ subject: { type: 'threads.message', id: 'missed' } });
+
+  await ctx.appendToThread('threads.taken', 'home', {
+    messageIDs: ['heard', 'missed'],
+    skipped: ['missed'],
+  });
+
+  await ctx.erase({ subject: { type: 'threads.message', id: 'heard' } });
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(
+    [rows.live, rows.rebuilt].map((messages) => messages.map((row) => row.state)),
+  ).toStrictEqual([
+    ['taken', 'shown'],
+    ['taken', 'shown'],
+  ]);
+});
+
 test('it keeps the open thread after forgetting and rebuilding', async () => {
   const ctx = await setupTest();
 
