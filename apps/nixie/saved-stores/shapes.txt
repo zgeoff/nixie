@@ -1122,6 +1122,7 @@ threads.said clear{sender:string,threadID:string} payload{value:{text:string}} r
 threads.step-ended clear{heardInterrupt:boolean,isTurnOpen:boolean,nextAtMs:null} payload{} references[] attachments[]
 threads.step-ended clear{heardInterrupt:boolean,isTurnOpen:boolean,nextAtMs:number} payload{} references[] attachments[]
 threads.step-woken clear{messageID:string,type:string,wakesInRow:number} payload{} references[] attachments[]
+threads.taken clear{messageIDs:[string],skipped:[string]} payload{} references[] attachments[]
 threads.taken clear{messageIDs:[string]} payload{} references[] attachments[]
 threads.wait-ended clear{} payload{} references[] attachments[]
 threads.wait-heard clear{keyDigest:string,refused:null,threadID:null,wakeAtMs:null} payload{} references[] attachments[]
