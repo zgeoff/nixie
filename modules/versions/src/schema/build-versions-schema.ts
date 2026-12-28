@@ -3,7 +3,7 @@ import type { TableNames } from '../types.ts';
 
 // One revision per item type, named for the type, so two types in one feature never clash. The
 // tables hold no body, text or hash. A version row keeps the feature's clear fields, which hold only
-// IDs and states, so an undo can carry them back.
+// IDs and states, for the feature to read and for an undo to carry back.
 export function buildVersionsSchema(type: string, names: TableNames): Migration {
   return {
     name: `create-${type}-versions`,

@@ -54,7 +54,7 @@ export async function runOutside(deps: ActDeps, request: OutsideRequest): Promis
 interface RanOutside {
   readonly result: SettledResult;
 
-  // What Activity shows the work read before it failed.
+  // What the impact read when it was checked again and failed, which Activity shows.
   readonly reads?: readonly SubjectRef[];
   readonly canRetry: boolean;
 }

@@ -406,6 +406,38 @@ test('it carries back the clear fields of the version an undo restores', async (
   });
 });
 
+test('it keeps the clear fields an undo is given over those of the version it restores', async () => {
+  const ctx = await setupTest();
+
+  const writeResult = await ctx.write((tx) =>
+    ctx.beds.write(tx, { name: 'herbs', plants: ['basil'] }, { clear: { provenance: 'owner' } }),
+  );
+
+  const first = getApplied(writeResult);
+
+  const editResult = await ctx.write((tx) =>
+    ctx.beds.edit(tx, first.item.item, { base: 1, body: { name: 'herbs', plants: ['mint'] } }),
+  );
+
+  const edited = getApplied(editResult);
+
+  const undoResult = await ctx.write((tx) =>
+    ctx.beds.undo(tx, edited.changeID, { clear: { provenance: 'helper' } }),
+  );
+
+  const undone = getApplied(undoResult);
+
+  const event = await ctx.readEventClear(undone.changeID);
+
+  expect(event).toStrictEqual({
+    kind: 'garden.bed-edited',
+    clear: {
+      provenance: 'helper',
+      versions: { change: 'edit', version: 3, undoes: edited.changeID },
+    },
+  });
+});
+
 test('it retires the item when it undoes the write that made it', async () => {
   const ctx = await setupTest();
   const first = await ctx.seed.bed({ name: 'herbs', plants: ['basil'] });

@@ -53,7 +53,7 @@ export type Judgement =
       readonly kind: 'failed';
       readonly reason: string;
 
-      // what Activity shows the impact read before it failed
+      // what the impact read, which Activity shows when a recorded action fails by it
       readonly reads: readonly SubjectRef[];
 
       // The impact names a place that no request can go to, which no wait mends.
