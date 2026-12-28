@@ -114,7 +114,7 @@ async function askHost(plan: HostWorkPlan, signal: AbortSignal): Promise<void> {
 
     plan.state.setRuntime(connected);
     plan.onConnected(connected);
-    plan.state.recordAnswer(plan.clock.now());
+    plan.state.recordAnswer();
   } catch (error) {
     if (!signal.aborted) {
       plan.state.recordSilence(toReason(error));

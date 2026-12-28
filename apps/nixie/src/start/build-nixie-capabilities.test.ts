@@ -1,18 +1,14 @@
 import { expect, test } from 'bun:test';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
-import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import { CONTEXT_OPERATIONS } from './constants.ts';
-import { systemIDs } from './system-ids.ts';
-import { buildMockActors } from './test-utils/build-mock-actors.ts';
-import { buildTestNixie } from './test-utils/start-test-nixie.ts';
+import { listNixieTaskTools } from './test-utils/list-nixie-task-tools.ts';
 
 function setupTest() {
-  const actors = buildMockActors();
   const listed = buildListedNixie();
 
   return {
@@ -24,15 +20,9 @@ function setupTest() {
         hasRenderer,
         features: listed.plan.features,
       }),
-    readTaskToolNames: () => listed.built.assistant.listTaskTools().map((tool) => tool.name),
+    readTaskToolNames: () => listNixieTaskTools().map((tool) => tool.name),
     readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
-      buildTestNixie(
-        actors,
-        { homeZone: 'UTC', ids: systemIDs, clock: systemClock, log: () => {} },
-        () => ({ features: [], rows }),
-      )
-        .built.assistant.listTaskTools()
-        .map((tool) => tool.name),
+      listNixieTaskTools(() => ({ features: [], rows })).map((tool) => tool.name),
     startHost: (withCodeRunner: boolean) => {
       const fake = createFakeCodeRuntime(runFakeLines);
 

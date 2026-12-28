@@ -11,8 +11,8 @@ import { parseOperatorCode } from './parse-operator-code.ts';
 import { readClientPage } from './read-client-page.ts';
 import type { CheckConnection, RunResult, ServedObservations } from './types.ts';
 
-// Each container runs as a deployment should: read-only root, a tmpfs for SQLite's temp files, no
-// network and no capabilities.
+// The check's store is new and small, so SQLite's temporary files fit in the tmpfs at /tmp. A
+// running deployment keeps them on disk, because its journal can span gigabytes.
 const hardened = [
   '--read-only',
   '--tmpfs',

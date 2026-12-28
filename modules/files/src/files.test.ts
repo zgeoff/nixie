@@ -14,8 +14,9 @@ import { buildMP4Bytes } from './test-utils/build-mp4-bytes.ts';
 import { buildOpusBytes } from './test-utils/build-opus-bytes.ts';
 import { buildPNGHeader } from './test-utils/build-png-header.ts';
 import { encodeTestPicture } from './test-utils/encode-test-picture.ts';
-import { PNG, createOutsideStorage, createShed, readStoredFiles } from './test-utils/index.ts';
+import { PNG, createOutsideStorage, createShed } from './test-utils/index.ts';
 import type { StorageMoment } from './test-utils/index.ts';
+import { readStoredFiles } from './test-utils/read-stored-files.ts';
 import type { FileStorage, NewFile, StagedFile } from './types.ts';
 
 async function setupTest(workers: 'running' | 'manual' = 'manual') {

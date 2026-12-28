@@ -160,11 +160,14 @@ interface TaskTrigger {
   readonly description: string;
 }
 
-// The operations that a task gets or lacks by a setting of its own, whatever its list of tools says.
+// The operations that depend on a setting of the task, beside its list of tools.
 export interface SettingTools {
-  // A task with memory gets those that read it. A list has to name those that write. A task without
-  // memory gets neither.
+  // A task with memory gets these by itself, even when its list of tools leaves them out. An empty list
+  // gets none. A task without memory never gets them.
   readonly memoryReads: readonly string[];
+
+  // These need memory too, but a list of tools has to name each one the task gets. One that only reads
+  // belongs here when a task must not get it unnamed. A task without memory never gets them.
   readonly memoryWrites: readonly string[];
 
   // A task gets these with its skills, and never by name.

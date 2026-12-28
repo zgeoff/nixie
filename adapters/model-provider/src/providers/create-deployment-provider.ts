@@ -76,7 +76,6 @@ export function createDeploymentProvider(
     ],
     route: { api: profile.api, baseURL: profile.baseURL, credential: profile.credential },
     unlisted: { contextWindow: options.contextWindow },
-    ...(profile.maxTokens === undefined ? {} : { maxTokens: profile.maxTokens }),
   });
 
   const reaches =

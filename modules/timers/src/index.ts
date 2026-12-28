@@ -2,7 +2,6 @@ export type { DueResult, PassedTime, PostponeRefusal } from './types.ts';
 export { checkSchedule } from './schedule/check-schedule.ts';
 export type { ReadZone } from './repeats/write-repeat-armed.ts';
 export { pickNextFire } from './schedule/pick-next-fire.ts';
-export { formatSchedule } from './schedule/format-schedule.ts';
 export { formatTiming } from './schedule/format-timing.ts';
 export { scheduleSchema } from './schedule/schedule-schema.ts';
 export type { Schedule } from './schedule/types.ts';

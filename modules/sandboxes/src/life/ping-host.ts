@@ -35,5 +35,5 @@ export async function pingHost(
     ended.abort();
   }
 
-  state.recordAnswer(clock.now());
+  state.recordAnswer();
 }

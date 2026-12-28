@@ -1,6 +1,6 @@
 import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
-import type { Clock, WiredRead } from '@heynixie/kernel';
+import type { Clock } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import type { CallParts, WaitingAsk } from './call/types.ts';
@@ -19,7 +19,6 @@ import { findTrouble } from './servers/find-trouble.ts';
 import { makeServerFeatures } from './servers/make-server-features.ts';
 import { buildSignInHooks } from './sign-in/build-sign-in-hooks.ts';
 import { buildServerFeature } from './tools/build-server-feature.ts';
-import { pickPlaceKinds } from './tools/pick-place-kinds.ts';
 import type { MCPScope, ToolCorrections } from './types.ts';
 
 export interface MCPSettings {
@@ -126,12 +125,5 @@ export function createMCP(options: MCPOptions) {
     workers: [kit.worker(lister)],
   });
 
-  return {
-    feature,
-
-    // The kinds of place that a server's tool goes to when it changes something, or null for any other
-    // tool. The servers are in memory, so it reads nothing through wired.
-    readPlaceKinds: (_wired: WiredRead, tool: string): readonly string[] | null =>
-      pickPlaceKinds(list, pickOffer, tool),
-  };
+  return { feature };
 }

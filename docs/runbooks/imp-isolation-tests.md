@@ -74,7 +74,7 @@ impd sleeps an idle imp after about a minute, which is longer than the 60 s limi
 for that. To check impd's own idle sleep, leave an imp with an open reverse forward idle for longer
 than its idle timeout, and check that the forward answers again after the runtime opens the sandbox.
 
-Before the first release, also check these by hand:
+When you change the imp runtime or the sandboxes service, also check these by hand:
 
 1. Keep a sandbox busy while its model stays quiet. nixie's 10-second check must not cut it, because
    a cut request is sent again and paid for twice.

@@ -31,12 +31,12 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@dd9d4d48abcaec71a21dd3f0ef8d81fed98d7cea # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@412b3d4e375a32998cb598b31946ee7c99687416 # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@dd9d4d48abcaec71a21dd3f0ef8d81fed98d7cea # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@412b3d4e375a32998cb598b31946ee7c99687416 # main
 
   # chex-allow main-run-shape: run the other unit tests alongside checks before any slow job
   unit-apps:
@@ -537,7 +537,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@dd9d4d48abcaec71a21dd3f0ef8d81fed98d7cea # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@412b3d4e375a32998cb598b31946ee7c99687416 # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       # below 1.0 a breaking change bumps the minor version, so no release waits to batch several
@@ -696,7 +696,7 @@ jobs:
       contents: read
       # npm's trusted publishing takes the job's OIDC token
       id-token: write
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@dd9d4d48abcaec71a21dd3f0ef8d81fed98d7cea # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@412b3d4e375a32998cb598b31946ee7c99687416 # main
     with:
       artifact: npm-tarballs
       packed: ${{ needs.pack.outputs.packed }}

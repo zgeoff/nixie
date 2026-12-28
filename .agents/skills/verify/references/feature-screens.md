@@ -58,13 +58,14 @@ bun verify action script-reply --text 'The picture is on your page.' --tool-call
 bun verify action post-message --text 'Keep a picture of my screen.'
 bun verify browser goto '/images?all=true'
 bun verify browser snapshot --until-text 'Imported file'
-bun verify browser click --role link --name 'Open An image with no name'
+bun verify browser click --role link --name 'Open <short_id>'
 bun verify browser screenshot
 ```
 
-The tile says "Imported file". To see "Imported photo", send a photo as the
-[images map](feature-images.md) says, show it with `screens_show` and its short ID as `fileID`, and
-save a second preview.
+Replace `<short_id>` with the ID in the snapshot, such as `img_7s1m`, because a picture with no name
+shows its short ID on its tile. The tile says "Imported file" too. To see "Imported photo", send a
+photo as the [images map](feature-images.md) says, show it with `screens_show` and its short ID as
+`fileID`, and save a second preview.
 
 To remove the wall screen, run `sign-in --reset`, open `/screens`, press the button named
 `Remove Kitchen wall`, then "Remove it".

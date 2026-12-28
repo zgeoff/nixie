@@ -27,7 +27,17 @@ export function KeyForm(props: KeyFormProps): ReactNode {
   };
 
   const connect = useSecretSave('models.connect', provider, {
-    onSaved: close,
+    onSaved: (saved) => {
+      if (key !== saved.key) {
+        return;
+      }
+
+      if (lastDay === (saved.lastDay ?? '')) {
+        close();
+      } else {
+        setKey('');
+      }
+    },
     refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') }),
   });
 

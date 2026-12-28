@@ -10,6 +10,7 @@ import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-even
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import type { WireEvent } from '../../system/types.ts';
 import { buildMomentsModule } from './build-moments-module.tsx';
 import { formatDay } from './format-day.ts';
 import { MomentPage } from './moment-page.tsx';
@@ -58,7 +59,7 @@ function setupTest() {
     timer,
 
     // tells the page that something changed, as another device's change does
-    pushEvent: async (eventKind: string, type = 'threads.message', id = 'subject-1') => {
+    pushEvent: async (eventKind: string, overrides: Partial<WireEvent> = {}) => {
       await waitFor(() => {
         expect(streams.opened.length).toBeGreaterThan(0);
       });
@@ -67,8 +68,9 @@ function setupTest() {
         streams.opened[0]?.push({
           kind: 'event',
           event: buildMockWireEvent({
-            subject: { type, id },
+            subject: { type: 'threads.message', id: 'subject-1' },
             eventKind,
+            ...overrides,
           }),
         });
       });
@@ -568,7 +570,7 @@ test('it takes a memory out of the search once the memory is forgotten', async (
 
   ctx.stub.updateValue('moments.find-items', { items: [] });
 
-  await ctx.pushEvent('events.erased', 'memory.item', 'item-2');
+  await ctx.pushEvent('events.erased', { subject: { type: 'memory.item', id: 'item-2' } });
 
   await waitFor(() => {
     ctx.timer.advance(burstQuietMs);
@@ -1030,11 +1032,21 @@ test('it hides the moment once a read finds it forgotten elsewhere', async () =>
     sentence: 'There is no moment with that ID.',
   });
 
-  await ctx.pushEvent('moments.moment-forgotten');
+  await ctx.pushEvent('events.erased', {
+    subject: { type: 'moments.moment', id: 'moment-1' },
+    references: [{ role: 'erases', target: { type: 'events.event', id: 'event-1' } }],
+    clear: { count: 1, target: 'subject' },
+  });
 
-  await expect(rendered.findByRole('alert')).resolves.toHaveTextContent(
-    'The moment did not load. There is no moment with that ID.',
-  );
+  await waitFor(() => {
+    act(() => {
+      ctx.timer.advance(burstQuietMs);
+    });
+
+    expect(rendered.getByRole('alert')).toHaveTextContent(
+      'The moment did not load. There is no moment with that ID.',
+    );
+  });
 
   expect(rendered.queryByRole('heading', { name: 'How the garden gets watered' })).toBeNull();
 });

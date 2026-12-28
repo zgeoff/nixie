@@ -43,12 +43,13 @@ function setupTest() {
         await user.click(line);
       }
     },
-    pushEvent: (eventKind: string, subject?: WireEvent['subject']) => {
+    pushEvent: (eventKind: string, overrides: Partial<WireEvent> = {}) => {
       streams.opened[0]?.push({
         kind: 'event',
         event: buildMockWireEvent({
-          subject: subject ?? { type: 'kernel.action', id: 'action-1' },
+          subject: { type: 'kernel.action', id: 'action-1' },
           eventKind,
+          ...overrides,
         }),
       });
     },
@@ -272,7 +273,11 @@ test('it draws an open card again when it changes, with each changed line before
     }),
   ]);
 
-  ctx.pushEvent('kernel.question-redrawn');
+  // nixie draws the card anew on each read, so its words can change on an event that names no change
+  ctx.pushEvent('kernel.question-seen', {
+    subject: { type: 'kernel.question', id: 'question-1' },
+    clear: { atMs: 1_800_000_000_000 },
+  });
 
   const changed = await within(card).findByRole('alert', { name: 'What changed' });
 
@@ -843,7 +848,7 @@ test.each(['threads.message', 'files.file', 'notebook.note', 'reminders.reminder
       },
     ]);
 
-    ctx.pushEvent('events.erased', { type, id: 'removed' });
+    ctx.pushEvent('events.erased', { subject: { type, id: 'removed' } });
 
     await waitFor(() => {
       act(() => {

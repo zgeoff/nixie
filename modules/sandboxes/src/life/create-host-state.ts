@@ -8,7 +8,7 @@ export interface HostState {
   // Null until the host first answers.
   readonly getRuntime: () => SandboxRuntime | null;
   readonly setRuntime: (runtime: SandboxRuntime) => void;
-  readonly recordAnswer: (atMs: number) => void;
+  readonly recordAnswer: () => void;
   readonly recordSilence: (reason: string) => void;
 
   // Aborts once the host is silent, and is aborted already while it is.
@@ -23,7 +23,7 @@ export function createHostState(given: SandboxRuntime | LateRuntime): HostState 
 
   const state: { runtime: SandboxRuntime | null; host: SandboxHost } = {
     runtime: 'connect' in given ? null : given,
-    host: { isReady: late === null, lastAnswerAtMs: null, reason: late?.reason ?? null },
+    host: { isReady: late === null, reason: late?.reason ?? null },
   };
 
   const change = { silence: new AbortController(), answer: Promise.withResolvers<void>() };
@@ -38,8 +38,8 @@ export function createHostState(given: SandboxRuntime | LateRuntime): HostState 
     setRuntime: (runtime) => {
       state.runtime = runtime;
     },
-    recordAnswer: (atMs) => {
-      state.host = { isReady: true, lastAnswerAtMs: atMs, reason: null };
+    recordAnswer: () => {
+      state.host = { isReady: true, reason: null };
 
       if (change.silence.signal.aborted) {
         change.silence = new AbortController();
@@ -52,7 +52,7 @@ export function createHostState(given: SandboxRuntime | LateRuntime): HostState 
         change.answer = Promise.withResolvers();
       }
 
-      state.host = { ...state.host, isReady: false, reason };
+      state.host = { isReady: false, reason };
 
       change.silence.abort();
     },

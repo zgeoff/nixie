@@ -174,16 +174,16 @@ test('it drops every match in an index of 2 entries under a floor, and keeps the
   expect(ctx.readKeys('Tuesday', { limit: 10 })).toIncludeSameMembers(['item-a', 'item-b']);
 });
 
-test('it leaves the excluded keys out before it applies the limit', () => {
+test('it keeps only the best matches when more match than the limit', () => {
   const ctx = setupTest();
 
   ctx.setEntries({
-    'item-a': 'spare key',
-    'item-b': 'spare key sits blue flowerpot',
+    'item-a': 'spare key sits blue flowerpot',
+    'item-b': 'spare key',
     'item-c': 'Allergic hazelnuts',
   });
 
-  const found = ctx.readKeys('spare key', { limit: 1, excludedKeys: ['item-a'] });
+  const found = ctx.readKeys('spare key', { limit: 1 });
 
   expect(found).toStrictEqual(['item-b']);
 });

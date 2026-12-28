@@ -54,10 +54,6 @@ async function setupTest() {
 
       return status.kind === 'done' ? status.value.failing : status;
     },
-    readPlaceKinds: (tool: string) =>
-      ctx.host.host.writePorts((wired) =>
-        Promise.resolve(ctx.parts.mcp.readPlaceKinds(wired, tool)),
-      ),
     connect: (server: string) => ctx.connectServer(server),
     advance: ctx.advance,
   };
@@ -207,16 +203,16 @@ test('it asks a server again at its own time while another stays silent', async 
   expect(ctx.requests).toStrictEqual(['strict', 'slow', 'strict']);
 });
 
-test('it gives tasks the kinds of place of a tool that changes something, until its server is gone', async () => {
+test('it offers no tool of a server once the server is disconnected', async () => {
   const ctx = await setupTest();
 
   await ctx.connect('ready');
 
-  const before = await ctx.readPlaceKinds('ready.dig');
+  const before = ctx.listTools();
 
   await ctx.you.act('mcp.disconnect', { server: 'ready' });
 
-  const after = await ctx.readPlaceKinds('ready.dig');
+  await waitForQuiet();
 
-  expect([before, after]).toStrictEqual([['server'], null]);
+  expect([before, ctx.listTools()]).toStrictEqual([['ready.dig'], []]);
 });

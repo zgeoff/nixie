@@ -1,11 +1,19 @@
 # 0059: The standard distribution's rules are the consent
 
 - Date: 2026-12-08
-- Updated: 2026-12-28
+- Updated: 2026-12-29
 - Decided by: the user
 - Status: decided
 
-## Decision
+## Outcome
+
+Your rules are still the consent. Rule changes have no general undo. To reverse a change, edit,
+retire or restore the rule.
+
+On an approved card in the web client, press "Undo" to take back only the rules that the card wrote.
+A rule that you changed after the approval can stay.
+
+## Decision at the time
 
 In the standard distribution, you give nixie standing consent through rules. nixie checks those
 rules without trying to prove that you asked for each action.

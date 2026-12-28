@@ -4,7 +4,7 @@ import type { Impact } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { AddToNixie } from '../../start/test-utils/start-test-nixie.ts';
+import type { AddToNixie } from '../../start/test-utils/types.ts';
 import { STORY_MARK } from './constants.ts';
 import { STORY_FILES } from './story-files.ts';
 import { STORY_ACCOUNTS, STORY_SECRETS } from './story-secrets.ts';

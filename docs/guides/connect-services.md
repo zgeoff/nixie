@@ -23,7 +23,7 @@ that isn't here works as soon as the assistant does.
 | Calls                             | "Calls"       | an API key from xAI                                | [Voice calls](voice-calls.md)                        |
 | Questions about a recording       | "Recordings"  | an API key from Google Gemini                      | [Recordings](recordings.md)                          |
 | Web search                        | "Web search"  | an API key from Kagi                               | [Web search](#web-search)                            |
-| Drawing                           | "Images"      | an API key from OpenAI or Google Gemini            | [Drawing](#drawing)                                  |
+| Drawing                           | "Images"      | an API key from OpenAI, Google Gemini or Venice    | [Drawing](#drawing)                                  |
 | Notices on your phone or computer | "Notices"     | permission in each browser                         | [Notices](notices.md)                                |
 | A wall screen                     | "Screens"     | a tablet or a monitor with a browser               | [Wall screen](wall-screen.md)                        |
 | Coding sessions                   | "Coding"      | an atc gateway                                     | [Coding service](coding-service.md)                  |
@@ -45,13 +45,17 @@ key. The assistant has its search tool from the next turn.
 
 ## Drawing
 
-1. Make an API key at OpenAI, or at Google for Gemini.
+1. Make an API key at OpenAI, at Google for Gemini, or at Venice.
 2. On nixie's "Images" page, open "Drawing settings".
-3. Under the provider, paste the key in "API key" and press "Save".
-4. Check the prices of the profile you draw with. nixie counts each picture's cost at these prices,
-   and leaves the cost unknown where a price is empty.
+3. Under the provider, paste the key in "API key" and press "Save". Expect: "connected" beside the
+   provider's name.
+4. To use Venice, press "Add model", find a model and press "Add". Each Venice model either draws a
+   new picture or edits one, so add one marked "Generate" and one marked "Edit" to do both.
+5. The default is an OpenAI model. If you connected only another provider, press the star beside one
+   of its models.
 
-Expect: "connected" beside the provider's name.
+nixie counts each picture's cost at the price in its model catalogue. Where the page shows "Price
+unknown", nixie leaves the cost unknown.
 
 ## Challenges on web pages
 
