@@ -7,8 +7,8 @@ import { pickRuling } from './pick-ruling.ts';
 
 function setupTest() {
   return {
-    pick: (rules: readonly StoredRule[], action: RuledAction) =>
-      pickRuling(rules, action, () => ({ condition: toConditionInput(action) })),
+    pick: (rules: readonly StoredRule[], action: RuledAction, ceilingID: string | null = null) =>
+      pickRuling(rules, action, () => ({ condition: toConditionInput(action) }), ceilingID),
   };
 }
 
@@ -720,4 +720,59 @@ test('it refuses an action with an unknown price that a deny rule on every actio
     credits: [deny],
     deniedBy: [{ rule: 'no-payments' }],
   });
+});
+
+test.each([
+  ['allow', 'ask', false],
+  ['ask', 'ask', true],
+  ['deny', 'deny', true],
+] as const)("it binds an action to the ceiling's %s rule as %s", (ruling, kind, isCredited) => {
+  const ctx = setupTest();
+  const rule = buildMockStoredRule({ name: 'theirs', ruling, actors: ['elder'] });
+  const ruled = ctx.pick([rule], buildMockRuledAction({ actorID: 'newcomer' }), 'elder');
+  const credits = isCredited ? [rule] : [];
+
+  expect({ kind: ruled.kind, credits: ruled.credits }).toStrictEqual({ kind, credits });
+});
+
+test('it credits a rule once when it binds both the actor and the ceiling', () => {
+  const ctx = setupTest();
+  const rule = buildMockStoredRule({ name: 'everyone', ruling: 'deny' });
+  const ruled = ctx.pick([rule], buildMockRuledAction({ actorID: 'newcomer' }), 'elder');
+
+  expect(ruled.credits).toStrictEqual([rule]);
+});
+
+test('it binds a condition that names the ceiling to the actor under it', () => {
+  const ctx = setupTest();
+
+  const rule = buildMockStoredRule({
+    name: 'elder-only',
+    ruling: 'deny',
+    condition: 'actor == "elder"',
+    note: 'Not for the elder.',
+  });
+
+  const ruled = ctx.pick([rule], buildMockRuledAction({ actorID: 'newcomer' }), 'elder');
+
+  expect(ruled.kind).toBe('deny');
+});
+
+test('it keeps an ask from a ceiling rule whose condition fails', () => {
+  const ctx = setupTest();
+
+  const rule = buildMockStoredRule({
+    name: 'unchecked',
+    ruling: 'deny',
+    actors: ['elder'],
+    condition: 'args.missing == "x"',
+    note: 'Only for x.',
+  });
+
+  const ruled = ctx.pick([rule], buildMockRuledAction({ actorID: 'newcomer' }), 'elder');
+
+  expect({
+    kind: ruled.kind,
+    errors: ruled.conditionErrors?.map((failed) => failed.rule),
+  }).toStrictEqual({ kind: 'ask', errors: ['unchecked'] });
 });

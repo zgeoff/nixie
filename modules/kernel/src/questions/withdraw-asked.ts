@@ -1,17 +1,23 @@
 import type { ActionView } from '../act/types.ts';
 import type { KernelParts, KernelWriteTx } from '../kernel-parts.ts';
 import { closeQuestion } from './close-question.ts';
+import { isSameWork } from './decisions/is-same-work.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 
 export type WithdrawnAsked = 'withdrawn' | 'closed' | 'not-yours' | 'not-withdrawable';
 
-// Takes a question back for whoever asked it: the same actor, in work of the same cause, so one
-// thread can't take back what another asked.
+interface Withdrawing {
+  readonly asker: Pick<ActionView, 'actor' | 'cause'> & { readonly isAdded: boolean };
+  readonly workTypes: ReadonlySet<string>;
+}
+
+// Takes a question back for whoever asked it: the same actor, in the same work, so one thread can't
+// take back what another asked.
 export async function withdrawAsked(
   ktx: KernelWriteTx,
   parts: KernelParts,
   shortID: string,
-  asker: Pick<ActionView, 'actor' | 'cause'>,
+  by: Withdrawing,
 ): Promise<WithdrawnAsked> {
   const row = await ktx.db
     .selectFrom('kernel_questions')
@@ -28,11 +34,7 @@ export async function withdrawAsked(
     QUESTION_SCHEMAS.actionID.parse(row.action_id),
   );
 
-  const isShared = action?.cause.some((subject) =>
-    asker.cause.some((own) => own.type === subject.type && own.id === subject.id),
-  );
-
-  if (action?.actor.id !== asker.actor.id || isShared !== true) {
+  if (action?.actor.id !== by.asker.actor.id || !isSameWork(action, by.asker, by.workTypes)) {
     return 'not-yours';
   }
 

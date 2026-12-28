@@ -125,6 +125,8 @@ export interface ForgetRequest {
 }
 
 export interface ActionsEnv {
+  // The subject that all of an added actor's work shares, or null for every other actor.
+  readonly findLifetime: (actorID: string) => SubjectRef | null;
   readonly owners: ReadonlyMap<string, FeatureTxScope['owner']>;
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
   readonly wired: WiredRegistry;

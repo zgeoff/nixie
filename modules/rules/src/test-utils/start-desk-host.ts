@@ -1,4 +1,4 @@
-import type { ActionResult, KernelPorts, SubjectID } from '@heynixie/kernel';
+import type { ActionResult, FindActor, KernelPorts, SubjectID } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import type { RulesOptions } from '../create-rules.ts';
@@ -17,6 +17,9 @@ type DeskOptions = Partial<Omit<RulesOptions, 'consent'>> & {
   // for a test that reads the cards that wait. A host with ports can't crash, because the crashed one
   // keeps them.
   readonly ports?: KernelPorts;
+
+  // The agents added beside the assistant.
+  readonly findActor?: FindActor;
 };
 
 interface CardAnswer {
@@ -27,7 +30,7 @@ interface CardAnswer {
 // A host whose assistant runs commands, clicks, opens pages and sends mail under your rules, with
 // one mail account.
 export async function startDeskHost(settings: DeskOptions = {}) {
-  const { ports, ...options } = settings;
+  const { ports, findActor, ...options } = settings;
   const tried: string[] = [];
   const ran: string[] = [];
   const outage = { failures: 0 };
@@ -87,6 +90,7 @@ export async function startDeskHost(settings: DeskOptions = {}) {
     features: running.parts.features,
     actors: [YOU, ASSISTANT],
     ...(ports === undefined ? {} : { ports }),
+    ...(findActor === undefined ? {} : { findActor }),
     policy: (wired, input) => {
       running.onJudged(input.operation);
 
@@ -181,6 +185,12 @@ export async function startDeskHost(settings: DeskOptions = {}) {
     readCards,
     answer,
     answerCard,
+
+    // Ends the work of an added agent, as the retirement of its profile does.
+    retireAgent: (agentID: string) =>
+      open.testHost.write(running.parts.features[1], (tx) =>
+        tx.stopCause({ type: 'desk.agent', id: agentID }),
+      ),
     writeRule: (body: RuleBody) => open.you.act('rules.change', { kind: 'write', body }),
 
     // Has the assistant run a command, and answers its card.

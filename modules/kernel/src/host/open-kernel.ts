@@ -57,6 +57,11 @@ export interface KernelOpening {
   readonly policyTimeoutMs: number;
   readonly network: PassNetwork | null;
   readonly yourActorID: string;
+  readonly findLifetime: KernelContext['findLifetime'];
+  readonly isActorBound: KernelContext['isActorBound'];
+  readonly isActorRetired: KernelContext['isActorRetired'];
+  readonly listAddedActors: KernelContext['listAddedActors'];
+  readonly workTypes: KernelContext['workTypes'];
   readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
@@ -136,6 +141,11 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     policyTimeoutMs: opening.policyTimeoutMs,
     network: opening.network,
     yourActorID: opening.yourActorID,
+    findLifetime: opening.findLifetime,
+    isActorBound: opening.isActorBound,
+    isActorRetired: opening.isActorRetired,
+    listAddedActors: opening.listAddedActors,
+    workTypes: opening.workTypes,
     refusedPlaces: createRefusedPlaces({
       now: opening.clock.now,
       scrubText: opening.scrubText,
@@ -184,6 +194,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
 
   const env: ActionsEnv = {
     owners,
+    findLifetime: opening.findLifetime,
     shortIDPrefixes: opening.shortIDPrefixes,
     wired: opening.wired,
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),

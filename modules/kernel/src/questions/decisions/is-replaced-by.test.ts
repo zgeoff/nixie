@@ -61,9 +61,11 @@ test.each([
     cause: row.cause,
   };
 
-  expect(isReplacedBy(candidate, { type: 'garden.bed', id: 'north' }, row.asker)).toBe(
-    row.replaced,
-  );
+  const asker = row.asker === null ? null : { ...row.asker, isAdded: false };
+
+  expect(
+    isReplacedBy(candidate, { type: 'garden.bed', id: 'north' }, asker, new Set(['garden.round'])),
+  ).toBe(row.replaced);
 });
 
 test('#isReplacedBy keeps a card that uses another thing', () => {
@@ -74,5 +76,5 @@ test('#isReplacedBy keeps a card that uses another thing', () => {
     cause: [],
   };
 
-  expect(isReplacedBy(candidate, { type: 'garden.bed', id: 'north' }, null)).toBe(false);
+  expect(isReplacedBy(candidate, { type: 'garden.bed', id: 'north' }, null, new Set())).toBe(false);
 });

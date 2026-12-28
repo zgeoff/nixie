@@ -3,7 +3,13 @@ import type { KernelParts, KernelWriteTx } from '../kernel-parts.ts';
 import { closeQuestion } from './close-question.ts';
 import { isReplacedBy } from './decisions/is-replaced-by.ts';
 import type { Asker } from './decisions/is-replaced-by.ts';
+import type { AskingWork } from './decisions/is-same-work.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
+
+interface Withdrawer {
+  readonly asker: (Asker & AskingWork) | null;
+  readonly workTypes: ReadonlySet<string>;
+}
 
 // Withdraws each open question whose action used the subject when it asked, as changed. Under an
 // asker, only that asker's questions go.
@@ -11,7 +17,7 @@ export async function withdrawUsing(
   ktx: KernelWriteTx,
   parts: KernelParts,
   subject: SubjectRef,
-  asker: Asker | null,
+  by: Withdrawer,
 ): Promise<number> {
   const rows = await ktx.db
     .selectFrom('kernel_questions')
@@ -29,7 +35,7 @@ export async function withdrawUsing(
 
     // Only an asker needs to know who asked, so a change reads no action.
     const action =
-      asker === null
+      by.asker === null
         ? null
         : await parts().actions.readActionFacts(
             ktx,
@@ -43,7 +49,7 @@ export async function withdrawUsing(
       cause: action?.cause ?? [],
     };
 
-    if (isReplacedBy(candidate, subject, asker)) {
+    if (isReplacedBy(candidate, subject, by.asker, by.workTypes)) {
       await closeQuestion(ktx, parts, row, {
         kind: 'withdrawn',
         by: { kind: 'changed', subject: { type: subject.type, id: subject.id } },

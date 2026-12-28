@@ -1,6 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { readActorHold } from '../holds/read-actor-hold.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
@@ -150,10 +151,24 @@ async function runNew(
   const installed = keyed.installed;
   const signal = keyed.signal;
 
-  const stopped = await deps.context.read((ktx) => readStoppedCause(ktx, request.cause));
+  const standing = await deps.context.read(async (ktx) => {
+    const stopped = await readStoppedCause(ktx, request.cause);
 
-  if (stopped !== null) {
-    return { kind: 'revoked', cause: stopped };
+    const unbound = await readActorHold(ktx, deps.context, {
+      actorID: request.actor.id,
+      cause: request.cause,
+    });
+
+    return { stopped, unbound };
+  });
+
+  if (standing.stopped !== null) {
+    return { kind: 'revoked', cause: standing.stopped };
+  }
+
+  // Nothing is recorded, so the call can be made again once the lookup names the actor.
+  if (standing.unbound !== null) {
+    return { kind: 'stopped', hasBegun: false };
   }
 
   // An action under a key takes its ID before any of the operation's code runs, so a call from

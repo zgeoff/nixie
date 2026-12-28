@@ -1,6 +1,7 @@
 import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import { readRuledContacts } from '../act/read-ruled-contacts.ts';
+import { createActorDirectory } from '../actors/create-actor-directory.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
 import { portsKey } from '../feature-kit/ports-key.ts';
@@ -34,6 +35,7 @@ import { buildShortIDs } from './build-short-ids.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
 import { RESERVED_NAMES } from './collect-features.ts';
 import { collectSendFree } from './collect-send-free.ts';
+import { collectWorkTypes } from './collect-work-types.ts';
 import { collectWorks } from './collect-works.ts';
 import { createHost } from './create-host.ts';
 import type { CreatedHost, NamedService } from './create-host.ts';
@@ -247,7 +249,18 @@ async function runStart<
     ),
   );
 
+  const directory = createActorDirectory(
+    store.installation.actors.values(),
+    plan.findActor,
+    plan.listActors,
+  );
+
   const opened = openKernel({
+    findLifetime: directory.findLifetime,
+    isActorBound: directory.isBound,
+    isActorRetired: directory.isRetired,
+    listAddedActors: directory.listAdded,
+    workTypes: collectWorkTypes(plan.features),
     store: gate.store,
     log: store.log,
     writeLine: plan.log,
@@ -413,6 +426,7 @@ async function runStart<
     workers: setup ? 'manual' : options.workers,
     scrubber,
     actors: store.installation.actors,
+    directory,
     sends: setup ? 'held' : (options.sends ?? 'running'),
     gate,
   });

@@ -1,4 +1,5 @@
 import type { ActionsEnv } from '../act/types.ts';
+import { collectWorkCause } from '../actors/collect-work-cause.ts';
 import type { EventLog, SubjectRef } from '../core-tier/types.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
 import type { ActionID, IDSource } from '../types.ts';
@@ -73,7 +74,10 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
       }),
     dropWords: (tx, subject) =>
       deps.env.dropWords(tx, { subject, actorID: request.actorID, atMs: request.nowMs }),
-    cause: request.cause ?? [],
+    cause:
+      request.cause === undefined
+        ? []
+        : collectWorkCause(request.cause, deps.env.findLifetime(request.actorID)),
     actionID: request.actionID ?? null,
     readOpenQuestions: deps.env.readOpenQuestions,
     readActions: deps.env.readActions,

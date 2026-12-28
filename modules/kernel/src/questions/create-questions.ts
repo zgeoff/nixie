@@ -71,8 +71,18 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
       answerQuestion({ context, parts }, answerer, answer, { kind: 'now', checkAgain }),
     runHeld: (write, closing) => runHeldAnswers(context, parts, write, closing),
     withdraw: (ktx, by) => withdrawQuestions(ktx, parts, by),
-    withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
-    withdrawAsked: (ktx, shortID, asker) => withdrawAsked(ktx, parts, shortID, asker),
+    withdrawUsing: (ktx, subject, asker) => {
+      const own =
+        asker === null ? null : { ...asker, isAdded: context.findLifetime(asker.actorID) !== null };
+
+      return withdrawUsing(ktx, parts, subject, { asker: own, workTypes: context.workTypes });
+    },
+    withdrawAsked: (ktx, shortID, asker) => {
+      const isAdded = context.findLifetime(asker.actor.id) !== null;
+      const own = { actor: asker.actor, cause: asker.cause, isAdded };
+
+      return withdrawAsked(ktx, parts, shortID, { asker: own, workTypes: context.workTypes });
+    },
     markSeen: (ktx, questionID) => writeSeen(ktx, questionID),
     readLater: (ktx, actionID) => readLater(ktx, context, actionID),
     readClosed: (ktx, actionID) => readClosed(ktx, context, actionID),

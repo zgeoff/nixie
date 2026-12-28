@@ -167,6 +167,10 @@
 @heynixie/kernel DescriptionField.point.x
 @heynixie/kernel DescriptionField.point.y
 @heynixie/kernel DescriptionField.value
+@heynixie/kernel DirectoryEntry
+@heynixie/kernel DirectoryEntry.actor
+@heynixie/kernel DirectoryEntry.lifetime
+@heynixie/kernel DirectoryEntry.state
 @heynixie/kernel Effect
 @heynixie/kernel EndedAction
 @heynixie/kernel EndedAction.id
@@ -204,6 +208,7 @@
 @heynixie/kernel Feature.projections
 @heynixie/kernel Feature.subjects
 @heynixie/kernel Feature.subjects.forget
+@heynixie/kernel Feature.subjects.identifiesWork
 @heynixie/kernel Feature.subjects.shortIDPrefix
 @heynixie/kernel Feature.usableBy
 @heynixie/kernel Feature.uses
@@ -232,6 +237,7 @@
 @heynixie/kernel FeatureNetwork
 @heynixie/kernel FeatureNetwork.connect
 @heynixie/kernel FeatureNetwork.fetch
+@heynixie/kernel FindActor
 @heynixie/kernel ForgetResult
 @heynixie/kernel ForgetResult.erasedEvents
 @heynixie/kernel GrantOptions
@@ -265,6 +271,8 @@
 @heynixie/kernel HostPlan.capabilities.callers
 @heynixie/kernel HostPlan.capabilities.rows
 @heynixie/kernel HostPlan.features
+@heynixie/kernel HostPlan.findActor
+@heynixie/kernel HostPlan.listActors
 @heynixie/kernel HostPlan.log
 @heynixie/kernel HostPlan.network
 @heynixie/kernel HostPlan.onAnswered
@@ -371,6 +379,11 @@
 @heynixie/kernel KeyRing.fingerprint
 @heynixie/kernel KeyRing.unwrap
 @heynixie/kernel KeyRing.wrap
+@heynixie/kernel KnownActor
+@heynixie/kernel KnownActor.id
+@heynixie/kernel KnownActor.label
+@heynixie/kernel KnownActor.role
+@heynixie/kernel KnownActor.state
 @heynixie/kernel LateNotice
 @heynixie/kernel LateNotice.actionID
 @heynixie/kernel LateNotice.cause
@@ -389,6 +402,11 @@
 @heynixie/kernel LateNotice.question.withdrawnBy.kind
 @heynixie/kernel LateNotice.question.withdrawnBy.subject
 @heynixie/kernel LateNotice.result
+@heynixie/kernel ListActors
+@heynixie/kernel ListedActor
+@heynixie/kernel ListedActor.actor
+@heynixie/kernel ListedActor.lifetime
+@heynixie/kernel ListedActor.state
 @heynixie/kernel Listing
 @heynixie/kernel Listing.content
 @heynixie/kernel Listing.description
@@ -589,9 +607,6 @@
 @heynixie/kernel OperationsOf['kernel.activity'].state
 @heynixie/kernel OperationsOf['kernel.activity'].toMs
 @heynixie/kernel OperationsOf['kernel.actors']
-@heynixie/kernel OperationsOf['kernel.actors'].id
-@heynixie/kernel OperationsOf['kernel.actors'].label
-@heynixie/kernel OperationsOf['kernel.actors'].role
 @heynixie/kernel OperationsOf['kernel.answer']
 @heynixie/kernel OperationsOf['kernel.answer'].by
 @heynixie/kernel OperationsOf['kernel.answer'].by.reason
@@ -1109,11 +1124,13 @@
 @heynixie/kernel defineCapabilities.rows
 @heynixie/kernel defineFeature
 @heynixie/kernel defineFeature.forget
+@heynixie/kernel defineFeature.identifiesWork
 @heynixie/kernel defineFeature.migrations
 @heynixie/kernel defineFeature.name
 @heynixie/kernel defineFeature.shortIDPrefix
 @heynixie/kernel defineFeature.subjects
 @heynixie/kernel defineFeature.subjects.forget
+@heynixie/kernel defineFeature.subjects.identifiesWork
 @heynixie/kernel defineFeature.subjects.shortIDPrefix
 @heynixie/kernel defineFeature.tables
 @heynixie/kernel defineFeature.uses
@@ -1263,7 +1280,9 @@
 @heynixie/kernel/test-utils TestHostOptions.capabilities.callers
 @heynixie/kernel/test-utils TestHostOptions.capabilities.rows
 @heynixie/kernel/test-utils TestHostOptions.features
+@heynixie/kernel/test-utils TestHostOptions.findActor
 @heynixie/kernel/test-utils TestHostOptions.ids
+@heynixie/kernel/test-utils TestHostOptions.listActors
 @heynixie/kernel/test-utils TestHostOptions.log
 @heynixie/kernel/test-utils TestHostOptions.network
 @heynixie/kernel/test-utils TestHostOptions.onAnswered

@@ -1,4 +1,11 @@
-import type { ActionOrigin, Feature, Outbox, Service, WiredRead } from '@heynixie/kernel';
+import type {
+  ActionOrigin,
+  Feature,
+  Outbox,
+  Service,
+  SubjectRef,
+  WiredRead,
+} from '@heynixie/kernel';
 import type { THREADS_SERVICE } from '../constants.ts';
 import type { WakeLimit } from '../messages/write-delivery.ts';
 import type { ReadRecordOperation } from '../record/build-read-record.ts';
@@ -11,8 +18,16 @@ import type { WaitDefaults, WordRecent } from '../triggers/types.ts';
 import type { GiveFiles, ThreadsScope, TriggerListing } from '../types.ts';
 
 export interface ThreadsOptions {
-  // The actor every thread acts as.
-  readonly actorID: string;
+  // The actor every thread acts as, or the host's lookup of it for one thread's step, under the
+  // thread's cause. The lookup gives null for a missing or retired binding, which leaves the messages
+  // unread until a later wake, and keeps one actor for a run from its first step to its last.
+  readonly actorID:
+    | string
+    | ((
+        wired: WiredRead,
+        threadID: string,
+        cause: readonly SubjectRef[],
+      ) => Promise<string | null>);
 
   // The actor whose messages read as the user's. Every other actor is named for what it is.
   readonly userID: string;

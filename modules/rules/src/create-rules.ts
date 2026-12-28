@@ -38,19 +38,11 @@ import { toMandateMoment } from './mandate/to-mandate-moment.ts';
 import { toRuleWords } from './mandate/to-rule-words.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
 import { isLooserUse } from './match/is-looser-use.ts';
-import { pickRuling } from './match/pick-ruling.ts';
-import { buildOfferedAsk } from './policy/build-offered-ask.ts';
-import { collectRulesSince } from './policy/collect-rules-since.ts';
-import { pickConsent } from './policy/pick-consent.ts';
-import { readCardOffers } from './policy/read-card-offers.ts';
-import { readConditionZone } from './policy/read-condition-zone.ts';
-import { readContacts } from './policy/read-contacts.ts';
 import { readNamesByShortID } from './policy/read-names-by-short-id.ts';
 import type { NamedUse } from './policy/read-names-by-short-id.ts';
-import { readPlaces } from './policy/read-places.ts';
+import { readPolicyRuling } from './policy/read-policy-ruling.ts';
 import { readUses } from './policy/read-uses.ts';
 import { readWordsZone } from './policy/read-words-zone.ts';
-import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
 import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectNamedUses } from './propose/collect-named-uses.ts';
 import { buildAnswersProjection } from './schema/build-answers-projection.ts';
@@ -79,7 +71,6 @@ import { writeAnswer } from './suggest/write-answer.ts';
 import { writeOldAnswersDropped } from './suggest/write-old-answers-dropped.ts';
 import { readEffects } from './tables/read-effects.ts';
 import { readNoteWriters } from './tables/read-note-writers.ts';
-import { readOperationArguments } from './tables/read-operation-arguments.ts';
 import { readWriters } from './tables/read-writers.ts';
 import type { InstalledNames, ListedRule, NoteWriter, RuleBody, UseNames } from './types.ts';
 import { buildReadLaterTimes } from './waiting/build-read-later-times.ts';
@@ -94,6 +85,19 @@ export interface RulesOptions {
   // itself, because every card would otherwise answer that nothing has that ID.
   readonly grants: GrantWiring | null;
   readonly consent: ConsentOptions;
+
+  // Each actor that delegated the action, with the cause it delegated under, or null when the chain
+  // can't be resolved, which denies the action. Read again for every check. Left out, no action is
+  // delegated.
+  readonly readCallers?: WiredReadPort<
+    [input: PolicyInput],
+    readonly Pick<PolicyInput, 'actor' | 'cause'>[] | null
+  >;
+
+  // The actor whose ask and deny rules bind the named actor too, such as your first assistant for an
+  // agent you added later, or null. Its allow rules never cover the named actor. Left out, no actor
+  // is bound by another's rules.
+  readonly readCeiling?: WiredReadPort<[actorID: string], string | null>;
 
   // Whether the app shipped a note's words, so that they read as nixie's in a rule under your name.
   // Left out, the app ships none.
@@ -319,6 +323,7 @@ export function createRules(options: RulesOptions) {
     }),
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     writeRule,
+    ...(options.readCeiling === undefined ? {} : { readCeiling: options.readCeiling }),
   };
 
   const operations = {
@@ -424,6 +429,7 @@ export function createRules(options: RulesOptions) {
         readNames,
         items,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
+        ...(options.readCeiling === undefined ? {} : { readCeiling: options.readCeiling }),
       }),
     ),
   } as const;
@@ -474,43 +480,8 @@ export function createRules(options: RulesOptions) {
     // Your own action is judged by no rule.
     const isRuled = input.actor.id !== consent.you;
     const stored = isRuled ? await readStoredRules(tx, 'active') : [];
-    const hasCondition = stored.some((rule) => rule.body?.condition !== undefined);
 
-    const places = await readPlaces(tx.wired, input.impact.destinations, placeLists);
-    const contacts = await readContacts(tx.wired, input.impact.contacts, placeLists);
-
-    const subjects = input.impact.uses ?? [];
-
-    const uses = await readUses(subjects, tx.readShortID);
-
-    const zone = hasCondition ? await readConditionZone(readZone, tx.wired) : null;
-    const action = toRuledAction(input, zone, { places, contacts, uses });
-    const condition = toConditionInput(action);
-
-    const named =
-      isRuled && subjects.length > 0 ? await options.readNamedUses?.(tx.wired, subjects) : [];
-
-    const names = await readNamesByShortID(named ?? [], tx.readShortID);
-
-    const ruling = pickConsent(consent, {
-      names,
-      input,
-      ruleRuling: (latestAfterSeq) =>
-        pickRuling(collectRulesSince(stored, action, latestAfterSeq), action, () => ({
-          condition,
-        })),
-      uses: collectNamedUses(uses, consent.leftOutOfOfferedRules),
-      resolveArguments: () => readOperationArguments(tx.wired, input.operation),
-    });
-
-    // Nobody sees a question from work with no action.
-    if (ruling.kind !== 'ask' || input.check.kind === 'reach') {
-      return ruling;
-    }
-
-    const cardOffers = await readCardOffers(options.cardOffers, tx.wired, input);
-
-    return buildOfferedAsk(ruling, cardOffers);
+    return readPolicyRuling(tx, input, stored, options);
   });
 
   return {

@@ -22,6 +22,9 @@ export function buildDeskFeature(ports: DeskPorts) {
     subjects: {
       account: { shortIDPrefix: 'acc', forget: 'plain' },
       line: { shortIDPrefix: 'lin', forget: 'plain' },
+
+      // What the work of an agent added to the desk ends with.
+      agent: { shortIDPrefix: 'agt', forget: 'plain' },
     },
     migrations: [],
   });

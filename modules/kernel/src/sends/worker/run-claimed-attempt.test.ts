@@ -11,7 +11,7 @@ import type { Harbour } from '../../test-utils/build-test-ferry.ts';
 import { createTestPassNetwork } from '../../test-utils/create-test-pass-network.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
-import type { Answer, DestinationRuling, FeatureNetwork } from '../../types.ts';
+import type { Answer, DestinationRuling, DirectoryEntry, FeatureNetwork } from '../../types.ts';
 
 async function setupTest() {
   const harbour: Harbour = {
@@ -33,6 +33,9 @@ async function setupTest() {
 
   const asks = { isAsking: false };
 
+  // The actors added beyond the installed ones, which a test can take out of the lookup.
+  const added = new Map<string, DirectoryEntry>();
+
   // Leaves the list of places out of each answer as it is written.
   const damage = { isOn: false };
 
@@ -41,6 +44,7 @@ async function setupTest() {
     features: [buildTestFerry(harbour), trips],
     network: net.network,
     workers: 'running',
+    findActor: (actorID) => added.get(actorID) ?? { state: 'missing' },
     scrubPayload: (event): JsonObject => {
       if (!damage.isOn || event.kind !== 'kernel.question-answered') {
         return event.payload;
@@ -85,6 +89,7 @@ async function setupTest() {
     net,
     denied,
     asks,
+    added,
     damage,
     you,
     readQuestions,
@@ -771,6 +776,46 @@ test('it gives no new place to an attempt whose work was stopped while it was ou
 
   expect(rulings).toStrictEqual([
     { kind: 'deny', reason: 'the work was stopped, so it goes to no new place' },
+  ]);
+});
+
+test('it gives no new place to an attempt whose actor the lookup lost while it was out', async () => {
+  const ctx = await setupTest();
+
+  const rulings: DestinationRuling[] = [];
+  const out = Promise.withResolvers<undefined>();
+  const landing = Promise.withResolvers<undefined>();
+  const helper = { id: 'helper-1', label: 'Fern' };
+
+  ctx.added.set(helper.id, {
+    state: 'active',
+    actor: helper,
+    lifetime: { type: 'trips.trip', id: 'trip-1' },
+  });
+
+  ctx.harbour.cross = async (_route, context) => {
+    out.resolve(undefined);
+
+    await landing.promise;
+
+    const ruling = await context.checkDestination('https://south.example/tickets');
+
+    rulings.push(ruling);
+
+    return 'crossed';
+  };
+
+  await ctx.host.capability(helper, ['ferry.cross']).act('ferry.cross', { route: 'north' });
+
+  await out.promise;
+
+  ctx.added.delete(helper.id);
+  landing.resolve(undefined);
+
+  await waitForQuiet();
+
+  expect(rulings).toStrictEqual([
+    { kind: 'deny', reason: "nixie can't resolve who asked for it, so it goes to no new place" },
   ]);
 });
 

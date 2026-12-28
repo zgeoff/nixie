@@ -7,6 +7,7 @@ import type { ActionsEnv } from '../act/types.ts';
 import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
+import { readActorHold } from '../holds/read-actor-hold.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
 import type { ActOptions, Actor, Listing, UntypedCapability } from '../types.ts';
 import { buildListing, isEntryResultKept } from './build-listing.ts';
@@ -276,6 +277,7 @@ const FOLLOW_EVERY_MS = 250;
 interface FollowScope {
   readonly isWholeLog: boolean;
   readonly features: ReadonlySet<string>;
+  readonly actorID: string;
   readonly cause: readonly SubjectRef[];
 }
 
@@ -291,10 +293,18 @@ async function* followLog(
   while (!signal.aborted) {
     const query = { afterSeq: cursor, limit: 100 };
 
-    const page = await deps.context.read(async (ktx) => ({
-      stopped: await readStoppedCause(ktx, scope.cause),
-      events: await deps.context.log.read(ktx.tx, query),
-    }));
+    // An actor the host can't resolve reads nothing until the lookup names it again.
+    const page = await deps.context.read(async (ktx) => {
+      const unbound = await readActorHold(ktx, deps.context, {
+        actorID: scope.actorID,
+        cause: scope.cause,
+      });
+
+      return {
+        stopped: await readStoppedCause(ktx, scope.cause),
+        events: unbound === null ? await deps.context.log.read(ktx.tx, query) : [],
+      };
+    });
 
     if (page.stopped !== null) {
       return;
@@ -327,6 +337,7 @@ function buildFollowScope(
   return {
     isWholeLog: grant.inspection,
     features: new Set(installed.map((entry) => entry.feature)),
+    actorID: grant.actor.id,
     cause: grant.cause,
   };
 }

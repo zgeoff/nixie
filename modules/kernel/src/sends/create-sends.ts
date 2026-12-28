@@ -450,7 +450,10 @@ async function readRowHolds(
 
   const facts = await readHoldFacts(ktx);
 
-  return readSendHolds(ktx, facts, row, send?.runsWhileHeld === true);
+  return readSendHolds(ktx, context, facts, {
+    row,
+    runsWhileHeld: send?.runsWhileHeld === true,
+  });
 }
 
 function readSends(ktx: KernelWriteTx, states: readonly SendState[]): Promise<SendRow[]> {

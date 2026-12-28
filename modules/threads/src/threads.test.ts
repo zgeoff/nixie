@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { defineFeature } from '@heynixie/kernel';
-import type { Actor, Ruling, SubjectID, SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { Actor, FindActor, Ruling, SubjectID, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { match } from 'ts-pattern';
@@ -37,10 +37,12 @@ import type {
 async function setupTest(
   workers: 'running' | 'manual' = 'manual',
   wakeTimes: ThreadsOptions['wakeLimit']['times'] = 4,
+  stepActor: ThreadsOptions['actorID'] = 'assistant',
 ) {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const screen: Actor = { id: 'screen', label: 'Wall screen' };
+  const scout: Actor = { id: 'scout', label: 'Scout' };
 
   const outside: Omit<YardOutside, 'plant'> & {
     digs: string[];
@@ -76,6 +78,12 @@ async function setupTest(
   const allow: Ruling = { kind: 'allow', reason: { text: 'fine', credits: [] } };
 
   const rulings = new Map<string, Ruling>();
+
+  // An agent added beside the installed actors. All its work ends with the job named for it.
+  const findActor: FindActor = (actorID) =>
+    actorID === scout.id
+      ? { state: 'active', actor: scout, lifetime: { type: 'bench.job', id: scout.id } }
+      : { state: 'missing' };
 
   // Runs at each named moment of a step, and in-attempt once a send has reached outside nixie.
   const at = (moment: string) => script.at?.(moment) ?? Promise.resolve();
@@ -144,7 +152,7 @@ async function setupTest(
     });
 
     const service = threads.create({
-      actorID: assistant.id,
+      actorID: stepActor,
       userID: user.id,
       operationsFor: (kind) =>
         match(kind)
@@ -177,6 +185,7 @@ async function setupTest(
     features: listFeatures(),
     services: [current.parts.service],
     actors: [user, assistant, screen],
+    findActor,
     workers,
     policy: (_wired, input) => {
       const ruling = input.check.kind === 'new' ? rulings.get(input.operation) : undefined;
@@ -395,6 +404,14 @@ async function setupTest(
       running.host.write(current.parts.bench.feature, (tx) =>
         tx.stopCause({ type: 'bench.job', id }),
       ),
+    holdJob: (id: string) =>
+      running.host.write(current.parts.bench.feature, (tx) =>
+        tx.hold({ type: 'bench.job', id }, 'the user is reading it'),
+      ),
+    releaseJob: (id: string) =>
+      running.host.write(current.parts.bench.feature, (tx) =>
+        tx.release({ type: 'bench.job', id }, 'the user is reading it'),
+      ),
     endBench: (id: string) =>
       running.host.write(current.parts.bench.feature, (tx) =>
         current.parts.bench.work.finish(tx.wired, id, { leave: 'ended' }),
@@ -472,6 +489,123 @@ async function setupTest(
     },
   };
 }
+
+test('it resolves the actor for each inbox after restart and leaves unbound work unread', async () => {
+  const actors = new Map([['press', 'screen']]);
+
+  const ctx = await setupTest('manual', 4, (_wired, id, cause) => {
+    const hasJob = cause.some((item) => item.type === 'bench.job' && item.id === id);
+    const actor = hasJob ? (actors.get(id) ?? null) : null;
+
+    return Promise.resolve(actor);
+  });
+
+  const seen: string[] = [];
+
+  ctx.script.bench = async (step) => {
+    seen.push(step.capability.actor.id);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('mill');
+  await ctx.tell('mill', 'Grind rye');
+  await ctx.openBench('press');
+  await ctx.tell('press', 'Press apples');
+  await ctx.runBench();
+
+  expect(seen).toStrictEqual(['screen']);
+
+  const before = await ctx.countLate('mill');
+
+  expect(before).toBe(1);
+
+  actors.set('mill', 'assistant');
+
+  await ctx.restart();
+  await ctx.runBench();
+
+  expect(seen).toStrictEqual(['screen', 'assistant']);
+
+  const after = await ctx.countLate('mill');
+
+  expect(after).toBe(0);
+});
+
+test('it starts no step for an added agent whose work was stopped', async () => {
+  const ctx = await setupTest('manual', 4, () => Promise.resolve('scout'));
+
+  const seen: string[] = [];
+
+  ctx.script.bench = (step) => {
+    seen.push(step.capability.actor.id);
+
+    return Promise.resolve();
+  };
+
+  await ctx.openBench('mill');
+  await ctx.tell('mill', 'Grind rye');
+  await ctx.stopJob('scout');
+  await ctx.runBench();
+
+  const left = await ctx.countLate('mill');
+
+  expect({ seen, left }).toStrictEqual({ seen: [], left: 1 });
+});
+
+test("it keeps nothing from a step once the agent's work is stopped under it", async () => {
+  const ctx = await setupTest('manual', 4, () => Promise.resolve('scout'));
+
+  const kept: string[] = [];
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    await ctx.stopJob('scout');
+
+    await step.commit(async (tx) => {
+      await tx.take(unread);
+
+      kept.push('taken');
+    });
+  };
+
+  await ctx.openBench('mill');
+  await ctx.tell('mill', 'Grind rye');
+  await ctx.runBench();
+
+  const left = await ctx.countLate('mill');
+
+  expect({ kept, left }).toStrictEqual({ kept: [], left: 1 });
+});
+
+test('it waits out a hold on an added agent, then steps', async () => {
+  const ctx = await setupTest('manual', 4, () => Promise.resolve('scout'));
+
+  const seen: string[] = [];
+
+  ctx.script.bench = async (step) => {
+    seen.push(step.capability.actor.id);
+
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openBench('mill');
+  await ctx.tell('mill', 'Grind rye');
+  await ctx.holdJob('scout');
+  await ctx.runBench();
+
+  const seenWhileHeld = [...seen];
+
+  await ctx.releaseJob('scout');
+  await ctx.runBench();
+
+  expect({ seenWhileHeld, seen }).toStrictEqual({ seenWhileHeld: [], seen: ['scout'] });
+});
 
 test('it hears a message, acts once, and answers', async () => {
   const ctx = await setupTest();

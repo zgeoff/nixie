@@ -89,7 +89,10 @@ export async function writeClaim(
   const installed = deps.context.operations.get(row.operation);
   const send = installed?.operation.send;
 
-  const holds = await readSendHolds(ktx, facts, row, send?.runsWhileHeld === true);
+  const holds = await readSendHolds(ktx, deps.context, facts, {
+    row,
+    runsWhileHeld: send?.runsWhileHeld === true,
+  });
 
   if (holds.length > 0 || isSendAway(deps.context.operations, row)) {
     return 'unchecked';

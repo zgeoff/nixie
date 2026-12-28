@@ -1,5 +1,6 @@
 import { pick } from '@zgeoff/std';
 import type { JsonValue } from '../core-tier/types.ts';
+import { readActorHold } from '../holds/read-actor-hold.ts';
 import { readHolds } from '../holds/read-holds.ts';
 import { writeHeldAnswer } from '../holds/write-held-answer.ts';
 import type {
@@ -15,7 +16,7 @@ import { addEdits } from './add-edits.ts';
 import { applyAction } from './apply-action.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { buildPolicyFacts } from './build-policy-facts.ts';
-import { FORGOTTEN_REASON } from './constants.ts';
+import { FORGOTTEN_REASON, UNBOUND_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
@@ -292,7 +293,17 @@ async function writeClaim(
   const approved = claim.approved;
 
   // What the action uses as it was approved, so a hold on one of them keeps the approval.
-  const by = await readHolds(ktx, [...approved.facts.cause, ...(approved.facts.impact.uses ?? [])]);
+  const held = await readHolds(ktx, [
+    ...approved.facts.cause,
+    ...(approved.facts.impact.uses ?? []),
+  ]);
+
+  const unbound = await readActorHold(ktx, deps.context, {
+    actorID: approved.facts.actor.id,
+    cause: approved.facts.cause,
+  });
+
+  const by = unbound === null ? held : [...held, unbound];
 
   if (by.length > 0) {
     // Record the approval under the same writer that saw the hold. A cancellation can then
@@ -463,6 +474,20 @@ async function writeApproved(
 ): Promise<ResumeResult> {
   const request = approved.request;
   const view = approved.view;
+
+  // A prepare can outlast the lookup's answer for who asked, and nothing of theirs then commits.
+  const unbound = await readActorHold(ktx, deps.context, {
+    actorID: view.actor.id,
+    cause: view.cause,
+  });
+
+  if (unbound !== null) {
+    return writeFailed(ktx, {
+      actionID: request.actionID,
+      reason: UNBOUND_REASON,
+      reads: approved.prepared.reads,
+    });
+  }
 
   const judged = await judgeAction(deps, ktx, ktx.wired, {
     installed: approved.installed,

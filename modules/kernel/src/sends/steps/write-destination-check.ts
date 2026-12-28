@@ -1,4 +1,5 @@
 import { withWriteSkippingWait } from '../../act/with-write-skipping-wait.ts';
+import { readActorHold } from '../../holds/read-actor-hold.ts';
 import { parseFoundPlace } from '../../places/parse-found-place.ts';
 import type { ContactPlace, Destination, DestinationRuling } from '../../types.ts';
 import type { SendsDeps } from '../types.ts';
@@ -43,6 +44,14 @@ export async function writeDestinationCheck(
       return 'stopped';
     }
 
+    const action = await deps.parts().actions.readActionFacts(ktx, claim.actionID);
+
+    const unbound = action === null ? null : await readActorHold(ktx, deps.context, action);
+
+    if (unbound !== null) {
+      return 'unbound';
+    }
+
     return deps.parts().actions.checkPolicy(ktx, {
       actionID: claim.actionID,
       marks,
@@ -58,6 +67,10 @@ export async function writeDestinationCheck(
 
   if (checked === 'stopped') {
     return buildDenial('the work was stopped, so it goes to no new place');
+  }
+
+  if (checked === 'unbound') {
+    return buildDenial("nixie can't resolve who asked for it, so it goes to no new place");
   }
 
   // Such as an action forgotten while the attempt was out, so nothing can allow another place.

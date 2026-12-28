@@ -72,6 +72,7 @@ import type {
   JudgedImpact,
   KernelScope,
   LeftOut,
+  ListedActor,
   Log,
   Outbox,
   Policy,
@@ -138,8 +139,8 @@ export interface FeatureTxScope {
   readonly forget: (tx: WriteTransaction, subject: SubjectRef) => Promise<ForgetResult>;
   readonly dropWords: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
 
-  // The cause of the action the transaction runs for, or empty outside an action. actionID is the
-  // action that is still to give its result, in a port it calls too, or null.
+  // The subjects that tell this action's work from other work, or empty outside an action. actionID
+  // is the action that is still to give its result, in a port it calls too, or null.
   readonly cause: readonly SubjectRef[];
   readonly actionID: ActionID | null;
   readonly readOpenQuestions: (
@@ -321,6 +322,17 @@ export interface KernelContext {
 
   // The places that the rules keep background work from now.
   readonly refusedPlaces: RefusedPlaces;
+
+  // The subject that all of an added actor's work shares, or null for every other actor.
+  readonly findLifetime: (actorID: string) => SubjectRef | null;
+
+  // Whether work under the cause may go on as the actor, and the added actors to name.
+  readonly isActorBound: (actorID: string, cause: readonly SubjectRef[]) => boolean;
+  readonly isActorRetired: (actorID: string) => boolean;
+  readonly listAddedActors: () => readonly ListedActor[];
+
+  // The subject types whose subjects each name one assignment of work.
+  readonly workTypes: ReadonlySet<string>;
 
   // The user's actor ID.
   readonly yourActorID: string;

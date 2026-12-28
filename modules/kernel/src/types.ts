@@ -484,6 +484,10 @@ interface SubjectDecl {
   // as a session, so the user's forget refuses it and names the feature. 'widens': the forget lets
   // nixie do more, as a deny's does, so it counts as widening access. 'plain': neither.
   readonly forget: 'plain' | 'never' | 'widens';
+
+  // Each subject of the type names one assignment of work. Only work under the same ones may take back
+  // what an assignment asked, so declare it on the type that the owning feature puts in a cause.
+  readonly identifiesWork?: true;
 }
 
 export type SubjectDecls = Readonly<Record<string, SubjectDecl>>;

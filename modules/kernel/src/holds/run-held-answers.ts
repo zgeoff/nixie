@@ -7,6 +7,7 @@ import { answerQuestion } from '../questions/answer-question.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import type { QuestionID } from '../types.ts';
 import { parseHeldAnswer } from './parse-held-answer.ts';
+import { readActorHold } from './read-actor-hold.ts';
 import { readHolds } from './read-holds.ts';
 import type { HeldAnswerRow } from './types.ts';
 import { writeHeldAnswerDropped } from './write-held-answer-dropped.ts';
@@ -80,7 +81,7 @@ async function readReadyAnswer(
   parts: KernelParts,
   row: HeldAnswerRow,
 ): Promise<ReadyAnswer | null> {
-  const isReady = await readIsReady(ktx, parts, row);
+  const isReady = await readIsReady(ktx, context, parts, row);
 
   if (!isReady) {
     return null;
@@ -102,6 +103,7 @@ async function readReadyAnswer(
 // Whether nothing holds the work that the answer lets go on.
 async function readIsReady(
   ktx: KernelReadTx,
+  context: KernelContext,
   parts: KernelParts,
   row: HeldAnswerRow,
 ): Promise<boolean> {
@@ -126,5 +128,14 @@ async function readIsReady(
 
   const holds = await readHolds(ktx, [...(action?.cause ?? []), ...uses]);
 
-  return holds.length === 0;
+  if (holds.length > 0 || action === null) {
+    return holds.length === 0;
+  }
+
+  const unbound = await readActorHold(ktx, context, {
+    actorID: action.actor.id,
+    cause: action.cause,
+  });
+
+  return unbound === null;
 }

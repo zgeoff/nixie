@@ -367,7 +367,14 @@ export const KERNEL_OP_SCHEMAS = {
   }) satisfies z.ZodType<QuestionsFilter>,
   questions: z.array(question),
   actorsRequest: z.strictObject({}) satisfies z.ZodType<Readonly<Record<string, never>>>,
-  actors: z.array(z.object({ id: z.string(), role: z.string(), label: z.string() })),
+  actors: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      role: z.string().exactOptional(),
+      state: z.enum(['active', 'retired']).exactOptional(),
+    }),
+  ),
   activityRequest: z
     .strictObject({
       afterSeq: cursor

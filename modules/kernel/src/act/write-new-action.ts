@@ -1,6 +1,7 @@
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { EventEnvelope, JsonValue, SubjectRef } from '../core-tier/types.ts';
+import { readActorHold } from '../holds/read-actor-hold.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult, JudgedImpact, Ruling } from '../types.ts';
 import { applyAction } from './apply-action.ts';
@@ -73,6 +74,19 @@ export function writeNewAction(
   action: NewAction,
 ): Promise<ActionResult | RunOutside> {
   return withWriteSkippingWait(deps, async (ktx, marks) => {
+    // Only a ruled action goes on to ask or to apply. A failed or revoked one records how it ended.
+    const unbound =
+      action.before.kind === 'ruled'
+        ? await readActorHold(ktx, deps.context, {
+            actorID: action.request.actor.id,
+            cause: action.request.cause,
+          })
+        : null;
+
+    if (unbound !== null) {
+      throw new ActionStoppedError();
+    }
+
     if (action.claimed !== null) {
       if (action.run.signal.aborted) {
         return { kind: 'failed', actionID: action.claimed.actionID, reason: FORGOTTEN_REASON };

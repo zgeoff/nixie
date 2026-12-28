@@ -32,6 +32,34 @@ async function setupTest() {
         ),
       ),
 
+    // Whether an ask rule that names only the elder decides an approval of a newcomer's shelf move.
+    readIsBoundDecided: (ceilingID: string | null) =>
+      desk.testHost.read(desk.rules.feature, (tx) =>
+        readIsDecided(
+          {
+            placeLists: {},
+            readZone: () => Promise.resolve('UTC'),
+            readCeiling: () => Promise.resolve(ceilingID),
+          },
+          tx,
+          [buildMockStoredRule({ name: 'shelves', ruling: 'ask', actors: ['elder'] })],
+          {
+            kept: {
+              operation: 'shelf.move',
+              effects: ['shelf.move'],
+              actor: { id: 'newcomer', label: 'the newcomer' },
+              causeTypes: [],
+              change: { changesData: true, undoable: false, widensAccess: false },
+              destinations: [],
+              contacts: [],
+              uses: [],
+              args: {},
+            },
+            taken: { contentArgs: [], pins: {}, argumentNames: [], isBrought: false },
+          },
+        ),
+      ),
+
     // Whether the rule decides an approval of a shelf move whose price nobody knew.
     readIsUnpricedDecided: (rule: Pick<RuleBody, 'ruling' | 'impact'>) =>
       desk.testHost.read(desk.rules.feature, (tx) =>
@@ -102,4 +130,14 @@ test('it counts a rule on an argument that the action left out', async () => {
   );
 
   expect(isAsked).toBe(true);
+});
+
+test.each([
+  [null, false],
+  ['elder', true],
+])('it takes an ask of the ceiling %p as deciding: %p', async (ceilingID, expected) => {
+  const ctx = await setupTest();
+  const isDecided = await ctx.readIsBoundDecided(ceilingID);
+
+  expect(isDecided).toBe(expected);
 });
