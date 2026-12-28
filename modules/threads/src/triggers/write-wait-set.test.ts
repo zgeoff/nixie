@@ -740,6 +740,35 @@ test('it keeps the wait for the same match, whatever the order of its fields, wi
   });
 });
 
+test('it sets no wait on another thread for a trigger that the thread which asks had to go without until it ended', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.open('chores/b');
+  await ctx.begin('chores/a', ['threads.wait']);
+  await ctx.finish('chores/a', 'ended');
+
+  const set = await ctx.actAs('chores/a', 'threads.wait', {
+    when: { on: 'post.arrived', match: {} },
+    threadID: 'chores/b',
+  });
+
+  expect(set).toMatchObject({ kind: 'invalid' });
+});
+
+test('it holds a script to what its starter had when the script starts after the starter ended', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.begin('chores/a', ['threads.wait']);
+  await ctx.finish('chores/a', 'ended');
+
+  const cause = await ctx.startScript('script-1', 'chores/a', []);
+  const set = await ctx.actIn(cause, 'threads.wait', { when: { on: 'post.arrived', match: {} } });
+
+  expect(set).toMatchObject({ kind: 'invalid' });
+});
+
 test('it makes a new wait for the same match once the first is past its end', async () => {
   const ctx = await setupTest();
 

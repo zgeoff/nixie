@@ -208,8 +208,8 @@ interface Held extends ToolReach {
 
 const storedOperations = z.array(z.string());
 
-// What the asking work may hand on. A run lets go of its limits as it ends, and a script that the
-// work started can still ask later, so the limits kept on the inbox hold beside the thread's.
+// What the asking work may hand on. The limits kept on the inbox tell whether the work was narrowed,
+// and hold beside the thread's.
 async function readHeld(
   tx: WriteTx<ChatScope>,
   parts: ThreadParts,

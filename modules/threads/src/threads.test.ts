@@ -2899,6 +2899,53 @@ test('it keeps what a job was not given from every job it starts', async () => {
   });
 });
 
+test('it keeps what a job was not given from what starts after the job ended', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+
+  await ctx.beginDesk('home', {
+    runID: 'run-1',
+    operations: ['yard.dig', 'yard.plant'],
+    onlyUses: [{ type: 'yard.seed', in: ['peas'] }],
+  });
+
+  await ctx.finishDesk('home', 'ended');
+  await ctx.openDesk('task', 'home');
+
+  const allowed = await ctx.readAllowed('task');
+
+  expect(allowed).toStrictEqual({
+    operations: ['yard.dig', 'yard.plant'],
+    triggers: [],
+    onlyUses: [{ type: 'yard.seed', in: ['peas'] }],
+    withheld: ['yard.fetch', 'yard.unlock', 'yard.measure'],
+  });
+});
+
+test('it lets go of what a job was narrowed to when the job leaves its thread open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openDesk('home');
+
+  await ctx.beginDesk('home', {
+    runID: 'run-1',
+    operations: ['yard.dig'],
+    onlyUses: [{ type: 'yard.seed', in: ['peas'] }],
+  });
+
+  await ctx.finishDesk('home', 'open');
+
+  const allowed = await ctx.readAllowed('home');
+
+  expect(allowed).toStrictEqual({
+    operations: ['yard.dig', 'yard.fetch', 'yard.plant', 'yard.unlock', 'yard.measure'],
+    triggers: [],
+    onlyUses: [],
+    withheld: [],
+  });
+});
+
 test('it reads what a thread may do as null for a thread nixie does not know', async () => {
   const ctx = await setupTest();
   const allowed = await ctx.readAllowed('nowhere');

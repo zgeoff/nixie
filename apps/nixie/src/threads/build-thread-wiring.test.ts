@@ -1,19 +1,22 @@
 import { expect, test } from 'bun:test';
+import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { openTestProcess } from '@heynixie/script-replay/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { systemIDs } from '../start/system-ids.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 
 async function setupTest() {
   const testHost = await startAssistantTestHost([], {
-    isStoreInMemory: true,
     scripts: { runtime: createFakeRuntime().runtime, process: await openTestProcess() },
   });
 
-  const nixie = testHost.nixie;
+  let nixie = testHost.nixie;
   const scripted = testHost.scripted;
 
   const briefs = {
@@ -52,8 +55,26 @@ async function setupTest() {
       ?.tools.map((tool) => tool.name)
       .toSorted();
 
+  const readOnlyCard = async () => {
+    const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done', `the questions ended ${open.kind}`);
+
+    const [card, ...others] = open.value;
+
+    invariant(card?.description.kind === 'drawn' && others.length === 0, 'one card is open');
+
+    return {
+      id: card.id,
+      version: card.description.version,
+      fields: card.description.value.fields,
+    };
+  };
+
   return {
-    nixie,
+    get nixie() {
+      return nixie;
+    },
     isCheck,
     isMain,
     isTask,
@@ -125,6 +146,80 @@ async function setupTest() {
       await nixie.you.act('conversation.post', { text: 'Compare the sailings.' });
 
       await waitForScript();
+    },
+
+    // Has the main chat start a check with the tools, which uses one and then fails at its next request.
+    failCheck: async (tools: readonly string[], use: ScriptedToolUse) => {
+      scripted.push(
+        {
+          when: isMain,
+          toolUses: [
+            {
+              name: 'threads_create',
+              input: { message: briefs.check, tools: [...tools], returnOn: 'none' },
+            },
+          ],
+        },
+        { when: isCheck, toolUses: [use] },
+        { when: isCheck, fail: { error: 'invalid_request', detail: 'the request is malformed' } },
+        { when: isMain, text: 'I started a check.' },
+      );
+
+      await nixie.you.act('conversation.post', { text: 'Compare the sailings.' });
+
+      await waitForScript();
+
+      await waitFor(async () => {
+        const found = await nixie.you.act('conversation.find', {});
+
+        expect(found).toMatchObject({
+          value: { items: expect.arrayContaining([expect.objectContaining({ state: 'failed' })]) },
+        });
+      });
+    },
+
+    // Stops nixie, and starts it again on the same store.
+    restart: async () => {
+      await nixie.stop({ graceMs: 0 });
+
+      const started = await startInlineNixie(
+        {
+          dataPath: join(testHost.folder, 'nixie.db'),
+          rootKeyPath: join(testHost.folder, 'root.key'),
+          homeZone: 'UTC',
+        },
+        {
+          clock: testHost.clock,
+          ids: systemIDs,
+          log: throwHookFailure,
+          model: testHost.model,
+          scripts: { runtime: createFakeRuntime().runtime, process: await openTestProcess() },
+        },
+      );
+
+      invariant(started.kind === 'started', `the restart ended ${JSON.stringify(started)}`);
+
+      testHost.replaceHost(started.nixie);
+
+      nixie = started.nixie;
+    },
+
+    // The fields of the one open card, as it is drawn now.
+    readCardFields: async () => {
+      const card = await readOnlyCard();
+
+      return card.fields;
+    },
+    approveCard: async () => {
+      const card = await readOnlyCard();
+
+      const answered = await nixie.you.act('kernel.answer', {
+        questionID: card.id,
+        choice: 'approve',
+        seenDescriptionVersion: card.version,
+      });
+
+      invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
     },
 
     // Creates a task with no tools, which rests until a message.
@@ -359,6 +454,62 @@ test('it shows on the card of a task that a check starts only what the check can
         },
       },
     ],
+  });
+});
+
+test('it gives a task only what its check had when you approve it after the check failed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.askBefore('tasks.create');
+
+  await ctx.failCheck(['tasks_create', 'notebook_read'], {
+    name: 'tasks_create',
+    input: { name: 'Audit the day', brief: 'Say how it went.', ongoing: true },
+  });
+
+  const card = await ctx.readCardFields();
+
+  await ctx.approveCard();
+
+  const tasks = await ctx.readTasks();
+
+  expect({ card, tasks }).toMatchObject({
+    card: [
+      { label: 'Name', value: 'Audit the day' },
+      { label: 'Brief', value: 'Say how it went.' },
+      { label: 'Tools', value: 'notebook.read' },
+      { label: 'Reads the memory', value: 'No' },
+    ],
+    tasks: [{ name: 'Audit the day', tools: ['notebook_read'] }],
+  });
+});
+
+test('it gives a task only what its failed check had when nixie restarts before you approve it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.askBefore('tasks.create');
+
+  await ctx.failCheck(['tasks_create', 'notebook_read'], {
+    name: 'tasks_create',
+    input: { name: 'Audit the day', brief: 'Say how it went.', ongoing: true },
+  });
+
+  await ctx.restart();
+
+  const card = await ctx.readCardFields();
+
+  await ctx.approveCard();
+
+  const tasks = await ctx.readTasks();
+
+  expect({ card, tasks }).toMatchObject({
+    card: [
+      { label: 'Name', value: 'Audit the day' },
+      { label: 'Brief', value: 'Say how it went.' },
+      { label: 'Tools', value: 'notebook.read' },
+      { label: 'Reads the memory', value: 'No' },
+    ],
+    tasks: [{ name: 'Audit the day', tools: ['notebook_read'] }],
   });
 });
 

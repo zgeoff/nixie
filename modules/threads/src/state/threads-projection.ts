@@ -17,7 +17,7 @@ const MESSAGE_KINDS: ReadonlySet<string> = new Set([
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: 7,
+  version: 8,
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();
@@ -110,14 +110,17 @@ async function writeThreadEvent(
     .with({ kind: THREAD_KINDS.finished }, async (parsed) => {
       const clear = parsed.clear;
 
+      // An ended thread begins no other run, so it keeps what its last one was narrowed to. A card of
+      // the thread can still be approved, and it gives away no more than the thread had.
+      const limits = clear.state === 'ended' ? {} : { operations: null, only_uses: '[]' };
+
       await db
         .updateTable('threads_threads')
         .set((eb) => ({
+          ...limits,
           state: clear.state,
           run_type: null,
           run_id: null,
-          operations: null,
-          only_uses: '[]',
           max_actions: '{}',
           epoch: eb('epoch', '+', 1),
           is_stepping: 0,

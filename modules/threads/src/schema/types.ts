@@ -24,10 +24,11 @@ export interface ThreadsTables {
     run_type: string | null;
     run_id: string | null;
 
-    // JSON: the operations the run was narrowed to, or null for the whole column.
+    // JSON: the operations the run was narrowed to, or null for the whole column. An ended thread keeps
+    // those of its last run.
     operations: string | null;
 
-    // JSON: the run's own onlyUses.
+    // JSON: the run's own onlyUses, which an ended thread keeps too.
     only_uses: string;
 
     // JSON: how often the run may act, by operation.

@@ -54,8 +54,6 @@ export async function resolveRecipientInbox(
     isBlind: last.is_blind === 1,
     operations:
       last.operations === null ? null : storedOperations.parse(JSON.parse(last.operations)),
-
-    // A limit to some of a server's tools ends with the run it was set on, so the inbox keeps it.
     onlyUses: useLimitsSchema.parse(JSON.parse(last.only_uses)),
 
     // What the work before could not do stays with its thread, so the follow-up starts from it.

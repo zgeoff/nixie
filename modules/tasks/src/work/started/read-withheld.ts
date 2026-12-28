@@ -4,8 +4,8 @@ import type { TasksScope } from '../../types.ts';
 import type { TaskParts } from '../types.ts';
 
 // The operations and triggers that a thread an action works for was not given, such as a check that
-// was started with a few tools. A check lets go of its limit as it ends, and a script that it started
-// keeps the limit on a thread of its own, so each thread counts. Empty for the user, who has none.
+// was started with a few tools and may since have ended. A script and the work that started it are
+// each a thread, and each counts. Empty for the user, who has none.
 export async function readWithheld(
   tx: ReadTx<TasksScope>,
   parts: Pick<TaskParts, 'work'>,
