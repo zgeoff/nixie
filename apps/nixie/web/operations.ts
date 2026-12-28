@@ -230,7 +230,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Changes an agent's name, persona, instructions, model, shared memory or tools. A field left out stays as it is, and null clears a persona, instructions or model.
+    // Changes an agent's name, persona, instructions, model, shared memory or tools. A field left out stays as it is, and null clears a persona, instructions or model. Taking away a tool or shared memory stops the agent's work and withdraws what it asked.
     // effects: agents.edit
     readonly 'agents.edit': {
       readonly input: {

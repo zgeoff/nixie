@@ -9,5 +9,6 @@ export const identityClearSchema = z.object({
   lifetimeID: z.string().nullable(),
 });
 
-// What a restore adds to its event, which also outlives the words.
-export const restoreClearSchema = z.object({ lifetimeID: z.string() });
+// The new lifetime that a restore, or an edit that narrows a grant, adds to its event, which also
+// outlives the words. Other edits add none.
+export const replacedLifetimeSchema = z.object({ lifetimeID: z.string().optional() });

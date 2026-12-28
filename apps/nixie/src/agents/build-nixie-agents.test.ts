@@ -439,6 +439,37 @@ test('it names a forgotten agent under no name, so what it did keeps an actor', 
   expect(listed.value).toContainEqual({ id: agent.actor.id, label: 'an agent', state: 'retired' });
 });
 
+test('it withdraws the waiting card of an agent when you take its tool away', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  const note = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' });
+
+  invariant(note.kind === 'done', 'the note is written');
+
+  const asked = await nixie.host
+    .capability(agent.actor, ['notebook.forget'])
+    .act('notebook.forget', { noteID: note.value.noteID, version: 1 });
+
+  invariant(asked.kind === 'asked', `the forget ended ${asked.kind}`);
+
+  const edited = await nixie.you.act('agents.edit', {
+    agentID: agent.agentID,
+    version: 1,
+    tools: [],
+  });
+
+  invariant(edited.kind === 'done', () => `the edit ended ${JSON.stringify(edited)}`);
+
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
+
+  expect(open.value).toStrictEqual([]);
+});
+
 test('it knows each agent and its actor again at the next start', async () => {
   const ctx = await setupTest();
   const agent = await ctx.createAgent({ tools: ['reminders_set'] });

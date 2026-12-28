@@ -2,15 +2,15 @@ import { parseStored } from '@heynixie/kernel';
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
-import { RESTORED_KIND, WRITTEN_KIND } from '../constants.ts';
-import { identityClearSchema, restoreClearSchema } from '../schema/identity-clear-schema.ts';
+import { EDITED_KIND, RESTORED_KIND, WRITTEN_KIND } from '../constants.ts';
+import { identityClearSchema, replacedLifetimeSchema } from '../schema/identity-clear-schema.ts';
 import type { AgentsTables } from './types.ts';
 
 // Reads only the envelope, so a rebuild over erased words keeps every actor's agent.
 export const identityProjection: Projection<AgentsTables> = {
   name: 'agent-identities',
-  version: 2,
-  kinds: [WRITTEN_KIND, RESTORED_KIND],
+  version: 3,
+  kinds: [WRITTEN_KIND, EDITED_KIND, RESTORED_KIND],
   reset: async (db) => {
     await db.deleteFrom('agents_identities').execute();
   },
@@ -27,13 +27,17 @@ type Envelope = Pick<EventEnvelope, 'kind' | 'clear' | 'seq' | 'subject'>;
 // A rebuild meets an erased event only as a forget, so both paths write the same.
 function writeIdentity(db: Transaction<AgentsTables>, event: Envelope): Promise<void> {
   return match(event.kind)
-    .with(RESTORED_KIND, () => writeLifetime(db, event))
+    .with(EDITED_KIND, RESTORED_KIND, () => writeLifetime(db, event))
     .otherwise(() => writeRegistered(db, event));
 }
 
-// A forget meets old restores again, so only a newer event replaces the lifetime.
+// A forget meets old events again, so only a newer one replaces the lifetime.
 async function writeLifetime(db: Transaction<AgentsTables>, event: Envelope): Promise<void> {
-  const clear = parseStored(event.kind, restoreClearSchema, event.clear);
+  const clear = parseStored(event.kind, replacedLifetimeSchema, event.clear);
+
+  if (clear.lifetimeID === undefined) {
+    return;
+  }
 
   await db
     .updateTable('agents_identities')

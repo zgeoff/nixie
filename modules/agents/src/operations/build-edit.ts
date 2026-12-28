@@ -1,8 +1,10 @@
-import type { ActionOrigin, DescriptionField, Operation } from '@heynixie/kernel';
+import type { ActionOrigin, DescriptionField, Operation, SubjectRef } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { AGENT_SUBJECT_TYPE } from '../constants.ts';
+import { isNarrowerGrant } from '../grant/is-narrower-grant.ts';
 import { pickGrant } from '../grant/pick-grant.ts';
 import { readNameRefusal } from '../grant/read-name-refusal.ts';
 import type { AgentBody } from '../schema/agent-body-schema.ts';
@@ -19,7 +21,7 @@ export function buildEdit(
 ): Operation<AgentsScope, EditInput, z.infer<typeof editOutputSchema>, AgentRefusal> {
   return {
     description:
-      "Changes an agent's name, persona, instructions, model, shared memory or tools. A field left out stays as it is, and null clears a persona, instructions or model.",
+      "Changes an agent's name, persona, instructions, model, shared memory or tools. A field left out stays as it is, and null clears a persona, instructions or model. Taking away a tool or shared memory stops the agent's work and withdraws what it asked.",
     input: editInputSchema,
     output: editOutputSchema,
     refusal: agentRefusalSchema,
@@ -53,11 +55,24 @@ export function buildEdit(
         return refuse(plan.refusal);
       }
 
+      const subject = { type: AGENT_SUBJECT_TYPE, id: input.agentID } as const;
+
+      // The host puts the lifetime in the cause of each capability, so a narrower grant takes a new
+      // one.
+      const replacement = plan.superseded === null ? {} : { clear: { lifetimeID: tx.newID() } };
+
       const written = await parts.versions.edit(
         tx,
-        { type: AGENT_SUBJECT_TYPE, id: input.agentID },
+        subject,
         { base: input.version, body: plan.body },
+        replacement,
       );
+
+      if (written.kind === 'applied' && plan.superseded !== null) {
+        // In the same transaction, so no capability of the wider grant outlives it, and its waiting
+        // cards and unstarted sends end with it.
+        await tx.stopCause(plan.superseded);
+      }
 
       return match(written)
         .with({ kind: 'applied' }, (applied) => done({ version: applied.item.version }))
@@ -75,7 +90,13 @@ export function buildEdit(
 }
 
 type EditPlan =
-  | { readonly kind: 'planned'; readonly body: AgentBody }
+  | {
+      readonly kind: 'planned';
+      readonly body: AgentBody;
+
+      // the lifetime whose work ends, when the edit narrows the grant
+      readonly superseded: (SubjectRef & { readonly type: 'agents.lifetime' }) | null;
+    }
   | { readonly kind: 'refused'; readonly refusal: AgentRefusal };
 
 interface EditRequest {
@@ -150,16 +171,23 @@ async function readEditPlan(
     }
   }
 
+  const body = {
+    name: input.name ?? current.name,
+    persona: input.persona === undefined ? current.persona : input.persona,
+    instructions: input.instructions === undefined ? current.instructions : input.instructions,
+    model: input.model === undefined ? current.model : input.model,
+    sharedMemory: input.memory ?? current.sharedMemory,
+    operations: grant === null ? current.operations : grant.operations,
+  };
+
+  const lifetimeID = stored.row.lifetime_id;
+
+  invariant(lifetimeID !== null, 'an added agent has a lifetime');
+
   return {
     kind: 'planned',
-    body: {
-      name: input.name ?? current.name,
-      persona: input.persona === undefined ? current.persona : input.persona,
-      instructions: input.instructions === undefined ? current.instructions : input.instructions,
-      model: input.model === undefined ? current.model : input.model,
-      sharedMemory: input.memory ?? current.sharedMemory,
-      operations: grant === null ? current.operations : grant.operations,
-    },
+    body,
+    superseded: isNarrowerGrant(current, body) ? { type: 'agents.lifetime', id: lifetimeID } : null,
   };
 }
 

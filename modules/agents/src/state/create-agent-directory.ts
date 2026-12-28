@@ -10,12 +10,15 @@ import {
   WRITTEN_KIND,
 } from '../constants.ts';
 import { agentBodySchema } from '../schema/agent-body-schema.ts';
-import { identityClearSchema, restoreClearSchema } from '../schema/identity-clear-schema.ts';
+import { identityClearSchema, replacedLifetimeSchema } from '../schema/identity-clear-schema.ts';
 import type { HeldDirectory, RegisteredActor } from '../types.ts';
 
 interface Held {
   readonly actorID: string;
   readonly lifetimeID: string;
+
+  // the event that gave the lifetime
+  readonly lifetimeSeq: number;
   readonly isRetired: boolean;
 
   // the event that last registered, retired or restored the agent
@@ -68,6 +71,7 @@ export function createAgentDirectory(): HeldDirectory {
     held.set(agentID, {
       actorID: clear.actorID,
       lifetimeID: clear.lifetimeID,
+      lifetimeSeq: event.seq,
       isRetired: false,
       stateSeq: event.seq,
       isForgotten: false,
@@ -81,24 +85,24 @@ export function createAgentDirectory(): HeldDirectory {
   const applyState = (event: Envelope) => {
     const before = held.get(event.subject.id);
 
-    if (before === undefined || event.seq <= before.stateSeq) {
-      return;
+    if (before !== undefined && event.seq > before.stateSeq) {
+      const isRetired = event.kind === RETIRED_KIND;
+
+      held.set(event.subject.id, { ...before, isRetired, stateSeq: event.seq });
     }
+  };
 
-    if (event.kind === RETIRED_KIND) {
-      held.set(event.subject.id, { ...before, isRetired: true, stateSeq: event.seq });
+  const applyLifetime = (event: Envelope) => {
+    const clear = parseStored(event.kind, replacedLifetimeSchema, event.clear);
+    const before = held.get(event.subject.id);
 
-      return;
+    if (clear.lifetimeID !== undefined && before !== undefined && event.seq > before.lifetimeSeq) {
+      held.set(event.subject.id, {
+        ...before,
+        lifetimeID: clear.lifetimeID,
+        lifetimeSeq: event.seq,
+      });
     }
-
-    const clear = parseStored(event.kind, restoreClearSchema, event.clear);
-
-    held.set(event.subject.id, {
-      ...before,
-      lifetimeID: clear.lifetimeID,
-      isRetired: false,
-      stateSeq: event.seq,
-    });
   };
 
   const applyForget = (event: Envelope) => {
@@ -112,6 +116,10 @@ export function createAgentDirectory(): HeldDirectory {
       } else {
         applyName(event, null);
       }
+    }
+
+    if (event.kind === EDITED_KIND || event.kind === RESTORED_KIND) {
+      applyLifetime(event);
     }
 
     const after = held.get(event.subject.id);
@@ -151,6 +159,10 @@ export function createAgentDirectory(): HeldDirectory {
           applyState(event);
         } else {
           applyName(event, pickReadableName(event));
+        }
+
+        if (event.kind === EDITED_KIND || event.kind === RESTORED_KIND) {
+          applyLifetime(event);
         }
       },
 
