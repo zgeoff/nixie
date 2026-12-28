@@ -150,7 +150,7 @@ test.each([
   });
 });
 
-test('it rejects an effort the listed model cannot use', () => {
+test('it keeps the first choice when the model no longer lists its effort', () => {
   const settings = readNixieSettings({
     ...setupTest().full,
     NIXIE_MODEL_API: 'openai-responses',
@@ -161,8 +161,19 @@ test('it rejects an effort the listed model cannot use', () => {
   }).settings;
 
   expect(pickModelSettings(settings)).toStrictEqual({
-    kind: 'invalid',
-    issue: 'gpt-4.1 does not support max, so set NIXIE_MODEL_EFFORT to medium',
+    kind: 'set',
+    settings: {
+      choice: { provider: 'openai-key', model: 'gpt-4.1', effort: 'max' },
+      home: null,
+      homeModels: [],
+      keyPath: '/run/secrets/model-key',
+      impdURL: 'http://127.0.0.1:7070',
+      impdTokenPath: '/run/secrets/impd-token',
+      image: `guest@sha256:${'a'.repeat(64)}`,
+      codeImage: null,
+      computerImage: null,
+      renderImage: null,
+    },
   });
 });
 

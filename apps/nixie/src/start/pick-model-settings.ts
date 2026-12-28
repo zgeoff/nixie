@@ -10,7 +10,6 @@ import type { FirstModel } from '@heynixie/models';
 import { isOneOf } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { NixieEnvSettings } from '../types.ts';
-import { listShippedProviders } from './list-shipped-providers.ts';
 import { pickHomeModels } from './pick-home-models.ts';
 import type { ListedHomeModel } from './pick-home-models.ts';
 
@@ -274,17 +273,6 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   const choice = { provider, model: profile.model, effort: profile.effort };
 
   if (provider !== 'home') {
-    const offered = listShippedProviders()
-      .find((candidate) => candidate.id === provider)
-      ?.models.find((candidate) => candidate.id === profile.model);
-
-    if (offered !== undefined && !offered.efforts.includes(profile.effort)) {
-      return {
-        kind: 'invalid',
-        issue: `${profile.model} does not support ${profile.effort}, so set NIXIE_MODEL_EFFORT to ${offered.efforts.join(' or ')}`,
-      };
-    }
-
     return { kind: 'set', settings: { choice, home: null, homeModels, keyPath, ...sandbox } };
   }
 
