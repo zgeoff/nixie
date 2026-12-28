@@ -21,7 +21,6 @@ interface ProviderSpec<Connect> {
   readonly canPinUpstream?: true;
   readonly isPlan?: true;
   readonly unlisted?: ProviderProfile['unlisted'];
-  readonly maxTokens?: number;
 }
 
 export function buildProvider<Connect>(spec: ProviderSpec<Connect>): ModelSource<Connect> {
@@ -42,7 +41,6 @@ export function buildProvider<Connect>(spec: ProviderSpec<Connect>): ModelSource
       effort: parseEffort(choice.effort),
       cacheLifetime: choice.cacheFor === 'hour' ? 'long' : 'short',
       ...pickUnlisted(spec, choice.model, added),
-      ...(spec.maxTokens === undefined ? {} : { maxTokens: spec.maxTokens }),
     }),
     ...(spec.pricesFrom === undefined ? {} : { pricesFrom: spec.pricesFrom }),
     findPrice: (model, usage, added) => {

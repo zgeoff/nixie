@@ -237,7 +237,7 @@ function buildStreamOptions(route: PackageRoute, plan: StreamPlan): SimpleStream
     ...(route.apiKey === undefined ? {} : { apiKey: route.apiKey }),
     ...(route.transport === undefined ? {} : { transport: route.transport }),
     maxRetries: 0,
-    ...pickMaxTokens(plan),
+    ...(plan.request.maxTokens === undefined ? {} : { maxTokens: plan.request.maxTokens }),
     cacheRetention: plan.profile.cacheLifetime,
     sessionId: plan.request.cacheKey,
     disableContinuation: true,
@@ -253,15 +253,6 @@ function readURL(input: string | URL | Request): string {
   }
 
   return input instanceof URL ? input.href : input.url;
-}
-
-// A request may ask for less than the profile allows, and never for more.
-function pickMaxTokens(plan: StreamPlan): Pick<SimpleStreamOptions, 'maxTokens'> {
-  const limits = [plan.profile.maxTokens, plan.request.maxTokens].filter(
-    (limit) => limit !== undefined,
-  );
-
-  return limits.length === 0 ? {} : { maxTokens: Math.min(...limits) };
 }
 
 // The least a thinking budget may be, and the room that the package leaves for the answer.

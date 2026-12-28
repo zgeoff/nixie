@@ -65,13 +65,7 @@ function parseProfile(value: unknown): ProviderProfile | null {
     return null;
   }
 
-  const maxTokens = value['maxTokens'];
   const unlisted = value['unlisted'];
-
-  if (maxTokens !== undefined && !isRequestNumber(maxTokens)) {
-    return null;
-  }
-
   const contextWindow = isRecord(unlisted) ? unlisted['contextWindow'] : undefined;
 
   if (unlisted !== undefined && !isRequestNumber(contextWindow)) {
@@ -86,7 +80,6 @@ function parseProfile(value: unknown): ProviderProfile | null {
     effort,
     cacheLifetime,
     ...(isRequestNumber(contextWindow) ? { unlisted: { contextWindow } } : {}),
-    ...(maxTokens === undefined ? {} : { maxTokens }),
   };
 }
 
