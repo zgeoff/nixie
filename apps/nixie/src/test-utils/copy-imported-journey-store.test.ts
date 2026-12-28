@@ -577,28 +577,69 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   const tasks = await you.act('tasks.list', {});
   const reminders = await you.act('reminders.list', {});
 
+  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+  invariant(tasks.kind === 'done', `the tasks list ended ${tasks.kind}`);
+  invariant(reminders.kind === 'done', `the reminders list ended ${reminders.kind}`);
+
   expect({
-    questions: questions.kind === 'done' ? questions.value : questions.kind,
-    taskNames:
-      tasks.kind === 'done'
-        ? tasks.value.tasks.map((task) => task.name ?? '').toSorted()
-        : tasks.kind,
-    reminders:
-      reminders.kind === 'done'
-        ? reminders.value.reminders.map((reminder) => [reminder.name, reminder.state])
-        : reminders.kind,
+    questions: questions.value,
+    taskNames: tasks.value.tasks.map((task) => task.name ?? '').toSorted(),
+    reminders: reminders.value,
     beforeRestart,
     afterRestart,
   }).toStrictEqual({
     questions: [],
     taskNames: [reachable.tasks.held, reachable.tasks.open, reachable.job.name],
-    reminders: [
-      ['Chimney', 'scheduled'],
-      ['Plumber', 'delivered'],
-      ['Kiln', 'delivered'],
-      ['Bins', 'delivered'],
-      ['Starter', 'delivered'],
-    ],
+    reminders: {
+      reminders: [
+        {
+          reminderID: expect.any(String),
+          name: 'Chimney',
+          note: 'Book the chimney sweep.',
+          timing: 'once on Tue 16 Mar 2027 at 00:00 (UTC)',
+          state: 'scheduled',
+          nextAtMs: Date.UTC(2027, 2, 16),
+          cameAtMs: [],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Plumber',
+          note: 'Call the plumber about the boiler.',
+          timing: 'once on Wed 16 Dec 2026 at 02:00 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [expect.any(Number)],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Kiln',
+          note: 'Unload the kiln.',
+          timing: 'once on Wed 16 Dec 2026 at 01:00 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [expect.any(Number)],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Bins',
+          note: 'Put the bins out.',
+          timing: 'once on Wed 16 Dec 2026 at 00:04 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [expect.any(Number)],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Starter',
+          note: 'Feed the sourdough starter.',
+          timing: 'once on Wed 16 Dec 2026 at 00:01 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [Date.UTC(2026, 11, 16, 0, 1)],
+        },
+      ],
+      next: null,
+    },
     beforeRestart: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
