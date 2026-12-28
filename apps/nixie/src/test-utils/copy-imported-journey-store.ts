@@ -4,8 +4,8 @@ import type { InstalledStore } from './write-installed-store.ts';
 
 export type JourneyVariant = 'journey' | 'empty' | 'combined';
 
-// These synthetic stores went through the retired importer with a zero test key. Keep their
-// original schema so a start exercises every upgrade since that import.
+// Keep the original schema so startup tests every upgrade on a copy of the store.
+// Each fixture uses 32 zero bytes as its test root key.
 export async function copyImportedJourneyStore(
   folder: string,
   variant: JourneyVariant,

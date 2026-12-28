@@ -6,7 +6,7 @@ function setupTest() {
   return startImportedHistory();
 }
 
-test('it reads a v1 moment back whole, with the tool use that v1 only pointed at in its place', async () => {
+test('it reads an imported moment with the tool call and its result in conversation order', async () => {
   const ctx = await setupTest();
   const read = await ctx.readMoment('meterplan1');
 
@@ -57,7 +57,7 @@ test('it opens no card for an imported task on start', async () => {
   });
 });
 
-test("it keeps a v1 task's file with its converted task, and out of the conversation", async () => {
+test('it lets the assistant open an imported task file in the task but refuses access in the conversation', async () => {
   const ctx = await setupTest();
   const inTask = await ctx.openFile('meterraw01', 'tasks/meterrun01');
   const inConversation = await ctx.openFile('meterraw01', 'conversation');
@@ -103,7 +103,7 @@ test('it verifies an imported passkey and opens a locked entry with it', async (
   expect(shown).toMatchObject({ kind: 'done', value: { value: 'sow-deep-at-dawn-7' } });
 });
 
-test('it keeps the v1 name of a picture when a v1 widget is written anew', async () => {
+test('it keeps the same revision when a widget is rewritten with the same imported picture', async () => {
   const ctx = await setupTest();
   const heron = await ctx.readImage('img_heron1');
 
@@ -127,11 +127,11 @@ test('it keeps the v1 name of a picture when a v1 widget is written anew', async
     put: [page],
   });
 
-  // All else is the same, so only a picture that lost its v1 name would make a new revision.
+  // A change to the picture name alone would create a revision.
   expect(written).toStrictEqual({ widgetID: 'tidewidget', revision: 3 });
 });
 
-test("it keeps a v1 widget's copy of a picture with the picture that you forget", async () => {
+test('it publishes an imported widget after you forget the original picture', async () => {
   const ctx = await setupTest();
   const heron = await ctx.readImage('img_heron1');
 
@@ -145,7 +145,7 @@ test("it keeps a v1 widget's copy of a picture with the picture that you forget"
   expect(published).toMatchObject({ instanceIDs: expect.any(Array), screenIDs: expect.any(Array) });
 });
 
-test("it keeps a v1 widget's copy of a photo with the message that you forget", async () => {
+test('it publishes an imported widget after you forget the message containing its photo', async () => {
   const ctx = await setupTest();
 
   await ctx.forgetMessage('SYNTH-alpha');
@@ -158,7 +158,7 @@ test("it keeps a v1 widget's copy of a photo with the message that you forget", 
   expect(published).toMatchObject({ instanceIDs: expect.any(Array), screenIDs: expect.any(Array) });
 });
 
-test('it reads an older revision of a v1 widget, with the text of its page', async () => {
+test('it reads the page text from an earlier revision of an imported widget', async () => {
   const ctx = await setupTest();
 
   const page = await ctx.actOnScreens('screens.read-widget', {

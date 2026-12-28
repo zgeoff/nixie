@@ -57,7 +57,7 @@ export async function startImportedHistory() {
   return {
     removeFilesFolder: () => rm(filesDir, { recursive: true }),
 
-    // Taps the passkey that v1 held, in the one signed-in browser.
+    // Taps the imported passkey in the signed-in browser.
     tapPasskey: async () => {
       const purpose = { kind: 'act', operation: 'rules.change', inputDigest: 'a rule' } as const;
 
@@ -138,7 +138,7 @@ export async function startImportedHistory() {
         deviceName: 'Laptop',
       }),
 
-    // Opens a file by the ID v1 gave it, as the assistant in a thread.
+    // Opens a file by its original short ID as the assistant in a thread.
     openFile: async (shortID: string, threadID: string) => {
       const subject = await nixie.host.shortIDs.resolve(shortID);
 
@@ -151,7 +151,7 @@ export async function startImportedHistory() {
         .actByName('files.open', { file: subject.id });
     },
 
-    // The text of a file by the ID v1 gave it, as the web route reads it once you opened it.
+    // Reads an opened file by its original short ID, as the web route does.
     readFileText: async (shortID: string) => {
       const subject = await nixie.host.shortIDs.resolve(shortID);
 
