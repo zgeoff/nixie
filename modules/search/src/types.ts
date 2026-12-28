@@ -60,7 +60,6 @@ export interface KeywordMatch {
 export interface KeywordQuery {
   readonly limit: number;
   readonly minScore?: number;
-  readonly excludedKeys?: readonly string[];
   readonly excludedWords?: readonly string[];
 
   // Matches only a key that holds every query word left after excludedWords. Left out, a key that

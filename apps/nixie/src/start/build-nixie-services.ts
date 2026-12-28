@@ -24,7 +24,7 @@ interface NixieBoxes {
   readonly onFailure: SandboxesOptions['onFailure'];
 }
 
-const NO_HOST: SandboxHost = { isReady: true, lastAnswerAtMs: null, reason: null };
+const NO_HOST: SandboxHost = { isReady: true, reason: null };
 
 // The services nixie turns on. The timers follow the user's zone. The sandboxes service runs
 // only with a runtime, which a start with a model has.

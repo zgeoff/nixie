@@ -171,7 +171,7 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
       running.images = images;
 
       if (late === null) {
-        host.recordAnswer(clock.now());
+        host.recordAnswer();
       }
 
       const life: SandboxLife = {
