@@ -87,8 +87,8 @@ export async function writeRestored(
   await withdrawForgottenQuestions(ktx, deps);
 }
 
-// A legacy backup joined with later keys can lack the keys of an action that never settled. Replay
-// needs a terminal state, but no readable result or new notice.
+// A legacy backup joined with later keys can lack the keys of an action that is unsettled in the
+// backup. Replay needs a terminal state, but no readable result or new notice.
 async function closeErasedActions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
   const unfinished = await ktx.db
     .selectFrom('kernel_actions')
