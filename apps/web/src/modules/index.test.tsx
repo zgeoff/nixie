@@ -57,7 +57,7 @@ import {
 } from './index.ts';
 
 test.each([
-  { subject: 'computer.desktop', reads: ['computer.read'] },
+  { subject: 'computer.desktop', reads: [] },
   { subject: 'agent.thread', reads: ['agent.turns'] },
   { subject: 'threads.message', reads: [] },
   { subject: 'kernel.action', reads: [] },

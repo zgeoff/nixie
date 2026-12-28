@@ -15,16 +15,7 @@ export const computerModule: WebModule<'computer'> = {
       component: lazyRouteComponent(() => import('./live-computer.tsx'), 'LiveComputer'),
     }),
   ],
-  watches: [
-    { eventKindPrefix: 'computer.', operations: ['computer.read'] },
-
-    // The desktop owns the request to take over.
-    {
-      eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['computer.desktop'],
-      operations: ['computer.read'],
-    },
-  ],
+  watches: [{ eventKindPrefix: 'computer.', operations: ['computer.read'] }],
   Provider: ComputerProvider,
   Notice: HandOverNotice,
 };
