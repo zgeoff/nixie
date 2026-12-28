@@ -297,12 +297,21 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
 
     // Starts nixie again on the same store and the same desktop, with the options that changed. A new
     // image makes the desktop move.
-    restartComputer: async (changed: Partial<ComputerOptions> = {}) => {
+    restartComputer: async (changed: Partial<ComputerOptions> = {}, rebuild = false) => {
       const next = createParts(changed);
 
       await desktop[Symbol.asyncDispose]();
 
-      const host = await testHost.restart(next.features, next.services);
+      const [feature, bench] = next.features;
+
+      const projections = rebuild
+        ? feature.projections.map((projection) => ({
+            ...projection,
+            version: projection.version + 1,
+          }))
+        : feature.projections;
+
+      const host = await testHost.restart([{ ...feature, projections }, bench], next.services);
 
       return buildRunning(host, next);
     },

@@ -52,7 +52,7 @@ export function buildTestShed(outside: ShedOutside, labelField: LabelField = 'na
     apply: (_tx, _input, dug) => Promise.resolve(done(dug)),
   });
 
-  // Reads the job note an event holds, so a forget of the job erases the record of the inspection.
+  // The inspection keeps the state it saw, even if the job is later forgotten.
   const inspect = kit.operation({
     description: 'Inspects a job note.',
     input: EVENT,

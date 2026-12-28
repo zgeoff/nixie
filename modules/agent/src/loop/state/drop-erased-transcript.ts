@@ -1,6 +1,7 @@
 import type { LoopRecord } from './types.ts';
 
-// These records copy nothing, so one of them loses its words only when the whole transcript is erased.
+// Result expiry and older erasures of quoted words leave these records intact. An erased
+// record of one of these kinds marks a whole transcript that the agent removed.
 const COPYLESS_KINDS: ReadonlySet<LoopRecord['kind']> = new Set([
   'request-started',
   'request-ended',

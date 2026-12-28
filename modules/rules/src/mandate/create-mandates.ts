@@ -138,7 +138,7 @@ export function createMandates(deps: MandatesDeps): Mandates {
   };
 }
 
-// The title is in the proposal alone, so a forget of that takes it.
+// Read the title for the closing notice from the proposal. Earlier notices keep their own title.
 async function readTitle(tx: ReadTx<RulesScope>, actionID: string): Promise<string | null> {
   const proposals = await tx.readOwnActions(PROPOSE_MANDATE_OPERATION, {
     limit: MANDATE_READ_LIMIT,

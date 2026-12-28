@@ -77,7 +77,7 @@ interface ViewsTable {
   viewed_at_ms: number;
 }
 
-// Each finished action that opened the desktop by itself, until it is forgotten.
+// The desktop keeps the ID of each action that opened it, even after the action is forgotten.
 interface OpeningsTable {
   action_id: string;
   event_id: string;

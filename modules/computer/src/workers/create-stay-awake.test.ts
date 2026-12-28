@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { readOpenings } from '../state/read-openings.ts';
 import { askAbout } from '../test-utils/ask-about.ts';
 import { denyHost } from '../test-utils/deny-host.ts';
 import type { ComputerHostOptions } from '../test-utils/start-computer-host.ts';
@@ -482,6 +483,69 @@ test('it ends a take-over that a restart of nixie cut off', async () => {
 
   expect(heard.at(-1)).toMatchObject({ value: { how: 'lost' }, wakes: true });
   expect(ran.kind).toBe('done');
+});
+
+test('it can reuse an older opening past twenty forgotten actions, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+
+  const owner = ctx.host.capability(USER, ['kernel.forget']);
+
+  const first = await ctx.open();
+
+  if (first.kind !== 'done') {
+    throw new Error(first.kind);
+  }
+
+  const recent = [];
+
+  for (let count = 0; count < 20; count += 1) {
+    const ran = await ctx.assistant.act('computer.run', { command: 'ls' });
+
+    if (ran.kind !== 'done') {
+      throw new Error(ran.kind);
+    }
+
+    recent.push(ran.actionID);
+  }
+
+  const candidates = await ctx.read(ctx.computer.feature, readOpenings);
+
+  for (const id of recent) {
+    const erased = await owner.act('kernel.forget', {
+      subject: { type: 'kernel.action', id },
+    });
+
+    if (erased.kind !== 'done' || erased.value.erasedEvents === 0) {
+      throw new Error('expected a forgotten opening action');
+    }
+  }
+
+  await ctx.host.writePorts((wired) => ctx.computer.clearSite(wired, ['https://tide.example']));
+  await ctx.runWorker('computer.clear-sites');
+
+  const cleared = ctx.desktop.asked.at(-1);
+
+  const live = await ctx.assistant.act('computer.screenshot', {});
+  const next = await ctx.restartComputer({}, true);
+  const rebuilt = await next.assistant.act('computer.screenshot', {});
+
+  await next.host.capability(USER, ['kernel.forget']).act('kernel.forget', {
+    subject: { type: 'kernel.action', id: first.actionID },
+  });
+
+  const last = await next.assistant.act('computer.screenshot', {});
+
+  expect(candidates).toStrictEqual(recent.toReversed());
+  expect(cleared).toStrictEqual({ kind: 'clear-sites', origins: ['https://tide.example'] });
+
+  expect([live, rebuilt, last]).toMatchObject([
+    { kind: 'done' },
+    { kind: 'done' },
+    {
+      kind: 'sent',
+      outcome: { kind: 'failed', reason: expect.stringContaining('no page is open') },
+    },
+  ]);
 });
 
 test('it keeps the desktop when just its opening action is forgotten', async () => {
