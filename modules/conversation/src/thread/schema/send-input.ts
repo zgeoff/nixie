@@ -3,8 +3,12 @@ import { POST_FIELDS } from './post-fields.ts';
 
 export const sendInput = z
   .object({
-    threadID: z.string().min(1, { error: 'set threadID to a thread that threads_find lists' }),
+    threadID: z
+      .string()
+      .min(1, { error: 'set threadID to a thread that threads_find lists' })
+      .describe('The thread to write in, by its ID.'),
     ...POST_FIELDS,
+    message: POST_FIELDS.message.describe('What to say there.'),
     replyTo: z
       .string()
       .optional()

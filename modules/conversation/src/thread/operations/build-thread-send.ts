@@ -45,6 +45,7 @@ const REFUSALS = {
   'too-many-files': 'The message holds more files of one kind than a message takes.',
 } as const;
 
+// The message stays inside nixie, and another can correct it, so it counts as undoable.
 export function buildThreadSend(kit: ChatKit, parts: ThreadParts) {
   return kit.operation({
     description: DESCRIPTION,
@@ -54,7 +55,7 @@ export function buildThreadSend(kit: ChatKit, parts: ThreadParts) {
     refusal: sendRefusal,
     content: ['message'],
     describeRefusal: (refusal) => REFUSALS[refusal.kind],
-    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: (asked) => ({
       sentence: 'Write in a thread',
       fields: asked.message.trim() === '' ? [] : [{ label: 'Message', value: asked.message }],

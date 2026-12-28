@@ -1,4 +1,3 @@
-import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { pastedSpansSchema } from '../../chat/schema/pasted-spans-schema.ts';
 
@@ -23,5 +22,8 @@ export const POST_FIELDS = {
     .max(100, { error: ZONE_ISSUE })
     .optional()
     .describe('Leave this out.'),
-  writtenAtMs: field.time().optional(),
+
+  // When the user sent it, by their device's clock. The client alone sets it, so it asks the model
+  // for no time.
+  writtenAtMs: z.int().optional().describe('Leave this out.'),
 } as const;

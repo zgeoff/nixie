@@ -14,6 +14,7 @@ const DESCRIPTION = [
   'The thread stays open. Future scheduled checks are unaffected.',
 ].join(' ');
 
+// The thread stays open, and a message there goes on with the work, so it counts as undoable.
 export function buildThreadStopCheck(kit: ChatKit, parts: ThreadParts) {
   return kit.operation({
     description: DESCRIPTION,
@@ -25,7 +26,7 @@ export function buildThreadStopCheck(kit: ChatKit, parts: ThreadParts) {
       refusal.kind === 'stale'
         ? 'That message started no check that still runs.'
         : 'There is no thread with that ID.',
-    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
+    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Stop a check', fields: [], approveLabel: 'Stop' }),
     apply: async (tx, asked) => {
       const caller = await readCaller(tx, parts.options, {
