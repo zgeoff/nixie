@@ -56,6 +56,7 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
 
   return (
     <form
+      onChange={press.reset}
       aria-label={`Change ${entry.label ?? entry.entryID}`}
       className={pageStyles.form}
       onSubmit={(event) => {

@@ -1,51 +1,139 @@
-import type { OperationName } from '@heynixie/contract';
-import { useState } from 'react';
+import type { InputOf, OperationName } from '@heynixie/contract';
+import { useEffect, useRef, useState } from 'react';
+import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { runTappedPress } from './run-tapped-press.ts';
-import type { Press } from './types.ts';
+import type { Press, PressEnd } from './types.ts';
 
-// A button whose input or answer holds a secret, so every press runs anew. Keep the value in the state
-// of the part that shows it and nowhere else. makeID names a press whose answer nixie may keep, so
-// asking again after a lost answer acts once.
+const keptMs = 120_000;
+
+interface SecretPress<Name extends OperationName> extends Press<Name> {
+  readonly reset: () => void;
+  readonly run: (
+    input: InputOf<Name> | ((clientActionID: string) => InputOf<Name>),
+  ) => Promise<PressEnd<Name>>;
+}
+
+// The form tells us when it changes. Keep only the ID, never a copy of the fields.
 export function useSecretPress<Name extends OperationName>(
   name: Name,
   makeID?: () => string,
-): Press<Name> {
+): SecretPress<Name> {
+  const pending = useRef<{ id: string; endedAtMs: number | null } | null>(null);
+
+  const reset = (): void => {
+    pending.current = null;
+  };
+
   const nixie = useNixieClient();
   const [state, setState] = useState<Press<Name>['state']>('idle');
   const [openSheet, setOpenSheet] = useState<(() => void) | null>(null);
+  const screen = useRef(new AbortController());
 
-  return {
-    name,
-    state,
-    openSheet,
-    run: async (input) => {
-      setState('sending');
+  useEffect(() => {
+    const controller = new AbortController();
 
-      try {
-        return await runTappedPress(nixie, name, input, {
-          clientActionID: makeID?.() ?? null,
-          onWait: () => {
-            setState('waiting-for-tap');
-          },
-          onSend: () => {
-            setState('sending');
-          },
-          waitForPress: () =>
-            new Promise((resolve) => {
-              // a function in state is called, so wrap it
-              setOpenSheet(() => () => {
-                setOpenSheet(null);
-                resolve();
-              });
-            }),
-          onRetry: () => {
-            setState('retrying');
-          },
-        });
-      } finally {
-        setState('idle');
+    screen.current = controller;
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+  const run: SecretPress<Name>['run'] = async (input) => {
+    const signal = screen.current.signal;
+
+    const left = new Error('The passkey button left the page.');
+
+    const kept = pending.current;
+    const sinceEndMs = kept === null || kept.endedAtMs === null ? 0 : nixie.now() - kept.endedAtMs;
+    const retryID = sinceEndMs >= 0 && sinceEndMs < keptMs ? kept?.id : undefined;
+    let id: string | undefined;
+    let fields: InputOf<Name>;
+
+    if (typeof input === 'function') {
+      id = retryID ?? crypto.randomUUID();
+      fields = input(id);
+    } else {
+      id = retryID ?? makeID?.();
+      fields = input;
+    }
+
+    const press = id === undefined ? null : { id, endedAtMs: null };
+
+    pending.current = press;
+
+    setState('sending');
+
+    const end = (keep: boolean): void => {
+      if (press !== null && pending.current === press) {
+        pending.current = keep ? { id: press.id, endedAtMs: nixie.now() } : null;
       }
-    },
+    };
+
+    try {
+      const ended = await runTappedPress(nixie, name, fields, {
+        clientActionID: typeof input === 'function' ? null : (id ?? null),
+        onWait: () => {
+          setState('waiting-for-tap');
+        },
+        onSend: () => {
+          setState('sending');
+        },
+        waitForPress: () =>
+          new Promise((resolve, reject) => {
+            if (signal.aborted) {
+              reject(left);
+
+              return;
+            }
+
+            const cancel = (): void => {
+              reject(left);
+            };
+
+            signal.addEventListener('abort', cancel, { once: true });
+
+            // a function in state is called, so wrap it
+            setOpenSheet(() => () => {
+              signal.removeEventListener('abort', cancel);
+
+              setOpenSheet(null);
+              resolve();
+            });
+          }),
+        onRetry: () => {
+          setState('retrying');
+        },
+      });
+
+      end(isStillOpen(ended));
+
+      return ended;
+    } catch (error) {
+      end(error === left || pickSessionFailure(error) === 'locked');
+
+      if (error === left) {
+        return { kind: 'tap-cancelled' };
+      }
+
+      throw error;
+    } finally {
+      setState('idle');
+    }
   };
+
+  return { name, run, state, openSheet, reset };
+}
+
+// No answer came, no tap allowed it, or nixie stopped before the action began.
+function isStillOpen(ended: PressEnd<OperationName>): boolean {
+  return (
+    ended.kind === 'no-answer' ||
+    ended.kind === 'tap-cancelled' ||
+    ended.kind === 'no-passkey' ||
+    ended.kind === 'tap-refused' ||
+    ended.kind === 'lock-closed' ||
+    (ended.kind === 'stopped' && !ended.hasBegun)
+  );
 }
