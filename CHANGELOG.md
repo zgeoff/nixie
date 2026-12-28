@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.189.1](https://github.com/zgeoff/nixie/compare/v0.189.0...v0.189.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* enforce current task grants and verify imported history ([#2860](https://github.com/zgeoff/nixie/issues/2860)) ([c34078f](https://github.com/zgeoff/nixie/commit/c34078f2584eff6618951005af0f190708e5c48d))
+
 ## [0.189.0](https://github.com/zgeoff/nixie/compare/v0.188.0...v0.189.0) (2026-12-28)
 
 
