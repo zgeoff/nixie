@@ -10,3 +10,5 @@ export const stopCheckInput = z.object({
     .min(1, { error: 'set messageID to the message that started the check' })
     .describe('The message that started the check, which is its startMessageID.'),
 });
+
+export type StopCheckInput = z.infer<typeof stopCheckInput>;

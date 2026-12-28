@@ -1,10 +1,9 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ChatScope } from '../chat/types.ts';
+import { pickFirstLine } from './pick-first-line.ts';
 import { readMessageText } from './state/read-message-text.ts';
 import { readPublications } from './state/read-publications.ts';
 import type { ThreadParts } from './types.ts';
-
-const MAX_SUBJECT = 80;
 
 // The first line of the first message, which is empty once that is forgotten.
 export async function readSubject(
@@ -20,7 +19,5 @@ export async function readSubject(
 
   const text = await readMessageText(tx, parts, first.inbox_id, first.message_id);
 
-  const [line = ''] = (text ?? '').trim().split('\n');
-
-  return [...line].slice(0, MAX_SUBJECT).join('');
+  return pickFirstLine(text ?? '');
 }
