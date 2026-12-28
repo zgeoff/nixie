@@ -996,10 +996,23 @@ test.each([
     forgetDelivery: true,
     forgets: [],
     waitMs: 366 * 86_400_000,
+    after: false,
     holds: ['yard.fetched'],
   },
-  { end: 'a year on', forgets: [], waitMs: 366 * 86_400_000, holds: ['yard.fetched'] },
-  { end: 'once what it shows is forgotten', forgets: ['ferns'], waitMs: 0, holds: [] },
+  {
+    end: 'a year on',
+    forgets: [],
+    waitMs: 366 * 86_400_000,
+    after: false,
+    holds: ['yard.fetched'],
+  },
+  {
+    end: 'once what it shows is forgotten',
+    forgets: ['ferns'],
+    waitMs: 0,
+    after: true,
+    holds: ['agent.input', 'kernel.action-settled', 'threads.delivered'],
+  },
 ])('it checks whether a late result remains in the transcript $end', async (row) => {
   const ctx = await setupTest({ asks: ['yard.fetch'] });
 
@@ -1045,11 +1058,11 @@ test.each([
   expect({
     before: before.includes('the page ferns'),
     after: after.includes('the page ferns'),
-    holds,
+    holds: holds.toSorted(),
   }).toStrictEqual({
     before: true,
-    after: row.waitMs === 0,
-    holds: row.waitMs === 0 ? expect.arrayContaining(['agent.input']) : [...row.holds],
+    after: row.after,
+    holds: [...row.holds],
   });
 });
 

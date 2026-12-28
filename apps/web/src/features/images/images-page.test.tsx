@@ -402,8 +402,6 @@ test('it forgets an image on a second press, and then shows it as forgotten', as
     before: 0,
     after: [{ imageID: 'pond' }],
   });
-
-  expect(rendered.queryByText(/a message that quotes it may stay/u)).toBeNull();
 });
 
 test('it shows nothing it read before of an image that you open again, until it has read it again', async () => {

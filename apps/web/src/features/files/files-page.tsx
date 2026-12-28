@@ -70,7 +70,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
     void fetchNextPage();
   }, [fetchNextPage]);
 
-  // Takes the tiles away at once, whatever becomes of the next read of the list, which the live updates
+  // Takes the tile away at once, whatever becomes of the next read of the list, which the live updates
   // start.
   const dropForgotten = async (file: OutputOf<'files.list'>['files'][number]): Promise<void> => {
     const isReading = queryClient.isFetching({ queryKey: listKey }) > 0;

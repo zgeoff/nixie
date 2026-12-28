@@ -788,7 +788,7 @@ test('it takes only the selected tile away at once, and reads the list once for 
 
   const before = ctx.countLists();
 
-  // The list still answers as before the forget, so only the page itself can take the tiles away.
+  // The list still answers as before the forget, so only the page itself can take the tile away.
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   await waitFor(() => {
@@ -846,7 +846,7 @@ test('it removes a remotely erased tile and keeps its sibling when the next list
   expect(ctx.listTiles(rendered)).toStrictEqual(['costs.csv']);
 });
 
-test('it reads the list once for a forget elsewhere, however slowly the bytes of each file go, and keeps your other files meanwhile', async () => {
+test('it takes away each file forgotten elsewhere at once, and reads the list once for forgets close together, however slowly their bytes go', async () => {
   const ctx = setupTest();
   const madeWith = { type: 'code.run', id: 'run-2' };
 
@@ -867,7 +867,8 @@ test('it reads the list once for a forget elsewhere, however slowly the bytes of
   const late = ctx.hold('files.list');
 
   ctx.updateValue('files.list', { files: [ctx.buildFile('beds', { madeWith })], next: null });
-  ctx.pushErases(2);
+  ctx.pushErases(1, 'plan');
+  ctx.pushErases(1, 'costs');
 
   await waitFor(() => {
     ctx.timer.advance(burstQuietMs);
@@ -889,7 +890,7 @@ test('it reads the list once for a forget elsewhere, however slowly the bytes of
   });
 
   expect({ meanwhile, reads: ctx.countLists() - before }).toStrictEqual({
-    meanwhile: ['plan.csv', 'costs.csv', 'beds.csv'],
+    meanwhile: ['beds.csv'],
     reads: 1,
   });
 });
