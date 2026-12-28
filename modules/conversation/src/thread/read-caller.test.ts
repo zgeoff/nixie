@@ -1,0 +1,139 @@
+import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
+import { startThreadHost } from '../test-utils/start-thread-host.ts';
+
+async function setupTest() {
+  const names: Record<string, string> = {
+    threads_create: 'conversation.create',
+    yard_mail: 'yard.mail',
+  };
+
+  // The tools of a server, by the names they go by there.
+  const served: Record<string, string> = { garden_dig: 'garden.dig', garden_burn: 'garden.burn' };
+  let isBound = true;
+
+  const ctx = await startThreadHost({
+    readAgentID: () => {
+      const agentID = isBound ? 'agent-original' : null;
+
+      return Promise.resolve(agentID);
+    },
+    findToolOperations: (_wired, tools) =>
+      Promise.resolve({
+        operations: tools.flatMap((tool) => names[tool] ?? []),
+        onlyUses: [{ type: 'mcp', in: tools.flatMap((tool) => served[tool] ?? []) }],
+      }),
+  });
+
+  // A check the chat starts, which starts one of its own and then finishes.
+  const startNested = async () => {
+    ctx.scriptMain(
+      { toolUses: [{ name: 'threads_create', input: { message: 'Plan the beans.' } }] },
+      { text: 'Started.' },
+      { text: 'The beans are planned.' },
+    );
+
+    ctx.scriptCheck(
+      {
+        toolUses: [
+          { name: 'threads_create', input: { message: 'Plan the peas.', returnOn: 'none' } },
+        ],
+        when: (request) => JSON.stringify(request.messages[0]).includes('Plan the beans.'),
+      },
+      {
+        text: 'Peas in May.',
+        when: (request) => JSON.stringify(request.messages[0]).includes('Plan the peas.'),
+      },
+      { text: 'Beans in June.' },
+    );
+
+    await ctx.post('Plan the garden.');
+    await ctx.settle();
+
+    const listed = await ctx.readThreads();
+
+    const beans = listed.find((thread) => thread.subject === 'Plan the beans.');
+    const peas = listed.find((thread) => thread.subject === 'Plan the peas.');
+    const inbox = ctx.inboxes.find((each) => each.threadID === beans?.threadID);
+
+    invariant(beans !== undefined && peas !== undefined && inbox !== undefined, 'both ran');
+
+    return { beans, peas, inboxID: inbox.inboxID };
+  };
+
+  return {
+    ...ctx,
+    startNested,
+    unbind: () => {
+      isBound = false;
+    },
+  };
+}
+
+test('it gives work started after a check has ended no more tools than the check had', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptCheck({ text: 'Looked.' }, { text: 'Looked again.' });
+
+  await ctx.you().act('conversation.create', { message: 'Look.', tools: ['threads_create'] });
+  await ctx.settle();
+
+  // What a script of the check asks once the check is over.
+  const late = ctx.agentAt(ctx.inboxes[0]?.inboxID ?? '');
+
+  const wider = await late.act('conversation.create', {
+    message: 'Post it.',
+    tools: ['yard_mail'],
+  });
+
+  await late.act('conversation.create', { message: 'Look again.' });
+  await ctx.settle();
+
+  const child = ctx.requests.find((request) =>
+    JSON.stringify(request.messages[0]).includes('Look again.'),
+  );
+
+  expect({ wider, tools: child?.tools.map((tool) => tool.name) }).toMatchObject({
+    wider: { kind: 'refused', refusal: { kind: 'unknown-tool' } },
+    tools: ['threads_create', 'turn_end_silently'],
+  });
+});
+
+test('it gives work started after a check has ended no other tool of a server', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptCheck({ text: 'Looked.' }, { text: 'Looked again.' });
+
+  await ctx.you().act('conversation.create', {
+    message: 'Look.',
+    tools: ['threads_create', 'garden_dig'],
+  });
+
+  await ctx.settle();
+
+  const late = ctx.agentAt(ctx.inboxes[0]?.inboxID ?? '');
+
+  const started = await late.act('conversation.create', { message: 'Look again.' });
+
+  await ctx.settle();
+
+  const child = ctx.agentAt(ctx.inboxes.at(-1)?.inboxID ?? '');
+  const wider = { message: 'Clear the bed.', tools: ['threads_create', 'garden_burn'] };
+  const same = { message: 'Turn the bed.', tools: ['threads_create', 'garden_dig'] };
+
+  const outcomes = {
+    started,
+    wider: await late.act('conversation.create', wider),
+    widerFromChild: await child.act('conversation.create', wider),
+    same: await child.act('conversation.create', same),
+  };
+
+  const refused = { kind: 'refused', refusal: { kind: 'unknown-tool' } };
+
+  expect(outcomes).toMatchObject({
+    started: { kind: 'done' },
+    wider: refused,
+    widerFromChild: refused,
+    same: { kind: 'done' },
+  });
+});

@@ -4,6 +4,7 @@ import type { SendingAction } from '@heynixie/threads';
 import { toExactOptional } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { z } from 'zod';
 import type { ChatKit, ChatScope } from '../../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import {
@@ -19,8 +20,9 @@ import type { CreateInput } from '../schema/create-input.ts';
 import { createOutput } from '../schema/create-output.ts';
 import { createRefusal } from '../schema/create-refusal.ts';
 import type { CreateRefusal } from '../schema/create-refusal.ts';
+import { useLimitsSchema } from '../schema/use-limits-schema.ts';
 import { readMembershipID } from '../state/read-membership-id.ts';
-import type { Caller, ModelSetting, ThreadParts, ToolReach } from '../types.ts';
+import type { Caller, CallerInbox, ModelSetting, ThreadParts, ToolReach } from '../types.ts';
 import { writeDeliveryLinked } from '../write-delivery-linked.ts';
 import { writeInboxOpened } from '../write-inbox-opened.ts';
 import { writePostDelivered } from '../write-post-delivered.ts';
@@ -162,10 +164,14 @@ async function readCreatePlan(
     return buildRefused('conflicting');
   }
 
-  const none: readonly string[] = [];
-  let operations: readonly string[] | null = isBlind || tools?.length === 0 ? none : null;
-  let onlyUses: ToolReach['onlyUses'] = [];
   const sender = caller.kind === 'inbox' ? caller.inbox : null;
+  const held = sender === null ? null : await readHeld(tx, parts, sender);
+  const none: readonly string[] = [];
+
+  // A check started from narrowed work is narrowed as far, and keeps that on its own inbox.
+  const inherited = held?.isNarrowed === true ? held.operations : null;
+  let operations: readonly string[] | null = isBlind || tools?.length === 0 ? none : inherited;
+  let onlyUses: ToolReach['onlyUses'] = operations === none ? [] : (held?.onlyUses ?? []);
 
   if (!isBlind && tools !== undefined && tools.length > 0) {
     const found = await parts.options.findToolOperations?.(tx.wired, tools);
@@ -175,12 +181,12 @@ async function readCreatePlan(
     }
 
     // The runner refuses a wider run in words that name its thread, so this refuses first.
-    if (sender !== null && !(await readHasEach(tx, parts, sender.inboxID, found))) {
+    if (held !== null && !isEachHeld(held, found)) {
       return buildRefused('unknown-tool');
     }
 
     operations = found.operations;
-    onlyUses = found.onlyUses;
+    onlyUses = [...onlyUses, ...found.onlyUses];
   }
 
   return {
@@ -195,19 +201,42 @@ function buildRefused(kind: Refused): Planned {
   return { kind: 'refused', refusal: { kind } };
 }
 
-// Whether the runner thread may use every one of the tools now.
-async function readHasEach(
+interface Held extends ToolReach {
+  // The work was given less than its thread's kind may do.
+  readonly isNarrowed: boolean;
+}
+
+const storedOperations = z.array(z.string());
+
+// What the asking work may hand on. A run lets go of its limits as it ends, and a script that the
+// work started can still ask later, so the limits kept on the inbox hold beside the thread's.
+async function readHeld(
   tx: WriteTx<ChatScope>,
   parts: ThreadParts,
-  inboxID: string,
-  reach: ToolReach,
-): Promise<boolean> {
-  const allowed = await parts.chat.readAllowed(tx.wired, inboxID);
+  sender: CallerInbox,
+): Promise<Held> {
+  const allowed = await parts.chat.readAllowed(tx.wired, sender.inboxID);
 
-  if (allowed === null) {
-    return false;
+  const operations = allowed?.operations ?? [];
+  const kept = sender.row?.operations ?? null;
+  const keptUses = useLimitsSchema.parse(JSON.parse(sender.row?.only_uses ?? '[]'));
+  const onlyUses = [...(allowed?.onlyUses ?? []), ...keptUses];
+
+  if (kept === null) {
+    return { operations, onlyUses, isNarrowed: false };
   }
 
+  const limit = storedOperations.parse(JSON.parse(kept));
+
+  return {
+    operations: limit.filter((name) => operations.includes(name)),
+    onlyUses,
+    isNarrowed: true,
+  };
+}
+
+// Whether the asking work may use every one of the tools itself.
+function isEachHeld(held: Held, reach: ToolReach): boolean {
   const brought = reach.onlyUses.flatMap((limit) =>
     limit.in.map((name) => ({
       name,
@@ -217,8 +246,8 @@ async function readHasEach(
   );
 
   return (
-    reach.operations.every((name) => allowed.operations.includes(name)) &&
-    brought.every((tool) => isBroughtAllowed(allowed.onlyUses, tool))
+    reach.operations.every((name) => held.operations.includes(name)) &&
+    brought.every((tool) => isBroughtAllowed(held.onlyUses, tool))
   );
 }
 
