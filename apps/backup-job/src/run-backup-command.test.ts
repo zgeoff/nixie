@@ -14,7 +14,7 @@ test.each([
   [
     'NIXIE_FILES_DIR',
     'fetched',
-    'the files folder, which the backup job sends to storage whole, so the keys would go there beside the data',
+    'the files folder, which a manual backup copies, so the keys would go there beside the data',
   ],
 ])(
   'it refuses to fetch into the folder that %s names, and starts no restic',

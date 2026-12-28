@@ -79,7 +79,7 @@ export async function runFetch(
     return {
       kind: 'refused',
       reason: 'folder-reserved',
-      detail: `${folder} is in ${command.filesDir}, the files folder, which the backup job sends to storage whole, so the keys would go there beside the data; name a folder outside it`,
+      detail: `${folder} is in ${command.filesDir}, the files folder, which a manual backup copies, so the keys would go there beside the data; name a folder outside it`,
     };
   }
 
