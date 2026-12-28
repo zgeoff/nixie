@@ -2445,13 +2445,6 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "0f08f1bd2b26",
-          "steps": [10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
           "digest": "5a6a87e9b9c3",
           "steps": [10]
         },
