@@ -1,10 +1,9 @@
 import { expect, test } from 'bun:test';
 import { buildMandateTurns } from './build-mandate-turns.ts';
 
-test('it loads the tool, asks for a mandate with a rule for each effect, then ends the turn', async () => {
+test('it loads the tool, asks for a mandate with a rule for each effect, then ends the turn', () => {
   const turns = buildMandateTurns(['notebook.write', 'reminders.set'], '2026-12-16T20:00:00Z');
-
-  const answers = await Promise.all(turns.map((turn) => turn('{}')));
+  const answers = turns.map((turn) => turn('{}'));
 
   expect(answers).toStrictEqual([
     {
