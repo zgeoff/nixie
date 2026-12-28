@@ -62,8 +62,8 @@ agent. An agent cannot gain permissions for the work by delegating it or taking 
 
 You can schedule a check in the same thread each Friday or start a fresh thread for each check. In a
 standing instruction, tell the agent what to check, when to start and where to send the result.
-Leave a message for the scheduled check between Fridays and the agent receives it when the next
-check starts.
+Between Fridays, leave a message on the standing instruction. The agent receives it once, when the
+next check starts, even if that check opens a fresh thread.
 
 You can keep chatting while the agent checks fares. You can interrupt a reply, stop the current
 check or cancel future checks separately.
@@ -94,8 +94,8 @@ no authority to act on your behalf.
 ## Inspect a reply
 
 With **Show what the model was sent** on, you select a reply in the conversation on the left and
-read the model input as plain text on the right. You can step through requests behind that reply
-without piecing together the context yourself.
+read the saved input or a labelled reconstruction as plain text on the right. You can step through
+requests behind that reply without piecing together the context yourself.
 
 When you can open a [saved request](../architecture/assistant/request-copies.md), you get the full
 request body in order, with secrets nixie knows removed. That includes the system prompt, tools,
