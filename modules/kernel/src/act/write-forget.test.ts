@@ -211,25 +211,19 @@ async function setupTest() {
 
       return testHost;
     },
-    plantBed: (name: string, copiedBedIDs: readonly string[] = []) =>
+    plantBed: (name: string) =>
       testHost.write(garden, (tx) =>
         tx.append({
           kind: 'garden.named',
           subject: tx.newSubject('garden.bed'),
-          references: copiedBedIDs
-            .map((id) => ({ type: 'garden.bed', id }))
-            .map((target) => ({ role: 'copies', target })),
           payload: { name },
         }),
       ),
-    addToBed: (bedID: string, name: string, copiedBedIDs: readonly string[]) =>
+    addToBed: (bedID: string, name: string) =>
       testHost.write(garden, (tx) =>
         tx.append({
           kind: 'garden.named',
           subject: { type: 'garden.bed', id: bedID },
-          references: copiedBedIDs
-            .map((id) => ({ type: 'garden.bed', id }))
-            .map((target) => ({ role: 'copies', target })),
           payload: { name },
         }),
       ),
@@ -383,7 +377,7 @@ test.each([
 ])('#forget erases a subject whose event has damaged $damaged, and leaves copies', async (row) => {
   const ctx = await setupTest();
   const planted = await ctx.plantBed('north');
-  const renamed = await ctx.addToBed(planted.subject.id, 'north corner', []);
+  const renamed = await ctx.addToBed(planted.subject.id, 'north corner');
   const cutting = await ctx.takeCutting(planted.subject.id, []);
 
   await row.seed(ctx.store, renamed.eventID);
