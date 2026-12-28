@@ -21,6 +21,9 @@ import type { FileStorage, NewFile, StagedFile } from './types.ts';
 async function setupTest(workers: 'running' | 'manual' = 'manual') {
   const user: Actor = { id: 'user', label: 'you' };
   const assistant: Actor = { id: 'assistant', label: 'the assistant' };
+
+  // An agent added beside the installed actors, whose lifetime is in the cause of all its work.
+  const scout: Actor = { id: 'scout', label: 'Scout' };
   const outside = createOutsideStorage();
 
   const asks = new Set<string>();
@@ -61,7 +64,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
         },
       ],
     }),
-    threadOwner: buildSubjectsService('desk', ['thread']),
+    threadOwner: buildSubjectsService('desk', ['thread', 'agent', 'grant', 'session']),
   });
 
   const current = { parts: createParts() };
@@ -70,6 +73,10 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
     features: [current.parts.shed.feature],
     services: [current.parts.service, current.parts.threadOwner],
     actors: [user, assistant],
+    findActor: (actorID) =>
+      actorID === scout.id
+        ? { state: 'active', actor: scout, lifetime: { type: 'desk.agent', id: scout.id } }
+        : { state: 'missing' },
     workers,
     policy: (_wired, input) => {
       const ruling: Ruling =
@@ -126,8 +133,33 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
     moments,
     user,
     assistant,
+    scout,
     actAs,
     inThread,
+
+    // The cause the kernel gives the actor's work, with what it adds to the subjects given.
+    readCause: (actor: Actor, cause: readonly SubjectRef[]) => capabilityOf(actor, cause).cause,
+
+    // Makes room for an upload of the actor's work, puts its bytes, and returns its file ID.
+    uploadAs: async (actor: Actor, cause: readonly SubjectRef[], bytes: Uint8Array) => {
+      const made = await actAs(actor, cause, 'files.upload', {
+        mediaType: 'image/png',
+        bytes: bytes.length,
+      });
+
+      invariant(made.kind === 'done', `the upload ended ${JSON.stringify(made)}`);
+
+      const fileID = z.object({ file: z.string() }).parse(made.value).file;
+
+      const written = await current.parts.service.web.writeUpload(fileID, {
+        name: 'robin.png',
+        bytes,
+      });
+
+      invariant(written.kind === 'stored', `the bytes ended ${written.kind}`);
+
+      return fileID;
+    },
 
     // Makes room for an upload of yours, and returns its file ID.
     startUpload: async (mediaType: string, byteCount: number) => {
@@ -1599,4 +1631,111 @@ test('it stores a file a feature stages as a recording, with no length, when no 
     bytes: 4,
     durationMs: null,
   });
+});
+
+test('it gives no upload to other work of the same added actor, which shares its lifetime', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 1, height: 1 }, 'png');
+
+  const checkA = [{ type: 'desk.thread', id: 'check-a' }];
+  const checkB = [{ type: 'desk.thread', id: 'check-b' }];
+
+  const file = await ctx.uploadAs(ctx.scout, checkA, picture);
+  const refused = await ctx.giveAs(ctx.scout, ctx.readCause(ctx.scout, checkB), [file]);
+
+  expect(refused).toStrictEqual({ kind: 'no-file', fileID: file });
+});
+
+test('it gives an upload to the work of an added actor that sent it, and to you to open', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 1, height: 1 }, 'png');
+
+  const checkA = [{ type: 'desk.thread', id: 'check-a' }];
+
+  const file = await ctx.uploadAs(ctx.scout, checkA, picture);
+  const refused = await ctx.giveAs(ctx.scout, ctx.readCause(ctx.scout, checkA), [file]);
+  const opened = await ctx.actAs(ctx.user, [], 'files.open', { file });
+
+  expect({ refused, opened: opened.kind }).toStrictEqual({ refused: null, opened: 'done' });
+});
+
+test('it answers other work of the same added actor about a fresh upload as about no file', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 1, height: 1 }, 'png');
+
+  const checkA = [{ type: 'desk.thread', id: 'check-a' }];
+  const checkB = [{ type: 'desk.thread', id: 'check-b' }];
+
+  const file = await ctx.uploadAs(ctx.scout, checkA, picture);
+  const hung = await ctx.actAs(ctx.scout, checkB, 'shed.hang', { pictures: [{ file }] });
+
+  expect(hung).toStrictEqual({
+    kind: 'invalid',
+    issues: [
+      {
+        path: ['pictures', 0, 'file'],
+        message:
+          'no file you can open has this ID; check the ID, or ask for the file to be uploaded again',
+      },
+    ],
+  });
+});
+
+test('it answers the work of an added actor that sent a fresh upload with its facts', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 1, height: 1 }, 'png');
+
+  const checkA = [{ type: 'desk.thread', id: 'check-a' }];
+
+  const file = await ctx.uploadAs(ctx.scout, checkA, picture);
+  const hung = await ctx.actAs(ctx.scout, checkA, 'shed.hang', { pictures: [{ file }] });
+
+  expect(hung).toStrictEqual({
+    kind: 'invalid',
+    issues: [
+      { path: ['pictures', 0, 'file'], message: 'the file is 70 bytes, over the limit of 64' },
+    ],
+  });
+});
+
+test('it gives no upload to another thread that shares a grant with the one that sent it', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 1, height: 1 }, 'png');
+
+  const grant = { type: 'desk.grant', id: 'errands' };
+
+  const file = await ctx.uploadAs(
+    ctx.assistant,
+    [{ type: 'desk.thread', id: 'check-a' }, grant],
+    picture,
+  );
+
+  const refused = await ctx.giveAs(
+    ctx.assistant,
+    [{ type: 'desk.thread', id: 'check-b' }, grant],
+    [file],
+  );
+
+  expect(refused).toStrictEqual({ kind: 'no-file', fileID: file });
+});
+
+test('it gives no upload of one session to another that shares a grant with it', async () => {
+  const ctx = await setupTest();
+  const picture = await encodeTestPicture({ width: 1, height: 1 }, 'png');
+
+  const grant = { type: 'desk.grant', id: 'errands' };
+
+  const file = await ctx.uploadAs(
+    ctx.user,
+    [{ type: 'desk.session', id: 'phone' }, grant],
+    picture,
+  );
+
+  const refused = await ctx.giveAs(
+    ctx.user,
+    [{ type: 'desk.session', id: 'laptop' }, grant],
+    [file],
+  );
+
+  expect(refused).toStrictEqual({ kind: 'no-file', fileID: file });
 });

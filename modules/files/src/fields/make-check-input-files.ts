@@ -14,6 +14,9 @@ type Saved = SavedFile | DamagedRecord | null;
 
 export interface InputFilesReads {
   readonly heldFiles: HeldFiles;
+
+  // The subject type of a thread, as in the options of the files service.
+  readonly threadType: string;
   readonly readForAsker: WiredReadPort<[fileID: string, asker: FileAsker], Saved>;
   readonly readSaved: WiredReadPort<[fileID: string], Saved>;
 }
@@ -47,7 +50,8 @@ export function makeCheckInputFiles(reads: InputFilesReads): NonNullable<Service
 
       const saved = await reads.readForAsker(tx.wired, found.fileID, tx);
 
-      const info = held !== undefined && isOwnUpload(held, tx.action) ? held : pickInfo(saved);
+      const isOwn = held !== undefined && isOwnUpload(held, tx.action, reads.threadType);
+      const info = isOwn ? held : pickInfo(saved);
       const message = findFileIssue(found, info);
 
       if (message === null) {

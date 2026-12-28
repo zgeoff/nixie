@@ -384,7 +384,12 @@ export function createFilesService(options: FilesOptions): FilesService {
     },
   };
 
-  const checkInputFiles = makeCheckInputFiles({ heldFiles, readForAsker, readSaved });
+  const checkInputFiles = makeCheckInputFiles({
+    heldFiles,
+    threadType: options.threadType,
+    readForAsker,
+    readSaved,
+  });
 
   const giveFiles = kit.port(async (tx, request: GivenFiles) => {
     const refused = await writeGiven(tx, heldFiles, options, request);

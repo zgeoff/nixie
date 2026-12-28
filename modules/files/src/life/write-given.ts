@@ -31,7 +31,11 @@ export async function writeGiven(
   for (const fileID of fileIDs) {
     const held = heldFiles.get(fileID);
 
-    if (held !== undefined && from.kind === 'action' && isOwnUpload(held, from.action)) {
+    if (
+      held !== undefined &&
+      from.kind === 'action' &&
+      isOwnUpload(held, from.action, giveRules.threadType)
+    ) {
       uploads.add(fileID);
       types.set(fileID, held.ruleType);
       continue;
