@@ -46,6 +46,14 @@ test('it records an unconfirmed payment without saving a page for a forgotten it
   expect(result).toMatchObject({ kind: 'done', value: { status: 'unconfirmed' } });
   expect(ctx.keptPages).toHaveLength(1);
 
+  // Let the unsaved stage expire before checking storage across a restart.
+  ctx.clock.advance(2 * 60 * 60 * 1000);
+
+  await ctx.cleanFiles();
+  await ctx.restart();
+
+  expect(ctx.countKeptFiles()).toBe(0);
+
   const wallet = await ctx.readWallet();
   const saved = await ctx.readSavedPages();
 

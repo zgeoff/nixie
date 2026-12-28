@@ -406,8 +406,8 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       return painted.parse(value).picture;
     },
 
-    // An older screen preview named the widgets it drew, with no reference to the screen.
-    writeOldPreview: async (widgetID: string) => {
+    // An older screen preview named what it drew, with no reference to the screen.
+    writeOldPreview: async (target: SubjectRef) => {
       const file = await running.host.write(running.parts.filing.owner, async (tx) => {
         const subject = tx.newSubject('files.file');
 
@@ -420,7 +420,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
         await tx.append({
           kind: 'files.saved',
           subject,
-          references: [{ role: 'copies', target: { type: 'screens.widget', id: widgetID } }],
+          references: [{ role: 'copies', target }],
           clear: {
             feature: 'screens',
             mediaType: 'image/png',

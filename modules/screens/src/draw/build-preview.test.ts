@@ -458,6 +458,23 @@ test('it keeps a preview if the source of a picture goes during rendering', asyn
   expect(drawn.kind).toBe('done');
 });
 
+test('it keeps an older screen preview when its first reference names a covering picture', async () => {
+  const ctx = await setupTest();
+  const picture = await ctx.paint();
+  const preview = await ctx.writeOldPreview({ type: 'files.file', id: picture });
+
+  await ctx.restart();
+  await ctx.forgetFile(picture);
+  await ctx.restart();
+
+  const states = await ctx.read(async (tx) => ({
+    picture: await tx.readSubjectState({ type: 'files.file', id: picture }),
+    preview: await tx.readSubjectState(preview),
+  }));
+
+  expect(states).toStrictEqual({ picture: 'erased', preview: 'present' });
+});
+
 test('it keeps an older screen preview after rebuilding and forgetting its only widget', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
@@ -465,7 +482,7 @@ test('it keeps an older screen preview after rebuilding and forgetting its only 
 
   await ctx.fillScreen(tab.screenID, widget.instanceID);
 
-  const preview = await ctx.writeOldPreview(widget.widgetID);
+  const preview = await ctx.writeOldPreview({ type: 'screens.widget', id: widget.widgetID });
   const drawn = await ctx.conversation.run('screens.preview-widget', { widgetID: widget.widgetID });
 
   const widgetPreview = z.object({ picture: z.string() }).parse(drawn).picture;
