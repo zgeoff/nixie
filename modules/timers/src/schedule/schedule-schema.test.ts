@@ -83,7 +83,7 @@ test.each([
   { repeat: { frequency: 'weekly', interval: 2, starts: '2027-03-01', at: ['08:00'] } },
   { repeat: { frequency: 'daily', at: ['08:00'] }, zone: 'Australia/Sydney', catchUp: 'skip' },
 ])('it accepts the repeat schedule %j', (schedule) => {
-  expect(scheduleSchema.safeParse(schedule).data).toStrictEqual({
+  expect<Schedule | undefined>(scheduleSchema.safeParse(schedule).data).toStrictEqual({
     zone: 'owner',
     catchUp: 'once',
     ...schedule,
@@ -106,7 +106,7 @@ test('it keeps every field of a repeat schedule it accepts', () => {
     catchUp: 'skip',
   };
 
-  expect(scheduleSchema.safeParse(schedule).data).toStrictEqual(schedule);
+  expect<Schedule | undefined>(scheduleSchema.safeParse(schedule).data).toStrictEqual(schedule);
 });
 
 test.each([

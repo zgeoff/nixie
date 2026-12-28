@@ -8,8 +8,7 @@ export interface ToolServer {
   // the token that it takes, which protects nothing
   readonly token: string;
 
-  // the server and its sign-in, as the test build of nixie takes them for a new store
-  readonly signedIn: string;
+  readonly connection: string;
 
   readonly readState: () => ToolServerState;
   readonly update: (state: ToolServerState) => void;
@@ -66,8 +65,6 @@ const requestSchema = z.object({
   params: z.object({ name: z.string().optional() }).default({}),
 });
 
-// An outside tool server on a local port, with the site that renews the sign-in to it. A new store of
-// the test build is signed in to it already.
 export function startToolServer(options: ToolServerOptions): ToolServer {
   const running: { state: ToolServerState; tools: readonly object[] } = {
     state: 'on',
@@ -75,8 +72,28 @@ export function startToolServer(options: ToolServerOptions): ToolServer {
   };
 
   const answerRequest = async (request: Request): Promise<Response> => {
-    if (new URL(request.url).pathname === '/token') {
-      return Response.json({ access_token: TOKEN, token_type: 'Bearer', expires_in: 3600 });
+    const pathname = new URL(request.url).pathname;
+
+    if (pathname.startsWith('/.well-known/oauth-protected-resource')) {
+      return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+    }
+
+    if (pathname === '/.well-known/oauth-authorization-server') {
+      return Response.json({
+        issuer: origin,
+        authorization_endpoint: `${origin}/authorize`,
+        token_endpoint: `${origin}/token`,
+        code_challenge_methods_supported: ['S256'],
+      });
+    }
+
+    if (pathname === '/token') {
+      return Response.json({
+        access_token: TOKEN,
+        refresh_token: 'a-made-up-refresh-token',
+        token_type: 'Bearer',
+        expires_in: 3600,
+      });
     }
 
     if (running.state === 'off') {
@@ -114,14 +131,12 @@ export function startToolServer(options: ToolServerOptions): ToolServer {
     origin,
     url,
     token: TOKEN,
-    signedIn: JSON.stringify({
+    connection: JSON.stringify({
       name: 'greenhouse',
       url,
       about: 'Waters the beds and draws plans of them.',
       clientID: 'nixie-greenhouse',
       scopes: ['beds'],
-      site: { issuer: origin, authorizeURL: `${origin}/authorize`, tokenURL: `${origin}/token` },
-      refreshToken: 'a-made-up-refresh-token',
     }),
     readState: () => running.state,
     update: (state) => {

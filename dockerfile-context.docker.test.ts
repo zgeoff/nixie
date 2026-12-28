@@ -62,5 +62,5 @@ test.each([
 
   const copied = new Bun.Glob('**/*').scanSync({ cwd: join(ctx.output, 'context'), dot: true });
 
-  expect([...copied].toSorted()).toStrictEqual(scenario.files);
+  expect<readonly string[]>([...copied].toSorted()).toStrictEqual(scenario.files);
 });
