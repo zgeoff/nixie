@@ -2976,6 +2976,11 @@ test.each([
 
 test.each([
   {
+    field: 'tool with an effect that always asks',
+    restored: { actions: ['yard_plant', 'tasks_create'] },
+    kept: { actions: ['yard_plant'] },
+  },
+  {
     field: 'tool',
     restored: { actions: ['yard_plant', 'shed_paint'] },
     kept: { actions: ['yard_plant'] },
@@ -3024,6 +3029,15 @@ test.each([
 });
 
 test.each([
+  {
+    field: 'tool with an effect that always asks',
+    actions: ['yard_plant', 'tasks_create'],
+    places: [],
+    extraTools: ['shed_order'],
+    extraPlaces: [],
+    added: ['tasks.create'],
+    effects: [['tasks.create', 'tasks.change'], ['yard.plant']],
+  },
   {
     field: 'tool',
     actions: ['yard_plant', 'shed_paint'],

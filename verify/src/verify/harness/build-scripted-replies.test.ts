@@ -109,6 +109,20 @@ test("it reads the user's newest message, then saves the memory and cites that m
   ]);
 });
 
+test('it refuses to brief an older call after a failed ring', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Done.', callBrief: 'Rain tomorrow.' },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'calls_ring', input: {}, result: '{"callID":"cal_1234"}' },
+    { name: 'calls_ring', input: {}, result: 'Refused' },
+  ]);
+
+  expect(() => getReplyContent(replies[1], body)).toThrow('the request names no call');
+});
+
 test('it passes words to a newly rung call before its notice arrives', () => {
   const replies = buildScriptedReplies(
     { text: 'Done.', callBrief: 'The gate is open.' },
@@ -347,6 +361,56 @@ test.each([
   });
 });
 
+test('it rejects a skill version before a different read', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Done.', skillEdit: { name: 'trees', find: 'elm', replace: 'oak' } },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'skills_read', input: { name: 'trees' }, result: '{"version":"v1"}' },
+    { name: 'skills_read', input: { name: 'flowers' }, result: '{"version":"v2"}' },
+  ]);
+
+  expect(() => getReplyContent(replies[2], body)).toThrow(/no read of the skill/u);
+});
+
+test('it rejects a prompt version before a different read', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Done.', promptAppend: { prompt: 'session', text: 'Use metric.', reason: 'Units.' } },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'instructions_read', input: { prompt: 'session' }, result: '{"version":1}' },
+    { name: 'instructions_read', input: { prompt: 'other' }, result: '{"version":2}' },
+  ]);
+
+  expect(() => getReplyContent(replies[3], body)).toThrow(/no read of the prompt/u);
+});
+
+test('it rejects a link when the latest pair of writes has a different title', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'Done.',
+      notebook: { title: 'Lake', body: 'Still.', privateTitle: 'Trip', privateBody: 'Swam.' },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'notebook_write', input: { title: 'Lake' }, result: '{"noteID":"nte_ab12"}' },
+    { name: 'notebook_write', input: { title: 'Hill' }, result: '{"noteID":"nte_cd34"}' },
+    {
+      name: 'notebook_write',
+      input: { title: 'Trip', isPrivate: true },
+      result: '{"noteID":"nte_ef56"}',
+    },
+  ]);
+
+  expect(() => getReplyContent(replies[3], body)).toThrow(/no written note "Lake"/u);
+});
+
 test('it fails the link when a write returned no note ID', () => {
   const replies = buildScriptedReplies(
     {
@@ -366,6 +430,20 @@ test('it fails the link when a write returned no note ID', () => {
   ]);
 
   expect(() => getReplyContent(replies[3], body)).toThrow(/no written note "Diary"/u);
+});
+
+test('it refuses to forget a note when the latest read names another note', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Done.', forgetNote: 'nte_ab12' },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'notebook_read', input: { noteID: 'nte_ab12' }, result: '{"version":3}' },
+    { name: 'notebook_read', input: { noteID: 'nte_cd34' }, result: '{"version":1}' },
+  ]);
+
+  expect(() => getReplyContent(replies[2], body)).toThrow(/no read of the note/u);
 });
 
 test('it retires the one note, and forgets the other at the version it read', () => {

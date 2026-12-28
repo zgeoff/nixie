@@ -23,16 +23,30 @@ function findUnboundedMessagesInput(body: Fields): string | null {
 
   for (const message of messages) {
     const content = isRecord(message) ? message['content'] : undefined;
+    const blocks = collectBlocks(content);
 
-    for (const block of collectBlocks(content)) {
-      if (hasUnboundedSource(block)) {
-        return 'messages.content.source';
+    for (const block of blocks) {
+      if (block['type'] === 'tool_result') {
+        for (const inner of collectBlocks(block['content'])) {
+          blocks.push(inner);
+        }
       }
 
-      if (
-        block['type'] === 'tool_result' &&
-        collectBlocks(block['content']).some((inner) => hasUnboundedSource(inner))
-      ) {
+      if (block['type'] !== 'image' && block['type'] !== 'document') {
+        continue;
+      }
+
+      const source = block['source'];
+
+      if (!isRecord(source)) {
+        continue;
+      }
+
+      if (source['type'] === 'content') {
+        for (const inner of collectBlocks(source['content'])) {
+          blocks.push(inner);
+        }
+      } else if (source['type'] !== 'base64' && source['type'] !== 'text') {
         return 'messages.content.source';
       }
     }
@@ -45,21 +59,6 @@ function isPresent(value: unknown): boolean {
   return value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0);
 }
 
-function collectBlocks(content: unknown): readonly Fields[] {
+function collectBlocks(content: unknown): Fields[] {
   return Array.isArray(content) ? content.filter((block) => isRecord(block)) : [];
-}
-
-const messagesSourceTypesBounded = new Set(['base64', 'text', 'content']);
-
-function hasUnboundedSource(block: Fields): boolean {
-  if (block['type'] !== 'image' && block['type'] !== 'document') {
-    return false;
-  }
-
-  const source = block['source'];
-
-  return (
-    isRecord(source) &&
-    !(typeof source['type'] === 'string' && messagesSourceTypesBounded.has(source['type']))
-  );
 }

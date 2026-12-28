@@ -284,9 +284,12 @@ function pickRefusalEnd(
 function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null {
   const window = collectWindow(records);
 
-  // A fresh start opens a transcript that reads no old message, so it asks for no rebuild.
+  // A fresh start reads no old message. A missing model clears only the choice, since the same
+  // model may return. The opening checks the replacement once it is known.
   const cleared = window.flatMap((record) =>
-    record.kind === 'cleared' && record.reason !== 'fresh' ? [record.reason] : [],
+    record.kind === 'cleared' && record.reason !== 'fresh' && record.reason !== 'model'
+      ? [record.reason]
+      : [],
   );
 
   const reason = cleared.at(-1);

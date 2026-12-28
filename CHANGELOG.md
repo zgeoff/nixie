@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.190.0](https://github.com/zgeoff/nixie/compare/v0.189.3...v0.190.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* align reminder approvals and reject unreachable probes ([#2874](https://github.com/zgeoff/nixie/issues/2874))
+* protect deployed paths and recover posts safely ([#2870](https://github.com/zgeoff/nixie/issues/2870))
+* keep task approvals current and reject duplicate settings ([#2867](https://github.com/zgeoff/nixie/issues/2867))
+
+### Bug Fixes
+
+* align reminder approvals and reject unreachable probes ([#2874](https://github.com/zgeoff/nixie/issues/2874)) ([4d24603](https://github.com/zgeoff/nixie/commit/4d24603796f41d21864b5c83ec3a58c7ee7d246f))
+* keep task approvals current and reject duplicate settings ([#2867](https://github.com/zgeoff/nixie/issues/2867)) ([e6fc01e](https://github.com/zgeoff/nixie/commit/e6fc01e8f9fd6107d3ded9cbb16df891ff878940))
+* protect deployed paths and recover posts safely ([#2870](https://github.com/zgeoff/nixie/issues/2870)) ([46c3d93](https://github.com/zgeoff/nixie/commit/46c3d93735a6dc5e3bae9ff58010223b6959bab8))
+
 ## [0.189.3](https://github.com/zgeoff/nixie/compare/v0.189.2...v0.189.3) (2026-12-28)
 
 

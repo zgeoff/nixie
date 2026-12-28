@@ -1,6 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { InvalidInput, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
-import { formatSchedule } from '@heynixie/timers';
 import type { z } from 'zod';
 import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { editReminderInput } from '../inputs/edit-reminder-input.ts';
@@ -162,8 +161,13 @@ async function readEditedFields(
 
   const zone = await ports.readZone(tx.wired);
 
+  const sameSchedule =
+    input.when !== undefined && 'schedule' in input.when
+      ? await ports.timers.isSameSchedule(tx.wired, input.reminderID, input.when.schedule)
+      : false;
+
   const [nextAtMs = null] =
-    input.when === undefined || isSameRepeat(before.when, input.when)
+    input.when === undefined || sameSchedule
       ? await ports.timers.readNext(tx.wired, input.reminderID, 1)
       : [pickFirstTime(input.when, tx.nowMs, zone)];
 
@@ -173,21 +177,6 @@ async function readEditedFields(
     nextAtMs,
     edited: (['name', 'note', 'when'] as const).filter((name) => input[name] !== undefined),
   });
-}
-
-// The timers keep a skip and a snooze when the same schedule is set again. A start date left out
-// stands for the kept one, except for a repeat of every hour, which counts from none.
-function isSameRepeat(before: ReminderWhen, after: ReminderWhen): boolean {
-  if ('at' in before || 'at' in after) {
-    return false;
-  }
-
-  const repeat = after.schedule.repeat;
-  const isEveryHour = repeat.frequency === 'hourly' && (repeat.interval ?? 1) === 1;
-  const starts = repeat.starts ?? (isEveryHour ? undefined : before.schedule.repeat.starts);
-  const asked = starts === undefined ? repeat : { ...repeat, starts };
-
-  return formatSchedule(before.schedule) === formatSchedule({ ...after.schedule, repeat: asked });
 }
 
 interface MovedTime {

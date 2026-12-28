@@ -24,6 +24,11 @@ const processRootKey = crypto.getRandomValues(new Uint8Array(32));
 // Before any test's first read of the system clock, so no test starts a store installed after it.
 const processStartedAtMs = Math.floor(performance.timeOrigin);
 
+// Prepare the default install while test files load, before the first test's budget starts. A
+// process's first install grows it by about 90 MiB, which later installs reuse, so a test that
+// paid for it could grow past rig's memory limit.
+await readInstalledStore();
+
 // The bytes of a store installed at installedAtMs, and of its root key. A test file that awaits this
 // while it loads keeps the install out of the time of whichever test starts nixie first.
 export function readInstalledStore(

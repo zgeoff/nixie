@@ -11,6 +11,7 @@ import { buildGrantProbe } from './build-grant-probe.ts';
 import type { GrantedOperation } from './build-grant-probe.ts';
 import { isMetBy } from './is-met-by.ts';
 import { isPlacesDeny } from './is-places-deny.ts';
+import { pickGrantable } from './pick-grantable.ts';
 
 export interface GrantChangeInput {
   readonly consent: Pick<ConsentOptions, 'alwaysAsk' | 'neverStanding'>;
@@ -168,29 +169,11 @@ interface GrantProbe {
 // The operations that a yes covers within the reach, each with the effects that a rule for it may name.
 // One that always asks is never among them, nor, inside nixie, one that no standing rule covers.
 function collectGrantable(input: GrantChangeInput, reach: PlaceReach): readonly GrantProbe[] {
-  const left =
-    reach === 'none'
-      ? [...input.consent.alwaysAsk, ...input.consent.neverStanding]
-      : input.consent.alwaysAsk;
-
   return input.operations.flatMap((operation) => {
-    const kept = pickGrantable(left, operation);
+    const kept = pickGrantable(input.consent, reach !== 'none', operation);
 
     return kept === null ? [] : [{ operation: kept, action: buildGrantProbe(input, kept) }];
   });
-}
-
-function pickGrantable(
-  left: readonly string[],
-  operation: GrantedOperation,
-): GrantedOperation | null {
-  if (left.includes(operation.operation)) {
-    return null;
-  }
-
-  const effects = operation.effects.filter((effect) => !left.includes(effect));
-
-  return effects.length === 0 && operation.effects.length > 0 ? null : { ...operation, effects };
 }
 
 function isFixedAsk(body: RuleBody): boolean {

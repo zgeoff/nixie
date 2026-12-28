@@ -28,11 +28,10 @@ export function buildPromptReplies(append: PromptAppend): ScriptedReply[] {
 const readSchema = z.looseObject({ version: z.int().nullable() });
 
 function findReadVersion(body: ScriptedBody, prompt: string): number | null {
-  const read = collectToolResults(body, 'instructions_read').findLast(
-    (result) => result.input['prompt'] === prompt,
-  );
+  const read = collectToolResults(body, 'instructions_read').at(-1);
 
-  const found = readSchema.safeParse(read?.value).data;
+  const found =
+    read?.input['prompt'] === prompt ? readSchema.safeParse(read.value).data : undefined;
 
   invariant(found !== undefined, `the request holds no read of the prompt ${prompt}`);
 

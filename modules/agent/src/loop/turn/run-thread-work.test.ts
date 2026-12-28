@@ -2046,6 +2046,113 @@ test('it asks for the summary within a second once the user connects the provide
   });
 });
 
+test.each([
+  {
+    title: 'uses the replacement after a task model name disappears',
+    wait: { kind: 'model', provider: null, text: 'The named model is gone.' } as const,
+    provider: 'orchard',
+  },
+  {
+    title: 'keeps the original choice after a sandbox wait',
+    wait: { kind: 'sandbox-host' } as const,
+    provider: 'greenhouse',
+  },
+  {
+    title: 'keeps the original choice when its provider recovers',
+    wait: { kind: 'model', provider: 'greenhouse', text: 'Disconnected.' } as const,
+    provider: 'greenhouse',
+  },
+])('it $title mid-turn', async (row) => {
+  const ctx = await setupTest({ tools: [buildNoteTool()] });
+
+  const first = ctx.scriptHeld({ toolUses: [{ name: 'notes_write', input: { text: 'Prune.' } }] });
+
+  ctx.script({ text: 'Written.' });
+
+  await ctx.say('Write the note.');
+
+  await first.entered;
+
+  ctx.model.waitsFor = row.wait;
+
+  first.release();
+
+  await ctx.settle();
+
+  const waiting = ctx.requests.length;
+
+  ctx.model.provider = 'orchard';
+  ctx.model.waitsFor = null;
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    waiting,
+    sentTo: records.flatMap((record) =>
+      record.kind === 'request-started' ? [record.choice.provider] : [],
+    ),
+  }).toStrictEqual({ waiting: 1, sentTo: ['greenhouse', row.provider] });
+});
+
+test.each([
+  { model: 'greenhouse-2', renewals: ['model'] },
+  { model: 'greenhouse-1', renewals: [] },
+])('it keeps the task on $model after restarting during a model wait', async (row) => {
+  const ctx = await setupTest({ tools: [buildNoteTool()] });
+
+  await ctx.plant('peas');
+
+  const first = ctx.scriptHeld({ toolUses: [{ name: 'notes_write', input: { text: 'Prune.' } }] });
+  const second = ctx.scriptHeld({ toolUses: [{ name: 'notes_write', input: { text: 'Feed.' } }] });
+
+  ctx.script({ text: 'Written.' });
+
+  await ctx.sayTo('peas', 'Write the note.');
+
+  await first.entered;
+
+  ctx.model.waitsFor = { kind: 'model', provider: null, text: 'The named model is gone.' };
+
+  first.release();
+
+  await ctx.settle();
+
+  const waiting = ctx.requests.length;
+
+  ctx.model.name = row.model;
+  ctx.model.waitsFor = null;
+
+  await ctx.restart();
+
+  ctx.clock.advance(60_000);
+
+  await second.entered;
+
+  ctx.model.name = 'greenhouse-3';
+
+  second.release();
+
+  await ctx.settle();
+
+  const records = await ctx.readRecords('peas');
+
+  expect({
+    waiting,
+    models: records.flatMap((record) =>
+      record.kind === 'request-started' ? [record.choice.model] : [],
+    ),
+    renewals: records.flatMap((record) => (record.kind === 'renewed' ? [record.reason] : [])),
+  }).toStrictEqual({
+    waiting: 1,
+    models: ['greenhouse-1', row.model, row.model],
+    renewals: [...row.renewals],
+  });
+});
+
 test('it keeps a turn on the model it began with, and opens the next one on the new choice', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 

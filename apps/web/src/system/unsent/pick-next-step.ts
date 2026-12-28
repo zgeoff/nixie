@@ -17,14 +17,27 @@ export function pickNextStep(messages: readonly UnsentMessage[], view: UnsentVie
     return next;
   }
 
-  const refused = messages.find(
-    (message) =>
-      message.refusal !== null &&
-      message.sessionID === view.sessionID &&
-      !view.looked.has(message.clientActionID),
-  );
+  let pending = next;
 
-  return refused === undefined ? next : { kind: 'look', message: refused };
+  for (const message of messages) {
+    if (
+      message.refusal === null ||
+      message.sessionID !== view.sessionID ||
+      view.looked.has(message.clientActionID)
+    ) {
+      continue;
+    }
+
+    if (message.retryAtMs === null || message.retryAtMs <= view.nowMs) {
+      return { kind: 'look', message };
+    }
+
+    if (pending.kind === 'none' || message.retryAtMs < pending.untilMs) {
+      pending = { kind: 'wait', untilMs: message.retryAtMs };
+    }
+  }
+
+  return pending;
 }
 
 function pickSendStep(messages: readonly UnsentMessage[], view: UnsentView): NextStep {

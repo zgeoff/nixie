@@ -59,13 +59,15 @@ runs a turn of the model, records the reply, and shows the reply under the messa
 - link: open `/?message=` with a message's long ID, and the conversation opens at that message,
   however many earlier pages it has to load. When you open a dead link, the page says that the
   message isn't in the conversation.
-- hidden-tab: a tab gets live updates only while it is on screen. When the user comes back to it, or
-  returns to the page with Back, the page reads what it missed. "Forget" is off until the page has
-  read the new and the forgotten messages. "Start fresh", "Interrupt" and "Retry" are off until it
-  has also read how the last turns ended. A message the user sends goes at once. When buttons stay
-  off for more than a second, the header says "Catching up…". When a read can't reach nixie, a
-  notice says so in place of "Catching up…". Can't be driven: the commands can't take a tab off
-  screen, and the browser they drive keeps no page for Back.
+- hidden-tab: a hidden tab keeps its live stream open on HTTP/2 and HTTP/3. On HTTP/1 or when the
+  browser reports no protocol, it closes the stream to free a connection. When the browser suspends
+  the page, the stream closes on every protocol. When the user returns to the tab or uses Back, the
+  page reads what it missed. "Forget" is off until the page has read the new and the forgotten
+  messages. "Start fresh", "Interrupt" and "Retry" are off until it has also read how the last turns
+  ended. The user can still send messages immediately. When buttons stay off for more than a second,
+  "Catching up…" appears in the header. If the page can't reach nixie, a notice replaces "Catching
+  up…". Can't be driven: the commands can't take a tab off screen, and the browser they drive keeps
+  no page for Back.
 
 ## How a user reaches it
 

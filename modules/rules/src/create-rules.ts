@@ -278,7 +278,7 @@ export function createRules(options: RulesOptions) {
     },
   });
 
-  const offers = createGrantOffers({ readProposal: grants.readProposal, readEffects });
+  const offers = createGrantOffers({ readProposal: grants.readProposal, readEffects, consent });
   const messages = 'messages' in kit.uses ? kit.uses.messages : null;
 
   const mandates = createMandates({

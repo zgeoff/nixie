@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ReadTx, SubjectRef, WiredRead, WiredReadPort, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { RuleItems } from '../change/create-rule-items.ts';
 import type { ListKeeper } from '../policy/types.ts';
 import { buildGrantProbe } from '../propose/build-grant-probe.ts';
@@ -20,7 +20,13 @@ import { pickVersionTrim } from './pick-version-trim.ts';
 import { readListedPlaces } from './read-listed-places.ts';
 import { renderGrantChange } from './render-grant-change.ts';
 import { renderRefusedPlaces } from './render-refused-places.ts';
-import type { Grant, GrantHistoryEntry, GrantProposal, ReadGrantChanges } from './types.ts';
+import type {
+  Grant,
+  GrantHistoryEntry,
+  GrantProposal,
+  ReadGrantChanges,
+  RestoredFields,
+} from './types.ts';
 
 export interface GrantsDeps {
   readonly consent: GrantChangeInput['consent'];
@@ -36,7 +42,7 @@ export interface GrantsDeps {
   readonly writeRestoredOffer: (
     tx: WriteTx<RulesScope>,
     subject: SubjectRef,
-    restored: readonly MatchFields[],
+    restored: readonly RestoredFields[],
   ) => Promise<void>;
 }
 
@@ -82,6 +88,8 @@ interface OneTakenBack {
   readonly isTakenBack: boolean;
   readonly staysPartly: boolean;
 }
+
+const grantPayload = z.object({ operations: z.array(z.string()) });
 
 // The rules a grant's card writes, and what the end of the grant takes back of them.
 export function createGrants(deps: GrantsDeps): Grants {
@@ -195,7 +203,7 @@ export function createGrants(deps: GrantsDeps): Grants {
     row: WrittenRow,
     has: Pick<TrimmedRule, 'effects' | 'places'>,
     earlier: readonly GrantHistoryEntry[],
-  ): Promise<readonly MatchFields[]> => {
+  ): Promise<readonly RestoredFields[]> => {
     const held = await readHeld(tx, row);
 
     if (held === null) {
@@ -221,10 +229,21 @@ export function createGrants(deps: GrantsDeps): Grants {
       return [];
     }
 
+    const opened = await tx.readPayload(row.event_id);
+
+    const saved = opened.kind === 'present' ? grantPayload.safeParse(opened.payload) : null;
+    const operations = saved?.success === true ? saved.data.operations : [];
+
     const restored =
-      earlier.length === 0 || isDeepStrictEqual(trimmed, pickVersionTrim(rule, [], undefined))
+      operations.length === 0 ||
+      earlier.length === 0 ||
+      isDeepStrictEqual(trimmed, pickVersionTrim(rule, [], undefined))
         ? []
-        : collectRestoredFields(rule);
+        : collectRestoredFields(rule).map((fields) => ({
+            effects: fields.effects,
+            impact: fields.impact,
+            operations,
+          }));
 
     if (trimmed.kind === 'retire') {
       const retired = await items.retire(tx, head.item, head.version);
@@ -250,6 +269,7 @@ export function createGrants(deps: GrantsDeps): Grants {
         blocks: trimmed.blocks,
         leavesSome: trimmed.leavesSome,
       },
+      payload: { operations },
     });
 
     return restored;
@@ -311,7 +331,7 @@ export function createGrants(deps: GrantsDeps): Grants {
       }));
 
       const has = { effects: current, places: grant.places };
-      const restored: MatchFields[] = [];
+      const restored: RestoredFields[] = [];
 
       for (const row of rows) {
         restored.push(...(await writeOneTrimmed(tx, row, has, earlier)));
