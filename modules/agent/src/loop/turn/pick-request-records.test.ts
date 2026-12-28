@@ -46,7 +46,6 @@ function setupTest() {
       kind: 'context',
       zone: 'UTC',
       turnID,
-      sources: [],
       shownItems: [],
     }),
     result: (turnID: string, toolUseID: string): RecordSpec => ({

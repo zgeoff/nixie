@@ -212,4 +212,11 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await db.schema.alterTable('threads_messages').dropColumn('copies').execute();
     },
   },
+  {
+    name: 'drop-wait-replay-markers',
+    up: async (db) => {
+      await db.schema.dropTable('threads_waits_ended').execute();
+      await db.schema.alterTable('threads_waits').dropColumn('set_seq').execute();
+    },
+  },
 ];

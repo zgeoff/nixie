@@ -141,9 +141,6 @@ export interface ThreadsTables {
     wait_id: string;
     event_id: string;
 
-    // The log position of that event, which tells a forget whether a later set replaced it.
-    set_seq: number;
-
     // Whose key it is: waiter for a feature's own wait, asker for one that the feature offering the
     // trigger set for the thread that asked it, thread for one a thread set.
     owner: WaitOwner;
@@ -184,9 +181,6 @@ export interface ThreadsTables {
 
   // A digest of each message key a wait heard, since a key may hold words.
   threads_heard: { wait_id: string; key_digest: string };
-
-  // Each wait that ended, so a later forget of its set leaves it gone.
-  threads_waits_ended: { wait_id: string };
 }
 
 export interface ThreadsScope {

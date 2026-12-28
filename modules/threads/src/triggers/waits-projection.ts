@@ -9,47 +9,26 @@ import { parseWaitClear } from './parse-wait-clear.ts';
 // it never fires again.
 export const WAITS_PROJECTION: Projection<ThreadsTables> = {
   name: 'waits',
-  version: 4,
+  version: 5,
   kinds: Object.values(WAIT_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_heard').execute();
     await db.deleteFrom('threads_waits').execute();
-    await db.deleteFrom('threads_waits_ended').execute();
   },
   apply: (db, event) => writeWaitEvent(db, event),
 
-  // A rebuild feeds an erased event here alone, at its place in the log, so this writes what apply
-  // would have. A forget after the wait ended, or after a later set replaced this one, leaves it be.
-  forget: async (db, event) => {
-    if (event.kind !== WAIT_KINDS.set) {
-      return;
-    }
-
-    const ended = await db
-      .selectFrom('threads_waits_ended')
-      .select('wait_id')
-      .where('wait_id', '=', event.subject.id)
-      .executeTakeFirst();
-
-    const wait = await db
-      .selectFrom('threads_waits')
-      .select('set_seq')
-      .where('wait_id', '=', event.subject.id)
-      .executeTakeFirst();
-
-    if (ended !== undefined || (wait !== undefined && wait.set_seq > event.seq)) {
-      return;
-    }
-
-    if (wait === undefined || wait.set_seq < event.seq) {
+  forget: async (db, event, isReplaying) => {
+    if (isReplaying === true) {
       await writeWaitEvent(db, event);
     }
 
-    await db
-      .updateTable('threads_waits')
-      .set({ is_forgotten: 1 })
-      .where('event_id', '=', event.eventID)
-      .execute();
+    if (event.kind === WAIT_KINDS.set) {
+      await db
+        .updateTable('threads_waits')
+        .set({ is_forgotten: 1 })
+        .where('event_id', '=', event.eventID)
+        .execute();
+    }
   },
 };
 
@@ -62,7 +41,6 @@ async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelo
 
       const row = {
         event_id: event.eventID,
-        set_seq: event.seq,
         owner: clear.owner,
         feature: clear.feature,
         key: clear.key,
@@ -152,12 +130,6 @@ async function writeWaitEvent(db: Transaction<ThreadsTables>, event: EventEnvelo
     .with({ kind: WAIT_KINDS.ended }, async () => {
       await db.deleteFrom('threads_heard').where('wait_id', '=', waitID).execute();
       await db.deleteFrom('threads_waits').where('wait_id', '=', waitID).execute();
-
-      await db
-        .insertInto('threads_waits_ended')
-        .values({ wait_id: waitID })
-        .onConflict((conflict) => conflict.doNothing())
-        .execute();
     })
     .exhaustive();
 }

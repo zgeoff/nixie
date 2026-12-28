@@ -101,7 +101,6 @@ test.each([
     {
       kind: 'context',
       turnID: 't-1',
-      sources: [],
       shownItems: ['skills:h7r2@1'],
       zone: 'Asia/Tokyo',
     },
@@ -120,7 +119,6 @@ test.each([
       kind: 'context',
       zone: 'Asia/Tokyo',
       turnID: 't-1',
-      sources: [{ type: 'notes.note', id: 'n-1' }],
       shownItems: ['skills:k3f9@4'],
     },
   ],

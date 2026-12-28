@@ -65,7 +65,7 @@ test('it keeps the messages, answers, calls and results of the turn, and leaves 
 
   const kept = ctx.collect({
     input: ctx.input('m-1'),
-    context: { kind: 'context', zone: 'UTC', turnID: 't-1', sources: [], shownItems: [] },
+    context: { kind: 'context', zone: 'UTC', turnID: 't-1', shownItems: [] },
     answer: ctx.answer('c-1'),
     call: { kind: 'tool-use-input', turnID: 't-1', toolUseID: 'c-1' },
     result: ctx.result('c-1'),

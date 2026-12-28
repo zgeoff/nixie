@@ -273,7 +273,7 @@ async function writeImportedRecord(
   // An erased record reaches projections the way a rebuild replays it, so both leave the same rows.
   await (stored.content.kind === 'present'
     ? applyToProjections(tx, internals.projections, envelope, stored.content.payload)
-    : forgetInProjections(tx, internals.projections, envelope));
+    : forgetInProjections(tx, internals.projections, envelope, true));
 
   await writeAbsentProjectionsStale(tx, internals.projections, [envelope.kind]);
 

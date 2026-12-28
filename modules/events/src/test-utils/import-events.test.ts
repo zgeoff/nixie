@@ -410,22 +410,36 @@ test('it refuses to import under a key ring the staged store was not bound to', 
   ).rejects.toThrow('the key ring is not the one this log was bound to');
 });
 
-test('it forgets an erased record in the projections as it imports it, as a rebuild would', async () => {
+test('it replays the clear fields of an already erased record on import', async () => {
   const ctx = await setupTest();
 
-  await ctx.write((tx) => ctx.log.syncProjections(tx));
+  const notes = buildNotesProjection(1);
 
-  await ctx.importBatch([
-    {
-      eventID: 'old-1',
-      atMs: 1,
-      actorID: 'old-actor',
-      kind: 'notes.written',
-      subject: { type: 'notes.note', id: 'n-1' },
-      clear: { label: 'kept' },
-      content: { kind: 'erased', erasedAtMs: null },
-    },
+  const log = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [
+      {
+        ...notes,
+        forget: (db, event, isReplaying) =>
+          isReplaying === true ? notes.forget(db, event) : Promise.resolve(),
+      },
+    ]),
   ]);
+
+  await ctx.write((tx) => log.syncProjections(tx));
+
+  await ctx.write((tx) =>
+    importEvents(tx, log, [
+      {
+        eventID: 'old-1',
+        atMs: 1,
+        actorID: 'old-actor',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-1' },
+        clear: { label: 'kept' },
+        content: { kind: 'erased', erasedAtMs: null },
+      },
+    ]),
+  );
 
   const notesAgain = await ctx.readNotes();
 

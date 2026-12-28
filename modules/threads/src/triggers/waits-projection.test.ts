@@ -109,7 +109,6 @@ test('it keeps the replacing match forgotten live and after a rebuild, when only
   const forgotten = {
     wait_id: 'wait-1',
     event_id: second.eventID,
-    set_seq: second.seq,
     owner: 'waiter' as const,
     feature: 'chores',
     key: 'water',
@@ -146,7 +145,6 @@ test('it keeps the replacing match live and after a rebuild, when only the repla
   const kept = {
     wait_id: 'wait-1',
     event_id: second.eventID,
-    set_seq: second.seq,
     owner: 'waiter' as const,
     feature: 'chores',
     key: 'water',
@@ -186,7 +184,6 @@ test('it keeps an ended wait gone live and after a rebuild, when its set is eras
   const current = {
     wait_id: 'wait-2',
     event_id: next.eventID,
-    set_seq: next.seq,
     owner: 'waiter' as const,
     feature: 'chores',
     key: 'water',
@@ -224,7 +221,6 @@ test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
     const kept = {
       wait_id: 'wait-1',
       event_id: set.eventID,
-      set_seq: set.seq,
       owner: 'waiter' as const,
       feature: 'chores',
       key: 'water',
@@ -280,7 +276,6 @@ test('it keeps a wait of a thread with the end it got later, live and after a re
   const kept = {
     wait_id: 'wait-1',
     event_id: set.eventID,
-    set_seq: set.seq,
     owner: 'asker' as const,
     feature: 'post',
     key: 'sent-1',
@@ -305,4 +300,33 @@ test('it keeps a wait of a thread with the end it got later, live and after a re
   const rows = await ctx.readLiveAndRebuilt();
 
   expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
+});
+
+test('it never brings an ended wait back when all its events are forgotten', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setForThread('wait-1');
+  await ctx.end('wait-1');
+  await ctx.erase({ subject: { type: 'threads.wait', id: 'wait-1' } });
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows).toStrictEqual({ live: [], rebuilt: [] });
+});
+
+test('it retains a forgotten wait’s later deadline and wake when rebuilding', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setForThread('wait-1');
+  await ctx.setUntil('wait-1', 1_800_000_009_000);
+  await ctx.wake('wait-1', 1_800_000_000_900);
+  await ctx.erase({ subject: { type: 'threads.wait', id: 'wait-1' } });
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows.live).toMatchObject([
+    { is_forgotten: 1, until_ms: 1_800_000_009_000, last_wake_at_ms: 1_800_000_000_900 },
+  ]);
+
+  expect(rows.rebuilt).toStrictEqual(rows.live);
 });

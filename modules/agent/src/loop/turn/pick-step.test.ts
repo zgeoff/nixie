@@ -186,7 +186,6 @@ test('it reads the context once before the first request when a reader is wired'
     kind: 'context',
     zone: 'UTC',
     turnID: 't-1',
-    sources: [],
     shownItems: [],
   });
 
@@ -203,7 +202,6 @@ test('it reads the context again for a message that joined the turn, and for a r
     kind: 'context',
     zone: 'UTC',
     turnID: 't-1',
-    sources: [],
     shownItems: [],
   };
 
@@ -717,7 +715,6 @@ test('it reads the context and rebuilds the transcript before a request that a m
     kind: 'context',
     zone: 'UTC',
     turnID: 't-1',
-    sources: [],
     shownItems: [],
   };
 

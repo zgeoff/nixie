@@ -23,7 +23,6 @@ function setupTest() {
           ...base,
           kind: 'context',
           zone: 'UTC',
-          sources: [],
           shownItems: [],
         }))
         .otherwise(() => ({

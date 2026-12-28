@@ -66,7 +66,7 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
         COMPUTER_KINDS.takenOver,
         COMPUTER_KINDS.asked,
       ],
-      forgets: [DESKTOP_SUBJECT_TYPE, VIEW_SUBJECT_TYPE, 'kernel.action'],
+      forgets: [VIEW_SUBJECT_TYPE, 'kernel.action'],
     },
     work: async (context): Promise<NextWake> => {
       await endTakeOver(plan, kept, context);

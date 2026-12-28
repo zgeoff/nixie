@@ -23,7 +23,7 @@ import { readCard } from './card/read-card.ts';
 import { readRevealRefusal } from './card/read-reveal-refusal.ts';
 import { sealCard } from './card/seal-card.ts';
 import type { SealedCard } from './card/seal-card.ts';
-import { ENTRY_SUBJECT_TYPE, PAGE_KINDS } from './constants.ts';
+import { ENTRY_SUBJECT_TYPE, PAGE_KINDS, SECRET_SUBJECT_TYPE } from './constants.ts';
 import { buildAddEntry } from './entry/build-add-entry.ts';
 import { buildEditEntry } from './entry/build-edit-entry.ts';
 import { buildForgetEntry } from './entry/build-forget-entry.ts';
@@ -448,7 +448,7 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
         kit.worker({
           name: 'end-idle-pair',
           everyMs: END_IDLE_PAIR_EVERY_MS,
-          wakesOn: { forgets: [ENTRY_SUBJECT_TYPE, LOCK_SUBJECT_TYPE] },
+          wakesOn: { forgets: [ENTRY_SUBJECT_TYPE, LOCK_SUBJECT_TYPE, SECRET_SUBJECT_TYPE] },
           work: (context) =>
             context.write(async (tx) => {
               await writeEndedCopies(tx, options);

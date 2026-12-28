@@ -32,7 +32,6 @@ function setupTest() {
       kind: 'context',
       zone: 'UTC',
       turnID,
-      sources: [{ type: 'memory.item', id: itemID }],
       shownItems: [`memory:${itemID}@${String(version)}`],
     }),
     ended: (turnID: string): RecordSpec => ({
