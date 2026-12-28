@@ -1292,6 +1292,31 @@ test('it shows the reminder as an edit would leave it, and lets only what the ed
   ]);
 });
 
+test('it previews the time after a skip when an edit reorders weekdays', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Seeds',
+    note: 'Check the trays',
+    when: { schedule: { repeat: { frequency: 'weekly', byDay: ['fri', 'thu'], at: ['09:00'] } } },
+  });
+
+  await ctx.owner.act('reminders.skip', { reminderID });
+
+  ctx.hold('reminders.edit');
+
+  await ctx.assistant.attempt('reminders.edit', {
+    reminderID,
+    when: { schedule: { repeat: { frequency: 'weekly', byDay: ['thu', 'fri'], at: ['09:00'] } } },
+  });
+
+  const cards = await ctx.readOpenCards();
+
+  expect(cards.map((card) => card.description?.fields.at(-1))).toStrictEqual([
+    { label: 'Next time', value: 'Fri 18 Dec, 09:00, Sydney' },
+  ]);
+});
+
 test.each([
   ['written another way', { frequency: 'daily', at: ['09:00'] }],
   ['without its start date', { frequency: 'daily', at: ['09:00'], starts: '2026-12-10' }],

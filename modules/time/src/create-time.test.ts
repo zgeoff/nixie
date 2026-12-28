@@ -118,6 +118,7 @@ async function setupTest(startAt: string) {
       return z.object({ value: z.array(z.unknown()) }).parse(open).value.length;
     },
     readWait,
+    readTimers: () => current.parts.bench.readTimers(),
     readWaitID: async (choreID: string): Promise<string> => {
       const wait = await readWait(choreID);
 
@@ -867,6 +868,74 @@ test('#time.skip drops the next time alone, and returns it with the next 3', asy
       `time.came {"dueAtMs":${String(Date.parse('2027-06-02T09:00Z'))},"isLate":false,"missed":0}`,
     ],
     match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
+  });
+});
+
+test('it fires the same local hour in a newly chosen zone after the old one fired', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const repeat = { frequency: 'weekly', byDay: ['tue', 'wed'], at: ['09:00'] };
+
+  const choreID = await ctx.create('time.repeats', { schedule: { repeat, zone: 'UTC' } });
+
+  await ctx.passTo('2027-06-01T09:00Z');
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat, zone: 'America/New_York' } },
+    },
+  });
+
+  await ctx.passTo('2027-06-01T13:00Z');
+
+  const came = await ctx.readCame();
+
+  expect(came).toStrictEqual([
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-01T09:00Z'))},"isLate":false,"missed":0}`,
+    `time.came {"dueAtMs":${String(Date.parse('2027-06-01T13:00Z'))},"isLate":false,"missed":0}`,
+  ]);
+});
+
+test('it keeps the skipped time and timer key when a restarted wait reorders weekdays', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const choreID = await ctx.create('time.repeats', {
+    schedule: { repeat: { frequency: 'weekly', byDay: ['wed', 'tue'], at: ['09:00'] } },
+  });
+
+  await ctx.act('time.skip', { triggerID: await ctx.readWaitID(choreID) });
+
+  const before = await ctx.readTimers();
+
+  await ctx.restart();
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: {
+      on: 'time.repeats',
+      match: {
+        schedule: {
+          repeat: { frequency: 'weekly', byDay: [{ day: 'tue' }, 'wed'], at: ['09:00'] },
+        },
+      },
+    },
+  });
+
+  const changed = await ctx.act('chores.change', {
+    choreID,
+    when: {
+      on: 'time.repeats',
+      match: {
+        schedule: { repeat: { frequency: 'weekly', byDay: ['wed', 'tue'], at: ['09:00'] } },
+      },
+    },
+  });
+
+  expect({ changed: changed.kind, timers: await ctx.readTimers() }).toStrictEqual({
+    changed: 'done',
+    timers: before,
   });
 });
 

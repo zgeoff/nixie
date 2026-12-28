@@ -1409,6 +1409,42 @@ test('it gives a one-off whose model goes the one that its task was changed to b
   });
 });
 
+test('it keeps a postponement when a task change reorders weekdays', async () => {
+  const ctx = await setupTest();
+
+  const repeat = { frequency: 'weekly', at: ['09:00'] };
+
+  const taskID = await ctx.createTask({
+    name: 'Trays',
+    brief: 'Count the seedlings.',
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { ...repeat, byDay: ['wed', 'tue'] } } },
+    },
+    actions: [],
+  });
+
+  const task = await readTask(ctx, taskID);
+
+  invariant(task.nextAtMs !== null);
+
+  const untilMs = task.nextAtMs + 3_600_000;
+
+  await ctx.act('time.postpone', { triggerID: task['triggerID'], until: untilMs });
+
+  await ctx.act('tasks.change', {
+    taskID,
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { ...repeat, byDay: ['tue', 'wed'] } } },
+    },
+  });
+
+  const changed = await readTask(ctx, taskID);
+
+  expect(changed.nextAtMs).toBe(untilMs);
+});
+
 test('it shows the start date for tasks that repeat every day or every other day', async () => {
   const ctx = await setupTest();
 

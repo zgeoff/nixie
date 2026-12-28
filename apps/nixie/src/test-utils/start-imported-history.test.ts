@@ -83,6 +83,29 @@ test('it shares a task file with a one-off run of that task alone', async () => 
   });
 });
 
+test('it forgets an imported run and still recognizes both files as code outputs', async () => {
+  const ctx = await setupTest();
+
+  const before = [await ctx.probeCodeFile('meterraw01'), await ctx.probeCodeFile('meterlog01')];
+  const run = 'b185c6b0-c17b-493b-aa4c-e6a02cfa9e46';
+
+  const forgotten = await ctx.forgetRun(run);
+
+  const after = [await ctx.probeCodeFile('meterraw01'), await ctx.probeCodeFile('meterlog01')];
+
+  expect({ before, forgotten, after }).toStrictEqual({
+    before: [true, true],
+    forgotten: {
+      kind: 'done',
+      actionID: expect.any(String),
+      changed: run,
+      sources: [],
+      value: { kind: 'forgotten', erasedEvents: 1 },
+    },
+    after: [true, true],
+  });
+});
+
 test('it reads an imported file from the files folder after a start', async () => {
   const ctx = await setupTest();
   const inFolder = await ctx.readFileText('meterlog01');
@@ -148,27 +171,60 @@ test('it publishes an imported widget after you forget the original picture', as
   const ctx = await setupTest();
   const heron = await ctx.readImage('img_heron1');
 
-  await ctx.forgetImage(heron.imageID);
+  await ctx.actOnScreens('screens.edit-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+    changes: [{ put: { path: 'index.html', text: '<p>Ebb tide</p>' } }],
+  });
+
+  const before = await ctx.readPublishedRevision('tidewidget');
+  const read = await ctx.forgetImage(heron.imageID);
 
   const published = await ctx.actOnScreens('screens.publish-widget', {
     widgetID: 'tidewidget',
-    revision: 2,
+    revision: 3,
   });
 
-  expect(published).toMatchObject({ instanceIDs: expect.any(Array), screenIDs: expect.any(Array) });
+  const after = await ctx.readPublishedRevision('tidewidget');
+
+  expect({ before, published, after }).toStrictEqual({
+    before: 2,
+    published: { instanceIDs: ['tidejetty1'], screenIDs: [] },
+    after: 3,
+  });
+
+  expect(read).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'forgotten', imageID: heron.imageID },
+  });
 });
 
 test('it publishes an imported widget after you forget the message containing its photo', async () => {
   const ctx = await setupTest();
+
+  await ctx.actOnScreens('screens.edit-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+    changes: [{ put: { path: 'index.html', text: '<p>Ebb tide</p>' } }],
+  });
+
+  const before = await ctx.readPublishedRevision('tidewidget');
   const state = await ctx.forgetMessage('SYNTH-alpha');
 
   const published = await ctx.actOnScreens('screens.publish-widget', {
     widgetID: 'tidewidget',
-    revision: 2,
+    revision: 3,
+  });
+
+  const after = await ctx.readPublishedRevision('tidewidget');
+
+  expect({ before, published, after }).toStrictEqual({
+    before: 2,
+    published: { instanceIDs: ['tidejetty1'], screenIDs: [] },
+    after: 3,
   });
 
   expect(state).toBe('forgotten');
-  expect(published).toMatchObject({ instanceIDs: expect.any(Array), screenIDs: expect.any(Array) });
 });
 
 test('it reads the page text from an earlier revision of an imported widget', async () => {

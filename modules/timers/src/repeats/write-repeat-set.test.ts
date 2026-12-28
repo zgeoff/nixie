@@ -91,6 +91,48 @@ async function setupTest() {
   };
 }
 
+test('it keeps a skip when weekdays are reordered', async () => {
+  const ctx = await setupTest();
+
+  const repeat = { frequency: 'weekly', at: ['07:00'] } as const;
+
+  await ctx.repeat({
+    schedule: { ...ctx.daily.schedule, repeat: { ...repeat, byDay: ['wed', 'tue'] } },
+  });
+
+  await ctx.skip();
+
+  const next = await ctx.repeat({
+    schedule: { ...ctx.daily.schedule, repeat: { ...repeat, byDay: ['tue', 'wed'] } },
+  });
+
+  expect(next).toStrictEqual({ nextAtMs: Date.parse('2027-06-02T07:00Z') });
+});
+
+test('it keeps a postponement when months and month days are reordered', async () => {
+  const ctx = await setupTest();
+
+  const repeat = { frequency: 'yearly', at: ['07:00'] } as const;
+
+  await ctx.repeat({
+    schedule: {
+      ...ctx.daily.schedule,
+      repeat: { ...repeat, byMonth: [7, 6], byMonthDay: [2, 1] },
+    },
+  });
+
+  await ctx.postpone('2027-06-01T10:00Z');
+
+  const next = await ctx.repeat({
+    schedule: {
+      ...ctx.daily.schedule,
+      repeat: { ...repeat, byMonth: [6, 7], byMonthDay: [1, 2] },
+    },
+  });
+
+  expect(next).toStrictEqual({ nextAtMs: Date.parse('2027-06-01T10:00Z') });
+});
+
 test('it keeps the start date and a skip when the same schedule is set on another day', async () => {
   const ctx = await setupTest();
 

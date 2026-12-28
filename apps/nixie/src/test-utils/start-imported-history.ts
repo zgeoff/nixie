@@ -8,6 +8,7 @@ import { createFolderStorage } from '@heynixie/files';
 import type { ThreadFiles } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import { field } from '@heynixie/kernel';
+import type { WiredReadPort } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { openNodeFolder } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -40,7 +41,7 @@ export async function startImportedHistory() {
   const clock = manualClock(Date.parse('2026-03-02T12:00:00Z'));
   const live = createLiveFeeds({ clock, ids: systemIDs, log: throwHookFailure });
   const origin = 'https://nixie.example';
-  const files: { reader?: ThreadFiles } = {};
+  const files: { reader?: ThreadFiles; isCodeFile?: WiredReadPort<[string], boolean> } = {};
 
   const started = await startInlineNixie(
     { ...store, homeZone: 'Australia/Sydney' },
@@ -58,6 +59,7 @@ export async function startImportedHistory() {
         const distribution = buildNixie(actors, parts);
 
         files.reader = distribution.built.files.readThreadFile;
+        files.isCodeFile = distribution.built.assistant.isCodeFile;
 
         return distribution;
       },
@@ -142,6 +144,18 @@ export async function startImportedHistory() {
       nixie.host
         .capability(nixie.actors.owner, ['kernel.questions'])
         .act('kernel.questions', { state: 'open' }),
+    forgetRun: (run: string) =>
+      nixie.you.act('code.forget', { run: field.id('code.run').parse(run) }),
+    probeCodeFile: async (shortID: string) => {
+      const subject = await nixie.host.shortIDs.resolve(shortID);
+
+      const isCodeFile = files.isCodeFile;
+
+      invariant(subject !== null, `no imported file ${shortID}`);
+      invariant(isCodeFile, 'the distribution has no code file reader');
+
+      return nixie.host.readPorts((wired) => isCodeFile(wired, subject.id));
+    },
     readThreadFile: async (shortID: string, threadID: string) => {
       const subject = await nixie.host.shortIDs.resolve(shortID);
 
@@ -194,6 +208,10 @@ export async function startImportedHistory() {
         .act('images.forget', { imageID: field.id('images.image').parse(imageID) });
 
       invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+
+      return nixie.host
+        .capability(nixie.actors.owner, ['images.read'])
+        .act('images.read', { imageID: field.id('images.image').parse(imageID) });
     },
 
     // Forgets the message of the conversation that says exactly the text.
@@ -217,6 +235,16 @@ export async function startImportedHistory() {
       invariant(after.kind === 'done', `the read ended ${after.kind}`);
 
       return after.value.find((one) => one.messageID === message.messageID)?.state;
+    },
+
+    readPublishedRevision: async (widgetID: string) => {
+      const listed = await nixie.host
+        .capability(nixie.actors.owner, ['screens.list-widgets'])
+        .act('screens.list-widgets', {});
+
+      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+      return listed.value.find((widget) => widget.widgetID === widgetID)?.publishedRevision;
     },
 
     // Acts on the screens as you, and gives the value, or what refused it.

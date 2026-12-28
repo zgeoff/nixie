@@ -13,7 +13,7 @@ import { readTimerRow } from './state/read-timer-row.ts';
 import { TIMERS_PROJECTION } from './state/timers-projection.ts';
 import { findTimeRefusal } from './triggers/find-time-refusal.ts';
 import { parseDuePayload } from './triggers/parse-due-payload.ts';
-import { pickTimerKey } from './triggers/pick-timer-key.ts';
+import { pickRepeatKey } from './triggers/pick-repeat-key.ts';
 import { TIME_OFFERS, atMatch, came, repeatsMatch } from './triggers/time-offers.ts';
 import type {
   CreateTimeOptions,
@@ -73,7 +73,15 @@ export function createTime(options: CreateTimeOptions) {
   // from another one.
   const writeRepeatsArmed = async (tx: WriteTx<TimeScope>, wait: NewlySetWait): Promise<void> => {
     const schedule = repeatsMatch.parse(wait.match).schedule;
-    const timerKey = pickTimerKey(wait.waitID, schedule, (text) => tx.fingerprint(text));
+
+    const row = await readTimerRow(tx, wait.waitID);
+
+    const timerKey = pickRepeatKey(
+      wait.waitID,
+      schedule,
+      (text) => tx.fingerprint(text),
+      row?.timer_key,
+    );
 
     await writeTimerArmed(tx, wait.waitID, 'repeats', timerKey);
 
