@@ -44,8 +44,10 @@ With no numbered folder, the command rewrites `shapes.txt` with only the shapes 
 and saves no store. Save store `0001` only when the user asks for it, never as part of adding a
 feature.
 
-Review each removed line, because no test fails when the story stops writing a shape. Find out why
-the line went:
+Review each removed line, because the tests catch only some of them. A test fails when the last line
+of a kind goes while a projection or a worker still names that kind, unless `UNWRITTEN_KINDS` gives
+a reason. No test fails when another line of the kind remains, or when no projection or worker names
+the kind. Find out why the line went:
 
 - **The story no longer reaches that case.** Restore that part of the story and run the command
   again.
@@ -54,7 +56,9 @@ the line went:
   no saved store tests it. Check that the projections and workers that read the event still accept
   it.
 - **You removed the event or one of its cases.** Check that nixie can still open and rebuild a store
-  that holds the old events.
+  that holds the old events. If you meant to remove the last line of a kind that a projection or a
+  worker still names, give the reason in `UNWRITTEN_KINDS`. Give no reason for a kind that neither
+  names, because the test rejects it.
 
 ### After the first saved store
 
