@@ -98,9 +98,9 @@ restic forget --host nixie --group-by host --prune \
   --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6
 ```
 
-Expect: `backed up /data/nixie.db into /data/backup/<name>`, then a saved snapshot. When a step
-fails, the script stops and leaves the folder in `/data/backup`. Send or delete it yourself, because
-nixie never does.
+Expect: `backed up /data/nixie.db into /data/backup/<name>`, then a saved snapshot. When restic
+can't send a backup, the script stops and leaves the folder in `/data/backup`. Send or delete it
+yourself, because nixie never does.
 
 To run the script in the cluster, give a CronJob an image with both programs, and a service account
 that may `get` pods and `create` `pods/exec` in nixie's namespace. That account can run any command

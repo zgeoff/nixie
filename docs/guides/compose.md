@@ -118,9 +118,9 @@ the local copy. Leave room in the volume for a second copy of the store and its 
    bash back-up.sh
    ```
 
-   Expect: `backed up /data/nixie.db into /data/backup/<name>`, then a saved snapshot. When a step
-   fails, the script stops and leaves the folder in `/data/backup`. Send or delete it yourself,
-   because nixie never does.
+   Expect: `backed up /data/nixie.db into /data/backup/<name>`, then a saved snapshot. When restic
+   can't send a backup, the script stops and leaves the folder in `/data/backup`. Send or delete it
+   yourself, because nixie never does.
 
 When the repository is a folder of this host, mount it in both `docker run` commands too.
 
@@ -219,8 +219,9 @@ In each command, write the name of a new volume for `<restore_volume>`.
    docker compose run --rm --no-deps --volume <restore_volume>:/restore nixie restore --from /restore/backup/<name>
    ```
 
-   Expect: a `warning:` line for each thing you lose or that comes back, then
-   `refused unconfirmed:`. Items you forgot after the backup can come back even on the same host.
+   Expect: a `warning:` line that says what the restore loses or brings back, then a line about the
+   files it adds when the backup holds `files`, then `refused unconfirmed:`. Items you forgot after
+   the backup can come back even on the same host.
    [Delete older copies yourself](../runbooks/backup-and-restore.md#after-a-forget).
 
 4. When you accept every warning, restore it, and start nixie:

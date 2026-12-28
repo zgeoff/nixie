@@ -19,8 +19,8 @@ mentions backups only when the user forgets something.
 
 ## How to drive it
 
-Both actions need the `local` target. To go back to an earlier backup, send a message, and back
-nixie up. Keep the folder that the action returns:
+Both actions need the `local` target, because they run commands on nixie's host. To go back to an
+earlier backup, send a message, and back nixie up. Keep the folder that the action returns:
 
 ```wringer
 bun verify action post-message --text 'Are the plums ripe?'

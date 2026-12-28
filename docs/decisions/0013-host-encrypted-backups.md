@@ -8,9 +8,9 @@
 ## Decision
 
 nixie [writes a consistent backup and restores one](../architecture/platform/backups.md). The
-deployment schedules backups, encrypts them before they leave the host, stores them, deletes old
-ones and tests restores. nixie holds no credentials for backup storage and reports nothing about
-whether backups run.
+deployment schedules backups, encrypts them before they reach storage, stores them, deletes old ones
+and tests restores. nixie holds no credentials for backup storage and reports nothing about whether
+backups run.
 
 ## Why
 
@@ -18,7 +18,7 @@ whether backups run.
   deployment often runs them for its other data.
 - A backup is one folder that holds its own keys, so any tool can carry it.
 - Encrypting only the records leaves parts of the database readable, so the whole backup needs
-  encryption before it leaves the host.
+  encryption before it reaches storage.
 
 ## Rejected alternatives
 

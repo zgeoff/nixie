@@ -29,6 +29,8 @@ forget the record because only you may destroy it.
 ## Why
 
 - Each new backup can open with its own keys even after the live store changes.
+- nixie can't reach a backup folder that you copied by hand, so it can't promise that a forget
+  erases the text from every backup.
 - Separate keys let you forget a source without losing a memory that cites it.
 
 ## Rejected alternatives

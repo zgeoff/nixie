@@ -22,8 +22,7 @@ a tool result or a saved request. A queued send can still deliver them.
 
 Each backup captures the installation at one point in time. Forget leaves backups alone. Restoring
 an older backup can bring the item back, even when you restore over the same installation. Delete
-older backups and exports yourself to remove those copies. A backup that already lost its keys
-cannot recover the words they protected.
+older backups and exports yourself to remove those copies.
 
 Don't track reads or writes just to find other records when you forget an item. See
 [how the event log erases data](../architecture/platform/event-log.md#erasing).

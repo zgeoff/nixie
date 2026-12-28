@@ -27,8 +27,8 @@ missing a file it needs, so the server refuses it and leaves nothing behind. The
 name only once everything is in it.
 
 The root key stays outside the backup. Without it, the sealed contents stay closed, but someone can
-still read other parts of the database pages. The deployment encrypts the folder before it leaves
-the machine.
+still read other parts of the database pages. The deployment encrypts the folder before it reaches
+storage.
 
 ## Data and keys that belong together
 

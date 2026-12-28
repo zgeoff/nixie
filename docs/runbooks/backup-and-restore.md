@@ -28,7 +28,7 @@ If you come from a release that sent backups to storage itself, first
 
 2. Keep a copy of the root key file at `NIXIE_ROOT_KEY_PATH` somewhere safe, apart from the backup.
    The backup holds no root key, and opens only with that key.
-3. Encrypt the folder before it leaves the machine. nixie seals the contents of each record, but
+3. Encrypt the folder before you put it in storage. nixie seals the contents of each record, but
    someone without the root key can still read other parts of the database.
 
 When nixie is running, it makes the copy itself, and works on meanwhile. A running nixie copies the

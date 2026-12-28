@@ -45,10 +45,6 @@ message. A moment also keeps its own copy of a tool result. The copy survives if
 or the user forgets the action. When a tool call is still in progress and has no action to follow,
 the moment keeps just its name.
 
-For memory recall, the moment keeps item IDs and versions. This lets a task read the moment without
-gaining access to the recalled words. When the user opens the moment, nixie looks up the current
-words of each item the user can still read.
-
 Forgetting the moment removes its title, note, reflections and copies of tool results. The
 conversation it came from stays.
 
