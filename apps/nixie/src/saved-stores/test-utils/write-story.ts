@@ -226,7 +226,6 @@ export async function writeStory(
   return { name: partName, dataPath, saved, lines, logged };
 }
 
-// Writes the agent part in a folder that it then removes.
 async function writeWarmStory(): Promise<void> {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-story-warm-'));
 

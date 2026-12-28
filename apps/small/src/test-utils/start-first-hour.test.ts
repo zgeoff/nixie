@@ -152,10 +152,12 @@ test('it reminds you at the time of a reminder that you approved', async () => {
   ]);
 });
 
-test('it redirects a parcel that you approved, and gives the carrier key to the carrier alone', async () => {
+test('it redirects a parcel, forgets the ask, and comes back from a backup once you resume', async () => {
   const ctx = await setupTest();
 
   await ctx.signIn('the kitchen tablet');
+
+  // The carrier gets the key, and the model never does.
   await ctx.connectCarrier();
 
   await ctx.ask(
@@ -169,33 +171,8 @@ test('it redirects a parcel that you approved, and gives the carrier key to the 
   await ctx.approve();
   await ctx.waitForText('The carrier takes it there.');
 
-  expect({
-    booked: ctx.carrier.bookings.map((booking) => booking.parcel),
-    redirects: ctx.carrier.asked,
-    isKeyHeard: ctx.isKeyHeard(),
-    isKeyOnDisk: ctx.readIsKeyOnDisk(),
-  }).toStrictEqual({
-    booked: ['GD48213'],
-    redirects: [['POST /redirects', `Bearer ${ctx.carrierKey}`]],
-    isKeyHeard: false,
-    isKeyOnDisk: false,
-  });
-});
-
-test('it comes back from a backup made after a forget, held until you resume', async () => {
-  const ctx = await setupTest();
-
-  await ctx.signIn('the kitchen tablet');
-  await ctx.connectCarrier();
-
-  ctx.model.push({ text: 'The shed key is under the pot.' });
-
-  await ctx
-    .openClient()
-    .act('conversation.post', { text: 'Where is the shed key?' }, { clientActionID: 'ask' });
-
   // Forget the message that asked. nixie then makes a backup that can't open it.
-  const asked = await ctx.waitForText('Where is the shed key?');
+  const asked = await ctx.waitForText('Have parcel GD48213 taken to 3 Fern Street.');
   const earlier = await ctx.waitForBackup(0);
 
   await ctx
@@ -224,13 +201,23 @@ test('it comes back from a backup made after a forget, held until you resume', a
   expect({
     held: held.kind === 'done' ? held.value.holds : held,
     said: messages.map((message) => (message.state === 'present' ? message.text : message.state)),
+    booked: ctx.carrier.bookings.map((booking) => booking.parcel),
+    redirects: ctx.carrier.asked,
     isKeyHeard: ctx.isKeyHeard(),
     isKeyOnDisk: ctx.readIsKeyOnDisk(),
   }).toStrictEqual({
     held: [
       expect.objectContaining({ subject: expect.objectContaining({ type: 'kernel.everything' }) }),
     ],
-    said: ['forgotten', 'The shed key is under the pot.', 'Are you there?', 'I am back.'],
+    said: [
+      'forgotten',
+      'I asked you about the parcel.',
+      'The carrier takes it there.',
+      'Are you there?',
+      'I am back.',
+    ],
+    booked: ['GD48213'],
+    redirects: [['POST /redirects', `Bearer ${ctx.carrierKey}`]],
     isKeyHeard: false,
     isKeyOnDisk: false,
   });
