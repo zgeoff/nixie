@@ -493,6 +493,36 @@ test('it turns tool loading off for a model pinned to one upstream', async () =>
   ).toStrictEqual([false, true]);
 });
 
+test('it runs a provider that no longer needs a key after its old key was refused', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'sample' });
+  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
+  await ctx.endRequest('orchard');
+
+  await ctx.restart({
+    providers: [buildTestProvider({ id: 'orchard', connect: { kind: 'none' } })],
+  });
+
+  const model = await ctx.readModel({ role: 'conversation' });
+
+  expect(model?.kind).toBe('ready');
+});
+
+test('it records no key refusal for a provider that takes no key', async () => {
+  const ctx = await setupTest({
+    providers: [buildTestProvider({ id: 'orchard', connect: { kind: 'none' } })],
+  });
+
+  const before = await ctx.readHeadSeq();
+
+  await ctx.endRequest('orchard');
+
+  const after = await ctx.readHeadSeq();
+
+  expect(after).toBe(before);
+});
+
 test('it makes a refused key wait for an hour, or until the provider is connected again', async () => {
   const ctx = await setupTest();
 

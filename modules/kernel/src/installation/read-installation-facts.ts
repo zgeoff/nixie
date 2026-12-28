@@ -15,7 +15,7 @@ export interface StoredInstallation {
   readonly stored: readonly StoredActor[];
 }
 
-const DAMAGED_DETAIL =
+export const DAMAGED_DETAIL =
   "the installation's record of its actors is damaged; restore the store from a backup";
 
 export async function readInstallationFacts(
@@ -61,7 +61,7 @@ export async function readInstallationFacts(
 
 const RecordedActorsSchema = z.array(z.object({ role: z.string(), id: z.string() }));
 
-function parseRecordedActors(text: string): readonly RecordedActor[] | null {
+export function parseRecordedActors(text: string): readonly RecordedActor[] | null {
   let value: unknown;
 
   try {

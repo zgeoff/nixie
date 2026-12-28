@@ -30,6 +30,16 @@ function setupTest() {
   };
 }
 
+test('it requires a sandbox when the settings list a home server', () => {
+  const ctx = setupTest();
+  const read = readNixieSettings({ NIXIE_HOME_MODELS: JSON.stringify([ctx.attic]) });
+
+  expect(pickModelSettings(read.settings)).toStrictEqual({
+    kind: 'invalid',
+    issue: expect.stringMatching(/NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE/u),
+  });
+});
+
 test('it takes each listed server with its key file, and sends pictures only to one that sees them', () => {
   const ctx = setupTest();
 
