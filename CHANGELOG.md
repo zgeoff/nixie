@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.195.2](https://github.com/zgeoff/nixie/compare/v0.195.1...v0.195.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* warn on text deletion and isolate restore checks ([#2906](https://github.com/zgeoff/nixie/issues/2906)) ([9e295ad](https://github.com/zgeoff/nixie/commit/9e295ad15dc4a029f819ba534d73476efecdfb87))
+
 ## [0.195.1](https://github.com/zgeoff/nixie/compare/v0.195.0...v0.195.1) (2026-12-28)
 
 
