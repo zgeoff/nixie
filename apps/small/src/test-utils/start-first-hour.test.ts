@@ -117,7 +117,7 @@ test('it signs in to the small distribution with a host code, and asks nobody', 
   });
 });
 
-test('it reminds you at the time of a reminder that you approved, and keeps it in a backup', async () => {
+test("it reminds you at the time of a reminder that you approved, and a restore keeps the reminder's messages", async () => {
   const ctx = await setupTest();
 
   await ctx.signIn('the kitchen tablet');
@@ -139,7 +139,7 @@ test('it reminds you at the time of a reminder that you approved, and keeps it i
 
   await ctx.waitForText('It is time for the ferns.');
 
-  // Forget the message that asked, so nixie makes a later backup.
+  // The backup already waiting predates the forget, so only a later one shows the forget survive.
   const asked = await ctx.waitForText('Remind me to water the ferns at half past nine.');
   const earlier = await ctx.waitForBackup(0);
 
@@ -185,7 +185,15 @@ test('it redirects a parcel, forgets the ask, and comes back from a backup once 
   await ctx.approve();
   await ctx.waitForText('The carrier takes it there.');
 
-  // Forget the message that asked. nixie then makes a backup that can't open it.
+  ctx.model.push({ text: 'You are welcome.' });
+
+  await ctx
+    .openClient()
+    .act('conversation.post', { text: 'Thank you.' }, { clientActionID: 'thanks' });
+
+  await ctx.waitForText('You are welcome.');
+
+  // The backup already waiting predates the forget, so only a later one shows the forget survive.
   const asked = await ctx.waitForText('Have parcel GD48213 taken to 3 Fern Street.');
   const earlier = await ctx.waitForBackup(0);
 
@@ -227,6 +235,8 @@ test('it redirects a parcel, forgets the ask, and comes back from a backup once 
       'forgotten',
       'I asked you about the parcel.',
       'The carrier takes it there.',
+      'Thank you.',
+      'You are welcome.',
       'Are you there?',
       'I am back.',
     ],
