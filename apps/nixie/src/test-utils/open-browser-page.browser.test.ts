@@ -82,6 +82,20 @@ test('it clicks again when the page moves the button from under the pointer', as
   expect(shown.match(/Sown/gu)).toHaveLength(1);
 });
 
+test('it waits for a button that is off to turn on before it clicks', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button disabled onclick=\"document.body.append('Sown')\">Sow</button><script>setTimeout(() => { document.querySelector('button').disabled = false; }, 300)</script>",
+  );
+
+  await page.clickButton('Sow');
+
+  const shown = await page.waitForText('Sown');
+
+  expect(shown.match(/Sown/gu)).toHaveLength(1);
+});
+
 test('it takes the page off screen and back, and says whether a button could be pressed meanwhile', async () => {
   const ctx = setupTest();
 
