@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.189.3](https://github.com/zgeoff/nixie/compare/v0.189.2...v0.189.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deploy:** use disk for sqlite temporary journals ([#2865](https://github.com/zgeoff/nixie/issues/2865)) ([8ddb649](https://github.com/zgeoff/nixie/commit/8ddb649b56464f54cb979ed7b128803d5dc0e9f0))
+
 ## [0.189.2](https://github.com/zgeoff/nixie/compare/v0.189.1...v0.189.2) (2026-12-28)
 
 
