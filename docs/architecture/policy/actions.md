@@ -35,7 +35,10 @@ The user can add agents beside the assistant. Each one asks under its own identi
 still name it after the user retires it. An agent gets only the tools the user approves, each one a
 tool the assistant has, and no rule can add to them. Without that approval, an agent can only read
 what its turn needs. The kernel ties every request to the agent that made it. Once the user retires
-that agent, its waiting questions close and the kernel refuses anything more it asks for.
+that agent, its waiting questions close and the kernel refuses anything more it asks for. The user
+can restore a retired agent. It comes back with no tools and no shared memory, and what stopped
+stays stopped. Forgetting an agent erases its name and its settings, so activity shows what it did
+as the work of an unnamed agent.
 
 The kernel keeps the caller's limits with a waiting action or a queued [send](sends.md). A later
 change to the thread that asked can't give the action more power while it waits. If the operation
