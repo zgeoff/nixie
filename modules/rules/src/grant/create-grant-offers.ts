@@ -1,4 +1,5 @@
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
+import { pickGrantable } from '../propose/pick-grantable.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { MatchFields } from '../types.ts';
 import { collectWiderPlaces } from './collect-wider-places.ts';
@@ -38,7 +39,7 @@ interface Offer {
 // The card for a subject's rules, from the commit that offers it until the card is open. A later offer
 // for the same subject takes the place of the one before it, open card included.
 export function createGrantOffers(
-  deps: Pick<Grants, 'readProposal'> & Pick<GrantsDeps, 'readEffects'>,
+  deps: Pick<Grants, 'readProposal'> & Pick<GrantsDeps, 'readEffects' | 'consent'>,
 ): GrantOffers {
   const writeOffer = async (
     tx: WriteTx<RulesScope>,
@@ -53,7 +54,7 @@ export function createGrantOffers(
     const grant =
       restored === undefined
         ? current
-        : readRestoredGrant(current, restored, (operation) =>
+        : readRestoredGrant(current, restored, deps.consent.alwaysAsk, (operation) =>
             deps.readEffects(tx.wired, operation),
           );
 
@@ -123,6 +124,7 @@ async function writeOffersClosed(tx: WriteTx<RulesScope>, subject: SubjectRef): 
 function readRestoredGrant(
   grant: Grant,
   restored: readonly MatchFields[],
+  alwaysAsk: readonly string[],
   readEffects: (operation: string) => readonly string[],
 ): Grant {
   const effects = new Set(restored.flatMap((fields) => fields.effects ?? []));
@@ -141,9 +143,11 @@ function readRestoredGrant(
 
   return {
     ...grant,
-    operations: grant.operations.filter((operation) =>
-      readEffects(operation).every((effect) => effects.has(effect)),
-    ),
+    operations: grant.operations.filter((operation) => {
+      const kept = pickGrantable(alwaysAsk, { operation, effects: readEffects(operation) });
+
+      return kept !== null && kept.effects.every((effect) => effects.has(effect));
+    }),
     places: grant.places.filter((place) => !wider.has(place)),
   };
 }

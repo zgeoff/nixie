@@ -11,6 +11,7 @@ import { buildGrantProbe } from './build-grant-probe.ts';
 import type { GrantedOperation } from './build-grant-probe.ts';
 import { isMetBy } from './is-met-by.ts';
 import { isPlacesDeny } from './is-places-deny.ts';
+import { pickGrantable } from './pick-grantable.ts';
 
 export interface GrantChangeInput {
   readonly consent: Pick<ConsentOptions, 'alwaysAsk' | 'neverStanding'>;
@@ -178,19 +179,6 @@ function collectGrantable(input: GrantChangeInput, reach: PlaceReach): readonly 
 
     return kept === null ? [] : [{ operation: kept, action: buildGrantProbe(input, kept) }];
   });
-}
-
-function pickGrantable(
-  left: readonly string[],
-  operation: GrantedOperation,
-): GrantedOperation | null {
-  if (left.includes(operation.operation)) {
-    return null;
-  }
-
-  const effects = operation.effects.filter((effect) => !left.includes(effect));
-
-  return effects.length === 0 && operation.effects.length > 0 ? null : { ...operation, effects };
 }
 
 function isFixedAsk(body: RuleBody): boolean {
