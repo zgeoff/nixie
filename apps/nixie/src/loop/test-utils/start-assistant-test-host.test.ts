@@ -16,9 +16,11 @@ test('it starts an installed host whose store sits in the test folder', async ()
 });
 
 test('it wakes the idle conversation after the wait it is given', async () => {
-  const testHost = await startAssistantTestHost([{ text: 'Noted.' }, { text: 'Nothing is due.' }], {
-    wakeAfterMs: 50,
-  });
+  // The held answer keeps the turn open, so the clock wakes no other one.
+  const testHost = await startAssistantTestHost(
+    [{ text: 'Noted.' }, { text: 'Nothing is due.', gate: Promise.withResolvers<void>().promise }],
+    { wakeAfterMs: 50 },
+  );
 
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
 
