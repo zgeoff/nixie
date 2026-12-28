@@ -169,14 +169,14 @@ capabilities.
 
 ### Commit and replay
 
-| When                     | What commits together                                              | What a repeat does                                                      |
-| ------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| You post                 | Author, message, position and addressed deliveries                 | Return the same message and recipients, even after a switch             |
-| A trigger fires          | Firing outcome, assignment and first delivery when starting        | Resume or return the recorded outcome                                   |
-| A worker takes a message | Reading position and input to the turn                             | Resume the unfinished step without consuming another assignment's input |
-| You answer               | Versioned answer and transition of the original action             | Return the closed state without acting twice                            |
-| Work finishes            | Final reply reference, report outcome and publication if permitted | Return the receipt even after closure or forgetting                     |
-| You interrupt            | Target turn and interruption state                                 | Leave other assignments and future starts alone                         |
+| When                     | What commits together                                           | What a repeat does                                                      |
+| ------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| You post                 | Author, message, position and addressed deliveries              | Return the same message and recipients, even after a switch             |
+| A trigger fires          | Firing outcome, assignment and first delivery when starting     | Resume or return the recorded outcome                                   |
+| A worker takes a message | Reading position and input to the turn                          | Resume the unfinished step without consuming another assignment's input |
+| You answer               | Versioned answer and transition of the original action          | Return the closed state without acting twice                            |
+| Work finishes            | Outcome, optional reply reference and any permitted publication | Return the receipt even after closure or forgetting                     |
+| You interrupt            | Target turn and interruption state                              | Leave other assignments and future starts alone                         |
 
 Use the stable client action key for a post. For a scheduled start use the instruction and firing
 identity. A report has one receipt per assignment and destination choice captured at start. Reuse
@@ -198,6 +198,37 @@ under [the forgetting decision](../../decisions/0072-forget-is-narrow.md).
 Keep each blind review separate even if the reviewer is already in the thread. A normal switch back
 resumes the chosen agent's ordinary chat when it still exists and is permitted. Switching does not
 retarget a question, a script, a scheduled occurrence or an accepted post.
+
+## What the design must leave possible
+
+Use these examples to check the design. Leave the extra features out of this build, as specified in
+the [design brief](https://linear.app/zgeoff/issue/GEO-3088).
+
+| Example                             | Constraint on this design                                                                                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inspect a pending proposal          | Derive tool availability from the assignment's capability. Check which proposals it may read separately from whether it may withdraw one. Only you can answer an approval after you authenticate. |
+| Finish without speaking             | Record a successful turn independently of any reply. An empty result alone cannot distinguish an intentional finish from a failed model request.                                                  |
+| Acknowledge a post with a reaction  | Give the event an author and a reference to the message. Recording it need not publish a text reply or wake anyone.                                                                               |
+| Fork a conversation                 | Give the new work a separate context from a chosen point. Reading permitted history grants no ownership of pending actions, approvals or budgets. Shared memory can still affect both branches.   |
+| Address two agents                  | Keep one original post and separate delivery and reading state for each assignment. When one agent reads the post, leave the other agent's reading position unchanged.                            |
+| Silence reminders for part of a day | Distinguish when a reminder falls due from whether to deliver it now and whether to wake an agent. Keep recurrence and exceptions independent of agent identity.                                  |
+| Mark a note private                 | Hide it from your ordinary view but keep a deliberate way for you to open it. Decide separately which agents may read it.                                                                         |
+
+### A concrete tool check
+
+In the standard distribution a scheduled task can withdraw its own pending proposal, but only the
+conversation has the model tool that lists proposals. The listing treats every task as belonging to
+the main conversation. Moving the tool into another list alone leaves that assumption intact.
+
+In a test, give chat and scheduled work the same operation and limits. Check that each can list its
+own pending proposals. Exclude unrelated proposals even when the same agent made them. Test an
+explicit grant to inspect delegated work separately. Check both the tools offered to the model and
+the records a direct call returns.
+
+Today withdrawal checks for the same actor and any shared subject in the cause. For new work,
+require the proposing actor and the originating assignment. A shared agent lifetime or grant must
+never count as proof that two assignments are the same. Test that the chat cannot withdraw the
+Friday check's proposal even when both use the same agent.
 
 ## Compatibility
 
