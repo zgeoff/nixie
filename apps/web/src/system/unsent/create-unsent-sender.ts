@@ -562,20 +562,20 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     subscribe: (onChange) => {
       listeners.add(onChange);
 
-      return () => listeners.delete(onChange);
+      return () => void listeners.delete(onChange);
     },
     add,
     send,
     discard,
-    wake: () => retry(store.list()),
+    wake: () => {
+      retry(store.list());
+    },
     lookAtAsked: () => {
       state.asks += 1;
 
       const asked = store.list().filter((message) => message.refusal?.kind === 'asked');
 
-      for (const message of asked) {
-        looked.delete(message.clientActionID);
-      }
+      asked.forEach((message) => void looked.delete(message.clientActionID));
 
       retry(asked);
     },

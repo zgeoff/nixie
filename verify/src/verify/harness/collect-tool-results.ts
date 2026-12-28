@@ -55,7 +55,7 @@ export function collectToolResults(body: ScriptedBody, name: string | RegExp): T
         .map((result) => ({
           name: use.name,
           input: use.input,
-          value: result.is_error ? null : parseResultJSON(result.content),
+          value: result.is_error === true ? null : parseResultJSON(result.content),
           text: result.content,
         })),
     );

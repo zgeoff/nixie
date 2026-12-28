@@ -345,10 +345,12 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
         },
       );
 
-      stack.defer(() => handlers.closed());
+      stack.defer(() => {
+        handlers.closed();
+      });
 
       const address = await waitFor(() => {
-        invariant(path, 'the widget has no page');
+        invariant(path !== undefined && path !== '', 'the widget has no page');
 
         return path;
       });

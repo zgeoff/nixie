@@ -145,7 +145,7 @@ function readRestoredGrant(
       const matching = restored.filter(
         (fields) =>
           fields.operations.includes(operation) &&
-          kept.effects.every((effect) => fields.effects?.includes(effect)),
+          kept.effects.every((effect) => fields.effects?.includes(effect) === true),
       );
 
       return (
