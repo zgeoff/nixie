@@ -66,17 +66,13 @@ await nixie.threads.create({
 | `next-turn` | The outcome without a wake. A turn already in progress can read it on its next request. | No automatic post                 |
 | `none`      | No return. Keep the outcome on the work.                                                | No automatic post                 |
 
-If you ask for a visible report, use the
-[publication destination](../work-in-a-thread.md#contracts-for-review). Publishing a report and
-returning its reference to a caller are independent. A private report for you alone has no agent
-readers and defaults to no return. Reject an explicit return or wake that conflicts with that
-audience before starting work. When a report has reached you, the caller can finish silently. If
-both routes deliver the same reply to the same assignment, deliver once and wake at most once if
-either route requests it.
-
-For new work, apply the return choice even when an agent ends work with a reason. With `none`, send
-no completion notice to the caller. Preserve existing delivery settings on upgrade, including the
-status notice a parent task can receive for a withheld report.
+A returned result goes to the calling assignment alone and posts nothing. The agent doing the work
+can also [write to the caller's thread](../work-in-a-thread.md#write-to-another-thread). That
+message reaches you and every participant, and the return choice above has no effect on it. When the
+agent has nothing to add to that message, it ends the work silently and the caller receives only the
+status. For new work, apply the return choice even when an agent ends work with a reason. With
+`none`, send no completion notice to the caller. For existing work, follow the
+[upgrade rules](ownership.md#compatibility).
 
 ### What a silent finish means
 
@@ -91,7 +87,7 @@ extra model request to demand a reply.
   its existing completion rules allow it.
 - When the assignment finishes without a final reply, return its completion status under the same
   delivery choice, for example `{ threadID: 'fares', state: 'finished' }`. Never promote an earlier
-  progress message to a final report.
+  progress message to a final reply.
 - A failed, interrupted or empty provider response is not an intentional silent finish. Keep failure
   notices, outstanding approvals and previously committed sends independent of the choice to speak.
 - Record a silent finish for inspection. Leave no empty bubble, synthetic acknowledgement or stuck
@@ -105,14 +101,14 @@ await nixie.threads.find({ query: 'Saturday sailings' });
 // → { items: [{ threadID: 'fares', subject: 'Saturday sailings', state: 'finished', messageID: 'r1' }], next: null }
 
 await nixie.threads.read({ threadID: 'fares', messageID: 'r1' });
-// → { messageID: 'r1', text: 'Morning $42. Evening $48. Both include the bike.' }
+// → { messageID: 'r1', text: 'Morning $42 with the bike. Evening $36, plus $12 for the bike.' }
 
 // Search what was said on every ordinary thread. Add threadID to search one thread, or agentID to
 // keep to threads that agent takes part in.
 await nixie.log.read({ query: 'bike' });
 // → { entries: [{ messageID: 'r1', threadID: 'fares', who: 'assistant', sentBy: { thread: 'fares' },
-//       atMs: 1790000000000, text: 'Morning $42. Evening $48. Both include the bike.', isCut: false }],
-//     next: null }
+//       atMs: 1790000000000, text: 'Morning $42 with the bike. Evening $36, plus $12 for the bike.',
+//       isCut: false }], next: null }
 ```
 
 - Keep the original request and recipient on the assignment. Use the existing delivery record for
@@ -122,8 +118,8 @@ await nixie.log.read({ query: 'bike' });
   the system prompt. No diary, polling loop or briefing model is needed.
 - Use that list to limit only what arrives automatically. An agent with a read tool can
   [look up any ordinary thread](ownership.md#reading-a-conversation), including results that were
-  never returned to it. Leave out reports for you alone before counting, ranking or paging. Return
-  the newest changes first when browsing.
+  never returned to it. Leave out [what only you can see](ownership.md#reading-a-conversation)
+  before counting, ranking or paging. Return the newest changes first when browsing.
 - Resolve the exact message named in a read. Distinguish an unavailable result from unfinished work.
   Include the waiting reason and a reference to the card when
   [an approval is pending](ownership.md#a-concrete-tool-check).
@@ -157,9 +153,12 @@ resumption and never recover missing context from saved provider requests.
 5. Invite a reviewer after the comparison. Confirm that the earlier result stays out of the
    reviewer's context until the reviewer looks it up with a read tool. With `tools: []`, confirm
    that the reviewer cannot look anything up.
-6. From the client, publish a report that the caller receives too, and return its reference. A retry
-   creates no second post. Reject a private report combined with a wake before starting. Ask for
-   progress twice while approval is pending. Expect one card.
+6. From a check, send a message to the thread named in its brief, then end silently. Expect one post
+   there, one wake for each participant that isn't already working, and a status returned under the
+   check's return choice. Restart after the send and expect no second post. Repeat without
+   `threads_send` in the check's tools. Expect a refusal and no post.
+7. Finish a check with a final reply and no message sent. Expect the reply in the check's thread and
+   no post in any other. Ask for progress twice while approval is pending. Expect one card.
 
 ## Builder decides
 

@@ -65,12 +65,12 @@ Today we tell the model to speak as the task and treat chat messages as requests
 In chat, we tell it you'll receive its text. Instead, tell the model who's speaking and who'll
 receive the reply for this assignment.
 
-| In order                          | What to include                                                                                                                                                                                                                    |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared guidance                   | Start with the editable [explanation of nixie](../agents-and-threads.md#what-the-agent-learns-about-nixie). Explain who wrote a message and how to treat pasted material, quotes and tool output.                                  |
-| Agent                             | Identify the assigned agent. Include its optional persona and instructions. State whether it can use shared memory.                                                                                                                |
-| Work                              | Explain who receives text, how the work ends, whether another turn can start and where a result goes. Include applicable instructions for enabled features and timers.                                                             |
-| Turn input, after the system text | Supply the actual tool definitions and ordered messages. Put the brief in the opening input. Include only the messages and results that reached or came from this participant, their summary, and the memory and files it may use. |
+| In order                          | What to include                                                                                                                                                                                                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared guidance                   | Start with the editable [explanation of nixie](../agents-and-threads.md#what-the-agent-learns-about-nixie). Explain who wrote a message and how to treat pasted material, quotes and tool output.                                                                                         |
+| Agent                             | Identify the assigned agent. Include its optional persona and instructions. State whether it can use shared memory.                                                                                                                                                                       |
+| Work                              | Explain who receives text, how the work ends, whether another turn can start and where a result goes. Include applicable instructions for enabled features and timers.                                                                                                                    |
+| Turn input, after the system text | Supply the actual tool definitions and ordered messages. Put the brief in the opening input, with its author and the ID of the thread it came from. Include only the messages and results that reached or came from this participant, their summary, and the memory and files it may use. |
 
 Let the user edit shared wording, layout, persona and agent instructions. Show generated facts about
 identity, permissions, delivery and silent completion read-only. Render them once in the order
@@ -112,9 +112,9 @@ a progress message, selecting that message opens the first request. Never concat
 into a context the model didn't receive.
 
 1. Use the original reply reference on the publication to find the model message for that reply.
-   Read the turn and request IDs from that message. Preserve the reference on a forwarded report.
-   Check access to the original request separately. Reading a report alone grants no access to its
-   inputs.
+   Read the turn and request IDs from that message. Preserve the reference on a message an agent
+   sent to another thread. Check access to the original request separately. Reading the message
+   alone grants no access to its inputs.
 2. Offer earlier and later requests in that turn, including retries and summaries, in recorded
    order. Offer a turn selector for silent, interrupted or failed turns. Show the outcome
    separately. Never infer success from a saved body.
@@ -168,10 +168,10 @@ IDs and historical text without backfilling copies.
   identical settings. Repeat for a check with fewer tools and no persona.
 - Change instructions between two requests and restart. Verify the old version on both requests, the
   new version on the next turn and the original input in history.
-- Inspect a progress reply, a final reply, a silent turn and a forwarded report. Repeat with copying
-  off, a deleted copy, a missing opening and a denied reader.
+- Inspect a progress reply, a final reply, a silent turn and a message sent to another thread.
+  Repeat with copying off, a deleted copy, a missing opening and a denied reader.
 - Upgrade a custom layout, an untouched installation and a check with persona off. Rebuild twice.
-  Verify source history, warnings and scope. Never resend a report.
+  Verify source history, warnings and scope. Never resend a message.
 
 ## Builder decides
 

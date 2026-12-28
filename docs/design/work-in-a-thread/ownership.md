@@ -1,7 +1,7 @@
 # Who owns each fact when an agent works
 
 Several agents can answer the same post while a scheduled check waits for approval. Keep each
-recipient, the original action and the place to report separate. Follow
+recipient, the original action and the caller that gets the result separate. Follow
 [the Friday walkthrough](../work-in-a-thread.md#walkthrough) to see how the proposal works. We
 [tested the runner and rule matcher](spikes/independent-work/results.md) in separate hosts.
 
@@ -20,20 +20,21 @@ flowchart LR
   action -->|result| inbox
   turn -->|publish reply| chat
   turn -->|final result| assignment
-  assignment -->|report once| destination[Destination thread]
+  assignment -->|return once| caller[Calling assignment]
+  turn -->|send a message| other[Another thread]
 ```
 
 ### Where each change belongs
 
-| Who writes              | What stays there                                                              | What another caller can ask for             |
-| ----------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
-| Agent profiles          | Stable agent and actor IDs, versioned settings and retirement                 | Resolve the agent for this assignment       |
-| Conversation            | Thread ID, membership, publications and addressed deliveries                  | Post, invite, remove, share or read a page  |
-| Host binding            | Assignment, inbox address, limits, origin, destination and completion receipt | Start, inspect or stop one assignment       |
-| Existing task scheduler | Instruction versions, waits, firings and messages between starts              | Start an occurrence or change future starts |
-| Existing thread runner  | Ordered inbox, delivery keys, wake state, interrupt and step recovery         | Deliver, wake, take or interrupt            |
-| Agent loop              | Turn, transcript, summary, model choice and request references                | Resume a turn or inspect its inputs         |
-| Kernel                  | Actor on the action, cause, question, answer, retry key and send outcome      | Act through a capability or answer a card   |
+| Who writes              | What stays there                                                                 | What another caller can ask for             |
+| ----------------------- | -------------------------------------------------------------------------------- | ------------------------------------------- |
+| Agent profiles          | Stable agent and actor IDs, versioned settings and retirement                    | Resolve the agent for this assignment       |
+| Conversation            | Thread ID, membership, publications and addressed deliveries                     | Post, invite, remove, share or read a page  |
+| Host binding            | Assignment, inbox address, limits, creator, return choice and completion receipt | Start, inspect or stop one assignment       |
+| Existing task scheduler | Instruction versions, waits, firings and messages between starts                 | Start an occurrence or change future starts |
+| Existing thread runner  | Ordered inbox, delivery keys, wake state, interrupt and step recovery            | Deliver, wake, take or interrupt            |
+| Agent loop              | Turn, transcript, summary, model choice and request references                   | Resume a turn or inspect its inputs         |
+| Kernel                  | Actor on the action, cause, question, answer, retry key and send outcome         | Act through a capability or answer a card   |
 
 ### Keep the runner small
 
@@ -48,7 +49,7 @@ Expose no public operations to create, list or read bindings.
 Keep the existing threads package for execution. Give the runner the right capability for the
 current step through a trusted host lookup instead of selecting one configured assistant for every
 step. The runner still enforces limits. It never selects the agent answering a conversation, picks
-the audience of a report or decides which chat gets a late result.
+who receives a message or decides which chat gets a late result.
 
 | Proposed operation          | Model tool             | Code                                          |
 | --------------------------- | ---------------------- | --------------------------------------------- |
@@ -76,7 +77,7 @@ thread. A tool call by itself needs none.
 
 ## Contracts
 
-Use the [post, invitation and report contracts](../work-in-a-thread.md#contracts-for-review) at the
+Use the [post and invitation contracts](../work-in-a-thread.md#contracts-for-review) at the
 conversation boundary. Inside the host, resolve the authenticated worker from its inbox. Never
 accept an actor ID or a list of allowed operations from a model call. Names here are provisional.
 
@@ -216,18 +217,19 @@ capabilities.
 
 ### Commit and replay
 
-| When                     | What commits together                                           | What a repeat does                                                      |
-| ------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| You post                 | Author, message, position and addressed deliveries              | Return the same message and recipients, even after a membership change  |
-| A trigger fires          | Firing outcome, assignment and first delivery when starting     | Resume or return the recorded outcome                                   |
-| A worker takes a message | Reading position and input to the turn                          | Resume the unfinished step without consuming another assignment's input |
-| You answer               | Versioned answer and transition of the original action          | Return the closed state without acting twice                            |
-| Work finishes            | Outcome, optional reply reference and any permitted publication | Return the receipt even after closure or forgetting                     |
-| You interrupt            | Target turn and interruption state                              | Leave other assignments and future starts alone                         |
+| When                     | What commits together                                          | What a repeat does                                                      |
+| ------------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| You post                 | Author, message, position and addressed deliveries             | Return the same message and recipients, even after a membership change  |
+| A trigger fires          | Firing outcome, assignment and first delivery when starting    | Resume or return the recorded outcome                                   |
+| A worker takes a message | Reading position and input to the turn                         | Resume the unfinished step without consuming another assignment's input |
+| You answer               | Versioned answer and transition of the original action         | Return the closed state without acting twice                            |
+| Work finishes            | Outcome, optional reply reference and any return to the caller | Return the receipt even after closure or forgetting                     |
+| You or a peer interrupts | Target turn and interruption state                             | Leave other assignments and future starts alone                         |
 
 Use the stable client action key for a post. For a scheduled start use the instruction and firing
-identity. A report has one receipt per assignment and destination choice captured at start. Reuse
-the original action and send keys during recovery. An uncertain outside effect follows
+identity. A return has one receipt per assignment and caller captured at start. A message an agent
+sends to another thread uses the action key of the step that sent it. Reuse the original action and
+send keys during recovery. An uncertain outside effect follows
 [the existing send decision](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md).
 
 ### Reading a conversation
@@ -243,10 +245,8 @@ list still cannot look anything up.
 
 Keep these limits on every lookup.
 
-- Leave out a report for you alone, including the copy in the thread where an agent wrote it. Do the
-  same for every other reply of that check and its follow-ups. Keep them out of prompts, memory
-  writes, summaries, search and attachment grants in every other thread. The agent that wrote them
-  still has them when you follow up in that thread.
+- Leave out what only you can see, such as nixie's notice that a turn failed or that agents reached
+  the wake limit. Leave out older messages [marked for you alone](#compatibility).
 - Keep [saved model inputs](prompts.md#inspect-the-input) for you alone.
 - Redact known secrets. Return no erased words.
 - Return what was said, with no raw tool results. Check access to a file separately, because a known
@@ -258,7 +258,7 @@ contain quoted words under [the forgetting decision](../../decisions/0072-forget
 
 Each [participant](multiplayer.md) gets an independent assignment and reading position. Before
 delivering a post, check current membership and the audience recorded at publication. Removing an
-agent never reroutes an approval, script or private return.
+agent never reroutes an approval, script or returned result.
 
 ## What the design must leave possible
 
@@ -318,11 +318,33 @@ projection rebuilds.
 
 - The original record order, message origins and missing words agree. Keep unknown authors unknown.
 - Open questions retain their action, version and recipient. Pending sends retain their keys.
-- A held restore stays quiet. Resuming it cannot replay a completed report or create a second
-  occurrence.
+- A held restore stays quiet. Resuming it cannot return a result again, repeat a sent message or
+  create a second occurrence.
+- An agent finds no message that only you could see before, by ID, search, summary or attachment.
 - A missing mapping holds the affected work for inspection. No other agent inherits it.
 - If the old record cannot establish the starting grant, account limits or remaining budget, hold
   that work too. Never substitute the agent's current, possibly wider access.
+
+Some messages are already marked for you alone, such as a notice that a turn failed. Keep the mark
+they carry, and leave them out of every agent's lookup, search and summary after the upgrade. Agents
+can still read the caption of a file the assistant sent you. Offer no such mark for the replies of
+new work.
+
+Use an existing task's `report` setting as its return choice. When another task started it, use the
+thread of the occurrence that started it as the origin and return the result to that task's
+assignment. If that task is between starts, keep the result for its next start. If it has ended,
+keep the result with the work. Today a task that starts another under `none` still gets a status
+notice. Keep that notice. When no starter is recorded, you or the main conversation started the
+task. Use the main conversation as the origin and return the result to the assistant there.
+
+Today a task with no recorded starter also posts its result or completion status in the main
+conversation, unless `report` is `none`. When the task ends itself, it posts the reason there under
+every setting. After the upgrade, post none of these, and return them under the task's return
+choice. Keep today's failure notices. Leave earlier posts in history and never post or return them
+again.
+
+Keep existing briefs unchanged. To have existing work write in a thread, ask your assistant to
+message that work or replace it.
 
 ## Decisions
 

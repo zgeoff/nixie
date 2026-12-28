@@ -26,8 +26,7 @@ approval card.
 After approval, the assistant finishes the comparison. The status beside your original request in
 Trip links to the answer. Only you see this control. It adds no post or model input. A week later
 you open Ferry fares and ask why the evening boat cost more. The assistant can answer from that
-history. It doesn't automatically fetch prices again, send a second report to Trip or change what
-next Friday's check will do.
+history. It doesn't automatically fetch prices again or change what next Friday's check will do.
 
 **Finished** describes the check. You can keep using the thread for as long as you like.
 
@@ -41,11 +40,11 @@ thread.
 ```mermaid
 flowchart LR
   trip[Trip] -->|start a check| fares[Ferry fares]
-  fares -->|wake requesting agent| trip
+  fares -->|return the answer to the assistant| trip
+  fares -->|send a message if useful| trip
   you[You] -->|write directly| fares
   you -->|keep planning| trip
   you -->|ask another agent| review[Independent review]
-  review -->|only you see the report| trip
 ```
 
 Follow the [Friday walkthrough](work-in-a-thread.md#walkthrough) through a restart or read the
@@ -57,7 +56,9 @@ applies.
 ## Invite another agent
 
 Choose **Add agent** in Trip. Add a reviewer you already use elsewhere. Both agents can answer, work
-in parallel or say nothing. You keep talking in the same place.
+in parallel or say nothing. When you or either agent posts, an agent still writing a reply stops to
+read the post first, unless the agents have reached the wake limit. You keep talking in the same
+place.
 
 ```text
 Trip                                Rowan · Slate     [+ Add agent]
@@ -88,7 +89,6 @@ await threads.changeModel({ threadID: trip.id, agentID: rowan.id, model: candida
 await threads.create({
   agentID: reviewer.id,
   message: 'Check the total of $96 for three $28 fares and one $10 booking fee.',
-  report: { threadID: trip.id },
 });
 // → { threadID: 'review', startMessageID: 'quote', returnOn: 'none' }
 ```
@@ -100,8 +100,8 @@ A review is an ordinary thread. The reviewer starts with your brief and none of 
 Trip. Supply the original figures yourself, because a brief written by your usual agent could give
 away its conclusion. Shared memory can still carry facts from Trip, and a reviewer with a read tool
 can look up the thread. Ask the reviewer to work only from your figures, or start the thread with
-`tools: []`. Open the review thread to discuss the corrected total of $94 directly. Only you see the
-private report in Trip.
+`tools: []`. Open the review thread to read the corrected total of $94 and discuss it. The answer
+stays there. With `tools: []`, the reviewer cannot write in Trip.
 
 You can configure an agent's persona, instructions, preferred model and permissions. Turn shared
 memory on or off for each agent. With memory off, the agent cannot read or write shared memory.
@@ -109,9 +109,12 @@ memory on or off for each agent. With memory off, the agent cannot read or write
 Clone the agent to try different instructions, then retire the clone when you're done. A clone gets
 a new identity. If both agents can write to shared memory, either can affect what the other learns.
 
-Agents can exchange messages across threads. Your distribution can require your approval before an
-agent creates another agent. An agent cannot gain permissions for the work by delegating it or
-taking it over.
+Agents can exchange messages across threads. When your assistant starts work elsewhere, nixie puts
+the ID of your assistant's current thread beside the brief. The agent doing the work can write there
+whenever that helps, and everyone in that thread can read the message. Nixie never posts a reply in
+another thread. The agent that asked for the work can still receive the result. Your distribution
+can require your approval before an agent creates another agent. An agent cannot gain permissions
+for the work by delegating it or taking it over.
 
 ## Leave work running
 
@@ -123,9 +126,9 @@ You can [pick up an overnight comparison](work-in-a-thread/continuity.md) by ask
 the assistant would take. If you ask the assistant to keep the answer for later, it can use the
 result next time you write without interrupting you when the answer arrives.
 
-A schedule can start a fresh thread each Friday or reuse one thread. If you keep chatting in Ferry
-fares until Friday's check comes due, the check arrives in that same thread on schedule. Only the
-scheduled agent receives the trigger. Everyone can keep talking.
+A schedule can start a fresh thread each Friday or reuse one thread. If it reuses Ferry fares, the
+check arrives there on schedule, even while you're chatting. Only the scheduled agent receives the
+trigger. Everyone can keep talking.
 
 Write in Ferry fares for an answer now. Choose **Leave for next check** on the schedule to send a
 note once next Friday. Edit the schedule to change every future check.
@@ -156,8 +159,7 @@ For example, an agent might read these words about nixie.
 An agent with a read tool can open any ordinary thread, including one where another agent worked. It
 can
 [browse, find a thread by subject or search what was said](work-in-a-thread/continuity.md#finding-earlier-work).
-Reports marked for you alone stay out of those results. An agent that reads about an action gains no
-permission to take it.
+An agent that reads about an action gains no permission to take it.
 
 Give an agent the same explanation when it starts work in the background. Use the brief to tell the
 agent what to do. Never use the brief to change the agent's identity or how the agent describes
