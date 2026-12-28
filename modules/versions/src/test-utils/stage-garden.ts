@@ -27,8 +27,6 @@ import type { Bed, BedChange, BedRead, GardenTables } from './build-garden.ts';
 
 type RawTables = Record<string, Record<string, unknown>>;
 
-const OWNER_ID = 'owner';
-
 const GARDEN_TABLES = [
   'garden_bed_items',
   'garden_bed_versions',
@@ -79,7 +77,6 @@ export async function stageGarden() {
     if (!created.isCreated) {
       const result = await createInstallation(kept, {
         ...opening,
-        importedActors: [{ role: 'owner', id: OWNER_ID, label: 'Owner' }],
         build: () => ({
           plan: buildTestPlan({ features: [buildGarden().feature] }),
           imports: [importPending],
@@ -119,6 +116,9 @@ export async function stageGarden() {
 
   return {
     clock,
+    get ownerID() {
+      return readCapability().actor.id;
+    },
     importRecords: (records: readonly ImportRecord[]) => {
       pending.push(...records);
 
@@ -168,7 +168,7 @@ export async function stageGarden() {
     },
     erase: (target: EraseTarget) =>
       store.withWriteTransaction((tx) =>
-        log.erase(tx, target, { actorID: OWNER_ID, atMs: clock.now() }),
+        log.erase(tx, target, { actorID: readCapability().actor.id, atMs: clock.now() }),
       ),
     readTables: (): Promise<readonly (readonly Record<string, unknown>[])[]> =>
       store.withReadTransaction(async (tx) => {

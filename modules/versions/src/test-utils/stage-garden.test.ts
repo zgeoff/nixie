@@ -186,7 +186,7 @@ test('it continues an imported item at the version after its last', async () => 
       state: 'active',
       flags: [],
       atMs: 0,
-      actorID: 'owner',
+      actorID: ctx.ownerID,
       eventID: expect.any(String),
       body: { name: 'herbs', plants: ['mint'] },
     },
