@@ -1,5 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
+import { importEvents } from '@heynixie/events/import';
+import type { ImportRecord } from '@heynixie/events/import';
 import { createInstallation, createKernelPorts, defineFeature } from '@heynixie/kernel';
 import type { ImportInto } from '@heynixie/kernel/test-utils';
 import {
@@ -16,13 +18,7 @@ import { withSecrets } from '../sealed/with-secrets.ts';
 import { secrets } from '../service/secrets.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
-import type { ImportedSecret } from './types.ts';
 
-interface Given {
-  readonly kept: readonly ImportedSecret[];
-}
-
-// A new installation that an import fills with an earlier nixie's secrets before it opens.
 async function setupTest() {
   const store = await createTestStore([]);
 
@@ -67,34 +63,18 @@ async function setupTest() {
     return { service, account: kit.uses.account, feature: kit.feature({ operations: {} }) };
   };
 
-  const captured: { into: ImportInto<'owner'> | null } = { into: null };
-
-  const write = (into: ImportInto<'owner'>, given: Given) =>
-    into.write((tx, log) =>
-      secrets.importKept(tx, log, {
-        ...given,
-        actorID: 'earlier-owner',
-        atMs: 1000,
-        newID: ids.uuid,
-      }),
-    );
-
   return {
     sent,
-    store,
-
-    // Fills the installation, and gives the refs that the import brought in.
-    bringIn: async (given: Given) => {
+    ids,
+    install: async (records: readonly ImportRecord[]) => {
       const first = create();
-      const brought: { refs: readonly string[] } = { refs: [] };
 
-      const bring = async (into: ImportInto<'owner'>) => {
-        captured.into = into;
+      const bring = (into: ImportInto<'owner'>) =>
+        into.write(async (tx, log) => {
+          const result = await importEvents(tx, log, records);
 
-        const written = await write(into, given);
-
-        brought.refs = written.refs;
-      };
+          invariant(result.kind === 'imported', () => JSON.stringify(result));
+        });
 
       const created = await createInstallation(
         { ...store, close: () => Promise.resolve() },
@@ -108,15 +88,6 @@ async function setupTest() {
       );
 
       invariant(created.kind === 'created', created.kind);
-
-      return brought.refs;
-    },
-
-    // Runs the import again, once the installation is made.
-    bringInLate: (given: Given) => {
-      invariant(captured.into !== null, 'an import ran');
-
-      return write(captured.into, given);
     },
     open: async () => {
       const built = create();
@@ -159,26 +130,44 @@ async function setupTest() {
 test('it sends an imported password to its site and nowhere else', async () => {
   const ctx = await setupTest();
 
-  const refs = await ctx.bringIn({
-    kept: [
-      {
-        feature: 'mail',
-        type: 'account',
-        label: 'Home mail',
-        shortID: 'acc_7k2d',
-        sites: {
-          origins: ['https://mail.test'],
-          methods: ['GET'],
-          placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
-        },
-        value: 'water-the-beans',
+  const ref = `mail/account/${ctx.ids.uuid()}`;
+
+  await ctx.install([
+    {
+      eventID: ctx.ids.uuid(),
+      atMs: 1000,
+      actorID: 'earlier-owner',
+      kind: 'secrets.secret-stored',
+      subject: { type: 'secrets.secret', id: ctx.ids.uuid() },
+      clear: { secret: { ref, version: 1, change: 'created' } },
+      content: {
+        kind: 'present',
+        payload: { value: 'water-the-beans', label: 'Home mail', shortID: 'acc_7k2d' },
       },
-    ],
-  });
+    },
+    {
+      eventID: ctx.ids.uuid(),
+      atMs: 1000,
+      actorID: 'earlier-owner',
+      kind: 'secrets.sites-changed',
+      subject: { type: 'secrets.secret', id: ctx.ids.uuid() },
+      clear: { ref },
+      content: {
+        kind: 'present',
+        payload: {
+          sites: {
+            origins: ['https://mail.test'],
+            methods: ['GET'],
+            placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+          },
+        },
+      },
+    },
+  ]);
 
   const opened = await ctx.open();
 
-  const secret = opened.account.seal(refs[0] ?? '');
+  const secret = opened.account.seal(ref);
 
   await opened.web.fetch('https://mail.test/inbox', { secret });
 
@@ -198,30 +187,46 @@ test('it sends an imported password to its site and nowhere else', async () => {
 test('it renews an imported sign-in at its provider', async () => {
   const ctx = await setupTest();
 
-  const refs = await ctx.bringIn({
-    kept: [
-      {
-        feature: 'mail',
-        type: 'account',
-        label: 'Home mail',
-        sites: {
-          origins: ['https://mail.test'],
-          methods: ['GET'],
-          placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
-        },
-        value: 'refresh-leek-1',
-        signIn: {
-          tokenURL: 'https://accounts.test/token',
-          origins: ['https://accounts.test'],
-          clientID: 'nixie-garden',
+  const ref = `mail/account/${ctx.ids.uuid()}`;
+
+  await ctx.install([
+    {
+      eventID: ctx.ids.uuid(),
+      atMs: 1000,
+      actorID: 'earlier-owner',
+      kind: 'secrets.secret-stored',
+      subject: { type: 'secrets.secret', id: ctx.ids.uuid() },
+      clear: { secret: { ref, version: 1, change: 'created' } },
+      content: { kind: 'present', payload: { value: 'refresh-leek-1', label: 'Home mail' } },
+    },
+    {
+      eventID: ctx.ids.uuid(),
+      atMs: 1000,
+      actorID: 'earlier-owner',
+      kind: 'secrets.sites-changed',
+      subject: { type: 'secrets.secret', id: ctx.ids.uuid() },
+      clear: { ref },
+      content: {
+        kind: 'present',
+        payload: {
+          sites: {
+            origins: ['https://mail.test'],
+            methods: ['GET'],
+            placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+          },
+          signIn: {
+            tokenURL: 'https://accounts.test/token',
+            origins: ['https://accounts.test'],
+            clientID: 'nixie-garden',
+          },
         },
       },
-    ],
-  });
+    },
+  ]);
 
   const opened = await ctx.open();
 
-  await opened.web.fetch('https://mail.test/inbox', { secret: opened.account.seal(refs[0] ?? '') });
+  await opened.web.fetch('https://mail.test/inbox', { secret: opened.account.seal(ref) });
 
   expect(ctx.sent).toStrictEqual([
     { url: 'https://accounts.test/token', auth: '' },
@@ -229,20 +234,42 @@ test('it renews an imported sign-in at its provider', async () => {
   ]);
 });
 
-test('it lists what it brought in under the feature that holds it', async () => {
+test('it lists a sealed secret under the feature that holds it', async () => {
   const ctx = await setupTest();
 
-  const [ref] = await ctx.bringIn({
-    kept: [
-      {
-        feature: 'mail',
-        type: 'account',
-        label: 'Tide shop',
-        sites: { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } },
-        sealed: { keyID: 'key-1', value: 'c293'.repeat(12), boundTo: 'entry-1' },
+  const ref = `mail/account/${ctx.ids.uuid()}`;
+
+  await ctx.install([
+    {
+      eventID: ctx.ids.uuid(),
+      atMs: 1000,
+      actorID: 'earlier-owner',
+      kind: 'secrets.secret-stored',
+      subject: { type: 'secrets.secret', id: ctx.ids.uuid() },
+      clear: { secret: { ref, version: 1, change: 'created', keyID: 'key-1' } },
+      content: {
+        kind: 'present',
+        payload: {
+          sealed: { text: 'c293c293c293c293c293c293c293c293c293c293c293c293', boundTo: 'entry-1' },
+          label: 'Tide shop',
+        },
       },
-    ],
-  });
+    },
+    {
+      eventID: ctx.ids.uuid(),
+      atMs: 1000,
+      actorID: 'earlier-owner',
+      kind: 'secrets.sites-changed',
+      subject: { type: 'secrets.secret', id: ctx.ids.uuid() },
+      clear: { ref },
+      content: {
+        kind: 'present',
+        payload: {
+          sites: { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } },
+        },
+      },
+    },
+  ]);
 
   const opened = await ctx.open();
   const list = await opened.host.readPorts((wired) => opened.account.list({ wired }));
@@ -250,7 +277,7 @@ test('it lists what it brought in under the feature that holds it', async () => 
   expect(list).toStrictEqual({
     kept: [
       {
-        ref: ref ?? '',
+        ref,
         label: 'Tide shop',
         sites: { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } },
         isEnded: false,
@@ -262,14 +289,4 @@ test('it lists what it brought in under the feature that holds it', async () => 
     ],
     removed: [],
   });
-});
-
-test('it refuses an import once the installation is made', async () => {
-  const ctx = await setupTest();
-
-  await ctx.bringIn({ kept: [] });
-
-  const tried = await toSettledResult(ctx.bringInLate({ kept: [] }));
-
-  expect(tried.status).toBe('rejected');
 });

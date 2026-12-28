@@ -1,5 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
+import { importEvents } from '@heynixie/events/import';
+import type { ImportRecord } from '@heynixie/events/import';
 import { createInstallation, createKernelPorts } from '@heynixie/kernel';
 import type { ImportInto } from '@heynixie/kernel/test-utils';
 import {
@@ -11,38 +13,17 @@ import {
 } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
 import { createTestStore } from '@heynixie/storage/test-utils';
-import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createVault } from '../create-vault.ts';
 import { buildCardSites } from '../entry/build-card-sites.ts';
+import { buildEarlierLock } from '../lock/cipher/test-utils/build-earlier-lock.ts';
 import { createTestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
 import { sealEarlierValue } from '../lock/cipher/test-utils/seal-earlier-value.ts';
-import { buildVaultParts } from '../test-utils/build-vault-parts.ts';
-import { importVault } from './import-vault.ts';
-import { buildEarlierLock } from './test-utils/build-earlier-lock.ts';
-import type { ImportedCopy, ImportedEntry, ImportedForgotten, ImportedLock } from './types.ts';
+import { buildVaultParts } from './build-vault-parts.ts';
 
-interface EarlierEntry extends Partial<Omit<ImportedEntry, 'label' | 'value'>> {
-  readonly label: string;
-  readonly password?: string;
-  readonly sealed?: ReturnType<typeof buildEarlierLock>['sealed'];
-
-  // What a sealed entry holds, which is a password unless it says so.
-  readonly holds?: 'card' | 'password';
-  readonly card?: { readonly number: string; readonly expiry: string; readonly code: string };
-}
-
-interface Given {
-  readonly kept: readonly EarlierEntry[];
-  readonly lock: ImportedLock | null;
-  readonly copies?: readonly ImportedCopy[];
-  readonly forgotten?: readonly ImportedForgotten[];
-}
-
-// A new installation that an import fills with an earlier nixie's secrets before it opens.
 async function setupTest() {
   const store = await createTestStore([]);
 
@@ -76,47 +57,269 @@ async function setupTest() {
     return { vault, service, services: [service, ...parts.services] as const };
   };
 
-  const write = (into: ImportInto<'owner'>, given: Given) =>
-    into.write((tx, log) => {
-      const added = { atMs: 1000, actorID: 'earlier-owner', sourceEventID: null };
+  const stamp = (atMs: number) => ({ eventID: ids.uuid(), atMs, actorID: 'earlier-owner' });
+  const passwordRef = `vault/entry/${ids.uuid()}`;
+  const cardRef = `vault/entry/${ids.uuid()}`;
+  const lockID = ids.uuid();
+  const lock = buildEarlierLock().lock;
 
-      return importVault(tx, log, {
-        actorID: 'earlier-owner',
-        atMs: 2000,
-        newID: ids.uuid,
-        groups: [
-          { groupID: 'shed', shortID: 'g7k2m9x4qd', name: 'garden', isDefault: true, added },
-        ],
-        entries: given.kept.map((kept, index) => {
-          const { password, sealed, holds = 'password', card, ...entry } = kept;
+  const group: ImportRecord[] = [
+    {
+      ...stamp(1000),
+      kind: 'vault.group-added',
+      subject: { type: 'vault.group', id: 'shed' },
+      shortID: 'g7k2m9x4qd',
+      content: { kind: 'present', payload: { name: 'garden' } },
+    },
+    {
+      ...stamp(2000),
+      kind: 'vault.default-set',
+      subject: { type: 'vault.group', id: 'shed' },
+      content: { kind: 'present', payload: { name: 'garden' } },
+    },
+  ];
 
-          const open: ImportedEntry['value'] =
-            card === undefined
-              ? { kind: 'password', password: password ?? '' }
-              : { kind: 'card', ...card };
+  const password = {
+    origins: ['https://shop.test'],
+    methods: [],
+    placement: { kind: 'typed', noun: 'password' },
+  };
 
-          return {
-            entryID: `entry-${String(index)}`,
-            shortID: `a7q2m9x4k${String(index)}`,
-            groupID: 'shed',
-            isAssistantOwned: false,
-            version: 1,
-            added,
-            username: 'marlow',
-            sites: ['https://shop.test'],
-            pending: null,
-            ...entry,
-            value: sealed === undefined ? open : { ...sealed, kind: 'locked', holds },
-          };
-        }),
-        forgotten: given.forgotten ?? [],
-        lock: given.lock,
-        copies: given.copies ?? [],
-      });
-    });
+  const card = {
+    approvedByAction: true,
+    placement: {
+      kind: 'typed',
+      noun: 'card',
+      whileTyped: 'hold-tab',
+      parts: {
+        number: { hide: 'as-text' },
+        expiry: { hide: 'never' },
+        code: { hide: 'as-lone-digits' },
+      },
+    },
+  };
+
+  const passwordEvents: ImportRecord[] = [
+    {
+      ...stamp(2000),
+      kind: 'secrets.secret-stored',
+      subject: { type: 'secrets.secret', id: ids.uuid() },
+      clear: { secret: { ref: passwordRef, version: 1, change: 'created' } },
+      content: {
+        kind: 'present',
+        payload: { value: 'low-tide-at-dawn', label: 'Tide shop', shortID: 'a7q2m9x4k0' },
+      },
+    },
+    {
+      ...stamp(2000),
+      kind: 'secrets.sites-changed',
+      subject: { type: 'secrets.secret', id: ids.uuid() },
+      clear: { ref: passwordRef },
+      content: {
+        kind: 'present',
+        payload: { sites: password },
+      },
+    },
+  ];
 
   return {
-    store,
+    plain: (): ImportRecord[] => [
+      ...passwordEvents,
+      {
+        ...stamp(2000),
+        kind: 'secrets.secret-stored',
+        subject: { type: 'secrets.secret', id: ids.uuid() },
+        clear: { secret: { ref: cardRef, version: 1, change: 'created' } },
+        content: {
+          kind: 'present',
+          payload: {
+            value: '{"number":"4000111122223333","expiry":"11/31","code":"907"}',
+            label: 'Garden card',
+            shortID: 'a7q2m9x4k1',
+          },
+        },
+      },
+      {
+        ...stamp(2000),
+        kind: 'secrets.sites-changed',
+        subject: { type: 'secrets.secret', id: ids.uuid() },
+        clear: { ref: cardRef },
+        content: {
+          kind: 'present',
+          payload: {
+            sites: card,
+          },
+        },
+      },
+      {
+        ...stamp(500),
+        kind: 'vault.entry-added',
+        subject: { type: 'vault.entry', id: 'gone' },
+        shortID: 'a0q2m9x4kz',
+        clear: { kind: 'password', groupID: 'shed', isAssistantOwned: false, isPending: false },
+        content: { kind: 'erased', erasedAtMs: null },
+      },
+      {
+        ...stamp(1000),
+        kind: 'vault.entry-added',
+        subject: { type: 'vault.entry', id: 'entry-0' },
+        shortID: 'a7q2m9x4k0',
+        clear: { kind: 'password', groupID: 'shed', isAssistantOwned: true, isPending: false },
+        content: {
+          kind: 'present',
+          payload: { label: 'Tide shop', username: 'marlow', sites: ['https://shop.test'] },
+        },
+      },
+      {
+        ...stamp(2000),
+        kind: 'vault.entry-changed',
+        subject: { type: 'vault.entry', id: 'entry-0' },
+        clear: {
+          groupID: 'shed',
+          isPending: false,
+          version: 3,
+          refs: [passwordRef],
+          nextRef: null,
+        },
+        content: { kind: 'present', payload: {} },
+      },
+      {
+        ...stamp(1000),
+        kind: 'vault.entry-added',
+        subject: { type: 'vault.entry', id: 'entry-1' },
+        shortID: 'a7q2m9x4k1',
+        clear: { kind: 'card', groupID: 'shed', isAssistantOwned: false, isPending: false },
+        content: { kind: 'present', payload: { label: 'Garden card', username: null, sites: [] } },
+      },
+      {
+        ...stamp(2000),
+        kind: 'vault.entry-changed',
+        subject: { type: 'vault.entry', id: 'entry-1' },
+        clear: { groupID: 'shed', isPending: false, version: 1, refs: [cardRef], nextRef: null },
+        content: { kind: 'present', payload: {} },
+      },
+    ],
+    pending: (notice: ImportRecord): ImportRecord[] => [
+      ...passwordEvents,
+      {
+        ...stamp(1000),
+        kind: 'vault.entry-added',
+        subject: { type: 'vault.entry', id: 'entry-0' },
+        shortID: 'a7q2m9x4k0',
+        clear: { kind: 'password', groupID: 'shed', isAssistantOwned: false, isPending: true },
+        content: {
+          kind: 'present',
+          payload: { label: 'Tide shop', username: 'marlow', sites: ['https://shop.test'] },
+        },
+      },
+      {
+        ...stamp(2000),
+        kind: 'vault.entry-changed',
+        subject: { type: 'vault.entry', id: 'entry-0' },
+        clear: { groupID: 'shed', isPending: true, version: 1, refs: [passwordRef], nextRef: null },
+        content: { kind: 'present', payload: {} },
+      },
+      notice,
+    ],
+    overdue: {
+      ...stamp(2000),
+      kind: 'vault.entry-overdue',
+      subject: { type: 'vault.entry', id: 'entry-0' },
+      content: { kind: 'present', payload: {} },
+    } as const,
+    timer: {
+      ...stamp(2000),
+      kind: 'timers.set',
+      subject: { type: 'timers.timer', id: 'vault/entry-0' },
+      references: [{ role: 'copies', target: { type: 'vault.entry', id: 'entry-0' } }],
+      content: {
+        kind: 'present',
+        payload: { key: 'vault/entry-0', topic: 'vault', dueAtMs: 9000, payload: {} },
+      },
+    } as const,
+    passkey: (copy: string): ImportRecord => ({
+      ...stamp(2000),
+      kind: 'vault.lock-copy-added',
+      subject: { type: 'vault.lock', id: ids.uuid() },
+      clear: { passkeyID: 'fern' },
+      content: { kind: 'present', payload: { copy } },
+    }),
+    locked: (
+      sealed: ReturnType<typeof buildEarlierLock>['sealed'],
+      holds: 'password' | 'card' = 'password',
+    ): ImportRecord[] => {
+      const origins = holds === 'card' ? [] : password.origins;
+      const sites = holds === 'card' ? card : password;
+
+      return [
+        {
+          ...stamp(2000),
+          kind: 'vault.lock-set-up',
+          subject: { type: 'vault.lock', id: ids.uuid() },
+          clear: { publicKeyDigest: '4fzu77881suHWLClkoFX0xdCca1mYp2b5mN3PYKuyWk' },
+          content: { kind: 'present', payload: { publicKey: lock.publicKey, salt: lock.salt } },
+        },
+        {
+          ...stamp(2000),
+          kind: 'vault.recovery-copy-set',
+          subject: { type: 'vault.lock', id: ids.uuid() },
+          clear: { version: 1 },
+          content: { kind: 'present', payload: { copy: lock.recoveryCopy } },
+        },
+        {
+          ...stamp(2000),
+          kind: 'vault.lock-made',
+          subject: { type: 'vault.lock', id: lockID },
+          clear: { lockID },
+          content: { kind: 'present', payload: { sealedKey: sealed.key } },
+        },
+        {
+          ...stamp(2000),
+          kind: 'secrets.secret-stored',
+          subject: { type: 'secrets.secret', id: ids.uuid() },
+          clear: { secret: { ref: passwordRef, version: 1, change: 'created', keyID: lockID } },
+          content: {
+            kind: 'present',
+            payload: {
+              sealed: { text: sealed.value.replace(/=+$/u, ''), boundTo: sealed.boundTo },
+              label: 'Tide shop',
+              shortID: 'a7q2m9x4k0',
+            },
+          },
+        },
+        {
+          ...stamp(2000),
+          kind: 'secrets.sites-changed',
+          subject: { type: 'secrets.secret', id: ids.uuid() },
+          clear: { ref: passwordRef },
+          content: { kind: 'present', payload: { sites } },
+        },
+        {
+          ...stamp(1000),
+          kind: 'vault.entry-added',
+          subject: { type: 'vault.entry', id: 'entry-0' },
+          shortID: 'a7q2m9x4k0',
+          clear: { kind: holds, groupID: 'shed', isAssistantOwned: false, isPending: false },
+          content: {
+            kind: 'present',
+            payload: { label: 'Tide shop', username: 'marlow', sites: origins },
+          },
+        },
+        {
+          ...stamp(2000),
+          kind: 'vault.entry-changed',
+          subject: { type: 'vault.entry', id: 'entry-0' },
+          clear: {
+            groupID: 'shed',
+            isPending: false,
+            version: 1,
+            refs: [passwordRef],
+            nextRef: null,
+          },
+          content: { kind: 'present', payload: {} },
+        },
+      ];
+    },
     clock: opening.clock,
 
     // Each entry whose sign-up nixie said is unfinished.
@@ -143,10 +346,15 @@ async function setupTest() {
       return z.tuple([z.object({ subject_id: z.string() })]).parse(read.rows)[0].subject_id;
     },
 
-    // Fills the installation.
-    bringIn: async (given: Given) => {
+    seed: async (records: readonly ImportRecord[]) => {
       const first = create();
-      const bring = (into: ImportInto<'owner'>) => write(into, given);
+
+      const bring = (into: ImportInto<'owner'>) =>
+        into.write(async (tx, log) => {
+          const result = await importEvents(tx, log, [...group, ...records]);
+
+          invariant(result.kind === 'imported', () => JSON.stringify(result));
+        });
 
       const created = await createInstallation(
         { ...store, close: () => Promise.resolve() },
@@ -218,28 +426,7 @@ async function setupTest() {
 test('it lists each password, card and group of an earlier nixie, and shows what it kept', async () => {
   const ctx = await setupTest();
 
-  await ctx.bringIn({
-    lock: null,
-    kept: [
-      { label: 'Tide shop', password: 'low-tide-at-dawn', isAssistantOwned: true, version: 3 },
-      {
-        label: 'Garden card',
-        username: null,
-        sites: [],
-        card: { number: '4000111122223333', expiry: '11/31', code: '907' },
-      },
-    ],
-    forgotten: [
-      {
-        entryID: 'gone',
-        shortID: 'a0q2m9x4kz',
-        groupID: 'shed',
-        isAssistantOwned: false,
-        kind: 'password',
-        added: { atMs: 500, actorID: 'earlier-owner', sourceEventID: null },
-      },
-    ],
-  });
+  await ctx.seed(ctx.plain());
 
   const opened = await ctx.open();
   const vault = await opened.readVault();
@@ -306,47 +493,39 @@ test('it lists each password, card and group of an earlier nixie, and shows what
   ]);
 });
 
-test.each([
-  ['at the time that it was due', { kind: 'due', atMs: 9000 } as const],
-  ['at once when the earlier nixie said so', { kind: 'given' } as const],
-])('it says that a sign-up is unfinished %s', async (_case, pending) => {
-  const ctx = await setupTest();
+test.each(['timer', 'overdue'] as const)(
+  'it says that a sign-up is unfinished after the %s event',
+  async (notice) => {
+    const ctx = await setupTest();
 
-  await ctx.bringIn({
-    lock: null,
-    kept: [{ label: 'Tide shop', password: 'low-tide-at-dawn', pending }],
-  });
+    await ctx.seed(ctx.pending(ctx[notice]));
+    await ctx.open();
 
-  await ctx.open();
+    ctx.clock.advance(4000);
 
-  ctx.clock.advance(4000);
+    await waitFor(async () => {
+      const overdue = await ctx.readOverdue();
 
-  await waitFor(async () => {
-    const overdue = await ctx.readOverdue();
-
-    expect(overdue).toStrictEqual(['entry-0']);
-  });
-});
+      expect(overdue).toStrictEqual(['entry-0']);
+    });
+  },
+);
 
 test('it opens a password that an earlier nixie locked with the copy of its passkey', async () => {
   const ctx = await setupTest();
 
   const earlier = buildEarlierLock();
   const client = createTestLockClient();
-
-  invariant(earlier.lock.recoveryCopy !== null, 'the earlier nixie made a recovery code');
-
   const recovery = { kind: 'recovery', code: earlier.code } as const;
   const passkey = { kind: 'passkey', passkeyID: 'fern' } as const;
   const earlierHalf = client.openCopy(earlier.lock.recoveryCopy, recovery, earlier.lock.salt);
 
   invariant(earlierHalf, 'the code opens the recovery copy');
 
-  await ctx.bringIn({
-    kept: [{ label: 'Tide shop', sealed: earlier.sealed }],
-    lock: earlier.lock,
-    copies: [{ passkeyID: 'fern', copy: client.sealCopy(earlierHalf, passkey, earlier.lock.salt) }],
-  });
+  await ctx.seed([
+    ...ctx.locked(earlier.sealed),
+    ctx.passkey(client.sealCopy(earlierHalf, passkey, earlier.lock.salt)),
+  ]);
 
   const opened = await ctx.open();
   const ref = await opened.readFirstRef();
@@ -369,7 +548,6 @@ test('it opens a password that an earlier nixie locked with the copy of its pass
 test.each([
   {
     holds: 'password' as const,
-    sites: ['https://shop.test'],
     seal: (earlier: ReturnType<typeof buildEarlierLock>) => earlier.sealed,
     value: 'sow-deep-at-dawn-7',
     kept: {
@@ -380,9 +558,11 @@ test.each([
   },
   {
     holds: 'card' as const,
-    sites: [],
     seal: (earlier: ReturnType<typeof buildEarlierLock>) =>
-      sealEarlierValue(earlier.lock, '{"number":"4000111122223333","expiry":"11/31","code":"907"}'),
+      sealEarlierValue(
+        earlier.lock.publicKey,
+        '{"number":"4000111122223333","expiry":"11/31","code":"907"}',
+      ),
     value: '{"number":"4000111122223333","expiry":"11/31","code":"907"}',
     kept: buildCardSites(),
   },
@@ -392,10 +572,7 @@ test.each([
   const earlier = buildEarlierLock();
   const client = createTestLockClient();
 
-  await ctx.bringIn({
-    kept: [{ label: 'Tide shop', holds: row.holds, sites: row.sites, sealed: row.seal(earlier) }],
-    lock: earlier.lock,
-  });
+  await ctx.seed(ctx.locked(row.seal(earlier), row.holds));
 
   const opened = await ctx.open();
   const secretsKept = await opened.host.readPorts((wired) => opened.vault.entries.list({ wired }));
@@ -478,48 +655,13 @@ test.each([
   });
 });
 
-test('it brings in no secret when one that is locked has no recovery copy, and names it', async () => {
-  const ctx = await setupTest();
-
-  const earlier = buildEarlierLock();
-
-  const tried = await toSettledResult(
-    ctx.bringIn({
-      kept: [
-        { label: 'Home mail', password: 'water-the-beans' },
-        { label: 'Tide shop', sealed: earlier.sealed },
-      ],
-      lock: { ...earlier.lock, recoveryCopy: null },
-    }),
-  );
-
-  const kept = await ctx.store.withReadTransaction((tx) =>
-    EVENTS_OWNER.toTables(tx)
-      .selectFrom('events_log')
-      .select('kind')
-      .where((eb) => eb.or([eb('kind', 'like', 'secrets.%'), eb('kind', 'like', 'vault.%')]))
-      .execute(),
-  );
-
-  const refusal =
-    '“Tide shop” can’t come in, because no recovery code opens its lock. Unlock it in the earlier nixie first.';
-
-  expect({ tried, kept }).toStrictEqual({
-    tried: { status: 'rejected', reason: expect.objectContaining({ message: refusal }) },
-    kept: [],
-  });
-});
-
 test('it sets up locks that open, in place of the pair that an earlier nixie left with nothing locked', async () => {
   const ctx = await setupTest();
 
   const earlier = buildEarlierLock();
   const client = createTestLockClient();
 
-  await ctx.bringIn({
-    kept: [{ label: 'Tide shop', sealed: earlier.sealed }],
-    lock: earlier.lock,
-  });
+  await ctx.seed(ctx.locked(earlier.sealed));
 
   const opened = await ctx.open();
   const ref = await opened.readFirstRef();

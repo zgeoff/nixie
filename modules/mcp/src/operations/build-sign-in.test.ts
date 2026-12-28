@@ -4,7 +4,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import type { MCPOptions } from '../create-mcp.ts';
-import { buildMCPImportEvents } from '../import/build-mcp-import-events.ts';
+import { buildMCPImportEvents } from '../test-utils/build-mcp-import-events.ts';
 import { createSignInSite } from '../test-utils/create-sign-in-site.ts';
 import type { SignInSiteOptions } from '../test-utils/create-sign-in-site.ts';
 import { createStandIn } from '../test-utils/create-stand-in.ts';
