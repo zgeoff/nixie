@@ -99,6 +99,37 @@ async function setupTest() {
       await waitForScript();
     },
 
+    // Has a check on a model that loads its tools by search look for the server's tools.
+    runSearchingCheck: async (tools: readonly string[]) => {
+      await host.chooseSearchingModel();
+
+      host.script(
+        {
+          when: isMain,
+          toolUses: [{ name: 'tool_search', input: { query: 'threads_create' } }],
+        },
+        {
+          when: isMain,
+          toolUses: [
+            {
+              name: 'threads_create',
+              input: { message: 'Survey the orchard.', tools: [...tools], returnOn: 'none' },
+            },
+          ],
+        },
+        {
+          when: isCheck,
+          toolUses: [{ name: 'tool_search', input: { query: 'orchard trees fell count' } }],
+        },
+        { when: isCheck, text: 'I looked.' },
+        { when: isMain, text: 'I started a check.' },
+      );
+
+      await host.you.act('conversation.post', { text: 'See to the orchard.' });
+
+      await waitForScript();
+    },
+    readLastWords: () => JSON.stringify(host.requests.findLast(isCheck)?.messages),
     scriptTask: () => {
       host.script({ when: isTask, text: 'All is well.' });
     },
@@ -148,4 +179,17 @@ test('it gives a task that a check starts no other tool of the server', async ()
   });
 
   expect(ctx.listOffered(ctx.isTask)).toStrictEqual([['orchard_count_trees']]);
+});
+
+test('it finds a check only the tools that its list names', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSearchingCheck(['orchard_count_trees', 'notebook_find']);
+
+  const words = ctx.readLastWords();
+
+  expect({
+    isNamedFound: words.includes('orchard_count_trees'),
+    isOtherFound: words.includes('orchard_fell_tree'),
+  }).toStrictEqual({ isNamedFound: true, isOtherFound: false });
 });

@@ -126,6 +126,28 @@ async function setupTest() {
       return created.value.taskID;
     },
 
+    // Has the main chat start a blind check, which then tries a tool it was never offered.
+    runBlindCheck: async (use: ScriptedToolUse) => {
+      scripted.push(
+        {
+          when: isMain,
+          toolUses: [
+            {
+              name: 'threads_create',
+              input: { message: briefs.check, blind: true, returnOn: 'none' },
+            },
+          ],
+        },
+        { when: isCheck, toolUses: [use] },
+        { when: isCheck, text: 'I looked.' },
+        { when: isMain, text: 'I started a check.' },
+      );
+
+      await nixie.you.act('conversation.post', { text: 'Compare the sailings.' });
+
+      await waitForScript();
+    },
+
     // Runs a task with the tools, which then uses each of its own in turn.
     runTask: async (actions: readonly string[], uses: readonly ScriptedToolUse[]) => {
       scripted.push(...uses.map((use) => ({ when: isTask, toolUses: [use] })), {
@@ -452,4 +474,57 @@ test('it brings memory to a check that may recall it', async () => {
   await ctx.runCheck(['memory_recall'], []);
 
   expect(ctx.readFirstWords(ctx.isCheck)).toContain('Tangerine');
+});
+
+test('it gives a blind check no tool, no memory and none of the main chat', async () => {
+  const ctx = await setupTest();
+
+  await ctx.nixie.you.act('memory.remember', {
+    gist: 'the bike',
+    topic: 'Misc',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+    text: 'The bike is Tangerine.',
+    subject: 'owner',
+    isPinned: true,
+  });
+
+  await ctx.postToMain('The gate code is Marmalade.');
+  await ctx.runBlindCheck({ name: 'log_read', input: { threadID: 'conversation' } });
+
+  const read = ctx.readLastWords(ctx.isCheck);
+
+  expect({
+    tools: ctx.listCheckTools(),
+    leaked: ['Tangerine', 'Marmalade'].filter((word) => read.includes(word)),
+    results: ctx.readResults(ctx.isCheck),
+  }).toStrictEqual({
+    tools: ['turn_end_silently'],
+    leaked: [],
+    results: [expect.any(String)],
+  });
+});
+
+test('it brings memory to a task with no list of tools, as before', async () => {
+  const ctx = await setupTest();
+
+  await ctx.nixie.you.act('memory.remember', {
+    gist: 'the bike',
+    topic: 'Misc',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+    text: 'The bike is Tangerine.',
+    subject: 'owner',
+    isPinned: true,
+  });
+
+  ctx.scriptTask();
+
+  await ctx.nixie.you.act('tasks.create', {
+    name: 'Audit the day',
+    brief: 'Say how the day went.',
+    report: 'none',
+  });
+
+  await ctx.waitForScript();
+
+  expect(ctx.readFirstWords(ctx.isTask)).toContain('Tangerine');
 });

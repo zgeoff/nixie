@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
+import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { SCRIPT_EXAMPLE } from '../../loop/constants.ts';
 import { startScriptJourney } from './start-script-journey.ts';
@@ -1140,4 +1142,95 @@ test('it gives the script of a task only what the task was given', async () => {
     written: expect.stringContaining("nixie.notebook.write on line 1, which nixie doesn't have"),
     found: expect.stringContaining('"operation":"notebook.find","became":"done"'),
   });
+});
+
+test("it lets a check list and take back its own proposal over a restart, and not the main chat's", async () => {
+  const ctx = await setupTest([], 'inline');
+
+  const posted = 'See to the peas.';
+
+  // Only the main chat was sent the words.
+  const isCheck = (request: ModelRequest) =>
+    !request.messages.some((message) => message.role === 'user' && message.text.includes(posted));
+
+  const isMain = (request: ModelRequest) => !isCheck(request);
+
+  await ctx.writeRule('ask', 'notebook.write');
+
+  ctx.script(
+    {
+      when: isMain,
+      toolUses: [{ name: 'notebook_write', input: { title: 'Main peas', body: 'Sow.' } }],
+    },
+    {
+      when: isMain,
+      toolUses: [
+        {
+          name: 'threads_create',
+          input: {
+            message: 'Plan the beds.',
+            tools: ['notebook_write', 'proposals_list', 'proposals_withdraw'],
+            returnOn: 'none',
+          },
+        },
+      ],
+    },
+    { when: isMain, text: 'I asked you.' },
+    {
+      when: isCheck,
+      toolUses: [{ name: 'notebook_write', input: { title: 'Check beds', body: 'Sow.' } }],
+    },
+    { when: isCheck, text: 'I wait for you.' },
+  );
+
+  await ctx.act('conversation.post', { text: posted });
+  await ctx.waitForRequest(5);
+
+  const asked = await waitFor(async () => {
+    const open = await ctx.listQuestions();
+
+    expect(open).toHaveLength(2);
+
+    return open;
+  });
+
+  const listed = await ctx.act('conversation.find', { originThreadID: 'conversation' });
+
+  const item = z.object({ threadID: z.string() });
+  const [thread] = z.object({ items: z.array(item) }).parse(listed).items;
+  const [mainAsk, checkAsk] = asked.toSorted((one, other) => one.askedAtMs - other.askedAtMs);
+
+  invariant(mainAsk !== undefined && checkAsk !== undefined, 'the chat and its check each asked');
+  invariant(thread !== undefined, 'the check has a thread');
+
+  await ctx.restart();
+
+  ctx.script(
+    { when: isCheck, toolUses: [{ name: 'proposals_list', input: {} }] },
+    {
+      when: isCheck,
+      toolUses: [{ name: 'proposals_withdraw', input: { proposalID: mainAsk.shortID } }],
+    },
+    {
+      when: isCheck,
+      toolUses: [{ name: 'proposals_withdraw', input: { proposalID: checkAsk.shortID } }],
+    },
+    { when: isCheck, text: 'I took mine back.' },
+  );
+
+  await ctx.act('conversation.send', { threadID: thread.threadID, message: 'Drop your plan.' });
+  await ctx.waitForRequest(9);
+
+  const left = await ctx.listQuestions();
+
+  const [, list, others, own] = ctx.readResults();
+
+  expect({ list, others, own, left: left.map((question) => question.shortID) }).toStrictEqual({
+    list: expect.stringContaining(`"shortID":"${checkAsk.shortID}"`),
+    others: 'You have no proposal with that ID.',
+    own: expect.stringContaining('withdrawn'),
+    left: [mainAsk.shortID],
+  });
+
+  expect(list).not.toContain(mainAsk.shortID);
 });

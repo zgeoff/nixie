@@ -9,8 +9,9 @@ export interface RecordAccessNeeds extends Inboxes, Pick<ThreadsService, 'readTh
   readonly canReadRecord: NonNullable<ThreadsOptions['canReadRecord']>;
 }
 
-// Who may read a thread's record. An inbox decides for its own. Any other thread is read by itself and
-// by the thread that started it, and a call reads as the chat it was started from. You read them all.
+// Who may read a thread's record. The conversation decides for its inboxes, and no task reads one. Any
+// other thread is read by itself and by the inbox recorded as its starter, which for a task is always the
+// main chat. A call reads as the chat it was started from. You read them all.
 export function makeRecordAccess(
   needs: RecordAccessNeeds,
 ): NonNullable<ThreadsOptions['canReadRecord']> {

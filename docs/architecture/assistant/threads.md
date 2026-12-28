@@ -30,9 +30,9 @@ started the task could let it receive. If a feature disappears, a wait for its n
 
 ## What one thread can read of another
 
-The user can ask in the conversation why a task chose a shop, because the thread that started some
-work can read what was said there. It doesn't work the other way round. A task that reads mail from
-strangers can't look up what the user told the assistant in the conversation.
+The user can ask in the conversation why a task chose a shop, because the conversation can read what
+its tasks said. It doesn't work the other way round. A task that reads mail from strangers can't
+look up what the user told the assistant in the conversation.
 
 When the assistant opens a check with only a few tools, the check also starts without what the other
 tools would have shown it. A check that can't use memory gets no pinned memory, and one that can't
