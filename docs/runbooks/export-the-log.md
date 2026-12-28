@@ -69,8 +69,10 @@ Match the full action ID from your payment to exactly one row. Never choose by i
 row order. If you can't verify the ID, a field is missing or the records disagree, leave the item
 alone. For a recorded purchase, use the purchase's own Forget control.
 
-To erase that item and its private page permanently, use your
-[signed-in client](../../libs/contract/README.md#usage). Set `itemID` to that row's full `item_id`.
+To erase that item and its private page from the live store, use your
+[signed-in client](../../libs/contract/README.md#usage). Restoring an older backup can bring both
+back, so [delete the older copies](backup-and-restore.md#after-a-forget) too. Set `itemID` to that
+row's full `item_id`.
 
 ```ts
 const result = await nixie.act(
