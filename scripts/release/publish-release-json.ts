@@ -29,7 +29,8 @@ async function runCLI(): Promise<void> {
   copyFileSync(configSchemaPath, join(folder, 'config.schema.json'));
   writeFileSync(join(folder, 'release.json'), text);
 
-  const held = await $`gh release view ${tag} --json assets --jq ${'.assets[].name'}`.text();
+  const held =
+    await $`gh release view ${tag} --json assets --jq ${'.assets[] | select(.state == "uploaded") | .name'}`.text();
 
   const names = ['config.schema.json', 'release.json'];
 
