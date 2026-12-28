@@ -14,8 +14,8 @@ each picture in one library, which the user browses on the Images page.
 - settings: under "Drawing settings", the user saves a key for OpenAI, Google Gemini or Venice. The
   section stays open while no provider is connected.
 - models: "Add model" opens a catalogue that the user searches and filters. Each model the user adds
-  becomes a profile, and the star on a profile makes it the default. The page shows each model's
-  catalogue price or "Price unknown", and the user can't edit it.
+  becomes a profile, and the user presses the star on a profile to make it the default. The page
+  shows each model's catalogue price or "Price unknown", and the user can't edit it.
 - photo: the assistant asks before a photo of the user's goes to a provider. The approval card shows
   the photo.
 

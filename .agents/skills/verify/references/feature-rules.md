@@ -19,8 +19,9 @@ a while with a mandate, a set of allow rules that ends by itself.
   change it in the form on its card.
 - task-rules: when a new task starts later or is ongoing, nixie opens a card for the rules the task
   needs.
-- lift: when the user writes a rule that names an action in full, nixie stops asking about that
-  action, even when the action lets nixie do more. A rule from the assistant never lifts that
+- lift: when the user writes a rule that allows an action and names it in full, nixie stops asking
+  about that action, even when the action lets nixie do more. A rule that names the action but
+  doesn't allow it never lets it go ahead unasked. A rule from the assistant never lifts that
   question.
 - host: `nixie rules`, `nixie proposals` and `nixie mandates` list, answer and end the same things
   on the machine that runs nixie.
@@ -111,7 +112,7 @@ this from now on?".
 - Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you give nixie more freedom
   or approve a mandate. While nixie holds none, either opens the dialog "Add a passkey".
 - A saved change lasts until `up --restart`.
-- Another rule can still allow a call after you change one. Read the names of the rules that matched
-  in the test's answer.
+- After you change a rule, nixie can still allow a call because of another rule. In the test's
+  answer, read the names of the rules that matched.
 - The assistant's own forget of a note never counts towards a suggestion, because its card offers no
   "Remember a permission".
