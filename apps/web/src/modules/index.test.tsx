@@ -9,6 +9,8 @@ import { buildMockMessage } from '../features/conversation/test-utils/build-mock
 import { renderConversation } from '../features/conversation/test-utils/render-conversation.tsx';
 import { FilesPage } from '../features/files/files-page.tsx';
 import { InstructionsPage } from '../features/instructions/instructions-page.tsx';
+import { MomentPage } from '../features/moments/moment-page.tsx';
+import { buildMockMomentRead } from '../features/moments/test-utils/build-mock-moment-read.ts';
 import { RemindersPage } from '../features/reminders/reminders-page.tsx';
 import { RulesPage } from '../features/rules/rules-page.tsx';
 import { buildMockListedRule } from '../features/rules/test-utils/build-mock-listed-rule.ts';
@@ -32,6 +34,7 @@ import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
 import { UnsentProvider } from '../system/unsent/unsent-provider.tsx';
 import {
+  buildMomentsModule,
   buildNotebookModule,
   codeModule,
   conversationModule,
@@ -43,6 +46,44 @@ import {
   rulesModule,
   tasksModule,
 } from './index.ts';
+
+test('it forgets a task message in a moment even when the conversation is installed', async () => {
+  const user = userEvent.setup();
+  const memory = { module: 'memory', type: 'memory.item', to: '/memory' };
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'moments.read': buildMockMomentRead({ threadID: 'tasks/task-1' }),
+    'kernel.forget': { erasedEvents: 1 },
+  });
+
+  const streams = buildLiveStreams();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <MomentPage memory={memory} momentID="moment-1" />
+    </LiveProvider>,
+    {
+      modules: [conversationModule, buildMomentsModule({ memory })],
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+    },
+  );
+
+  const message = await rendered.findByText('Which bed gets water first?');
+
+  const row = message.closest('li') ?? rendered.container;
+
+  await user.click(within(row).getByRole('button', { name: 'Forget' }));
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  expect(stub.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([
+    {
+      operation: 'kernel.forget',
+      input: { subject: { type: 'threads.message', id: 'message-1' } },
+      clientActionID: expect.any(String),
+    },
+  ]);
+});
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(

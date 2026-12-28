@@ -62,6 +62,12 @@ export function buildProposeMandate(
       ),
     }),
     output: proposeMandateOutputSchema,
+
+    // Finding the deadline opens recent proposals, but the result names only the new rules and mandate.
+    sources: (_output, touched) =>
+      touched.filter(
+        (subject) => subject.type === 'rules.rule' || subject.type === 'rules.mandate',
+      ),
     refusal: mandateRefusalSchema,
     describeRefusal: (refusal) => refusal.message,
     check: async (input, tx) => {
