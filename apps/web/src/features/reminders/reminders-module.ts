@@ -19,7 +19,11 @@ export const remindersModule: WebModule<'reminders'> = {
     { eventKindPrefix: 'timers.repeat-', operations: ['reminders.list'] },
 
     // a forget erases a reminder with no event of its own
-    { eventKindPrefix: 'events.erased', operations: ['reminders.list'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['reminders.'],
+      operations: ['reminders.list'],
+    },
   ],
   subjects: { types: [REMINDER_SUBJECT_TYPE], name: nameReminderSubject },
   forgets: (subject) => ({ operation: 'reminders.forget', input: { reminderID: subject.id } }),

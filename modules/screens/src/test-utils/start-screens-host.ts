@@ -404,7 +404,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       return painted.parse(value).picture;
     },
 
-    // Forgets a file and what nixie made from it.
+    // Forgets just the named file.
     forgetFile: (fileID: string) =>
       desk.run('kernel.forget', { subject: { type: 'files.file', id: fileID } }),
 

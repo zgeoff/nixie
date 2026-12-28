@@ -30,10 +30,7 @@ export type TicketTarget =
       readonly instanceID: string;
       readonly widgetID: string;
       readonly revision: number;
-
-      // The files of the revision that were forgotten. One more gives the page another address, so a
-      // browser that holds the file loads the page again without it.
-      readonly forgottenIDs: readonly string[];
+      readonly fileIDs: readonly string[];
     }
   | {
       readonly kind: 'picture';

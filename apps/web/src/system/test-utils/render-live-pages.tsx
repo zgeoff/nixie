@@ -86,7 +86,13 @@ export function renderLivePages(options: LivePagesOptions): LivePagesResult {
 
       invariant(stream, 'the live updates have opened a stream');
 
-      stream.push({ kind: 'event', event: buildMockWireEvent({ eventKind: 'events.erased' }) });
+      stream.push({
+        kind: 'event',
+        event: buildMockWireEvent({
+          eventKind: 'events.erased',
+          subject: { type: options.module.subjects?.types[0] ?? 'garden.bed', id: 'item-1' },
+        }),
+      });
 
       await Promise.resolve();
     });

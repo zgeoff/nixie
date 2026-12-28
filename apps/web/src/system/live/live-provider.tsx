@@ -47,7 +47,11 @@ const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.send-', operations: ['kernel.result'] },
-  { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result', 'kernel.questions'] },
+  {
+    eventKindPrefix: ERASED_EVENT_KIND,
+    subjectPrefixes: ['kernel.'],
+    operations: ['kernel.result', 'kernel.questions'],
+  },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];
 
@@ -126,9 +130,13 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
       readers: collectWatchedOperations(watches, null).map((operation) => ({
         operation,
         shouldRead: (event) =>
-          collectWatchedOperations(watches, event.eventKind).includes(operation),
+          collectWatchedOperations(watches, event.eventKind, event.subject.type).includes(
+            operation,
+          ),
         shouldBatch: (event) =>
-          collectWatchedOperations(batchedWatches, event.eventKind).includes(operation),
+          collectWatchedOperations(batchedWatches, event.eventKind, event.subject.type).includes(
+            operation,
+          ),
         isReading: () =>
           queryClient.isFetching({
             queryKey: buildOperationKey(operation),

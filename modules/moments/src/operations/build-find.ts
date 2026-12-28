@@ -4,12 +4,15 @@ import type { QueryVector } from '@heynixie/search';
 import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
 import {
+  ACTION_TYPE,
   DEFAULT_FIND_LIMIT,
   MAX_FIND_LIMIT,
   MAX_QUERY_LENGTH,
+  MESSAGE_TYPE,
   MIN_SIMILARITY,
   MOMENT_TYPE,
   READS_MOMENTS,
+  TOOL_USE_TYPE,
 } from '../constants.ts';
 import { toMomentID } from '../to-moment-id.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
@@ -73,7 +76,7 @@ const findOutput = z.strictObject({
   // false when a search went by words alone.
   isMeaningReady: z.boolean(),
 
-  // Where the newest forget of anything stands in the log. A reader of many pages starts again when
+  // Where the newest forget that can affect an export stands in the log. A reader of many pages starts again when
   // it moved, so it holds no forgotten words. No thread gets it.
   lastForgetSeq: z.int().exactOptional(),
 });
@@ -100,7 +103,15 @@ export function buildFind(
 
       const forgets =
         findAskingThread(tx.action.cause) === null
-          ? { lastForgetSeq: await tx.readLastForgetSeq() }
+          ? {
+              lastForgetSeq: await tx.readLastForgetSeq([
+                MOMENT_TYPE,
+                MESSAGE_TYPE,
+                TOOL_USE_TYPE,
+                ACTION_TYPE,
+                ...parts.options.linksTo,
+              ]),
+            }
           : {};
 
       if (vector === null) {

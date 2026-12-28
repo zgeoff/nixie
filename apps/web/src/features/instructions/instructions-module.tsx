@@ -21,7 +21,11 @@ export const instructionsModule: WebModule<'instructions'> = {
   ],
   watches: [
     { eventKindPrefix: 'instructions.', operations: PROMPT_READS },
-    { eventKindPrefix: 'events.erased', operations: PROMPT_READS },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['instructions.'],
+      operations: PROMPT_READS,
+    },
   ],
   followedLine: {
     operation: 'instructions.edit',

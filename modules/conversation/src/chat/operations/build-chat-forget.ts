@@ -50,7 +50,6 @@ export function buildChatForget(
       uses: [pickSubject(input)],
     }),
 
-    // The answer holds no words, so no later forget may erase the record that the message went.
     sources: () => [],
     describe: (input, tx) =>
       match(pickForgetTarget(input))

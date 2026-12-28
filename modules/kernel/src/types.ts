@@ -171,9 +171,9 @@ export interface ReadTx<S extends Scope> {
   // The seq of the log's newest event, which a caller takes before a read to ask what was erased since.
   readonly readHeadSeq: () => Promise<number>;
 
-  // The seq of the last forget of anything, or 0 when nothing was ever forgotten. An expiry or a drop
-  // doesn't move it.
-  readonly readLastForgetSeq: () => Promise<number>;
+  // The last forget among the given subject types or all types, or 0 if none.
+  // Expiry and dropping words leave it unchanged.
+  readonly readLastForgetSeq: (types?: readonly string[]) => Promise<number>;
 
   // Whether these projections of this feature hold every event of their kinds. While one doesn't, a
   // row that isn't there may come back at the next start, so nothing is ended for good because it is

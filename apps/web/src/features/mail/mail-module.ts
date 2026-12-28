@@ -18,7 +18,7 @@ export const mailModule: WebModule<'mail'> = {
     { eventKindPrefix: 'mail.', operations: ['mail.list', 'mail.read-mailbox'] },
 
     // a forget erases a mail with no event of its own
-    { eventKindPrefix: 'events.erased', operations: ['mail.list'] },
+    { eventKindPrefix: 'events.erased', subjectPrefixes: ['mail.'], operations: ['mail.list'] },
   ],
   subjects: { types: [MAIL_SUBJECT_TYPE], name: nameMailSubject },
   forgets: (subject) => ({ operation: 'mail.forget', input: { mailID: subject.id } }),

@@ -71,7 +71,7 @@ const projectFile = z.object({
   bytes: z.int(),
   digest: z.string(),
 
-  // The file it was copied from, whose forget takes it, or null.
+  // The original file, or null for text written directly into the widget.
   originalID: z.string().nullable(),
 });
 

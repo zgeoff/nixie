@@ -154,7 +154,10 @@ test('it asks nixie again about a message whose answer was lost, once something 
   await act(async () => {
     ctx.streams.opened[0]?.push({
       kind: 'event',
-      event: buildMockWireEvent({ eventKind: 'events.erased' }),
+      event: buildMockWireEvent({
+        eventKind: 'events.erased',
+        subject: { type: 'threads.message', id: 'subject-1' },
+      }),
     });
 
     // the stream hands the event on in a later turn

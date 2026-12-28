@@ -134,7 +134,7 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
         shouldRead: (event) =>
           event.eventKind === 'conversation.stopped' ||
           event.eventKind === 'kernel.question-answered' ||
-          event.eventKind === ERASED_EVENT_KIND,
+          (event.eventKind === ERASED_EVENT_KIND && event.subject.type.startsWith('kernel.')),
         shouldBatch: (event) => event.eventKind !== 'conversation.stopped',
         isReading: () => queryClient.isFetching({ queryKey: stopsKey, type: 'active' }) > 0,
         read: () => readAgain(queryClient, stopsKey),
@@ -142,7 +142,8 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
       feed.addReader({
         operation: 'agent.turns',
         shouldRead: (event) =>
-          event.eventKind === ERASED_EVENT_KIND ||
+          (event.eventKind === ERASED_EVENT_KIND &&
+            ['agent.thread', 'kernel.action', 'threads.message'].includes(event.subject.type)) ||
           (event.subject.id === CONVERSATION_THREAD_ID && event.eventKind.startsWith('agent.')),
         shouldBatch: () => true,
         isReading: (event) =>

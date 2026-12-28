@@ -84,7 +84,10 @@ function setupTest() {
     user: userEvent.setup(),
     late,
     tell: (eventKind: string) => {
-      streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ eventKind }) });
+      streams.opened[0]?.push({
+        kind: 'event',
+        event: buildMockWireEvent({ subject: { type: 'tasks.task', id: 'subject-1' }, eventKind }),
+      });
     },
     render: (threadID: string) =>
       renderWithRouter(

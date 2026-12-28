@@ -24,7 +24,6 @@ export function createLiveScreens(): LiveScreens {
   // when the last tab of a screen closed
   const closedAtMs = new Map<string, number>();
   const errors = new Map<string, readonly PageError[]>();
-  const forgottenFiles = new Set<string>();
   const listeners = new Set<() => void>();
 
   const notify = () => {
@@ -120,10 +119,6 @@ export function createLiveScreens(): LiveScreens {
 
       notify();
     },
-    addForgottenFile: (fileID) => {
-      forgottenFiles.add(fileID);
-    },
-    isForgottenFile: (fileID) => forgottenFiles.has(fileID),
     subscribe: (onChange) => {
       listeners.add(onChange);
 

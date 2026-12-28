@@ -44,7 +44,10 @@ function setupTest(session: OpenSession) {
   const pushErase = (): void => {
     streams.opened[0]?.push({
       kind: 'event',
-      event: buildMockWireEvent({ eventKind: 'events.erased' }),
+      event: buildMockWireEvent({
+        eventKind: 'events.erased',
+        subject: { type: 'coding.session', id: 'subject-1' },
+      }),
     });
   };
 

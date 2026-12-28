@@ -1079,7 +1079,10 @@ test('it removes the words a task sent while the read after a forget is pending'
 
   ctx.streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'tasks.task', id: 'subject-1' },
+    }),
   });
 
   await waitFor(() => {
@@ -1382,7 +1385,11 @@ test('it opens only the approval from the task thread on screen and keeps its dr
 
   ctx.streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ seq: 2, eventKind: 'events.erased' }),
+    event: buildMockWireEvent({
+      seq: 2,
+      eventKind: 'events.erased',
+      subject: { type: 'kernel.action', id: 'subject-1' },
+    }),
   });
 
   await waitFor(() => {

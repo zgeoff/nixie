@@ -1,7 +1,8 @@
+import { ERASED_KIND } from '@heynixie/events';
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import { parseVersionsClear } from '@heynixie/versions';
 import type { Transaction } from 'kysely';
-import { CITES_ROLE, EDITED_KIND, WRITTEN_KIND } from '../constants.ts';
+import { CITES_ROLE, EDITED_KIND, MEMORY_ITEM_TYPE, WRITTEN_KIND } from '../constants.ts';
 import type { MemoryOwnTables, MemoryTables } from '../types.ts';
 import { parseMemoryClear } from './parse-memory-clear.ts';
 import type { ParsedClear } from './parse-memory-clear.ts';
@@ -22,8 +23,8 @@ const MEMORY_ITEM_KINDS = [
 // already happened elsewhere, so it is no news and gives no notice.
 export const memoryFactsProjection: Projection<MemoryTables> = {
   name: 'facts',
-  version: 5,
-  kinds: MEMORY_ITEM_KINDS,
+  version: 6,
+  kinds: [...MEMORY_ITEM_KINDS, ERASED_KIND],
   reset: async (db) => {
     const own = toOwnTables(db);
 
@@ -33,6 +34,26 @@ export const memoryFactsProjection: Projection<MemoryTables> = {
   },
   apply: async (db, event) => {
     const own = toOwnTables(db);
+
+    if (event.kind === ERASED_KIND) {
+      if (event.subject.type === MEMORY_ITEM_TYPE && event.origin === 'native') {
+        await own
+          .insertInto('memory_changes')
+          .values({
+            change_id: event.eventID,
+            item_id: event.subject.id,
+            seq: event.seq,
+            made_by: 'owner',
+            thread_id: null,
+            move_id: null,
+            is_news: 1,
+          })
+          .execute();
+      }
+
+      return;
+    }
+
     const clear = parseMemoryClear(event.kind, event.clear);
 
     if (clear.kind === 'version') {
