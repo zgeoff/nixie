@@ -7,8 +7,8 @@ nixie isn't ready.
 
 - plan sign-ins: under "Models", each plan that the user connected, with "signed in" or "needs a new
   sign-in". With none, "No plan is signed in."
-- backup: under "Backups", when the last good backup was, or that none has reached storage. With
-  backups off, "Off: this nixie keeps no backups."
+- backup: under "Backups", when the last good backup was, or that none has reached storage. When the
+  schedule is off, look for "Scheduled backups are off."
 - not ready: each part that isn't ready, with its reason, under the heading "Not ready". The heading
   is gone while every part is ready. A backup or model part puts its line after its reason.
 - addresses: `/health/ready` answers one word to whatever runs nixie, and never names a part.

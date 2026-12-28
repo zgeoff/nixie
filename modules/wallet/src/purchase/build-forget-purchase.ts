@@ -12,7 +12,7 @@ const forgetOutput = z.object({});
 export function buildForgetPurchase(kit: WalletKit) {
   return kit.operation({
     description:
-      'Forgets what a purchase bought. Its private checkout page goes too. The amounts, the shop and the date stay, so each total stays right. Nothing brings the item back.',
+      'Forgets what a purchase bought. Its private checkout page goes too. The amounts, the shop and the date stay, so each total stays right. Restoring an older backup can bring the item back.',
     input: purchaseInput,
     content: [],
     output: forgetOutput,

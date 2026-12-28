@@ -1701,7 +1701,7 @@ test('it says what a restore loses before it asks for --yes, and without it chan
     code: 2,
     lines: [
       expect.stringMatching(
-        /^warning: the restore replaces the store at .* and what nixie wrote since the backup is lost; anything you forgot after the backup comes back/u,
+        /^warning: the restore replaces the store at .* and what nixie wrote since the backup is lost; anything you forgot after the backup can come back/u,
       ),
       expect.stringMatching(
         /^refused unconfirmed: to restore, run nixie restore --from .*saved --yes$/u,
@@ -1726,7 +1726,7 @@ test('it warns that a restore with no store brings back what you forgot, before 
   expect({ code, lines: ctx.lines.slice(2), folder: ctx.readFolder() }).toStrictEqual({
     code: 2,
     lines: [
-      `warning: there is no store at ${ctx.dataPath}, so the restore uses the keys in the backup, and anything you forgot after the backup comes back`,
+      `warning: there is no store at ${ctx.dataPath}, so the restore uses the keys in the backup, and anything you forgot after the backup can come back`,
       expect.stringMatching(/^refused unconfirmed: /u),
     ],
     folder: before,
@@ -3094,7 +3094,7 @@ test('it answers health with each part and its line within seconds of a start', 
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
         { part: 'files', isReady: true },
-        { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
+        { part: 'backups', isReady: true, note: 'Scheduled backups are off.' },
         { part: 'turns', isReady: true },
         { part: 'models', isReady: true, note: 'No plan is signed in.' },
         { part: 'google', isReady: true },
@@ -3209,7 +3209,7 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'disk', isReady: true },
       { part: 'files', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
-      { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
+      { part: 'backups', isReady: true, note: 'Scheduled backups are off.' },
       { part: 'turns', isReady: true },
       expect.objectContaining({ part: 'models', isReady: true }),
       { part: 'google', isReady: true },

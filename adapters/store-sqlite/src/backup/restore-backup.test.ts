@@ -662,6 +662,35 @@ test('it restores an earlier upgrade copy held with only the keys its store stil
   }).toStrictEqual({ ended: 'held', gone: true, kept: false, leftKeys: false });
 });
 
+test('it asks for a complete backup when an earlier upgrade copy needs keys from a damaged store', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+
+  const upgraded = await ctx.start(2000, { isUpgradeCopied: true, sheds: 1 });
+
+  await upgraded.stop();
+
+  const copy = ctx.readUpgradeCopyName();
+
+  ctx.writeEarlierCopy(copy);
+
+  writeFileSync(ctx.dataPath, 'damaged store');
+
+  const ended = await ctx.restore(copy);
+
+  expect({ ended, line: ctx.lines.at(-1), store: ctx.readDataFile().toString() }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused store-unreadable: .*\. This upgrade copy needs keys from the damaged store\. Keep the damaged store and restore a complete backup with its own keys to a separate data path\.$/u,
+    ),
+    store: 'damaged store',
+  });
+});
+
 test('it refuses a paired upgrade copy missing its keys even when the upgrade failed', async () => {
   const ctx = setupTest();
 
@@ -1080,7 +1109,7 @@ test("it restores with the backup's own keys when no store is at the data path, 
     ended: 'held',
     lines: [
       expect.stringMatching(
-        /^warning: there is no store at .*anything you forgot after the backup comes back$/u,
+        /^warning: there is no store at .*anything you forgot after the backup can come back$/u,
       ),
     ],
     gone: false,
@@ -1387,7 +1416,7 @@ test('it refuses while the store is not a database, and says how to move it asid
   expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused store-unreadable: .*; to restore, move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal, and anything you forgot after the backup comes back$/u,
+      /^refused store-unreadable: .*; to restore, move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal, and anything you forgot after the backup can come back$/u,
     ),
     leftovers: [],
   });

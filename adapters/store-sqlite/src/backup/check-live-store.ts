@@ -30,7 +30,7 @@ export async function checkLiveStore(work: RestoreWork): Promise<boolean | Refus
   const issue = await readStoreIssue(lock.realPath, steps.readBytes);
 
   if (issue !== null) {
-    return buildDamageRefusal(request.dataPath, storeFiles, issue);
+    return buildDamageRefusal(work, storeFiles, issue);
   }
 
   const opened = await steps.openStore(request.dataPath, {
@@ -47,7 +47,7 @@ export async function checkLiveStore(work: RestoreWork): Promise<boolean | Refus
         detail: `${request.dataPath} has a second hard link`,
       }))
       .with({ kind: 'unreadable', isDamaged: true }, (damaged) =>
-        buildDamageRefusal(request.dataPath, storeFiles, damaged.reason),
+        buildDamageRefusal(work, storeFiles, damaged.reason),
       )
       .with({ kind: 'unreadable' }, (unreadable) => ({
         kind: 'refused' as const,
@@ -68,7 +68,7 @@ export async function checkLiveStore(work: RestoreWork): Promise<boolean | Refus
 
       if (damage !== undefined) {
         return buildDamageRefusal(
-          request.dataPath,
+          work,
           storeFiles,
           damage.integrity_check.replaceAll(/\s+/gu, ' ').trim(),
         );
@@ -138,7 +138,7 @@ export async function checkLiveStore(work: RestoreWork): Promise<boolean | Refus
 
     // The open reads only the start of the file, and the integrity check reads every page.
     if (error instanceof DatabaseError && isDamageError(error)) {
-      return buildDamageRefusal(request.dataPath, storeFiles, error.message);
+      return buildDamageRefusal(work, storeFiles, error.message);
     }
 
     throw error;
@@ -147,11 +147,21 @@ export async function checkLiveStore(work: RestoreWork): Promise<boolean | Refus
   }
 }
 
-function buildDamageRefusal(dataPath: string, storeFiles: string, reason: string): RefusedRestore {
+function buildDamageRefusal(work: RestoreWork, storeFiles: string, reason: string): RefusedRestore {
+  const dataPath = work.request.dataPath;
+
+  if (work.files.backupKeys === null) {
+    return {
+      kind: 'refused',
+      reason: 'store-unreadable',
+      detail: `${dataPath}: ${reason}. This upgrade copy needs keys from the damaged store. Keep the damaged store and restore a complete backup with its own keys to a separate data path.`,
+    };
+  }
+
   return {
     kind: 'refused',
     reason: 'store-unreadable',
-    detail: `${dataPath}: ${reason}; to restore, move the store aside first with ${storeFiles}, and anything you forgot after the backup comes back`,
+    detail: `${dataPath}: ${reason}; to restore, move the store aside first with ${storeFiles}, and anything you forgot after the backup can come back`,
   };
 }
 

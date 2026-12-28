@@ -77,7 +77,7 @@ export function createBackups(options: BackupsOptions) {
 
   const readHealth = (): PartReport =>
     source === null
-      ? { isReady: true, note: 'Off: this nixie keeps no backups.' }
+      ? { isReady: true, note: 'Scheduled backups are off.' }
       : pickHealth({
           ...memory,
           nowMs: clock.now(),

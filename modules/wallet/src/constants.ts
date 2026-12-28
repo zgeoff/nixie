@@ -25,5 +25,5 @@ export const READS_WALLET: Impact = {
   widensAccess: false,
 };
 
-// Nothing puts a mark on a purchase back, and nothing brings a forgotten item back.
+// Wallet has no undo for marking a purchase or forgetting its item.
 export const MARKS_WALLET: Impact = { ...READS_WALLET, changesData: true, undoable: false };

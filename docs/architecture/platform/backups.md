@@ -37,6 +37,10 @@ can still need them. An interrupted upload can leave keys behind. When the new b
 reads from a legacy live folder, the job skips rotation because an older backup may hold the last
 copy.
 
+Rotation can stop after restic removes packs from the key repository index but before it deletes the
+packs from storage. Even when no snapshots need removing, the job runs prune again and checks for
+unindexed packs. Storage can refuse to delete a pack even when restic reports success.
+
 Earlier releases normally kept only the newest keys. For data tagged `publish-N`, the job looks for
 the original keys first. When the user asks for a specific snapshot whose keys are gone, the job
 checks the newest keys from those releases against the snapshot's history. It cannot recover words

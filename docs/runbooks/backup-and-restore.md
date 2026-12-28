@@ -294,12 +294,15 @@ uploading can still reach storage after you forget the item.
 
 3. Make an empty folder for a trial restore. Restore the new backup into it without `--yes`, with a
    data path and a files folder of its own and no backup folder, so the restore never touches your
-   live store or the sets that wait for your backup job:
+   live store or the sets that wait for your backup job. Use the root key for the backup as
+   `<root_key_path>`. Keep `env -i` on both commands so a live configuration file can't override the
+   trial paths:
 
    ```bash
    mkdir <trial_folder>
-   NIXIE_DATA_PATH=<trial_folder>/nixie.db NIXIE_FILES_DIR=<trial_folder>/files \
-     NIXIE_BACKUP_DIR= nixie restore --from <new_backup_folder>
+   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
+     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
+     nixie restore --from <new_backup_folder>
    ```
 
    Expect: `warning: there is no store at <trial_folder>/nixie.db`, then `refused unconfirmed:`.
@@ -308,8 +311,9 @@ uploading can still reach storage after you forget the item.
 4. Run the same restore with `--yes`:
 
    ```bash
-   NIXIE_DATA_PATH=<trial_folder>/nixie.db NIXIE_FILES_DIR=<trial_folder>/files \
-     NIXIE_BACKUP_DIR= nixie restore --from <new_backup_folder> --yes
+   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
+     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
+     nixie restore --from <new_backup_folder> --yes
    ```
 
    Expect: `restored <trial_folder>/nixie.db from <new_backup_folder>`.

@@ -10282,7 +10282,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets an entry: its password or its card, its label, username and sites. Saved pages expire separately. The browser signs out of its sites. Nothing brings the entry back.
+    // Forgets an entry: its password or its card, its label, username and sites. Saved pages expire separately. The browser signs out of its sites. Restoring an older backup can bring the entry back.
     // effects: vault.forget, vault.end-locked
     readonly 'vault.forget': {
       readonly input: {
@@ -10731,7 +10731,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets what a purchase bought. Its private checkout page goes too. The amounts, the shop and the date stay, so each total stays right. Nothing brings the item back.
+    // Forgets what a purchase bought. Its private checkout page goes too. The amounts, the shop and the date stay, so each total stays right. Restoring an older backup can bring the item back.
     // effects: wallet.forget
     readonly 'wallet.forget': {
       readonly input: {

@@ -484,7 +484,7 @@ test('it stages nothing with backups off, and says so', async () => {
   }).toStrictEqual({
     sets: [],
     read: { state: 'off' },
-    health: { isReady: true, note: 'Off: this nixie keeps no backups.' },
+    health: { isReady: true, note: 'Scheduled backups are off.' },
     waiting: { items: [], nextAtMs: null },
   });
 
