@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { defineFeature } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import type { RuleBody } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -12,6 +13,7 @@ import type { Nixie } from '../start/assemble-nixie.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
+import type { AddToNixie } from '../start/test-utils/start-test-nixie.ts';
 import { stopTestNixie } from '../start/test-utils/stop-test-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
@@ -33,10 +35,11 @@ async function setupTest() {
 
   const running: { built: Nixie | null; nixie: NixieHost | null } = { built: null, nixie: null };
 
-  const start = async () => {
+  const start = async (add?: AddToNixie) => {
     const started = await startTestNixie({
       config: { ...store, homeZone: 'UTC' },
       deps: { clock: systemClock, ids: systemIDs, log: throwHookFailure },
+      ...(add === undefined ? {} : { add }),
       onBuilt: (built) => {
         running.built = built;
       },
@@ -468,6 +471,81 @@ test('it withdraws the waiting card of an agent when you take its tool away', as
   invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
 
   expect(open.value).toStrictEqual([]);
+});
+
+test('it lets an added agent withdraw the card its own work raised', async () => {
+  const ctx = await setupTest();
+
+  // A kind of work that names itself, as an assignment does.
+  const shed = defineFeature<object>()({
+    name: 'shed',
+    subjects: { shift: { shortIDPrefix: 'shf', forget: 'plain', identifiesWork: true } },
+    migrations: [],
+  });
+
+  await stopTestNixie(ctx.readRunning().nixie);
+
+  await ctx.start(() => ({ features: [shed.feature({ operations: {} })], rows: {} }));
+
+  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  const note = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' });
+
+  invariant(note.kind === 'done', 'the note is written');
+
+  const working = nixie.host.capability(agent.actor, ['notebook.forget', 'kernel.withdraw'], {
+    cause: [{ type: 'shed.shift', id: 'morning' }],
+  });
+
+  const asked = await working.act('notebook.forget', { noteID: note.value.noteID, version: 1 });
+
+  invariant(asked.kind === 'asked', `the forget ended ${asked.kind}`);
+
+  const withdrawn = await working.act('kernel.withdraw', { proposalID: asked.shortID });
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
+  invariant(withdrawn.kind === 'done', `the withdrawal ended ${withdrawn.kind}`);
+
+  expect({ withdrawn: withdrawn.value, open: open.value }).toStrictEqual({
+    withdrawn: { status: 'withdrawn' },
+    open: [],
+  });
+});
+
+test('it refuses a new name for the first agent, so every list reads its one name', async () => {
+  const ctx = await setupTest();
+  const [first] = await ctx.listAgents();
+
+  invariant(first, 'the first agent is recorded');
+
+  const nixie = ctx.readRunning().nixie;
+
+  const edited = await nixie.you.act('agents.edit', {
+    agentID: first.agentID,
+    version: 1,
+    name: 'Wren',
+  });
+
+  const listed = await ctx.listAgents();
+  const actors = await nixie.you.act('kernel.actors', {});
+
+  invariant(actors.kind === 'done', `the actors read ended ${actors.kind}`);
+
+  expect({
+    edited,
+    listed,
+    actor: actors.value.find((entry) => entry.id === nixie.actors.assistant.id),
+  }).toStrictEqual({
+    edited: expect.objectContaining({
+      kind: 'refused',
+      refusal: { kind: 'original-agent', fields: ['name'] },
+    }),
+    listed: [first],
+    actor: { ...nixie.actors.assistant, role: 'assistant' },
+  });
 });
 
 test('it knows each agent and its actor again at the next start', async () => {

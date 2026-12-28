@@ -131,7 +131,24 @@ test('it narrows an agent to the tools that are still permitted', async () => {
 
   const read = await ctx.readAgent(created.agentID);
 
-  expect(read).toMatchObject({ access: { kind: 'listed', operations: ['agents.list'] } });
+  expect(read).toStrictEqual({
+    kind: 'active',
+    identity: {
+      agentID: created.agentID,
+      actor: { id: expect.any(String), label: 'Slate' },
+      isOriginal: false,
+      lifetime: { type: 'agents.lifetime', id: expect.any(String) },
+    },
+    profile: {
+      name: 'Slate',
+      persona: null,
+      instructions: null,
+      model: null,
+      sharedMemory: false,
+      version: 1,
+    },
+    access: { kind: 'listed', operations: ['agents.list'] },
+  });
 });
 
 test.each([
@@ -150,8 +167,8 @@ test.each([
   const result = await ctx.owner.attempt('agents.create', input);
   const listed = await ctx.owner.act('agents.list', {});
 
-  expect({ result, listed }).toMatchObject({
-    result: { kind: 'refused', refusal },
+  expect({ result, listed }).toStrictEqual({
+    result: expect.objectContaining({ kind: 'refused', refusal }),
     listed: { agents: [] },
   });
 });
@@ -201,13 +218,14 @@ test('it registers no agent while a request waits, or once the user declines it'
 
   const declined = await ctx.owner.act('agents.list', {});
 
-  expect({ card: card.description, waiting, declined }).toMatchObject({
+  expect({ card: card.description, waiting, declined }).toStrictEqual({
     card: {
       sentence: 'Create an agent named Slate',
       fields: [
         { label: 'Shared memory', value: 'Off' },
         { label: 'May use', value: 'agents_list' },
       ],
+      approveLabel: 'Create',
     },
     waiting: { agents: [] },
     declined: { agents: [] },
@@ -229,7 +247,9 @@ test('it registers the agent once the user approves the request', async () => {
 
   const listed = await ctx.owner.act('agents.list', {});
 
-  expect(listed).toMatchObject({ agents: [{ name: 'Slate', state: 'active' }] });
+  expect(listed).toStrictEqual({
+    agents: [{ agentID: expect.any(String), name: 'Slate', state: 'active', isOriginal: false }],
+  });
 });
 
 test('it clones an agent under a new actor with its words and model, and none of its access', async () => {
@@ -279,7 +299,7 @@ test('it edits only what is given, under the same actor, at a new version', asyn
 
   const before = await ctx.readAgent(created.agentID);
 
-  invariant(before.kind === 'active', 'the new agent is active');
+  invariant(before.kind === 'active' && before.identity.lifetime, 'the new agent is active');
 
   const edited = await ctx.owner.act('agents.edit', {
     agentID: created.agentID,
@@ -294,13 +314,26 @@ test('it edits only what is given, under the same actor, at a new version', asyn
     edited,
     after,
     entry: ctx.readRegistry().directory.findActor(before.identity.actor.id),
-  }).toMatchObject({
+  }).toStrictEqual({
     edited: { version: 2 },
     after: {
-      identity: { actor: { id: before.identity.actor.id, label: 'Flint' } },
-      profile: { name: 'Flint', persona: 'Dry and brief.', model: null, version: 2 },
+      kind: 'active',
+      identity: { ...before.identity, actor: { id: before.identity.actor.id, label: 'Flint' } },
+      profile: {
+        name: 'Flint',
+        persona: 'Dry and brief.',
+        instructions: null,
+        model: null,
+        sharedMemory: false,
+        version: 2,
+      },
+      access: { kind: 'listed', operations: [] },
     },
-    entry: { state: 'active', actor: { label: 'Flint' } },
+    entry: {
+      state: 'active',
+      actor: { id: before.identity.actor.id, label: 'Flint' },
+      lifetime: before.identity.lifetime,
+    },
   });
 });
 
@@ -332,12 +365,21 @@ test('it sets none of the original agent in the registry, so its name stays that
 
   const listed = await ctx.owner.act('agents.list', {});
 
-  expect({ result, listed }).toMatchObject({
-    result: {
+  expect({ result, listed }).toStrictEqual({
+    result: expect.objectContaining({
       kind: 'refused',
       refusal: { kind: 'original-agent', fields: ['name', 'persona', 'model', 'tools'] },
+    }),
+    listed: {
+      agents: [
+        {
+          agentID: expect.any(String),
+          name: 'the assistant',
+          state: 'active',
+          isOriginal: true,
+        },
+      ],
     },
-    listed: { agents: [{ agentID: original.agentID, name: 'the assistant' }] },
   });
 });
 
@@ -400,12 +442,14 @@ test('it ends the work of a retired agent and keeps its actor', async () => {
     entry: ctx.readRegistry().directory.findActor(read.identity.actor.id),
     asAssistant,
     asOwner,
-  }).toMatchObject({
-    afterwards: { kind: 'revoked' },
-    retired: { kind: 'retired', identity: { actor: read.identity.actor } },
+  }).toStrictEqual({
+    afterwards: expect.objectContaining({ kind: 'revoked' }),
+    retired: { kind: 'retired', identity: read.identity },
     entry: { state: 'retired', actor: read.identity.actor },
     asAssistant: { agents: [] },
-    asOwner: { agents: [{ agentID: created.agentID, name: 'Slate', state: 'retired' }] },
+    asOwner: {
+      agents: [{ agentID: created.agentID, name: 'Slate', state: 'retired', isOriginal: false }],
+    },
   });
 });
 

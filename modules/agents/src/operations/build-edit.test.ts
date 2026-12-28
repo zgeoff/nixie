@@ -80,10 +80,10 @@ test.each([
     byHeld: byHeld.kind,
     byFresh: byFresh.kind,
     entry: ctx.readRegistry().directory.findActor(before.identity.actor.id),
-  }).toMatchObject({
+  }).toStrictEqual({
     byHeld: 'revoked',
     byFresh: 'done',
-    entry: { state: 'active', lifetime: after.identity.lifetime },
+    entry: { state: 'active', actor: before.identity.actor, lifetime: after.identity.lifetime },
   });
 });
 

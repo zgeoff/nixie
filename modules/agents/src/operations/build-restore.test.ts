@@ -115,9 +115,16 @@ test('it keeps the work from before a retirement stopped once the agent is resto
   const stopped = await earlier.act('agents.list', {});
   const running = await later.act('agents.list', {});
 
-  expect({ stopped, running }).toMatchObject({
-    stopped: { kind: 'revoked' },
-    running: { kind: 'done' },
+  expect({ stopped, running }).toStrictEqual({
+    stopped: expect.objectContaining({ kind: 'revoked' }),
+    running: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [{ type: 'agents.agent', id: created.agentID }],
+      value: {
+        agents: [{ agentID: created.agentID, name: 'Slate', state: 'active', isOriginal: false }],
+      },
+    },
   });
 });
 
