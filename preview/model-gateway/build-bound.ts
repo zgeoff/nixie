@@ -1,6 +1,5 @@
 import { isRecord } from './is-record.ts';
-
-type Fields = Readonly<Record<string, unknown>>;
+import type { Fields } from './types.ts';
 
 export function buildBound(body: Fields, bytes: number) {
   const output = body['max_tokens'];
@@ -13,7 +12,7 @@ export function buildBound(body: Fields, bytes: number) {
     : null;
 }
 
-function findUnboundedMessagesInput(body: Readonly<Record<string, unknown>>): string | null {
+function findUnboundedMessagesInput(body: Fields): string | null {
   for (const key of ['mcp_servers', 'container']) {
     if (isPresent(body[key])) {
       return key;
@@ -46,13 +45,13 @@ function isPresent(value: unknown): boolean {
   return value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0);
 }
 
-function collectBlocks(content: unknown): readonly Readonly<Record<string, unknown>>[] {
+function collectBlocks(content: unknown): readonly Fields[] {
   return Array.isArray(content) ? content.filter((block) => isRecord(block)) : [];
 }
 
 const messagesSourceTypesBounded = new Set(['base64', 'text', 'content']);
 
-function hasUnboundedSource(block: Readonly<Record<string, unknown>>): boolean {
+function hasUnboundedSource(block: Fields): boolean {
   if (block['type'] !== 'image' && block['type'] !== 'document') {
     return false;
   }

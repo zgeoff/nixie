@@ -1,11 +1,9 @@
 import { isRecord } from './is-record.ts';
+import type { Fields } from './types.ts';
 
-// the fields that let OpenRouter bill a model other than the route's model
+// Refuse routing overrides even when the fixed upstream would ignore them.
 const routingFields = ['models', 'fallbacks', 'route', 'plugins'] as const;
 
-// The values of each field that bill no more than a body without it. Both model APIs treat an
-// absent service_tier as auto, so an explicit auto or null asks for nothing that omitting it would
-// not.
 const standardValues: Readonly<
   Record<'speed' | 'service_tier' | 'inference_geo', readonly unknown[]>
 > = {
@@ -17,10 +15,7 @@ const standardValues: Readonly<
 // The refusal of a body that could bill more than the route's model at the route's prices, or null
 // for a body that cannot. It reads the body's own fields and the entries of its tools, never a
 // message or a tool's input, which can hold any key.
-export function findBodyRefusal(
-  body: Readonly<Record<string, unknown>>,
-  model: string,
-): string | null {
+export function findBodyRefusal(body: Fields, model: string): string | null {
   const field = routingFields.find((name) => Object.hasOwn(body, name));
 
   if (field !== undefined) {
@@ -28,7 +23,7 @@ export function findBodyRefusal(
   }
 
   if (Object.hasOwn(body, 'provider')) {
-    return `the model gateway allows provider only as the route's pin with fallbacks off, so it refuses this provider`;
+    return 'The preview uses Anthropic for every request. Remove the provider field.';
   }
 
   for (const name of ['speed', 'service_tier', 'inference_geo'] as const) {

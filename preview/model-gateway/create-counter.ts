@@ -1,8 +1,8 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { isRecord } from './is-record.ts';
+import { parseJSONOrNull } from './parse-json-or-null.ts';
 import { renderAPIError } from './render-api-error.ts';
-
-type Period = 'day' | 'month';
+import type { ChargeReason, GatewayLog, Period } from './types.ts';
 
 interface Count {
   start: string;
@@ -23,26 +23,41 @@ interface Store {
   lastLimitRevision?: number;
 }
 
-export function createCounter(path: string, limits: Record<Period, number>, clock: () => number) {
+export function createCounter(
+  path: string,
+  limits: Record<Period, number>,
+  clock: () => number,
+  log: GatewayLog,
+) {
   let failed = false;
 
   const write = (store: Store) => {
     const part = `${path}.part`;
 
-    writeFileSync(part, JSON.stringify(store), { mode: 0o600 });
-    renameSync(part, path);
+    try {
+      writeFileSync(part, JSON.stringify(store), { mode: 0o600 });
+      renameSync(part, path);
+    } catch (error) {
+      log({ event: 'counter.write_failed' });
+      throw error;
+    }
   };
 
   const read = () => {
     const text = readFileSync(path, 'utf8');
 
-    return parseStore(JSON.parse(text));
+    return parseStore(parseJSONOrNull(text));
   };
 
   try {
-    read();
+    const initial = read();
+
+    if (initial.lost) {
+      log({ event: 'count.lost', reason: 'stored' });
+    }
   } catch (error) {
     if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+      log({ event: 'counter.read_failed' });
       throw error;
     }
 
@@ -58,10 +73,18 @@ export function createCounter(path: string, limits: Record<Period, number>, cloc
 
   // The sidecar is the sole writer. Keep the read, reset and atomic replacement in one synchronous turn.
   const update = (micros: number) => {
-    const store = read();
+    let store: Store;
+
+    try {
+      store = read();
+    } catch (error) {
+      log({ event: 'counter.read_failed' });
+      throw error;
+    }
 
     const now = new Date(clock());
 
+    const trips: Period[] = [];
     let changed = micros !== 0;
 
     for (const counts of [store.providers.anthropic, store.routes.preview]) {
@@ -81,6 +104,10 @@ export function createCounter(path: string, limits: Record<Period, number>, cloc
         const reached = counts === store.providers.anthropic && count.micros >= toMicros(limit);
 
         if (reached !== (count.trippedAt !== null)) {
+          if (reached) {
+            trips.push(name);
+          }
+
           count.trippedAt = reached ? now.toISOString() : null;
           changed = true;
         }
@@ -89,6 +116,10 @@ export function createCounter(path: string, limits: Record<Period, number>, cloc
 
     if (changed) {
       write(store);
+
+      if (trips.length > 0) {
+        log({ event: 'limit.reached', periods: trips });
+      }
     }
 
     return store;
@@ -129,21 +160,31 @@ export function createCounter(path: string, limits: Record<Period, number>, cloc
     return null;
   };
 
-  const record = (dollars: number | null) => {
+  const record = (dollars: number | null, reason: ChargeReason, estimated: boolean) => {
     if (dollars !== null) {
       try {
-        update(toMicros(dollars));
+        const micros = toMicros(dollars);
+
+        if (estimated) {
+          log({ event: 'count.estimated', reason, micros });
+        }
+
+        update(micros);
 
         return;
       } catch {
-        // An unwritten charge leaves the same gap as a reply without a bound.
+        // A failed charge needs a durable lost mark even if the next write succeeds.
       }
     }
+
+    log({ event: 'count.lost', reason: dollars === null ? reason : 'write_failed' });
 
     try {
       write({ ...read(), lost: true });
     } catch {
       failed = true;
+
+      log({ event: 'counter.mark_failed' });
     }
   };
 

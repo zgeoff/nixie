@@ -1,14 +1,7 @@
 import { isRecord } from './is-record.ts';
+import type { Fields } from './types.ts';
 
-type Fields = Readonly<Record<string, unknown>>;
-
-export interface ReadUsage {
-  readonly counts: ReturnType<typeof parseCounts>;
-  readonly hasInput: boolean;
-  readonly isFinal: boolean;
-}
-
-export function readUsage(fields: Fields, seen?: ReadonlySet<string>): ReadUsage {
+export function readUsage(fields: Fields, seen?: ReadonlySet<string>) {
   const hasInput = typeof fields['input_tokens'] === 'number' && (!seen || seen.has('start'));
 
   return {

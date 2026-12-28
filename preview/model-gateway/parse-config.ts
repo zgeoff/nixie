@@ -1,6 +1,5 @@
 import { isRecord } from './is-record.ts';
-
-export type Prices = ReturnType<typeof parseConfig>['prices'];
+import type { Fields } from './types.ts';
 
 export function parseConfig(text: string) {
   const config = parseFields(Bun.YAML.parse(text));
@@ -54,7 +53,7 @@ function parseAmount(value: unknown) {
   return value;
 }
 
-function parseRates(fields: Readonly<Record<string, unknown>>) {
+function parseRates(fields: Fields) {
   return {
     input: parseAmount(fields['input']),
     cached_input: parseAmount(fields['cached_input']),

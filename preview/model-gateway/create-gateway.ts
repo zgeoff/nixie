@@ -8,19 +8,21 @@ import { makeStrictFetch } from './make-strict-fetch.ts';
 import type { parseConfig } from './parse-config.ts';
 import { parseJSONOrNull } from './parse-json-or-null.ts';
 import { pickCharge } from './pick-charge.ts';
-import type { ReadUsage } from './read-usage.ts';
 import { readUsage } from './read-usage.ts';
 import { renderAPIError } from './render-api-error.ts';
+import type { ChargeReason, GatewayLog, ReadUsage } from './types.ts';
 
 export function createGateway(
   config: ReturnType<typeof parseConfig>,
   send: Parameters<typeof makeStrictFetch>[0],
   clock: () => number,
+  writeLine: (line: string) => void = console.error,
 ) {
-  const counter = createCounter(config.store, config.limits, clock);
+  const log: GatewayLog = (entry) => writeLine(JSON.stringify(entry));
+  const counter = createCounter(config.store, config.limits, clock, log);
   const forward = makeStrictFetch(send);
 
-  const pending = new Set<() => void>();
+  const pending = new Set<(reason: ChargeReason) => void>();
 
   let stopped = false;
 
@@ -35,15 +37,14 @@ export function createGateway(
       );
     }
 
-    const raw = url.pathname.slice('/preview'.length);
-    const path = raw.replace(/^\/~in\.[^/]*/u, '');
+    const path = url.pathname.slice('/preview'.length);
     const endpoint = findEndpoint(request.method, path);
 
     if (!endpoint) {
       return renderAPIError(
         403,
         'permission_error',
-        `the model gateway forwards only requests whose spend it can count, so it refuses ${request.method} ${raw}`,
+        `the model gateway forwards only requests whose spend it can count, so it refuses ${request.method} ${path}`,
       );
     }
 
@@ -75,17 +76,19 @@ export function createGateway(
     const spends = endpoint === 'messages';
 
     // Shutdown and cancellation can race the last chunk. Only the first to remove the reply charges it.
-    const finish = (usage: ReadUsage, complete: boolean, spent: boolean) => {
+    const finish = (usage: ReadUsage, complete: boolean, spent: boolean, reason: ChargeReason) => {
       if (!pending.delete(cut)) {
         return;
       }
 
       if (spent || (complete && usage.isFinal && usage.counts !== null)) {
-        counter.count(pickCharge(config.prices, usage, complete, bound));
+        const estimated = !complete || !usage.isFinal || usage.counts === null;
+
+        counter.count(pickCharge(config.prices, usage, complete, bound), reason, estimated);
       }
     };
 
-    const cut = () => finish(latest, false, spends && !absent);
+    const cut = (reason: ChargeReason) => finish(latest, false, spends && !absent, reason);
 
     pending.add(cut);
 
@@ -97,7 +100,8 @@ export function createGateway(
     }).catch(() => null);
 
     if (!upstream) {
-      cut();
+      log({ event: 'upstream.failed' });
+      cut('upstream_failed');
 
       return renderAPIError(502, 'api_error', 'the model gateway could not reach the model API');
     }
@@ -110,6 +114,10 @@ export function createGateway(
 
     if (!upstream.ok || upstream.body === null) {
       pending.delete(cut);
+
+      if (!upstream.ok) {
+        log({ event: 'upstream.refused', status: upstream.status });
+      }
 
       const text = upstream.body === null ? null : await upstream.text().catch(() => null);
 
@@ -127,11 +135,23 @@ export function createGateway(
       return new Response(
         buildCountedStream(
           upstream.body,
-          (usage, complete, noReply) => {
+          (usage, end, noReply, errored) => {
+            const complete = end === 'complete';
+
+            if (errored) {
+              log({ event: 'upstream.stream_error' });
+            }
+
+            if (end === 'failed') {
+              log({ event: 'upstream.body_failed' });
+            }
+
             if (noReply) {
               pending.delete(cut);
             } else {
-              finish(usage, complete, spends || !complete || !usage.isFinal);
+              const reason = complete ? 'no_usage' : 'cut';
+
+              finish(usage, complete, spends || !complete || !usage.isFinal, reason);
             }
           },
           progress,
@@ -143,7 +163,8 @@ export function createGateway(
     const text = await upstream.text().catch(() => null);
 
     if (text === null) {
-      cut();
+      log({ event: 'upstream.body_failed' });
+      cut('body_failed');
 
       return renderAPIError(502, 'api_error', 'the model gateway lost the reply of the model API');
     }
@@ -152,7 +173,7 @@ export function createGateway(
     const usage = isRecord(parsed) ? parsed['usage'] : null;
     const fields = isRecord(usage) ? usage : {};
 
-    finish(readUsage(fields), true, spends);
+    finish(readUsage(fields), true, spends, 'no_usage');
 
     return new Response(text, init);
   };
@@ -160,8 +181,12 @@ export function createGateway(
   const stop = () => {
     stopped = true;
 
+    if (pending.size > 0) {
+      log({ event: 'count.cut_off', replies: pending.size });
+    }
+
     for (const cut of pending) {
-      cut();
+      cut('shutdown');
     }
   };
 

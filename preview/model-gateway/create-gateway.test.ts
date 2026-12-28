@@ -1,31 +1,30 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createGateway } from './create-gateway.ts';
 import { parseConfig } from './parse-config.ts';
 
-function setupTest() {
+function setupTest(at: string) {
   const settings = readFileSync(join(import.meta.dir, 'config.yaml'), 'utf8');
   const config = parseConfig(settings);
-  const path = '/preview/v1/messages';
-  const body = JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 20 });
-
-  const start =
-    'data: {"type":"message_start","message":{"usage":{"input_tokens":100,"output_tokens":1}}}\r\n\r\n';
-
-  const delta = 'data: {"type":"message_delta","usage":{"output_tokens":4}}\n\n';
-  const stop = 'data: {"type":"message_stop"}\n\n';
-  const headers = { 'content-type': 'text/event-stream' };
   const directory = mkdtempSync(join(tmpdir(), 'gateway-'));
 
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
 
   const store = join(directory, 'count.json');
-  let now = Date.parse('2026-03-30T12:00:00Z');
+  let now = Date.parse(at);
+  const lines: string[] = [];
+
+  const writeLine = (line: string) => {
+    lines.push(line);
+  };
+
   const calls: string[] = [];
-  const usage = { input_tokens: 1, output_tokens: 0 };
-  let reply = () => Response.json({ usage });
+
+  let reply: () => Response = () => {
+    throw new Error(`Unexpected upstream request number ${calls.length}`);
+  };
 
   const send = (url: string) => {
     calls.push(url);
@@ -33,30 +32,24 @@ function setupTest() {
     return Promise.resolve().then(() => reply());
   };
 
-  const open = () => createGateway({ ...config, store }, send, () => now);
+  const open = () => createGateway({ ...config, store }, send, () => now, writeLine);
   const gateway = open();
 
-  const post = (data = body, target = path, extra: Record<string, string> = {}) =>
+  const post = (
+    data: string,
+    target = '/preview/v1/messages',
+    extra: Record<string, string> = {},
+  ) =>
     gateway.answer(
       new Request(`http://localhost${target}`, { method: 'POST', body: data, headers: extra }),
     );
 
-  type Periods = Record<'day' | 'month', { micros: number }>;
-
-  const read = (): {
-    routes: { preview: Periods };
-    providers: { anthropic: Periods };
-    lost?: true;
-  } => JSON.parse(readFileSync(store, 'utf8'));
+  const read = (): unknown => JSON.parse(readFileSync(store, 'utf8'));
 
   return {
     config,
-    path,
-    body,
-    start,
-    delta,
-    stop,
-    headers,
+    lines,
+    writeLine,
     store,
     calls,
     open,
@@ -73,7 +66,8 @@ function setupTest() {
 }
 
 test('it forwards bytes and query to a local stand-in without following redirects', async () => {
-  const ctx = setupTest();
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
   const seen: string[] = [];
 
   const upstream = Bun.serve({
@@ -102,16 +96,17 @@ test('it forwards bytes and query to a local stand-in without following redirect
       return fetch(upstream.url, init);
     },
     Date.now,
+    ctx.writeLine,
   );
 
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: gateway.answer });
 
   onTestFinished(() => server.stop(true));
 
-  const response = await fetch(new URL('/preview/~in.example/v1/messages?beta=true', server.url), {
+  const response = await fetch(new URL('/preview/v1/messages?beta=true', server.url), {
     method: 'POST',
     redirect: 'manual',
-    body: ctx.body,
+    body,
     headers: { 'anthropic-version': '2023-06-01' },
   });
 
@@ -119,173 +114,275 @@ test('it forwards bytes and query to a local stand-in without following redirect
 
   expect(seen).toStrictEqual([
     'https://api.anthropic.com/v1/messages?beta=true',
-    ctx.body,
+    body,
     '2023-06-01',
     'identity',
   ]);
 
-  expect(ctx.read().providers.anthropic.day.micros).toBe(0);
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 0 } } } });
 });
 
-test('it refuses unsupported calls before forwarding', async () => {
-  const ctx = setupTest();
+test.each([
+  ['/', 404],
+  ['/preview/v1/messages/batches', 403],
+  ['/preview/~in.example/v1/messages', 403],
+] as const)('it refuses %s before forwarding', async (target, status) => {
+  const ctx = setupTest('2026-03-30');
 
-  const unknownRoute = await ctx.post(ctx.body, '/');
+  const response = await ctx.post(JSON.stringify({ model: ctx.config.model }), target);
 
-  expect(unknownRoute.status).toBe(404);
+  expect(response.status).toBe(status);
+  expect(ctx.calls).toStrictEqual([]);
+});
 
-  const batch = await ctx.post(ctx.body, '/preview/v1/messages/batches');
+test('it refuses a request with two credential headers', async () => {
+  const ctx = setupTest('2026-03-30');
 
-  expect(batch.status).toBe(403);
+  const response = await ctx.post(
+    JSON.stringify({ model: ctx.config.model }),
+    '/preview/v1/messages',
+    { authorization: 'example', 'x-api-key': 'example' },
+  );
 
-  const mixedHeaders = await ctx.post(ctx.body, ctx.path, {
-    authorization: 'example',
-    'x-api-key': 'example',
+  expect(response.status).toBe(400);
+  expect(ctx.calls).toStrictEqual([]);
+});
+
+test.each([
+  '{',
+  '{}',
+  '{"model":"other"}',
+  String.raw`{"model":"other","mo\u0064el":"claude-haiku-5-5"}`,
+])('it refuses malformed or mismatched model input %s', async (data) => {
+  const ctx = setupTest('2026-03-30');
+
+  const response = await ctx.post(data);
+
+  expect(response.status).toBe(400);
+  expect(ctx.calls).toStrictEqual([]);
+});
+
+test.each([
+  { tools: [{ type: 'namespace', tools: [{ type: 'web_search' }] }] },
+  { service_tier: 'priority' },
+  { models: [] },
+  { fallbacks: [] },
+  { route: 'alternate' },
+  { plugins: [] },
+  { speed: 'fast' },
+  { inference_geo: 'us' },
+])('it refuses unpriced options %j', async (fields) => {
+  const ctx = setupTest('2026-03-30');
+
+  const response = await ctx.post(JSON.stringify({ model: ctx.config.model, ...fields }));
+
+  expect(response.status).toBe(400);
+  expect(ctx.calls).toStrictEqual([]);
+});
+
+test('it tells the caller to remove the provider override', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  const response = await ctx.post(JSON.stringify({ model: ctx.config.model, provider: {} }));
+  const result = await response.json();
+
+  expect(response.status).toBe(400);
+
+  expect(result).toMatchObject({
+    error: { message: 'The preview uses Anthropic for every request. Remove the provider field.' },
   });
-
-  expect(mixedHeaders.status).toBe(400);
-
-  for (const data of [
-    '{',
-    '{}',
-    '{"model":"other"}',
-    String.raw`{"model":"other","mo\u0064el":"claude-haiku-5-5"}`,
-    ...[
-      { tools: [{ type: 'namespace', tools: [{ type: 'web_search' }] }] },
-      { provider: {} },
-      { service_tier: 'priority' },
-      { models: [] },
-      { speed: 'fast' },
-      { inference_geo: 'us' },
-    ].map((fields) => JSON.stringify({ model: ctx.config.model, ...fields })),
-  ]) {
-    const invalid = await ctx.post(data);
-
-    expect(invalid.status).toBe(400);
-  }
 
   expect(ctx.calls).toStrictEqual([]);
 });
 
-test('it prices all input classes on each side of the long prompt threshold', async () => {
-  const ctx = setupTest();
+test.each([
+  [99_700, 10_006],
+  [99_701, 50_028],
+])('it prices all input classes with %i uncached tokens', async (input, micros) => {
+  const ctx = setupTest('2026-03-30');
 
-  for (const input of [99_700, 99_701]) {
-    ctx.setReply(() =>
-      Response.json({
-        usage: {
-          input_tokens: input,
-          cache_read_input_tokens: 100,
-          cache_creation: { ephemeral_5m_input_tokens: 100, ephemeral_1h_input_tokens: 100 },
-          output_tokens: 4,
-        },
-      }),
-    );
+  ctx.setReply(() =>
+    Response.json({
+      usage: {
+        input_tokens: input,
+        cache_read_input_tokens: 100,
+        cache_creation: { ephemeral_5m_input_tokens: 100, ephemeral_1h_input_tokens: 100 },
+        output_tokens: 4,
+      },
+    }),
+  );
 
-    await ctx.post();
-  }
+  await ctx.post(JSON.stringify({ model: ctx.config.model }));
 
-  expect(ctx.read().routes.preview.month.micros).toBe(10_006 + 50_028);
+  expect(ctx.read()).toMatchObject({ routes: { preview: { month: { micros } } } });
+});
+
+test('it rounds each concurrent charge up to one micro', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model });
 
   ctx.setReply(() => Response.json({ usage: { input_tokens: 1, output_tokens: 0 } }));
 
-  await Promise.all([ctx.post(), ctx.post()]);
+  await Promise.all([ctx.post(body), ctx.post(body)]);
 
-  expect(ctx.read().providers.anthropic.day.micros).toBe(60_036);
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 2 } } } });
 });
 
-test('it waits for message_stop and charges the last delta once', async () => {
-  const ctx = setupTest();
-  const text = ctx.start + ctx.delta + ctx.delta + ctx.stop;
+test('it passes split events through and charges the last delta once', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  const parts = [
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":100}}}\r\n\r',
+    '\ndata: {"type":"message_delta","usage":{"output_tokens":1}}\n\n',
+    'data: {"type":"message_delta","usage":{"output_tokens":4}}\n\ndata: {"type":"message_stop"}\n\n',
+  ];
 
   ctx.setReply(
     () =>
       new Response(
         new ReadableStream({
           start(controller) {
-            for (const part of [
-              text.slice(0, 8),
-              text.slice(8, ctx.start.length - 1),
-              text.slice(ctx.start.length - 1),
-            ]) {
+            for (const part of parts) {
               controller.enqueue(new TextEncoder().encode(part));
             }
 
             controller.close();
           },
         }),
-        { headers: ctx.headers },
+        { headers: { 'content-type': 'text/event-stream' } },
       ),
   );
 
-  const response = await ctx.post();
-  const responseBody = await response.text();
+  const response = await ctx.post(JSON.stringify({ model: ctx.config.model }));
+  const text = await response.text();
 
-  expect(responseBody).toBe(text);
-  expect(ctx.read().providers.anthropic.day.micros).toBe(12);
+  expect(text).toBe(parts.join(''));
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 12 } } } });
+  expect(ctx.lines).toStrictEqual([]);
 });
 
-test.each(['cancel', 'shutdown'])('it charges a cut reply once on %s', async (mode) => {
-  const ctx = setupTest();
+test('it counts a cancelled stream once without logging a provider failure', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
 
   ctx.setReply(
     () =>
       new Response(
         new ReadableStream({
           start(controller) {
-            controller.enqueue(new TextEncoder().encode(ctx.start));
+            controller.enqueue(
+              new TextEncoder().encode(
+                'data: {"type":"message_start","message":{"usage":{"input_tokens":100}}}\n\n',
+              ),
+            );
           },
         }),
-        { headers: ctx.headers },
+        { headers: { 'content-type': 'text/event-stream' } },
       ),
   );
 
-  const response = await ctx.post();
+  const response = await ctx.post(body);
+
+  const reader = response.body?.getReader();
+
+  await reader?.read();
+  await reader?.cancel();
+
+  expect(ctx.read()).toMatchObject({ routes: { preview: { day: { micros: 60 } } } });
+  expect(ctx.lines).toStrictEqual(['{"event":"count.estimated","reason":"cut","micros":60}']);
+});
+
+test('it charges a pending reply once when cancellation follows shutdown', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+
+  ctx.setReply(
+    () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(
+                'data: {"type":"message_start","message":{"usage":{"input_tokens":100}}}\n\n',
+              ),
+            );
+          },
+        }),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+  );
+
+  const response = await ctx.post(body);
 
   const reader = response.body?.getReader();
 
   await reader?.read();
 
-  if (mode === 'shutdown') {
-    ctx.gateway.stop();
-  }
+  ctx.gateway.stop();
 
   await reader?.cancel();
 
-  ctx.gateway.stop();
+  expect(ctx.read()).toMatchObject({ routes: { preview: { day: { micros: 60 } } } });
 
-  expect(ctx.read().routes.preview.day.micros).toBe(60);
+  expect(ctx.lines).toStrictEqual([
+    '{"event":"count.cut_off","replies":1}',
+    '{"event":"count.estimated","reason":"shutdown","micros":60}',
+  ]);
 });
 
-test('it skips error-only streams and estimates a reply missing its stop', async () => {
-  const ctx = setupTest();
+test('it records an error-only stream without logging its text or charging it', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
 
-  ctx.setReply(() => new Response('data: {"type":"error"}\n\n', { headers: ctx.headers }));
+  ctx.setReply(
+    () =>
+      new Response('data: {"type":"error","error":{"message":"invented private reply"}}\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      }),
+  );
 
-  const error = await ctx.post();
-
-  await error.text();
-
-  ctx.setReply(() => new Response(ctx.start + ctx.delta, { headers: ctx.headers }));
-
-  const response = await ctx.post();
+  const response = await ctx.post(body);
 
   await response.text();
 
-  expect(ctx.read().routes.preview.day.micros).toBe(60);
+  expect(ctx.read()).toMatchObject({ routes: { preview: { day: { micros: 0 } } } });
+  expect(ctx.lines).toStrictEqual(['{"event":"upstream.stream_error"}']);
 });
 
-test('it charges a failed request by bytes and persists the lost mark for an unbounded one', async () => {
-  const ctx = setupTest();
+test('it logs a failed request and its bound without request or exception contents', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  const body = JSON.stringify({
+    model: ctx.config.model,
+    max_tokens: 20,
+    messages: [{ role: 'user', content: 'invented private message' }],
+  });
+
+  ctx.setReply(() => {
+    throw new Error('invented private exception');
+  });
+
+  const response = await ctx.post(body, '/preview/v1/messages?example=private', {
+    'x-api-key': 'invented test value',
+  });
+
+  const micros = body.length + 4096 + 50;
+
+  expect(response.status).toBe(502);
+  expect(ctx.read()).toMatchObject({ routes: { preview: { day: { micros } } } });
+
+  expect(ctx.lines).toStrictEqual([
+    '{"event":"upstream.failed"}',
+    JSON.stringify({ event: 'count.estimated', reason: 'upstream_failed', micros }),
+  ]);
+});
+
+test('it refuses after restart when an unbounded reply was lost', async () => {
+  const ctx = setupTest('2026-03-30');
 
   ctx.setReply(() => {
     throw new Error('offline');
   });
-
-  const failed = await ctx.post();
-
-  expect(failed.status).toBe(502);
-  expect(ctx.read().routes.preview.day.micros).toBe(ctx.body.length + 4096 + 50);
 
   await ctx.post(
     JSON.stringify({
@@ -295,144 +392,167 @@ test('it charges a failed request by bytes and persists the lost mark for an unb
     }),
   );
 
-  expect(ctx.read().lost).toBe(true);
-
   const restarted = ctx.open();
 
   const response = await restarted.answer(new Request('http://localhost/preview/v1/models'));
 
   expect(response.status).toBe(503);
-  expect(ctx.calls).toHaveLength(2);
+  expect(ctx.read()).toMatchObject({ lost: true });
+  expect(ctx.calls).toHaveLength(1);
+
+  expect(ctx.lines).toStrictEqual([
+    '{"event":"upstream.failed"}',
+    '{"event":"count.lost","reason":"upstream_failed"}',
+    '{"event":"count.lost","reason":"stored"}',
+  ]);
 });
 
-test('it reads the released counter after restart and refuses day before month until UTC resets', async () => {
-  const ctx = setupTest();
+test.each([
+  ['2026-03-30T23:59:59Z', 'provider_day'],
+  ['2026-03-31T00:00:00Z', 'provider_month'],
+])('it reports the first active provider limit on restart at %s', async (time, counter) => {
+  const ctx = setupTest('2026-03-30');
 
-  const count = {
-    start: '2026-03-30',
-    resetsAt: '2026-03-31T00:00:00.000Z',
-    raise: null,
-    micros: 1_999_999,
-    trippedAt: null,
-  };
+  ctx.setReply(() => Response.json({ usage: { input_tokens: 0, output_tokens: 4_000_000 } }));
 
-  const held = {
-    day: count,
-    month: { ...count, start: '2026-03-01', resetsAt: '2026-04-01T00:00:00.000Z' },
-  };
+  await ctx.post(JSON.stringify({ model: ctx.config.model }));
 
-  writeFileSync(
-    ctx.store,
-    JSON.stringify({
-      version: 4,
-      providers: { anthropic: held },
-      routes: { preview: held },
-      sandboxes: {},
-    }),
-  );
-
-  await ctx.post();
+  ctx.setTime(time);
 
   const restarted = ctx.open();
-  const get = () => restarted.answer(new Request('http://localhost/preview/v1/models'));
 
-  const day = await get();
+  const response = await restarted.answer(new Request('http://localhost/preview/v1/models'));
+  const result = await response.json();
 
-  expect(day.status).toBe(403);
+  expect(response.status).toBe(403);
 
-  const dayBody = await day.json();
-
-  expect(dayBody).toMatchObject({
-    error: {
-      type: 'limit_reached',
-      counter: 'provider_day',
-      provider: 'anthropic',
-      route: 'preview',
-    },
+  expect(result).toMatchObject({
+    error: { type: 'limit_reached', counter, provider: 'anthropic', route: 'preview' },
   });
 
-  ctx.setTime('2026-03-31T00:00:00Z');
-
-  const month = await get();
-  const monthBody = await month.json();
-
-  expect(monthBody).toMatchObject({ error: { counter: 'provider_month' } });
-
-  ctx.setTime('2026-04-01T00:00:00Z');
-
-  const reset = await get();
-
-  expect(reset.status).toBe(200);
+  expect(ctx.lines).toStrictEqual(['{"event":"limit.reached","periods":["day","month"]}']);
 });
 
-test('it refuses a damaged store without replacing it', async () => {
-  const ctx = setupTest();
+test('it resets both limits at UTC month start', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  ctx.setReply(() => Response.json({ usage: { input_tokens: 0, output_tokens: 4_000_000 } }));
+
+  await ctx.post(JSON.stringify({ model: ctx.config.model }));
+
+  ctx.setTime('2026-04-01T00:00:00Z');
+  ctx.setReply(() => Response.json({ data: [] }));
+
+  const response = await ctx.gateway.answer(new Request('http://localhost/preview/v1/models'));
+
+  expect(response.status).toBe(200);
+
+  expect(ctx.read()).toMatchObject({
+    providers: { anthropic: { day: { micros: 0 }, month: { micros: 0 } } },
+  });
+});
+
+test('it refuses a damaged store without replacing or logging its contents', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  writeFileSync(ctx.store, 'invented private contents');
+
+  const response = await ctx.post(JSON.stringify({ model: ctx.config.model }));
+
+  expect(response.status).toBe(503);
+  expect(readFileSync(ctx.store, 'utf8')).toBe('invented private contents');
+  expect(ctx.lines).toStrictEqual(['{"event":"counter.read_failed"}']);
+});
+
+test('it refuses to start with a damaged store', () => {
+  const ctx = setupTest('2026-03-30');
 
   writeFileSync(ctx.store, '{}');
 
-  const unavailable = await ctx.post();
-
-  expect(unavailable.status).toBe(503);
-  expect(ctx.open).toThrow();
-  expect(readFileSync(ctx.store, 'utf8')).toBe('{}');
+  expect(ctx.open).toThrow('Invalid preview counter');
+  expect(ctx.lines).toStrictEqual(['{"event":"counter.read_failed"}']);
 });
 
-test('it refuses further calls if neither the charge nor the lost mark can be written', async () => {
-  const ctx = setupTest();
-  const original = readFileSync(ctx.store);
+test('it logs both failed writes and keeps refusing when the lost mark cannot be saved', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model });
 
-  ctx.setReply(() => {
-    writeFileSync(ctx.store, '{}');
+  ctx.setReply(() => Response.json({ usage: { input_tokens: 10, output_tokens: 1 } }));
 
-    return Response.json({ usage: { input_tokens: 10, output_tokens: 1 } });
-  });
+  mkdirSync(`${ctx.store}.part`);
 
-  await ctx.post();
+  await ctx.post(body);
 
-  writeFileSync(ctx.store, original);
-
-  const refused = await ctx.post();
+  const refused = await ctx.post(body);
 
   expect(refused.status).toBe(503);
   expect(ctx.calls).toHaveLength(1);
+
+  expect(ctx.lines).toStrictEqual([
+    '{"event":"counter.write_failed"}',
+    '{"event":"count.lost","reason":"write_failed"}',
+    '{"event":"counter.write_failed"}',
+    '{"event":"counter.mark_failed"}',
+  ]);
+});
+
+test('it forwards token counts without charging', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+
+  ctx.setReply(() => Response.json({ input_tokens: 25 }));
+
+  await ctx.post(body, '/preview/v1/messages/count_tokens');
+
+  expect(ctx.calls).toStrictEqual(['https://api.anthropic.com/v1/messages/count_tokens']);
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { month: { micros: 0 } } } });
+});
+
+test('it logs only the status of a refusal and returns its body', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+
+  ctx.setReply(() => new Response('invented private reply', { status: 429 }));
+
+  const response = await ctx.post(body);
+  const text = await response.text();
+
+  expect(response.status).toBe(429);
+  expect(text).toBe('invented private reply');
+  expect(ctx.lines).toStrictEqual(['{"event":"upstream.refused","status":429}']);
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { month: { micros: 0 } } } });
 });
 
 test('it estimates a truncated compressed body even if the readable prefix holds usage', async () => {
-  const ctx = setupTest();
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
   const compressed = Bun.gzipSync(JSON.stringify({ usage: { input_tokens: 1, output_tokens: 1 } }));
 
   ctx.setReply(
     () => new Response(compressed.slice(0, -6), { headers: { 'content-encoding': 'gzip' } }),
   );
 
-  const response = await ctx.post();
+  const response = await ctx.post(body);
 
   expect(response.status).toBe(502);
-  expect(ctx.read().providers.anthropic.day.micros).toBe(ctx.body.length + 4096 + 50);
-});
 
-test('it forwards token counts and passes a provider refusal back without charging', async () => {
-  const ctx = setupTest();
+  expect(ctx.lines).toStrictEqual([
+    '{"event":"upstream.body_failed"}',
+    JSON.stringify({
+      event: 'count.estimated',
+      reason: 'body_failed',
+      micros: body.length + 4096 + 50,
+    }),
+  ]);
 
-  ctx.setReply(() => Response.json({ input_tokens: 25 }));
-
-  await ctx.post(ctx.body, '/preview/v1/messages/count_tokens');
-
-  ctx.setReply(() => new Response('busy', { status: 429 }));
-
-  const response = await ctx.post();
-
-  expect(response.status).toBe(429);
-
-  const text = await response.text();
-
-  expect(text).toBe('busy');
-  expect(ctx.calls[0]).toBe('https://api.anthropic.com/v1/messages/count_tokens');
-  expect(ctx.read().providers.anthropic.month.micros).toBe(0);
+  expect(ctx.read()).toMatchObject({
+    providers: { anthropic: { day: { micros: body.length + 4096 + 50 } } },
+  });
 });
 
 test('it uses the byte bound when a stream breaks before its first event', async () => {
-  const ctx = setupTest();
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
 
   ctx.setReply(
     () =>
@@ -442,15 +562,22 @@ test('it uses the byte bound when a stream breaks before its first event', async
             controller.error(new Error('cut'));
           },
         }),
-        { headers: ctx.headers },
+        { headers: { 'content-type': 'text/event-stream' } },
       ),
   );
 
-  const response = await ctx.post();
+  const response = await ctx.post(body);
 
   await expect(response.text()).rejects.toThrow('cut');
 
-  expect(ctx.read().providers.anthropic.day.micros).toBe(ctx.body.length + 4096 + 50);
+  expect(ctx.lines).toStrictEqual([
+    '{"event":"upstream.body_failed"}',
+    JSON.stringify({ event: 'count.estimated', reason: 'cut', micros: body.length + 4096 + 50 }),
+  ]);
+
+  expect(ctx.read()).toMatchObject({
+    providers: { anthropic: { day: { micros: body.length + 4096 + 50 } } },
+  });
 });
 
 test.each([
@@ -467,7 +594,8 @@ test.each([
     micros: 525,
   },
 ])('it charges writes without a cache lifetime at one hour, case %#', async (entry) => {
-  const ctx = setupTest();
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
 
   ctx.setReply(() =>
     Response.json({
@@ -480,9 +608,9 @@ test.each([
     }),
   );
 
-  await ctx.post();
+  await ctx.post(body);
 
-  expect(ctx.read().providers.anthropic.day.micros).toBe(entry.micros);
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: entry.micros } } } });
 });
 
 test.each([
@@ -493,17 +621,24 @@ test.each([
   { cache_creation: { ephemeral_1h_input_tokens: -1 } },
   { cache_creation_input_tokens: Number.MAX_SAFE_INTEGER + 1 },
 ])('it estimates the entire reply for malformed usage, case %#', async (fields) => {
-  const ctx = setupTest();
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
 
   ctx.setReply(() => Response.json({ usage: { input_tokens: 100, output_tokens: 3, ...fields } }));
 
-  await ctx.post();
+  await ctx.post(body);
 
-  expect(ctx.read().providers.anthropic.day.micros).toBe(ctx.body.length + 4096 + 50);
+  expect(ctx.read()).toMatchObject({
+    providers: { anthropic: { day: { micros: body.length + 4096 + 50 } } },
+  });
 });
 
-test('it keeps input counts across null deltas and charges a cut stream at the output bound', async () => {
-  const ctx = setupTest();
+test.each([
+  ['', 50_552],
+  ['data: {"type":"message_stop"}\n\n', 50_522],
+])('it keeps input counts across null deltas with stream ending %j', async (ending, micros) => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
 
   const events = [
     {
@@ -522,25 +657,20 @@ test('it keeps input counts across null deltas and charges a cut stream at the o
 
   const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
 
-  ctx.setReply(() => new Response(text, { headers: ctx.headers }));
+  ctx.setReply(
+    () => new Response(text + ending, { headers: { 'content-type': 'text/event-stream' } }),
+  );
 
-  const cut = await ctx.post();
+  const response = await ctx.post(body);
 
-  await cut.text();
+  await response.text();
 
-  expect(ctx.read().providers.anthropic.month.micros).toBe(50_552);
-
-  ctx.setReply(() => new Response(text + ctx.stop, { headers: ctx.headers }));
-
-  const whole = await ctx.post();
-
-  await whole.text();
-
-  expect(ctx.read().providers.anthropic.month.micros).toBe(50_552 + 50_522);
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { month: { micros } } } });
 });
 
 test('it preserves a released counter above the limit and its original trip time on restart', async () => {
-  const ctx = setupTest();
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
   const trippedAt = '2026-03-30T10:00:00.000Z';
 
   const day = {
@@ -566,7 +696,7 @@ test('it preserves a released counter above the limit and its original trip time
   const restarted = ctx.open();
 
   const response = await restarted.answer(
-    new Request('http://localhost/preview/v1/messages', { method: 'POST', body: ctx.body }),
+    new Request('http://localhost/preview/v1/messages', { method: 'POST', body }),
   );
 
   expect(response.status).toBe(403);
@@ -587,5 +717,10 @@ test('it takes the price boundary and spending limits from the checked-in config
   expect(config.limits).toStrictEqual({ day: 1, month: 3 });
   expect(config.prices.input).toBe(0.3);
   expect(config.prices.long_prompt.over_tokens).toBe(75_000);
+});
+
+test('it rejects an alternate upstream', () => {
+  const settings = readFileSync(join(import.meta.dir, 'config.yaml'), 'utf8');
+
   expect(() => parseConfig(settings.replace('api.anthropic.com', 'example.invalid'))).toThrow();
 });

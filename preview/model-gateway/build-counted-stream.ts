@@ -1,14 +1,14 @@
 import { isRecord } from './is-record.ts';
 import { parseJSONOrNull } from './parse-json-or-null.ts';
-import type { ReadUsage } from './read-usage.ts';
 import { readUsage } from './read-usage.ts';
+import type { Fields, ReadUsage, StreamEnd } from './types.ts';
 
 // The stream ends for its reader only after the count is written, so a caller that read a whole
 // reply never races its own next request past the count. A reader that stops early, or an upstream
 // that breaks, still counts what the events reported.
 export function buildCountedStream(
   body: ReadableStream<Uint8Array>,
-  onEnd: (read: ReadUsage, complete: boolean, absent: boolean) => void,
+  onEnd: (read: ReadUsage, end: StreamEnd, absent: boolean, errored: boolean) => void,
   onProgress: (read: ReadUsage, absent: boolean) => void = () => {},
 ): ReadableStream<Uint8Array> {
   const reader = body.getReader();
@@ -17,7 +17,7 @@ export function buildCountedStream(
 
   let pending = '';
   let dataLines: string[] = [];
-  let reported: Record<string, unknown> = {};
+  let reported: Fields = {};
   let ended = false;
   let started = false;
   let errored = false;
@@ -68,7 +68,7 @@ export function buildCountedStream(
     onProgress(readUsage(reported, seen), !started && errored);
   };
 
-  const finish = (complete: boolean) => {
+  const finish = (end: StreamEnd) => {
     if (ended) {
       return;
     }
@@ -77,7 +77,7 @@ export function buildCountedStream(
 
     readEvents(`${decoder.decode()}\n`);
     dispatchEvent();
-    onEnd(readUsage(reported, seen), complete, !started && (complete || errored));
+    onEnd(readUsage(reported, seen), end, !started && (end === 'complete' || errored), errored);
   };
 
   return new ReadableStream<Uint8Array>({
@@ -88,7 +88,7 @@ export function buildCountedStream(
         .catch((error: unknown) => ({ kind: 'failed', error }) as const);
 
       if (chunk.kind === 'failed') {
-        finish(false);
+        finish('failed');
 
         controller.error(chunk.error);
 
@@ -96,7 +96,7 @@ export function buildCountedStream(
       }
 
       if (chunk.result.done) {
-        finish(true);
+        finish('complete');
 
         controller.close();
 
@@ -108,14 +108,12 @@ export function buildCountedStream(
       controller.enqueue(chunk.result.value);
     },
     cancel: async (reason) => {
-      finish(false);
+      finish('cancelled');
 
       await reader.cancel(reason);
     },
   });
 }
-
-type Fields = Readonly<Record<string, unknown>>;
 
 function foldEvent(held: Fields, event: Fields, seen: Set<string>): Fields {
   const message = event['message'];
