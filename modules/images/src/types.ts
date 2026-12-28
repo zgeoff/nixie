@@ -42,7 +42,7 @@ export interface DrawRequest {
   readonly references: readonly Uint8Array<ArrayBuffer>[];
 }
 
-export interface DrawContext {
+interface DrawContext {
   readonly network: FeatureNetwork;
 
   // The provider's key, which a request names and nobody reads.

@@ -177,7 +177,7 @@ export function createCounter(
       }
     }
 
-    log({ event: 'count.lost', reason: dollars === null ? reason : 'write_failed' });
+    log({ event: 'count.lost', reason: dollars === null ? reason : 'update_failed' });
 
     try {
       write({ ...read(), lost: true });

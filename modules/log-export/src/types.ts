@@ -23,7 +23,7 @@ export interface ExportFile {
   readonly signal: AbortSignal;
 }
 
-export type ExportRefusal = z.output<typeof exportRefusalSchema>;
+type ExportRefusal = z.output<typeof exportRefusalSchema>;
 
 // The caller can try to remove a written file while the path still holds it.
 export type ExportFileAnswer =

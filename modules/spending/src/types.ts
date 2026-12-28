@@ -46,7 +46,7 @@ interface AskedRates {
   readonly signal: AbortSignal;
 }
 
-export interface RateSource {
+interface RateSource {
   // Where the rates come from, such as https://rates.example.
   readonly origin: string;
 

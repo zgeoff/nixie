@@ -13,7 +13,7 @@ import type { VersionsTables } from '@heynixie/versions';
 import type { MOMENT_MESSAGE_TYPES } from './messages/moment-message-types.ts';
 import type { MomentItems } from './state/build-moment-items.ts';
 
-export type SubjectType = `${string}.${string}`;
+type SubjectType = `${string}.${string}`;
 
 export type MomentID = SubjectID<'moments.moment'>;
 

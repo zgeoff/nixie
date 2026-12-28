@@ -29,7 +29,7 @@ export interface ReminderPorts extends Pick<ReminderOptions, 'readZone' | 'minGa
 
 // State.
 
-export type ReminderState = 'scheduled' | 'delivered' | 'cancelled';
+type ReminderState = 'scheduled' | 'delivered' | 'cancelled';
 
 interface ReminderItemsTable {
   reminder_id: string;

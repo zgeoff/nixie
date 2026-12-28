@@ -379,6 +379,51 @@ test('it logs a failed request and its bound without request or exception conten
   ]);
 });
 
+test('it logs a lost count when an unbounded request fails upstream', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  ctx.setReply(() => {
+    throw new Error('offline');
+  });
+
+  await ctx.post(
+    JSON.stringify({
+      model: ctx.config.model,
+      max_tokens: 20,
+      messages: [{ content: [{ type: 'image', source: { type: 'url' } }] }],
+    }),
+  );
+
+  expect(ctx.read()).toMatchObject({ lost: true });
+
+  expect(ctx.lines).toStrictEqual([
+    '{"event":"upstream.failed"}',
+    '{"event":"count.lost","reason":"upstream_failed"}',
+  ]);
+});
+
+test('it logs a stored lost count on restart', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  ctx.setReply(() => {
+    throw new Error('offline');
+  });
+
+  await ctx.post(
+    JSON.stringify({
+      model: ctx.config.model,
+      max_tokens: 20,
+      messages: [{ content: [{ type: 'image', source: { type: 'url' } }] }],
+    }),
+  );
+
+  ctx.lines.length = 0;
+
+  ctx.open();
+
+  expect(ctx.lines).toStrictEqual(['{"event":"count.lost","reason":"stored"}']);
+});
+
 test('it refuses after restart when an unbounded reply was lost', async () => {
   const ctx = setupTest('2026-03-30');
 
@@ -401,12 +446,16 @@ test('it refuses after restart when an unbounded reply was lost', async () => {
   expect(response.status).toBe(503);
   expect(ctx.read()).toMatchObject({ lost: true });
   expect(ctx.calls).toHaveLength(1);
+});
 
-  expect(ctx.lines).toStrictEqual([
-    '{"event":"upstream.failed"}',
-    '{"event":"count.lost","reason":"upstream_failed"}',
-    '{"event":"count.lost","reason":"stored"}',
-  ]);
+test('it logs both provider limits when one charge reaches them together', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  ctx.setReply(() => Response.json({ usage: { input_tokens: 0, output_tokens: 4_000_000 } }));
+
+  await ctx.post(JSON.stringify({ model: ctx.config.model }));
+
+  expect(ctx.lines).toStrictEqual(['{"event":"limit.reached","periods":["day","month"]}']);
 });
 
 test.each([
@@ -431,8 +480,6 @@ test.each([
   expect(result).toMatchObject({
     error: { type: 'limit_reached', counter, provider: 'anthropic', route: 'preview' },
   });
-
-  expect(ctx.lines).toStrictEqual(['{"event":"limit.reached","periods":["day","month"]}']);
 });
 
 test('it resets both limits at UTC month start', async () => {
@@ -475,7 +522,43 @@ test('it refuses to start with a damaged store', () => {
   expect(ctx.lines).toStrictEqual(['{"event":"counter.read_failed"}']);
 });
 
-test('it logs both failed writes and keeps refusing when the lost mark cannot be saved', async () => {
+test('it logs a failed update when the counter becomes unreadable during a charge', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  ctx.setReply(() => {
+    writeFileSync(ctx.store, 'invented private contents');
+
+    return Response.json({ usage: { input_tokens: 10, output_tokens: 1 } });
+  });
+
+  await ctx.post(JSON.stringify({ model: ctx.config.model }));
+
+  expect(ctx.lines).toStrictEqual([
+    '{"event":"counter.read_failed"}',
+    '{"event":"count.lost","reason":"update_failed"}',
+    '{"event":"counter.mark_failed"}',
+  ]);
+});
+
+test('it logs both failed writes when the lost mark cannot be saved', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model });
+
+  ctx.setReply(() => Response.json({ usage: { input_tokens: 10, output_tokens: 1 } }));
+
+  mkdirSync(`${ctx.store}.part`);
+
+  await ctx.post(body);
+
+  expect(ctx.lines).toStrictEqual([
+    '{"event":"counter.write_failed"}',
+    '{"event":"count.lost","reason":"update_failed"}',
+    '{"event":"counter.write_failed"}',
+    '{"event":"counter.mark_failed"}',
+  ]);
+});
+
+test('it keeps refusing when the lost mark cannot be saved', async () => {
   const ctx = setupTest('2026-03-30');
   const body = JSON.stringify({ model: ctx.config.model });
 
@@ -489,13 +572,6 @@ test('it logs both failed writes and keeps refusing when the lost mark cannot be
 
   expect(refused.status).toBe(503);
   expect(ctx.calls).toHaveLength(1);
-
-  expect(ctx.lines).toStrictEqual([
-    '{"event":"counter.write_failed"}',
-    '{"event":"count.lost","reason":"write_failed"}',
-    '{"event":"counter.write_failed"}',
-    '{"event":"counter.mark_failed"}',
-  ]);
 });
 
 test('it forwards token counts without charging', async () => {

@@ -29,7 +29,7 @@ export interface Grant {
   readonly had: Pick<Grant, 'operations' | 'places'> | null;
 }
 
-export interface GrantSetting {
+interface GrantSetting {
   readonly label: string;
 
   // null when it stays as it is

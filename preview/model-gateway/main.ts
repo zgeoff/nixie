@@ -2,11 +2,20 @@ import { createGateway } from './create-gateway.ts';
 import { parseConfig } from './parse-config.ts';
 import { renderAPIError } from './render-api-error.ts';
 
+let step: 'read_config' | 'parse_config' | 'open_counter' | 'listen' = 'read_config';
+
 try {
   const text = await Bun.file('/etc/model-gateway.yaml').text();
 
+  step = 'parse_config';
+
   const config = parseConfig(text);
+
+  step = 'open_counter';
+
   const gateway = createGateway(config, fetch, Date.now);
+
+  step = 'listen';
 
   const server = Bun.serve({
     ...config.listen,
@@ -50,6 +59,6 @@ try {
   process.exit();
 } catch {
   // A startup error can contain the contents of a malformed settings or counter file.
-  console.error(JSON.stringify({ event: 'gateway.start_failed' }));
+  console.error(JSON.stringify({ event: 'gateway.start_failed', step }));
   process.exit(1);
 }

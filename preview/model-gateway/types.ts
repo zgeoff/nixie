@@ -27,7 +27,7 @@ export type GatewayLog = (
       }
     | { event: 'upstream.refused'; status: number }
     | { event: 'count.cut_off'; replies: number }
-    | { event: 'count.lost'; reason: ChargeReason | 'write_failed' | 'stored' }
+    | { event: 'count.lost'; reason: ChargeReason | 'update_failed' | 'stored' }
     | { event: 'count.estimated'; reason: ChargeReason; micros: number }
     | { event: 'limit.reached'; periods: readonly Period[] },
 ) => void;
