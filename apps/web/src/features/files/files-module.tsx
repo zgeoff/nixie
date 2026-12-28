@@ -35,7 +35,7 @@ export const filesModule: WebModule<'files'> = {
     {
       eventKindPrefix: 'events.erased',
       subjectPrefixes: [FILE_SUBJECT_TYPE],
-      operations: ['files.list'],
+      operations: ['files.list', 'files.open'],
     },
 
     // The list holds saved files alone, so a file on its way in or out changes nothing on it. After a

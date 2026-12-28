@@ -18,7 +18,7 @@ export const computerModule: WebModule<'computer'> = {
   watches: [
     { eventKindPrefix: 'computer.', operations: ['computer.read'] },
 
-    // a forget takes the words of an ask to take over with no event of its own
+    // The desktop owns the request to take over.
     {
       eventKindPrefix: 'events.erased',
       subjectPrefixes: ['computer.desktop'],

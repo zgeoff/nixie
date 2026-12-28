@@ -135,7 +135,11 @@ async function setupTest(answers: Readonly<Record<string, Answer>>) {
 
       return rows.map((row) => ({ kind: row.kind, target: `${row.target_type}/${row.target_id}` }));
     },
-    forget: (subject: SubjectRef) => started.capability().act('kernel.forget', { subject }),
+    forget: (subject: SubjectRef) => live.testHost.capability().act('kernel.forget', { subject }),
+    eraseTimer: (id: string) =>
+      live.testHost.write(live.built.scheduled.feature, (tx) =>
+        tx.forget({ type: 'timers.timer', id }),
+      ),
     pause: () => live.testHost.capability().act('kernel.pause', {}),
     resume: () => live.testHost.capability().act('kernel.resume', {}),
     readStoreText: () => Buffer.from(started.store.readBytes()).toString('latin1'),
@@ -857,7 +861,34 @@ test('it keeps a timer payload out of the store bytes, and delivery still opens 
   ]);
 });
 
-test('it never fires a timer the user forgot', async () => {
+test('it refuses to forget a standalone timer and lets its feature cancel it after restart', async () => {
+  const ctx = await setupTest({ garden: recordDelivery });
+
+  const subject = { type: 'timers.timer', id: 'garden/a1' };
+
+  await ctx.arm({ key: subject.id, topic: 'garden', dueAtMs: 1_800_000_001_000 });
+
+  const result = await ctx.forget(subject);
+
+  await ctx.restart();
+
+  const cancelled = await ctx.cancel(subject.id);
+
+  await ctx.runWork();
+
+  expect({ result, cancelled, deliveries: await ctx.readDeliveries() }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      sentence: expect.any(String),
+      refusal: { code: 'never-forgotten', subject, endedBy: 'timers' },
+    },
+    cancelled: { kind: 'cancelled' },
+    deliveries: [],
+  });
+});
+
+test('it never fires a timer erased in an earlier store', async () => {
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({
@@ -869,7 +900,7 @@ test('it never fires a timer the user forgot', async () => {
   });
 
   await ctx.arm({ key: 'garden/b2', topic: 'garden', dueAtMs: 1_800_000_001_000 });
-  await ctx.forget({ type: 'timers.timer', id: 'garden/a1' });
+  await ctx.eraseTimer('garden/a1');
   await ctx.runWork();
   await ctx.runWork();
 
@@ -890,7 +921,7 @@ test('it never fires an erased timer after a restart', async () => {
     subjects: [{ type: 'garden.delivery', id: 'a1' }],
   });
 
-  await ctx.forget({ type: 'timers.timer', id: 'garden/a1' });
+  await ctx.eraseTimer('garden/a1');
   await ctx.restart();
   await ctx.runWork();
 
@@ -914,17 +945,11 @@ test('it erases the retry reason it kept for a timer that was forgotten', async 
   await ctx.arm({ key: 'garden/b2', topic: 'garden', dueAtMs: 1_800_000_000_000 });
   await ctx.runWork();
 
-  const forgotten = await ctx.forget({ type: 'timers.timer', id: 'garden/a1' });
+  const forgotten = await ctx.eraseTimer('garden/a1');
 
   const timers = { a1: await ctx.readTimer('garden/a1'), b2: await ctx.readTimer('garden/b2') };
 
-  expect(forgotten).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: { erasedEvents: 2 },
-    sources: [],
-    changed: expect.any(String),
-  });
+  expect(forgotten).toStrictEqual({ erasedEvents: 2 });
 
   expect(timers).toStrictEqual({
     a1: undefined,
@@ -946,7 +971,7 @@ test('it never delivers a timer whose projection threw during the forget of its 
 
   ctx.faults.isForgetBroken = true;
 
-  const forgotten = await ctx.forget({ type: 'timers.timer', id: 'garden/a1' });
+  const forgotten = await ctx.eraseTimer('garden/a1');
 
   await ctx.runWork();
 
@@ -958,10 +983,14 @@ test('it never delivers a timer whose projection threw during the forget of its 
   const restarted = await ctx.readDeliveries();
 
   expect({
-    forgotten: forgotten.kind,
+    forgotten,
     live: live.map((delivery) => delivery.key),
     restarted: restarted.map((delivery) => delivery.key),
-  }).toStrictEqual({ forgotten: 'done', live: ['garden/b2'], restarted: ['garden/b2'] });
+  }).toStrictEqual({
+    forgotten: { erasedEvents: 1 },
+    live: ['garden/b2'],
+    restarted: ['garden/b2'],
+  });
 });
 
 test('it backs off a handler whose wait outside the database never settles, still delivers others in the same round, and reports the refused write', async () => {

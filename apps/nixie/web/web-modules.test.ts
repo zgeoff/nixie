@@ -56,7 +56,6 @@ test('it reads again each list and record that a forget can take words from, onc
     'conversation.read',
     'computer.watch',
     'calls.read',
-    'code.read-sent',
     'coding.read-service',
     'devices.list',
     'devices.list-passkeys',

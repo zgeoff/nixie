@@ -40,6 +40,7 @@ export interface LiveProviderProps {
 // action writes an event, so activity changes with any. A pause holds sends and its end lets them go,
 // which their results say.
 const systemWatches: readonly LiveWatch[] = [
+  // Approval cards open files even without the Files page. Each operation runs once per event.
   {
     eventKindPrefix: ERASED_EVENT_KIND,
     subjectPrefixes: [FILE_SUBJECT_TYPE],
