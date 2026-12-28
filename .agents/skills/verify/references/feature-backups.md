@@ -9,7 +9,9 @@ mentions backups only when the user forgets something.
 - restore: the user picks a backup's folder, and nixie comes back as it was then, paused. The
   restore refuses a damaged backup and leaves the store as it was.
 - before-forget: before you confirm, check for a warning that older backups may still hold the text.
-- after-forget: check that the item disappears, and that no line offers to update a backup.
+- after-forget: check that the item's words are gone. A forgotten message leaves a line that says it
+  was forgotten. Where the page shows a warning after the forget, check that it says restoring an
+  older backup can bring the item back. Check that no line offers to update a backup.
 
 ## How a user reaches it
 

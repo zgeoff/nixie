@@ -73,7 +73,7 @@ export function createCopyPorts(kit: FeatureKit<ModelsScope>, copies: RequestCop
 
       const sealed = await copies.storage.read(requestID);
 
-      // It may have been forgotten while its bytes were read.
+      // The user may have deleted the copies, or this one may have expired, while its bytes were read.
       const left = await transactions.read((wired) => readKey(wired, requestID));
 
       if (sealed === null || left === null) {
