@@ -10,10 +10,10 @@
 nixie forgets a memory item by destroying its entire family of encryption keys. Forgetting a source
 leaves the memory and its citations intact. Model providers control any copies they retain.
 
-A forget erases the text from the live store only. A backup made before the forget keeps the text
-and its keys, and opens with the root key, until you delete that backup. nixie never deletes your
-backups. The web client says so in each of its forget confirmations, and
-[the backup runbook](../runbooks/backup-and-restore.md#after-a-forget) says how to replace older
+Forget erases the text and its keys from the live store. The next scheduled backup removes those
+keys from backup storage. A backup you made by hand or fetched before Forget still holds the text
+and its keys. Your root key can still open it.
+[The backup runbook](../runbooks/backup-and-restore.md#after-a-forget) explains how to replace those
 backups.
 
 A copy of the store keeps its keys in a second file. A restore over a live store joins the copy's

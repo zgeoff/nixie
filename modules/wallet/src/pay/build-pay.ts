@@ -140,9 +140,11 @@ export function buildPay<View extends CheckoutView>(kit: WalletKit, plan: PayOpt
           return sent?.refusal;
         }
 
-        if (sent.kind === 'unconfirmed' && sent.page !== null) {
+        const item = { type: ITEM_SUBJECT_TYPE, id: intent.itemID };
+
+        if (sent.kind === 'unconfirmed' && sent.page !== null && !(await tx.readIsErased(item))) {
           await plan.files.save(tx.wired, sent.page, {
-            madeWith: { type: ITEM_SUBJECT_TYPE, id: intent.itemID },
+            madeWith: item,
             isListed: false,
           });
         }

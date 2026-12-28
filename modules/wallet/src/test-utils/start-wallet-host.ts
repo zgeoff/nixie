@@ -53,7 +53,7 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
   const checkouts = createFakeCheckouts(browser);
   const outside = createOutsideStorage();
 
-  const cutAt = new Map<Moment, () => Promise<never>>();
+  const cutAt = new Map<Moment, () => Promise<void>>();
 
   // A forgotten card's ID never comes back.
   const added = { count: 0 };
@@ -312,6 +312,30 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
     },
     readRefsToOpen: (input: unknown) =>
       running.testHost.host.readPorts((wired) => running.parts.wallet.readRefsToOpen(wired, input)),
+
+    forgetItemAfterPress: () => {
+      cutAt.set('after-press', async () => {
+        const log = await running.testHost.readOpenedLog();
+
+        const item = log.find((event) => event.envelope.subject.type === 'wallet.item');
+
+        invariant(item);
+
+        const forgotten = await you().actByName('kernel.forget', {
+          subject: item.envelope.subject,
+        });
+
+        invariant(forgotten.kind === 'done');
+      });
+    },
+    restart: async () => {
+      const next = createParts();
+
+      running.testHost = await running.testHost.restart(next.features, next.services);
+
+      running.parts = next;
+    },
+    readSavedPages: () => running.testHost.readKindPayloads('files.saved'),
 
     // Kills nixie at the moment of the next payment. The promise ends once another nixie runs on the
     // same store, with the page still open or closed.

@@ -35,6 +35,24 @@ test('it is unconfirmed, and keeps the page, when the fill stopped after it type
   });
 });
 
+test('it records an unconfirmed payment without saving a page for a forgotten item', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', landing: { hasMoved: false, bankCheck: 'timeout' } });
+  ctx.forgetItemAfterPress();
+
+  const result = await ctx.pay();
+
+  expect(result).toMatchObject({ kind: 'done', value: { status: 'unconfirmed' } });
+  expect(ctx.keptPages).toHaveLength(1);
+
+  const wallet = await ctx.readWallet();
+  const saved = await ctx.readSavedPages();
+
+  expect(wallet.purchases).toMatchObject([{ status: 'unconfirmed' }]);
+  expect(saved).toStrictEqual([]);
+});
+
 test('it is unconfirmed when nixie can’t read the page after pay was pressed', async () => {
   const ctx = await setupTest();
 
