@@ -58,6 +58,10 @@ test('it counts each summary that failed in a row, across turns, and none that w
     ctx.input,
     ctx.failedSummary,
     ctx.cutSummary,
+    buildMockTranscriptRecord({
+      kind: 'request-ended',
+      detail: { purpose: 'compaction', outcome: 'failed', error: 'auth' },
+    }),
     ctx.finishedTurn,
     ctx.input,
     ctx.failedSummary,

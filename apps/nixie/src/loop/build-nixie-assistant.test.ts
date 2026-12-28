@@ -2303,7 +2303,7 @@ test('it shows the ID of your message in the request for a summary, and opens th
   const opened = await ctx.callTool('log_read', { messageID: shortID });
 
   expect({ shown: shortIDs.length, asked: messages.at(-1), opened }).toStrictEqual({
-    shown: 2,
+    shown: 1,
     asked: {
       role: 'user',
       text: expect.stringContaining(
@@ -3104,28 +3104,28 @@ test('it carries the summary and the new question into the conversation after a 
     expect(ctx.requests).toHaveLength(4);
   });
 
-  const question = ctx.readUserTexts(2).at(-2);
-
-  invariant(question !== undefined, 'the summary request includes the pending question');
-
+  const during = ctx.readUserTexts(2);
   const resumed = ctx.readUserTexts(3);
+  const question = ctx.readLastUserText(3);
+
+  invariant(question !== null, 'the resumed conversation ends with the new question');
 
   expect({
-    keepsMessageDuringSummary: ctx.readUserTexts(2).some((text) => text.includes('blue pot')),
+    keepsMessageDuringSummary: during.some((text) => text.includes('blue pot')),
     keepsMessageAfterSummary: resumed.some((text) => text.includes('blue pot')),
-    question,
+    pendingDuringSummary: during.filter((text) => text.includes('Will it rain?')),
     instruction: ctx.readLastUserText(2),
     summary: resumed.filter((text) => text.startsWith('<system-message type="summary"')),
     pending: resumed.filter((text) => text.includes('Will it rain?')),
-    last: ctx.readLastUserText(3),
+    last: question,
   }).toStrictEqual({
     keepsMessageDuringSummary: true,
     keepsMessageAfterSummary: true,
-    question: expect.stringMatching(/^<owner-message id="msg_\w+"[^>]*>\nWill it rain\?\n/u),
+    pendingDuringSummary: [],
     instruction: expect.stringMatching(/^<system-message type="compaction"/u),
     summary: [expect.stringContaining('The garden is watered.')],
     pending: [question],
-    last: question,
+    last: expect.stringMatching(/^<owner-message id="msg_\w+"[^>]*>\nWill it rain\?\n/u),
   });
 });
 

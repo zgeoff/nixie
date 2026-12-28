@@ -89,6 +89,10 @@ export const CONFIG_SETTINGS = {
     shape: 'number',
     about: "How many days before a model's credential ends nixie warns you. 3 by default.",
   },
+  NIXIE_COMPACTION_FAILURE_LIMIT: {
+    shape: 'integer',
+    about: 'How many consecutive summary failures trigger a rebuild. 3 by default.',
+  },
   NIXIE_COMPACTION_THRESHOLD: {
     shape: 'number',
     about: 'The share of the context window at which nixie compacts a thread. 0.8 by default.',

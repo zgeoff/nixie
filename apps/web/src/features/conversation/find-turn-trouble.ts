@@ -28,7 +28,8 @@ export function findTurnTrouble(all: readonly TranscriptRecord[]): TurnTrouble {
         (record) =>
           record.kind === 'request-ended' &&
           record.detail['purpose'] === 'compaction' &&
-          record.detail['outcome'] === 'failed',
+          record.detail['outcome'] === 'failed' &&
+          record.detail['error'] !== 'auth',
       ).length,
   };
 }

@@ -12,6 +12,7 @@ export function pickKnownTurn(turnID: string, records: readonly LoopRecord[]): K
     last?.kind === 'request-ended' &&
     last.error !== null &&
     last.error !== 'overflow' &&
+    last.stop !== 'output_cap' &&
     !isFailedCompaction(last);
 
   const toldAt = records.findLastIndex((record) => record.kind === 'task-state');

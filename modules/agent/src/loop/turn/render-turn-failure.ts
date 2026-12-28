@@ -22,6 +22,11 @@ export function renderTurnFailure(reason: FailureReason, facts: TurnFailureFacts
   return match(reason)
     .returnType<string>()
     .with(
+      { kind: 'output-cap' },
+      () =>
+        `The model reached its output limit without replying, even after nixie rebuilt the conversation.${retry}`,
+    )
+    .with(
       { kind: 'overflow-after-rebuild' },
       (refused) =>
         `The newest message or tool result is larger than the model's context window, which is ${String(refused.contextWindow)} tokens. Choose a model with a larger window, or forget the oversized record.${pictures}`,

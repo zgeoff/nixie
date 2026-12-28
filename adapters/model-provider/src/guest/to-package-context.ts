@@ -50,8 +50,8 @@ function toPackageMessage(message: ModelMessage): Message {
     .exhaustive();
 }
 
-// The package wants usage on each assistant message it sends back, and reads none of it.
-const UNREAD_USAGE: AssistantMessage['usage'] = {
+// The package uses totalTokens as its starting point when sizing the next answer.
+const EMPTY_USAGE: AssistantMessage['usage'] = {
   input: 0,
   output: 0,
   cacheRead: 0,
@@ -69,7 +69,7 @@ function toAssistantMessage(message: AnswerMessage): AssistantMessage {
     api: message.source.api,
     provider: message.source.provider,
     model: message.source.model,
-    usage: UNREAD_USAGE,
+    usage: { ...EMPTY_USAGE, totalTokens: message.contextTokens ?? 0 },
     stopReason: hasToolUses ? 'toolUse' : 'stop',
     timestamp: 0,
   };

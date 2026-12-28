@@ -189,7 +189,14 @@ function parseMessage(value: unknown): ModelMessage | null {
   }
 
   if (value['role'] === 'assistant') {
-    return parseAnswerMessage(value);
+    const message = parseAnswerMessage(value);
+    const contextTokens = value['contextTokens'];
+
+    if (message === null || contextTokens === undefined) {
+      return message;
+    }
+
+    return isRequestNumber(contextTokens) ? { ...message, contextTokens } : null;
   }
 
   const toolUseID = value['toolUseID'];

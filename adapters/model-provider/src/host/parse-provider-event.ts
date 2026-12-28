@@ -70,10 +70,16 @@ export function parseProviderEvent(frame: unknown): ModelEvent | null {
 
   if (kind === 'answer') {
     const stop = frame['stop'];
+    const maxTokens = frame['maxTokens'];
+
+    if (maxTokens !== undefined && !isCount(maxTokens)) {
+      return null;
+    }
+
     const message = parseAnswerMessage(frame['message']);
 
     return typeof stop === 'string' && isOneOf(stop, STOPS) && message !== null
-      ? { kind, message, stop, ...withUsage }
+      ? { kind, message, stop, ...withUsage, ...(maxTokens === undefined ? {} : { maxTokens }) }
       : null;
   }
 

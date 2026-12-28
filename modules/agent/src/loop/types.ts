@@ -107,6 +107,7 @@ export interface LoopSettings {
 
   // The share of the context window at which a turn start compacts the transcript.
   readonly compactionThreshold: number;
+  readonly compactionFailureLimit: number;
 
   // The share at which the model is told, once per transcript, that compaction is near.
   readonly headsUp: number;
@@ -138,6 +139,7 @@ export type LoopOptions = Partial<
   Pick<
     LoopSettings,
     | 'compactionThreshold'
+    | 'compactionFailureLimit'
     | 'headsUp'
     | 'summaryTokens'
     | 'recentTokens'
