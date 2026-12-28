@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { updateEnv } from '@zgeoff/testing';
@@ -36,6 +36,16 @@ test('it passes over a folder that is missing, as SQLite does', () => {
   const ctx = setupTest();
 
   updateEnv('SQLITE_TMPDIR', join(ctx.folder, 'missing'));
+  updateEnv('TMPDIR', ctx.folder);
+
+  expect(readVolume(ctx.folder).holdsJournals).toBe(true);
+});
+
+test('it passes over a folder whose path runs through a file, as SQLite does', () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.folder, 'seeds.txt'), 'beans');
+  updateEnv('SQLITE_TMPDIR', join(ctx.folder, 'seeds.txt', 'journals'));
   updateEnv('TMPDIR', ctx.folder);
 
   expect(readVolume(ctx.folder).holdsJournals).toBe(true);

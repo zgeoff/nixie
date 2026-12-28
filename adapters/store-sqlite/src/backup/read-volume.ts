@@ -24,15 +24,12 @@ export function readVolume(folder: string): Volume {
   };
 }
 
+// SQLite passes over a folder that it can't use, whatever is wrong with it.
 function probeIsUsable(folder: string): boolean {
-  if (statSync(folder, { throwIfNoEntry: false })?.isDirectory() !== true) {
-    return false;
-  }
-
   try {
     accessSync(folder, constants.W_OK | constants.X_OK);
 
-    return true;
+    return statSync(folder).isDirectory();
   } catch {
     return false;
   }
