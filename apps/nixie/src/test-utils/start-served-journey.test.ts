@@ -14,8 +14,6 @@ import { isRecord } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
-import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
-import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -50,7 +48,6 @@ async function setupTest() {
   return {
     writeModel,
     socketPath: readSocketPath(store.dataPath),
-    writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
 
     // the last message as you read it, or null for none or one that is gone
     readLast: async (journey: MemoryJourney) => {
@@ -498,26 +495,21 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
 test('it lets a signed-in device approve a held action after nixie restarts on the same port', async () => {
   const ctx = await setupTest();
 
-  const note = { id: '' };
-
   const model = await ctx.writeModel([
-    buildSearchTurn(['notebook_retire']),
     () => ({
       blocks: [
         {
           type: 'tool_use',
-          id: 'toolu_retire',
-          name: 'notebook_retire',
-          input: { noteID: note.id },
+          id: 'toolu_write',
+          name: 'notebook_write',
+          input: { title: 'Leeks', body: 'Water them.' },
         },
       ],
       stopReason: 'tool_use',
     }),
     () => ({ blocks: [{ type: 'text', text: 'It waits for you.' }], stopReason: 'end_turn' }),
-    () => ({ blocks: [{ type: 'text', text: 'It is retired.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: 'It is written.' }], stopReason: 'end_turn' }),
   ]);
-
-  note.id = await ctx.writeNote({ title: 'Leeks', body: 'Water them.' });
 
   const first = await ctx.start(0, { model });
   const laptop = await first.enrol('Laptop');
@@ -526,13 +518,13 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
 
   await before.act('rules.change', {
     kind: 'write',
-    body: { name: 'ask before a retire', ruling: 'ask', effects: ['notebook.retire'] },
+    body: { name: 'ask before a write', ruling: 'ask', effects: ['notebook.write'] },
   });
 
-  await before.act('conversation.post', { text: 'Retire the leek note.' });
+  await before.act('conversation.post', { text: 'Write a note to water the leeks.' });
 
   await waitFor(() => {
-    expect(model.requests).toHaveLength(3);
+    expect(model.requests).toHaveLength(2);
   });
 
   await first.stop();
@@ -545,7 +537,7 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
 
   const [held] = open.kind === 'done' ? open.value : [];
 
-  invariant(held?.description.kind === 'drawn', 'the held retire has no question');
+  invariant(held?.description.kind === 'drawn', 'the held write has no question');
 
   const answered = await after.act('kernel.answer', {
     questionID: held.id,
@@ -556,7 +548,7 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
   const listed = await after.act('notebook.list', { include: 'all' });
 
   await waitFor(() => {
-    expect(model.requests).toHaveLength(4);
+    expect(model.requests).toHaveLength(3);
   });
 
   await waitFor(async () => {
@@ -564,14 +556,19 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
 
     const last = read.kind === 'done' ? read.value.at(-1) : undefined;
 
-    expect(last).toMatchObject({ text: 'It is retired.' });
+    expect(last).toMatchObject({ text: 'It is written.' });
   });
+
+  invariant(listed.kind === 'done', 'the notebook did not open');
+
+  const [note] = listed.value.notes;
+
+  invariant(note, 'the approved write left no note');
 
   expect({
     port: second.port,
     answered,
-    notes:
-      listed.kind === 'done' ? listed.value.notes.map((one) => [one.noteID, one.isRetired]) : null,
+    notes: listed.value.notes.map((one) => [one.title, one.isRetired]),
   }).toStrictEqual({
     port: first.port,
     answered: {
@@ -582,12 +579,12 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
         result: {
           kind: 'done',
           actionID: held.actionID,
-          value: { kind: 'retired' },
-          sources: [{ type: 'notebook.note', id: note.id }],
+          value: { noteID: note.noteID, shortID: note.shortID, version: 1 },
+          sources: [{ type: 'notebook.note', id: note.noteID }],
         },
       },
     },
-    notes: [[note.id, true]],
+    notes: [['Leeks', false]],
   });
 });
 
