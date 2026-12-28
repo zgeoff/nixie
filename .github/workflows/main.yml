@@ -38,9 +38,33 @@ jobs:
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@ef8f6c7e9f008cb9524a35d7c55ab641b59074b7 # main
 
+  # chex-allow main-run-shape: run the other unit tests alongside checks before any slow job
+  unit-apps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      # CI never commits; skip hook install and execution.
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Unit tests for apps and adapters
+        run: bun run --silent ci:unit:apps
+
   # the tests of what only a real container proves: its isolation, its limits and its clean-up
   test-docker:
-    needs: [pick-tests, checks]
+    needs: [pick-tests, checks, unit-apps]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-docker'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -73,7 +97,7 @@ jobs:
 
   # the tests that kill the real program at a named moment and start it again
   test-e2e:
-    needs: [pick-tests, checks]
+    needs: [pick-tests, checks, unit-apps]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-e2e'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -103,7 +127,7 @@ jobs:
         run: bun run test:e2e
 
   test-browser:
-    needs: [pick-tests, checks]
+    needs: [pick-tests, checks, unit-apps]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-browser'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -133,7 +157,7 @@ jobs:
   # The tests of the imp runtime, on an impd that the job installs on its own runner with impz's
   # bootstrap script. The impd and its token live and die with the runner, so the job needs no secret.
   test-imp:
-    needs: [pick-tests, checks]
+    needs: [pick-tests, checks, unit-apps]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['test-imp'] }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -178,7 +202,7 @@ jobs:
       draw: ${{ steps.draw.outputs.digest }}
       backup: ${{ steps.backup.outputs.digest }}
       nixie: ${{ steps.nixie.outputs.digest }}
-    needs: [pick-tests, checks]
+    needs: [pick-tests, checks, unit-apps]
     if:
       ${{ fromJSON(needs.pick-tests.outputs.runs)['images'] ||
       fromJSON(needs.pick-tests.outputs.runs)['pack'] }}
@@ -414,7 +438,7 @@ jobs:
   # then checks nixie through the preview's one origin: its health, its client's page, a sign-in and
   # the operations it lists. The preview has no model credential here, and the check asks for no turn.
   preview:
-    needs: [pick-tests, checks]
+    needs: [pick-tests, checks, unit-apps]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['preview'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -451,7 +475,7 @@ jobs:
         run: docker compose --file preview/compose.yaml down --volumes
 
   pack:
-    needs: [pick-tests, checks, images]
+    needs: [pick-tests, checks, unit-apps, images]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['pack'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -520,12 +544,24 @@ jobs:
   # chex-allow release-shape: publish needs release, so release cannot need publish
   release:
     needs:
-      [pick-tests, checks, test-docker, test-e2e, test-browser, test-imp, images, preview, pack]
+      [
+        pick-tests,
+        checks,
+        unit-apps,
+        test-docker,
+        test-e2e,
+        test-browser,
+        test-imp,
+        images,
+        preview,
+        pack,
+      ]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      needs.checks.result == 'success' && needs.pack.result == 'success' &&
-      (needs.pack.outputs.tagged == 'true' || needs.pack.outputs.version-commit == github.sha) &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+      needs.checks.result == 'success' && needs.unit-apps.result == 'success' && needs.pack.result
+      == 'success' && (needs.pack.outputs.tagged == 'true' || needs.pack.outputs.version-commit ==
+      github.sha) && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      }}
     concurrency:
       group: release
       cancel-in-progress: false

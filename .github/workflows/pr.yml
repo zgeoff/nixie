@@ -21,7 +21,7 @@ jobs:
   # `chex name-leaks` keeps each feature's name out of the code of the core packages
   name-leaks:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     env:
       # CI never commits; skip hook install and execution.
       LEFTHOOK: 0
@@ -41,6 +41,9 @@ jobs:
 
       - name: Name leaks
         run: bun run check:name-leaks
+
+      - name: Unit tests for apps and adapters
+        run: bun run --silent ci:unit:apps
 
   # The gate runs after a failed or skipped job, so the required check always
   # reports. It alone can comment on the pull request.
