@@ -56,7 +56,7 @@ bun verify browser snapshot --until-text 'wave.png'
 
 Keep both short IDs from the same code run (`made_with_id`). The table has 9 bytes and the picture
 is a PNG. Forget the picture on the filtered page. Compare the original events by sequence number.
-Only the picture's events should lose their payloads and change to `erased = 1`. Look for a new
+Check that only the picture's events lose their payloads and change to `erased = 1`. Look for a new
 `events.erased` row for the picture with `erased = 0`. Check that the full list still shows the
 table with its "Sent to you" mark.
 
