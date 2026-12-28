@@ -32,7 +32,6 @@ export function useThreadHistory(threadID: string, linkedMessageID?: string): Th
     queryFn: async (context): Promise<ThreadHistoryPage> => {
       const read = await runRead(nixie, 'conversation.history', {
         threadID,
-        newest: true,
         ...(context.pageParam === null ? {} : { cursor: context.pageParam }),
       });
 

@@ -18,7 +18,6 @@ import { formatThreadSubject } from './format-thread-subject.ts';
 import { StopCheckControl } from './stop-check-control.tsx';
 import { ThreadLink } from './thread-link.tsx';
 import { ThreadMessageBox } from './thread-message-box.tsx';
-import { ThreadModelPicker } from './thread-model-picker.tsx';
 import type { ThreadHistoryPage } from './types.ts';
 import { useThreadChecks } from './use-thread-checks.tsx';
 import { useThreadHistory } from './use-thread-history.ts';
@@ -204,7 +203,6 @@ function ThreadHead(props: ThreadHeadProps): ReactNode {
           Go to the answer
         </ThreadLink>
       )}
-      <ThreadModelPicker agentID={thread.agentID} model={thread.model} threadID={thread.threadID} />
     </header>
   );
 }

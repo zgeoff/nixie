@@ -3,7 +3,6 @@ import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
 import { ModelsPage } from './models-page.tsx';
 import { RequestCopy } from './request-copy.tsx';
-import { useConnectedModelChoices } from './use-connected-model-choices.ts';
 
 export const modelsModule: WebModule<'models'> = {
   name: 'models',
@@ -22,5 +21,4 @@ export const modelsModule: WebModule<'models'> = {
     { eventKindPrefix: 'secrets.', operations: ['models.read'] },
   ],
   ModelRequest: RequestCopy,
-  useModelChoices: useConnectedModelChoices,
 };

@@ -12,7 +12,7 @@ function setupTest() {
   const stub = buildStubNixie({
     'conversation.find': {
       items: [
-        buildMockThreadSummary({ threadID: 'main', subject: 'Trip', state: 'idle', isMain: true }),
+        buildMockThreadSummary({ threadID: 'conversation', subject: 'Trip', state: 'idle' }),
         buildMockThreadSummary({ state: 'waiting' }),
         buildMockThreadSummary({ threadID: 'thread-2', subject: 'Inn', state: 'finished' }),
       ],

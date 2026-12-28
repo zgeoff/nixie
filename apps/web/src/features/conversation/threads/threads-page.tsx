@@ -83,9 +83,7 @@ function ThreadRow(props: ThreadRowProps): ReactNode {
 
   return (
     <li className={pageStyles.row}>
-      <ThreadLink isMain={summary.isMain === true} threadID={summary.threadID}>
-        {formatThreadSubject(summary.subject)}
-      </ThreadLink>
+      <ThreadLink threadID={summary.threadID}>{formatThreadSubject(summary.subject)}</ThreadLink>
       {state === null ? null : <span className={pageStyles.muted}>{state}</span>}
     </li>
   );

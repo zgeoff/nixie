@@ -8,8 +8,6 @@ test('it builds the only page of a check at work', () => {
     subject: 'Ferry fares',
     state: 'active',
     startMessageID: 'msg-1',
-    agentID: 'agent-1',
-    model: null,
     items: [buildMockMessage({ text: 'Compare the sailings.' })],
     next: null,
   });
@@ -21,8 +19,6 @@ test('it lays your own fields over the rest', () => {
     subject: 'Ferry fares',
     state: 'finished',
     startMessageID: 'msg-1',
-    agentID: 'agent-1',
-    model: null,
     items: [],
     next: null,
   });

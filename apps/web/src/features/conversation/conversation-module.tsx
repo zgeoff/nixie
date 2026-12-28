@@ -1,10 +1,11 @@
 import type { AnyRoute } from '@tanstack/react-router';
-import { createRoute, useParams, useSearch } from '@tanstack/react-router';
+import { createRoute, redirect, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import { readDone } from '../../system/act/read-done.ts';
 import type { WebModule } from '../../system/modules/types.ts';
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
 import { pickSendOutcome } from '../../system/unsent/pick-send-outcome.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
@@ -56,6 +57,17 @@ export const conversationModule: WebModule<'conversation'> = {
       getParentRoute: () => root,
       path: '/threads/$threadID',
       validateSearch: readConversationSearch,
+
+      // the alias of the main conversation opens the page that the conversation has of its own
+      beforeLoad: (options) => {
+        const params: Record<string, string | undefined> = options.params;
+
+        if (params['threadID'] === CONVERSATION_THREAD_ID) {
+          const search = readConversationSearch(options.location.search);
+
+          redirect({ to: '/', search, replace: true, throw: true });
+        }
+      },
       component: ThreadRoute,
     }),
   ],

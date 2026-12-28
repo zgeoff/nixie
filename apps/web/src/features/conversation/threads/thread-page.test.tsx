@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import type { WebModule } from '../../../system/modules/types.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { renderLivePages } from '../../../system/test-utils/render-live-pages.tsx';
 import { conversationModule } from '../conversation-module.tsx';
@@ -16,26 +15,14 @@ function setupTest(thread: Partial<ThreadHistoryPage> = {}) {
     'conversation.find': { items: [], next: null },
     'conversation.send': { threadID: 'thread-1', messageID: 'msg-sent' },
     'conversation.stop-check': { threadID: 'thread-1' },
-    'conversation.change-model': {
-      model: { provider: 'north', model: 'boulder' },
-      effective: 'next-turn',
-    },
     'kernel.actors': [],
   });
-
-  // The conversation's pages, with two models to change between, as another module offers them.
-  const module: WebModule<'conversation'> = {
-    ...conversationModule,
-    useModelChoices: () => [
-      { provider: 'north', model: 'pebble', name: 'Pebble' },
-      { provider: 'north', model: 'boulder', name: 'Boulder' },
-    ],
-  };
 
   return {
     stub,
     user: userEvent.setup(),
-    render: (path = '/threads/thread-1') => renderLivePages({ stub, module, path }),
+    render: (path = '/threads/thread-1') =>
+      renderLivePages({ stub, module: conversationModule, path }),
   };
 }
 
@@ -163,32 +150,6 @@ test('it says that a check had already ended when your stop comes too late', asy
   const alert = await rendered.findByRole('alert');
 
   expect(alert).toHaveTextContent('That check had already ended.');
-});
-
-test('it changes the model of the thread’s agent from its next turn', async () => {
-  const ctx = setupTest();
-  const rendered = ctx.render();
-
-  const picker = await rendered.findByRole('combobox', { name: 'Model' });
-
-  await ctx.user.selectOptions(picker, 'Boulder');
-
-  const note = await rendered.findByText('Applies from the next turn.');
-
-  const changed = ctx.stub.calls.find((call) => call.operation === 'conversation.change-model');
-
-  expect({ note: note.textContent, changed }).toStrictEqual({
-    note: 'Applies from the next turn.',
-    changed: {
-      operation: 'conversation.change-model',
-      input: {
-        threadID: 'thread-1',
-        agentID: 'agent-1',
-        model: { provider: 'north', model: 'boulder' },
-      },
-      clientActionID: expect.any(String),
-    },
-  });
 });
 
 test('it says that no thread has an ID that nixie refuses', async () => {

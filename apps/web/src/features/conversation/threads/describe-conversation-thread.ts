@@ -12,7 +12,7 @@ export async function describeConversationThread(
   let history;
 
   try {
-    history = await read('conversation.history', { threadID: thread.threadID, newest: true });
+    history = await read('conversation.history', { threadID: thread.threadID });
   } catch (error) {
     if (error instanceof ActionFailureError) {
       return null;
@@ -21,7 +21,7 @@ export async function describeConversationThread(
     throw error;
   }
 
-  if (!('items' in history) || history.isMain === true) {
+  if (!('items' in history)) {
     return null;
   }
 

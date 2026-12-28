@@ -131,15 +131,6 @@ export interface SourceControlProps {
   readonly onForgotten?: (id: string) => void;
 }
 
-// A model that a thread can change to.
-export interface ModelChoice {
-  readonly provider: string;
-  readonly model: string;
-
-  // as a picker shows it
-  readonly name: string;
-}
-
 // A thread as a message from it shows it.
 export interface SourceThread {
   readonly threadID: string;
@@ -347,9 +338,6 @@ export interface WebModule<Feature extends string> {
   // Whether this module's feature can listen to a recording now, which the conversation then offers to
   // attach. Left out: it can't.
   readonly useCanListen?: () => boolean;
-
-  // The models that a thread's page offers to change to. Left out: none.
-  readonly useModelChoices?: () => readonly ModelChoice[];
   readonly shownItems?: ShownItemsView;
 
   // Opens what this module kept of a request to a model. It draws nothing for a request of which it
