@@ -1,9 +1,22 @@
 import type { LinkFetch } from '@heynixie/contract';
-import { buildNixieClient, clientHeaderName, sessionCookieName } from '@heynixie/contract';
-import { collectClientFailures } from './collect-client-failures.ts';
+import {
+  buildNixieClient,
+  clientHeaderName,
+  readErrorStatus,
+  sessionCookieName,
+} from '@heynixie/contract';
+import { toSettledResult } from '@zgeoff/std';
 import { readClientPage } from './read-client-page.ts';
 
-export async function runPreviewBrowserCheck(url: string, send: LinkFetch): Promise<string[]> {
+interface BrowserObservations {
+  readonly pageFailures: readonly string[];
+  readonly browserOperations?: readonly string[];
+}
+
+export async function runPreviewBrowserCheck(
+  url: string,
+  send: LinkFetch,
+): Promise<BrowserObservations> {
   const headers = { 'sec-fetch-dest': 'document' };
 
   const page = await send(url, { headers, redirect: 'manual' });
@@ -14,7 +27,7 @@ export async function runPreviewBrowserCheck(url: string, send: LinkFetch): Prom
     ?.split(';')[0];
 
   if (!cookie || cookie === `${sessionCookieName}=`) {
-    return ['the preview served no session cookie on document navigation'];
+    return { pageFailures: ['the preview served no session cookie on document navigation'] };
   }
 
   const client = buildNixieClient({
@@ -23,14 +36,15 @@ export async function runPreviewBrowserCheck(url: string, send: LinkFetch): Prom
     fetch: send,
   });
 
-  const listed = await client.list({});
-  const pageFailures = await readClientPage(url, page, send);
+  const listed = await toSettledResult(client.list({}));
+  const failures = await readClientPage(url, page, send);
 
-  const failures = collectClientFailures({
-    url,
-    pageFailures,
-    operations: listed.operations.map((listing) => listing.operation),
-  });
+  if (listed.status === 'rejected') {
+    const status = readErrorStatus(listed.reason);
+    const detail = status === undefined ? '' : ` (HTTP ${status})`;
+
+    failures.push(`the browser could not list operations with the preview session cookie${detail}`);
+  }
 
   if (!page.headers.get('cache-control')?.includes('no-store')) {
     failures.push('the preview must serve a no-store page when signing in a browser');
@@ -45,5 +59,10 @@ export async function runPreviewBrowserCheck(url: string, send: LinkFetch): Prom
     failures.push('the preview did not keep the browser signed in on the next navigation');
   }
 
-  return failures;
+  return {
+    pageFailures: failures,
+    ...(listed.status === 'fulfilled'
+      ? { browserOperations: listed.value.operations.map((listing) => listing.operation) }
+      : {}),
+  };
 }

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runPreviewModelCheck } from '../../apps/nixie/src/image/run-preview-model-check.ts';
 import { createGateway } from './create-gateway.ts';
 import { parseConfig } from './parse-config.ts';
 
@@ -74,6 +75,26 @@ function setupTest(at: string) {
     },
   };
 }
+
+test('it answers the preview model check on the Compose route without forwarding a model call', async () => {
+  const ctx = setupTest('2026-03-30');
+
+  onTestFinished(ctx.gateway.stop);
+
+  const env = {
+    NIXIE_MODEL_BASE_URL: 'http://127.0.0.1:8082/preview',
+    NIXIE_MODEL: ctx.config.model,
+  };
+
+  const compose: unknown = Bun.YAML.parse(
+    readFileSync(join(import.meta.dir, '..', 'compose.yaml'), 'utf8'),
+  );
+
+  await runPreviewModelCheck(env, (url, init) => ctx.gateway.answer(new Request(url, init)));
+
+  expect(compose).toMatchObject({ services: { nixie: { environment: env } } });
+  expect(ctx.calls).toStrictEqual([]);
+});
 
 test('it forwards bytes and query to a local stand-in without following redirects', async () => {
   const ctx = setupTest('2026-03-30');

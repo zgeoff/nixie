@@ -1,18 +1,18 @@
 import { join } from 'node:path';
 import invariant from 'tiny-invariant';
 import { buildCheckClient } from './build-check-client.ts';
+import { buildPreviewModelProbe } from './build-preview-model-probe.ts';
 import { collectClientFailures } from './collect-client-failures.ts';
 import { enrolCheckDevice } from './enrol-check-device.ts';
 import { parseOperatorCode } from './parse-operator-code.ts';
 import { runPreviewBrowserCheck } from './run-preview-browser-check.ts';
-import { runPreviewModelCheck } from './run-preview-model-check.ts';
 import type { CheckConnection } from './types.ts';
 
 const composePath = join(import.meta.dir, '..', '..', '..', '..', 'preview', 'compose.yaml');
 
 async function runPreviewCheck(url: string): Promise<number> {
   const health = await fetch(`${url}/health/ready`);
-  const browserFailures = await runPreviewBrowserCheck(url, fetch);
+  const browser = await runPreviewBrowserCheck(url, fetch);
 
   const connection: CheckConnection = { url, clientName: 'preview-check', fetch };
 
@@ -26,22 +26,15 @@ async function runPreviewCheck(url: string): Promise<number> {
 
   const failures = collectClientFailures({
     url,
-    pageFailures: browserFailures,
+    ...browser,
     operations: listed.operations.map((listing) => listing.operation),
   });
 
   // Only the containers share the gateway's loopback. Use nixie's own settings.
-  const model = runCompose([
-    'exec',
-    '-T',
-    'nixie',
-    'bun',
-    '-e',
-    `await (${runPreviewModelCheck.toString()})(process.env, fetch)`,
-  ]);
+  const model = runCompose(['exec', '-T', 'nixie', 'bun', '-e', buildPreviewModelProbe()]);
 
   if (model.exitCode !== 0) {
-    failures.push(`preview model route failed: ${model.stderr.toString().trim()}`);
+    failures.push('the preview model gateway did not confirm the provider override refusal');
   }
 
   if (health.status !== 200) {
