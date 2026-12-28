@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@cfworker/json-schema": "catalog:",
-    "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/secrets": "workspace:*",
