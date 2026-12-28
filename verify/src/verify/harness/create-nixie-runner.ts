@@ -234,9 +234,13 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
 
       const undone = await Promise.allSettled(moves.map((move) => writeBack(move)));
 
-      const failures: unknown[] = undone.flatMap((result) =>
-        result.status === 'rejected' ? [result.reason] : [],
-      );
+      const failures: unknown[] = [];
+
+      for (const result of undone) {
+        if (result.status === 'rejected') {
+          failures.push(result.reason);
+        }
+      }
 
       if (failures.length > 0) {
         const errors = [restored.reason, ...failures];
