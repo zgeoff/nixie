@@ -70,7 +70,7 @@ async function setupTest() {
     return running.host;
   };
 
-  // One feature whose only kind is the row's, as on the stand-in runtime.
+  // Each row configures both a disposable kind and a persistent kind on one feature.
   const buildKinds = (row: KindRow) => {
     const kind = {
       ...specOf(row.network),
@@ -408,11 +408,10 @@ test('it refuses at start a kind with public network and an answer', async () =>
 });
 
 test.each<{ name: string; row: KindRow; heldWhileThreeAsked: number }>([
-  { name: 'code_run', row: { network: 'none', slots: 2 }, heldWhileThreeAsked: 2 },
-  { name: 'render', row: { network: 'none' }, heldWhileThreeAsked: 3 },
-  { name: 'activity', row: { network: 'none' }, heldWhileThreeAsked: 3 },
-  { name: 'fetch', row: { network: 'public' }, heldWhileThreeAsked: 3 },
-])('it gives a $name its own imp for each use, and destroys it after', async (entry) => {
+  { name: 'no network and two slots', row: { network: 'none', slots: 2 }, heldWhileThreeAsked: 2 },
+  { name: 'no network and no slot limit', row: { network: 'none' }, heldWhileThreeAsked: 3 },
+  { name: 'public network and no slot limit', row: { network: 'public' }, heldWhileThreeAsked: 3 },
+])('it creates and destroys an imp per disposable use with $name', async (entry) => {
   const ctx = await setupTest();
   const kinds = await ctx.startKinds(entry.row);
   const first = await kinds.runs.open();
@@ -420,7 +419,7 @@ test.each<{ name: string; row: KindRow; heldWhileThreeAsked: number }>([
 
   const third = kinds.runs.open();
 
-  // A slot holds the third back, so only the row's count ever arrives.
+  // With two slots, the third open waits for a close.
   await waitFor(
     async () => {
       const held = await ctx.imp.listHeld();
@@ -459,25 +458,19 @@ test.each<{
   carryOvers: number;
 }>([
   {
-    name: 'conversation',
+    name: 'no network, an answer and no carry-over',
     row: { network: 'none', hasAnswer: true },
     replaced: { notes: '', isNew: true },
     carryOvers: 0,
   },
   {
-    name: 'worker',
-    row: { network: 'none', hasAnswer: true },
-    replaced: { notes: '', isNew: true },
-    carryOvers: 0,
-  },
-  {
-    name: 'computer',
+    name: 'public network and carry-over',
     row: { network: 'public', carriesOver: true },
     replaced: { notes: 'kept', isNew: false },
     carryOvers: 1,
   },
 ])(
-  'it keeps a $name across uses and restarts, and replaces it when its image changes',
+  'it keeps a persistent imp with $name across uses and restarts, and replaces it on image change',
   async (entry) => {
     const ctx = await setupTest();
 
