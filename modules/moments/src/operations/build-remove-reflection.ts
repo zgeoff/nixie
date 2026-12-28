@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { ERASES_MOMENT, MOMENT_TYPE } from '../constants.ts';
 import { momentTarget } from '../inputs/constants.ts';
@@ -24,14 +24,14 @@ export function buildRemoveReflection(parts: MomentParts) {
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (input, tx) => {
-      const found = await readRemovable(tx, parts, input);
+      const found = await readRemovable(tx, parts, input, tx.action);
 
       return found.kind === 'refused' ? found : undefined;
     },
     impact: (input) => ({ ...ERASES_MOMENT, uses: [{ type: MOMENT_TYPE, id: input.momentID }] }),
     describe: async (input, tx) => {
       const shown = await readShownTitle(tx, parts, input.momentID);
-      const found = await readRemovable(tx, parts, input);
+      const found = await readRemovable(tx, parts, input, null);
 
       const removed =
         found.kind === 'refused'
@@ -47,7 +47,7 @@ export function buildRemoveReflection(parts: MomentParts) {
     },
     sources: () => [],
     apply: async (tx, input) => {
-      const found = await readRemovable(tx, parts, input);
+      const found = await readRemovable(tx, parts, input, tx.action);
 
       if (found.kind === 'refused') {
         return found;
@@ -71,8 +71,9 @@ async function readRemovable(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
   input: RemoveInput,
+  action: ActionOrigin | null,
 ): Promise<MomentLookup> {
-  const found = await readChangeableMoment(tx, parts, input);
+  const found = await readChangeableMoment(tx, parts, input, action);
 
   if (found.kind === 'refused') {
     return found;

@@ -12,10 +12,10 @@ export interface ShownTitle {
 
 export async function readShownTitle(
   tx: ReadTx<MomentScope>,
-  parts: Pick<MomentParts, 'items'>,
+  parts: Pick<MomentParts, 'items' | 'options'>,
   momentID: string,
 ): Promise<ShownTitle> {
-  const read = await readChangeableMoment(tx, parts, { momentID });
+  const read = await readChangeableMoment(tx, parts, { momentID }, null);
 
   return read.kind === 'found'
     ? {

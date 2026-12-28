@@ -30,6 +30,9 @@ export interface MomentHostOptions {
 
   // The words of every plant, as the user reads them.
   readonly plantWords?: string;
+
+  // Who may reach the moments of a thread. Left out, every moment is shared.
+  readonly canReadMoments?: MomentOptions['canReadMoments'];
 }
 
 export type StepResult = ActionResult | OverLimit;
@@ -145,6 +148,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
             ]),
         },
       },
+      ...(options.canReadMoments === undefined ? {} : { canReadMoments: options.canReadMoments }),
       readRecord: service.readRecord,
       readToolUses,
       readThreadModel: (_wired, threadID) => Promise.resolve(models.get(threadID) ?? null),

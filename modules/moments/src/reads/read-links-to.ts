@@ -2,12 +2,14 @@ import type { ActionOrigin, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { LINKS_SHOWN, MOMENT_TYPE } from '../constants.ts';
 import { toMomentID } from '../to-moment-id.ts';
 import type { LinkingMoments, MomentParts, MomentScope } from '../types.ts';
+import { readHiddenThreads } from './read-hidden-threads.ts';
+import { toMomentReader } from './to-moment-reader.ts';
 
 // The active moments linked to each item, by the item's ID, the oldest first, for a caller that may
 // read moments. An item with none has no entry.
 export async function readLinksTo(
   tx: ReadTx<MomentScope>,
-  parts: Pick<MomentParts, 'items'>,
+  parts: Pick<MomentParts, 'items' | 'options'>,
   action: ActionOrigin,
   items: readonly SubjectRef[],
 ): Promise<ReadonlyMap<string, LinkingMoments>> {
@@ -17,15 +19,22 @@ export async function readLinksTo(
 
   const itemIDs = new Set(items.map((item) => item.id));
 
-  const links = await tx.db
+  const rows = await tx.db
     .selectFrom('moments_links as link')
     .innerJoin('moments_stretches as stretch', 'stretch.moment_id', 'link.moment_id')
     .innerJoin('moments_moment_items as item', 'item.item_id', 'link.moment_id')
-    .select(['link.moment_id', 'link.item_type', 'link.item_id'])
+    .select(['link.moment_id', 'link.item_type', 'link.item_id', 'stretch.thread_id'])
     .where('link.item_id', 'in', [...itemIDs])
     .where('item.is_retired', '=', 0)
     .orderBy('stretch.kept_seq')
     .execute();
+
+  const reader = toMomentReader(action);
+  const threadIDs = rows.map((row) => row.thread_id);
+
+  const hidden = await readHiddenThreads(tx.wired, parts.options, reader, threadIDs);
+
+  const links = rows.filter((row) => !hidden.includes(row.thread_id));
 
   const linking = items
     .map((item) => {

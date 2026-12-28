@@ -93,7 +93,7 @@ export function buildRead(parts: MomentParts) {
     impact: () => READS_MOMENTS,
     describe: () => ({ sentence: 'Read a moment', fields: [] }),
     apply: async (tx, input) => {
-      const found = await readChangeableMoment(tx, parts, { momentID: input.momentID });
+      const found = await readChangeableMoment(tx, parts, { momentID: input.momentID }, tx.action);
 
       if (found.kind === 'refused') {
         return refuse(found.refusal);

@@ -11,6 +11,8 @@ import {
   MOMENT_TYPE,
   READS_MOMENTS,
 } from '../constants.ts';
+import { readHiddenThreads } from '../reads/read-hidden-threads.ts';
+import { toMomentReader } from '../reads/to-moment-reader.ts';
 import { toMomentID } from '../to-moment-id.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
 import { momentIDOutput } from './moment-id-output.ts';
@@ -93,9 +95,17 @@ export function buildFind(
     },
     apply: async (tx, input, vector) => {
       const limit = input.limit ?? DEFAULT_FIND_LIMIT;
+      const reader = toMomentReader(tx.action);
+
+      const kept = await tx.db.selectFrom('moments_stretches').select('thread_id').execute();
+
+      const threadIDs = kept.map((row) => row.thread_id);
+
+      // Left out before the page is cut, so a page is as full as it would be without them.
+      const hidden = await readHiddenThreads(tx.wired, parts.options, reader, threadIDs);
 
       if (vector === null) {
-        const rows = await selectStretches(tx, input)
+        const rows = await selectStretches(tx, input, hidden)
           .$if(input.after !== undefined, (select) =>
             select.where('stretch.kept_seq', '<', Number(input.after)),
           )
@@ -113,7 +123,9 @@ export function buildFind(
         });
       }
 
-      const rows = await selectStretches(tx, input).orderBy('stretch.kept_seq', 'desc').execute();
+      const rows = await selectStretches(tx, input, hidden)
+        .orderBy('stretch.kept_seq', 'desc')
+        .execute();
 
       const byID = new Map(rows.map((row) => [row.moment_id, row]));
 
@@ -169,7 +181,7 @@ export function buildFind(
 
 type FindInput = z.infer<typeof findInput>;
 
-function selectStretches(tx: ReadTx<MomentScope>, input: FindInput) {
+function selectStretches(tx: ReadTx<MomentScope>, input: FindInput, hidden: readonly string[]) {
   let select = tx.db
     .selectFrom('moments_stretches as stretch')
     .innerJoin('moments_moment_items as item', 'item.item_id', 'stretch.moment_id')
@@ -183,7 +195,8 @@ function selectStretches(tx: ReadTx<MomentScope>, input: FindInput) {
       'item.version',
       'item.is_retired',
     ])
-    .where('item.is_forgotten', '=', 0);
+    .where('item.is_forgotten', '=', 0)
+    .where('stretch.thread_id', 'not in', hidden);
 
   if (input.includeRetired !== true) {
     select = select.where('item.is_retired', '=', 0);

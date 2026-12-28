@@ -1,5 +1,5 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_MOMENT, LINKED_KIND, MOMENT_TYPE, UNLINKED_KIND } from '../constants.ts';
 import { momentIDField } from '../inputs/constants.ts';
@@ -39,8 +39,9 @@ export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
   const readLinkable = async (
     tx: ReadTx<MomentScope>,
     named: z.infer<typeof input>,
+    action: ActionOrigin,
   ): Promise<MomentLookup> => {
-    const found = await readChangeableMoment(tx, parts, { momentID: named.momentID });
+    const found = await readChangeableMoment(tx, parts, { momentID: named.momentID }, action);
 
     if (found.kind === 'refused') {
       return found;
@@ -68,7 +69,7 @@ export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (named, tx) => {
-      const found = await readLinkable(tx, named);
+      const found = await readLinkable(tx, named, tx.action);
 
       return found.kind === 'refused' ? found : undefined;
     },
@@ -83,7 +84,7 @@ export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
     },
     sources: () => [],
     apply: async (tx, named) => {
-      const found = await readLinkable(tx, named);
+      const found = await readLinkable(tx, named, tx.action);
 
       if (found.kind === 'refused') {
         return found;

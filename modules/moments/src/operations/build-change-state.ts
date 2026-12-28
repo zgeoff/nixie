@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
@@ -37,8 +37,12 @@ const CHANGES = {
 export function buildChangeState(parts: MomentParts, change: keyof typeof CHANGES) {
   const facts = CHANGES[change];
 
-  const readMovable = async (tx: ReadTx<MomentScope>, input: StateInput): Promise<MomentLookup> => {
-    const found = await readChangeableMoment(tx, parts, input);
+  const readMovable = async (
+    tx: ReadTx<MomentScope>,
+    input: StateInput,
+    action: ActionOrigin,
+  ): Promise<MomentLookup> => {
+    const found = await readChangeableMoment(tx, parts, input, action);
 
     return found.kind === 'found' && found.moment.state !== facts.from
       ? refuse({ kind: facts.refusal })
@@ -52,7 +56,7 @@ export function buildChangeState(parts: MomentParts, change: keyof typeof CHANGE
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (input, tx) => {
-      const found = await readMovable(tx, input);
+      const found = await readMovable(tx, input, tx.action);
 
       return found.kind === 'refused' ? found : undefined;
     },
@@ -69,7 +73,7 @@ export function buildChangeState(parts: MomentParts, change: keyof typeof CHANGE
     },
     sources: () => [],
     apply: async (tx, input) => {
-      const found = await readMovable(tx, input);
+      const found = await readMovable(tx, input, tx.action);
 
       if (found.kind === 'refused') {
         return found;

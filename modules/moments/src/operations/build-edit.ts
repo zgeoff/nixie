@@ -50,7 +50,7 @@ export function buildEdit(parts: MomentParts) {
         return invalid([], 'pass title alone, or first and last together');
       }
 
-      const planned = await readPlannedEdit(tx, parts, input, tx.action.cause);
+      const planned = await readPlannedEdit(tx, parts, input, tx.action);
 
       return planned.kind === 'refused' ? planned : undefined;
     },
@@ -70,7 +70,7 @@ export function buildEdit(parts: MomentParts) {
     },
     sources: pickTouchedMoments,
     apply: async (tx, input) => {
-      const planned = await readPlannedEdit(tx, parts, input, tx.action.cause);
+      const planned = await readPlannedEdit(tx, parts, input, tx.action);
 
       if (planned.kind === 'refused') {
         return planned;
@@ -102,16 +102,16 @@ async function readPlannedEdit(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
   input: EditInput,
-  cause: ActionOrigin['cause'],
+  action: ActionOrigin,
 ): Promise<PlannedEdit> {
-  const found = await readChangeableMoment(tx, parts, input);
+  const found = await readChangeableMoment(tx, parts, input, action);
 
   if (found.kind === 'refused') {
     return found;
   }
 
   const moment = found.moment;
-  const askingID = findAskingThread(cause);
+  const askingID = findAskingThread(action.cause);
 
   if (input.first !== undefined && input.last !== undefined) {
     return readMovedStretch(tx, parts, { moment, first: input.first, last: input.last, askingID });

@@ -36,7 +36,7 @@ export function buildReflect(parts: MomentParts) {
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (input, tx) => {
-      const found = await readReflectable(tx, parts, input, tx.action.cause);
+      const found = await readReflectable(tx, parts, input, tx.action);
 
       return found.kind === 'refused' ? found : undefined;
     },
@@ -55,7 +55,7 @@ export function buildReflect(parts: MomentParts) {
     },
     sources: pickTouchedMoments,
     apply: async (tx, input) => {
-      const found = await readReflectable(tx, parts, input, tx.action.cause);
+      const found = await readReflectable(tx, parts, input, tx.action);
 
       if (found.kind === 'refused') {
         return found;
@@ -100,15 +100,15 @@ async function readReflectable(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
   input: ReflectInput,
-  cause: ActionOrigin['cause'],
+  action: ActionOrigin,
 ): Promise<Reflectable> {
-  const found = await readChangeableMoment(tx, parts, input);
+  const found = await readChangeableMoment(tx, parts, input, action);
 
   if (found.kind === 'refused') {
     return found;
   }
 
-  const threadID = findAskingThread(cause);
+  const threadID = findAskingThread(action.cause);
   const model = threadID === null ? null : await parts.options.readThreadModel(tx.wired, threadID);
 
   if (model === null) {

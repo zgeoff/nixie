@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
 import { momentTarget, momentText } from '../inputs/constants.ts';
@@ -26,7 +26,7 @@ export function buildNote(parts: MomentParts) {
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (input, tx) => {
-      const found = await readNotable(tx, parts, input);
+      const found = await readNotable(tx, parts, input, tx.action);
 
       return found.kind === 'refused' ? found : undefined;
     },
@@ -42,7 +42,7 @@ export function buildNote(parts: MomentParts) {
     },
     sources: pickTouchedMoments,
     apply: async (tx, input) => {
-      const found = await readNotable(tx, parts, input);
+      const found = await readNotable(tx, parts, input, tx.action);
 
       if (found.kind === 'refused') {
         return found;
@@ -64,8 +64,9 @@ async function readNotable(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
   input: NoteInput,
+  action: ActionOrigin | null,
 ): Promise<MomentLookup> {
-  const found = await readChangeableMoment(tx, parts, input);
+  const found = await readChangeableMoment(tx, parts, input, action);
 
   return found.kind === 'found' && found.moment.body.note?.text === input.text
     ? refuse({ kind: 'unchanged' })

@@ -82,8 +82,23 @@ export type ReadLinksTo = WiredReadPort<
   ReadonlyMap<string, LinkingMoments>
 >;
 
+// Who reaches for a moment: an action's actor and cause.
+export interface MomentReader {
+  readonly actorID: string;
+  readonly cause: readonly SubjectRef[];
+}
+
 export interface MomentOptions {
   readonly conversationThreadID: string;
+
+  // Asked for every reader, the user too; false hides the thread's moments as if they did not
+  // exist. Moments are shared with work that can't read their thread, so answer false only for a
+  // thread with an audience of its own. Left out, every moment is shared.
+  readonly canReadMoments?: (
+    wired: WiredRead,
+    reader: MomentReader,
+    threadID: string,
+  ) => Promise<boolean>;
 
   // The types of subject that a moment may link to.
   readonly linksTo: readonly [SubjectType, ...SubjectType[]];

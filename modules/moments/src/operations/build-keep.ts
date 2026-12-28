@@ -1,11 +1,12 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, ApplyTx, ReadTx } from '@heynixie/kernel';
-import { findAskingThread } from '@heynixie/threads';
+import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
 import { firstField, lastField, titleField } from '../inputs/constants.ts';
 import { MOMENT_MESSAGE_TYPES } from '../messages/moment-message-types.ts';
+import { readHiddenThreads } from '../reads/read-hidden-threads.ts';
 import { readWeekCount } from '../reads/read-week-count.ts';
 import { buildMomentClear } from '../state/build-moment-clear.ts';
 import { readStretchCalls } from '../stretch/read-stretch-calls.ts';
@@ -130,6 +131,18 @@ async function tellConversation(
   const options = parts.options;
 
   if (kept.threadID === options.conversationThreadID) {
+    return;
+  }
+
+  // The message carries the title, so it goes only where the conversation may reach the moment.
+  const conversation = {
+    actorID: tx.action.actor.id,
+    cause: [{ type: THREAD_SUBJECT_TYPE, id: options.conversationThreadID }],
+  };
+
+  const hidden = await readHiddenThreads(tx.wired, options, conversation, [kept.threadID]);
+
+  if (hidden.length > 0) {
     return;
   }
 

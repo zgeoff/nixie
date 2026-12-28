@@ -1,6 +1,6 @@
 import { toSentenceStart } from '@heynixie/agent';
 import { done, refuse } from '@heynixie/kernel';
-import type { ApplyTx, ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, ApplyTx, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { ERASES_MOMENT, MOMENT_TYPE, TOOL_USE_TYPE } from '../constants.ts';
 import { momentTarget } from '../inputs/constants.ts';
@@ -23,7 +23,7 @@ export function buildForget(parts: MomentParts) {
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (input, tx) => {
-      const refusal = await readForgetRefusal(tx, parts, input);
+      const refusal = await readForgetRefusal(tx, parts, input, tx.action);
 
       return refusal === null ? undefined : refuse(refusal);
     },
@@ -40,7 +40,7 @@ export function buildForget(parts: MomentParts) {
     },
     sources: () => [],
     apply: async (tx, input) => {
-      const refusal = await readForgetRefusal(tx, parts, input);
+      const refusal = await readForgetRefusal(tx, parts, input, tx.action);
 
       if (refusal !== null) {
         return refuse(refusal);
@@ -72,8 +72,9 @@ async function readForgetRefusal(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
   input: z.infer<typeof forgetInput>,
+  action: ActionOrigin,
 ): Promise<MomentRefusal | null> {
-  const found = await readChangeableMoment(tx, parts, input);
+  const found = await readChangeableMoment(tx, parts, input, action);
 
   return found.kind === 'refused' && found.refusal.kind !== 'damaged' ? found.refusal : null;
 }
