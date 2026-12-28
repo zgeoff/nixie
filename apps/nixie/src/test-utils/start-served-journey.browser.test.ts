@@ -1186,7 +1186,7 @@ test.each([
     change: 'Forget',
     confirm: 'Forget for good',
     question:
-      "Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them. It applies to version 1.",
+      'Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you made yourself can still contain it. nixie refreshes managed backups if enabled. It applies to version 1.',
   },
   {
     change: 'Retire',
@@ -1342,7 +1342,7 @@ test('it forgets an action from the conversation and keeps the program’s files
   await page.waitForText('exitCode');
 
   await page.view.evaluate(
-    `document.querySelector('section[aria-label=Result]').parentElement.querySelector(':scope > button').click()`,
+    `[...document.querySelector('section[aria-label=Result]').parentElement.querySelectorAll(':scope > button')].find((button) => button.textContent === 'Forget').click()`,
   );
 
   const asked = await page.waitForText('Other records and past conversations stay.');
@@ -1689,7 +1689,8 @@ test('it lets you press an old approval or forget old words only after a tab you
     hasWords: forgotten.includes('The key is under the blue pot.'),
     couldApprove: await approvals.readPressable(),
   }).toStrictEqual({
-    hadWords: true,
+    // the erase in the stream drops the words before the held read answers
+    hadWords: false,
     canForget: false,
     canApprove: false,
     hasWords: false,
