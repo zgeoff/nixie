@@ -1,6 +1,6 @@
-import { existsSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { ignoreRejection, readOptionalText, toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -89,6 +89,13 @@ const keptSchema = z.object({
 interface RunningNixie extends z.infer<typeof keptSchema> {
   child: Bun.Subprocess | null;
   port: number;
+}
+
+interface SetAside {
+  readonly path: string;
+
+  // the new folder that holds what stood at the path, or null when nothing did
+  readonly asideFolder: string | null;
 }
 
 // Runs the test build of nixie as a child process on the store in its folder, and installs one when
@@ -191,25 +198,22 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     readModel: () => running.model,
     reset,
     restore: async (from, restoring) => {
-      const storeAsidePath = `${env.NIXIE_DATA_PATH}.aside`;
-      const moves: { readonly path: string; readonly asidePath: string }[] = [];
-
-      const moveAside = (path: string, asidePath: string) => {
-        renameSync(path, asidePath);
-
-        moves.push({ path, asidePath });
-      };
+      const moves: SetAside[] = [];
 
       const runRestore = async () => {
         if (restoring.setsStoreAside) {
-          moveAside(env.NIXIE_DATA_PATH, storeAsidePath);
+          moves.push(moveAside(env.NIXIE_DATA_PATH));
 
           const filesDir = env.NIXIE_FILES_DIR;
 
           // A restore keeps each file that is already there, so the old files would hide one that the
-          // backup lacks. Each set of old files gets a folder of its own, which stays until a reset.
-          if (filesDir !== undefined && existsSync(filesDir)) {
-            moveAside(filesDir, mkdtempSync(`${filesDir}.aside-`));
+          // backup lacks.
+          if (filesDir !== undefined) {
+            const move = existsSync(filesDir)
+              ? moveAside(filesDir)
+              : { path: filesDir, asideFolder: null };
+
+            moves.push(move);
           }
         }
 
@@ -219,16 +223,27 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
       const restored = await toSettledResult(runRestore());
 
       if (restored.status === 'fulfilled') {
-        await rm(storeAsidePath, { force: true });
+        for (const move of moves) {
+          if (move.asideFolder !== null) {
+            await rm(move.asideFolder, { recursive: true, force: true });
+          }
+        }
 
         return;
       }
 
-      for (const move of moves) {
-        // what the failed restore wrote there
-        await rm(move.path, { recursive: true, force: true });
+      const undone = await Promise.allSettled(moves.map((move) => writeBack(move)));
 
-        renameSync(move.asidePath, move.path);
+      const failures: unknown[] = undone.flatMap((result) =>
+        result.status === 'rejected' ? [result.reason] : [],
+      );
+
+      if (failures.length > 0) {
+        const errors = [restored.reason, ...failures];
+
+        throw new AggregateError(errors, errors.map(String).join('; '), {
+          cause: restored.reason,
+        });
       }
 
       throw restored.reason;
@@ -300,5 +315,28 @@ async function writeErrorLines(
 ): Promise<void> {
   for await (const line of readLines(stderr)) {
     onLine(line);
+  }
+}
+
+function moveAside(path: string): SetAside {
+  const asideFolder = mkdtempSync(`${path}.aside-`);
+
+  try {
+    renameSync(path, join(asideFolder, basename(path)));
+  } catch (error) {
+    rmdirSync(asideFolder);
+    throw error;
+  }
+
+  return { path, asideFolder };
+}
+
+async function writeBack(move: SetAside): Promise<void> {
+  // what the failed restore wrote there
+  await rm(move.path, { recursive: true, force: true });
+
+  if (move.asideFolder !== null) {
+    renameSync(join(move.asideFolder, basename(move.path)), move.path);
+    rmdirSync(move.asideFolder);
   }
 }

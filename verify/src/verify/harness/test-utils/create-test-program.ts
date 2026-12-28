@@ -11,12 +11,12 @@ export async function createTestProgram() {
   const filesPath = join(folder, 'data', 'files');
   const lines: string[] = [];
 
-  // A stand-in for nixie's program. It says at the start how far its clock was moved before. Its
-  // restore adds only the files that the files folder lacks, as nixie's does, then fails when the
-  // backup holds an entry named full-disk.
+  // A stand-in for nixie's program. Its restore adds only the files that the files folder lacks, as
+  // nixie's does. An entry in the backup named lost-store makes it remove the store set aside, and
+  // one named full-disk makes it fail at the end.
   const program = `
-import { cpSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 const path = process.env.NIXIE_DATA_PATH;
 const command = process.argv[2];
@@ -38,6 +38,14 @@ if (command === 'restore') {
 
   if (existsSync(files)) {
     cpSync(files, process.env.NIXIE_FILES_DIR, { recursive: true, force: false });
+  }
+
+  if (existsSync(join(backup, 'lost-store'))) {
+    for (const name of readdirSync(dirname(path))) {
+      if (name.startsWith(basename(path) + '.aside')) {
+        rmSync(join(dirname(path), name), { recursive: true });
+      }
+    }
   }
 
   if (existsSync(join(backup, 'full-disk'))) {
