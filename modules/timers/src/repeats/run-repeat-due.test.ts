@@ -146,7 +146,7 @@ async function setupTest(startAt: string) {
         readRepeat(tx.db, key),
       );
 
-      invariant(repeat?.timer_key, 'the repeat has an armed time');
+      invariant(typeof repeat?.timer_key === 'string', 'the repeat has an armed time');
 
       return repeat.timer_key;
     },
