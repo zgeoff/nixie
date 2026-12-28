@@ -39,9 +39,9 @@ Older versions of nixie could keep an item and a private checkout page when a pa
 Forgetting the payment action leaves the item alone. You can still find its full ID in the send
 record after the action's text is gone.
 
-Make a fresh export as above and keep it private. The gap count includes actions you forgot. Open
-the export with `sqlite3 -readonly <export_file>` and run this query. It lists refused actions with
-a surviving item and no matching purchase. It returns no rows if the export has damaged events.
+Make a fresh export as above and keep it private. Open the export with
+`sqlite3 -readonly <export_file>` and run this query. It lists refused actions with a surviving item
+and no matching purchase. It returns no rows if the export has damaged events.
 
 ```sql
 SELECT a.subject_id AS action_id, i.subject_id AS item_id, i.at
@@ -80,8 +80,21 @@ const result = await nixie.act(
 );
 ```
 
-Check that `result.kind` is `done`. A fresh export should no longer list that item in the query. The
-original export still holds the text. Remove that file when you finish.
+Check that `result.kind` is `done`. Make a fresh export. In both exports, replace `<item_id>` below
+with the verified item ID. Compare the same event IDs. Expect the item's `payload_status` and that
+of any private page to change from `present` to `erased`. Missing rows don't confirm erasure.
+
+```sql
+SELECT event_id, kind, payload_status FROM events
+WHERE (kind = 'wallet.item-kept' AND subject_id = '<item_id>')
+   OR (kind = 'files.saved' AND json_extract(clear, '$.feature') = 'wallet'
+       AND json_extract(clear, '$.isListed') = 0
+       AND json_extract("references", '$[0].role') IN ('copies', 'made-with')
+       AND json_extract("references", '$[0].target.type') = 'wallet.item'
+       AND json_extract("references", '$[0].target.id') = '<item_id>');
+```
+
+The first export still holds the text. Remove both exports when you finish.
 
 ## When it refuses
 
