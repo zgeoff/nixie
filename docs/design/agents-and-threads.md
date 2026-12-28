@@ -94,9 +94,10 @@ check or cancel future checks separately.
 
 ## What the agent learns about nixie
 
-In the prompt editor, choose an agent and a thread. Preview the full system prompt, trace each part
-to its source and try edits before saving. You can change the shared explanation of nixie separately
-from the agent's persona, its instructions and the details of the current work.
+In the [prompt editor](work-in-a-thread/prompts.md), choose an agent and a thread. Preview the full
+system prompt, trace each part to its source and try edits before saving. You can change the shared
+explanation of nixie separately from the agent's persona, its instructions and the details of the
+current work.
 
 For example, an agent might read these words about nixie.
 
@@ -120,9 +121,10 @@ no authority to act on your behalf.
 
 ## Inspect a reply
 
-Turn on **Show what the model was sent**. Select a reply in the conversation on the left. Read the
-saved input or a labelled reconstruction as plain text on the right. You can step through requests
-behind that reply without piecing together the context yourself.
+Turn on [Show what the model was sent](work-in-a-thread/prompts.md#inspect-the-input). Select a
+reply in the conversation on the left. Read the saved input or a labelled reconstruction as plain
+text on the right. You can step through requests behind that reply without piecing together the
+context yourself.
 
 When you can open a [saved request](../architecture/assistant/request-copies.md), you get the full
 request body in order, with secrets nixie knows removed. That includes the system prompt, tools,

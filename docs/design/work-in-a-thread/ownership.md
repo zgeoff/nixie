@@ -137,10 +137,10 @@ access. An agent cannot grant itself access by editing its profile. A connected 
 stay out of existing assignments unless an existing grant explicitly covers that server and the
 distribution permits them.
 
-At the start of an assignment capture the agent, the instruction version, the permitted operations,
-account and destination limits and inherited budgets. Each step intersects those limits with current
-access. New access requires a new assignment. The user can continue in the same visible
-conversation.
+At the start of an assignment capture the agent, the brief or standing instruction version, the
+permitted operations, account and destination limits and inherited budgets. Each step intersects
+those limits with current access. New access requires a new assignment. The user can continue in the
+same visible conversation.
 
 Check today's rules on each new action within those limits. A permanent approval can therefore cover
 a later action in an open chat, but it cannot add a tool. For delegated work, keep the original
