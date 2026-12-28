@@ -1,0 +1,189 @@
+import { expect, test } from 'bun:test';
+import { startThreadHost } from '../../test-utils/start-thread-host.ts';
+import type { CreateInput } from '../schema/create-input.ts';
+import type { CreateRefusal } from '../schema/create-refusal.ts';
+
+// A refusal that names no file.
+type PlainRefusal = Exclude<CreateRefusal, { readonly fileID: string }>['kind'];
+
+function setupTest() {
+  return startThreadHost();
+}
+
+test('it runs the check you start in its own thread, and leaves the chat alone', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptCheck({ text: 'There are 12 pears.' });
+
+  const created = await ctx.createThread('Count the pears.');
+
+  await ctx.settle();
+
+  const page = await ctx.readThread(created.threadID);
+  const listed = await ctx.readThreads();
+  const main = await ctx.readTexts();
+
+  expect({
+    returnOn: created.returnOn,
+    texts: page.items.map((item) => ('text' in item ? item.text : item.state)),
+    subject: page.subject,
+    state: page.state,
+    listed: listed.map((thread) => ({ threadID: thread.threadID, messageID: thread.messageID })),
+    main,
+    requests: ctx.requests.length,
+  }).toStrictEqual({
+    returnOn: 'none',
+    texts: ['Count the pears.', 'There are 12 pears.'],
+    subject: 'Count the pears.',
+    state: 'finished',
+    listed: [{ threadID: created.threadID, messageID: page.items[1]?.messageID }],
+    main: [],
+    requests: 1,
+  });
+});
+
+test('it wakes the chat with the result of a check that the assistant started', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptMain(
+    { toolUses: [{ name: 'threads_create', input: { message: 'Count the pears.' } }] },
+    { text: 'I am on it.' },
+    { text: 'There are 12 pears.' },
+  );
+
+  ctx.scriptCheck({ text: 'Twelve pears.' });
+
+  const asked = await ctx.post('How many pears are there?');
+
+  await ctx.settle();
+
+  const main = await ctx.readTexts();
+  const [thread] = await ctx.readThreads();
+
+  expect({
+    main,
+    origin: thread?.origin,
+    state: thread?.state,
+    wasTold: JSON.stringify(ctx.requests.at(-1)?.messages).includes('Twelve pears.'),
+  }).toStrictEqual({
+    main: ['How many pears are there?', 'I am on it.', 'There are 12 pears.'],
+    origin: { threadID: 'conversation', messageID: asked },
+    state: 'finished',
+    wasTold: true,
+  });
+});
+
+test('it returns only the status of a check that ends silently', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptMain(
+    { toolUses: [{ name: 'threads_create', input: { message: 'Watch the pears.' } }] },
+    { text: 'I am on it.' },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
+  );
+
+  ctx.scriptCheck({
+    text: 'Looking at the pears now.',
+    toolUses: [{ name: 'turn_end_silently', input: {} }],
+  });
+
+  await ctx.post('Watch the pears.');
+  await ctx.settle();
+
+  const [thread] = await ctx.readThreads();
+
+  const last = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+  expect({
+    state: thread?.state,
+    messageID: thread?.messageID,
+    wasStatusTold: last.includes('finished. It has no reply.'),
+    wasProgressTold: last.includes('Looking at the pears now.'),
+  }).toStrictEqual({
+    state: 'finished',
+    messageID: undefined,
+    wasStatusTold: true,
+    wasProgressTold: false,
+  });
+});
+
+test('it posts a private report for you alone, and wakes no agent', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptMain({
+    toolUses: [
+      {
+        name: 'threads_create',
+        input: { message: 'Check the fares.', report: { threadID: 'conversation' } },
+      },
+    ],
+  });
+
+  ctx.scriptMain({ text: 'The report will be yours.' });
+  ctx.scriptCheck({ text: 'Fares are unchanged.' });
+
+  await ctx.post('Check the fares for me.');
+  await ctx.settle();
+
+  const main = await ctx.readTexts();
+
+  ctx.scriptMain({ text: 'I have not seen it.' });
+
+  await ctx.post('What did it say?');
+  await ctx.settle();
+
+  expect({
+    main,
+    wasAgentTold: JSON.stringify(ctx.requests.at(-1)?.messages).includes('Fares are unchanged.'),
+  }).toStrictEqual({
+    main: ['Check the fares for me.', 'The report will be yours.', 'Fares are unchanged.'],
+    wasAgentTold: false,
+  });
+});
+
+test('it gives a blind review no tool and no list of threads', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptMain(
+    { toolUses: [{ name: 'threads_create', input: { message: 'Judge this.', blind: true } }] },
+    { text: 'Asked.' },
+    { text: 'It passes.' },
+  );
+
+  ctx.scriptCheck({ text: 'Fine by me.' });
+
+  await ctx.post('Have it judged.');
+  await ctx.settle();
+
+  const review = ctx.requests.find((request) =>
+    JSON.stringify(request).includes('You are in the check, blind.'),
+  );
+
+  expect(review?.tools.map((tool) => tool.name)).toStrictEqual(['turn_end_silently']);
+});
+
+test.each<[string, Omit<CreateInput, 'message'>, PlainRefusal]>([
+  ['an agent that is not there', { agentID: 'slate' }, 'unknown-agent'],
+  ['a model that nothing knows', { model: { provider: 'a', model: 'b' } }, 'unknown-model'],
+  ['a tool that nothing has', { tools: ['nope'] }, 'unknown-tool'],
+  [
+    'a report beside a wake',
+    { report: { threadID: 'conversation' }, returnOn: 'wake' },
+    'conflicting',
+  ],
+  ['a report to a missing thread', { report: { threadID: 'nowhere' } }, 'not-found'],
+])('it refuses %s before anything starts', async (_name, extra, kind) => {
+  const ctx = await setupTest();
+  const result = await ctx.you().act('conversation.create', { message: 'Try it.', ...extra });
+  const listed = await ctx.readThreads();
+
+  expect({
+    result: result.kind,
+    refusal: 'refusal' in result ? result.refusal : null,
+    listed,
+  }).toStrictEqual({
+    result: 'refused',
+    refusal: { kind },
+    listed: [],
+  });
+});
