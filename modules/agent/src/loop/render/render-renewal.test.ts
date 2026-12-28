@@ -8,7 +8,6 @@ function setupTest() {
     zone: 'Australia/Sydney',
     reason: 'forget',
     afterMessageID: null,
-    sources: [],
     seq: 1,
     eventID: 'e-1',
     atMs: Date.parse('2026-10-13T05:00:00Z'),
