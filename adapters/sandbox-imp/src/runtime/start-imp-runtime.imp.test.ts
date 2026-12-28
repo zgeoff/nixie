@@ -70,7 +70,6 @@ async function setupTest() {
     return running.host;
   };
 
-  // Each row configures both a disposable kind and a persistent kind on one feature.
   const buildKinds = (row: KindRow) => {
     const kind = {
       ...specOf(row.network),
@@ -419,7 +418,6 @@ test.each<{ name: string; row: KindRow; heldWhileThreeAsked: number }>([
 
   const third = kinds.runs.open();
 
-  // With two slots, the third open waits for a close.
   await waitFor(
     async () => {
       const held = await ctx.imp.listHeld();
