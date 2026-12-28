@@ -37,8 +37,8 @@ turns them into stored IDs before an operation runs, and turns the IDs in the re
 this for each call a script makes, separately from the tool call that started the script.
 
 The typed client doesn't translate IDs. It passes operation inputs through unchanged, so when an
-operation takes a stored ID, a client gets it from the corresponding list or read result. For
-example, `tasks.read` takes the `taskID` that `tasks.list` returns for that task.
+operation takes a stored ID, the caller has to supply one from the corresponding list or read
+result. For example, `tasks.read` takes the `taskID` that `tasks.list` returns for that task.
 
 ## Erasing
 
