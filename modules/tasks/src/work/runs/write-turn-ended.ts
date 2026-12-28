@@ -5,6 +5,7 @@ import type { TasksScope } from '../../types.ts';
 import { readRun } from '../state/read-run.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
+import { writeReplyCleared } from './write-reply-cleared.ts';
 import { writeRunJudged } from './write-run-judged.ts';
 
 // What the end of a turn makes of the task's run, in the commit that keeps the turn.
@@ -24,5 +25,12 @@ export async function writeTurnEnded(
 
   invariant(task !== null, 'a run goes with its task');
 
-  await writeRunJudged(tx, parts, task, { run, outcome: end.outcome, failure: end.failure });
+  // A silent end makes whatever the run said before it progress.
+  const judged = end.isSilent ? await writeReplyCleared(tx, run) : run;
+
+  await writeRunJudged(tx, parts, task, {
+    run: judged,
+    outcome: end.outcome,
+    failure: end.failure,
+  });
 }

@@ -20,7 +20,8 @@ export async function writeReport(
   const replyID = run.reply_event_id;
   const words = replyID === null ? null : await readEventWords(tx, replyID, parseRepliedPayload);
 
-  if (replyID === null || words === null) {
+  // An empty one stands where a silent end set the run's earlier words aside.
+  if (replyID === null || words === null || words.text === '') {
     return false;
   }
 
