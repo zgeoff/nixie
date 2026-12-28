@@ -29,9 +29,9 @@ export interface TaskToolFacts {
   readonly surfaces: readonly Pick<AgentSurface, 'operations'>[];
 }
 
-// The tools a thread may be given: nixie's own in its kind's column, then those that a feature brings to
-// that kind. What a task keeps anyway is none of a task's, and any other thread has to be given it. A trigger shares the column and is no tool. What a surface keeps to itself is one tool: a task is
-// given its first operation, and gets the others that the column names with it.
+// The tools a thread may be given: nixie's own in its kind's column, then those that a feature brings
+// to that kind. A task's list leaves out what each task keeps anyway, and any trigger. What a surface
+// keeps to itself is one tool: its first operation, which brings the others that the column names.
 export function pickTaskTools(facts: TaskToolFacts): readonly TaskTool[] {
   const kind = facts.kind ?? 'tasks';
 
