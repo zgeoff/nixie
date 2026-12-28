@@ -281,6 +281,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   try {
     await nixie.built.assistant.openConversation(host);
+    await host.writePorts((wired) => nixie.built.assistant.agents.registerOriginal(wired));
 
     you = makeYours([]);
   } catch (error) {
