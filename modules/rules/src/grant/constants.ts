@@ -13,7 +13,13 @@ export const GRANT_OFFER_CLOSED_KIND = 'rules.grant-offer-closed';
 // The kinds of place whose spellings the rules bring into one form.
 export const PLACE_KINDS = ['address', 'host', 'origin', 'payment-frame'];
 
+export const restoredGrantSchema = z.object({
+  operations: z.array(z.string()),
+  places: z.array(z.string()),
+});
+
 export const grantInputSchema = z.strictObject({
+  restored: restoredGrantSchema.optional(),
   subject: field
     .subject()
     .describe(

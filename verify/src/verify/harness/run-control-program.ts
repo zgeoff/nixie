@@ -13,6 +13,7 @@ import type { BackupJob } from './create-backup-job.ts';
 import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
+import { runStoreRestore } from './run-store-restore.ts';
 import { serveControl } from './serve-control.ts';
 import { startCodingAPI } from './start-coding-api.ts';
 import { startGeminiAPI } from './start-gemini-api.ts';
@@ -376,7 +377,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     await job.fetch(snapshotID, folder);
 
     await runRestart({
-      beforeStart: () => nixie.restore(folder, { setsStoreAside }),
+      beforeStart: () => runStoreRestore(nixie, model, folder, setsStoreAside),
       afterStart: async () => {
         current.session = await openSession();
       },

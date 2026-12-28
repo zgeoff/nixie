@@ -88,6 +88,8 @@ it was forgotten and the second should be readable. Press "Resume nixie" in the 
 
 ## Gotchas
 
+- After a successful restore, you lose the scripted model's request history and queued replies.
+  Queue fresh replies and take the model down again if you need it offline.
 - The first copy holds no message, because nixie makes it before you write one.
 - `ship-backup` moves nixie's clock a minute, so nixie can make the next copy right after it.
 - The job runs on this machine's clock, which `advance-clock` never moves. Tell two backups apart by

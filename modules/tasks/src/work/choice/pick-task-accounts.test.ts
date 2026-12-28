@@ -30,6 +30,24 @@ test('it takes a name that two accounts have for neither, and tells them apart b
   });
 });
 
+test('it resolves names and IDs before excluding accounts connected after the request', () => {
+  const red = { type: 'post.box', id: 'red', name: 'Letters', connectedAtMs: 1 };
+  const blue = { type: 'post.box', id: 'blue', name: 'Letters', connectedAtMs: 2 };
+  const other = { ...blue, id: 'Letters', name: 'Other' };
+
+  expect({
+    shared: pickTaskAccounts(['Letters'], [red, blue], [], 1),
+    original: pickTaskAccounts(['red'], [red, blue], [], 1),
+    replacement: pickTaskAccounts(['Letters'], [blue], [], 1),
+    shadowed: pickTaskAccounts(['Letters'], [red, other], [], 1),
+  }).toStrictEqual({
+    shared: { kind: 'unknown', unknown: ['Letters'], accounts: ['red'] },
+    original: { kind: 'accounts', accounts: [{ type: 'post.box', id: 'red' }] },
+    replacement: { kind: 'unknown', unknown: ['Letters'], accounts: [] },
+    shadowed: { kind: 'unknown', unknown: ['Letters'], accounts: ['Letters'] },
+  });
+});
+
 test('it keeps back an account that the starter may not use, under its name and its ID', () => {
   const work = { type: 'mail.account', id: 'acc-1', name: 'work@orchard.test', connectedAtMs: 1 };
   const home = { type: 'mail.account', id: 'acc-2', name: 'home@orchard.test', connectedAtMs: 2 };

@@ -1546,23 +1546,38 @@ test('it shows the picture of an unsent message after a reload', async () => {
   expect(picture).toBeVisible();
 });
 
-test('it removes a lost post whose action still returns the ID of a forgotten message', async () => {
-  const stub = buildStubNixie({
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  stub.updateValueByInput('conversation.read', (input) =>
-    pickField(input, 'messageID') === 'msg-1'
-      ? [
-          {
-            messageID: 'msg-1',
-            author: { kind: 'actor', actorID: 'actor-owner' },
-            atMs: 1_800_000_000_000,
-            state: 'forgotten',
-          },
-        ]
-      : [],
+test.each([
+  {
+    outcome: 'forgotten',
+    result: {
+      kind: 'done' as const,
+      actionID: 'action-2',
+      value: [
+        {
+          messageID: 'msg-1',
+          author: { kind: 'actor', actorID: 'actor-owner' },
+          atMs: 1_800_000_000_000,
+          state: 'forgotten',
+        },
+      ],
+    },
+  },
+  {
+    outcome: 'failed',
+    result: { kind: 'failed' as const, actionID: 'action-2', reason: 'Read failed' },
+  },
+  {
+    outcome: 'denied',
+    result: {
+      kind: 'denied' as const,
+      actionID: 'action-2',
+      reason: { text: 'Quiet hours', credits: [] },
+    },
+  },
+])('it drops a recovered copy when the read is $outcome', async (row) => {
+  const stub = buildStubNixie(
+    { 'kernel.actors': [], 'kernel.questions': [] },
+    { 'conversation.read': row.result },
   );
 
   stub.nixie.storage.write(
@@ -1589,6 +1604,15 @@ test('it removes a lost post whose action still returns the ID of a forgotten me
   });
 
   expect(ctx.rendered.queryByText('Water the ferns.')).toBeNull();
+
+  expect(stub.calls).toContainEqual(
+    expect.objectContaining({
+      operation: 'conversation.read',
+      input: expect.objectContaining({ messageID: 'msg-1' }),
+    }),
+  );
+
+  expect(stub.calls.filter((call) => call.operation === 'conversation.post')).toStrictEqual([]);
 });
 
 test('it shows a message that nixie posted before its answer was lost, and waits for no reply to it', async () => {
@@ -1615,20 +1639,25 @@ test('it shows a message that nixie posted before its answer was lost, and waits
     value: { messageID: 'message-1' },
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
-  );
+  const gate = stub.hold('conversation.read');
+  const ctx = renderConversation(stub);
 
-  await rendered.findByText('Sent');
+  await waitFor(() => {
+    expect(stub.calls.some((call) => pickField(call.input, 'messageID') === 'message-1')).toBe(
+      true,
+    );
+  });
 
-  expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+  act(() => {
+    ctx.tell(buildMockWireEvent({ eventKind: 'kernel.action-settled' }));
+  });
+
+  gate.resolve();
+
+  await ctx.rendered.findByText('Sent');
+
+  expect(stub.finds).toStrictEqual(['press-1']);
+  expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
 });
 
 test('it interrupts a later turn under a new ID after an interrupt that got no answer', async () => {

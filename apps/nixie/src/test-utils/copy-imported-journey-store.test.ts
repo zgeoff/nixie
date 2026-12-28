@@ -5,15 +5,12 @@ import { join } from 'node:path';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedHistory, seedStaleProjections } from '@heynixie/events/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
-import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
 import { openRootKeyRing } from '@heynixie/store-sqlite';
 import { openInlineStore, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
-import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
-import { LISTED_ACTORS } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
@@ -251,17 +248,301 @@ test('it keeps you signed in with the same user ID after an imported store resta
     },
   });
 
-  const shipped = buildNixieStarterRules(
-    {
-      ...LISTED_ACTORS,
-      host: { ...LISTED_ACTORS.host, id: '56226fd8-74d2-4113-9381-b35882d22e0e' },
-      'sign-in': { ...LISTED_ACTORS['sign-in'], id: '8e985bf0-3080-48c1-bd4a-f26ead6b5862' },
-      screen: { ...LISTED_ACTORS.screen, id: 'e24ce661-259a-4cbd-8b88-4399176821ef' },
-    },
-    CAPSOLVER_HOST,
-  );
+  const hostID = '56226fd8-74d2-4113-9381-b35882d22e0e';
+  const signInID = '8e985bf0-3080-48c1-bd4a-f26ead6b5862';
+  const screenID = 'e24ce661-259a-4cbd-8b88-4399176821ef';
 
-  expect(rules.value.map((rule) => rule.body)).toIncludeSameMembers([...shipped]);
+  expect(rules.value.map((rule) => rule.body)).toIncludeSameMembers([
+    {
+      name: 'allow-reads',
+      ruling: 'allow',
+      impact: { changesData: false },
+      note: 'Reading never asks, inside nixie or outside it.',
+    },
+    {
+      name: 'allow-undoable-changes',
+      ruling: 'allow',
+      impact: { undoable: true, destinations: 'none' },
+      note: 'A change that stays inside nixie and can be undone never asks.',
+    },
+    {
+      name: 'allow-reminder-cancel',
+      ruling: 'allow',
+      effects: ['reminders.cancel', 'reminders.skip', 'reminders.snooze'],
+      impact: { destinations: 'none' },
+      note: "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.",
+    },
+    {
+      name: 'deny-blocked',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          { kind: 'host', in: ['@blocked'] },
+          { kind: 'repository-host', in: ['@blocked'] },
+          { kind: 'address', in: ['@blocked'] },
+          { kind: 'phone-number', in: ['@blocked'] },
+        ],
+      },
+      note: 'nixie never reaches a place you blocked. Without this rule, a block does nothing.',
+    },
+    {
+      name: 'allow-host-places',
+      ruling: 'allow',
+      effects: ['places.mark', 'places.remove'],
+      actors: [hostID],
+      note: "Marking a place known, or unmarking it, never asks when you type it on nixie's own machine.",
+    },
+    {
+      name: 'allow-sign-in',
+      ruling: 'allow',
+      effects: ['devices.enrol'],
+      actors: [signInID],
+      note: 'Signing a device in never waits for a question nobody can answer yet.',
+    },
+    {
+      name: 'allow-wall-screens',
+      ruling: 'allow',
+      effects: ['screens.view', 'screens.tap', 'screens.switch', 'devices.sign-out'],
+      actors: [screenID],
+      note: 'A wall screen never waits for a question that nobody is there to answer.',
+    },
+    {
+      name: 'allow-host-codes',
+      ruling: 'allow',
+      effects: ['devices.issue-operator-code'],
+      actors: [hostID],
+      note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
+    },
+    {
+      name: 'allow-host-passkey-removal',
+      ruling: 'allow',
+      effects: ['devices.revoke-passkey'],
+      actors: [hostID],
+      note: "Removing a passkey from a command typed on nixie's own machine never asks, because you may have lost every passkey that could answer.",
+    },
+    {
+      name: 'allow-host-approvals',
+      ruling: 'allow',
+      effects: [
+        'rules.list',
+        'rules.list-standing',
+        'rules.end-mandate',
+        'kernel.questions',
+        'kernel.answer',
+      ],
+      actors: [hostID],
+      note: "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command.",
+    },
+    {
+      name: 'allow-host-memory',
+      ruling: 'allow',
+      effects: ['memory.forget'],
+      actors: [hostID],
+      note: "Forgetting a fact never asks on nixie's own machine, because you typed the command.",
+    },
+    {
+      name: 'allow-host-tasks',
+      ruling: 'allow',
+      effects: ['agent.interrupt', 'tasks.stop'],
+      actors: [hostID],
+      note: "Interrupting or stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
+    },
+    {
+      name: 'allow-log-export',
+      ruling: 'allow',
+      effects: ['log.export'],
+      actors: [hostID],
+      note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
+    },
+    {
+      name: 'allow-notifications',
+      ruling: 'allow',
+      effects: ['notifications.push'],
+      note: 'Telling your own browsers that something waits never asks.',
+    },
+    {
+      name: 'allow-tasks',
+      ruling: 'allow',
+      effects: [
+        'tasks.create',
+        'tasks.change',
+        'tasks.message',
+        'tasks.send',
+        'tasks.stop',
+        'tasks.end',
+        'time.skip',
+        'time.postpone',
+      ],
+      impact: { destinations: 'none' },
+      note: 'Creating, steering and scheduling a task never asks. What the task does meets the rules itself.',
+    },
+    {
+      name: 'allow-coding-starts',
+      ruling: 'allow',
+      effects: ['coding.start'],
+      impact: { destinations: [{ kind: 'repository-host', in: ['@known', '@owner'] }] },
+      note: 'Starting a coding session never asks when you know the host of its repository.',
+    },
+    {
+      name: 'allow-coding-sessions',
+      ruling: 'allow',
+      effects: ['coding.steer', 'coding.message', 'coding.stop'],
+      note: 'Working with a session that nixie follows never asks.',
+    },
+    {
+      name: 'allow-images',
+      ruling: 'allow',
+      effects: ['images.draw', 'images.forget'],
+      note: 'Drawing never asks, and neither does forgetting a drawing. Sending a photo of yours to a provider does.',
+    },
+    {
+      name: 'allow-skills',
+      ruling: 'allow',
+      effects: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
+      impact: { destinations: 'none' },
+      note: 'Keeping skills never asks, and every version stays.',
+    },
+    {
+      name: 'allow-google-changes',
+      ruling: 'allow',
+      effects: [
+        'google.mail-label',
+        'google.mail-draft',
+        'google.calendar-create-event',
+        'google.calendar-change-event',
+        'google.calendar-cancel-event',
+        'google.drive-create',
+        'google.drive-change',
+      ],
+      note: 'A change inside your own Google account that reaches nobody else never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['google.mail-send', 'google.calendar-invite'],
+      impact: { destinations: [{ kind: 'address', in: ['@known', '@owner'] }] },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+    {
+      name: 'allow-acting-on-known-sites',
+      ruling: 'allow',
+      effects: ['computer.fetch', 'computer.send', 'computer.screen-act'],
+      impact: { destinations: [{ kind: 'host', in: ['@known', '@owner', '@assistant'] }] },
+      note: 'Clicking and typing on a site you know never asks.',
+    },
+    {
+      name: 'allow-commands',
+      ruling: 'allow',
+      effects: ['computer.run', 'computer.write-file', 'computer.export-file'],
+      note: 'Commands and files on the computer never ask, because it is a machine apart from nixie.',
+    },
+    {
+      name: 'allow-computer-care',
+      ruling: 'allow',
+      effects: [
+        'computer.browser-close',
+        'computer.hand-over',
+        'computer.cancel-hand-over',
+        'computer.take-back',
+      ],
+      note: 'Closing a tab, and asking you to take over the computer, never ask.',
+    },
+    {
+      name: 'allow-account-sign-in',
+      ruling: 'allow',
+      effects: ['vault.sign-in', 'vault.change-password'],
+      note: 'Signing in with an account of the vault, and changing the password of one that the assistant made, never ask.',
+    },
+    {
+      name: 'allow-sign-up',
+      ruling: 'allow',
+      effects: ['vault.sign-up'],
+      impact: { destinations: [{ kind: 'host', in: ['@known', '@owner'] }] },
+      note: 'Signing up for an account on a site you know never asks.',
+    },
+    {
+      name: 'ask-changing-your-passwords',
+      ruling: 'ask',
+      effects: ['vault.change-yours'],
+      note: 'Changing the password of an account of yours always asks.',
+    },
+    {
+      name: 'allow-spending',
+      ruling: 'allow',
+      effects: ['wallet.pay'],
+      note: 'Paying at a checkout with a card of the vault never asks. You set the limit of a card at your bank.',
+    },
+    {
+      name: 'allow-wallet-care',
+      ruling: 'allow',
+      effects: ['wallet.cancel'],
+      note: 'Marking a purchase that repeats as cancelled never asks, because it cancels nothing at the shop.',
+    },
+    {
+      name: 'allow-solving',
+      ruling: 'allow',
+      effects: ['computer.fetch', 'computer.send'],
+      impact: { destinations: [{ kind: 'host', in: ['api.capsolver.com'] }] },
+      note: "Sending a page's challenge to the solver that you set never asks.",
+    },
+    {
+      name: 'allow-calls',
+      ruling: 'allow',
+      effects: ['calls.ring', 'calls.brief'],
+      impact: { destinations: 'none' },
+      note: 'Ringing you, and passing words to your call, never asks. Do not disturb and quiet hours still hold.',
+    },
+    {
+      name: 'allow-screens',
+      ruling: 'allow',
+      effects: [
+        'screens.show',
+        'screens.set-idle',
+        'screens.set-layout',
+        'screens.place',
+        'screens.save-layout',
+        'screens.restore-layout',
+        'screens.preview',
+        'screens.preview-widget',
+        'screens.write-widget',
+        'screens.edit-widget',
+        'screens.publish-widget',
+        'screens.add-instance',
+        'screens.set-inputs',
+        'screens.send-to-page',
+        'screens.retire',
+        'screens.restore',
+      ],
+      impact: { destinations: 'none' },
+      note: 'Changing what your screens show never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['mail.send'],
+      impact: { destinations: [{ kind: 'address', in: ['@known', '@owner', '@assistant'] }] },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+    {
+      name: 'allow-text-forget',
+      ruling: 'allow',
+      effects: ['texts.forget'],
+      impact: { destinations: 'none' },
+      note: 'Forgetting a text that came in, such as a used code, never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['texts.send'],
+      impact: {
+        destinations: [
+          { kind: 'address', in: ['@known', '@owner'] },
+          { kind: 'phone-number', in: ['@known', '@owner'] },
+        ],
+      },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+  ]);
 });
 
 test('it attributes an imported lapse to the system actor at the item end time', async () => {

@@ -159,6 +159,97 @@ test('it runs every role on the first choice of the deployment, once its key is 
   );
 });
 
+test('it runs the first model at its usual effort when it no longer offers the configured effort', async () => {
+  const ctx = await setupTest({
+    first: {
+      choice: { provider: 'orchard', model: 'pear-1', effort: 'max' },
+      readKey: () => Promise.resolve('file-key-1'),
+    },
+  });
+
+  const model = await ctx.readModel({ role: 'conversation' });
+
+  invariant(model?.kind === 'ready');
+
+  const expected = { provider: 'orchard', model: 'pear-1', effort: 'medium' };
+
+  expect({ choice: model.choice, profile: model.profile }).toStrictEqual({
+    choice: expected,
+    profile: expected,
+  });
+});
+
+test('it runs the saved model at medium when its catalog drops high on restart', async () => {
+  const ctx = await setupTest();
+
+  const conversation = { provider: 'meadow', model: 'pear-1', effort: 'high' };
+
+  await ctx.act('models.connect', { provider: 'meadow', key: 'meadow-key-2222' });
+  await ctx.act('models.choose', { conversation });
+
+  await ctx.restart({
+    providers: [
+      buildTestProvider({ id: 'orchard' }),
+      buildTestProvider({ id: 'meadow', efforts: ['medium'] }),
+    ],
+  });
+
+  const model = await ctx.readModel({ role: 'conversation' });
+
+  invariant(model?.kind === 'ready');
+
+  const effective = { ...conversation, effort: 'medium' };
+
+  expect({ choice: model.choice, profile: model.profile }).toStrictEqual({
+    choice: effective,
+    profile: effective,
+  });
+});
+
+test('it resumes the saved high effort when the catalog offers it again', async () => {
+  const ctx = await setupTest();
+
+  const conversation = { provider: 'meadow', model: 'pear-1', effort: 'high' };
+
+  await ctx.act('models.connect', { provider: 'meadow', key: 'meadow-key-2222' });
+  await ctx.act('models.choose', { conversation });
+
+  await ctx.restart({
+    providers: [
+      buildTestProvider({ id: 'orchard' }),
+      buildTestProvider({ id: 'meadow', efforts: ['medium'] }),
+    ],
+  });
+
+  await ctx.readModel({ role: 'conversation' });
+  await ctx.restart({});
+
+  const model = await ctx.readModel({ role: 'conversation' });
+
+  invariant(model?.kind === 'ready');
+
+  expect(model.choice).toStrictEqual(conversation);
+});
+
+test('it keeps your choice across a restart when the first model no longer offers its configured effort', async () => {
+  const ctx = await setupTest();
+
+  const conversation = { provider: 'meadow', model: 'pear-1', effort: 'high' };
+
+  await ctx.act('models.connect', { provider: 'meadow', key: 'meadow-key-2222' });
+  await ctx.act('models.choose', { conversation });
+
+  await ctx.restart({
+    first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'max' } },
+  });
+
+  const model = await ctx.readModel({ role: 'conversation' });
+
+  invariant(model?.kind === 'ready');
+
+  expect(model.choice).toStrictEqual(conversation);
+});
+
 test('it runs the conversation, tasks and a named task model each on the model chosen for it, with its own key', async () => {
   const ctx = await setupTest();
 

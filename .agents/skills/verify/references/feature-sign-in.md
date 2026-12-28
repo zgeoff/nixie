@@ -53,15 +53,27 @@ end nixie, and open the page once more. nixie is the `run-fault-nixie.js start` 
 working directory holds the file in `data.endpoints.db` of `bun verify status`. End it with
 `kill -9`, and the harness starts it again on the same data.
 
-To add a passkey, open `/passkeys` and add one with a code from the host, as the
-[devices map](feature-devices.md) says. Lock the browser and open it again. Read the passkey and
-each tap in the log:
+On a fresh local install, the harness adds, uses and revokes a passkey to connect a tool server. The
+Passkeys page can list that removed key beside "You have no passkey yet." You can test what happens
+when no live key remains. You can't test an install that never had a passkey.
+
+Before adding a passkey, record the last event sequence number.
+
+```wringer
+bun verify db query "select coalesce(max(seq), 0) as baseline from events_log"
+```
+
+On `/passkeys`, [add a passkey](feature-devices.md) with a code from the host. Lock the browser and
+open it again. Replace `<baseline>` with the number you recorded.
 
 ```wringer
 bun verify browser click --role button --name 'Lock now'
 bun verify browser click --role button --name 'Open with your passkey'
-bun verify db query "select seq, kind from events_log where kind like 'devices.passkey-%' order by seq"
+bun verify browser snapshot --until-text 'button "Lock now"'
+bun verify db query "select seq, kind, subject_id from events_log where seq > <baseline> and kind like 'devices.passkey-%' order by seq"
 ```
+
+Expect `devices.passkey-added` followed by `devices.passkey-used` for the same `subject_id`.
 
 Sign out, and read that the form is back and the device has left the list:
 
@@ -80,7 +92,7 @@ bun verify http request --method POST --path /control/devices
   make the next press take a tap.
 - Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when
   a command runs past its deadline. nixie still counts them, so the next tap fails. Run
-  `up --restart` to start with none.
+  `up --restart` to start with no live passkeys.
 - You can add a passkey on `preview` too. When the dialog "Add a passkey" never opens there and
   nixie holds no passkey, the preview runs an old build that can't take one. Push a new commit, and
   open its build as [the preview setup](preview-setup.md) says.

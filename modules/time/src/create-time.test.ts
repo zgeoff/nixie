@@ -1080,16 +1080,20 @@ test.each([
 );
 
 test.each([
-  ['2027-05-31', '2027-06-01'],
-  ['2027-06-03', '2027-06-03'],
+  [{}, { starts: '2027-05-31' }, '2027-06-01'],
+  [{}, { starts: '2027-06-03' }, '2027-06-03'],
+  [{ starts: '2027-07-01' }, {}, '2027-06-01'],
 ] as const)(
-  'it replaces the timer and closes a pending question when only the start changes to %s',
-  async (starts, next) => {
+  'it replaces the timer and closes a pending question when the start changes from %j to %j',
+  async (original, replacement, next) => {
     const ctx = await setupTest('2027-06-01T00:00Z');
 
     const repeat = { frequency: 'daily', at: ['09:00'] };
 
-    const choreID = await ctx.create('time.repeats', { schedule: { repeat } });
+    const choreID = await ctx.create('time.repeats', {
+      schedule: { repeat: { ...repeat, ...original } },
+    });
+
     const held = await ctx.hold('time.skip', { triggerID: await ctx.readWaitID(choreID) });
     const [before] = await ctx.readTimers();
 
@@ -1097,7 +1101,7 @@ test.each([
       choreID,
       when: {
         on: 'time.repeats',
-        match: { schedule: { repeat: { ...repeat, starts } } },
+        match: { schedule: { repeat: { ...repeat, ...replacement } } },
       },
     });
 

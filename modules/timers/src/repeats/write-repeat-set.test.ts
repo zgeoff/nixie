@@ -330,6 +330,24 @@ test('it comes from the next hour once an hourly schedule drops its start date',
   expect(set).toStrictEqual({ nextAtMs: Date.parse('2027-06-01T01:00Z') });
 });
 
+test('it comes today when a daily schedule drops a future start date', async () => {
+  const ctx = await setupTest();
+
+  const schedule = {
+    ...ctx.daily.schedule,
+    zone: 'America/Los_Angeles',
+    repeat: { frequency: 'daily', at: ['19:00'] },
+  } as const;
+
+  await ctx.repeat({
+    schedule: { ...schedule, repeat: { ...schedule.repeat, starts: '2027-06-01' } },
+  });
+
+  const set = await ctx.repeat({ schedule });
+
+  expect(set).toStrictEqual({ nextAtMs: Date.parse('2027-06-01T02:00Z') });
+});
+
 test('it reports no match for a damaged schedule', async () => {
   const ctx = await setupTest();
 

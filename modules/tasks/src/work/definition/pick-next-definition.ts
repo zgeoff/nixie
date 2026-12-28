@@ -16,6 +16,7 @@ export function pickNextDefinition(
   base: WholeDefinition,
   asked: AskedSettings,
   facts: SettingFacts,
+  askedAtMs?: number,
 ): NextDefinition {
   const choice =
     asked.actions === undefined
@@ -63,7 +64,7 @@ export function pickNextDefinition(
   const accounts =
     asked.accounts === undefined
       ? { kind: 'accounts' as const, accounts: base.accounts }
-      : pickTaskAccounts(asked.accounts, facts.accounts, facts.onlyUses);
+      : pickTaskAccounts(asked.accounts, facts.accounts, facts.onlyUses, askedAtMs);
 
   if (accounts.kind === 'unknown') {
     return {

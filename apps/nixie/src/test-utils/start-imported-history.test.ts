@@ -83,30 +83,90 @@ test('it shares a task file with a one-off run of that task alone', async () => 
   });
 });
 
+test('it imports both code outputs and keeps the run and message payloads', async () => {
+  const ctx = await setupTest();
+
+  const run = 'b185c6b0-c17b-493b-aa4c-e6a02cfa9e46';
+
+  const messageID = await ctx.readMessageID('SYNTH-alpha');
+  const exported = await ctx.exportLog();
+
+  expect([
+    await ctx.probeCodeFile('meterraw01'),
+    await ctx.probeCodeFile('meterlog01'),
+    await ctx.probeCodeFile('fle_5ypf'),
+  ]).toStrictEqual([true, true, false]);
+
+  expect(exported.eventsFor('code.run-imported', run)).toStrictEqual([
+    expect.objectContaining({ payload_status: 'present' }),
+  ]);
+
+  expect(exported.eventsFor('threads.delivered', messageID)).toStrictEqual([
+    expect.objectContaining({
+      payload_status: 'present',
+      payload: expect.stringContaining('SYNTH-alpha'),
+    }),
+  ]);
+});
+
 test('it forgets an imported run and still recognizes both files as code outputs', async () => {
   const ctx = await setupTest();
 
-  const before = [await ctx.probeCodeFile('meterraw01'), await ctx.probeCodeFile('meterlog01')];
   const run = 'b185c6b0-c17b-493b-aa4c-e6a02cfa9e46';
 
   const forgotten = await ctx.forgetRun(run);
+  const exported = await ctx.exportLog();
 
-  const after = [await ctx.probeCodeFile('meterraw01'), await ctx.probeCodeFile('meterlog01')];
-
-  const photo = await ctx.probeCodeFile('fle_5ypf');
-
-  expect({ before, forgotten, after, photo }).toStrictEqual({
-    before: [true, true],
-    forgotten: {
-      kind: 'done',
-      actionID: expect.any(String),
-      changed: run,
-      sources: [],
-      value: { kind: 'forgotten', erasedEvents: 1 },
-    },
-    after: [true, true],
-    photo: false,
+  expect(forgotten).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    changed: run,
+    sources: [],
+    value: { kind: 'forgotten', erasedEvents: 1 },
   });
+
+  expect(exported.eventsFor('code.run-imported', run)).toStrictEqual([
+    expect.objectContaining({ payload_status: 'erased', payload: null }),
+  ]);
+
+  expect([
+    await ctx.probeCodeFile('meterraw01'),
+    await ctx.probeCodeFile('meterlog01'),
+    await ctx.probeCodeFile('fle_5ypf'),
+  ]).toStrictEqual([true, true, false]);
+});
+
+test('it keeps the imported run erased and its outputs identifiable after replay', async () => {
+  const ctx = await setupTest();
+
+  const run = 'b185c6b0-c17b-493b-aa4c-e6a02cfa9e46';
+
+  const original = await ctx.exportLog();
+
+  await ctx.forgetRun(run);
+
+  const rebuilt = await ctx.rebuild();
+  const exported = await rebuilt.exportLog();
+
+  expect([
+    await rebuilt.probeCodeFile('meterraw01'),
+    await rebuilt.probeCodeFile('meterlog01'),
+    await rebuilt.probeCodeFile('fle_5ypf'),
+  ]).toStrictEqual([true, true, false]);
+
+  expect(exported.eventsFor('code.run-imported', run)).toStrictEqual([
+    expect.objectContaining({ payload_status: 'erased', payload: null }),
+  ]);
+
+  expect(exported.archive).toStrictEqual(original.archive);
+
+  expect(exported.eventsFor('history.tool_result', 'meterrun01')).toContainEqual(
+    expect.objectContaining({
+      subject_type: 'history.thread',
+      payload_status: 'present',
+      payload: expect.stringContaining('meterlog01'),
+    }),
+  );
 });
 
 test('it reads an imported file from the files folder after a start', async () => {
@@ -204,6 +264,29 @@ test('it publishes an imported widget after you forget the original picture', as
   });
 });
 
+test('it starts the imported widget at its second published revision', async () => {
+  const ctx = await setupTest();
+  const revision = await ctx.readPublishedRevision('tidewidget');
+
+  expect(revision).toBe(2);
+});
+
+test('it forgets the imported message containing the photo', async () => {
+  const ctx = await setupTest();
+  const messageID = await ctx.readMessageID('SYNTH-alpha');
+
+  await ctx.forgetMessage(messageID);
+
+  const state = await ctx.readMessageState(messageID);
+  const exported = await ctx.exportLog();
+
+  expect(state).toBe('forgotten');
+
+  expect(exported.eventsFor('threads.delivered', messageID)).toStrictEqual([
+    expect.objectContaining({ payload_status: 'erased', payload: null }),
+  ]);
+});
+
 test('it publishes an imported widget after you forget the message containing its photo', async () => {
   const ctx = await setupTest();
   const heron = await ctx.readImage('img_heron1');
@@ -216,8 +299,9 @@ test('it publishes an imported widget after you forget the message containing it
     ],
   });
 
-  const before = await ctx.readPublishedRevision('tidewidget');
-  const state = await ctx.forgetMessage('SYNTH-alpha');
+  const messageID = await ctx.readMessageID('SYNTH-alpha');
+
+  await ctx.forgetMessage(messageID);
 
   const published = await ctx.actOnScreens('screens.publish-widget', {
     widgetID: 'tidewidget',
@@ -226,13 +310,58 @@ test('it publishes an imported widget after you forget the message containing it
 
   const after = await ctx.readPublishedRevision('tidewidget');
 
-  expect({ before, published, after }).toStrictEqual({
-    before: 2,
+  expect({ published, after }).toStrictEqual({
     published: { instanceIDs: ['tidejetty1'], screenIDs: [] },
     after: 3,
   });
+});
 
-  expect(state).toBe('forgotten');
+test('it keeps the imported message erased and the widget published after replay', async () => {
+  const ctx = await setupTest();
+  const heron = await ctx.readImage('img_heron1');
+
+  await ctx.actOnScreens('screens.edit-widget', {
+    widgetID: 'tidewidget',
+    revision: 2,
+    changes: [
+      { put: { path: 'index.html', text: `<img src="pictures/${heron.picture.fileID}">` } },
+    ],
+  });
+
+  const messageID = await ctx.readMessageID('SYNTH-alpha');
+  const original = await ctx.exportLog();
+
+  await ctx.forgetMessage(messageID);
+  await ctx.actOnScreens('screens.publish-widget', { widgetID: 'tidewidget', revision: 3 });
+
+  const rebuilt = await ctx.rebuild();
+  const exported = await rebuilt.exportLog();
+  const state = await rebuilt.readMessageState(messageID);
+  const revision = await rebuilt.readPublishedRevision('tidewidget');
+
+  expect({ state, revision }).toStrictEqual({ state: 'forgotten', revision: 3 });
+
+  expect(exported.eventsFor('threads.delivered', messageID)).toStrictEqual([
+    expect.objectContaining({ payload_status: 'erased', payload: null }),
+  ]);
+
+  expect(exported.archive).toStrictEqual(original.archive);
+
+  expect(exported.archive).toContainEqual(
+    expect.objectContaining({
+      subject_type: 'history.record',
+      kind: 'history.project.committed',
+      payload_status: 'present',
+    }),
+  );
+
+  expect(exported.eventsFor('history.owner_message', 'conversation')).toContainEqual(
+    expect.objectContaining({
+      subject_type: 'history.thread',
+      payload_status: 'present',
+      payload: expect.stringContaining('SYNTH-alpha'),
+    }),
+  );
 });
 
 test('it reads the page text from an earlier revision of an imported widget', async () => {

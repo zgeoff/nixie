@@ -718,8 +718,18 @@ test('it still sends a message the browser won’t store, and says that a reload
 
   ctx.device.refuses.texts = true;
 
-  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'Water the ferns.',
+    files: [new File(['soil'], 'notes.txt', { type: 'text/plain' })],
+  });
 
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  expect(ctx.device.files.size).toBe(0);
   expect(page.list()).toMatchObject([{ isStored: false }]);
 
   gate.resolve();
