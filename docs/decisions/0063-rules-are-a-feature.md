@@ -13,7 +13,7 @@ earlier versions and edit a rule again.
 
 Rules live in the event log and change only in the app or through the assistant's proposals. nixie
 has no rules file, no rules import and no rules export. The
-[one-time import](0075-v2-is-unaware-of-v1.md) carried existing rules into v2 before its retirement.
+[retired importer](0075-v2-is-unaware-of-v1.md) carried existing rules into v2 once.
 
 ## Why
 

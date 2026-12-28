@@ -36,9 +36,10 @@ for (const variant of ["empty", "journey"]) {
 }'
 ```
 
-4. Copy only the two gzip files to the imported fixtures folder. Each import creates new IDs.
-5. Set `ownerID` in `copy-imported-journey-store.test.ts` to the printed ID. In
-   `read-journey-store-origin.test.ts`, set the expected ID for the `owner` role to the same value.
+4. Copy only the two gzip files to the imported fixtures folder.
+5. Each import creates new IDs, so set `ownerID` in `copy-imported-journey-store.test.ts` to the
+   printed ID. In `read-journey-store-origin.test.ts`, set the expected ID for the `owner` role to
+   the same value.
 6. From the current repo root, run
    `bun run test apps/nixie/src/test-utils/copy-imported-journey-store.test.ts apps/nixie/src/test-utils/read-journey-store-origin.test.ts`.
 
