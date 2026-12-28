@@ -22,12 +22,9 @@ import { createJourneyResponder } from './create-journey-responder.ts';
 import { createTestStack } from './create-test-stack.ts';
 import { readJourneyReachable } from './read-journey-reachable.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
-import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { readModelToolResult } from './read-model-tool-result.ts';
 import { startServedJourney } from './start-served-journey.ts';
-import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
 import type { InstalledStore } from './write-installed-store.ts';
-import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 
 async function setupTest() {
@@ -44,8 +41,6 @@ async function setupTest() {
     copyImport: (variant: JourneyVariant) => copyImportedJourneyStore(folder, variant),
     readReachable: readJourneyReachable,
     readOrigin: readJourneyStoreOrigin,
-    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, stack),
-    readTexts: readModelRequestTexts,
     readConversation: async (you: NixieHost['you']) => {
       const read = await you.act('conversation.read', {});
 
@@ -70,8 +65,8 @@ async function setupTest() {
 
       return { you: started.nixie.you, stop };
     },
-    start: async (store: InstalledStore, port: number, options: ServedJourneyOptions = {}) => {
-      const served = await startServedJourney(store, port, { clock, ...options });
+    start: async (store: InstalledStore, port: number) => {
+      const served = await startServedJourney(store, port, { clock });
 
       stack.defer(async () => {
         await served.stop();
@@ -322,7 +317,7 @@ test('it rebuilds imported history and lets the model recall and retire memory w
 
   const firstConversation = model.requests.find((body) => body.includes('Call the plumber'));
 
-  invariant(firstConversation);
+  invariant(typeof firstConversation === 'string');
 
   expect({
     repeatsKeptMessage: firstConversation.includes(reachable.messages.kept),
@@ -561,26 +556,19 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
 
-  const model = await ctx.writeModel(
+  const model = createJourneyResponder(
     Array.from({ length: 8 }, (): JourneyTurn => () => ({
       blocks: [{ type: 'text', text: 'Noted.' }],
       stopReason: 'end_turn',
     })),
   );
 
-  const first = await ctx.start(imported, 0, { model });
-  const laptop = await first.enrol('Laptop');
+  const startedAtMs = ctx.clock.now();
 
-  const readTexts = async (served: ServedJourney) => {
-    const read = await served.client(laptop.token).act('conversation.read', {});
-
-    return read.kind === 'done'
-      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-      : [];
-  };
+  const first = await ctx.startDirect(imported, model);
 
   const beforeRestart = await waitFor(async () => {
-    const texts = await readTexts(first);
+    const texts = await ctx.readConversation(first.you);
 
     expect(texts.at(-1)).toBe('Noted.');
 
@@ -589,14 +577,14 @@ test('it asks no questions and delivers each overdue reminder once across a rest
 
   await first.stop();
 
-  const second = await ctx.start(imported, first.port, { model });
+  const second = await ctx.startDirect(imported, model);
 
-  const you = second.client(laptop.token);
+  const you = second.you;
 
   await you.act('conversation.post', { text: 'Thanks.' });
 
   const afterRestart = await waitFor(async () => {
-    const texts = await readTexts(second);
+    const texts = await ctx.readConversation(you);
 
     expect(texts.slice(-2)).toStrictEqual(['Thanks.', 'Noted.']);
 
@@ -607,7 +595,9 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   const tasks = await you.act('tasks.list', {});
   const reminders = await you.act('reminders.list', {});
 
-  invariant(tasks.kind === 'done');
+  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+  invariant(tasks.kind === 'done', `the tasks list ended ${tasks.kind}`);
+  invariant(reminders.kind === 'done', `the reminders list ended ${reminders.kind}`);
 
   const weekly = tasks.value.tasks.find((task) => task.name === reachable.job.name);
 
@@ -618,27 +608,133 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   invariant(history.kind === 'done');
 
   expect({
-    questions: questions.kind === 'done' ? questions.value : questions.kind,
-    taskNames: tasks.value.tasks.map((task) => task.name ?? '').toSorted(),
     runs: history.value.runs.map((run) => run.startedBy),
-    nextAtMs: weekly.nextAtMs,
-    reminders:
-      reminders.kind === 'done'
-        ? reminders.value.reminders.map((reminder) => [reminder.name, reminder.state])
-        : reminders.kind,
+    questions: questions.value,
+    tasks: tasks.value,
+    reminders: reminders.value,
     beforeRestart,
     afterRestart,
   }).toStrictEqual({
-    questions: [],
-    taskNames: [reachable.tasks.held, reachable.tasks.open, reachable.job.name],
     runs: [{ on: 'time.repeats', dueAtMs: Date.UTC(2026, 11, 26, 9), isLate: true }],
-    nextAtMs: Date.UTC(2027, 0, 2, 9),
-    reminders: [
-      ['Chimney', 'scheduled'],
-      ['Plumber', 'delivered'],
-      ['Kiln', 'delivered'],
-      ['Bins', 'delivered'],
-    ],
+    questions: [],
+    tasks: {
+      tasks: [
+        {
+          taskID: expect.any(String),
+          name: reachable.tasks.held,
+          about: 'Read the mail from the nursery.',
+          state: 'waiting',
+          isOngoing: false,
+          isAsking: false,
+          isPausedByNixie: false,
+          startsOn: 'time.at',
+          startsWhen: 'once on Wed 1 Dec 2027 at 09:00 (UTC)',
+          triggerID: expect.any(String),
+          nextAtMs: Date.UTC(2027, 11, 1, 9),
+          tools: ['gmail_read'],
+          openActions: 0,
+          problem: null,
+          report: null,
+          run: null,
+          startedBy: null,
+          createdAtMs: expect.any(Number),
+          lastActiveAtMs: expect.any(Number),
+          endedAtMs: null,
+          waitsFor: [],
+          waitedForBy: [],
+        },
+        {
+          taskID: expect.any(String),
+          name: reachable.job.name,
+          about: 'Check the seed tray and note which seeds sprouted.',
+          state: 'waiting',
+          isOngoing: false,
+          isAsking: false,
+          isPausedByNixie: false,
+          startsOn: 'time.repeats',
+          startsWhen: 'every Saturday at 09:00 from Sat 19 Dec 2026 (Europe/London)',
+          triggerID: expect.any(String),
+          nextAtMs: Date.UTC(2027, 0, 2, 9),
+          tools: ['time_now'],
+          openActions: 0,
+          problem: null,
+          report: 'Noted.',
+          run: null,
+          startedBy: null,
+          createdAtMs: expect.any(Number),
+          lastActiveAtMs: expect.any(Number),
+          endedAtMs: null,
+          waitsFor: [],
+          waitedForBy: [],
+        },
+        {
+          taskID: expect.any(String),
+          name: reachable.tasks.open,
+          about: 'Keep the count of the seed jars.',
+          state: 'waiting',
+          isOngoing: true,
+          isAsking: false,
+          isPausedByNixie: false,
+          startsOn: null,
+          startsWhen: null,
+          triggerID: null,
+          nextAtMs: null,
+          tools: ['time_now'],
+          openActions: 0,
+          problem: null,
+          report: null,
+          run: null,
+          startedBy: null,
+          createdAtMs: expect.any(Number),
+          lastActiveAtMs: expect.any(Number),
+          endedAtMs: null,
+          waitsFor: [],
+          waitedForBy: [],
+        },
+      ],
+      otherWork: [],
+    },
+    reminders: {
+      reminders: [
+        {
+          reminderID: expect.any(String),
+          name: 'Chimney',
+          note: 'Book the chimney sweep.',
+          timing: 'once on Tue 16 Mar 2027 at 00:00 (UTC)',
+          state: 'scheduled',
+          nextAtMs: Date.UTC(2027, 2, 16),
+          cameAtMs: [],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Plumber',
+          note: 'Call the plumber about the boiler.',
+          timing: 'once on Wed 16 Dec 2026 at 02:00 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Kiln',
+          note: 'Unload the kiln.',
+          timing: 'once on Wed 16 Dec 2026 at 01:00 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Bins',
+          note: 'Put the bins out.',
+          timing: 'once on Wed 16 Dec 2026 at 00:04 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
+        },
+      ],
+      next: null,
+    },
     beforeRestart: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
@@ -797,7 +893,7 @@ test('it limits Gmail searches to the account of the imported task', async () =>
     return found;
   });
 
-  invariant(request);
+  invariant(typeof request === 'string');
 
   expect({
     market: readModelToolResult(request, 'toolu_market'),
