@@ -244,7 +244,8 @@ Press "Forget" on the card at `/approvals`, and read the conversation again.
 - Only the user can start fresh: the model has no tool for it, so no scripted reply can do it.
 - `model input` prints only the newest message the model was sent. nixie tells the model of a fresh
   start in an earlier message, so count the requests that hold its words with
-  `model received --text 'because your human started afresh'`.
+  `model received --text 'started afresh. Earlier history'`. Leave out the words before these,
+  because they hold the user's configured name, which differs on a preview.
 - After a fresh start, nixie still tells the model, with the user's next message, how long ago the
   last turn and the user's last message were. When a tool call from before the fresh start ends
   later, such as one that waited for approval, the model still gets the result.
