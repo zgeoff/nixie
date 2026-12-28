@@ -43,10 +43,10 @@ export const postInput = z.object(
 
 // The first file that kept the message from posting: one the poster may not open, or one more of
 // its kind than a message takes.
-export const postRefusal = z.object({
-  kind: z.enum(['no-file', 'too-many-files']),
-  fileID: z.string(),
-});
+export const postRefusal = z.union([
+  z.object({ kind: z.enum(['no-file', 'too-many-files']), fileID: z.string() }),
+  z.object({ kind: z.literal('unavailable') }),
+]);
 
 export const postOutput = z.object({ messageID: z.string() });
 

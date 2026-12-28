@@ -9,8 +9,9 @@ export interface PublicationQuery {
   readonly membershipID?: string;
   readonly messageID?: string;
 
-  // Only what was published before this place in the log.
+  // Only what was published before or after this place in the log.
   readonly beforeSeq?: number;
+  readonly afterSeq?: number;
   readonly isOldestFirst?: boolean;
   readonly limit: number;
 }
@@ -51,6 +52,10 @@ export function readPublications(
 
   if (query.beforeSeq !== undefined) {
     select = select.where('seq', '<', query.beforeSeq);
+  }
+
+  if (query.afterSeq !== undefined) {
+    select = select.where('seq', '>', query.afterSeq);
   }
 
   const order = query.isOldestFirst === true ? 'asc' : 'desc';

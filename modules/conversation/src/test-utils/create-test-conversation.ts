@@ -108,7 +108,13 @@ export function createTestConversation(options: TestConversationOptions) {
   });
 
   const service = threads.create({
-    actorID: options.assistantID,
+    // As the distribution wires it: an inbox with no binding names no actor, so it takes no step.
+    actorID: async (wired, threadID) => {
+      const isUnbound =
+        chat.isInboxID(threadID) && (await chat.readInbox(wired, threadID)) === null;
+
+      return isUnbound ? null : options.assistantID;
+    },
     userID: options.ownerID,
     operationsFor: options.operationsFor ?? (() => []),
     isKindNamed: () => true,

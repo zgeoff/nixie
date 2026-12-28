@@ -208,3 +208,140 @@ test.each<[string, Omit<CreateInput, 'message'>, PlainRefusal]>([
     listed: [],
   });
 });
+
+test('it gives the agent that asked for a private report no way to read it', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptMain(
+    {
+      toolUses: [
+        {
+          name: 'threads_create',
+          input: { message: 'Check the fares.', report: { threadID: 'conversation' } },
+        },
+      ],
+    },
+    { text: 'The report will be yours.' },
+  );
+
+  ctx.scriptCheck({ text: 'Fares are unchanged.' });
+  ctx.scriptChat({ text: 'As I said, unchanged.' });
+
+  await ctx.post('Check the fares for me.');
+  await ctx.settle();
+
+  const [thread] = await ctx.readThreads();
+
+  const threadID = thread?.threadID ?? '';
+
+  await ctx.send(threadID, 'Say that again.');
+  await ctx.settle();
+
+  const chat = ctx.agentAt('conversation');
+
+  const page = await chat.act('conversation.history', { threadID });
+  const list = await chat.act('conversation.find', {});
+
+  const one = await chat.act('conversation.history', {
+    threadID,
+    messageID: thread?.messageID ?? '',
+  });
+
+  const seen = JSON.stringify([page, list]);
+
+  expect({
+    hasReport: seen.includes('Fares are unchanged.'),
+    hasFollowUp: seen.includes('As I said, unchanged.'),
+    hasReplyID: seen.includes(thread?.messageID ?? 'none'),
+    one: one.kind,
+  }).toStrictEqual({ hasReport: false, hasFollowUp: false, hasReplyID: false, one: 'refused' });
+});
+
+test('it gives work that a check starts no tool that the check lacks', async () => {
+  const names: Record<string, string> = {
+    threads_create: 'conversation.create',
+    yard_mail: 'yard.mail',
+  };
+
+  const ctx = await startThreadHost({
+    findToolOperations: (_wired, tools) =>
+      Promise.resolve(tools.flatMap((tool) => names[tool] ?? [])),
+  });
+
+  ctx.scriptCheck(
+    {
+      toolUses: [{ name: 'threads_create', input: { message: 'Look deeper.' } }],
+      when: (request) => JSON.stringify(request.messages[0]).includes('Look around.'),
+    },
+    {
+      toolUses: [{ name: 'threads_create', input: { message: 'Post it.', tools: ['yard_mail'] } }],
+      when: (request) => JSON.stringify(request.messages[0]).includes('Look around.'),
+    },
+    {
+      text: 'Nothing deeper.',
+      when: (request) => JSON.stringify(request.messages[0]).includes('Look deeper.'),
+    },
+    { text: 'Done.' },
+    { text: 'Done again.' },
+  );
+
+  await ctx.you().act('conversation.create', {
+    message: 'Look around.',
+    tools: ['threads_create'],
+  });
+
+  await ctx.settle();
+
+  const child = ctx.requests.find((request) =>
+    JSON.stringify(request.messages[0]).includes('Look deeper.'),
+  );
+
+  const threads = await ctx.readThreads();
+
+  expect({
+    tools: child?.tools.map((tool) => tool.name),
+    started: threads.length,
+  }).toStrictEqual({ tools: ['threads_create', 'turn_end_silently'], started: 2 });
+});
+
+test('it keeps the limits of the work that started a check through your follow-up', async () => {
+  const names: Record<string, string> = { threads_create: 'conversation.create' };
+
+  const ctx = await startThreadHost({
+    findToolOperations: (_wired, tools) =>
+      Promise.resolve(tools.flatMap((tool) => names[tool] ?? [])),
+  });
+
+  ctx.scriptCheck(
+    {
+      toolUses: [{ name: 'threads_create', input: { message: 'Look deeper.' } }],
+      when: (request) => JSON.stringify(request.messages[0]).includes('Look around.'),
+    },
+    {
+      text: 'Nothing deeper.',
+      when: (request) => JSON.stringify(request.messages[0]).includes('Look deeper.'),
+    },
+    { text: 'Done.' },
+  );
+
+  ctx.scriptChat({ text: 'Still nothing.' });
+
+  await ctx.you().act('conversation.create', {
+    message: 'Look around.',
+    tools: ['threads_create'],
+  });
+
+  await ctx.settle();
+
+  const childThread = ctx.inboxes.find(
+    (inbox) => inbox.kind === 'check' && inbox.returnTo !== null,
+  );
+
+  await ctx.send(childThread?.threadID ?? '', 'Anything since?');
+  await ctx.settle();
+
+  expect(ctx.requests.at(-1)?.tools.map((tool) => tool.name)).toStrictEqual([
+    'threads_create',
+    'turn_end_silently',
+  ]);
+});

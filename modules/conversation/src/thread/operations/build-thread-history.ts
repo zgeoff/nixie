@@ -1,10 +1,12 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
+import type { RecordedMessage } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import type { ConversationMessage } from '../../chat/schema/message-schema.ts';
 import type { ChatKit, ChatScope } from '../../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { ASSIGNMENT_SUBJECT } from '../constants.ts';
+import { pickPageItems } from '../pick-page-items.ts';
 import { readCaller } from '../read-caller.ts';
 import { readHistoryMessage } from '../read-history-message.ts';
 import { readThreadAccess } from '../read-thread-access.ts';
@@ -128,6 +130,12 @@ function readPage(
 
 const PAGE = 50;
 
+interface MainItem {
+  readonly seq: number;
+  readonly message: RecordedMessage | null;
+  readonly report: PublicationRow | null;
+}
+
 // The main chat's page is its record, with the private reports that are the user's alone set among
 // its messages.
 async function readMainPage(
@@ -136,50 +144,67 @@ async function readMainPage(
   caller: Caller,
   beforeSeq: number | null,
 ): Promise<HistoryPage> {
+  // One more than a page from each shows that another follows.
   const records = await parts.main.readMessages(tx.wired, {
     isNewest: true,
     ...(beforeSeq === null ? {} : { toSeq: beforeSeq - 1 }),
-    limit: PAGE,
+    limit: PAGE + 1,
   });
-
-  const oldestSeq = records.length === PAGE ? (records[0]?.seq ?? 0) : 0;
 
   const reports =
     caller.kind === 'user'
       ? await readPublications(tx, {
           threadID: CONVERSATION_THREAD_ID,
           ...(beforeSeq === null ? {} : { beforeSeq }),
-          limit: PAGE,
+          limit: PAGE + 1,
         })
       : [];
 
+  const merged = pickPageItems<MainItem>(
+    records.map((message) => ({ seq: message.seq, message, report: null })),
+    reports.map((report) => ({ seq: report.seq, message: null, report })),
+    { limit: PAGE + 1, isFromEnd: true },
+  );
+
+  const picked = merged.slice(-PAGE);
+
   const own = await Promise.all(
-    records.map(async (message) => ({
-      seq: message.seq,
-      shown: await readHistoryMessage(tx, parts, message, CONVERSATION_THREAD_ID),
-    })),
+    picked.flatMap((item) =>
+      item.message === null ? [] : [readPlacedMessage(tx, parts, item.message)],
+    ),
   );
 
   const published = await readPublished(
     tx,
     parts,
-    reports.filter((report) => report.seq >= oldestSeq),
+    picked.flatMap((item) => (item.report === null ? [] : [item.report])),
   );
 
   const items = [...own, ...published].toSorted((first, second) => first.seq - second.seq);
+  const [oldest] = picked;
 
   return {
     threadID: CONVERSATION_THREAD_ID,
     subject: '',
     state: 'idle',
     items: items.map((item) => item.shown),
-    next: records.length === PAGE ? String(oldestSeq) : null,
+    next: merged.length > PAGE && oldest !== undefined ? String(oldest.seq) : null,
   };
 }
 
 interface Placed {
   readonly seq: number;
   readonly shown: ConversationMessage;
+}
+
+async function readPlacedMessage(
+  tx: ReadTx<ChatScope>,
+  parts: ThreadParts,
+  message: RecordedMessage,
+): Promise<Placed> {
+  const shown = await readHistoryMessage(tx, parts, message, CONVERSATION_THREAD_ID);
+
+  return { seq: message.seq, shown };
 }
 
 async function readPublished(

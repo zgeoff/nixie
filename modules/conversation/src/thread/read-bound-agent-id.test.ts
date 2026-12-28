@@ -124,3 +124,58 @@ test('it denies the original inbox once another agent answers than the first ope
 
   expect(original).toBeNull();
 });
+
+test('it refuses your message with no binding, and asks no model', async () => {
+  const ctx = await setupTest();
+
+  ctx.binding.agentID = null;
+
+  const posted = await ctx.you().act('conversation.post', { text: 'Are you there?' });
+  const retried = await ctx.you().act('conversation.retry', {});
+
+  await ctx.settle();
+
+  expect({ posted, retried, requests: ctx.requests.length }).toMatchObject({
+    posted: { kind: 'refused', refusal: { kind: 'unavailable' } },
+    retried: { kind: 'refused', refusal: { kind: 'unavailable' } },
+    requests: 0,
+  });
+});
+
+test('it asks no model when a result wakes a chat whose binding is gone', async () => {
+  const ctx = await setupTest();
+
+  const entered = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+
+  ctx.scriptMain(
+    { toolUses: [{ name: 'threads_create', input: { message: 'Count the pears.' } }] },
+    { text: 'I am on it.' },
+  );
+
+  ctx.scriptCheck({
+    text: 'Twelve pears.',
+    gate: held.promise,
+    when: () => {
+      entered.resolve();
+
+      return true;
+    },
+  });
+
+  await ctx.post('How many pears are there?');
+
+  await entered.promise;
+
+  await ctx.settle();
+
+  const before = ctx.requests.length;
+
+  ctx.binding.agentID = null;
+
+  held.resolve();
+
+  await ctx.settle();
+
+  expect(ctx.requests.length - before).toBe(0);
+});

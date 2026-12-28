@@ -24,8 +24,8 @@ async function setupTest() {
 
 test("it asks for a summary in the feature's words for blind work, and yours elsewhere", async () => {
   const ctx = await setupTest();
-  const blind = await ctx.readAsFeature((tx) => ctx.reader(tx, ctx.blindInboxID, { words: 100 }));
-  const original = await ctx.readAsFeature((tx) => ctx.reader(tx, 'conversation', { words: 100 }));
+  const blind = await ctx.writeAsFeature((tx) => ctx.reader(tx, ctx.blindInboxID, { words: 100 }));
+  const original = await ctx.writeAsFeature((tx) => ctx.reader(tx, 'conversation', { words: 100 }));
 
   expect({ blind, original }).toStrictEqual({
     blind:

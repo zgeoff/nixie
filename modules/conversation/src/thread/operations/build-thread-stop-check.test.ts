@@ -79,3 +79,70 @@ test('it says a thread that is not there is not found', async () => {
 
   expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'not-found' } });
 });
+
+test('it gives a check that was started from another no way into it by writing there', async () => {
+  const ctx = await setupTest();
+
+  const up = { threadID: '', message: 'A question for you.' };
+
+  ctx.asking.add('yard.mail');
+
+  // The parent stays open on its card while the check it started writes to it.
+  ctx.scriptCheck(
+    {
+      toolUses: [{ name: 'threads_create', input: { message: 'Plan the peas.' } }],
+      when: (request) => JSON.stringify(request.messages[0]).includes('Keep the gate code.'),
+    },
+    {
+      toolUses: [{ name: 'yard_mail', input: { to: 'Sam' } }],
+      when: (request) => JSON.stringify(request.messages[0]).includes('Keep the gate code.'),
+    },
+    {
+      toolUses: [{ name: 'threads_send', input: up }],
+      when: (request) => {
+        const asked = /From thread (?<asker>[\w-]+), written in thread/u.exec(
+          JSON.stringify(request.messages),
+        );
+
+        up.threadID = asked?.groups?.['asker'] ?? '';
+
+        return JSON.stringify(request.messages[0]).includes('Plan the peas.') && asked !== null;
+      },
+    },
+    { text: 'Noted.' },
+    { text: 'Noted again.' },
+    { text: 'Noted once more.' },
+    { text: 'And again.' },
+  );
+
+  const parent = await ctx.createThread('Keep the gate code.');
+
+  await ctx.settle();
+
+  const childInbox = ctx.inboxes.find((inbox) => inbox.threadID !== parent.threadID)?.inboxID ?? '';
+  const child = ctx.agentAt(childInbox);
+
+  const list = await child.act('conversation.find', {});
+  const page = await child.act('conversation.history', { threadID: parent.threadID });
+
+  const stopped = await child.act('conversation.stop-check', {
+    threadID: parent.threadID,
+    messageID: parent.startMessageID,
+  });
+
+  const threads = await ctx.readThreads();
+
+  expect({
+    wrote: up.threadID === parent.threadID,
+    listed: JSON.stringify(list).includes(parent.threadID),
+    page,
+    stopped,
+    state: threads.find((thread) => thread.threadID === parent.threadID)?.state,
+  }).toMatchObject({
+    wrote: true,
+    listed: false,
+    page: { kind: 'refused', refusal: { kind: 'not-found' } },
+    stopped: { kind: 'refused', refusal: { kind: 'not-found' } },
+    state: 'waiting',
+  });
+});

@@ -1,8 +1,12 @@
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, refuse } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
+import { ORIGINAL_MEMBERSHIP_ID } from '../../thread/constants.ts';
+import { readBoundAgentID } from '../../thread/read-bound-agent-id.ts';
+import { UNAVAILABLE } from '../constants.ts';
 import { isPastedPlaced } from '../schema/is-pasted-placed.ts';
 import {
   FILES_ISSUE,
@@ -35,7 +39,7 @@ const input = postInput
 export function buildChatPost(
   kit: ChatKit,
   chat: ChatThread,
-  options: Pick<CreateConversationOptions, 'readDeviceName' | 'readToolUses'>,
+  options: Pick<CreateConversationOptions, 'readAgentID' | 'readDeviceName' | 'readToolUses'>,
 ) {
   return kit.operation({
     description: 'Posts a message in the conversation.',
@@ -43,9 +47,18 @@ export function buildChatPost(
     output: postOutput,
     refusal: postRefusal,
     describeRefusal: (refusal) =>
-      refusal.kind === 'no-file'
-        ? 'The message holds a file you can no longer open. Post it without that file, or upload the file again.'
-        : 'The message holds more files of one kind than a message takes.',
+      match(refusal)
+        .with(
+          { kind: 'no-file' },
+          () =>
+            'The message holds a file you can no longer open. Post it without that file, or upload the file again.',
+        )
+        .with(
+          { kind: 'too-many-files' },
+          () => 'The message holds more files of one kind than a message takes.',
+        )
+        .with({ kind: 'unavailable' }, () => UNAVAILABLE)
+        .exhaustive(),
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: (asked) => ({
       sentence: 'Post a message in the conversation',
@@ -59,6 +72,12 @@ export function buildChatPost(
       approveLabel: 'Post',
     }),
     apply: async (tx, asked) => {
+      const agentID = await readBoundAgentID(tx, options, ORIGINAL_MEMBERSHIP_ID);
+
+      if (agentID === null) {
+        return refuse({ kind: 'unavailable' as const });
+      }
+
       const fileIDs = asked.files ?? [];
       const pasted = asked.pasted ?? [];
 

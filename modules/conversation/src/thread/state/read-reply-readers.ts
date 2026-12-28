@@ -4,7 +4,8 @@ import type { InboxRow } from '../types.ts';
 import { readMembershipID } from './read-membership-id.ts';
 import { readThreadRow } from './read-thread-row.ts';
 
-// Who reads what an inbox says: the thread's participants, and whoever asked for a check.
+// Who reads what an inbox says: the thread's participants, and whoever asked for a check that does
+// not report privately. A private report has no agent reader beyond the one who wrote it.
 export async function readReplyReaders(
   tx: ReadTx<ChatScope>,
   inbox: InboxRow,
@@ -17,7 +18,7 @@ export async function readReplyReaders(
 
   const participants = members.map((member) => member.membership_id);
 
-  if (inbox.kind !== 'check') {
+  if (inbox.kind !== 'check' || inbox.report_thread_id !== null) {
     return participants;
   }
 

@@ -5,7 +5,6 @@ import type { ChatScope } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { ORIGINAL_MEMBERSHIP_ID } from './constants.ts';
 import { readThreadInboxes } from './state/read-thread-inboxes.ts';
-import { readThreadRow } from './state/read-thread-row.ts';
 import type { ThreadParts } from './types.ts';
 import { writeInboxOpened } from './write-inbox-opened.ts';
 
@@ -41,9 +40,7 @@ export async function resolveRecipientInbox(
 
   const last = own.at(-1);
 
-  const thread = await readThreadRow(tx, recipient.threadID);
-
-  invariant(last !== undefined && thread !== undefined, 'a participant has had work on its thread');
+  invariant(last !== undefined, 'a participant has had work on its thread');
 
   const opened = await writeInboxOpened(tx, parts, {
     threadID: recipient.threadID,
@@ -56,7 +53,9 @@ export async function resolveRecipientInbox(
     isBlind: last.is_blind === 1,
     operations:
       last.operations === null ? null : storedOperations.parse(JSON.parse(last.operations)),
-    startedBy: thread.creator_inbox_id,
+
+    // What the work before could not do stays with its thread, so the follow-up starts from it.
+    startedBy: last.inbox_id,
   });
 
   return opened.inboxID;

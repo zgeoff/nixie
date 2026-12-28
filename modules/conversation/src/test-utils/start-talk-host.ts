@@ -1,7 +1,7 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createKernelPorts } from '@heynixie/kernel';
-import type { KernelPorts, Policy, ReadTx } from '@heynixie/kernel';
+import type { KernelPorts, Policy, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
 import type { ChatScope } from '../chat/types.ts';
@@ -21,6 +21,18 @@ const toolSchema = z.object({
 
 const turnSchema = z.object({ outcome: z.string().nullable(), tools: z.array(toolSchema) });
 const turnsSchema = z.array(turnSchema);
+
+// What the agent may do from one of its runner threads, in a test that acts as it does.
+const AGENT_OPERATIONS = [
+  'conversation.create',
+  'conversation.send',
+  'conversation.history',
+  'conversation.find',
+  'conversation.read',
+  'conversation.forget',
+  'conversation.stop-check',
+] as const;
+
 const THREAD = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
 
 type TalkHostOptions = Pick<
@@ -136,18 +148,9 @@ export async function startTalkHost(options: TalkHostOptions = {}) {
 
     // The agent as it acts from one of its runner threads.
     agentAt: (inboxID: string) =>
-      testHost.host.capability(
-        assistant,
-        [
-          'conversation.create',
-          'conversation.send',
-          'conversation.history',
-          'conversation.find',
-          'conversation.read',
-          'conversation.forget',
-        ],
-        { cause: [{ type: 'threads.thread', id: inboxID }] },
-      ),
+      testHost.host.capability(assistant, AGENT_OPERATIONS, {
+        cause: [{ type: 'threads.thread', id: inboxID }],
+      }),
     asking,
     jobs,
     updates,
@@ -262,9 +265,9 @@ export async function startTalkHost(options: TalkHostOptions = {}) {
     },
     readOpenedLog: () => testHost.readOpenedLog(),
 
-    // Runs a read as the feature does, for a reader that it hands its runner.
-    readAsFeature: <T>(read: (tx: ReadTx<ChatScope>) => Promise<T>) =>
-      testHost.write(parts.features[0], (tx) => read(tx)),
+    // Runs a write or a read as the feature does, for what it keeps or hands its runner.
+    writeAsFeature: <T>(write: (tx: WriteTx<ChatScope>) => Promise<T>) =>
+      testHost.write(parts.features[0], (tx) => write(tx)),
 
     // The ports the distribution wires, as it asks them.
     readInbox: (inboxID: string) =>
