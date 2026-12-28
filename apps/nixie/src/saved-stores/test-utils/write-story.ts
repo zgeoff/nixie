@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
@@ -15,6 +16,7 @@ import invariant from 'tiny-invariant';
 import { buildCheckoutPage } from '../../computer/test-utils/build-checkout-page.ts';
 import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
 import { writeStoreCopy } from '../../test-utils/write-store-copy.ts';
+import { AGENT_STORY } from './agent-story.ts';
 import { answerStoryFill } from './answer-story-fill.ts';
 import { buildSignUpPage } from './build-sign-up-page.ts';
 import {
@@ -34,6 +36,11 @@ import { writeStoryBackup } from './write-story-backup.ts';
 
 // Every part starts at the same instant with the key that opens saved stores.
 await readInstalledStore(STORY_START_MS, STORY_ROOT_KEY);
+
+// The first story in a process builds what later ones reuse: its test grew 290 MiB on CI, past the
+// unit lane's 200 MiB limit, and 8 MiB when it ran later. The agent part, which runs the most kinds
+// of turn, pays that here, before any part's test.
+await writeWarmStory();
 
 export interface WrittenStory {
   // The part's name, which names its folder in a saved store.
@@ -217,4 +224,15 @@ export async function writeStory(
   };
 
   return { name: partName, dataPath, saved, lines, logged };
+}
+
+// Writes the agent part in a folder that it then removes.
+async function writeWarmStory(): Promise<void> {
+  const folder = await mkdtemp(join(tmpdir(), 'nixie-story-warm-'));
+
+  try {
+    await writeStory(join(folder, 'story'), AGENT_STORY, new Map());
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 }
