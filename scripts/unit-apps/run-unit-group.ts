@@ -1,5 +1,4 @@
 import { readdirSync } from 'node:fs';
-import { $ } from 'bun';
 
 const group = process.argv.at(2);
 
@@ -17,4 +16,9 @@ if (paths.length === 0) {
   throw new Error(`No paths for the ${group} unit tests.`);
 }
 
-await $`bun run test ${paths}`;
+const tests = Bun.spawn(['bun', 'run', 'test', ...paths], {
+  stdout: 'inherit',
+  stderr: 'inherit',
+});
+
+process.exitCode = await tests.exited;

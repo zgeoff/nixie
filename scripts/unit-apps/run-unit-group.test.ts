@@ -21,34 +21,33 @@ function setupTest() {
 test.each([
   { group: 'apps', paths: ['./adapters', './apps'] },
   { group: 'checks', paths: ['./apps-extra', './list.ts', './package.json', './root.test.ts'] },
-])('it passes the $group paths to the test runner', async (ctx) => {
-  const fixture = setupTest();
+])('it passes the $group paths to the test runner', async (row) => {
+  const ctx = setupTest();
 
-  mkdirSync(join(fixture.folder, 'apps'));
-  mkdirSync(join(fixture.folder, 'adapters'));
-  mkdirSync(join(fixture.folder, 'apps-extra'));
-  writeFileSync(join(fixture.folder, 'root.test.ts'), '');
+  mkdirSync(join(ctx.folder, 'apps'));
+  mkdirSync(join(ctx.folder, 'adapters'));
+  mkdirSync(join(ctx.folder, 'apps-extra'));
+  writeFileSync(join(ctx.folder, 'root.test.ts'), '');
 
-  const paths = await $`bun ${fixture.script} ${ctx.group}`.cwd(fixture.folder).quiet().text();
+  const paths = await $`bun ${ctx.script} ${row.group}`.cwd(ctx.folder).quiet().text();
 
-  expect(paths.trim()).toBe(JSON.stringify(ctx.paths));
+  expect(paths.trim()).toBe(JSON.stringify(row.paths));
 });
 
 test.each(['apps', 'unknown'])('it refuses to run the whole suite for %s', async (group) => {
-  const fixture = setupTest();
+  const ctx = setupTest();
 
-  const result = await $`bun ${fixture.script} ${group}`.cwd(fixture.folder).quiet().nothrow();
+  const result = await $`bun ${ctx.script} ${group}`.cwd(ctx.folder).quiet().nothrow();
 
-  expect(result.exitCode).not.toBe(0);
-  expect(result.stdout.toString()).toBe('');
+  expect([result.exitCode, result.stdout.toString()]).toStrictEqual([1, '']);
 });
 
 test('it fails the job when the tests fail', async () => {
-  const fixture = setupTest();
+  const ctx = setupTest();
 
-  writeFileSync(join(fixture.folder, 'list.ts'), 'process.exit(1)');
+  writeFileSync(join(ctx.folder, 'list.ts'), "console.log('failed once'); process.exit(7)");
 
-  const result = await $`bun ${fixture.script} checks`.cwd(fixture.folder).quiet().nothrow();
+  const result = await $`bun ${ctx.script} checks`.cwd(ctx.folder).quiet().nothrow();
 
-  expect(result.exitCode).not.toBe(0);
+  expect([result.exitCode, result.stdout.toString()]).toStrictEqual([7, 'failed once\n']);
 });
