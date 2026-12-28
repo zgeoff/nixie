@@ -90,7 +90,7 @@ function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
     Object.hasOwn(item, earlier.field) && matches(item);
 
   const found =
-    earlier.from === 'reminders_list'
+    selected && isNewestFirst(selected)
       ? records.find((item) => matchesField(item))
       : records.findLast((item) => matchesField(item));
 
@@ -153,4 +153,38 @@ function listItems(result: ToolResult, field: string): readonly unknown[] {
   );
 
   return Object.hasOwn(value, field) ? [...listed, { ...result.input, ...value }] : listed;
+}
+
+const NEWEST_FIRST = new Set([
+  'calls_list',
+  'coding_list',
+  'gmail_search',
+  'images_list',
+  'mail_list',
+  'memory_notices',
+  'notebook_versions',
+  'reminders_list',
+  'results_read',
+  'skills_notices',
+  'tasks_notices',
+  'tasks_runs',
+  'texts_list',
+]);
+
+function isNewestFirst(result: ToolResult): boolean {
+  if (result.name === 'notebook_list') {
+    return result.input['order'] !== 'oldest';
+  }
+
+  if (result.name === 'log_read') {
+    return result.input['newestFirst'] === true || result.input['query'] !== undefined;
+  }
+
+  if (result.name === 'moments_find') {
+    const query = result.input['query'];
+
+    return typeof query !== 'string' || query.trim() === '';
+  }
+
+  return NEWEST_FIRST.has(result.name);
 }

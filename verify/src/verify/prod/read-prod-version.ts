@@ -49,36 +49,16 @@ export async function readProdVersion(env: Env): Promise<{ version: string }> {
     podImage: getNixieImage(pod.spec.containers),
     templateImage: getNixieImage(statefulSet.spec.template.spec.containers),
     isReady: pod.status.conditions.some(isReadyCondition),
+    generation: statefulSet.metadata?.generation,
+    observedGeneration: statefulSet.status?.observedGeneration,
+    currentRevision: statefulSet.status?.currentRevision,
+    updateRevision: statefulSet.status?.updateRevision,
+    podRevision: pod.metadata?.labels?.['controller-revision-hash'],
     expected: expected === '' ? undefined : expected,
   });
 
   if (picked.kind === 'refused') {
     throw new WringerError('check-failed', { message: picked.message });
-  }
-
-  const generation = statefulSet.metadata?.generation;
-  const observedGeneration = statefulSet.status?.observedGeneration;
-  const currentRevision = statefulSet.status?.currentRevision;
-  const updateRevision = statefulSet.status?.updateRevision;
-  const podRevision = pod.metadata?.labels?.['controller-revision-hash'];
-  const unfinished = `nixie's pod runs ${picked.version}, but the rollout has not finished`;
-
-  if (generation === undefined || observedGeneration !== generation) {
-    throw new WringerError('check-failed', {
-      message: `${unfinished}: generation ${generation ?? 'unknown'}, observed ${observedGeneration ?? 'unknown'}`,
-    });
-  }
-
-  if (updateRevision === undefined || updateRevision === '' || currentRevision !== updateRevision) {
-    throw new WringerError('check-failed', {
-      message: `${unfinished}: StatefulSet revision ${currentRevision ?? 'unknown'}, update revision ${updateRevision ?? 'unknown'}`,
-    });
-  }
-
-  if (podRevision !== updateRevision) {
-    throw new WringerError('check-failed', {
-      message: `${unfinished}: pod revision ${podRevision ?? 'unknown'}, update revision ${updateRevision}`,
-    });
   }
 
   return { version: picked.version };

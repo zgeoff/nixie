@@ -3,6 +3,86 @@ import { buildCallReplies } from './build-call-replies.ts';
 import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
 import { getReplyContent } from './test-utils/get-reply-content.ts';
 
+test('it takes the newest skill change from a bare list', () => {
+  const body = buildScriptedBody([
+    {
+      name: 'skills_notices',
+      input: {},
+      result: '[{"name":"Tea","changeID":"new"},{"name":"Tea","changeID":"old"}]',
+    },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'open',
+        input: { changeID: { from: 'skills_notices', where: { name: 'Tea' }, field: 'changeID' } },
+      },
+    ],
+  });
+
+  expect(getReplyContent(reply, body)).toStrictEqual({ name: 'open', input: { changeID: 'new' } });
+});
+
+test.each([
+  ['images_list', {}, 'images', [{ name: 'Tea' }, 'imageID', 'new', 'old', 'new']],
+  ['moments_find', {}, 'moments', [{ title: 'Tea' }, 'momentID', 'new', 'old', 'new']],
+  [
+    'moments_find',
+    { query: 'Tea' },
+    'moments',
+    [{ title: 'Tea' }, 'momentID', 'old', 'new', 'new'],
+  ],
+  ['calls_list', {}, 'calls', [{ startedBy: 'user' }, 'callID', 'new', 'old', 'new']],
+  ['notebook_versions', { noteID: 'note' }, 'versions', [{ actorID: 'you' }, 'version', 3, 2, 3]],
+  ['notebook_list', {}, 'notes', [{ title: 'Tea' }, 'noteID', 'new', 'old', 'new']],
+  [
+    'notebook_list',
+    { order: 'oldest' },
+    'notes',
+    [{ title: 'Tea' }, 'noteID', 'old', 'new', 'new'],
+  ],
+  [
+    'log_read',
+    { newestFirst: true },
+    'entries',
+    [{ who: 'user' }, 'messageID', 'new', 'old', 'new'],
+  ],
+  ['log_read', {}, 'entries', [{ who: 'user' }, 'messageID', 'old', 'new', 'new']],
+  ['log_read', { query: 'Tea' }, 'entries', [{ who: 'user' }, 'messageID', 'new', 'old', 'new']],
+  ['instructions_versions', {}, 'versions', [{ actorID: 'you' }, 'version', 2, 3, 3]],
+  ['tasks_list', {}, 'tasks', [{ name: 'Tea' }, 'taskID', 'old', 'new', 'new']],
+  ['coding_list', {}, 'sessions', [{ name: 'Tea' }, 'codingID', 'new', 'old', 'new']],
+  ['gmail_search', {}, 'messages', [{ subject: 'Tea' }, 'messageID', 'new', 'old', 'new']],
+  ['mail_list', {}, 'mails', [{ subject: 'Tea' }, 'mailID', 'new', 'old', 'new']],
+  ['memory_notices', {}, 'notices', [{ actorID: 'you' }, 'noticeID', 'new', 'old', 'new']],
+  ['results_read', {}, 'results', [{ name: 'Tea' }, 'actionID', 'new', 'old', 'new']],
+  ['tasks_notices', {}, 'notices', [{ name: 'Tea' }, 'changeID', 'new', 'old', 'new']],
+  ['tasks_runs', {}, 'runs', [{ taskID: 'tea' }, 'runID', 'new', 'old', 'new']],
+  ['texts_list', {}, 'texts', [{ from: 'Tea' }, 'textID', 'new', 'old', 'new']],
+  ['fields_list', {}, 'fields', [{ name: 'Tea' }, 'fieldID', 'old', 'new', 'new']],
+] as const)('it takes the newest match from %s with input %j', (from, input, key, values) => {
+  const [where, field, first, last, expected] = values;
+
+  const result = JSON.stringify({
+    [key]: [
+      { ...where, [field]: first },
+      { ...where, [field]: last },
+    ],
+  });
+
+  const body = buildScriptedBody([{ name: from, input, result }]);
+
+  const [reply] = buildCallReplies({
+    calls: [{ name: 'open', input: { value: { from, where, field } } }],
+  });
+
+  expect(getReplyContent(reply, body)).toStrictEqual({
+    name: 'open',
+    input: { value: expected },
+  });
+});
+
 test.each([
   { input: {}, result: '[]' },
   { input: {}, result: 'Refused' },

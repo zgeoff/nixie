@@ -10,7 +10,7 @@ function setupTest() {
 
   updateEnv('PATH', folder);
 
-  const writeKubectl = (status: unknown, podRevision?: string) => {
+  const writeKubectl = (podRevision: string) => {
     const spec = { containers: [{ name: 'nixie', image: 'example.test/nixie:2.4.0' }] };
 
     const pod = {
@@ -19,7 +19,11 @@ function setupTest() {
       status: { conditions: [{ type: 'Ready', status: 'True' }] },
     };
 
-    const statefulSet = { metadata: { generation: 4 }, spec: { template: { spec } }, status };
+    const statefulSet = {
+      metadata: { generation: 4 },
+      spec: { template: { spec } },
+      status: { observedGeneration: 4, currentRevision: 'green', updateRevision: 'green' },
+    };
 
     writeFileSync(
       join(folder, 'kubectl'),
@@ -38,49 +42,20 @@ function setupTest() {
   return { writeKubectl, env: { NIXIE_PROD_KUBECONFIG: join(folder, 'unused') } };
 }
 
-test.each([
-  [
-    'generation',
-    { observedGeneration: 3, currentRevision: 'blue', updateRevision: 'blue' },
-    'blue',
-  ],
-  [
-    'StatefulSet revision',
-    { observedGeneration: 4, currentRevision: 'blue', updateRevision: 'green' },
-    'green',
-  ],
-  [
-    'pod revision',
-    { observedGeneration: 4, currentRevision: 'green', updateRevision: 'green' },
-    'blue',
-  ],
-  ['generation', { currentRevision: 'green', updateRevision: 'green' }, 'green'],
-  ['StatefulSet revision', { observedGeneration: 4 }, undefined],
-  [
-    'pod revision',
-    { observedGeneration: 4, currentRevision: 'green', updateRevision: 'green' },
-    undefined,
-  ],
-] as const)(
-  'it refuses a ready pod on the same image with a stale or missing %s (status %j, pod %s)',
-  async (reason, status, podRevision) => {
-    const ctx = setupTest();
+test('it reports the stale revision of a ready pod on the template image', async () => {
+  const ctx = setupTest();
 
-    ctx.writeKubectl(status, podRevision);
+  ctx.writeKubectl('blue');
 
-    await expect(readProdVersion(ctx.env)).rejects.toThrow(
-      `nixie's pod runs 2.4.0, but the rollout has not finished: ${reason}`,
-    );
-  },
-);
+  await expect(readProdVersion(ctx.env)).rejects.toThrow(
+    "nixie's pod runs 2.4.0, but the rollout has not finished: pod revision blue, update revision green",
+  );
+});
 
 test('it returns the version when the ready pod matches the observed rollout', async () => {
   const ctx = setupTest();
 
-  ctx.writeKubectl(
-    { observedGeneration: 4, currentRevision: 'green', updateRevision: 'green' },
-    'green',
-  );
+  ctx.writeKubectl('green');
 
   const result = await readProdVersion(ctx.env);
 
