@@ -519,6 +519,42 @@ test('it checks a queued reply against Gmail after forgetting the local message 
   });
 });
 
+test('it applies a new rule to the queued recipient and account after the original is gone', async () => {
+  const ctx = await setupTest();
+  const messageID = await ctx.takeIn({ from: 'sam@example.org', subject: 'The ladder' });
+
+  await ctx.act('kernel.pause');
+
+  const queued = await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
+
+  await ctx.forgetLocal({ type: 'google.message', id: messageID });
+
+  const denied: string[] = [];
+
+  ctx.rules.rule = (input) => {
+    if (
+      input.operation === 'google.mail-reply' &&
+      input.impact.destinations.some((place) => place.id === 'sam@example.org') &&
+      input.impact.uses?.some((item) => item.id === ctx.accountID)
+    ) {
+      denied.push(input.operation);
+
+      return 'deny';
+    }
+
+    return 'allow';
+  };
+
+  await ctx.act('kernel.resume');
+  await ctx.advance(5000);
+
+  expect({ queued: queued.kind, denied, sent: ctx.readSent() }).toStrictEqual({
+    queued: 'sending',
+    denied: ['google.mail-reply'],
+    sent: [],
+  });
+});
+
 test('it refuses a queued reply when the live recipient changed after the local mail was forgotten', async () => {
   const ctx = await setupTest();
 
@@ -909,57 +945,75 @@ test('it sends from the account of a thread that is held to one of two', async (
   expect(named.kind).toBe('done');
 });
 
-test('it catches an early reply after settling a forgotten queued mail without restoring it', async () => {
-  const ctx = await setupTest();
+test.each(['before', 'after'])(
+  'it catches an early reply when the message goes %s a probe past the reply deadline',
+  async (timing) => {
+    const ctx = await setupTest();
 
-  ctx.google.hooks.isSilent = (request, when) =>
-    when === 'after' && request.address === ctx.sendAddress;
+    ctx.google.hooks.isSilent = (request, when) =>
+      when === 'after' && request.address === ctx.sendAddress;
 
-  await ctx.actOverTime('google.mail-send', ctx.mail, [{ type: 'threads.thread', id: 'home' }]);
+    const startedAtMs = ctx.clock.now();
 
-  const feature = ctx.getFeature().feature;
-  const host = ctx.getHost();
+    await ctx.actOverTime('google.mail-send', { ...ctx.mail, replyWake: '4m' }, [
+      { type: 'threads.thread', id: 'home' },
+    ]);
 
-  const queued = await host.read(feature, (tx) =>
-    tx.db.selectFrom('google_sent').select('message_id').executeTakeFirstOrThrow(),
-  );
+    const feature = ctx.getFeature().feature;
+    const host = ctx.getHost();
 
-  const subject = { type: 'google.message', id: queued.message_id };
+    const queued = await host.read(feature, (tx) =>
+      tx.db.selectFrom('google_sent').select('message_id').executeTakeFirstOrThrow(),
+    );
 
-  const forgotten = await ctx.act('kernel.forget', { subject });
+    const subject = { type: 'google.message', id: queued.message_id };
 
-  invariant(forgotten.kind === 'done', 'the queued message was forgotten');
+    if (timing === 'before') {
+      await ctx.forgetLocal(subject);
+    }
 
-  const [sent] = ctx.readSent();
+    const [sent] = ctx.readSent();
 
-  invariant(sent !== undefined, 'Gmail accepted the mail');
+    invariant(sent !== undefined, 'Gmail accepted the mail');
 
-  ctx.mailbox.deliver({ subject: 'Re: The ladder', threadID: sent.threadID });
+    ctx.mailbox.deliver({ subject: 'Re: The ladder', threadID: sent.threadID });
 
-  await ctx.advance(120_000);
+    // Advance history past the reply before the probe, then settle before the next poll.
+    await ctx.advance(startedAtMs + 330_000 - ctx.clock.now());
 
-  const before = await ctx.readWakes();
+    const before = await ctx.readWakes();
 
-  await ctx.advance(300_000);
-  await ctx.advance(120_000);
-  await ctx.advance(120_000);
+    await ctx.advance(60_000);
 
-  const state = await host.read(feature, (tx) => tx.readSubjectState(subject));
-  const receipts = await host.readKindPayloads('google.mail-sent');
-  const wakes = await ctx.readWakes();
+    const pending = await host.read(feature, (tx) =>
+      tx.db.selectFrom('google_sent').select(['event_id', 'is_read']).executeTakeFirstOrThrow(),
+    );
 
-  expect(before).toStrictEqual([]);
+    if (timing === 'after') {
+      await ctx.forgetLocal(subject);
+    }
 
-  expect(
-    receipts.map((receipt) => (receipt.kind === 'present' ? receipt.payload : null)),
-  ).toStrictEqual([{ threadGoogleID: sent.threadID }]);
+    await ctx.advance(120_000);
+    await ctx.advance(120_000);
 
-  expect(state).toBe('erased');
+    const state = await host.read(feature, (tx) => tx.readSubjectState(subject));
+    const receipts = await host.readKindPayloads('google.mail-sent');
+    const wakes = await ctx.readWakes();
 
-  expect(ctx.listNotices()).toMatchObject([
-    { kind: 'done', value: { messageID: subject.id, threadID: null } },
-  ]);
+    expect(before).toStrictEqual([]);
+    expect(pending).toStrictEqual({ event_id: expect.any(String), is_read: 0 });
 
-  expect(ctx.readSent()).toHaveLength(1);
-  expect(wakes).toStrictEqual(['Re: The ladder']);
-});
+    expect(
+      receipts.map((receipt) => (receipt.kind === 'present' ? receipt.payload : null)),
+    ).toStrictEqual([{ threadGoogleID: sent.threadID }]);
+
+    expect(state).toBe('erased');
+
+    expect(ctx.listNotices()).toMatchObject([
+      { kind: 'done', value: { messageID: subject.id, replyWakesUntilMs: startedAtMs + 240_000 } },
+    ]);
+
+    expect(ctx.readSent()).toHaveLength(1);
+    expect(wakes).toStrictEqual(['Re: The ladder']);
+  },
+);

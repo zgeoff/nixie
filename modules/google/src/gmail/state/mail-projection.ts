@@ -35,7 +35,7 @@ const receiptPayload = z.object({ threadGoogleID: z.string().min(1).optional() }
 const sentClear = z.object({
   threadDigest: z.string().min(1),
 
-  // An account receipt for a message forgotten while the send was out.
+  // An account receipt names the message whose replies the poll must catch.
   messageID: z.string().min(1).optional(),
 });
 

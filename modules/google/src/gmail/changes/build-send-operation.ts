@@ -355,9 +355,9 @@ export function buildSendOperation<Input>(
 
         const isErased = (await tx.readSubjectState(subject)) === 'erased';
 
-        if (gone !== null && isErased) {
-          // An answer may have passed the poll before Gmail confirmed the send. Keep only the
-          // thread for the account's next poll, and only while the sender still waits.
+        if (gone !== null && (isErased || untilMs !== null)) {
+          // The poll must catch replies even if you forget the message before the next poll.
+          // A reply can have arrived in time even when Gmail confirms the send after the deadline.
           const account = { type: ACCOUNT_SUBJECT_TYPE, id: intent.accountID } as const;
 
           if ((await tx.readSubjectState(account)) === 'present') {
@@ -365,10 +365,7 @@ export function buildSendOperation<Input>(
               kind: MAIL_KINDS.sent,
               subject: account,
               clear: { ...gone.clear, messageID: subject.id },
-              payload:
-                untilMs !== null && untilMs > tx.nowMs
-                  ? { threadGoogleID: gone.payload.threadGoogleID }
-                  : {},
+              payload: untilMs === null ? {} : { threadGoogleID: gone.payload.threadGoogleID },
             });
           }
         } else if (gone !== null) {

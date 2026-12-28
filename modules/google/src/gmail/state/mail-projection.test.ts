@@ -77,14 +77,20 @@ test('it keeps a sent mail with its thread, and where the poll is', async () => 
 });
 
 test.each([
-  { title: 'with a reply wait', hasWait: true, erased: false },
-  { title: 'without a reply wait', hasWait: false, erased: false },
-  { title: 'after account erasure', hasWait: true, erased: true },
+  { title: 'with a reply wait', hasWait: true, erased: false, late: false },
+  { title: 'when the message goes after the receipt', hasWait: true, erased: false, late: true },
+  { title: 'without a reply wait', hasWait: false, erased: false, late: false },
+  { title: 'after account erasure', hasWait: true, erased: true, late: false },
 ])('it rebuilds a late receipt $title', async (row) => {
   const ctx = await setupTest();
 
   await ctx.queue();
-  await ctx.erase({ subject: { type: 'google.message', id: 'msg-1' } });
+
+  const subject = { type: 'google.message', id: 'msg-1' };
+
+  if (!row.late) {
+    await ctx.erase({ subject });
+  }
 
   const receipt = await ctx.append(
     {
@@ -95,6 +101,10 @@ test.each([
     },
     2000,
   );
+
+  if (row.late) {
+    await ctx.erase({ subject });
+  }
 
   if (row.erased) {
     await ctx.erase({ subject: { type: 'google.account', id: 'acc-1' } });
