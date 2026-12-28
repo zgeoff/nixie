@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.189.2](https://github.com/zgeoff/nixie/compare/v0.189.1...v0.189.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* preserve approvals, scheduled skips and message state ([#2863](https://github.com/zgeoff/nixie/issues/2863)) ([3a5970d](https://github.com/zgeoff/nixie/commit/3a5970dd13bbf2cd6b123e7992974ecde2c19416))
+
 ## [0.189.1](https://github.com/zgeoff/nixie/compare/v0.189.0...v0.189.1) (2026-12-28)
 
 

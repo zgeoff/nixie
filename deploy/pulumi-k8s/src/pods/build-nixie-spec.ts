@@ -47,7 +47,9 @@ export function buildNixieSpec(inputs: NixieSpecInputs): types.input.apps.v1.Sta
           { name: 'data', persistentVolumeClaim: { claimName: inputs.claim } },
           { name: 'config', configMap: { name: inputs.configMap } },
           { name: 'secrets', secret: { secretName: inputs.secret, defaultMode: 0o440 } },
-          { name: 'tmp', emptyDir: { medium: 'Memory', sizeLimit: '64Mi' } },
+
+          // SQLite saves pages in /tmp while rebuilding a projection. Its journal can span gigabytes.
+          { name: 'tmp', emptyDir: {} },
         ],
       },
     },
