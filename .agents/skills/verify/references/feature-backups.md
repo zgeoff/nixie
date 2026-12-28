@@ -1,7 +1,7 @@
 # backups
 
 The user backs nixie up into a folder and restores one, with commands on the host. The client
-mentions backups only when the user forgets something.
+mentions backups only when the user forgets something or locks a secret.
 
 ## Sub-features
 
@@ -10,8 +10,8 @@ mentions backups only when the user forgets something.
   restore refuses a damaged backup and leaves the store as it was.
 - before-forget: before you confirm, check for a warning that older backups may still hold the text.
 - after-forget: check that the item's words are gone. A forgotten message leaves a line that says it
-  was forgotten. Where the page shows a warning after the forget, check that it says restoring an
-  older backup can bring the item back. Check that no line offers to update a backup.
+  was forgotten. For each kind of item listed below, check that its own page warns that restoring an
+  older backup can bring it back. Check that no line offers to update a backup.
 
 ## How a user reaches it
 
