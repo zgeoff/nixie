@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { WriteTx } from '@heynixie/kernel';
+import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import type { SendingAction } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import type { ChatKit, ChatScope } from '../../chat/types.ts';
@@ -7,6 +7,7 @@ import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { ASSIGNMENT_SUBJECT, THREAD_KINDS } from '../constants.ts';
 import { readBoundAgentID } from '../read-bound-agent-id.ts';
 import { readCaller } from '../read-caller.ts';
+import { readSubject } from '../read-subject.ts';
 import { readThreadAccess } from '../read-thread-access.ts';
 import { resolveRecipientInbox } from '../resolve-recipient-inbox.ts';
 import type { Recipient } from '../resolve-recipient-inbox.ts';
@@ -20,6 +21,7 @@ import { readIsWaitCycle } from '../state/read-is-wait-cycle.ts';
 import { readMembershipID } from '../state/read-membership-id.ts';
 import { readParticipants } from '../state/read-participants.ts';
 import { readReplyReaders } from '../state/read-reply-readers.ts';
+import { readThreadRow } from '../state/read-thread-row.ts';
 import type { Caller, CallerInbox, ThreadParts } from '../types.ts';
 import { writeDeliveryLinked } from '../write-delivery-linked.ts';
 import { writePostDelivered } from '../write-post-delivered.ts';
@@ -55,11 +57,18 @@ export function buildThreadSend(kit: ChatKit, parts: ThreadParts) {
     content: ['message'],
     describeRefusal: (refusal) => REFUSALS[refusal.kind],
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
-    describe: (asked) => ({
-      sentence: 'Write in a thread',
-      fields: asked.message.trim() === '' ? [] : [{ label: 'Message', value: asked.message }],
-      approveLabel: 'Send',
-    }),
+    describe: async (asked, tx) => {
+      const destination = await readDestination(tx, parts, asked.threadID);
+
+      return {
+        sentence: 'Write in a thread',
+        fields: [
+          { label: 'Thread', value: destination },
+          ...(asked.message.trim() === '' ? [] : [{ label: 'Message', value: asked.message }]),
+        ],
+        approveLabel: 'Send',
+      };
+    },
     apply: async (tx, asked) => {
       const caller = await readCaller(tx, parts.options, {
         actorID: tx.action.actor.id,
@@ -73,6 +82,27 @@ export function buildThreadSend(kit: ChatKit, parts: ThreadParts) {
         : done({ threadID: asked.threadID, messageID: sent.messageID });
     },
   });
+}
+
+// What the card calls the thread written in. The card is the user's, who may read every thread.
+async function readDestination(
+  tx: ReadTx<ChatScope>,
+  parts: ThreadParts,
+  threadID: string,
+): Promise<string> {
+  if (threadID === CONVERSATION_THREAD_ID) {
+    return 'Your chat';
+  }
+
+  const thread = await readThreadRow(tx, threadID);
+
+  if (thread === undefined) {
+    return 'A thread that is not there';
+  }
+
+  const subject = await readSubject(tx, parts, threadID);
+
+  return subject === '' ? 'A thread whose first message is forgotten' : subject;
 }
 
 interface Sending {

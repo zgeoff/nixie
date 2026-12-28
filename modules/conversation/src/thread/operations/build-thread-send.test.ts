@@ -48,6 +48,11 @@ test('it answers a message after the check finished in a follow-up that reports 
     main: ['How many pears are there?', 'I am on it.', 'There are 12 pears.'],
     isToldBefore: true,
   });
+
+  // The follow-up leaves the thread's link where the request was.
+  const listed = await ctx.readThreads();
+
+  expect(listed[0]?.origin).toStrictEqual(thread?.origin);
 });
 
 test('it gives a message to the check that runs, which answers it before it finishes', async () => {
@@ -353,4 +358,82 @@ test('it answers your message while a check is in the middle of a request', asyn
   await ctx.settle();
 
   expect(whileHeld).toStrictEqual(['Are you there?', 'Yes?']);
+});
+
+test('it names the thread on the card that writes in it', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('conversation.send');
+
+  const next = { threadID: '', message: 'And the plums?' };
+
+  ctx.scriptMain(
+    {
+      toolUses: [{ name: 'threads_create', input: { message: 'Count the pears.\nAll of them.' } }],
+    },
+    { text: 'I am on it.' },
+    {
+      toolUses: [{ name: 'threads_send', input: next }],
+      when: (request) => {
+        const started = /threadID\W+(?<thread>[0-9a-f-]{36})/u.exec(
+          JSON.stringify(request.messages),
+        );
+
+        next.threadID = started?.groups?.['thread'] ?? '';
+
+        return started !== null;
+      },
+    },
+    { text: 'It waits for your Send.' },
+  );
+
+  ctx.scriptCheck({ text: 'Twelve pears.' });
+
+  await ctx.post('How many pears are there?');
+  await ctx.settle();
+
+  const [card] = await ctx.readQuestions();
+
+  expect(card?.description).toMatchObject({
+    value: {
+      fields: [
+        { label: 'Thread', value: 'Count the pears.' },
+        { label: 'Message', value: 'And the plums?' },
+      ],
+    },
+  });
+});
+
+test('it names your chat on the card of a check that writes there', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('conversation.send');
+
+  ctx.scriptMain(
+    { toolUses: [{ name: 'threads_create', input: { message: 'Count the pears.' } }] },
+    { text: 'I am on it.' },
+  );
+
+  ctx.scriptCheck(
+    {
+      toolUses: [
+        { name: 'threads_send', input: { threadID: 'conversation', message: 'Which tree?' } },
+      ],
+    },
+    { text: 'It waits.' },
+  );
+
+  await ctx.post('How many pears are there?');
+  await ctx.settle();
+
+  const [card] = await ctx.readQuestions();
+
+  expect(card?.description).toMatchObject({
+    value: {
+      fields: [
+        { label: 'Thread', value: 'Your chat' },
+        { label: 'Message', value: 'Which tree?' },
+      ],
+    },
+  });
 });

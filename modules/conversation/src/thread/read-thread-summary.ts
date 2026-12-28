@@ -3,9 +3,9 @@ import { match } from 'ts-pattern';
 import type { ChatScope } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { ASSIGNMENT_SUBJECT } from './constants.ts';
+import { readSubject } from './read-subject.ts';
 import type { ThreadSummary } from './schema/summary-schema.ts';
 import { readInboxRow } from './state/read-inbox-row.ts';
-import { readMessageText } from './state/read-message-text.ts';
 import { readPublications } from './state/read-publications.ts';
 import { readThreadInboxes } from './state/read-thread-inboxes.ts';
 import type { Caller, InboxRow, ThreadParts, ThreadRow } from './types.ts';
@@ -79,27 +79,6 @@ async function readOrigin(
   const row = await readInboxRow(tx, creator);
 
   return row === undefined ? null : { threadID: row.thread_id, messageID };
-}
-
-const MAX_SUBJECT = 80;
-
-// The first line of the first message, which is empty once that is forgotten.
-async function readSubject(
-  tx: ReadTx<ChatScope>,
-  parts: Pick<ThreadParts, 'chat'>,
-  threadID: string,
-): Promise<string> {
-  const [first] = await readPublications(tx, { threadID, isOldestFirst: true, limit: 1 });
-
-  if (first === undefined) {
-    return '';
-  }
-
-  const text = await readMessageText(tx, parts, first.inbox_id, first.message_id);
-
-  const [line = ''] = (text ?? '').trim().split('\n');
-
-  return [...line].slice(0, MAX_SUBJECT).join('');
 }
 
 async function readState(

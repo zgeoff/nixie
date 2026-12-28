@@ -57,7 +57,10 @@ export function buildThreadCreate(kit: ChatKit, parts: ThreadParts) {
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: (asked) => ({
       sentence: 'Start a thread',
-      fields: asked.message.trim() === '' ? [] : [{ label: 'Message', value: asked.message }],
+      fields: [
+        ...(asked.message.trim() === '' ? [] : [{ label: 'Message', value: asked.message }]),
+        { label: 'Tools', value: renderTools(asked) },
+      ],
       approveLabel: 'Start',
     }),
     apply: async (tx, asked) => {
@@ -75,11 +78,23 @@ export function buildThreadCreate(kit: ChatKit, parts: ThreadParts) {
       const created = await writeThreadCreated(tx, parts, planned.plan, {
         asked,
         action: tx.action,
+        askedSeq: tx.action.startedSeq,
       });
 
       return created.kind === 'refused' ? refuse(created.refusal) : done(created.value);
     },
   });
+}
+
+// The tools the start card lists. Left out, a check has what the work that asks has.
+function renderTools(asked: CreateInput): string {
+  const tools = asked.blind === true ? [] : asked.tools;
+
+  if (tools === undefined) {
+    return 'All that the assistant has here';
+  }
+
+  return tools.length === 0 ? 'None' : tools.join(', ');
 }
 
 interface CreatePlan {
@@ -189,6 +204,9 @@ async function readHasEach(
 interface Creating {
   readonly asked: CreateInput;
   readonly action: SendingAction;
+
+  // Where the log stood as the start was asked for, however long its card then waited.
+  readonly askedSeq: number;
 }
 
 type Created =
@@ -216,7 +234,10 @@ async function writeThreadCreated(
     subject: { type: THREAD_SUBJECT, id: threadID },
     clear: {
       creatorInboxID: sender,
-      originMessageID: sender === null ? null : await readAskingMessageID(tx, parts, sender),
+      originMessageID:
+        sender === null
+          ? null
+          : await readAskingMessageID(tx, parts, { inboxID: sender, askedSeq: creating.askedSeq }),
     },
   });
 
@@ -297,13 +318,20 @@ async function writeThreadCreated(
   };
 }
 
-// The user's newest message that the asking agent holds, which its thread's status link sits beside.
+interface Asking {
+  readonly inboxID: string;
+  readonly askedSeq: number;
+}
+
+// The user's newest message that the asking agent held as it asked, which its thread's status link
+// sits beside. One sent while a card waited is about something else.
 async function readAskingMessageID(
   tx: WriteTx<ChatScope>,
   parts: ThreadParts,
-  inboxID: string,
+  asking: Asking,
 ): Promise<string | null> {
-  const query = { isNewest: true, isFromUser: true, limit: 1 } as const;
+  const inboxID = asking.inboxID;
+  const query = { isNewest: true, isFromUser: true, toSeq: asking.askedSeq, limit: 1 } as const;
 
   const [message] = await match(inboxID)
     .with(CONVERSATION_THREAD_ID, () => parts.main.readMessages(tx.wired, query))

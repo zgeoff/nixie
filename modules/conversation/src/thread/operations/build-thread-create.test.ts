@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startThreadHost } from '../../test-utils/start-thread-host.ts';
 import type { CreateInput } from '../schema/create-input.ts';
 import type { CreateRefusal } from '../schema/create-refusal.ts';
@@ -220,6 +221,73 @@ test('it starts blind work, and its follow-up, with the instructions for blind w
   });
 });
 
+test('it links a thread to the message that asked for it, however long its card waited', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('conversation.create');
+
+  ctx.scriptMain(
+    { toolUses: [{ name: 'threads_create', input: { message: 'Check the ferry.' } }] },
+    { text: 'It waits for your Start.' },
+    { text: 'The north one.' },
+    { text: 'The ferry runs.' },
+  );
+
+  ctx.scriptCheck({ text: 'It runs.' });
+
+  const asked = await ctx.post('Is the ferry running?');
+
+  await ctx.settle();
+  await ctx.post('Which pier is it?');
+  await ctx.settle();
+
+  const [card] = await ctx.readQuestions();
+
+  invariant(card?.description.kind === 'drawn', 'the start asked for approval');
+
+  await ctx.you().act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  await ctx.settle();
+
+  const [thread] = await ctx.readThreads();
+
+  expect(thread?.origin).toStrictEqual({ threadID: 'conversation', messageID: asked });
+});
+
+test.each<[string, Record<string, boolean | string[]>, string]>([
+  ['the tools you name', { tools: ['yard_dig', 'yard_mail'] }, 'yard_dig, yard_mail'],
+  ['every tool there is', {}, 'All that the assistant has here'],
+  ['no tool', { tools: [] }, 'None'],
+  ['a blind review', { blind: true }, 'None'],
+])('it names on the start card what a check gets with %s', async (_name, extra, tools) => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('conversation.create');
+
+  ctx.scriptMain(
+    { toolUses: [{ name: 'threads_create', input: { message: 'Look.', ...extra } }] },
+    { text: 'It waits for your Start.' },
+  );
+
+  await ctx.post('Have a look.');
+  await ctx.settle();
+
+  const [card] = await ctx.readQuestions();
+
+  expect(card?.description).toMatchObject({
+    value: {
+      fields: [
+        { label: 'Message', value: 'Look.' },
+        { label: 'Tools', value: tools },
+      ],
+    },
+  });
+});
+
 test.each<[string, Omit<CreateInput, 'message'>, PlainRefusal]>([
   ['an agent that is not there', { agentID: 'slate' }, 'unknown-agent'],
   ['a model that nothing knows', { model: { provider: 'a', model: 'b' } }, 'unknown-model'],
@@ -291,7 +359,37 @@ test('it gives the agent that asked for a private report no way to read it', asy
     hasFollowUp: seen.includes('As I said, unchanged.'),
     hasReplyID: seen.includes(thread?.messageID ?? 'none'),
     one: one.kind,
-  }).toStrictEqual({ hasReport: false, hasFollowUp: false, hasReplyID: false, one: 'refused' });
+    read: [page.kind, list.kind],
+  }).toStrictEqual({
+    hasReport: false,
+    hasFollowUp: false,
+    hasReplyID: false,
+    one: 'refused',
+    read: ['done', 'done'],
+  });
+});
+
+test('it lists for the agent the reply of a check that it started', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptMain(
+    { toolUses: [{ name: 'threads_create', input: { message: 'Count the pears.' } }] },
+    { text: 'I am on it.' },
+    { text: 'There are 12 pears.' },
+  );
+
+  ctx.scriptCheck({ text: 'Twelve pears.' });
+
+  await ctx.post('How many pears are there?');
+  await ctx.settle();
+
+  const list = await ctx.agentAt('conversation').act('conversation.find', {});
+  const [thread] = await ctx.readThreads();
+
+  expect(list).toMatchObject({
+    kind: 'done',
+    value: { items: [{ messageID: thread?.messageID }] },
+  });
 });
 
 test('it gives work that a check starts no tool that the check lacks', async () => {
