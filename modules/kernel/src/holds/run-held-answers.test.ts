@@ -15,6 +15,15 @@ async function setupTest() {
   // How the fetch of each bed's seeds ends; at once for a bed with none.
   const fetches = new Map<string, Promise<void>>();
 
+  // The actors whose chain of callers can't be resolved.
+  const unresolved = new Set<string>();
+
+  // The actors whose chain of callers the host fails to read.
+  const unreadable = new Set<string>();
+
+  // The lines that say a worker failed.
+  const failed: object[] = [];
+
   const build = () => {
     const kit = defineFeature<Record<string, never>>()({
       name: 'garden',
@@ -63,14 +72,37 @@ async function setupTest() {
       Promise.resolve({
         kind: input.check.kind === 'new' && input.operation === 'garden.sow' ? 'ask' : 'allow',
         reason: { text: 'as set', credits: [] },
+
+        // Only the card for leeks expires.
+        ...(bedSchema.safeParse(input.input).data?.bed === 'leeks' ? { expiresAtMs: 600_000 } : {}),
       }),
+    actors: [
+      { id: 'owner', label: 'Ash' },
+      { id: 'helper', label: 'Fern' },
+    ],
+    readIsWorkResolved: (_wired, work) =>
+      unreadable.has(work.actor.id)
+        ? Promise.reject(new Error('the chain can not be read'))
+        : Promise.resolve(!unresolved.has(work.actor.id)),
+    log: (event, fields) => {
+      if (event === 'kernel.worker_failed') {
+        failed.push({ worker: fields?.['worker'] });
+      }
+    },
   });
+
+  const helper = () => first.host.capability({ id: 'helper', label: 'Fern' }, ['garden.sow']);
 
   return {
     fetched,
     sown,
     fetches,
+    unresolved,
+    unreadable,
+    failed,
     clock: first.clock,
+    owner: () => first.capability(),
+    askAsHelper: (bed: string) => helper().act('garden.sow', { bed }),
 
     // Asks to sow each bed, then approves every card while nixie is paused.
     approveWhilePaused: async (beds: readonly string[]) => {
@@ -103,6 +135,7 @@ async function setupTest() {
     },
     resume: () => first.capability().act('kernel.resume', {}),
     stop: () => first.host.stop({ graceMs: 30_000 }),
+    restart: () => first.restart([build()]),
     startAgain: () => first.restart([build()]),
   };
 }
@@ -187,5 +220,132 @@ test('it keeps a held approval that waits behind another when the grace of a sto
   expect({ sown: ctx.sown, results }).toStrictEqual({
     sown: ['beans', 'peas'],
     results: ['done', 'done'],
+  });
+});
+
+test('it goes on with other due work while an approval waits for who asked, and prepares it once', async () => {
+  const ctx = await setupTest();
+
+  const beans = Promise.withResolvers<void>();
+
+  ctx.fetches.set('beans', beans.promise);
+
+  await ctx.askAsHelper('beans');
+  await ctx.approveWhilePaused(['peas']);
+  await ctx.resume();
+
+  await waitFor(() => {
+    expect(ctx.fetched).toStrictEqual(['beans']);
+  });
+
+  const leeks = await ctx.owner().act('garden.sow', { bed: 'leeks' });
+
+  invariant(leeks.kind === 'asked', `the leeks ask, got ${leeks.kind}`);
+
+  ctx.unresolved.add('helper');
+  beans.resolve();
+
+  await waitFor(() => {
+    expect(ctx.sown).toStrictEqual(['peas']);
+  });
+
+  await waitFor(async () => {
+    ctx.clock.advance(60_000);
+
+    const expired = await ctx.owner().act('kernel.questions', { state: 'expired' });
+
+    invariant(expired.kind === 'done', `the questions read, got ${expired.kind}`);
+
+    expect(expired.value.map((question) => question.id)).toStrictEqual([leeks.questionID]);
+  });
+
+  const whileUnresolved = [...ctx.sown];
+
+  ctx.unresolved.clear();
+
+  await waitFor(() => {
+    ctx.clock.advance(250);
+
+    expect(ctx.sown).toStrictEqual(['peas', 'beans']);
+  });
+
+  expect({ whileUnresolved, fetched: ctx.fetched }).toStrictEqual({
+    whileUnresolved: ['peas'],
+    fetched: ['beans', 'peas'],
+  });
+});
+
+test("it reports a commit that fails once a waiting approval is off the loop's round", async () => {
+  const ctx = await setupTest();
+
+  const beans = Promise.withResolvers<void>();
+
+  ctx.fetches.set('beans', beans.promise);
+
+  await ctx.askAsHelper('beans');
+  await ctx.approveWhilePaused(['peas']);
+  await ctx.resume();
+
+  await waitFor(() => {
+    expect(ctx.fetched).toStrictEqual(['beans']);
+  });
+
+  ctx.unresolved.add('helper');
+  beans.resolve();
+
+  await waitFor(() => {
+    expect(ctx.sown).toStrictEqual(['peas']);
+  });
+
+  ctx.unreadable.add('helper');
+
+  await waitFor(() => {
+    ctx.clock.advance(250);
+
+    expect(ctx.failed).toStrictEqual([{ worker: 'kernel.due' }]);
+  });
+
+  expect(ctx.sown).toStrictEqual(['peas']);
+});
+
+test('it records a held approval as begun when nixie stops while it waits for who asked', async () => {
+  const ctx = await setupTest();
+
+  const beans = Promise.withResolvers<void>();
+
+  ctx.fetches.set('beans', beans.promise);
+
+  const asked = await ctx.askAsHelper('beans');
+
+  invariant(asked.kind === 'asked', `the beans ask, got ${asked.kind}`);
+
+  await ctx.approveWhilePaused(['peas']);
+  await ctx.resume();
+
+  await waitFor(() => {
+    expect(ctx.fetched).toStrictEqual(['beans']);
+  });
+
+  ctx.unresolved.add('helper');
+  beans.resolve();
+
+  await waitFor(() => {
+    expect(ctx.sown).toStrictEqual(['peas']);
+  });
+
+  const next = await ctx.restart();
+  const recorded = await next.capability().act('kernel.result', { actionID: asked.actionID });
+
+  invariant(recorded.kind === 'done', `the result reads, got ${recorded.kind}`);
+
+  // A failure is all the test decides of what the next start recorded.
+  expect(recorded.value.result).toMatchObject({
+    kind: 'failed',
+    reason: expect.stringContaining('nixie stopped after it began this approved action'),
+  });
+
+  expect({ sown: ctx.sown, fetched: ctx.fetched }).toStrictEqual({
+    sown: ['peas'],
+    fetched: ['beans', 'peas'],
   });
 });

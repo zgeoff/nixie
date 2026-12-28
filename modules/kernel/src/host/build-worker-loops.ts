@@ -7,6 +7,7 @@ import { QUESTIONS_PROJECTION } from '../questions/questions-projection.ts';
 import type { Feature, HostPlan } from '../types.ts';
 import type { KitBindingDeps } from './bind-kits.ts';
 import { collectCauseTypes } from './collect-cause-types.ts';
+import { KERNEL_DUE_LOOP } from './constants.ts';
 import type { NamedService } from './create-host.ts';
 import type { OpenedKernel } from './open-kernel.ts';
 import { refuseFenced } from './refuse-fenced.ts';
@@ -50,8 +51,6 @@ export function buildWorkerLoops(
     ),
   ];
 }
-
-const KERNEL_DUE_LOOP = 'kernel.due';
 
 // A commit or a due time wakes the loop, so its interval only catches a wake that got lost.
 const KERNEL_DUE_EVERY_MS = 60_000;

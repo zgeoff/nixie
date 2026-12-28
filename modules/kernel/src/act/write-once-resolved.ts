@@ -11,6 +11,9 @@ interface PreparedApproval {
 
   // The approval closed its question before its prepare.
   readonly isClaimed: boolean;
+
+  // Hears that a claimed approval now waits, so a loop that gave it can go on.
+  readonly onWaiting: (() => void) | null;
 }
 
 // A claimed question can't reopen, and a second prepare could repeat work outside nixie. So a commit
@@ -24,6 +27,11 @@ export async function writeOnceResolved(
   const signal = AbortSignal.any([deps.context.signal, approval.runSignal]);
 
   let result = await writeIfResolved(write);
+
+  // An unclaimed approval is held at its next try, so only a claimed one waits for long.
+  if (result === null && approval.isClaimed) {
+    approval.onWaiting?.();
+  }
 
   while (result === null && !deps.context.signal.aborted) {
     await deps.context.clock.sleep(RETRY_MS, signal);

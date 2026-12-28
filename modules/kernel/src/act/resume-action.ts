@@ -212,7 +212,9 @@ async function runApproval(
       }),
     );
 
-  return writeOnceResolved(deps, { runSignal: approval.run.signal, isClaimed }, write);
+  const waiting = { runSignal: approval.run.signal, isClaimed, onWaiting: request.onWaiting };
+
+  return writeOnceResolved(deps, waiting, write);
 }
 
 function writeKeptWhileUnresolved(

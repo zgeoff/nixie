@@ -397,6 +397,9 @@ export interface ResumeRequest {
 
   // When a held answer was given, which an expiry since then doesn't undo; null for an answer now.
   readonly heldAtMs: number | null;
+
+  // Hears that the claimed approval waits for who asked; null when the caller waits with it.
+  readonly onWaiting: (() => void) | null;
 }
 
 // A claim that lost to an earlier answer, an expiry or a withdrawal ends the resume as closed.

@@ -143,6 +143,7 @@ export async function answerQuestion(
       ...(heldAtMs === null ? {} : { wasHeld: true }),
     },
     heldAtMs,
+    onWaiting: when.kind === 'held' ? when.onWaiting : null,
   });
 
   if (resumed.kind === 'held') {
