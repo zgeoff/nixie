@@ -16,7 +16,7 @@ you can open each tool it used, and forget what the tool was given and what came
 - forget: in the conversation, press "Used 1 tool" under a turn that ended, open a tool, and press
   "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list, and its words go.
 - working-line: beside the spinner, a line appears in a turn that has used a tool and is 6 seconds
-  old. You stop seeing it when a card waits or the turn ends.
+  old. The line disappears when a card waits or the turn ends.
 
 ## How a user reaches it
 

@@ -118,8 +118,8 @@ You need a passkey that still opens the locks. Without one, nixie can't replace 
 
 ## Forget the entry
 
-When you forget an entry, you erase its label, username, password and sites. You keep the account at
-each site. nixie signs its browser out. Saved pages from failed attempts expire separately.
+When you forget an entry, you erase its label, username, password and sites. nixie signs its browser
+out of the sites but leaves the account there. Saved pages from failed attempts expire separately.
 [Older backups](../runbooks/backup-and-restore.md#after-a-forget) can still hold the password.
 
 1. Press "Forget" and read what stays.

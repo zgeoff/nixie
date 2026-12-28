@@ -18,8 +18,8 @@ note to it, and a model can add a reflection.
   link".
 - retired: a moment that the assistant retired leaves the list. "Show retired moments" brings it
   back.
-- forget: forget a message from the page and check that you see a gap in the moment. Press "Forget
-  this moment" and confirm. You can still open the conversation.
+- forget: forget a message from the page and check for a gap in the moment. Press "Forget this
+  moment" and confirm. You can still open the conversation.
 
 ## How a user reaches it
 

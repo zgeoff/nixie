@@ -18,7 +18,7 @@ files in the order of their paths. The user can filter, open, download and forge
   presses "Show older files".
 - empty: with no files, the page says "No files yet."
 - forget: press "Forget" on a tile, then "Keep" to cancel or "Forget for good" to erase that file
-  and its mark. You can still open the other files from the same run.
+  and its mark. You can still open the other files from the same code run.
 - uploads: a photo that the user sent in a message stays off the page. Can't be driven: the
   browser's own file picker chooses the photo.
 - task-link: a file that a task made links to the task. Can't be driven: `action script-reply` can't
@@ -55,7 +55,7 @@ bun verify browser snapshot --until-text 'wave.png'
 ```
 
 Forget the picture on the filtered page. Check that only the picture's events change from
-`erased = 0` to `erased = 1`. Open the full list and check that you still see the table:
+`erased = 0` to `erased = 1`. Check that the full list still includes the table:
 
 ```wringer
 bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'code.send', 'files.file')"

@@ -8,7 +8,7 @@ something.
 
 - notice: every page shows a line above it once a backup fails, or once a copy has waited an hour
   for the job. The line goes when storage has the next backup.
-- before-forget: check the backup warning before you confirm. You may still have older copies.
+- before-forget: before you confirm, check for a warning that older backups may still hold the text.
 - after-forget: a line that starts with "Key backups:" stands where the forgotten thing was, and
   says whether a backup in storage still holds its key.
 - stage: the user asks for a copy on the host with `nixie stage-backup`, or asks the assistant for

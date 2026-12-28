@@ -15,8 +15,8 @@ See
 
 ## Why
 
-- You can recover a session's summary from the event log. The summary can still repeat words from
-  [a memory you forgot](0072-forget-is-narrow.md).
+- If nixie loses a session, it can recover a readable summary from the event log. The summary can
+  still repeat words from [a memory you forgot](0072-forget-is-narrow.md).
 - You can inspect the same summary that nixie uses to open a session.
 - nixie sets the criteria the model uses to choose which decisions and unfinished work to carry into
   the next session.
