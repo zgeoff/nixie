@@ -33,9 +33,9 @@ export interface LiveProviderProps {
   readonly onLocked?: () => void;
 }
 
-// The system views' own reads. A held approval that nixie drops asks its question again. The kernel
-// records each action in events of its own, so activity changes with no other feature's. A pause holds sends and its end lets them go,
-// which their results say.
+// The system views' own reads. A held approval that nixie drops asks its question again. Activity
+// changes only with an action, and each one writes events of its own. A pause holds sends and its end
+// lets them go, which their results say.
 const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held-answer-dropped', operations: ['kernel.questions'] },

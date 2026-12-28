@@ -33,6 +33,18 @@ async function setupTest() {
     },
   });
 
+  const squint = kit.operation({
+    ...shape,
+    input: z.object({ eventID: z.string() }),
+    description: 'Looks at what was planted, and fails.',
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    apply: async (tx, input) => {
+      await tx.readPayloads([input.eventID]);
+
+      throw new Error('the light is poor');
+    },
+  });
+
   const plant = kit.operation({
     ...shape,
     output: z.object({ eventID: z.string() }),
@@ -71,6 +83,7 @@ async function setupTest() {
       }),
       'garden.plant': plant,
       'garden.look': look,
+      'garden.squint': squint,
       'garden.dig': kit.operation({
         ...shape,
         description: 'Digs a bed and counts its rows.',
@@ -159,6 +172,21 @@ test('#act keeps no list of what an inspection read, and still tells the caller'
     },
     settled: { state: 'done', reads: [], routine: true },
   });
+});
+
+test('#act keeps no list of what an inspection read before it failed', async () => {
+  const ctx = await setupTest();
+  const planted = await ctx.capability().act('garden.plant', { bed: 'herb' });
+
+  invariant(planted.kind === 'done', 'the bed is planted');
+
+  const result = await ctx
+    .capability(undefined, { inspection: true })
+    .act('garden.squint', { eventID: planted.value.eventID });
+
+  const clear = await ctx.readActionClear(result);
+
+  expect(clear.at(-1)).toStrictEqual({ state: 'failed', reads: [] });
 });
 
 test('#act leaves a read outside inspection unmarked', async () => {

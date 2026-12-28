@@ -73,10 +73,20 @@ test('it tells the thread once of an event that it reads again after a restart',
 
   const heard = await ctx.readHeard('home');
 
-  expect(heard).toMatchObject([{ value: { text: 'The hinge is missing.' } }]);
+  expect(heard).toStrictEqual([
+    {
+      value: {
+        codingID: expect.any(String),
+        name: 'Fix the gate',
+        what: 'blocked',
+        text: 'The hinge is missing.',
+      },
+      isWaking: true,
+    },
+  ]);
 });
 
-test('it tells nothing, after a restart, of what a session said before it was joined', async () => {
+test('it hears nothing that a session said before you joined it, though nixie restarted since', async () => {
   const ctx = await setupTest();
 
   await ctx.start('home');
@@ -86,12 +96,67 @@ test('it tells nothing, after a restart, of what a session said before it was jo
   ctx.outside.say('session-9', { kind: 'note', label: 'blocked', text: 'No oil is left.' });
 
   await ctx.runWorker('coding.follow');
-  await ctx.join('home', 'Oil the lock');
-  await ctx.runWorker('coding.follow');
   await ctx.restart();
+  await ctx.join('home', 'Oil the lock', { watch: ['blocked'] });
+
+  ctx.outside.say('session-9', { kind: 'note', label: 'blocked', text: 'The key is bent.' });
+
+  await ctx.runWorker('coding.follow');
   await ctx.runWorker('coding.follow');
 
   const heard = await ctx.readHeard('home');
 
-  expect(heard).toStrictEqual([]);
+  expect(heard.map((message) => message.value)).toStrictEqual([
+    {
+      codingID: expect.any(String),
+      name: 'Oil the lock',
+      what: 'blocked',
+      text: 'The key is bent.',
+    },
+  ]);
+});
+
+test('it saves its place once when you join a session', async () => {
+  const ctx = await setupTest();
+
+  await ctx.start('home');
+  await ctx.runWorker('coding.follow');
+
+  ctx.outside.addSession({ sessionID: 'session-9', name: 'Oil the lock' });
+
+  await ctx.followTouch('session-1');
+
+  const before = await ctx.readPlaces();
+
+  await ctx.join('home', 'Oil the lock');
+  await ctx.runWorker('coding.follow');
+  await ctx.followTouch('session-1');
+
+  const after = await ctx.readPlaces();
+
+  expect(after.length - before.length).toBe(1);
+});
+
+test('it still tells a followed session’s news in the round that joins another', async () => {
+  const ctx = await setupTest();
+
+  await ctx.start('home');
+  await ctx.runWorker('coding.follow');
+
+  ctx.outside.addSession({ sessionID: 'session-9', name: 'Oil the lock' });
+  ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The hinge is missing.' });
+
+  await ctx.join('home', 'Oil the lock');
+  await ctx.runWorker('coding.follow');
+
+  const heard = await ctx.readHeard('home');
+
+  expect(heard.map((message) => message.value)).toStrictEqual([
+    {
+      codingID: expect.any(String),
+      name: 'Fix the gate',
+      what: 'blocked',
+      text: 'The hinge is missing.',
+    },
+  ]);
 });

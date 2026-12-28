@@ -31,7 +31,9 @@ export function readUpgradeCopies(dataPath: string): readonly NamedCopy[] {
         {
           name,
           ...parsed,
-          bytes: files.reduce((sum, file) => sum + file.size, 0),
+
+          // What removing it frees, which a volume that compresses makes less than its size.
+          bytes: files.reduce((sum, file) => sum + file.blocks * 512, 0),
           writtenAtMs: Math.max(0, ...files.map((file) => file.mtimeMs)),
         },
       ];

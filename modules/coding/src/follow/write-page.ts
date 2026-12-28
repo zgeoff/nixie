@@ -32,7 +32,9 @@ export async function writePage(
   // A session that was let go while the read was out is left alone.
   const followed = await readFollowed(tx);
 
-  for (const session of followed) {
+  // A session that nixie just began to follow reads its own events first, from the place that its start
+  // took. The page can hold events from before that place.
+  for (const session of followed.filter((row) => row.cursor === null)) {
     await writeTrailEvents(
       tx,
       session,

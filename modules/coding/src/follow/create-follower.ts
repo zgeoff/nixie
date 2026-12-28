@@ -3,11 +3,10 @@ import { toSettledResult } from '@zgeoff/std';
 import { readFollowed } from '../state/read-followed.ts';
 import { readService } from '../state/read-service.ts';
 import { writeTold } from '../telling/write-told.ts';
-import type { CodingParts, CodingScope, SessionRow, TrailPage } from '../types.ts';
-import { pickHeldCursor } from './pick-held-cursor.ts';
+import type { CodingParts, CodingScope, SessionRow } from '../types.ts';
 import { readNewSessions } from './read-new-sessions.ts';
 import { readStates } from './read-states.ts';
-import { readTrailPage } from './read-trail-page.ts';
+import { readTrail } from './read-trail.ts';
 import type { TrailPlace } from './types.ts';
 import { writePage } from './write-page.ts';
 
@@ -40,14 +39,20 @@ export function createFollower(parts: CodingParts): Follower {
     serviceID: string,
     followed: readonly SessionRow[],
   ): Promise<boolean> => {
-    await readNewSessions(context, parts, followed, trail.place);
+    const caughtUp = await readNewSessions(context, parts, {
+      serviceID,
+      followed,
+      place: trail.place,
+    });
+
+    trail.place = caughtUp.place;
 
     const read = await readTrail(context, parts, trail.place, pickWaitMs(context, followed));
 
     const page = read.page;
     const place = read.place;
 
-    const named = new Set(page.events.map((event) => event.sessionID));
+    const named = new Set([...caughtUp.named, ...page.events.map((event) => event.sessionID)]);
 
     const due = followed.filter(
       (session) =>
@@ -126,34 +131,6 @@ export function createFollower(parts: CodingParts): Follower {
         : { nextAtMs: null, failures: [settled.reason] };
     },
   };
-}
-
-interface TrailRead {
-  readonly page: TrailPage;
-
-  // The place the read went on from, or null when it went on from the store's.
-  readonly place: TrailPlace | null;
-}
-
-async function readTrail(
-  context: Context,
-  parts: CodingParts,
-  held: TrailPlace | null,
-  waitMs: number,
-): Promise<TrailRead> {
-  const service = await context.read(readService);
-
-  // The service was disconnected while the round ran.
-  if (service === null || service.cursor === null) {
-    return { page: { cursor: '', events: [] }, place: null };
-  }
-
-  const heldCursor = pickHeldCursor(service, held);
-  const cursor = heldCursor ?? service.cursor;
-
-  const page = await readTrailPage(context, parts, { cursor, waitMs });
-
-  return { page, place: heldCursor === null ? null : held };
 }
 
 // Told before the read of the trail too, which can stay open for a while.
