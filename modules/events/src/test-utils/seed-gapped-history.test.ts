@@ -12,10 +12,10 @@ async function setupTest() {
 
   const rootKey = crypto.getRandomValues(new Uint8Array(32));
   const ids = { uuid: () => crypto.getRandomValues(new Uint8Array(16)).toHex() };
+  const writer = { keyRing: openLocalKeyRing(rootKey), ids };
 
   const log = openEventLog({
-    keyRing: openLocalKeyRing(rootKey),
-    ids,
+    ...writer,
     projections: [buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(1)])],
     inMemory: [],
   });
@@ -23,7 +23,7 @@ async function setupTest() {
   await store.withWriteTransaction((tx) => log.bindKeyRing(tx));
 
   return {
-    seed: () => store.withWriteTransaction((tx) => seedGappedHistory(tx, log)),
+    seed: () => store.withWriteTransaction((tx) => seedGappedHistory(tx, writer)),
     readEvents: () => store.withReadTransaction((tx) => log.read(tx, {})),
     append: () =>
       store.withWriteTransaction((tx) =>

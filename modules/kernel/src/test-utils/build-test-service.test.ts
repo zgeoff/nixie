@@ -148,7 +148,7 @@ function setupTest() {
 
     await createInstallation(
       { ...store, close: () => Promise.resolve() },
-      { ...opening, build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }) },
+      { ...opening, build: () => ({ plan: buildTestPlan({ features: [] }) }) },
     );
 
     const installation = await openInstallation(
@@ -187,7 +187,7 @@ function setupTest() {
       { ...store, close: () => Promise.resolve() },
       {
         ...opening,
-        build: () => ({ plan: buildTestPlan({ features: [], services }), imports: [] }),
+        build: () => ({ plan: buildTestPlan({ features: [], services }) }),
       },
     );
 

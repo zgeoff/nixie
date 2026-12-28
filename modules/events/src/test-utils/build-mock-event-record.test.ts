@@ -11,11 +11,7 @@ test('it builds a native record of a note, with the given fields in place of its
     shortID: 'n1x',
     references: [],
     clear: {},
-    origin: 'native',
-    content: {
-      kind: 'present',
-      payload: { text: 'oil the hinge' },
-      attachments: [],
-    },
+    payload: { text: 'oil the hinge' },
+    attachments: [],
   });
 });

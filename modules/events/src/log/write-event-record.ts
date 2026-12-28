@@ -18,18 +18,6 @@ import type { LogRow } from './read-log-rows.ts';
 import { readShortIDs, toSubjectKey } from './read-short-ids.ts';
 import { writeShortID } from './write-short-id.ts';
 
-interface PresentContent {
-  readonly kind: 'present';
-  readonly payload: JsonObject;
-  readonly attachments: readonly AttachmentDraft[];
-}
-
-interface ErasedContent {
-  readonly kind: 'erased';
-  readonly erasedAtMs: number | null;
-}
-
-// What one log row holds before it is written. Native appends and imports both write through it.
 export interface EventRecord {
   readonly eventID: string;
   readonly atMs: number;
@@ -39,8 +27,8 @@ export interface EventRecord {
   readonly shortID: string | null;
   readonly references: readonly Reference[];
   readonly clear: JsonObject;
-  readonly origin: 'native' | 'imported';
-  readonly content: PresentContent | ErasedContent;
+  readonly payload: JsonObject;
+  readonly attachments: readonly AttachmentDraft[];
 }
 
 export interface RecordWriter {
@@ -55,15 +43,7 @@ export async function writeEventRecord(
   writer: RecordWriter,
   record: EventRecord,
 ): Promise<EventEnvelope> {
-  const content = record.content;
-
-  const row = await (content.kind === 'present'
-    ? writePresentEvent(tx, writer, record, content)
-    : writeLogRow(tx, record, {
-        keyID: null,
-        sealedPayload: null,
-        erasedAtMs: content.erasedAtMs,
-      }));
+  const row = await writePresentEvent(tx, writer, record);
 
   if (record.shortID !== null) {
     await writeShortID(tx, record.subject, record.shortID);
@@ -85,14 +65,11 @@ export async function writeEventRecord(
       .execute();
   }
 
-  const attachments =
-    content.kind === 'present'
-      ? content.attachments.map((attachment) => ({
-          event_id: record.eventID,
-          attachment_id: attachment.attachmentID,
-          size_bytes: attachment.bytes.byteLength,
-        }))
-      : [];
+  const attachments = record.attachments.map((attachment) => ({
+    event_id: record.eventID,
+    attachment_id: attachment.attachmentID,
+    size_bytes: attachment.bytes.byteLength,
+  }));
 
   if (!isStoredAsGiven(record)) {
     const envelope = await readEnvelope(tx, record.eventID);
@@ -111,22 +88,20 @@ async function writePresentEvent(
   tx: WriteTransaction,
   writer: RecordWriter,
   record: EventRecord,
-  content: PresentContent,
 ): Promise<LogRow> {
   const db = EVENTS_OWNER.toTables(tx);
   const keyID = writer.ids.uuid();
   const dataKey = createContentKey();
 
-  const plain = new TextEncoder().encode(JSON.stringify(content.payload));
+  const plain = new TextEncoder().encode(JSON.stringify(record.payload));
 
   const payloadContext = buildSealContext(record.eventID, record.kind, {
-    attachmentIDs: content.attachments.map((attachment) => attachment.attachmentID),
+    attachmentIDs: record.attachments.map((attachment) => attachment.attachmentID),
   });
 
   const row = await writeLogRow(tx, record, {
     keyID,
     sealedPayload: sealBytes(dataKey, plain, payloadContext),
-    erasedAtMs: null,
   });
 
   await db
@@ -134,7 +109,7 @@ async function writePresentEvent(
     .values({ key_id: keyID, wrapped: writer.keyRing.wrap(keyID, dataKey) })
     .execute();
 
-  for (const [position, attachment] of content.attachments.entries()) {
+  for (const [position, attachment] of record.attachments.entries()) {
     const context = buildSealContext(record.eventID, record.kind, {
       attachmentID: attachment.attachmentID,
       position,
@@ -156,9 +131,8 @@ async function writePresentEvent(
 }
 
 interface SealedParts {
-  readonly keyID: string | null;
-  readonly sealedPayload: Uint8Array | null;
-  readonly erasedAtMs: number | null;
+  readonly keyID: string;
+  readonly sealedPayload: Uint8Array;
 }
 
 async function writeLogRow(
@@ -166,9 +140,6 @@ async function writeLogRow(
   record: EventRecord,
   parts: SealedParts,
 ): Promise<LogRow> {
-  const isErased = record.content.kind === 'erased';
-  const attachmentCount = record.content.kind === 'present' ? record.content.attachments.length : 0;
-
   const values: Omit<LogRow, 'seq'> = {
     event_id: record.eventID,
     at_ms: record.atMs,
@@ -177,13 +148,13 @@ async function writeLogRow(
     subject_type: record.subject.type,
     subject_id: record.subject.id,
     clear: JSON.stringify(record.clear),
-    origin: record.origin,
+    origin: 'native',
     key_id: parts.keyID,
     payload: parts.sealedPayload,
-    erased: isErased ? 1 : 0,
-    erased_at_ms: parts.erasedAtMs,
+    erased: 0,
+    erased_at_ms: null,
     erased_why: null,
-    attachment_count: attachmentCount,
+    attachment_count: record.attachments.length,
   };
 
   const inserted = await EVENTS_OWNER.toTables(tx)
@@ -198,9 +169,6 @@ async function writeLogRow(
 // SQLite replaces half of a surrogate pair in text, and stores -0 as 0, so a record that holds
 // either comes back with other values.
 function isStoredAsGiven(record: EventRecord): boolean {
-  const attachments = record.content.kind === 'present' ? record.content.attachments : [];
-  const erasedAtMs = record.content.kind === 'erased' ? record.content.erasedAtMs : null;
-
   const texts = [
     record.eventID,
     record.actorID,
@@ -213,14 +181,10 @@ function isStoredAsGiven(record: EventRecord): boolean {
       reference.target.type,
       reference.target.id,
     ]),
-    ...attachments.map((attachment) => attachment.attachmentID),
+    ...record.attachments.map((attachment) => attachment.attachmentID),
   ];
 
-  return (
-    texts.every((text) => text.isWellFormed()) &&
-    !Object.is(record.atMs, -0) &&
-    !Object.is(erasedAtMs, -0)
-  );
+  return texts.every((text) => text.isWellFormed()) && !Object.is(record.atMs, -0);
 }
 
 async function readRecordShortID(

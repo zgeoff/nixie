@@ -49,7 +49,7 @@ export function assembleNixie(
       : { network: withSecrets(parts.network, built.secretsService.unsealing) }),
   };
 
-  const starterRules = makeStarterRules(buildNixieStarterRules(actors, CAPSOLVER_HOST), ALWAYS_ASK);
+  const initialize = makeStarterRules(buildNixieStarterRules(actors, CAPSOLVER_HOST), ALWAYS_ASK);
 
-  return { plan, capabilities, imports: [starterRules], built };
+  return { plan, capabilities, initialize, built };
 }

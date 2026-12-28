@@ -9,7 +9,7 @@ export type JourneyStoreOrigin =
   | { readonly kind: 'staged' }
   | { readonly kind: 'imported'; readonly summary: ImportSummary };
 
-// Whether the store at dataPath came from a fresh install, an import that never activated, or an
+// Whether the store at dataPath came from a fresh install, an unfinished installation, or an
 // activated import. An imported journey checks this before it starts, so a store that fell back to
 // a fresh install fails the journey.
 export async function readJourneyStoreOrigin(dataPath: string): Promise<JourneyStoreOrigin> {

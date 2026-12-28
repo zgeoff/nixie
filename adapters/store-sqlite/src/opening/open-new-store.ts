@@ -5,7 +5,7 @@ import { openRootKeyRing } from './open-root-key-ring.ts';
 import type { OpenedKeyedStore, StoreFiles } from './types.ts';
 
 // Opens an empty store in a new data file, for an install to fill. Refuses any file already at the
-// path, because an empty file an interrupted import left looks like a new store.
+// path, because an empty file an interrupted install left looks like a new store.
 export function openNewStore(
   files: StoreFiles,
   options: Pick<SqliteStoreOptions, 'log'>,
@@ -37,7 +37,7 @@ function createDataFile(dataPath: string): Extract<OpenedKeyedStore, { kind: 're
       return {
         kind: 'refused',
         reason: 'exists',
-        detail: `a file is already at ${dataPath}, left by an earlier install or import; move the file aside and check what it holds before you run again`,
+        detail: `a file is already at ${dataPath}. If nixie already runs from this path, keep using that installation. To start an existing store, run nixie start with its original root key. For a fresh install, keep the file and choose a new path`,
       };
     }
 

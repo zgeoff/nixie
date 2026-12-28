@@ -47,7 +47,7 @@ export interface OpenPoints {
 }
 
 // Refuses a store that a newer release wrote, then migrates. One transaction then checks and writes
-// the installation, binds the key on a new store, and rebuilds the projections. Staging an import opens the store this way too.
+// the installation, binds the key on a new store, and rebuilds the projections.
 export async function openLoggedStore(
   plan: Pick<KernelPlan<readonly Feature[]>, 'store' | 'keyRing' | 'clock' | 'ids' | 'features'>,
   request: InstallationRequest,

@@ -70,6 +70,23 @@ test('it lets the assistant open an imported task file in the task but refuses a
   });
 });
 
+test('it shares a task file with a one-off run of that task alone', async () => {
+  const ctx = await setupTest();
+  const own = await ctx.openFile('meterraw01', 'tasks/meterrun01/once000001');
+  const other = await ctx.openFile('meterraw01', 'tasks/otherjob01/once000001');
+
+  expect({ own, other }).toStrictEqual({
+    own: expect.objectContaining({
+      kind: 'done',
+      value: expect.objectContaining({ name: 'raw.csv', bytes: 7 }),
+    }),
+    other: expect.objectContaining({
+      kind: 'refused',
+      refusal: expect.objectContaining({ kind: 'no-file' }),
+    }),
+  });
+});
+
 test('it reads an imported file from the files folder after a start', async () => {
   const ctx = await setupTest();
   const inFolder = await ctx.readFileText('meterlog01');

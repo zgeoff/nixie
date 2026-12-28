@@ -7,9 +7,9 @@ import {
 } from './pick-installation-gate.ts';
 
 test.each([
-  { step: 'stage', state: 'empty', gate: { kind: 'create', state: 'staged' } },
+  { step: 'stage', state: 'empty', gate: { kind: 'create' } },
   { step: 'start', state: 'active', gate: { kind: 'open' } },
-  { step: 'conversion', state: 'staged', gate: { kind: 'open' } },
+  { step: 'setup', state: 'staged', gate: { kind: 'open' } },
   {
     step: 'start',
     state: 'empty',
@@ -35,17 +35,17 @@ test.each([
     gate: { kind: 'refused', reason: 'staged', detail: STAGED_DETAIL },
   },
   {
-    step: 'conversion',
+    step: 'setup',
     state: 'empty',
-    gate: { kind: 'refused', reason: 'not-staged', detail: 'no import staged this store' },
+    gate: { kind: 'refused', reason: 'not-staged', detail: 'the store has no staged installation' },
   },
   {
-    step: 'conversion',
+    step: 'setup',
     state: 'active',
     gate: {
       kind: 'refused',
       reason: 'not-staged',
-      detail: 'the import is activated; start the installation instead',
+      detail: 'the installation is active. Start it instead',
     },
   },
   {
@@ -59,7 +59,7 @@ test.each([
     gate: { kind: 'refused', reason: 'partial', detail: PARTIAL_DETAIL },
   },
   {
-    step: 'conversion',
+    step: 'setup',
     state: 'partial',
     gate: { kind: 'refused', reason: 'partial', detail: PARTIAL_DETAIL },
   },
@@ -69,7 +69,7 @@ test.each([
     gate: { kind: 'refused', reason: 'key', detail: UNKEYED_DETAIL },
   },
   {
-    step: 'conversion',
+    step: 'setup',
     state: 'unkeyed',
     gate: { kind: 'refused', reason: 'key', detail: UNKEYED_DETAIL },
   },

@@ -41,12 +41,6 @@ export const OWN_TOOL_NAMES: ReadonlySet<string> = new Set([TOOL_SEARCH_NAME, SI
 export const CUT_ACTION_TEXT =
   "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.";
 
-// Those words, and the ones that a store of an earlier version keeps.
-export const CUT_ACTION_TEXTS = [
-  CUT_ACTION_TEXT,
-  'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
-] as const;
-
 // What the model reads in place of a result that quoted something forgotten.
 export const FORGOTTEN_RESULT_TEXT = '(This result was forgotten.)';
 

@@ -25,7 +25,10 @@ export async function readInstallationFacts(
 ): Promise<StoredInstallation | InstallationRefusal> {
   const db = KERNEL_OWNER.toTables(tx);
 
-  const row = await db.selectFrom('kernel_installation').selectAll().executeTakeFirst();
+  const row = await db
+    .selectFrom('kernel_installation')
+    .select(['installation_id', 'state', 'actors'])
+    .executeTakeFirst();
 
   const actors = await db
     .selectFrom('kernel_actors')

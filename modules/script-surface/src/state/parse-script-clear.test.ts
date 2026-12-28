@@ -12,7 +12,6 @@ test.each([
       cause: [{ type: 'threads.thread', id: 'home' }],
     },
   },
-  { kind: 'scripts.fixed', clear: { zone: 'UTC', functions: ['shed.look'], seed: 'a' } },
   {
     kind: 'scripts.fixed',
     clear: {

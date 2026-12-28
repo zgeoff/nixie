@@ -20,7 +20,7 @@ RUN bun adapters/encoder-onnx/src/download/run-pinned-download.ts adapters/encod
 
 COPY . .
 
-# the release build exits 1 when a test, a test helper or a testbed reaches the bundle; the web
+# the release build exits 1 when a test, a test helper or a testing package reaches the bundle; the web
 # client's styles come from Panda's codegen, which the install skips with its scripts
 RUN bun install --frozen-lockfile --ignore-scripts \
   && bun apps/nixie/src/release/run-release-build.ts /out/app \

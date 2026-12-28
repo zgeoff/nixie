@@ -1,4 +1,4 @@
-import type { ReadTransaction, Store } from '@heynixie/storage';
+import type { Store } from '@heynixie/storage';
 import { parsePlainData } from '../act/parse-plain-data.ts';
 import type { JsonObject } from '../core-tier/types.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
@@ -39,17 +39,6 @@ export function readInstallation(store: Store): Promise<Installation | null> {
       summary: row.summary === null ? null : parseImportSummary(row.summary),
     };
   });
-}
-
-export async function readInstallationState(
-  tx: ReadTransaction,
-): Promise<'staged' | 'active' | null> {
-  const row = await KERNEL_OWNER.toTables(tx)
-    .selectFrom('kernel_installation')
-    .select('state')
-    .executeTakeFirst();
-
-  return row?.state ?? null;
 }
 
 function parseImportSummary(text: string): ImportSummary {

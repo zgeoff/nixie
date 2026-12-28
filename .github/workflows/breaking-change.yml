@@ -1,25 +1,12 @@
-# Fails a pull request that changes a package's public entries or a schema revision, unless its title
-# marks a breaking change with "!" before the colon, which also makes release-please list the change
-# under the changelog's breaking changes. The shared workflow runs the compare command at the pull
-# request's head and at its base, so each pull request answers only for its own change. An edit of
-# the title reruns the job, because a skipped run would replace a failed one. An edit cancels only an
-# older edit's run, and a push only an older push's run, so an edit of the description never cancels
-# the run of a push.
-#
-# The shared job installs the dependencies in each checkout, then runs the command. The command
-# stays inline, because the base may predate any script it would call, and it computes storage's
-# revision checksum itself for the same reason. It prints each package's name and exports map, then
-# one line per schema revision in a `*-schema.ts` file in any workspace package but a testbed: the
-# owner, the revision's position in the owner's list, its name and its checksum. It sorts packages by
-# name and revisions by owner, never by path, so moving a package to another folder changes no line.
-# pipefail fails the job when a step before a pipe fails, such as a schema file that won't import.
-# Then, when the checkout has the distribution's printer, it prints one line per Kysely migration the
-# distribution's start applies, sorted so that moving a feature in the start's list changes no line,
-# with the checksum of the SQL and parameters the migration compiles to. The printer fails on a migration that compiles differently
-# on two runs. A base without the printer prints none of these lines, so they read as added.
-# Appending a revision only adds a line. Editing, renaming, removing or inserting before a released
-# revision changes a line, which counts as breaking, and so does a Kysely update that compiles a
-# released migration differently.
+# Require ! before the title's colon when a line disappears from the base comparison.
+# Compare package names and exports, the config schema and compiled Kysely migrations.
+# Print schema metadata on one line, then each setting's name and definition together
+# in name order. A new setting adds a line. Swapping two definitions changes both lines.
+# Each migration line includes its owner, position, name and checksum. Appending passes.
+# Changing released SQL or parameters, even through a compiler update, changes the checksum.
+# Keep the command inline so it runs in both checkouts. Fail if either printer fails.
+# Keep edits and pushes in separate concurrency groups so editing the description cannot
+# cancel a push's check. Rerun on edits so a title change can clear a failure.
 name: Breaking change
 
 on:
@@ -43,13 +30,7 @@ jobs:
     with:
       compare: >-
         set -o pipefail && git ls-files -z -- '*/package.json' | xargs -0 -r jq -S '{name, exports}'
-        | jq -S -s 'sort_by(.name)' && bun --define NIXIE_TEST_BUILD=false -e 'for (const file of
-        [...new Bun.Glob("*/*/src/**/*-schema.ts").scanSync()].filter((file) =>
-        !file.startsWith("node_modules/") && !file.startsWith("testbeds/"))) for (const value of
-        Object.values(await import("./" + file))) for (const [position, revision] of
-        (value?.revisions ?? []).entries()) console.log(value.owner, position, revision.name, new
-        Bun.CryptoHasher("sha256").update(JSON.stringify({ name: revision.name, statements:
-        revision.statements })).digest("hex"))' | LC_ALL=C sort && if [ -f
-        apps/nixie/src/schema/print-revision-lines.ts ]; then bun
-        apps/nixie/src/schema/print-revision-lines.ts | LC_ALL=C sort; fi
+        | jq -S -s 'sort_by(.name)' && bun apps/nixie/src/config/print-config-schema.ts | jq -ecS
+        'del(.properties), (.properties | to_entries | sort_by(.key)[])' && bun
+        apps/nixie/src/schema/print-revision-lines.ts | LC_ALL=C sort
       against: base

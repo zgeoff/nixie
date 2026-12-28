@@ -4,11 +4,11 @@ import { createTestStore } from '@heynixie/storage/test-utils';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
+import { readInstallation } from '../test-utils/read-installation.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
 import type { ActorRole } from '../types.ts';
-import { activateImport } from './activate-import.ts';
+import { activateInstallation } from './activate-installation.ts';
 import { createInstallation, createInstallationAt } from './create-installation.ts';
-import { readInstallation } from './read-installation.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
 
 async function setupTest() {
@@ -50,7 +50,7 @@ async function setupTest() {
     create: () =>
       createInstallation(kept, {
         ...opening,
-        build: () => ({ plan: buildTestPlan({ features: [orchard] }), imports: [] }),
+        build: () => ({ plan: buildTestPlan({ features: [orchard] }) }),
       }),
     stage: () =>
       expect(
@@ -58,18 +58,18 @@ async function setupTest() {
           kept,
           {
             ...opening,
-            build: () => ({ plan: buildTestPlan({ features: [orchard] }), imports: [] }),
+            build: () => ({ plan: buildTestPlan({ features: [orchard] }) }),
           },
           { beforeCommit: () => Promise.reject(new Error('stopped')) },
         ),
       ).rejects.toThrow('stopped'),
     activate: (actors: readonly ActorRole[] = roles) =>
-      activateImport({ store, clock, actors }, {}),
+      activateInstallation({ store, clock, actors }, {}),
     readInstallation: () => readInstallation(store),
   };
 }
 
-test('#activateImport refuses while a declared role has no actor, and leaves the import staged', async () => {
+test('#activateInstallation refuses while a declared role has no actor, and leaves the installation staged', async () => {
   const ctx = await setupTest();
 
   await ctx.stage();
@@ -91,7 +91,7 @@ test('#activateImport refuses while a declared role has no actor, and leaves the
   });
 });
 
-test('#activateImport refuses a store that was installed, not staged', async () => {
+test('#activateInstallation refuses a store that was installed, not staged', async () => {
   const ctx = await setupTest();
 
   await ctx.create();
@@ -101,22 +101,22 @@ test('#activateImport refuses a store that was installed, not staged', async () 
   expect(activated).toStrictEqual({
     kind: 'refused',
     reason: 'not-staged',
-    detail: 'the import is activated; start the installation instead',
+    detail: 'the installation is active. Start it instead',
   });
 });
 
-test('#activateImport refuses a store no import staged', async () => {
+test('#activateInstallation refuses an unstaged store', async () => {
   const ctx = await setupTest();
   const activated = await ctx.activate();
 
   expect(activated).toStrictEqual({
     kind: 'refused',
     reason: 'not-staged',
-    detail: 'no import staged this store',
+    detail: 'the store has no staged installation',
   });
 });
 
-test('#activateImport killed before its commit leaves the import staged, so a plain start still refuses', async () => {
+test('#activateInstallation killed before its commit leaves the installation staged, so a plain start still refuses', async () => {
   const ctx = await setupTest();
 
   await ctx.stage();
@@ -131,12 +131,12 @@ test('#activateImport killed before its commit leaves the import staged, so a pl
       kind: 'refused',
       reason: 'staged',
       detail:
-        'an install or import staged this store and never finished; move the file aside, then run the install or import again',
+        'installation stopped before activation. Keep the staged file and retry the install at a new path',
     },
   });
 });
 
-test('#activateImport records the activation time when the transaction commits', async () => {
+test('#activateInstallation records the activation time when the transaction commits', async () => {
   const ctx = await setupTest();
 
   await ctx.stage();

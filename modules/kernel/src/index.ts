@@ -5,7 +5,6 @@ export { RESERVED_NAMES } from './host/collect-features.ts';
 export {
   createInstallation,
   type CreatedInstallation,
-  type Import,
 } from './installation/create-installation.ts';
 
 export { openInstallation, type OpenedInstallation } from './installation/open-installation.ts';

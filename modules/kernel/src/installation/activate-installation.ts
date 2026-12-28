@@ -1,4 +1,3 @@
-import type { Store } from '@heynixie/storage';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import type { Feature, KernelPlan } from '../types.ts';
 import type { InstallationRefusal } from './types.ts';
@@ -14,19 +13,24 @@ export interface ActivationPoints {
   readonly beforeCommit?: () => Promise<void>;
 }
 
-export function activateImport(
+export function activateInstallation(
   plan: ActivationPlan,
   points: ActivationPoints,
 ): Promise<Activation> {
-  return withActivation(plan.store, async (db) => {
-    const row = await db.selectFrom('kernel_installation').selectAll().executeTakeFirst();
+  return plan.store.withWriteTransaction(async (tx) => {
+    const db = KERNEL_OWNER.toTables(tx);
+
+    const row = await db
+      .selectFrom('kernel_installation')
+      .select(['installation_id', 'state'])
+      .executeTakeFirst();
 
     if (row === undefined) {
-      return refuse('not-staged', 'no import staged this store');
+      return refuse('not-staged', 'the store has no staged installation');
     }
 
     if (row.state === 'active') {
-      return refuse('not-staged', 'the import is activated; start the installation instead');
+      return refuse('not-staged', 'the installation is active. Start it instead');
     }
 
     const stored = await db.selectFrom('kernel_actors').select('role').execute();
@@ -51,15 +55,6 @@ export function activateImport(
 
     return { kind: 'activated', installationID: row.installation_id };
   });
-}
-
-type KernelDb = ReturnType<typeof KERNEL_OWNER.toTables>;
-
-function withActivation(
-  store: Store,
-  work: (db: KernelDb) => Promise<Activation>,
-): Promise<Activation> {
-  return store.withWriteTransaction((tx) => work(KERNEL_OWNER.toTables(tx)));
 }
 
 function refuse(reason: InstallationRefusal['reason'], detail: string): InstallationRefusal {

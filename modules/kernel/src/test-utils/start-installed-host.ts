@@ -20,7 +20,7 @@ export interface InstalledHostOptions<
   readonly features: Features;
   readonly services?: Services;
 
-  // Creates the installation first, with no import, as on a new store's first start.
+  // Creates the installation first, without starter actions.
   readonly isNew?: boolean;
 }
 
@@ -37,7 +37,7 @@ export async function startInstalledHost<
   if (options.isNew === true) {
     const created = await createInstallation(
       { ...store, close: () => Promise.resolve() },
-      { ...options, build: () => ({ plan: buildTestPlan(options), imports: [] }) },
+      { ...options, build: () => ({ plan: buildTestPlan(options) }) },
     );
 
     if (created.kind === 'refused') {
