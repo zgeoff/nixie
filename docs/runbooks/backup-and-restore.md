@@ -8,10 +8,7 @@ before you move nixie to another disk. After you forget something,
 [After a forget](#after-a-forget). Give that restore a data path and a files folder of its own, and
 no backup folder.
 
-When a `nixie` command can't go on, it prints `refused <reason>:` and the cause, and most refusals
-then say what to do. When you leave out a setting that the command needs, or mistype its options, it
-prints a line that starts with `usage:` instead. When `nixie start` refuses, look for the cause in
-its output:
+When `nixie start` refuses, look for the cause in its output:
 
 - For most wrong settings, read the `refused <reason>:` line.
 - For a few wrong settings, such as `NIXIE_WAKE_AFTER` without a model, read the end of the `usage:`
@@ -315,8 +312,8 @@ the text there. nixie never deletes such a folder. Replace your older ones yours
 
    Continue only if you see `warning: there is no store at <trial_folder>/nixie.db` and then
    `refused unconfirmed:`. When the backup holds files, check that the line between them adds the
-   files to `<trial_folder>/files`. Stop if it names another folder, or if a warning lists sets to
-   remove.
+   files to `<trial_folder>/files`. Stop if it adds them to another folder, or if a warning lists
+   sets to remove.
 
 3. Run the same restore with `--yes`:
 
