@@ -5,6 +5,7 @@ import { css } from '../../../styled-system/css';
 import { readRefusalKind } from '../../../system/act/read-refusal-kind.ts';
 import { useActors } from '../../../system/actors/use-actors.ts';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
+import { usePopupQuestions } from '../../../system/questions/use-popup-questions.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { UnsentEntry } from '../../../system/unsent/types.ts';
 import { UnsentItem } from '../../../system/unsent/unsent-item.tsx';
@@ -61,6 +62,8 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const unsent = useUnsentMessages();
   const [sends, setSends] = useState(0);
   const thread = history.thread;
+
+  usePopupQuestions([...(thread?.questionIDs ?? []), ...checks.questionIDs]);
 
   const shownIDs = new Set(history.messages.map((message) => message.messageID));
 

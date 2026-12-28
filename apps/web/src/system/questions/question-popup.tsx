@@ -77,19 +77,28 @@ const bar = css({
 // Turns off every button of a card at once, the undo of one that ended too.
 const held = css({ minWidth: '0' });
 
-// The cards that came from the thread on the page, and those that pop up above every page, one at a time.
+// The page's own cards, and those that pop up above every page, one at a time.
 // What you typed in a card stays while another is in front, and a card for every page stays as you change
 // pages. The one in front stays there while it waits, so a newer one never lands under your finger.
 export function QuestionPopup(props: QuestionPopupProps): ReactNode {
   const threads = use(PopupThreadsContext);
   const shownIDs = threads.shownIDs;
+  const shownQuestionIDs = threads.shownQuestionIDs;
   const modules = useWebModules();
   const path = useLocation({ select: (location) => location.pathname });
+
+  const isOfPage = (question: Question): boolean => {
+    const threadID = pickAskingThreadID(question);
+
+    return (
+      shownQuestionIDs.includes(question.id) || (threadID !== null && shownIDs.includes(threadID))
+    );
+  };
 
   const isOverPage = (question: Question): boolean => {
     const threadID = pickAskingThreadID(question);
 
-    return threadID !== null && (shownIDs.includes(threadID) || isAnywhere(modules, threadID));
+    return isOfPage(question) || (threadID !== null && isAnywhere(modules, threadID));
   };
 
   // A page that shows a card itself doesn't draw it here, but the card stays held, so you see what became
@@ -136,8 +145,7 @@ export function QuestionPopup(props: QuestionPopupProps): ReactNode {
   }
 
   const othersCount = cards.filter((card) => card !== front && card.outcome === null).length;
-  const frontThreadID = pickAskingThreadID(front.question);
-  const isOwnPage = frontThreadID !== null && shownIDs.includes(frontThreadID);
+  const isOwnPage = isOfPage(front.question);
 
   return (
     <div className={anchor({ isFullWindow: props.isFullWindow === true })}>

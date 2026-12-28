@@ -1,5 +1,6 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import {
+  Outlet,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -11,6 +12,8 @@ import invariant from 'tiny-invariant';
 import { burstQuietMs } from '../live/create-burst-gatherer.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import type { WebModule } from '../modules/types.ts';
+import { PopupThreadsProvider } from '../questions/popup-threads-provider.tsx';
+import { QuestionPopup } from '../questions/question-popup.tsx';
 import type { OperationName } from '../types.ts';
 import { UnsentProvider } from '../unsent/unsent-provider.tsx';
 import { buildLiveStreams } from './build-live-streams.ts';
@@ -27,6 +30,9 @@ export interface LivePagesOptions {
 
   // the address that the browser opens at
   readonly path: string;
+
+  // draws the module's provider and the approval pop-up around the pages, as the app does
+  readonly isFramed?: boolean;
 }
 
 export interface LivePagesResult extends RenderResult {
@@ -42,6 +48,15 @@ export interface LivePagesResult extends RenderResult {
   // Tells the pages of an erase, and waits until they have asked for the operation again.
   readonly readAgainAfterErase: (operation: OperationName) => Promise<void>;
 
+  // Tells the pages of an event of this kind, as nixie does after a change.
+  readonly pushEvent: (eventKind: string) => Promise<void>;
+
+  // Tells the pages of an event, and waits until they have asked for the operation again.
+  readonly readAgainAfter: (eventKind: string, operation: OperationName) => Promise<void>;
+
+  // Passes this much of the page's time, such as the wait on a new card's buttons.
+  readonly passTime: (durationMs: number) => void;
+
   // Opens the live updates' stream of this number, counted from 1, as nixie does.
   readonly openStream: (number: number) => Promise<void>;
 }
@@ -53,7 +68,21 @@ export function renderLivePages(options: LivePagesOptions): LivePagesResult {
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
   const page = buildStubPage();
-  const rootRoute = createRootRoute();
+  const Provider = options.isFramed === true ? options.module.Provider : undefined;
+
+  const frame =
+    options.isFramed === true
+      ? {
+          component: () => (
+            <PopupThreadsProvider>
+              <QuestionPopup />
+              <Outlet />
+            </PopupThreadsProvider>
+          ),
+        }
+      : {};
+
+  const rootRoute = createRootRoute(frame);
 
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: [options.path] }),
@@ -63,10 +92,12 @@ export function renderLivePages(options: LivePagesOptions): LivePagesResult {
   const countReads = (operation: OperationName): number =>
     stub.calls.filter((call) => call.operation === operation).length;
 
+  const pages = <RouterProvider router={router} />;
+
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
       <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <RouterProvider router={router} />
+        {Provider === undefined ? pages : <Provider onSignedOut={() => {}}>{pages}</Provider>}
       </UnsentProvider>
     </LiveProvider>,
     {
@@ -80,7 +111,7 @@ export function renderLivePages(options: LivePagesOptions): LivePagesResult {
     },
   );
 
-  const pushErase = (): Promise<void> =>
+  const pushEvent = (eventKind: string): Promise<void> =>
     act(async () => {
       const stream = streams.opened.at(-1);
 
@@ -89,7 +120,7 @@ export function renderLivePages(options: LivePagesOptions): LivePagesResult {
       stream.push({
         kind: 'event',
         event: buildMockWireEvent({
-          eventKind: 'events.erased',
+          eventKind,
           subject: { type: options.module.subjects?.types[0] ?? 'garden.bed', id: 'item-1' },
         }),
       });
@@ -97,22 +128,33 @@ export function renderLivePages(options: LivePagesOptions): LivePagesResult {
       await Promise.resolve();
     });
 
+  const pushErase = (): Promise<void> => pushEvent('events.erased');
+
+  const readAgainAfter = async (eventKind: string, operation: OperationName): Promise<void> => {
+    const before = countReads(operation);
+
+    await pushEvent(eventKind);
+
+    await waitFor(() => {
+      act(() => {
+        timer.advance(burstQuietMs);
+      });
+
+      invariant(countReads(operation) > before, `the pages have not read ${operation} again`);
+    });
+  };
+
   return {
     ...rendered,
     router,
     page,
     pushErase,
-    readAgainAfterErase: async (operation) => {
-      const before = countReads(operation);
-
-      await pushErase();
-
-      await waitFor(() => {
-        act(() => {
-          timer.advance(burstQuietMs);
-        });
-
-        invariant(countReads(operation) > before, `the pages have not read ${operation} again`);
+    readAgainAfterErase: (operation) => readAgainAfter('events.erased', operation),
+    pushEvent,
+    readAgainAfter,
+    passTime: (durationMs) => {
+      act(() => {
+        timer.advance(durationMs);
       });
     },
     openStream: async (number) => {

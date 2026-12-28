@@ -1,50 +1,40 @@
 import { expect, test } from 'bun:test';
-import { LiveProvider } from '../../../system/live/live-provider.tsx';
-import { buildLiveStreams } from '../../../system/test-utils/build-live-streams.ts';
+import { userEvent } from '@testing-library/user-event';
+import { waitFor } from '@zgeoff/testing';
+import { buildMockQuestion } from '../../../system/test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
-import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
-import { UnsentProvider } from '../../../system/unsent/unsent-provider.tsx';
+import { renderLivePages } from '../../../system/test-utils/render-live-pages.tsx';
 import { conversationModule } from '../conversation-module.tsx';
-import { Conversation } from '../conversation.tsx';
-import { OutboxProvider } from '../outbox-provider.tsx';
 import { buildMockMessage } from '../test-utils/build-mock-message.ts';
+import { buildMockThreadPage } from './test-utils/build-mock-thread-page.ts';
 import { buildMockThreadSummary } from './test-utils/build-mock-thread-summary.ts';
 import type { ThreadSummary } from './types.ts';
 
 // The main conversation's page, holding one request that started a check.
 function setupTest(check: Partial<ThreadSummary>) {
+  const summary = {
+    origin: { threadID: 'conversation', messageID: 'msg-asked' },
+    ...check,
+  };
+
   const stub = buildStubNixie({
     'conversation.read': [buildMockMessage({ messageID: 'msg-asked', text: 'Compare them.' })],
-    'conversation.find': {
-      items: [
-        buildMockThreadSummary({
-          origin: { threadID: 'conversation', messageID: 'msg-asked' },
-          ...check,
-        }),
-      ],
-      next: null,
-    },
+    'conversation.find': { items: [buildMockThreadSummary(summary)], next: null },
     'kernel.actors': [],
   });
 
-  const streams = buildLiveStreams();
-
   return {
     stub,
-    render: () =>
-      renderWithRouter(
-        <LiveProvider onRefused={() => {}}>
-          <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-            <OutboxProvider>
-              <Conversation />
-            </OutboxProvider>
-          </UnsentProvider>
-        </LiveProvider>,
-        {
-          modules: [conversationModule],
-          nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
-        },
-      ),
+    user: userEvent.setup(),
+    render: () => renderLivePages({ stub, module: conversationModule, path: '/', isFramed: true }),
+
+    // nixie holds the check like this from the next read on.
+    changeCheck: (change: Partial<ThreadSummary>) => {
+      stub.updateValue('conversation.find', {
+        items: [buildMockThreadSummary({ ...summary, ...change })],
+        next: null,
+      });
+    },
   };
 }
 
@@ -74,4 +64,125 @@ test('it links the status of a finished check to its answer', async () => {
   const answer = await rendered.findByRole('link', { name: 'Open the answer' });
 
   expect(answer).toHaveAttribute('href', '/threads/thread-1?message=msg-answer');
+});
+
+test('it says that checks did not load when the history of one does not', async () => {
+  const ctx = setupTest({ state: 'waiting' });
+
+  ctx.stub.updateResult('conversation.history', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'stale' },
+  });
+
+  const rendered = ctx.render();
+
+  await expect(
+    rendered.findByText('The status of checks did not load.', { exact: false }),
+  ).resolves.toBeInTheDocument();
+});
+
+test('it stays quiet about a check forgotten since it was found', async () => {
+  const ctx = setupTest({ state: 'waiting' });
+
+  ctx.stub.updateResult('conversation.history', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
+
+  const rendered = ctx.render();
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toContain('conversation.history');
+  });
+
+  await rendered.findByRole('link', { name: 'Open' });
+
+  expect(rendered.queryByText('The status of checks did not load.', { exact: false })).toBeNull();
+});
+
+test('it follows a check in the line under your request', async () => {
+  const ctx = setupTest({ state: 'active' });
+  const rendered = ctx.render();
+
+  const open = await rendered.findByRole('link', { name: 'Open' });
+
+  const working = open.closest('li')?.textContent;
+
+  ctx.changeCheck({ state: 'waiting' });
+
+  await rendered.readAgainAfter('kernel.question-raised', 'conversation.find');
+
+  await waitFor(() => {
+    expect(rendered.getByRole('link', { name: 'Open' }).closest('li')?.textContent).toBe(
+      'Ferry fares · Waiting Open',
+    );
+  });
+
+  ctx.changeCheck({ state: 'finished', messageID: 'msg-answer' });
+
+  await rendered.readAgainAfter('threads.finished', 'conversation.find');
+
+  const answer = await rendered.findByRole('link', { name: 'Open the answer' });
+
+  expect({ working, finished: answer.closest('li')?.textContent }).toStrictEqual({
+    working: 'Ferry fares · Working Open',
+    finished: 'Ferry fares · Finished Open the answer',
+  });
+});
+
+test('it moves on to the card of the check that your approval started', async () => {
+  const ctx = setupTest({ state: 'waiting' });
+
+  ctx.stub.updateValue('conversation.find', { items: [], next: null });
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({
+      id: 'question-start',
+      cause: [{ type: 'threads.thread', id: 'conversation' }],
+      choices: [{ choice: 'approve', label: 'Start' }],
+    }),
+  ]);
+
+  ctx.stub.updateValueByInput('kernel.answer', () => {
+    // the check's card names the thread the check runs on, which only its history leads to
+    ctx.stub.updateValue('kernel.questions', [
+      buildMockQuestion({
+        id: 'question-read',
+        cause: [{ type: 'threads.thread', id: 'thread-inbox-7' }],
+        choices: [{ choice: 'approve', label: 'Read' }],
+      }),
+    ]);
+
+    ctx.stub.updateValue(
+      'conversation.history',
+      buildMockThreadPage({ state: 'waiting', questionIDs: ['question-read'] }),
+    );
+
+    ctx.changeCheck({});
+
+    return { kind: 'answered', result: { kind: 'done', actionID: 'action-1', value: null } };
+  });
+
+  const rendered = ctx.render();
+
+  const start = await rendered.findByRole('button', { name: 'Start' });
+
+  rendered.passTime(700);
+
+  await waitFor(() => {
+    expect(start).toBeEnabled();
+  });
+
+  await ctx.user.click(start);
+  await rendered.readAgainAfter('kernel.question-raised', 'conversation.find');
+
+  const next = await rendered.findByRole('button', { name: 'Read' });
+
+  expect({
+    isNextShown: next.closest('[hidden]') === null,
+    isAnsweredShown: rendered.queryByRole('button', { name: 'Start' }) !== null,
+    link: rendered.getByRole('link', { name: 'Approvals' }).getAttribute('href'),
+  }).toStrictEqual({ isNextShown: true, isAnsweredShown: false, link: '/approvals' });
 });

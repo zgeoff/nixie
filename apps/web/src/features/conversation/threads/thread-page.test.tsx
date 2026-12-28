@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { buildMockQuestion } from '../../../system/test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { renderLivePages } from '../../../system/test-utils/render-live-pages.tsx';
 import { conversationModule } from '../conversation-module.tsx';
@@ -22,7 +23,12 @@ function setupTest(thread: Partial<ThreadHistoryPage> = {}) {
     stub,
     user: userEvent.setup(),
     render: (path = '/threads/thread-1') =>
-      renderLivePages({ stub, module: conversationModule, path }),
+      renderLivePages({ stub, module: conversationModule, path, isFramed: true }),
+
+    // nixie holds the thread like this from the next read on.
+    changeThread: (change: Partial<ThreadHistoryPage>) => {
+      stub.updateValue('conversation.history', buildMockThreadPage({ ...thread, ...change }));
+    },
   };
 }
 
@@ -214,4 +220,91 @@ test('it reads the thread again after a forget, so no forgotten words stay', asy
   await waitFor(() => {
     expect(rendered.queryByText('Compare the sailings.')).toBeNull();
   });
+});
+
+test('it follows a check as it waits for you and then finishes', async () => {
+  const ctx = setupTest({ startMessageID: 'msg-1' });
+  const rendered = ctx.render();
+
+  const stop = await rendered.findByRole('button', { name: 'Stop check' });
+
+  const working = stop.parentElement?.textContent;
+
+  ctx.changeThread({ state: 'waiting', questionIDs: ['question-1'] });
+
+  await rendered.readAgainAfter('kernel.question-raised', 'conversation.history');
+  await rendered.findByText('Check: Waiting for approval');
+
+  ctx.changeThread({
+    state: 'finished',
+    messageID: 'msg-answer',
+    items: [buildMockMessage({ messageID: 'msg-answer', text: 'The morning boat is $42.' })],
+  });
+
+  await rendered.readAgainAfter('agent.turn-ended', 'conversation.history');
+
+  const answer = await rendered.findByText('The morning boat is $42.');
+
+  expect({
+    working,
+    answer: answer.textContent,
+    state: rendered.getByRole('heading', { level: 1 }).nextElementSibling?.textContent,
+    link: rendered.getByRole('link', { name: 'Go to the answer' }).getAttribute('href'),
+    isStopOffered: rendered.queryByRole('button', { name: 'Stop check' }) !== null,
+    isReviewOffered: rendered.queryByRole('link', { name: 'Review request' }) !== null,
+  }).toStrictEqual({
+    working: 'Check: WorkingStop check',
+    answer: 'The morning boat is $42.',
+    state: 'Finished',
+    link: '/threads/thread-1?message=msg-answer',
+    isStopOffered: false,
+    isReviewOffered: false,
+  });
+});
+
+test('it pops up the card of a check on the page of the check', async () => {
+  const ctx = setupTest({ state: 'waiting', questionIDs: ['question-1'] });
+
+  // the card names the thread the check runs on, which is not the ID the page has
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'thread-inbox-7' }] }),
+  ]);
+
+  const rendered = ctx.render();
+
+  await expect(rendered.findByRole('button', { name: 'Water' })).resolves.toBeInTheDocument();
+});
+
+test('it keeps what became of a card when the check asks for nothing more', async () => {
+  const ctx = setupTest({ state: 'waiting', questionIDs: ['question-1'] });
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'thread-inbox-7' }] }),
+  ]);
+
+  ctx.stub.updateValueByInput('kernel.answer', () => {
+    ctx.stub.updateValue('kernel.questions', []);
+    ctx.changeThread({ state: 'active', questionIDs: [] });
+
+    return { kind: 'answered', result: { kind: 'done', actionID: 'action-1', value: null } };
+  });
+
+  const rendered = ctx.render();
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  rendered.passTime(700);
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  await ctx.user.click(approve);
+  await rendered.readAgainAfter('kernel.question-answered', 'conversation.history');
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('link', { name: 'Review request' })).toBeNull();
+  });
+
+  await expect(rendered.findByText('Approved. nixie ran it.')).resolves.toBeVisible();
 });

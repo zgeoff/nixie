@@ -10,6 +10,7 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
 import { useCanListen } from '../../system/modules/use-can-listen.ts';
+import { usePopupQuestions } from '../../system/questions/use-popup-questions.ts';
 import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
@@ -107,6 +108,7 @@ export function Conversation(props: ConversationProps): ReactNode {
 
   useShownThread(CONVERSATION_THREAD_ID);
   usePopupThread(CONVERSATION_THREAD_ID);
+  usePopupQuestions(checks.questionIDs);
 
   // Without live updates, only the transcript tells that the turn on the page ended.
   const hasTurnEnded =

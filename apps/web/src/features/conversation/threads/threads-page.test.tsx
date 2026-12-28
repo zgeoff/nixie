@@ -77,3 +77,29 @@ test('it starts a thread with its first message and opens it', async () => {
     },
   ]);
 });
+
+test.each([
+  ['kernel.question-raised', 'waiting', 'Ferry faresWaiting'],
+  ['agent.turn-ended', 'failed', 'Ferry faresFailed'],
+  ['threads.finished', 'finished', 'Ferry faresFinished'],
+  ['threads.interrupted', 'stopped', 'Ferry faresStopped'],
+] as const)('it moves a row of the list on after %s', async (eventKind, state, row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('conversation.find', { items: [buildMockThreadSummary()], next: null });
+
+  const rendered = ctx.render();
+
+  await rendered.findByRole('link', { name: 'Ferry fares' });
+
+  ctx.stub.updateValue('conversation.find', {
+    items: [buildMockThreadSummary({ state })],
+    next: null,
+  });
+
+  await rendered.readAgainAfter(eventKind, 'conversation.find');
+
+  await waitFor(() => {
+    expect(rendered.getByRole('listitem').textContent).toBe(row);
+  });
+});
