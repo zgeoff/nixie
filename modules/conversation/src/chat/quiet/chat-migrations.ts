@@ -28,4 +28,13 @@ export const CHAT_MIGRATIONS: readonly Migration[] = [
     },
   },
   THREAD_MIGRATION,
+  {
+    // Every inbox opened before this was given no server's tool by name.
+    name: 'keep-inbox-server-limits',
+    up: async (db) => {
+      await sql`ALTER TABLE conversation_inboxes ADD COLUMN only_uses TEXT NOT NULL DEFAULT '[]'`.execute(
+        db,
+      );
+    },
+  },
 ];

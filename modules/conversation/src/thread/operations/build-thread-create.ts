@@ -1,4 +1,4 @@
-import { done, refuse } from '@heynixie/kernel';
+import { done, isBroughtAllowed, refuse } from '@heynixie/kernel';
 import type { WriteTx } from '@heynixie/kernel';
 import type { SendingAction } from '@heynixie/threads';
 import { toExactOptional } from '@zgeoff/std';
@@ -20,7 +20,7 @@ import { createOutput } from '../schema/create-output.ts';
 import { createRefusal } from '../schema/create-refusal.ts';
 import type { CreateRefusal } from '../schema/create-refusal.ts';
 import { readMembershipID } from '../state/read-membership-id.ts';
-import type { Caller, ModelSetting, ThreadParts } from '../types.ts';
+import type { Caller, ModelSetting, ThreadParts, ToolReach } from '../types.ts';
 import { writeDeliveryLinked } from '../write-delivery-linked.ts';
 import { writeInboxOpened } from '../write-inbox-opened.ts';
 import { writePostDelivered } from '../write-post-delivered.ts';
@@ -105,6 +105,7 @@ interface CreatePlan {
   readonly returnOn: ReturnOn;
   readonly isBlind: boolean;
   readonly operations: readonly string[] | null;
+  readonly onlyUses: ToolReach['onlyUses'];
   readonly model: ModelSetting | null;
 }
 
@@ -163,6 +164,7 @@ async function readCreatePlan(
 
   const none: readonly string[] = [];
   let operations: readonly string[] | null = isBlind || tools?.length === 0 ? none : null;
+  let onlyUses: ToolReach['onlyUses'] = [];
   const sender = caller.kind === 'inbox' ? caller.inbox : null;
 
   if (!isBlind && tools !== undefined && tools.length > 0) {
@@ -177,10 +179,14 @@ async function readCreatePlan(
       return buildRefused('unknown-tool');
     }
 
-    operations = found;
+    operations = found.operations;
+    onlyUses = found.onlyUses;
   }
 
-  return { kind: 'planned', plan: { agentID, sender, returnOn, isBlind, operations, model } };
+  return {
+    kind: 'planned',
+    plan: { agentID, sender, returnOn, isBlind, operations, onlyUses, model },
+  };
 }
 
 type Refused = Exclude<CreateRefusal, { readonly fileID: string }>['kind'];
@@ -189,16 +195,31 @@ function buildRefused(kind: Refused): Planned {
   return { kind: 'refused', refusal: { kind } };
 }
 
-// Whether the runner thread may call every one of the operations now.
+// Whether the runner thread may use every one of the tools now.
 async function readHasEach(
   tx: WriteTx<ChatScope>,
   parts: ThreadParts,
   inboxID: string,
-  operations: readonly string[],
+  reach: ToolReach,
 ): Promise<boolean> {
   const allowed = await parts.chat.readAllowed(tx.wired, inboxID);
 
-  return operations.every((name) => allowed?.operations.includes(name) === true);
+  if (allowed === null) {
+    return false;
+  }
+
+  const brought = reach.onlyUses.flatMap((limit) =>
+    limit.in.map((name) => ({
+      name,
+      feature: name.split('.', 1)[0] ?? name,
+      broughtBy: limit.type,
+    })),
+  );
+
+  return (
+    reach.operations.every((name) => allowed.operations.includes(name)) &&
+    brought.every((tool) => isBroughtAllowed(allowed.onlyUses, tool))
+  );
 }
 
 interface Creating {
@@ -267,6 +288,7 @@ async function writeThreadCreated(
     reportThreadID: creating.asked.report?.threadID ?? null,
     isBlind: plan.isBlind,
     operations: plan.operations,
+    onlyUses: plan.onlyUses,
     startedBy: sender,
   });
 

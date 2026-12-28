@@ -1,5 +1,5 @@
 import type { ModelThreads } from '@heynixie/agent';
-import type { SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { SubjectRef, UseLimit, WiredRead } from '@heynixie/kernel';
 import type { Threads } from '@heynixie/threads';
 import type { CHAT_MESSAGE_TYPES } from '../chat/chat-message-types.ts';
 import type { ChatThread } from '../chat/operations/types.ts';
@@ -50,16 +50,22 @@ export interface ConversationCaller {
   readonly cause: readonly SubjectRef[];
 }
 
+// What named tools come to. No operation names a server's tool, so the only uses say which it is.
+export interface ToolReach {
+  readonly operations: readonly string[];
+  readonly onlyUses: readonly UseLimit[];
+}
+
 export interface ThreadPorts {
   // Left out, a create or a change that names a model is refused.
   readonly checkModel?: (wired: WiredRead, asked: ModelSetting) => Promise<boolean>;
 
-  // The operations behind tool names, or null when a name is unknown. Left out, a create that names
-  // a tool is refused.
+  // The operations behind tool names, with the only uses that a server's tool among them is held to,
+  // or null when a name is unknown. Left out, a create that names a tool is refused.
   readonly findToolOperations?: (
     wired: WiredRead,
     tools: readonly string[],
-  ) => Promise<readonly string[] | null>;
+  ) => Promise<ToolReach | null>;
 }
 
 export interface ThreadTables {
@@ -98,6 +104,9 @@ export interface ThreadTables {
 
     // The operations the run is narrowed to as a JSON list, or null for all the thread may.
     operations: string | null;
+
+    // JSON: the only servers' tools it was given by name.
+    only_uses: string;
 
     // Whether the turn under way has said its final words.
     has_final: number;

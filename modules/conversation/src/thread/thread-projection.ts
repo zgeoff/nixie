@@ -144,6 +144,7 @@ async function applyInboxOpened(
       report_thread_id: clear.reportThreadID,
       is_blind: clear.isBlind ? 1 : 0,
       operations: clear.operations === null ? null : JSON.stringify(clear.operations),
+      only_uses: JSON.stringify(clear.onlyUses),
       has_final: 0,
       linked_seq: 0,
       opened_seq: placed.seq,

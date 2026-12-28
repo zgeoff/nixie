@@ -135,6 +135,10 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
     // Each request the model got.
     requests: scripted.requests,
 
+    // Queues replies, each for the thread that its test picks.
+    script: scripted.push,
+    countRepliesLeft: scripted.countLeft,
+
     // The operations whose name starts with the server's, as they are now.
     listTools: () =>
       [...nixie.host.effects().keys()].filter((operation) => operation.startsWith(`${name}.`)),

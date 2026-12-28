@@ -400,7 +400,7 @@ test('it gives work that a check starts no tool that the check lacks', async () 
 
   const ctx = await startThreadHost({
     findToolOperations: (_wired, tools) =>
-      Promise.resolve(tools.flatMap((tool) => names[tool] ?? [])),
+      Promise.resolve({ operations: tools.flatMap((tool) => names[tool] ?? []), onlyUses: [] }),
   });
 
   ctx.scriptCheck(
@@ -453,7 +453,7 @@ test('it keeps the limits of the work that started a check through your follow-u
 
   const ctx = await startThreadHost({
     findToolOperations: (_wired, tools) =>
-      Promise.resolve(tools.flatMap((tool) => names[tool] ?? [])),
+      Promise.resolve({ operations: tools.flatMap((tool) => names[tool] ?? []), onlyUses: [] }),
   });
 
   ctx.scriptCheck(
@@ -498,7 +498,7 @@ test('it follows up on work with the tools still installed, once one of its tool
   const ctx = await startThreadHost({
     removed,
     findToolOperations: (_wired, tools) =>
-      Promise.resolve(tools.flatMap((tool) => names[tool] ?? [])),
+      Promise.resolve({ operations: tools.flatMap((tool) => names[tool] ?? []), onlyUses: [] }),
   });
 
   ctx.scriptCheck({ text: 'Posted.' });

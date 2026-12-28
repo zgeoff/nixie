@@ -3,6 +3,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { THREAD_KINDS } from './constants.ts';
 import { modelSettingSchema } from './schema/model-setting-schema.ts';
+import { useLimitsSchema } from './schema/use-limits-schema.ts';
 
 const id = z.string();
 const inboxKind = z.enum(['chat', 'check']);
@@ -23,6 +24,7 @@ const inboxOpened = z.object({
   reportThreadID: id.nullable(),
   isBlind: z.boolean(),
   operations: z.array(id).nullable(),
+  onlyUses: useLimitsSchema.default([]),
 });
 
 const inboxChanged = z.object({

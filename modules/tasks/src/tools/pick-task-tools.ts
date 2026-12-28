@@ -7,6 +7,9 @@ import { pickToolName } from './pick-tool-name.ts';
 const KEPT: ReadonlySet<string> = new Set(KEPT_OPERATIONS);
 
 export interface TaskToolFacts {
+  // The kind of thread the tools are for, by its feature's name. Left out, a task.
+  readonly kind?: string;
+
   // A task keeps permission to use a tool even while this host lacks the service to run it.
   readonly grantable: readonly string[];
 
@@ -26,10 +29,12 @@ export interface TaskToolFacts {
   readonly surfaces: readonly Pick<AgentSurface, 'operations'>[];
 }
 
-// The tools a task may be given: nixie's own in the tasks column, then those that a feature brings to
-// tasks. A trigger shares the column and is no tool. What a surface keeps to itself is one tool: a task is
+// The tools a thread may be given: nixie's own in its kind's column, then those that a feature brings to
+// that kind. What a task keeps anyway is none of a task's, and any other thread has to be given it. A trigger shares the column and is no tool. What a surface keeps to itself is one tool: a task is
 // given its first operation, and gets the others that the column names with it.
 export function pickTaskTools(facts: TaskToolFacts): readonly TaskTool[] {
+  const kind = facts.kind ?? 'tasks';
+
   const kept = new Map(
     facts.surfaces.flatMap((surface) => {
       const [first, ...rest] = surface.operations;
@@ -45,7 +50,7 @@ export function pickTaskTools(facts: TaskToolFacts): readonly TaskTool[] {
   const own = facts.grantable
     .filter(
       (name) =>
-        !KEPT.has(name) &&
+        !(kind === 'tasks' && KEPT.has(name)) &&
         !facts.triggers.includes(name) &&
         !isBroughtReach(name) &&
         !covered.has(name),
@@ -59,7 +64,7 @@ export function pickTaskTools(facts: TaskToolFacts): readonly TaskTool[] {
     }));
 
   const brought = facts.features
-    .filter((feature) => feature.usableBy.includes('tasks'))
+    .filter((feature) => feature.usableBy.includes(kind))
     .flatMap((bringer) =>
       (bringer.features?.() ?? []).flatMap((feature) =>
         Object.keys(feature.operations).map((operation) => ({

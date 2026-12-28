@@ -3,11 +3,11 @@ import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { DEFAULT_OWNER_NAME } from '@heynixie/instructions';
 import type { instructions } from '@heynixie/instructions';
 import type { WiredRead } from '@heynixie/kernel';
+import { pickToolReach } from '@heynixie/tasks';
+import type { TaskTool } from '@heynixie/tasks';
 import type { Actors } from '../start/types.ts';
 import { makeModelCheck } from '../threads/make-model-check.ts';
 import { makeThreadModels } from '../threads/make-thread-models.ts';
-import { pickToolOperations } from '../threads/pick-tool-operations.ts';
-import type { NamedTool } from '../threads/pick-tool-operations.ts';
 import { IDLE_WAKE_SENTENCE } from './constants.ts';
 
 type ConversationOptions = Parameters<typeof createConversation>[0];
@@ -37,7 +37,7 @@ export interface NixieConversationNeeds extends Pick<
   readonly listFeatures: () => readonly string[];
 
   // The tools that a thread may be narrowed to, by the names a model knows them by.
-  readonly listTools: () => readonly NamedTool[];
+  readonly listTools: () => readonly TaskTool[];
 }
 
 // The conversation as the standard distribution wires it. Every thread runs as the assistant's agent,
@@ -75,11 +75,7 @@ export function buildNixieConversation(needs: NixieConversationNeeds) {
     },
     readPersona: needs.instructions.readPersona,
     checkModel,
-    findToolOperations: (_wired, names) => {
-      const operations = pickToolOperations(names, needs.listTools());
-
-      return Promise.resolve(operations);
-    },
+    findToolOperations: (_wired, names) => Promise.resolve(pickToolReach(names, needs.listTools())),
     ownerName: needs.ownerName,
     readZone: needs.readZone,
     wordForUser: needs.wordForUser,

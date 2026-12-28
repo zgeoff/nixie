@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { ChatScope } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { ORIGINAL_MEMBERSHIP_ID } from './constants.ts';
+import { useLimitsSchema } from './schema/use-limits-schema.ts';
 import { readThreadInboxes } from './state/read-thread-inboxes.ts';
 import type { ThreadParts } from './types.ts';
 import { writeInboxOpened } from './write-inbox-opened.ts';
@@ -53,6 +54,9 @@ export async function resolveRecipientInbox(
     isBlind: last.is_blind === 1,
     operations:
       last.operations === null ? null : storedOperations.parse(JSON.parse(last.operations)),
+
+    // A limit to some of a server's tools ends with the run it was set on, so the inbox keeps it.
+    onlyUses: useLimitsSchema.parse(JSON.parse(last.only_uses)),
 
     // What the work before could not do stays with its thread, so the follow-up starts from it.
     startedBy: last.inbox_id,

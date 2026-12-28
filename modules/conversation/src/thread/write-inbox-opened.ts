@@ -1,4 +1,4 @@
-import type { WriteTx } from '@heynixie/kernel';
+import type { UseLimit, WriteTx } from '@heynixie/kernel';
 import type { ChatScope } from '../chat/types.ts';
 import { ASSIGNMENT_SUBJECT, INBOX_PREFIX, THREAD_KINDS } from './constants.ts';
 import type { ThreadParts } from './types.ts';
@@ -15,6 +15,9 @@ export interface NewInbox {
 
   // What the inbox is narrowed to, or null for all its kind may.
   readonly operations: readonly string[] | null;
+
+  // The only servers' tools it may use, beside the limits of the inbox that asked.
+  readonly onlyUses: readonly UseLimit[];
 
   // The inbox whose agent asked for the work, which may not be given more than it.
   readonly startedBy: string | null;
@@ -45,6 +48,7 @@ export async function writeInboxOpened(
   await parts.chat.begin(tx.wired, inboxID, {
     run: assignment,
     ...(operations === null ? {} : { operations }),
+    onlyUses: inbox.onlyUses,
   });
 
   await tx.append({
@@ -61,6 +65,7 @@ export async function writeInboxOpened(
       reportThreadID: inbox.reportThreadID,
       isBlind: inbox.isBlind,
       operations: inbox.operations === null ? null : [...inbox.operations],
+      onlyUses: inbox.onlyUses.map((limit) => ({ type: limit.type, in: [...limit.in] })),
     },
   });
 

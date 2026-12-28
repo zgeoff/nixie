@@ -20,10 +20,15 @@ export function buildToolLists(needs: ToolListNeeds) {
       [...features, needs.threadsFeature].flatMap((feature) => Object.entries(feature.operations)),
     );
 
-  const listColumnTools = (grantable: readonly string[], usable: readonly string[]) => {
+  const listColumnTools = (
+    kind: string,
+    grantable: readonly string[],
+    usable: readonly string[],
+  ) => {
     const features = needs.listFeatures();
 
     return pickTaskTools({
+      kind,
       grantable,
       usable,
       triggers: NIXIE_TRIGGERS,
@@ -35,13 +40,14 @@ export function buildToolLists(needs: ToolListNeeds) {
 
   return {
     collectOperations,
-    listTools: () => listColumnTools(needs.listGrantable(), needs.forKind(TASKS_FEATURE)),
+    listTools: () =>
+      listColumnTools(TASKS_FEATURE, needs.listGrantable(), needs.forKind(TASKS_FEATURE)),
 
     // What a thread of the conversation may be narrowed to.
     listThreadTools: () => {
       const column = needs.forKind(CONVERSATION_FEATURE);
 
-      return listColumnTools(column, column);
+      return listColumnTools(CONVERSATION_FEATURE, column, column);
     },
     toToolName: (operation: string) =>
       pickToolName(operation, collectOperations(needs.listFeatures())),
