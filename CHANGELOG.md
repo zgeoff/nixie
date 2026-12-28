@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.187.2](https://github.com/zgeoff/nixie/compare/v0.187.1...v0.187.2) (2026-12-28)
+
+
+### Performance Improvements
+
+* **rules:** skip unused lookups for rules and offers ([#2831](https://github.com/zgeoff/nixie/issues/2831)) ([6ab55c6](https://github.com/zgeoff/nixie/commit/6ab55c6f18d30d93fb6053119c1257a3cec84a9c))
+
 ## [0.187.1](https://github.com/zgeoff/nixie/compare/v0.187.0...v0.187.1) (2026-12-27)
 
 
