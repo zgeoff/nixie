@@ -79,7 +79,7 @@ export async function runFetch(
     return {
       kind: 'refused',
       reason: 'folder-reserved',
-      detail: `${folder} is in ${command.filesDir}, the files folder, which a manual backup copies, so the keys would go there beside the data; name a folder outside it`,
+      detail: `${folder} is in ${command.filesDir}, the folder reserved for nixie’s files; name a folder outside it`,
     };
   }
 

@@ -11,11 +11,7 @@ test.each([
     '202612240900',
     'the folder that nixie shares with the backup job, and nixie removes old sets from there',
   ],
-  [
-    'NIXIE_FILES_DIR',
-    'fetched',
-    'the files folder, which a manual backup copies, so the keys would go there beside the data',
-  ],
+  ['NIXIE_FILES_DIR', 'fetched', 'the folder reserved for nixie’s files'],
 ])(
   'it refuses to fetch into the folder that %s names, and starts no restic',
   async (setting, name, why) => {

@@ -172,7 +172,7 @@ test.each([
       kind: 'refused',
       refusal: {
         reason: 'path-reserved',
-        detail: `${path} is in ${ctx.filesDir}, the files folder, which a manual backup copies, so your log would go there in clear text. Name a file outside it`,
+        detail: `${path} is in ${ctx.filesDir}, the folder reserved for nixie’s files. Name a file outside it`,
       },
     },
     writtenPaths: [],

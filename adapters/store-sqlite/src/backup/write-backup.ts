@@ -93,7 +93,7 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     return {
       kind: 'refused',
       reason: 'folder-reserved',
-      detail: `${request.folder} is in ${request.filesDir}, the files folder, which a manual backup copies, so the keys would go there beside the data; name a folder outside it`,
+      detail: `${request.folder} is in ${request.filesDir}, the folder reserved for nixie’s files; name a folder outside it`,
     };
   }
 
