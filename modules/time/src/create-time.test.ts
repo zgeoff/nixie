@@ -995,100 +995,117 @@ test('it keeps the skipped time and timer key when a restarted wait reorders wee
   });
 });
 
-test('it keeps a legacy skip and question across reorders before and after filling the start', async () => {
-  const ctx = await setupTest('2027-06-01T00:00Z');
+test.each([
+  ['in one edit', []],
+  ['across edits', [{ byDay: ['tue', 'wed'] }, { byDay: ['wed', 'tue'], starts: '2027-06-01' }]],
+] as const)(
+  'it keeps a legacy skip and question when reordering and filling the start %s',
+  async (_case, edits) => {
+    const ctx = await setupTest('2027-06-01T00:00Z');
 
-  const repeat = { frequency: 'weekly', byDay: ['wed', 'tue'], at: ['09:00'] } as const;
-  const schedule = { repeat, zone: 'UTC', catchUp: 'once' } as const;
+    const repeat = { frequency: 'weekly', byDay: ['wed', 'tue'], at: ['09:00'] } as const;
+    const schedule = { repeat, zone: 'UTC', catchUp: 'once' } as const;
 
-  const choreID = await ctx.create('time.repeats', { schedule });
-  const triggerID = await ctx.readWaitID(choreID);
+    const choreID = await ctx.create('time.repeats', { schedule });
+    const triggerID = await ctx.readWaitID(choreID);
 
-  const key = await ctx.writeLegacyRepeat(
-    choreID,
-    triggerID,
-    schedule,
-    '["weekly",1,[["wed",null],["tue",null]],null,null,["09:00"],"",null,"UTC","once"]',
-  );
+    const key = await ctx.writeLegacyRepeat(
+      choreID,
+      triggerID,
+      schedule,
+      '["weekly",1,[["wed",null],["tue",null]],null,null,["09:00"],"",null,"UTC","once"]',
+    );
 
-  await ctx.act('time.skip', { triggerID });
-  await ctx.restart();
+    await ctx.act('time.skip', { triggerID });
+    await ctx.restart();
 
-  const held = await ctx.hold('time.skip', { triggerID });
+    const held = await ctx.hold('time.skip', { triggerID });
 
-  const change = (byDay: string[], extra: { starts?: string } = {}) =>
-    ctx.act('chores.change', {
+    const change = (edit: Pick<Schedule['repeat'], 'byDay' | 'starts'>) =>
+      ctx.act('chores.change', {
+        choreID,
+        when: {
+          on: 'time.repeats',
+          match: { schedule: { ...schedule, repeat: { ...repeat, ...edit } } },
+        },
+      });
+
+    for (const edit of edits) {
+      await change(edit);
+    }
+
+    const changed = await change({ byDay: ['tue', 'wed'], starts: '2027-06-01' });
+
+    const dueAtMs = Date.parse('2027-06-02T09:00Z');
+
+    const timers = await ctx.readTimers();
+    const cards = await ctx.countOpenCards();
+
+    await ctx.passTo('2027-06-01T09:00Z');
+    await ctx.passTo('2027-06-02T09:00Z');
+
+    expect({
+      changed: changed.kind,
+      timers,
+      held: held.kind,
+      cards,
+      came: await ctx.readCame(),
+    }).toStrictEqual({
+      changed: 'done',
+      came: [`time.came {"dueAtMs":${String(dueAtMs)},"isLate":false,"missed":0}`],
+      timers: [
+        {
+          key: `time/${key}|2027-06-02T09:00`,
+          dueAtMs,
+          nextTryAtMs: dueAtMs,
+          attempts: 0,
+          state: 'pending',
+        },
+      ],
+      held: 'asked',
+      cards: 1,
+    });
+  },
+);
+
+test.each([
+  ['2027-05-31', '2027-06-01'],
+  ['2027-06-03', '2027-06-03'],
+] as const)(
+  'it replaces the timer and closes a pending question when only the start changes to %s',
+  async (starts, next) => {
+    const ctx = await setupTest('2027-06-01T00:00Z');
+
+    const repeat = { frequency: 'daily', at: ['09:00'] };
+
+    const choreID = await ctx.create('time.repeats', { schedule: { repeat } });
+    const held = await ctx.hold('time.skip', { triggerID: await ctx.readWaitID(choreID) });
+    const [before] = await ctx.readTimers();
+
+    await ctx.act('chores.change', {
       choreID,
       when: {
         on: 'time.repeats',
-        match: { schedule: { ...schedule, repeat: { ...repeat, byDay, ...extra } } },
+        match: { schedule: { repeat: { ...repeat, starts } } },
       },
     });
 
-  await change(['tue', 'wed']);
-  await change(['wed', 'tue'], { starts: '2027-06-01' });
+    const wait = await ctx.readWait(choreID);
+    const [after] = await ctx.readTimers();
 
-  const changed = await change(['tue', 'wed'], { starts: '2027-06-01' });
-
-  const dueAtMs = Date.parse('2027-06-02T09:00Z');
-
-  const timers = await ctx.readTimers();
-  const cards = await ctx.countOpenCards();
-
-  await ctx.passTo('2027-06-01T09:00Z');
-  await ctx.passTo('2027-06-02T09:00Z');
-
-  expect({
-    changed: changed.kind,
-    timers,
-    held: held.kind,
-    cards,
-    came: await ctx.readCame(),
-  }).toStrictEqual({
-    changed: 'done',
-    came: [`time.came {"dueAtMs":${String(dueAtMs)},"isLate":false,"missed":0}`],
-    timers: [
-      {
-        key: `time/${key}|2027-06-02T09:00`,
-        dueAtMs,
-        nextTryAtMs: dueAtMs,
-        attempts: 0,
-        state: 'pending',
-      },
-    ],
-    held: 'asked',
-    cards: 1,
-  });
-});
-
-test('it closes a pending question when only the start date changes', async () => {
-  const ctx = await setupTest('2027-06-01T00:00Z');
-
-  const repeat = { frequency: 'daily', at: ['09:00'] };
-
-  const choreID = await ctx.create('time.repeats', { schedule: { repeat } });
-  const held = await ctx.hold('time.skip', { triggerID: await ctx.readWaitID(choreID) });
-
-  await ctx.act('chores.change', {
-    choreID,
-    when: {
-      on: 'time.repeats',
-      match: { schedule: { repeat: { ...repeat, starts: '2027-06-03' } } },
-    },
-  });
-
-  const wait = await ctx.readWait(choreID);
-
-  expect({
-    held: held.kind,
-    cards: await ctx.countOpenCards(),
-    nextAtMs: wait?.nextAtMs,
-  }).toStrictEqual({
-    held: 'asked',
-    cards: 0,
-    nextAtMs: Date.parse('2027-06-03T09:00Z'),
-  });
-});
+    expect({
+      held: held.kind,
+      cards: await ctx.countOpenCards(),
+      nextAtMs: wait?.nextAtMs,
+      sameKey: after?.key.split('|')[0] === before?.key.split('|')[0],
+    }).toStrictEqual({
+      held: 'asked',
+      cards: 0,
+      nextAtMs: Date.parse(`${next}T09:00Z`),
+      sameKey: false,
+    });
+  },
+);
 
 test('it drops a skip and closes the old card when one weekday changes', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');

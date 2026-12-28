@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { z } from 'zod';
 import { pickWaitChange } from './pick-wait-change.ts';
 import type { AskedChange } from './pick-wait-change.ts';
 
@@ -82,29 +81,6 @@ test.each([
     sinceMs: 2000,
     untilMs: null,
     tellsSource: true,
-  });
-});
-
-test.each([
-  ['keeps the pending time', null, false],
-  ['restores the pending time of a broken wait', 'match', true],
-] as const)('it %s when both spellings parse alike', (_case, broken, tellsSource) => {
-  const ctx = setupTest();
-  const standing = ctx.asked.standing === null ? null : { ...ctx.asked.standing, broken };
-
-  const asked = {
-    ...ctx.asked,
-    standing,
-    standingMatch: { sender: 'wren' },
-    timing: z.object({ box: z.string().default('red'), sender: z.string() }),
-  };
-
-  expect(pickWaitChange(asked)).toStrictEqual({
-    waitID: 'wait-1',
-    endsStanding: false,
-    sinceMs: 2000,
-    untilMs: null,
-    tellsSource,
   });
 });
 

@@ -13,7 +13,6 @@ import { readTimerRow } from './state/read-timer-row.ts';
 import { TIMERS_PROJECTION } from './state/timers-projection.ts';
 import { findTimeRefusal } from './triggers/find-time-refusal.ts';
 import { parseDuePayload } from './triggers/parse-due-payload.ts';
-import { pickRepeatKey } from './triggers/pick-repeat-key.ts';
 import { TIME_OFFERS, atMatch, came, repeatsMatch } from './triggers/time-offers.ts';
 import type {
   CreateTimeOptions,
@@ -21,7 +20,6 @@ import type {
   PassedWaitTime,
   TimeScope,
   TimeTables,
-  TriggerName,
 } from './types.ts';
 
 // A time heard later than this after it was due came late.
@@ -59,7 +57,9 @@ export function createTime(options: CreateTimeOptions) {
     const at = atMatch.parse(wait.match).at;
     const timerKey = `${wait.waitID}/${String(at)}`;
 
-    await writeTimerArmed(tx, wait.waitID, 'at', timerKey);
+    const row = await readTimerRow(tx, wait.waitID);
+
+    await writeTimerArmed(tx, wait, timerKey, row);
 
     await kit.uses.due.at(tx.wired, {
       key: timerKey,
@@ -76,52 +76,43 @@ export function createTime(options: CreateTimeOptions) {
 
     const row = await readTimerRow(tx, wait.waitID);
 
-    const timerKey = pickRepeatKey(
-      wait.waitID,
-      schedule,
-      (text) => tx.fingerprint(text),
-      row?.timer_key,
-    );
+    const same =
+      row === undefined
+        ? false
+        : await kit.uses.due.isSameSchedule(tx.wired, row.timer_key, schedule);
 
-    await writeTimerArmed(tx, wait.waitID, 'repeats', timerKey);
+    const timerKey = row !== undefined && same ? row.timer_key : `${wait.waitID}/${tx.newID()}`;
 
-    const [previousMs] =
-      row?.timer_key === timerKey ? await kit.uses.due.readNext(tx.wired, timerKey, 1) : [];
+    await writeTimerArmed(tx, wait, timerKey, row);
 
-    const next = await kit.uses.due.repeat(tx.wired, {
+    await kit.uses.due.repeat(tx.wired, {
       key: timerKey,
       schedule,
       payload: { waitID: wait.waitID, name: 'repeats' },
       subjects: wait.subjects,
     });
-
-    if (previousMs !== undefined && previousMs !== next.nextAtMs) {
-      await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: wait.waitID });
-    }
   };
 
   // Names the wait's timer, and cancels the one it had. The same timer set again stays.
   const writeTimerArmed = async (
     tx: WriteTx<TimeScope>,
-    waitID: string,
-    name: TriggerName,
+    wait: NewlySetWait,
     timerKey: string,
+    row: TimeTables['time_timers'] | undefined,
   ): Promise<void> => {
-    const row = await readTimerRow(tx, waitID);
-
     if (row?.timer_key === timerKey) {
       return;
     }
 
     if (row !== undefined) {
       await kit.uses.due.cancel(tx.wired, row.timer_key);
-      await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: waitID });
+      await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: wait.waitID });
     }
 
     await tx.append({
       kind: TIMER_KINDS.armed,
-      subject: { type: TIMER_SUBJECT_TYPE, id: waitID },
-      clear: { name, timerKey },
+      subject: { type: TIMER_SUBJECT_TYPE, id: wait.waitID },
+      clear: { name: wait.on === 'time.at' ? 'at' : 'repeats', timerKey },
     });
   };
 

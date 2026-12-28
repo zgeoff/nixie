@@ -44,6 +44,10 @@ async function setupTest() {
     script,
     daily,
     repeatDuring: scheduled.timers.repeat,
+    isSameSchedule: () =>
+      host.read(scheduled.feature, (tx) =>
+        scheduled.timers.isSameSchedule(tx.wired, daily.key, daily.schedule),
+      ),
     repeat: (more: Partial<RepeatDraft> = {}) =>
       host.write(scheduled.feature, (tx) =>
         scheduled.timers.repeat(tx.wired, { ...daily, ...more }),
@@ -302,6 +306,17 @@ test('it comes from the next hour once an hourly schedule drops its start date',
   });
 
   expect(set).toStrictEqual({ nextAtMs: Date.parse('2027-06-01T01:00Z') });
+});
+
+test('it reports no match for a damaged schedule', async () => {
+  const ctx = await setupTest();
+
+  await ctx.repeat();
+  await ctx.damage();
+
+  const same = await ctx.isSameSchedule();
+
+  expect(same).toBe(false);
 });
 
 test('it takes the same schedule in place of one that is damaged', async () => {

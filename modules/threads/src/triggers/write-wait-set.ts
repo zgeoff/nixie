@@ -43,13 +43,9 @@ export async function writeWaitSet(
 
   const standing = await readStandingWait(tx, draft);
 
-  const onWaitSet = offer.offering.options.onWaitSet;
-  const readNextAtMs = offer.offering.options.readNextAtMs;
-
   const change = pickWaitChange({
     standing,
     standingMatch: standing === null ? undefined : await readWaitMatch(tx, standing),
-    timing: onWaitSet !== undefined && readNextAtMs !== undefined ? offer.trigger.match : undefined,
     draft,
     nowMs: tx.nowMs,
   });
@@ -106,6 +102,8 @@ export async function writeWaitSet(
     },
     payload: { match: when.match },
   });
+
+  const onWaitSet = offer.offering.options.onWaitSet;
 
   if (onWaitSet !== undefined && change.tellsSource) {
     await offer.offering

@@ -126,6 +126,32 @@ test('it keeps a time over a restart, and tries one again that failed', async ()
   expect(ctx.heard).toStrictEqual(['church dusk {}']);
 });
 
+test('it compares the filled schedule only under the calling feature’s key', async () => {
+  const ctx = await setupTest();
+
+  const repeat = { frequency: 'weekly', byDay: ['wed', 'tue'], at: ['09:00'] } as const;
+  const schedule = { repeat, zone: 'UTC', catchUp: 'once' } as const;
+
+  await ctx.host.host.writePorts((wired) =>
+    ctx.church.due.repeat(wired, { key: 'prime', schedule, payload: {} }),
+  );
+
+  const matches = await ctx.host.host.readPorts(async (wired) => ({
+    same: await ctx.church.due.isSameSchedule(wired, 'prime', {
+      ...schedule,
+      repeat: { ...repeat, byDay: ['tue', 'wed'], starts: '2027-01-15' },
+    }),
+    changed: await ctx.church.due.isSameSchedule(wired, 'prime', {
+      ...schedule,
+      repeat: { ...repeat, starts: '2027-01-14' },
+    }),
+    other: await ctx.school.due.isSameSchedule(wired, 'prime', schedule),
+    missing: await ctx.church.due.isSameSchedule(wired, 'missing', schedule),
+  }));
+
+  expect(matches).toStrictEqual({ same: true, changed: false, other: false, missing: false });
+});
+
 test('it repeats a time, and skips one', async () => {
   const ctx = await setupTest();
 
