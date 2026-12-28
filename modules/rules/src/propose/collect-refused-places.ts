@@ -1,6 +1,7 @@
 import { PLACE_LIST_NAME } from '../constants.ts';
 import { isPlacesMatch } from '../match/is-places-match.ts';
 import { isSiteKind } from '../match/is-site-kind.ts';
+import { pickFixedMatch } from '../match/pick-fixed-match.ts';
 import type { RuleBody, RuledAction, RuledPlace } from '../types.ts';
 import { isMetBy } from './is-met-by.ts';
 import { isPlacesDeny } from './is-places-deny.ts';
@@ -53,25 +54,28 @@ export function collectRefusedPlaces(
   ): readonly string[] =>
     input.actions.flatMap((action) => {
       const reaching = buildReachingAction(action, place);
-      const matching = rules.filter((rule) => isMetBy(rule, reaching));
+      const matches = rules.map((rule) => ({ rule, result: pickFixedMatch(rule, reaching) }));
 
       if (
-        matching.some(
-          (rule) =>
-            rule.expiresAtMs === undefined &&
-            action.effects.every((effect) => isMetBy(rule, { ...reaching, effects: [effect] })),
+        matches.some(
+          (one) =>
+            one.result === 'match' &&
+            one.rule.expiresAtMs === undefined &&
+            action.effects.every((effect) => isMetBy(one.rule, { ...reaching, effects: [effect] })),
         )
       ) {
         return [action.operation];
       }
 
       if (
-        matching.length > 0 ||
-        (possible !== undefined &&
-          place.id.includes('*') &&
-          rules.some((rule) => isPartlyDenied(rule, action, place)))
+        possible !== undefined &&
+        matches.some(
+          (one) =>
+            one.result !== 'miss' ||
+            (place.id.includes('*') && isPartlyDenied(one.rule, action, place)),
+        )
       ) {
-        possible?.add(action.operation);
+        possible.add(action.operation);
       }
 
       return [];
@@ -138,8 +142,10 @@ function isPartlyDenied(rule: RuleBody, action: RuledAction, pattern: RuledPlace
 
   return destinations.some((entry) =>
     (entry.in ?? []).some((id) => {
-      if (id.includes('*') || PLACE_LIST_NAME.test(id)) {
-        return false;
+      if (PLACE_LIST_NAME.test(id)) {
+        const member = { ...pattern, lists: [{ name: id, sinceSeq: 0 }] };
+
+        return isMetBy(rule, buildReachingAction(action, member));
       }
 
       const reaching = buildReachingAction(action, { kind: entry.kind, id });

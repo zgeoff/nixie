@@ -14,12 +14,12 @@ import { collectPlaceReaches } from './collect-place-reaches.ts';
 import { TASK_RULE_WRITTEN_KIND } from './constants.ts';
 import type { takeBackGrantOutputSchema } from './constants.ts';
 import { pickTakenBack } from './pick-taken-back.ts';
-import { pickTrimmed } from './pick-trimmed.ts';
 import type { TrimmedRule } from './pick-trimmed.ts';
+import { pickVersionTrim } from './pick-version-trim.ts';
 import { readListedPlaces } from './read-listed-places.ts';
 import { renderGrantChange } from './render-grant-change.ts';
 import { renderRefusedPlaces } from './render-refused-places.ts';
-import type { Grant, GrantProposal, ReadGrantChanges } from './types.ts';
+import type { Grant, GrantHistoryEntry, GrantProposal, ReadGrantChanges } from './types.ts';
 
 export interface GrantsDeps {
   readonly consent: GrantChangeInput['consent'];
@@ -188,7 +188,7 @@ export function createGrants(deps: GrantsDeps): Grants {
     tx: WriteTx<RulesScope>,
     row: WrittenRow,
     has: Pick<TrimmedRule, 'effects' | 'places'>,
-    earlier: readonly Pick<TrimmedRule, 'effects' | 'places'>[],
+    earlier: readonly GrantHistoryEntry[],
   ): Promise<void> => {
     const held = await readHeld(tx, row);
 
@@ -196,8 +196,19 @@ export function createGrants(deps: GrantsDeps): Grants {
       return;
     }
 
+    const written =
+      earlier.length === 0
+        ? undefined
+        : await tx.db
+            .selectFrom('rules_rule_changes')
+            .select('seq')
+            .where('item_id', '=', row.item_id)
+            .where('version', '=', row.version)
+            .where('kind', 'in', ['write', 'edit'])
+            .executeTakeFirst();
+
     const head = held.head;
-    const trimmed = pickTrimmed({ ...has, ...held.rule }, earlier);
+    const trimmed = pickVersionTrim({ ...has, ...held.rule }, earlier, written);
 
     if (trimmed.kind === 'leave') {
       return;
@@ -286,23 +297,7 @@ export function createGrants(deps: GrantsDeps): Grants {
       }));
 
       for (const row of rows) {
-        const written =
-          earlier.length === 0
-            ? undefined
-            : await tx.db
-                .selectFrom('rules_rule_changes')
-                .select('seq')
-                .where('item_id', '=', row.item_id)
-                .where('version', '=', row.version)
-                .where('kind', 'in', ['write', 'edit'])
-                .executeTakeFirst();
-
-        await writeOneTrimmed(
-          tx,
-          row,
-          { effects: current, places: grant.places },
-          earlier.filter((change) => written !== undefined && written.seq < change.seq),
-        );
+        await writeOneTrimmed(tx, row, { effects: current, places: grant.places }, earlier);
       }
     },
     writeTakenBack: async (tx, from) => {

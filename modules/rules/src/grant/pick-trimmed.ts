@@ -34,7 +34,7 @@ export type Trimmed =
 // because without the exception it would cover the subject.
 export function pickTrimmed(
   rule: TrimmedRule,
-  earlier: readonly Pick<TrimmedRule, 'effects' | 'places'>[] = [],
+  earlier: readonly Pick<TrimmedRule, 'effects' | 'places'>[],
 ): Trimmed {
   const current = rule.current;
 

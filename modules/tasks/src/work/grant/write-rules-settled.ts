@@ -1,18 +1,15 @@
 import type { WriteTx } from '@heynixie/kernel';
-import invariant from 'tiny-invariant';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
-import { pickEventWords } from '../../state/pick-event-words.ts';
 import type { TasksScope } from '../../types.ts';
 import { pickGivenChoice } from '../choice/pick-given-choice.ts';
 import { pickKeptOperations } from '../choice/pick-kept-operations.ts';
 import { readTaskTools } from '../read-task-tools.ts';
-import { parseDefinition } from '../state/parse-definition.ts';
-import { parseSealedPlaces } from '../state/parse-sealed-places.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
 import { readWholeTask } from '../state/read-whole-task.ts';
 import type { TaskDefinition } from '../state/stored-definition.ts';
 import type { TaskParts } from '../types.ts';
+import { collectGrantHistory } from './collect-grant-history.ts';
 
 // Brings the rules that a yes added in line with what the task has: all of them go with a task that has
 // ended, and else those for a tool or a place that it lost. Work under way keeps the rules that it
@@ -69,14 +66,7 @@ export async function writeRulesSettled(
 
   const payloads = await tx.readPayloads(intermediate.map((change) => change.definition_event_id));
 
-  const history = intermediate.map((change) => {
-    invariant(change.before_definition !== null, 'a change keeps the previous definition');
-
-    const sealed = pickEventWords(payloads.get(change.definition_event_id), parseSealedPlaces);
-    const operations = pickOperations(parseDefinition(change.before_definition));
-
-    return [change.seq, { operations, places: sealed?.places ?? [] }] as const;
-  });
+  const history = collectGrantHistory(intermediate, payloads, pickOperations);
 
   await rules.trim(
     tx.wired,

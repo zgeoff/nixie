@@ -46,15 +46,18 @@ test.each([
   const ctx = setupTest();
   const body = ctx.added;
 
-  const picked = pickTrimmed({
-    change: 'added',
-    blocks: 0,
-    granted: body,
-    current: body,
-    isUnchanged: true,
-    effects: new Set(row.effects),
-    places: row.places,
-  });
+  const picked = pickTrimmed(
+    {
+      change: 'added',
+      blocks: 0,
+      granted: body,
+      current: body,
+      isUnchanged: true,
+      effects: new Set(row.effects),
+      places: row.places,
+    },
+    [],
+  );
 
   const left: RuleBody = {
     ...body,
@@ -84,15 +87,18 @@ test.each([
   const ctx = setupTest();
   const body = ctx.added;
 
-  const picked = pickTrimmed({
-    change: 'added',
-    blocks: 0,
-    granted: body,
-    current: body,
-    isUnchanged: row.isUnchanged,
-    effects: new Set(['garden.sow', 'page.click']),
-    places: row.places,
-  });
+  const picked = pickTrimmed(
+    {
+      change: 'added',
+      blocks: 0,
+      granted: body,
+      current: body,
+      isUnchanged: row.isUnchanged,
+      effects: new Set(['garden.sow', 'page.click']),
+      places: row.places,
+    },
+    [],
+  );
 
   expect(picked.kind).toBe(row.kind);
 });
@@ -103,15 +109,18 @@ test("it narrows the card's exception in a rule of yours, and leaves the one you
   const inside = { effects: ['garden.sow'], impact: { destinations: 'none' as const } };
   const body: RuleBody = { name: 'ask', ruling: 'ask', except: [own, inside, ctx.sites] };
 
-  const picked = pickTrimmed({
-    change: 'excepted',
-    blocks: 2,
-    granted: body,
-    current: body,
-    isUnchanged: true,
-    effects: new Set(['garden.sow']),
-    places: [],
-  });
+  const picked = pickTrimmed(
+    {
+      change: 'excepted',
+      blocks: 2,
+      granted: body,
+      current: body,
+      isUnchanged: true,
+      effects: new Set(['garden.sow']),
+      places: [],
+    },
+    [],
+  );
 
   expect(picked).toStrictEqual({
     kind: 'edit',
@@ -124,15 +133,18 @@ test("it narrows the card's exception in a rule of yours, and leaves the one you
 test('it leaves the exception in an ask rule that you made an allow', () => {
   const ctx = setupTest();
 
-  const picked = pickTrimmed({
-    change: 'excepted',
-    blocks: 1,
-    granted: { name: 'ask', ruling: 'ask', except: [ctx.sites] },
-    current: { name: 'ask', ruling: 'allow', except: [ctx.sites] },
-    isUnchanged: false,
-    effects: new Set(),
-    places: [],
-  });
+  const picked = pickTrimmed(
+    {
+      change: 'excepted',
+      blocks: 1,
+      granted: { name: 'ask', ruling: 'ask', except: [ctx.sites] },
+      current: { name: 'ask', ruling: 'allow', except: [ctx.sites] },
+      isUnchanged: false,
+      effects: new Set(),
+      places: [],
+    },
+    [],
+  );
 
   expect(picked).toStrictEqual({ kind: 'leave' });
 });
@@ -141,15 +153,18 @@ test('it leaves your rule as it is when the task lost nothing, wherever the exce
   const ctx = setupTest();
   const later = { effects: ['garden.dig'], impact: { destinations: 'none' as const } };
 
-  const picked = pickTrimmed({
-    change: 'excepted',
-    blocks: 1,
-    granted: { name: 'ask', ruling: 'ask', except: [ctx.sites] },
-    current: { name: 'ask', ruling: 'ask', except: [ctx.sites, later] },
-    isUnchanged: false,
-    effects: new Set(['garden.sow', 'page.click']),
-    places: ['host seeds.test', 'host *.slate.test'],
-  });
+  const picked = pickTrimmed(
+    {
+      change: 'excepted',
+      blocks: 1,
+      granted: { name: 'ask', ruling: 'ask', except: [ctx.sites] },
+      current: { name: 'ask', ruling: 'ask', except: [ctx.sites, later] },
+      isUnchanged: false,
+      effects: new Set(['garden.sow', 'page.click']),
+      places: ['host seeds.test', 'host *.slate.test'],
+    },
+    [],
+  );
 
   expect(picked).toStrictEqual({ kind: 'leave' });
 });
@@ -160,15 +175,18 @@ test('it says that an exception of the card which you changed is still there', (
   const inside = { effects: ['garden.sow'], subjects, impact: { destinations: 'none' as const } };
   const changed = { ...inside, effects: ['garden.*'] };
 
-  const picked = pickTrimmed({
-    change: 'excepted',
-    blocks: 2,
-    granted: { name: 'ask', ruling: 'ask', except: [inside, ctx.sites] },
-    current: { name: 'ask', ruling: 'ask', except: [changed, ctx.sites] },
-    isUnchanged: false,
-    effects: new Set(['garden.sow']),
-    places: [],
-  });
+  const picked = pickTrimmed(
+    {
+      change: 'excepted',
+      blocks: 2,
+      granted: { name: 'ask', ruling: 'ask', except: [inside, ctx.sites] },
+      current: { name: 'ask', ruling: 'ask', except: [changed, ctx.sites] },
+      isUnchanged: false,
+      effects: new Set(['garden.sow']),
+      places: [],
+    },
+    [],
+  );
 
   expect(picked).toStrictEqual({
     kind: 'edit',

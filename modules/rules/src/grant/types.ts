@@ -38,6 +38,12 @@ interface GrantSetting {
   readonly after: readonly string[];
 }
 
+export interface GrantHistoryEntry {
+  readonly seq: number;
+  readonly effects: ReadonlySet<string>;
+  readonly places: readonly string[];
+}
+
 export interface GrantWiring {
   // The grant of any subject, or null for one that has none, such as one that is missing or has ended.
   readonly read: WiredReadPort<[subject: SubjectRef], Grant | null>;
