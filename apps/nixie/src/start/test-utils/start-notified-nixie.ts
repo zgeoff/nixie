@@ -138,6 +138,9 @@ export async function startNotifiedNixie() {
     raiseCard: async () => {
       const asked = await conversation.act('rules.propose-mandate', {
         title: 'Garden notes',
+
+        // The default expires at midnight, which the wait for a push can cross.
+        until: clock.now() + 3 * 60 * 60 * 1000,
         rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
       });
 
