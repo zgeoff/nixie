@@ -1,8 +1,9 @@
 # Reading a web page
 
-The assistant can follow a link, read part of a page and come back for more. The server keeps the
-page for the transcript that asked for it. The website can change between requests, so reading
-another part of that page and fetching the address again have different meanings.
+The assistant can follow a link, read part of a page and come back for more. The server keeps a copy
+with the [transcript](../assistant/conversation.md), the history the model is working from. The
+website can change between requests, so reading another part of that page and fetching the address
+again have different meanings.
 
 ```mermaid
 flowchart LR
@@ -33,10 +34,13 @@ supplied it.
 
 ## Reading by address or page ID
 
-Within a transcript, a recent successful response can answer another request for either the original
-address or the address after redirects. A failed response doesn't stand in for a later visit.
-Reading by page ID instead uses the stored text, so the offsets of a match still point into the same
-document.
+Suppose the assistant finds a departure time on a ferry timetable. Opening the same address again
+soon afterwards can bring back a recent successful copy, even if the assistant uses the address it
+reached after a redirect. A failed response doesn't stand in for a later visit.
+
+To read the conditions next to that departure, the assistant can ask for more of the page by its ID.
+That reads the same text the assistant searched. A change to the live timetable can't move a
+different sailing into the same position.
 
 The server can drop that text to make room for more pages. It can still tell the assistant that the
 page was dropped. When the transcript ends, the server clears its pages and links. The words the

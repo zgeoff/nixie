@@ -1,118 +1,78 @@
-# Times and the user's zone
+# Schedules and the user's time zone
 
-A feature sets a time, once or on a schedule, and hears when it comes. nixie stores the time, and
-commits the mark that it was handled together with whatever the feature writes for it. No crash can
-separate the two, so a time that a feature handled never comes again, and one that failed is tried
-again. A schedule in the user's zone follows the zone of the user's newest message that names a
-usable one, so 09:00 stays 09:00 where the user is.
+A reminder for a particular instant stays put when the user travels. A daily reminder for nine in
+the morning can follow the user or stay in a named time zone. For a schedule that follows the user,
+nixie learns the zone from messages the user sends.
 
 ```mermaid
 flowchart LR
-  message[the newest message with a usable zone] --> zone[the user's zone]
-  home[NIXIE_OWNER_ZONE, until there is one] --> zone
-  zone --> schedules[schedules in the user's zone]
-  feature[a feature] -->|sets| schedules
-  schedules --> due[a due time]
-  due -->|comes| feature
-  due -->|too late, or outside its hours| passed[passed, with the reason]
+    Message[Latest arrival with a usable zone] --> Zone[User's zone]
+    Home[Home zone] -->|Until a message supplies one| Zone
+    Zone -->|Schedule follows the user| Next[Next occurrence]
+    Fixed[Schedule names its own zone] --> Next
+    Next --> Due{Still in time?}
+    Due -->|Yes| Deliver[Deliver]
+    Due -->|No| Skip[Record why it passed]
 ```
 
-A repeat is a time on a schedule, and has at most its next time armed. A time passes when it goes by
-without coming.
+A schedule determines when work is due. A [timer](threads.md#when-a-timer-comes-due) gives the task
+or reminder a chance to act. A [task](tasks.md) can still be busy when that time comes.
 
-A due time can wake a [thread](threads.md). The [agent](agent.md) gives the model the context to
-interpret times in the transcript.
+## How a message moves a schedule
 
-## The user's zone
+A message to a task counts just as much as one in the conversation. Opening a page doesn't change
+the zone. The last message to arrive with a zone nixie recognises wins, so an older message sent
+from a device that was offline can move the zone back.
 
-The part that keeps messages supplies the zone, because it holds what the user wrote to every task
-as well as to the conversation. The zone comes from the user's newest message that names a zone the
-runtime can format. Newest means the last to arrive, so a message that was written earlier in
-another zone and arrives late moves the zone back until the next message with a zone. Opening a page
-doesn't change the zone.
+Forgetting the message removes it from consideration. An earlier message can supply the zone again,
+or nixie can fall back to the home zone. A schedule keeps the zone it used to work out its next
+occurrence. It doesn't need to keep the words of the message.
 
-The zones sit in a table of their own. A forget removes the message's row. When that message
-supplied the zone, an older one or the setting supplies it again. A schedule that follows the user
-keeps, in the clear, the name of the zone it was armed in, and a forget of the message leaves that
-name there.
+When the zone changes, nixie works out the next local time for schedules that follow the user.
+Suppose a daily task has already started at nine on Tuesday. Flying west can bring nine on Tuesday
+around again. The task remembers the local date and time it handled, so it skips that second Tuesday
+morning. If the user moved a particular occurrence to another instant, that choice stands even after
+a change of zone.
 
-The distribution hands one reader of the zone to every part that needs the user's zone now. An
-offset in the text or a zone that a schedule names takes precedence over it. A step of a thread
-reads the zone once, and uses it wherever its words for the model need the user's zone now. The hint
-on a time field says "local time" and never the zone's name, so a change of zone rewrites nothing
-that a model was already sent.
+## When the clocks change
 
-Two rules settle a local time that a change of the clocks skips or repeats, and they differ on
-purpose. A time that the model writes without an offset is refused, because the model can ask or add
-an offset. A repeat by day, week, month or year takes the end of the gap, or the first of the two
-repeated times, because nobody is there to ask.
+A local time can disappear when the clocks go forward or happen twice when they go back. If the
+assistant tries to set a single time in that gap or overlap, nixie needs a specific offset to know
+which instant the assistant means. The assistant can ask the user.
 
-## A change of zone
+A daily, weekly, monthly or yearly schedule needs an answer even when nobody is there to ask. A time
+in the gap moves to the end of the gap. A time that occurs twice fires the first time only.
 
-Each schedule that follows the user is armed again in a write of its own once the zone changes. One
-that can't be opened is logged and tried again later, and holds back neither the others nor the
-times that are due. A schedule with a zone of its own, a single time and a time the user moved stay
-where they are.
+## What happens after a pause
 
-A repeat by day, week, month or year keeps the local date and time of the last one it handled. When
-a move west brings that date and time round again, the repeat passes over it. If the repeat went by
-the instant alone, a daily task could work twice on the day of the flight.
+A reminder set for one instant still arrives if nixie comes back hours late. A moved occurrence also
+remains due unless a later occurrence takes its place. A repeating schedule can miss several times
+while nixie is down. nixie considers the latest one and counts the earlier ones as missed, so the
+assistant doesn't start a queue of overdue tasks.
 
-When the zone can't be read, a due time is judged in the zone its schedule was last armed in, and
-the next one is armed there too once that time is over. Setting a new schedule in the user's zone,
-skipping one of its times or moving one fails then, because a guess there would last.
+A repeat normally has half its interval to catch up. A daily task due at 03:00 can still start at
+breakfast but has missed its chance by 20:00. A schedule with catch-up disabled has only a minute.
+If the schedule restricts work to certain hours, even a short delay can put it outside those hours.
 
-## Late times
+If the task is still working, nixie can wait for it to finish. That keeps two copies of the task
+from running at once. The delay counts from the original due time, so the next occurrence can still
+expire. When nixie skips a time for lateness or for falling outside the permitted hours, it records
+the reason. The user can find out why the task didn't start without asking the model to reconstruct
+the day.
 
-A single time comes however late, and so does a time the user moved, unless a later time of its
-repeat comes in its place. A repeat comes late only within half its interval, so a daily task of
-03:00 doesn't start at 20:00 after a day off. When its schedule catches nothing up, it has one
-minute to come. It passes outside its hours too, however slightly late it is. When several times
-were missed, the newest one comes or passes for them all, and carries how many went before it.
+## Changes that leave a schedule in place
 
-A time that came more than a minute late, or passed, leaves a record in the clear of when it was
-due, and of when it came or why it passed. The feature that set the time reads the records back, so
-a page can say why nothing happened with no model in between. A time that its feature cancels or
-replaces as it comes leaves no record.
+Editing the words of a reminder leaves a skip or a move in place when the schedule stays the same.
+Reordering a list of times makes no difference. Changing the date the schedule counts from can
+change which days qualify, so nixie treats that as a new schedule.
 
-A feature can answer that whoever would hear the time still works. The time then stays due and
-counts no failed try, and the limit on lateness still counts from when it was due. A repeating task
-therefore never works beside itself. The last look at a waiting time is planned for a second before
-the limit, so the repeat passes when the work ends within that second.
+Pausing all of nixie keeps timers waiting unless the user lets the relevant work through. Pausing
+one part has a different effect. A paused task can skip a start, while a reminder can still deliver
+a message into a paused conversation. When the user forgets a reminder, nixie cancels its schedule.
+Messages the reminder has already delivered stay in the conversation.
 
-## Setting a schedule again
+## A quiet conversation
 
-A feature may set a schedule again whenever it likes, such as each time its own record changes. When
-the schedule is the same and its record can be read, the repeat keeps its start date, a skipped
-time, a moved time and its next time, takes the new payload and subjects, and reads no zone. Two
-schedules are the same when all their fields match, once the defaults and a start date that was left
-out are filled in and the clock times are put in order. A feature that writes today's date as the
-start date makes a new schedule each day, and loses the skip.
-
-An hourly repeat with an interval of 1 needs no date to count from, so nixie fills none in. Adding
-or dropping a start date on such a repeat makes a new schedule. A schedule whose record was erased
-or can no longer be opened counts as a different one, so setting it again replaces it.
-
-## Subjects and pauses
-
-A time names the subjects it serves, such as the task it wakes. In a pause of all of nixie, the time
-may come once the user lets the subject through, such as a task that the user resumed alone.
-
-A time that names nothing waits out the whole pause, and outlives a forget of what it was for. A
-time that waited comes or passes by the rules for late times once the pause lets it through.
-
-A hold on one of the subjects alone doesn't stop the time. The feature gets it and decides, because
-one feature drops the time of a paused task while another delivers a reminder into a paused
-conversation.
-
-A wait passes its subjects to the timer. When the user forgets the wait, the trigger stops its
-timer. A wait on a time goes by when the time was due, so it hears a time that was due before the
-wait's end however late that time comes.
-
-## Quiet times
-
-The conversation offers a trigger that fires once the user has written nothing there for a while,
-within hours in the user's zone. The trigger has no schedule that a change of zone could move, so
-its timer is set for an hour ahead at most, and works out the next quiet moment again when it comes.
-The timer therefore often comes and fires nothing. After it fires, it goes on from the end of those
-hours, so one long silence fires it at most once in each day's hours.
+A task can wait for a period of silence during particular local hours. The user might write again or
+travel before the silence lasts long enough. nixie checks both the last message and the current zone
+again when the timer comes due. One long silence wakes the task at most once in each day's window.

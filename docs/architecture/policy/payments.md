@@ -19,28 +19,29 @@ flowchart TD
     Start -->|Crash without a result| Unknown
 ```
 
-The [send worker](sends.md) decides whether another attempt can start. The
-[secrets service](secrets.md) checks the fields before releasing the card to the browser. The user
-can [check an unconfirmed payment](../../guides/wallet.md#check-an-unconfirmed-payment) against the
+The server decides whether it can [try again](sends.md). The [secrets service](secrets.md) checks
+the fields before releasing the card to the browser. The user can
+[check an unconfirmed payment](../../guides/wallet.md#check-an-unconfirmed-payment) against the
 bank's records.
 
 ## The shop and the payment frame
 
-The shop can put another site's card fields in a frame. An allow for the shop can cover that
-checkout without listing the payment processor separately. The action still names the payment frames
-so an ask or a deny can catch them. The page makes the payment, so looking only at connections from
-the server would miss who receives the card.
+A shop can embed part of a payment processor's site in its checkout. The user sees the shop's page,
+but the processor receives the card through this embedded page, called a frame. A rule allowing
+purchases at the shop can cover that checkout without listing the processor separately. Rules that
+require approval or forbid the processor can still match the frame. The page makes the payment, so
+looking only at connections from the server would miss who receives the card.
 
-The card can go into the shop's own page or a frame directly inside it whose origin the action
-named. The browser can't follow the form into a further nested frame on the strength of the outer
-frame's address. A change of card version while the action waits also stops the fill.
+The card can go into the shop's own page or a frame directly inside it whose site the action named.
+The browser can't follow the form into a further nested frame on the strength of the outer frame's
+address. A change of card version while the action waits also stops the fill.
 
 ## The amount at the time of approval
 
 A total that contradicts the declared amount stops the payment. A missing total leaves a different
 question for the [rules](rules.md). The user may want to allow payment when the total is clear and
-ask when it isn't. The rules use an estimate in the distribution's currency, so a missing exchange
-rate can leave the price unknown even when the checkout amount is clear.
+ask when it isn't. The server converts the amount into the currency the rules use. Without an
+exchange rate, the price can still be unknown to the rules even when the checkout shows a total.
 
 The wallet checks again for an earlier unconfirmed purchase just before typing. If a matching
 payment became uncertain while this one waited, the old decision didn't account for the risk of

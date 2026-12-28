@@ -26,10 +26,10 @@ and still warrant an alert if a new question replaced one the user answered. Con
 user answers one of two questions, a silent update can correct the number without asking for
 attention again.
 
-Each source can name the next time its answer might change without an event. The server can then
-wake up for an expiry even while nobody acts. It checks the decision again in the transaction that
-records the notice. After a restart it still knows what was waiting and what it covered, even if it
-has to start the short wait to group arrivals again.
+An unanswered question can expire without anyone touching a device. The server can schedule a fresh
+count for that deadline and checks again just before recording a notice. After a restart it still
+knows which items the previous notice covered, even if it has to restart the short wait that groups
+new arrivals.
 
 ## When a notice waits
 
@@ -39,5 +39,4 @@ hours. It doesn't cancel the wait for a live call to end.
 
 The server checks each browser separately. For a browser that locks itself, it can say that
 something changed without saying how many things wait. A ring carries a link back to nixie and can
-arrive while a page is open. Once the last push for a ring finishes, the server tells the call how
-many pushes succeeded. A push service accepting the notice doesn't mean the user answered.
+arrive while a page is open. A push service accepting the notice doesn't mean the user answered.

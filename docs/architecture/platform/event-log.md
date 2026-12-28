@@ -1,77 +1,92 @@
 # The event log
 
-When the user forgets a message, nixie erases its content. The user can still read the reply and any
-other record that repeated the message.
+When the user edits a note, the server records what changed as a new event. The log is the ordered
+history of these events. It lets the server reconstruct the notebook as it stands today. If the user
+forgets the note, its versions disappear, but the user can still read a conversation that quoted it.
 
 ```mermaid
 flowchart LR
     Change[Change] --> Event[Event]
-    Event --> Envelope[Envelope and links]
+    Event --> Envelope[Envelope with subject]
     Event --> Payload[Sealed payload]
     Envelope --> View[Projection]
     Payload -->|Authorised read| Reader[Reader]
     Forget[Forget] -->|Select by subject| Envelope
     Forget -->|Remove key and content| Payload
-    Forget -->|Remove from view| View
+    Forget -->|Update view| View
 ```
 
-A subject identifies the thing an event is about, such as a message. A projection turns events into
-a view a feature can read. [Storage](storage.md) covers transaction boundaries and the scrub after a
-forget. [Files](files.md) can have bytes outside the store.
+The note is the subject of the events that create and edit it. A projection is a view built from
+those events, such as a list of notes and their current versions. [Storage](storage.md) explains how
+the server saves several changes together. [Files](files.md) can live outside the database.
 
 ## What an event holds
 
-The envelope says who did what, when, and to which subject. Its place in the log orders changes even
-when two clocks disagree. The envelope survives erasure, so a title, a filename or a string derived
-from the user's words belongs in the protected payload. Even an ID from an outside service can
-contain an address.
+An event has an envelope and a payload. The envelope records who did what, when and to which
+subject. The payload holds the protected content, such as the words of a note. The order of events
+in the log settles which change came first, even when two clocks disagree. The envelope survives
+erasure, so a title, a filename or a string derived from the user's words belongs in the protected
+payload. Even an ID from an outside service can contain an address.
 
-A live append commits the event, its key, its references and the changes to the stored projections
-together. A failure during that write invalidates the surrounding write even if the caller catches
-the error. Otherwise the server could commit a view of work that never made it into the log.
+The server records the event, its key, its subject and the changes to stored views together.
+Otherwise an edit could appear to succeed and then disappear when the server rebuilt the notebook
+from the log.
 
 ## Erasing
 
-Give each event the subject that owns its contents. When the user forgets an item, the kernel
-selects its events by subject type and ID. The file service finds its private attachments by owner.
-The kernel removes the keys and payloads, and each projection removes the item's data from its view.
-Other actions keep their inputs, results and approval cards. See
-[the decision on forgetting](../../decisions/0072-forget-is-narrow.md).
+The user [forgets one item at a time](../../decisions/0072-forget-is-narrow.md). The server
+identifies the item's events by subject, so it can find every version without reading the words. It
+removes their keys and protected contents, including the item's [private files](files.md) and
+[search entries](search.md). A view can keep enough information to recognise the item without
+keeping its words. For example, the [mailbox](../connections/mail.md) keeps the mail service's ID so
+a later check for new mail can't bring back a forgotten message.
 
-Expiry removes an old result, its quotes and the outcome of its send. Dropping words to make room,
-as with a [web page](../connections/web-pages.md), leaves the item and its short ID in place.
-Neither counts as a user forget. A later forget can change the reason for the erasure.
+Other records keep their contents. If the assistant has read the note, a tool result or a
+[saved request](../assistant/request-copies.md) can still contain the words. An
+[action](../policy/actions.md) that used the note keeps its input, result and approval card. A
+[send](../policy/sends.md) already queued by that action can still deliver those words.
 
-Forgetting a rule can remove a prohibition, so the rules feature marks that act as widening access.
-Some subjects, such as sessions, have a separate way to end them. The kernel knows those
-restrictions through the installed feature's declarations.
+Forgetting a reminder cancels its schedule. A message it delivered yesterday stays in the
+conversation. Forgetting an action itself withdraws its pending questions and abandons its pending
+sends.
+
+The server can also remove content for other reasons. When an old action result expires, the server
+also removes the send outcome and records marked as quoting that result. A
+[web page](../connections/web-pages.md) can lose its text to make room for newer pages while keeping
+its short ID. If the user later forgets the item, the log records that as the reason for erasure.
+
+Forgetting a [rule](../policy/rules.md) can remove a prohibition, so nixie treats it as an action
+that can widen access. Other things, such as sessions, have their own way to end them.
 
 ## Projections
 
 A live projection can see a message arrive and later disappear. A rebuild sees the erased envelope
 at the message's original position, before it sees anything that followed. Both paths have to
-produce the same rows. The projection can rely on the envelope and its own earlier rows, never on
-having seen the missing text, the current time or a fresh random value.
+produce the same view. The server has to know which message disappeared from the envelope alone.
+Neither the missing text nor the date of the rebuild can decide which messages remain.
 
-Changing the interpretation of old events can require a rebuild even when the table shape stays the
-same. The server compares projection versions on startup and refuses to step back to an older one. A
-migration changes the tables. It doesn't rewrite the history the next rebuild will read. The readers
-of a kind of event therefore share a parser that understands the shapes in retained stores.
+An upgrade can change how the server interprets old events without changing the database layout. The
+server tracks which version of a projection produced each view. It can rebuild an older view from
+the log, but won't let older software take over a newer view. Rebuilding also requires the new
+software to understand events written by earlier versions.
 
-If a feature can't remove an erased event from a table, the log tries to rebuild that projection and
-flags incomplete views for another rebuild. A missing feature can catch up when it returns. An
-in-memory view sees changes only after commit. If it fails while forgetting, the server clears it
-and stops feeding it until restart. A store failure can still prevent the forget itself.
+If the server can't remove an erased event from a saved view, it tries to rebuild the view. It marks
+any gaps for another attempt. Even a feature left out of the current installation can catch up when
+it returns.
+
+For a view kept only in memory, such as the word index, the server has another option. If the update
+fails during a forget, it clears the view and leaves it empty until restart. A search can miss a
+match in the meantime, but it won't find the erased text in a stale index. If the store itself
+fails, the forget can still fail.
 
 ## What the root key protects
 
-The root key protects the keys that open payloads and attachments. A stored projection can keep
-structural facts and references. When the user opens a page, the server can select its rows first
-and open just those payloads together. Opening each separately costs another set of round trips to
-the database worker.
+The root key protects the keys that open payloads and attachments. The server can find the records
+for one page by their IDs and dates before opening their contents. That lets it show a page of
+recent notes without having to decrypt the whole notebook.
 
 When a feature needs to recognise the same text twice, it can keep a fingerprint made with a key
-specific to that feature. An ordinary digest would let someone with a copy of the database try
+specific to that feature. An unkeyed fingerprint would let someone with a copy of the database try
 likely values without the root key.
 
 ## Derived attachments
@@ -83,10 +98,10 @@ once the source is gone.
 
 ## Key ring
 
-The server binds the store to its key ring at creation. A failed match at startup stops the server
-before it can write content under a key that won't open the rest of the store. Damage to an
-individual payload is different. The server can still use the envelope to erase it. Damage to the
-links can leave quotes it can't find.
+The server records a check when it creates the store to tell whether the supplied root key belongs
+to that store. A failed match at startup stops the server before it can write content under a key
+that won't open the rest of the store. Damage to an individual payload is different. The server can
+still use the envelope to erase it.
 
 A [restore](backups.md) can pair older data with newer keys. Before rebuilding the views, the server
 marks events whose keys have gone as forgotten. Restoring an old set of keys alongside the old data
@@ -102,8 +117,8 @@ round.
 
 Only the host can request an [export](../../runbooks/export-the-log.md). The user's rules still
 judge the action. The server fixes the last event to include at the start, then reads a page at a
-time so work can continue. A forget before the server reads a page reaches the export. A later
-forget can't recall text already written.
+time so work can continue. If the user forgets an item before the server reaches its page, the
+export shows its erased record. A later forget can't recall text already written.
 
 A damaged event is one row, and the export goes on past it. When the envelope itself is damaged, the
 row holds only the fields nixie could still read.

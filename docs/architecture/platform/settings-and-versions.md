@@ -1,39 +1,50 @@
 # Settings and versions
 
-A feature often keeps a value that people change over time: a setting, or a text such as a note. A
-helper for settings and one for versioned items keep such values for it, and both work the same way.
-The value stays sealed in the event that set it, and the feature's tables hold only which event that
-was, the version, the time and who did it. So a forget that erases the event erases the value
-everywhere, and the history survives without the words.
+The user can open the same note on two devices and change it on both. An edit that replaces existing
+text identifies the version the user saw. That lets the server catch an edit that would silently
+overwrite work from the other device.
 
-Both run inside the feature's own transactions. [The event log](event-log.md) owns the events they
-write, and
-[secrets are stored apart from settings](../../decisions/0076-settings-and-secrets-are-two-stores.md).
+```mermaid
+flowchart LR
+    Note[One version of a note] --> Phone[Phone]
+    Note --> Laptop[Laptop]
+    Phone -->|Saves first| New[Next version]
+    Laptop -->|Saves from the old version| Stale[Server reports the current version]
+```
+
+The server keeps the values in the protected part of the [event log](event-log.md). The history can
+still show who changed something and when after the words have gone.
+[Credentials](../policy/secrets.md) have their own rules for use and renewal.
 
 ## Two edits at once
 
-An edit of a versioned item names the version it was made from. A change of a setting may name one,
-and applies to any version when it names none. When two edits name the same version, the first
-applies and the second is answered `stale` with the current version, so neither overwrites words its
-author never saw. An edit that changes nothing is answered `unchanged` and adds no version. A repeat
-of an edit that named its version and applied is answered `stale`, so it never applies twice.
+Suppose the phone saves a new title while the laptop changes the last paragraph. The server checks
+the version of the whole note. It reports that the laptop's copy is out of date even though the two
+edits changed different parts. The user can read the latest version before deciding how to combine
+the changes.
 
-## Settings
+If the only change is to add text at the end, the caller can leave out the version. The server
+appends the text to the latest copy without replacing anyone else's work.
 
-A setting reads as its default when nothing has set it, when the event that set it was erased, and
-when the stored value no longer fits the schema. In the last case the read also names the key among
-its issues, because the user chose a value that nixie isn't using.
+An edit that matches the current version and changes nothing adds no history. Once an edit has
+created a version, sending it again with the old version number counts as an out-of-date edit. That
+answer alone can't tell the user which device made the change.
 
-## Versioned items
+## When a setting follows a different rule
 
-Each version of an item is stored whole, so any version that isn't forgotten can be read by itself.
-A forgotten item leaves every list and reads as forgotten, never as missing, so a caller that holds
-its ID can say what happened to it. A version whose event can't be opened reads as damaged.
+A change to a setting can name the version it started from and get the same protection. It can also
+leave the version out. In that case the server applies the change to the current settings even if
+someone changed them in the meantime. Settings the change leaves out keep their values.
 
-A feature can check each change and refuse it with a code and a message.
+A feature uses its default when nobody has set a value or the user has erased it. If an upgrade can
+no longer read a stored value, the feature uses its default and flags the affected setting.
+Otherwise the user could believe a choice was still in effect.
 
-## Old shapes
+## Reading the past
 
-A stored value keeps the shape it had when it was written, because its event never changes. So a
-schema that changes must go on accepting every shape it ever stored, or a setting falls back to its
-default and a version reads as damaged.
+The server keeps each version of an item in full. Opening an old version doesn't require every
+intermediate edit to be readable. If the server can't open a version, it reports damage. It never
+substitutes another version's words.
+
+A forgotten item disappears from lists. When looking up a version by ID, the server can still
+distinguish a forgotten item from one that never existed.

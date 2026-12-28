@@ -28,9 +28,10 @@ Both messages can refer to the same task. The conversation keeps who wrote each 
 the work it describes. Otherwise the user could mistake a report from nixie for an answer from the
 task.
 
-The thread records which parts of a post the user typed and which they pasted. Text a feature
-delivers carries no such evidence. A feature that needs to know whether the user typed something can
-check the original message even when the model quotes the same words back.
+When the browser can tell which parts of a message the user pasted, nixie records that distinction.
+Without usable information about a paste, the message counts as typed. Text a feature delivers
+carries no such evidence. For example, when [opening a web page](../connections/web-pages.md), nixie
+can check the original message even if the model quotes an address back.
 
 ## When the user cuts in
 
@@ -43,6 +44,10 @@ Stopping a turn and stopping a [send](../policy/sends.md) have different effects
 records the sends the user stopped by ID. Before another attempt, nixie refuses those sends even if
 the user's rules would allow them. The record needs none of the message text, so forgetting a
 message cannot revive a stopped send.
+
+Forgetting a message on its own doesn't stop a queued send. The send can still deliver the words it
+already holds. A [transcript or saved request](request-copies.md) can keep those words too, because
+nixie [forgets only the selected item](../../decisions/0072-forget-is-narrow.md).
 
 ## When the history grows
 
