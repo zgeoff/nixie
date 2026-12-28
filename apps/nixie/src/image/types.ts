@@ -9,7 +9,7 @@ export interface CheckConnection {
 // a code from nixie enrol-code lists.
 export interface ClientObservations {
   readonly url: string;
-  readonly page: string;
+  readonly pageFailures: readonly string[];
   readonly operations: readonly string[];
 }
 

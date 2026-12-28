@@ -4,16 +4,15 @@ import { buildCheckClient } from './build-check-client.ts';
 import { collectClientFailures } from './collect-client-failures.ts';
 import { enrolCheckDevice } from './enrol-check-device.ts';
 import { parseOperatorCode } from './parse-operator-code.ts';
+import { runPreviewBrowserCheck } from './run-preview-browser-check.ts';
+import { runPreviewModelCheck } from './run-preview-model-check.ts';
 import type { CheckConnection } from './types.ts';
 
 const composePath = join(import.meta.dir, '..', '..', '..', '..', 'preview', 'compose.yaml');
 
-// Drives the preview that preview/compose.yaml started, through its one origin: reads its health and
-// the client's page, signs a device in with a code from the container, and lists its operations.
-// Exits 1 with one line per expectation it missed.
 async function runPreviewCheck(url: string): Promise<number> {
   const health = await fetch(`${url}/health/ready`);
-  const page = await fetch(url).then((response) => response.text());
+  const browserFailures = await runPreviewBrowserCheck(url, fetch);
 
   const connection: CheckConnection = { url, clientName: 'preview-check', fetch };
 
@@ -27,9 +26,23 @@ async function runPreviewCheck(url: string): Promise<number> {
 
   const failures = collectClientFailures({
     url,
-    page,
+    pageFailures: browserFailures,
     operations: listed.operations.map((listing) => listing.operation),
   });
+
+  // Only the containers share the gateway's loopback. Use nixie's own settings.
+  const model = runCompose([
+    'exec',
+    '-T',
+    'nixie',
+    'bun',
+    '-e',
+    `await (${runPreviewModelCheck.toString()})(process.env, fetch)`,
+  ]);
+
+  if (model.exitCode !== 0) {
+    failures.push(`preview model route failed: ${model.stderr.toString().trim()}`);
+  }
 
   if (health.status !== 200) {
     failures.unshift(`${url}/health/ready answered ${String(health.status)}, not 200`);
@@ -41,7 +54,7 @@ async function runPreviewCheck(url: string): Promise<number> {
 
   if (failures.length === 0) {
     console.log(
-      `the preview at ${url} is ready, and serves the client and your operations to a device signed in with a code from its container`,
+      `the preview at ${url} serves the client, signs in browsers and devices, and reaches the model gateway`,
     );
   }
 

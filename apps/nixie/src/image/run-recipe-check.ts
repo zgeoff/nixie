@@ -6,6 +6,7 @@ import { buildCheckClient } from './build-check-client.ts';
 import { collectRecipeFailures } from './collect-recipe-failures.ts';
 import { enrolCheckDevice } from './enrol-check-device.ts';
 import { parseOperatorCode } from './parse-operator-code.ts';
+import { readClientPage } from './read-client-page.ts';
 import type { CheckConnection, ListedOperations, RunResult } from './types.ts';
 
 const url = 'http://localhost:8080';
@@ -37,7 +38,8 @@ async function runRecipeCheck(folder: string): Promise<number> {
     return 1;
   }
 
-  const page = await fetch(url).then((response) => response.text());
+  const page = await fetch(url);
+  const pageFailures = await readClientPage(url, page, fetch);
 
   const second = compose(['run', '--rm', 'nixie', 'start']);
 
@@ -58,7 +60,7 @@ async function runRecipeCheck(folder: string): Promise<number> {
 
   const failures = collectRecipeFailures({
     steps: { install, up, nixieEnv, stopped, restarted },
-    served: { url, page, operations },
+    served: { url, pageFailures, operations },
     second,
     hasShipped: shipped,
     heldPasswords: passwords.filter((password) => nixieEnv.output.includes(password)),

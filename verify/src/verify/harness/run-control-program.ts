@@ -251,8 +251,9 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   const web = await nixie.start();
 
   const openSession = async (): Promise<AppSession> => {
-    const code = await nixie.issueCode();
-    const app = await createAppClient(nixie.readLocalURL(), code);
+    const app = await createAppClient(nixie.readLocalURL(), nixie.issueCode, (url, init) =>
+      fetch(url, init),
+    );
 
     return { app, seen: { sequence: 0, events: [] } };
   };
@@ -430,6 +431,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   });
 
   while (!options.stopped.signal.aborted) {
+    // A reset or restore can serve a different store before its new session is ready.
+    if (!running.isRunning) {
+      await Bun.sleep(250);
+
+      continue;
+    }
+
     const session = current.session;
 
     try {
