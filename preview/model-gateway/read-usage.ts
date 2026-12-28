@@ -3,19 +3,22 @@ import type { Fields } from './types.ts';
 
 interface PromptBounds {
   writes: number;
+  reportedHour: number;
   total: number;
 }
 
 export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?: PromptBounds) {
   const hasInput = typeof fields['input_tokens'] === 'number' && (!seen || seen.has('start'));
   const previousWrites = previous?.writes ?? 0;
-  const counts = parseCounts(fields, previousWrites);
+  const parsed = parseCounts(fields, previous);
+  const counts = parsed?.counts ?? null;
   const writes = counts ? counts.short + counts.hour : previousWrites;
   const total = counts ? counts.input + counts.read + writes : 0;
 
   return {
     counts: seen?.has('decreasing-usage') === true ? null : counts,
     writes,
+    reportedHour: parsed?.reportedHour ?? previous?.reportedHour ?? 0,
     total: Math.max(previous?.total ?? 0, total),
     hasInput,
     isFinal:
@@ -24,7 +27,7 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
   };
 }
 
-function parseCounts(fields: Fields, previousWrites: number) {
+function parseCounts(fields: Fields, previous?: PromptBounds) {
   const cache = fields['cache_creation'];
 
   if (cache !== undefined && cache !== null && !isRecord(cache)) {
@@ -62,10 +65,15 @@ function parseCounts(fields: Fields, previousWrites: number) {
     }
   }
 
-  // A zero can reclassify writes. Keep the total across lifetimes and price any remainder at one hour.
-  const totalWrites = Math.max(previousWrites, writes, short + hour);
+  // A later split can explain unclassified writes, but a zero cannot erase a reported hour count.
+  const totalWrites = Math.max(previous?.writes ?? 0, writes, short + hour);
+  const reportedHour = Math.max(previous?.reportedHour ?? 0, hour);
+  const billedHour = Math.max(reportedHour, totalWrites - short);
 
-  return { input, output, read, short, hour: totalWrites - short };
+  return {
+    counts: { input, output, read, short: totalWrites - billedHour, hour: billedHour },
+    reportedHour,
+  };
 }
 
 function isCount(value: unknown): value is number {
