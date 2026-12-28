@@ -3,11 +3,13 @@ import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
+import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubLock } from '../../system/test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { memoryModule } from './memory-module.tsx';
@@ -393,6 +395,7 @@ test('it holds the ticks still while it forgets the items you ticked', async () 
 test('it reads its lists again once, after the last item of a forget', async () => {
   const user = userEvent.setup();
   const streams = buildLiveStreams();
+  const timer = buildStubTimer();
   const lefts = [1, 0];
 
   const stub = buildStubNixie({
@@ -430,6 +433,7 @@ test('it reads its lists again once, after the last item of a forget', async () 
     {
       nixie: {
         ...stub.nixie,
+        startTimer: timer.startTimer,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
       },
       modules: [memoryModule],
@@ -449,16 +453,28 @@ test('it reads its lists again once, after the last item of a forget', async () 
   await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
   await rendered.findByText(/^1 item forgotten/u);
 
-  await act(async () => {
-    streams.opened[0]?.push({
-      kind: 'event',
-      event: buildMockWireEvent({ eventKind: 'memory.item-forgotten' }),
-    });
+  const gate = await second.promise;
 
-    await Promise.resolve();
+  const pending = timer.countPending();
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'memory.item', id: 'item-1' },
+      references: [{ role: 'erases', target: { type: 'events.event', id: 'event-1' } }],
+      clear: { count: 1, target: 'subject' },
+    }),
   });
 
-  const gate = await second.promise;
+  // the feed took the erase, and reads once its burst ends
+  await waitFor(() => {
+    expect(timer.countPending()).toBeGreaterThan(pending);
+  });
+
+  act(() => {
+    timer.advance(burstQuietMs);
+  });
 
   await user.hover(ask);
 
@@ -485,6 +501,68 @@ test('it reads its lists again once, after the last item of a forget', async () 
       after: 1,
     });
   });
+});
+
+test('it takes an item off its lists once it is forgotten elsewhere', async () => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+  const core = { items: 0, tokens: 0, budgetTokens: 2000 };
+
+  const kept = {
+    kind: 'item' as const,
+    item: buildMockMemoryItem({ itemID: 'item-2', shortID: 'm-8', gist: 'orchids' }),
+  };
+
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [{ kind: 'item', item: buildMockMemoryItem() }, kept],
+      total: 2,
+      after: null,
+      core,
+    },
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <MemoryPage onSearch={() => {}} search={{}} />
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        startTimer: timer.startTimer,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+      },
+      modules: [memoryModule],
+    },
+  );
+
+  // the overview lists the item as pinned and as new
+  await waitFor(() => {
+    expect(rendered.getAllByText('fern watering')).toHaveLength(2);
+  });
+
+  stub.updateValue('memory.list', { items: [kept], total: 1, after: null, core });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'memory.item', id: 'item-1' },
+      references: [{ role: 'erases', target: { type: 'events.event', id: 'event-1' } }],
+      clear: { count: 1, target: 'subject' },
+    }),
+  });
+
+  await waitFor(() => {
+    act(() => {
+      timer.advance(burstQuietMs);
+    });
+
+    expect(rendered.queryByText('fern watering')).toBeNull();
+  });
+
+  expect(rendered.getAllByText('orchids')).toHaveLength(2);
 });
 
 test('it forgets the items you ticked one by one, and names those a stop left', async () => {
