@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startThreadHost } from '../test-utils/start-thread-host.ts';
 
 async function setupTest() {
@@ -40,7 +41,6 @@ test('it says a check waits, and is not at work, until it has a turn of its own'
   const ctx = await setupTest();
   const slots = await ctx.fillSlots();
 
-  ctx.scriptCheck({ text: 'Five.' }, { text: 'Five.' }, { text: 'Five.' }, { text: 'Five.' });
   ctx.scriptCheck({ text: 'Five.' });
 
   const fifth = await ctx.createThread('Count to five.');
@@ -97,6 +97,52 @@ test('it says a message to a finished check waits until its turn begins', async 
   await ctx.settle();
 
   const done = await ctx.readThread(created.threadID);
+
+  expect({ queued: queued.state, done: done.state }).toStrictEqual({
+    queued: 'waiting',
+    done: 'finished',
+  });
+});
+
+test('it says an approved check waits while every slot is taken', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('yard.mail');
+
+  ctx.scriptCheck(
+    { toolUses: [{ name: 'yard_mail', input: { to: 'Sam' } }] },
+    { text: 'I asked to post it.' },
+  );
+
+  const posting = await ctx.createThread('Post the seed list.');
+
+  await ctx.settle();
+
+  const slots = await ctx.fillSlots();
+  const [card] = await ctx.readQuestions();
+
+  invariant(card?.description.kind === 'drawn', 'the letter asked for approval');
+
+  await ctx.you().act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  await ctx.jobs.get('Sam').begun.promise;
+
+  ctx.jobs.get('Sam').finish.resolve();
+
+  await ctx.settle();
+
+  const queued = await ctx.readThread(posting.threadID);
+
+  ctx.scriptCheck({ text: 'Posted.' });
+  slots.release();
+
+  await ctx.settle();
+
+  const done = await ctx.readThread(posting.threadID);
 
   expect({ queued: queued.state, done: done.state }).toStrictEqual({
     queued: 'waiting',

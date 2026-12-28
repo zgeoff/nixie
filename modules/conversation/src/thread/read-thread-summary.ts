@@ -81,6 +81,8 @@ async function readOrigin(
   return row === undefined ? null : { threadID: row.thread_id, messageID };
 }
 
+// A message alone starts nothing: a thread is at work once a turn of it has begun, and until then it
+// waits, as for a slot to run in.
 async function readState(
   tx: ReadTx<ChatScope>,
   parts: Pick<ThreadParts, 'chat'>,
@@ -88,31 +90,59 @@ async function readState(
   openCheck: InboxRow | undefined,
 ): Promise<ThreadSummary['state']> {
   if (openCheck !== undefined) {
-    const questions = await tx.readOpenQuestions({
-      type: ASSIGNMENT_SUBJECT,
-      id: openCheck.assignment_id,
-    });
+    const isHeld = await readIsHeld(tx, openCheck);
 
-    const wait = await tx.db
-      .selectFrom('conversation_waits')
-      .select('recipient_inbox_id')
-      .where('waiter_inbox_id', '=', openCheck.inbox_id)
-      .limit(1)
-      .executeTakeFirst();
+    const isAtWork = isHeld ? false : await readIsAtWork(tx, parts, openCheck);
 
-    return questions.length > 0 || wait !== undefined ? 'waiting' : 'active';
+    return isAtWork ? 'active' : 'waiting';
   }
 
-  for (const inbox of inboxes.filter((each) => each.state === 'open')) {
-    const turn = await parts.chat.readTurnState(tx.wired, inbox.inbox_id);
-    const unread = await parts.chat.readWaiting(tx.wired, inbox.inbox_id);
+  let isQueued = false;
 
-    if (unread > 0 || turn === 'open' || turn === 'asking' || turn === 'summing-up') {
+  for (const inbox of inboxes.filter((each) => each.state === 'open')) {
+    const isAtWork = await readIsAtWork(tx, parts, inbox);
+
+    if (isAtWork) {
       return 'active';
     }
+
+    const unread = await parts.chat.readWaiting(tx.wired, inbox.inbox_id);
+
+    isQueued ||= unread > 0;
+  }
+
+  if (isQueued) {
+    return 'waiting';
   }
 
   const ended = inboxes.findLast((inbox) => inbox.kind === 'check')?.state;
 
   return ended === undefined || ended === 'open' ? 'idle' : ended;
+}
+
+// Whether the check waits for you to answer a card, or for a reply.
+async function readIsHeld(tx: ReadTx<ChatScope>, check: InboxRow): Promise<boolean> {
+  const questions = await tx.readOpenQuestions({
+    type: ASSIGNMENT_SUBJECT,
+    id: check.assignment_id,
+  });
+
+  const wait = await tx.db
+    .selectFrom('conversation_waits')
+    .select('recipient_inbox_id')
+    .where('waiter_inbox_id', '=', check.inbox_id)
+    .limit(1)
+    .executeTakeFirst();
+
+  return questions.length > 0 || wait !== undefined;
+}
+
+async function readIsAtWork(
+  tx: ReadTx<ChatScope>,
+  parts: Pick<ThreadParts, 'chat'>,
+  inbox: InboxRow,
+): Promise<boolean> {
+  const turn = await parts.chat.readTurnState(tx.wired, inbox.inbox_id);
+
+  return turn === 'open' || turn === 'asking' || turn === 'summing-up';
 }
