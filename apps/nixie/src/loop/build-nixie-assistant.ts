@@ -161,7 +161,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
 
   const agentThreads = buildThreadWiring({
-    assistantID: actors.assistant.id,
+    actors,
+    threads: () => threading,
     conversation: () => chatting,
     registry: () => registry,
   });
@@ -525,6 +526,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
     // What keeps a send that the user stopped from going.
     guardPolicy: chatting.guardPolicy,
+    canReadAction: agentThreads.canReadAction,
 
     // Who each agent is, and what holds an added one to its profile and to the assistant's limits.
     agents: registry,

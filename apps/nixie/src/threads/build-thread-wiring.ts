@@ -1,7 +1,10 @@
 import type { agents } from '@heynixie/agents';
 import type { createConversation } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
-import type { ThreadsOptions } from '@heynixie/threads';
+import type { ThreadsOptions, ThreadsService } from '@heynixie/threads';
+import type { Actors } from '../start/types.ts';
+import { makeActionAccess } from './make-action-access.ts';
+import type { CanReadAction } from './make-action-access.ts';
 import { makeInboxActor } from './make-inbox-actor.ts';
 import { makeReadAgentID } from './make-read-agent-id.ts';
 import { makeRecordAccess } from './make-record-access.ts';
@@ -12,9 +15,10 @@ import type { Inboxes } from './types.ts';
 type Conversation = ReturnType<typeof createConversation>;
 
 export interface ThreadWiringNeeds {
-  readonly assistantID: string;
+  readonly actors: Pick<Actors, 'assistant' | 'host'>;
 
-  // Both are built after the service that runs threads, so each is asked for as it is used.
+  // All three are built after this, so each is asked for as it is used.
+  readonly threads: () => Pick<ThreadsService, 'readRecord'>;
   readonly conversation: () => Pick<Conversation, 'isInboxID' | 'readInbox' | 'canReadRecord'>;
   readonly registry: () => Pick<ReturnType<typeof agents>, 'readAgent' | 'readByActor'>;
 }
@@ -22,6 +26,7 @@ export interface ThreadWiringNeeds {
 export interface ThreadWiring {
   readonly actorID: NonNullable<ThreadsOptions['actorID']>;
   readonly canReadRecord: NonNullable<ThreadsOptions['canReadRecord']>;
+  readonly canReadAction: CanReadAction;
   readonly readAgentID: (wired: WiredRead) => Promise<string | null>;
   readonly readScope: (wired: WiredRead, threadID: string) => Promise<ThreadScope>;
 }
@@ -33,19 +38,32 @@ export function buildThreadWiring(needs: ThreadWiringNeeds): ThreadWiring {
     readInbox: (wired, inboxID) => needs.conversation().readInbox(wired, inboxID),
   };
 
+  const canReadRecord = makeRecordAccess({
+    ...inboxes,
+    canReadRecord: (wired, caller, inboxID) =>
+      needs.conversation().canReadRecord(wired, caller, inboxID),
+  });
+
   return {
     actorID: makeInboxActor({
       ...inboxes,
-      assistantID: needs.assistantID,
+      assistantID: needs.actors.assistant.id,
       readAgent: (wired, agentID) => needs.registry().readAgent(wired, agentID),
     }),
-    canReadRecord: makeRecordAccess({
-      ...inboxes,
-      canReadRecord: (wired, caller, inboxID) =>
-        needs.conversation().canReadRecord(wired, caller, inboxID),
+    canReadRecord,
+    canReadAction: makeActionAccess({
+      hostID: needs.actors.host.id,
+      isInboxID: inboxes.isInboxID,
+      readInbox: (wired, inboxID) => needs.conversation().readInbox(wired, inboxID),
+      canReadRecord,
+      probeMessage: async (wired, threadID, messageID) => {
+        const found = await needs.threads().readRecord(wired, threadID, { messageID, limit: 1 });
+
+        return found.length > 0;
+      },
     }),
     readAgentID: makeReadAgentID({
-      assistantID: needs.assistantID,
+      assistantID: needs.actors.assistant.id,
       readByActor: (wired, actorID) => needs.registry().readByActor(wired, actorID),
     }),
     readScope: makeThreadScope(inboxes),

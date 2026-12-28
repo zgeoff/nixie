@@ -57,6 +57,9 @@ async function setupTest(options: AssistantTestHostOptions = {}) {
     nixie,
     scripted,
     isCheckRequest,
+
+    // Only the prompt of the task of this name holds it.
+    isAuditRequest: (request: ModelRequest) => request.system.includes('Audit the day'),
     readHistory,
     readMainTexts,
     readOpenQuestions,
@@ -412,4 +415,109 @@ test('it gives a blind review none of your context, memory, skills, persona or i
     check: [],
     tools: ['turn_end_silently'],
   });
+});
+
+test('it gives a task that may list actions nothing the user said in the main chat', async () => {
+  const ctx = await setupTest();
+
+  ctx.scripted.push({ text: 'Noted.' });
+
+  await ctx.nixie.you.act('conversation.post', { text: 'The gate code is Marmalade.' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+  });
+
+  ctx.scripted.push(
+    {
+      when: ctx.isAuditRequest,
+      toolUses: [{ name: 'notebook_write', input: { title: 'Gardenia', body: 'Checked.' } }],
+    },
+    { when: ctx.isAuditRequest, toolUses: [{ name: 'actions_list', input: {} }] },
+    { when: ctx.isAuditRequest, text: 'Listed.' },
+    { when: (request) => !ctx.isAuditRequest(request), text: 'The audit is done.' },
+  );
+
+  await ctx.nixie.you.act('tasks.create', {
+    name: 'Audit the day',
+    brief: 'Say what was done.',
+    actions: ['actions_list', 'notebook_write'],
+  });
+
+  await waitFor(() => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+  });
+
+  const listed = ctx.scripted.requests.findLast(ctx.isAuditRequest)?.messages ?? [];
+
+  // No search words, so the gate code can only reach a transcript through what a list returned.
+  ctx.scripted.push(
+    { toolUses: [{ name: 'actions_list', input: {} }] },
+    { text: 'You gave the gate code.' },
+  );
+
+  await ctx.nixie.you.act('conversation.post', { text: 'What did I say about the gate?' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+  });
+
+  const yours = await ctx.nixie.you.act('kernel.activity', { query: 'Marmalade' });
+
+  invariant(yours.kind === 'done', `your read ended ${yours.kind}`);
+
+  expect({
+    didTaskFindItsOwn: JSON.stringify(listed.at(-1)).includes('Gardenia'),
+    didTaskFind: JSON.stringify(listed).includes('Marmalade'),
+    didChatFind: JSON.stringify(ctx.scripted.requests.at(-1)?.messages.at(-1)).includes(
+      'Marmalade',
+    ),
+    didYouFind: yours.value.records.length > 0,
+  }).toStrictEqual({
+    didTaskFindItsOwn: true,
+    didTaskFind: false,
+    didChatFind: true,
+    didYouFind: true,
+  });
+});
+
+test('it gives a check that may list actions nothing the user said in the main chat', async () => {
+  const ctx = await setupTest();
+
+  ctx.scripted.push({ text: 'Noted.' });
+
+  await ctx.nixie.you.act('conversation.post', { text: 'The gate code is Marmalade.' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+  });
+
+  ctx.scripted.push(
+    {
+      when: (request) => !ctx.isCheckRequest(request),
+      toolUses: [
+        {
+          name: 'threads_create',
+          input: { message: 'Price the sailings with a bike.', tools: ['actions_list'] },
+        },
+      ],
+    },
+    { when: ctx.isCheckRequest, toolUses: [{ name: 'actions_list', input: {} }] },
+    { when: ctx.isCheckRequest, text: 'Listed.' },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'I started a check.' },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'The check is back.' },
+  );
+
+  await ctx.nixie.you.act('conversation.post', { text: 'Compare the sailings.' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+  });
+
+  const listed = ctx.scripted.requests.findLast(ctx.isCheckRequest)?.messages ?? [];
+
+  expect({
+    didCheckList: listed.length > 1,
+    didCheckFind: JSON.stringify(listed).includes('Marmalade'),
+  }).toStrictEqual({ didCheckList: true, didCheckFind: false });
 });

@@ -35,6 +35,12 @@ async function setupTest() {
     'tasks.forget',
   ]);
 
+  // The assistant's read of what was done, as its main chat makes it. A read for no thread gets
+  // nothing.
+  const chat = nixie.host.capability(nixie.actors.assistant, ['kernel.activity'], {
+    cause: [{ type: 'threads.thread', id: 'conversation' }],
+  });
+
   return {
     ...testHost,
     you,
@@ -100,7 +106,7 @@ async function setupTest() {
     readWithWord: async (word: string) => {
       // Read before the searches, whose own input holds the word.
       const activity = await you.act('kernel.activity', {});
-      const found = await assistant.act('kernel.activity', { query: word });
+      const found = await chat.act('kernel.activity', { query: word });
       const notes = await assistant.act('notebook.find', { query: word });
 
       invariant(found.kind === 'done', `the activity search ended ${found.kind}`);

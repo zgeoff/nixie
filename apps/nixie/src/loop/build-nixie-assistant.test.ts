@@ -547,11 +547,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return read.value.input;
     },
 
-    // The code runs that a task finds in the activity by these words.
-    readCodeRunsAsTask: async (query: string) => {
+    // The code runs that the assistant finds from the main chat in the activity by these words.
+    readCodeRunsInChat: async (query: string) => {
       const found = await nixie.host
         .capability(nixie.actors.assistant, ['kernel.activity'], {
-          cause: [{ type: 'threads.thread', id: 'tasks/other' }],
+          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
         })
         .act('kernel.activity', { query });
 
@@ -2780,14 +2780,14 @@ test('it keeps earlier words about a forgotten reminder in the next request', as
   }).toStrictEqual({ asks: true, remindsOfPlumber: true });
 });
 
-test('it shows you the program of a code run before you approve it, and keeps it from every search a task makes', async () => {
+test('it shows you the program of a code run before you approve it, and keeps it from every search the assistant makes', async () => {
   const ctx = await setupTest([{ text: 'It ran.' }]);
 
   await ctx.writeAskRule('ask code', 'code.run');
 
   const actionID = await ctx.askToRunCode('write prices.csv marrow');
   const waiting = await ctx.readInput(actionID);
-  const foundWaiting = await ctx.readCodeRunsAsTask('marrow');
+  const foundWaiting = await ctx.readCodeRunsInChat('marrow');
 
   await ctx.approveOpenQuestion();
 
@@ -2808,8 +2808,8 @@ test('it shows you the program of a code run before you approve it, and keeps it
   expect({
     waiting,
     foundWaiting,
-    foundByProgram: await ctx.readCodeRunsAsTask('marrow'),
-    foundBySummary: await ctx.readCodeRunsAsTask('sandbox image'),
+    foundByProgram: await ctx.readCodeRunsInChat('marrow'),
+    foundBySummary: await ctx.readCodeRunsInChat('sandbox image'),
   }).toStrictEqual({
     waiting: { kind: 'present', value: { language: 'bash', program: 'write prices.csv marrow' } },
     foundWaiting: [],

@@ -38,6 +38,7 @@ export function assembleNixie(
     listActors: built.assistant.agents.directory.listActors,
     onAnswered: built.ruling.recordAnswer,
     readIsWorkResolved: built.ruling.readIsWorkResolved,
+    canReadAction: built.assistant.canReadAction,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     yourActorID: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
