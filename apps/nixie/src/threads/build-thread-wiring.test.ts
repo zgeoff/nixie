@@ -220,6 +220,41 @@ async function setupTest() {
       },
     }),
 
+    // Has the user write in the thread of the one check, whose follow-up then uses each tool in turn.
+    // Returns what each tool answered.
+    sendToCheck: async (message: string, uses: readonly ScriptedToolUse[]) => {
+      const found = await nixie.you.act('conversation.find', {});
+
+      invariant(found.kind === 'done', `the find ended ${found.kind}`);
+
+      const thread = found.value.items.find((item) => item.threadID !== 'conversation');
+
+      invariant(thread !== undefined, 'the check has a thread');
+
+      const isFollowUp = (request: ModelRequest) =>
+        JSON.stringify(request.messages).includes(message);
+
+      scripted.push(...uses.map((use) => ({ when: isFollowUp, toolUses: [use] })), {
+        when: isFollowUp,
+        text: 'I looked again.',
+      });
+
+      const sent = await nixie.you.act('conversation.send', {
+        threadID: thread.threadID,
+        message,
+      });
+
+      invariant(sent.kind === 'done', `the send ended ${sent.kind}`);
+
+      await waitForScript();
+
+      const results = scripted.requests
+        .findLast(isFollowUp)
+        ?.messages.flatMap((said) => (said.role === 'result' ? [said.text] : []));
+
+      return results?.slice(-uses.length);
+    },
+
     // The one moment that nixie holds, as the user finds it.
     readOnlyMoment: async () => {
       const found = await nixie.you.act('moments.find', {});
@@ -600,6 +635,27 @@ test("it shows a check's moment to the check and to you, and to no other work", 
 
   expect(ctx.readLastWords(ctx.isMain)).not.toContain('Tangerine');
   expect(after).toStrictEqual(kept);
+});
+
+test("it shows a check's moment to no follow-up in its thread", async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCheck(
+    ['execute', 'log_read', 'moments_keep', 'moments_find', 'moments_read'],
+    [ctx.makeKeep('Tangerine fares')],
+  );
+
+  const kept = await ctx.readOnlyMoment();
+
+  const refused = await ctx.sendToCheck('Say that again.', [
+    { name: 'moments_find', input: {} },
+    { name: 'moments_read', input: { momentID: kept.momentID, include: 'all' } },
+  ]);
+
+  expect(refused).toStrictEqual([
+    expect.stringContaining('"moments":[]'),
+    'There is no moment with that ID.',
+  ]);
 });
 
 test("it shows a moment of the main chat to a task and to a check, and tells the main chat of a task's", async () => {
