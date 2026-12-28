@@ -1,5 +1,6 @@
 import type { WebModule } from '@heynixie/web';
 import {
+  agentsModule,
   backupsModule,
   buildMomentsModule,
   buildNotebookModule,
@@ -69,6 +70,7 @@ const walletCards: WebModule<string> = {
 // The pages of the standard distribution, in the order the bar lists them.
 export const webModules: readonly WebModule<string>[] = [
   conversationModule,
+  agentsModule,
   callsModule,
   devicesModule,
   filesModule,
