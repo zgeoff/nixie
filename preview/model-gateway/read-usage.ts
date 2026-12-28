@@ -6,6 +6,7 @@ interface PromptBounds {
   input: number;
   read: number;
   output: number;
+  current: { creation: number; short: number; hour: number };
   writes: number;
   reportedHour: number;
 }
@@ -17,15 +18,11 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
   const input = pickCount(fields['input_tokens'], previous?.input);
   const read = pickCount(fields['cache_read_input_tokens'], previous?.read);
   const output = Math.max(previous?.output ?? 0, pickCount(fields['output_tokens']));
-  const short = pickCount(split['ephemeral_5m_input_tokens']);
-  const hour = pickCount(split['ephemeral_1h_input_tokens']);
-
-  const writes = Math.max(
-    previous?.writes ?? 0,
-    pickCount(fields['cache_creation_input_tokens']),
-    short + hour,
-  );
-
+  const creation = pickCount(fields['cache_creation_input_tokens'], previous?.current.creation);
+  const short = pickCount(split['ephemeral_5m_input_tokens'], previous?.current.short);
+  const hour = pickCount(split['ephemeral_1h_input_tokens'], previous?.current.hour);
+  const currentWrites = Math.max(creation, short + hour);
+  const writes = Math.max(previous?.writes ?? 0, currentWrites);
   const reportedHour = Math.max(previous?.reportedHour ?? 0, hour);
   const counts = parseCounts(fields, writes, reportedHour);
 
@@ -34,9 +31,10 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
     input,
     read,
     output,
+    current: { creation, short, hour },
     writes,
     reportedHour,
-    total: Math.max(previous?.total ?? 0, input + read + writes),
+    total: Math.max(previous?.total ?? 0, input + read + currentWrites),
     hasInput,
     isFinal:
       hasInput &&

@@ -1309,14 +1309,31 @@ test.each([
   expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 101_100 } } } });
 });
 
-test('it keeps independent counts across malformed stream updates', async () => {
+test.each([
+  {
+    start: { input_tokens: 98_000, cache_creation: [] },
+    update: { input_tokens: -1, cache_read_input_tokens: 3000 },
+  },
+  {
+    start: { cache_creation_input_tokens: 98_000 },
+    update: { cache_creation_input_tokens: -1, cache_read_input_tokens: 3000 },
+  },
+  {
+    start: { cache_creation: { ephemeral_5m_input_tokens: 98_000 } },
+    update: { cache_creation: { ephemeral_5m_input_tokens: -1 }, input_tokens: 3000 },
+  },
+  {
+    start: { cache_creation_input_tokens: 100_000 },
+    update: { cache_creation_input_tokens: 3000, input_tokens: 98_000, cache_creation: [] },
+  },
+])('it keeps independent counts across malformed stream updates, case %#', async (row) => {
   const ctx = setupTest('2026-03-30');
   const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
-  const usage = { input_tokens: 98_000, output_tokens: 40, cache_creation: [] };
+  const usage = { ...row.start, output_tokens: 40 };
 
   const events = [
     { type: 'message_start', message: { usage } },
-    { type: 'message_delta', usage: { input_tokens: -1, cache_read_input_tokens: 3000 } },
+    { type: 'message_delta', usage: row.update },
     { type: 'message_stop' },
   ];
 
@@ -1346,6 +1363,21 @@ test.each([
     start: { input_tokens: 2000, cache_read_input_tokens: 98_000 },
     update: { input_tokens: 101_000, cache_read_input_tokens: 0 },
     micros: 101_050,
+  },
+  {
+    start: { cache_creation_input_tokens: 100_000 },
+    update: { cache_creation_input_tokens: 2000, cache_read_input_tokens: 98_000 },
+    micros: 100_050,
+  },
+  {
+    start: { cache_creation_input_tokens: 100_000 },
+    update: { cache_creation_input_tokens: 2000, input_tokens: 98_000 },
+    micros: 100_050,
+  },
+  {
+    start: { cache_creation: { ephemeral_1h_input_tokens: 100_000 } },
+    update: { cache_creation: { ephemeral_1h_input_tokens: 2000 }, input_tokens: 98_000 },
+    micros: 100_050,
   },
 ])('it keeps the largest prompt total when a count falls, case %#', async (row) => {
   const ctx = setupTest('2026-03-30');
