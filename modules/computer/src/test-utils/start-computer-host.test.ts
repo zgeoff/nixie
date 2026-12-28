@@ -3,11 +3,18 @@ import invariant from 'tiny-invariant';
 import { startComputerHost } from './start-computer-host.ts';
 
 async function setupTest() {
-  const exits: boolean[] = [];
+  const exits: Promise<string>[] = [];
 
   const host = await startComputerHost({
     wrapStream: (stream) => {
-      void stream.exit.then(() => exits.push(host.store.readBytes().length > 0));
+      // A stopped host refuses a new action even while the test database is still open.
+      exits.push(
+        stream.exit.then(async () => {
+          const read = await host.user.act('computer.read', {});
+
+          return read.kind;
+        }),
+      );
 
       return stream;
     },
@@ -16,7 +23,7 @@ async function setupTest() {
   return { host, exits };
 }
 
-test('it closes the guest streams while the store is still open', async () => {
+test('it closes the guest streams while the host still accepts actions', async () => {
   const ctx = await setupTest();
 
   await ctx.host.openPage();
@@ -26,7 +33,11 @@ test('it closes the guest streams while the store is still open', async () => {
 
   invariant(connections.size > 0, 'the guest connected');
 
-  onTestFinished(() => {
-    expect({ open: connections.size, exits }).toStrictEqual({ open: 0, exits: [true] });
+  onTestFinished(async () => {
+    invariant(connections.size === 0, 'the guest disconnected');
+
+    const results = await Promise.all(exits);
+
+    expect(results).toStrictEqual(['done']);
   });
 });
