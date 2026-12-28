@@ -21,7 +21,7 @@ const workerPath = join(import.meta.dir, '../../../../public/service-worker.js')
 
 // Runs the worker that the app ships, in a scope whose windows answer as a browser's do: a search
 // leaves out an uncontrolled window unless asked for it, and an uncontrolled window refuses to
-// navigate. The steps list what the worker did, in order.
+// navigate.
 export async function startServiceWorker(windows: readonly StubWindow[]) {
   const steps: string[] = [];
 
@@ -76,7 +76,6 @@ export async function startServiceWorker(windows: readonly StubWindow[]) {
   return {
     steps,
 
-    // Resolves once the work that the worker asked the browser to wait for is done.
     tapNotice: async (link: string): Promise<void> => {
       const listener = listeners.get('notificationclick');
 
