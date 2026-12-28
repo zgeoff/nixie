@@ -5,9 +5,11 @@ import { threads } from '@heynixie/threads';
 import type { When } from '@heynixie/threads';
 import { buildChores } from '@heynixie/threads/test-utils';
 import type { ChoresOptions } from '@heynixie/threads/test-utils';
+import type { FeatureTimers, Schedule } from '@heynixie/timers';
 import { buildTimerBench } from '@heynixie/timers/test-utils';
 import { z } from 'zod';
 import { createTime } from './create-time.ts';
+import { readTimerRow } from './state/read-timer-row.ts';
 
 async function setupTest(startAt: string) {
   const user: Actor = { id: 'user', label: 'User' };
@@ -119,6 +121,47 @@ async function setupTest(startAt: string) {
     },
     readWait,
     readTimers: () => current.parts.bench.readTimers(),
+    writeLegacyRepeat: (choreID: string, waitID: string, schedule: Schedule, text: string) =>
+      running.host.write(current.parts.time.feature, async (tx) => {
+        const due = current.parts.time.feature.uses.find((use) => use.service === 'timers');
+
+        const timers = z
+          .custom<Pick<FeatureTimers, 'repeat' | 'cancel'>>(
+            (use) =>
+              typeof use === 'object' &&
+              use !== null &&
+              'repeat' in use &&
+              typeof use.repeat === 'function' &&
+              'cancel' in use &&
+              typeof use.cancel === 'function',
+          )
+          .parse(due);
+
+        const timer = await readTimerRow(tx, waitID);
+
+        if (timer === undefined) {
+          throw new Error('the wait has no timer');
+        }
+
+        const key = `${waitID}/${tx.fingerprint(text)}`;
+
+        await timers.cancel(tx.wired, timer.timer_key);
+
+        await tx.append({
+          kind: 'time.armed',
+          subject: { type: 'time.timer', id: waitID },
+          clear: { name: 'repeats', timerKey: key },
+        });
+
+        await timers.repeat(tx.wired, {
+          key,
+          schedule,
+          payload: { waitID, name: 'repeats' },
+          subjects: [{ type: 'chores.chore', id: choreID }],
+        });
+
+        return key;
+      }),
     readWaitID: async (choreID: string): Promise<string> => {
       const wait = await readWait(choreID);
 
@@ -949,6 +992,101 @@ test('it keeps the skipped time and timer key when a restarted wait reorders wee
     held: 'asked',
     cards: 1,
     match: { schedule: { repeat: { frequency: 'weekly', byDay: ['wed', 'tue'], at: ['09:00'] } } },
+  });
+});
+
+test('it keeps a legacy skip and question across reorders before and after filling the start', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const repeat = { frequency: 'weekly', byDay: ['wed', 'tue'], at: ['09:00'] } as const;
+  const schedule = { repeat, zone: 'UTC', catchUp: 'once' } as const;
+
+  const choreID = await ctx.create('time.repeats', { schedule });
+  const triggerID = await ctx.readWaitID(choreID);
+
+  const key = await ctx.writeLegacyRepeat(
+    choreID,
+    triggerID,
+    schedule,
+    '["weekly",1,[["wed",null],["tue",null]],null,null,["09:00"],"",null,"UTC","once"]',
+  );
+
+  await ctx.act('time.skip', { triggerID });
+  await ctx.restart();
+
+  const held = await ctx.hold('time.skip', { triggerID });
+
+  const change = (byDay: string[], extra: { starts?: string } = {}) =>
+    ctx.act('chores.change', {
+      choreID,
+      when: {
+        on: 'time.repeats',
+        match: { schedule: { ...schedule, repeat: { ...repeat, byDay, ...extra } } },
+      },
+    });
+
+  await change(['tue', 'wed']);
+  await change(['wed', 'tue'], { starts: '2027-06-01' });
+
+  const changed = await change(['tue', 'wed'], { starts: '2027-06-01' });
+
+  const dueAtMs = Date.parse('2027-06-02T09:00Z');
+
+  const timers = await ctx.readTimers();
+  const cards = await ctx.countOpenCards();
+
+  await ctx.passTo('2027-06-01T09:00Z');
+  await ctx.passTo('2027-06-02T09:00Z');
+
+  expect({
+    changed: changed.kind,
+    timers,
+    held: held.kind,
+    cards,
+    came: await ctx.readCame(),
+  }).toStrictEqual({
+    changed: 'done',
+    came: [`time.came {"dueAtMs":${String(dueAtMs)},"isLate":false,"missed":0}`],
+    timers: [
+      {
+        key: `time/${key}|2027-06-02T09:00`,
+        dueAtMs,
+        nextTryAtMs: dueAtMs,
+        attempts: 0,
+        state: 'pending',
+      },
+    ],
+    held: 'asked',
+    cards: 1,
+  });
+});
+
+test('it closes a pending question when only the start date changes', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const repeat = { frequency: 'daily', at: ['09:00'] };
+
+  const choreID = await ctx.create('time.repeats', { schedule: { repeat } });
+  const held = await ctx.hold('time.skip', { triggerID: await ctx.readWaitID(choreID) });
+
+  await ctx.act('chores.change', {
+    choreID,
+    when: {
+      on: 'time.repeats',
+      match: { schedule: { repeat: { ...repeat, starts: '2027-06-03' } } },
+    },
+  });
+
+  const wait = await ctx.readWait(choreID);
+
+  expect({
+    held: held.kind,
+    cards: await ctx.countOpenCards(),
+    nextAtMs: wait?.nextAtMs,
+  }).toStrictEqual({
+    held: 'asked',
+    cards: 0,
+    nextAtMs: Date.parse('2027-06-03T09:00Z'),
   });
 });
 

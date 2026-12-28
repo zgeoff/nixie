@@ -1,4 +1,6 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { JsonValue } from '@heynixie/kernel';
+import type { z } from 'zod';
 import { formatSortedJSON } from './format-sorted-json.ts';
 import type { WaitDraft, WaitRow } from './types.ts';
 
@@ -11,6 +13,7 @@ export interface AskedChange {
   // The wait under the draft's key, or null, and what it asks for, or undefined.
   readonly standing: StandingWait | null;
   readonly standingMatch: JsonValue | undefined;
+  readonly timing?: z.ZodType | undefined;
   readonly draft: Pick<WaitDraft, 'owner' | 'threadID' | 'when' | 'untilMs'>;
   readonly nowMs: number;
 }
@@ -53,6 +56,17 @@ export function pickWaitChange(asked: AskedChange): WaitChange {
     untilMs: draft.untilMs ?? keptEndMs,
 
     // A wait that broke may have lost what its source kept for it.
-    tellsSource: !isSameMatch || standing.broken !== null,
+    tellsSource: !goesOn || standing.broken !== null || (!isSameMatch && !isSameTiming(asked)),
   };
+}
+
+function isSameTiming(asked: AskedChange): boolean {
+  if (asked.timing === undefined || asked.standingMatch === undefined) {
+    return false;
+  }
+
+  const kept = asked.timing.safeParse(asked.standingMatch);
+  const next = asked.timing.safeParse(asked.draft.when.match);
+
+  return kept.success && next.success && isDeepStrictEqual(kept.data, next.data);
 }

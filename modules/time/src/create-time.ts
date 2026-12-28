@@ -85,12 +85,19 @@ export function createTime(options: CreateTimeOptions) {
 
     await writeTimerArmed(tx, wait.waitID, 'repeats', timerKey);
 
-    await kit.uses.due.repeat(tx.wired, {
+    const [previousMs] =
+      row?.timer_key === timerKey ? await kit.uses.due.readNext(tx.wired, timerKey, 1) : [];
+
+    const next = await kit.uses.due.repeat(tx.wired, {
       key: timerKey,
       schedule,
       payload: { waitID: wait.waitID, name: 'repeats' },
       subjects: wait.subjects,
     });
+
+    if (previousMs !== undefined && previousMs !== next.nextAtMs) {
+      await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: wait.waitID });
+    }
   };
 
   // Names the wait's timer, and cancels the one it had. The same timer set again stays.
