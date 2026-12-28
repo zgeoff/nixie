@@ -179,4 +179,13 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE INDEX tasks_changes_shown ON tasks_changes (is_on_trigger, seq)`.execute(db);
     },
   },
+  {
+    name: 'keep-pending-transcript-cleanup',
+    up: async (db) => {
+      await sql`CREATE TABLE tasks_transcript_cleanup (
+        thread_id TEXT PRIMARY KEY,
+        run_id TEXT NOT NULL
+      ) STRICT`.execute(db);
+    },
+  },
 ];

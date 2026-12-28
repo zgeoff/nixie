@@ -108,6 +108,28 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
         .toSorted((left, right) => left.sendID.localeCompare(right.sendID))
         .map((send) => pick(send, ['outcome', 'mayHaveGone', 'tooLate']));
     },
+    sendFromDesk: async () => {
+      const actor = running.host.capability(undefined, {
+        cause: [{ type: 'desk.note', id: 'west' }],
+      });
+
+      const sent = await actor.act(
+        'wire.send',
+        { text: 'west 3', office: 'north' },
+        { waitForOutcomeMs: 0 },
+      );
+
+      await waitForQuiet();
+
+      return sent;
+    },
+    removeWire: async (actionID: ActionID) => {
+      const result = await you().actByName('desk.remove', { actionID });
+      const payloads = await running.host.readActionPayloads(actionID);
+      const notes = await running.host.readKindPayloads('desk.noted');
+
+      return { result, started: payloads.started.kind, notes: notes.length };
+    },
     forget: async (actionID: ActionID) => {
       const result = await you().act('kernel.forget', {
         subject: { type: 'kernel.action', id: actionID },

@@ -12,8 +12,6 @@ import { parseMandateInput } from './parse-mandate-input.ts';
 export interface MandateNews {
   readonly mandateID: SubjectID<'rules.mandate'>;
 
-  // the proposal, whose forget erases the title in the news too
-  readonly actionID: string;
   readonly event: 'started' | 'ended' | 'expired';
   readonly title: string | null;
   readonly expiresAtMs: number;
@@ -63,7 +61,6 @@ export function createMandates(deps: MandatesDeps): Mandates {
 
     await deps.tellNews(tx.wired, {
       mandateID: toTagged<SubjectID<'rules.mandate'>>(row.mandate_id),
-      actionID: row.action_id,
       event: ended === 'early' ? 'ended' : 'expired',
       title: await readTitle(tx, row.action_id),
       expiresAtMs: row.expires_at_ms,
@@ -86,7 +83,6 @@ export function createMandates(deps: MandatesDeps): Mandates {
 
       await deps.tellNews(tx.wired, {
         mandateID: mandate.id,
-        actionID: opened.actionID,
         event: 'started',
         title: opened.title,
         expiresAtMs: opened.expiresAtMs,

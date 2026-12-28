@@ -433,6 +433,7 @@ test('it drops the whole text of a long message forgotten elsewhere when its nex
   const rendered = renderLivePages({
     stub: ctx.stub,
     module: tasksModule,
+    erasedSubject: { type: 'threads.message', id: entry.messageID },
     path: '/tasks/task-1',
   });
 
@@ -1383,6 +1384,14 @@ test('it opens only the approval from the task thread on screen and keeps its dr
       reason: 'the store is full',
     });
   }
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'tasks.task', id: 'task-1' },
+    }),
+  });
 
   ctx.streams.opened[0]?.push({
     kind: 'event',

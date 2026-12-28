@@ -324,20 +324,12 @@ test('it keeps the words of a tool result whose source was forgotten before the 
   await ctx.say('Dig the north bed.');
   await ctx.settle();
 
-  const records = await ctx.readRecords();
-
-  expect({
-    result: ctx.requests[2]?.messages.at(-1),
-    sources: records.flatMap((record) => (record.kind === 'tool-use-ended' ? record.sources : [])),
-  }).toStrictEqual({
-    result: {
-      role: 'result',
-      toolUseID: expect.any(String),
-      name: 'garden_dig',
-      isError: false,
-      text: 'The north bed is dug.',
-    },
-    sources: [],
+  expect(ctx.requests[2]?.messages.at(-1)).toStrictEqual({
+    role: 'result',
+    toolUseID: expect.any(String),
+    name: 'garden_dig',
+    isError: false,
+    text: 'The north bed is dug.',
   });
 });
 

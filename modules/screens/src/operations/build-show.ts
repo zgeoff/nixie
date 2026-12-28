@@ -100,7 +100,7 @@ export function buildShow(kit: ScreensKit, parts: ScreensParts) {
         kind: SCREEN_KINDS.shown,
         subject: screen,
 
-        // a picture is in an event of its own, which copies its original
+        // Each picture has its own file on the screen.
         clear: {
           lastsMs: given.minutes === undefined ? null : given.minutes * MINUTE_MS,
           isWaiting,

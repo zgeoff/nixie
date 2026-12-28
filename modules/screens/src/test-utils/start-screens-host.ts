@@ -1,3 +1,4 @@
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed } from '@heynixie/files/test-utils';
 import { allowAll } from '@heynixie/kernel';
@@ -203,6 +204,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
 
     return {
       bench,
+      filing,
       screens,
       features: [screens.feature, bench.feature, shed.feature],
       services: [filing, threading, devices, drawing],
@@ -402,6 +404,41 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       const value = await conversation.run('screens.preview', { screenID });
 
       return painted.parse(value).picture;
+    },
+
+    // An older screen preview named the widgets it drew, with no reference to the screen.
+    writeOldPreview: async (widgetID: string) => {
+      const file = await running.host.write(running.parts.filing.owner, async (tx) => {
+        const subject = tx.newSubject('files.file');
+
+        await tx.append({
+          kind: 'files.staged',
+          subject: { type: 'files.bytes', id: subject.id },
+          clear: { atMs: tx.nowMs },
+        });
+
+        await tx.append({
+          kind: 'files.saved',
+          subject,
+          references: [{ role: 'copies', target: { type: 'screens.widget', id: widgetID } }],
+          clear: {
+            feature: 'screens',
+            mediaType: 'image/png',
+            ruleType: 'image/png',
+            bytes: 8,
+            atMs: tx.nowMs,
+            threadIDs: [],
+            isListed: false,
+          },
+          payload: { name: 'preview.png', key: '', durationMs: null },
+        });
+
+        return subject;
+      });
+
+      await seedStaleProjections(running.host.store);
+
+      return file;
     },
 
     // Forgets just the named file.

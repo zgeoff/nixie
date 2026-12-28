@@ -6,13 +6,10 @@ import { readControl } from './read-control.ts';
 export interface OpenedNote {
   readonly actionID: string;
 
-  // The thread that the action worked for, or null for none.
-  readonly threadID: string | null;
   readonly isNewDisk: boolean;
 }
 
-// Notes that the action opened the desktop by its own right. Forgetting the action or its thread takes
-// the note along, and the right with it.
+// The desktop keeps its opening even if the action or thread is forgotten.
 export async function writeOpened(
   tx: WriteTx<ComputerScope>,
   note: OpenedNote,

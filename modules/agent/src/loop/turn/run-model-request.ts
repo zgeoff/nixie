@@ -10,7 +10,7 @@ import type {
   SentTo,
 } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
-import type { RequestCut, RequestPurpose } from '../state/types.ts';
+import type { RequestPurpose } from '../state/types.ts';
 import type { LoopModel, LoopRequest, ModelWait } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './collect-answer-text.ts';
@@ -330,7 +330,7 @@ interface RequestEnd extends StartedRequest {
 
   // Why it failed, or null for one that was cut, which says by what.
   readonly error: FailureKind | null;
-  readonly cutBy?: RequestCut;
+  readonly cutBy?: NonNullable<RequestEnded['cutBy']>;
   readonly retryAtMs?: number;
   readonly detail: string;
   readonly usage: ModelUsage | null;

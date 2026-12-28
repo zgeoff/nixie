@@ -1,4 +1,4 @@
-import type { InstalledUse, Scope, WiredTx } from '@heynixie/kernel';
+import type { InstalledUse, Scope, SubjectRef, WiredReadPort, WiredTx } from '@heynixie/kernel';
 import type {
   FileAsker,
   FileInfo,
@@ -28,7 +28,10 @@ export type FilesPorts = Pick<Files, 'readInfo' | 'readBytes'> & {
   ) => Promise<FileRead>;
 };
 
+export type ReadLegacyOwner = WiredReadPort<[item: SubjectRef, fileID: string], boolean>;
+
 export interface Attachable {
+  readonly readLegacyOwner?: ReadLegacyOwner | undefined;
   readonly [attachKey]: (ports: FilesPorts) => () => void;
 }
 

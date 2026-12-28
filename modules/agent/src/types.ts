@@ -139,7 +139,7 @@ export interface RequestEnded {
   readonly error: FailureKind | null;
 
   // What cut it off, when something did. One that a forget cut counts as no try.
-  readonly cutBy?: 'restart' | 'forget' | 'user';
+  readonly cutBy?: 'restart' | 'user';
 }
 
 export type SentTo = Pick<ModelChoice, 'provider' | 'model'>;
@@ -320,7 +320,7 @@ export interface ToolOutcome {
   readonly text: string;
   readonly isError: boolean;
 
-  readonly sources: readonly SubjectRef[] | 'untraced';
+  readonly sources: readonly SubjectRef[];
 
   // The action the text is the result of, so the copy expires with it. Left out when nothing acted.
   readonly actionID?: string;

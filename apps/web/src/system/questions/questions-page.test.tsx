@@ -795,7 +795,7 @@ test.each([true, false])(
   },
 );
 
-test('it takes the words off a card you answered once the action itself is forgotten', async () => {
+test('it hides the forgotten action on an answered card and keeps the question’s reason and credits', async () => {
   const ctx = setupTest();
   const timer = buildStubTimer();
 
@@ -810,6 +810,7 @@ test('it takes the words off a card you answered once the action itself is forgo
     },
   });
 
+  ctx.stub.updateValue('kernel.result', { input: { kind: 'damaged' }, result: null });
   ctx.stub.updateValue('kernel.questions', [question]);
 
   ctx.stub.updateValue('kernel.answer', {
@@ -857,22 +858,7 @@ test('it takes the words off a card you answered once the action itself is forgo
   await ctx.openCards(rendered);
   await rendered.findByText('Tomatoes');
 
-  ctx.stub.updateValueByInput('kernel.questions', (input) =>
-    pickField(input, 'questionID') === undefined
-      ? []
-      : [
-          {
-            ...question,
-            reason: {
-              kind: 'ruling',
-              reason: { text: 'The reason was erased with the action.', credits: [] },
-              sendID: null,
-            },
-            description: { kind: 'failed' },
-          },
-        ],
-  );
-
+  ctx.stub.updateValue('kernel.result', { input: { kind: 'forgotten' }, result: null });
   ctx.pushEvent('events.erased');
 
   await waitFor(() => {
@@ -890,14 +876,12 @@ test('it takes the words off a card you answered once the action itself is forgo
     hasReason: /watering waits for the owner/iu.test(text),
     hasCredit: text.includes('garden.rule'),
     hasMark: text.includes('Always asks'),
-    hasNewReason: text.includes('The reason was erased with the action. Asked by'),
     ending: rendered.getByRole('status').textContent,
   }).toStrictEqual({
     hasSentence: false,
-    hasReason: false,
-    hasCredit: false,
-    hasMark: false,
-    hasNewReason: true,
+    hasReason: true,
+    hasCredit: true,
+    hasMark: true,
     ending: 'Rejected. nixie did not run it.',
   });
 });

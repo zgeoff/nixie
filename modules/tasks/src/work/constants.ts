@@ -14,6 +14,7 @@ export const TASK_KINDS = {
   woken: 'tasks.woken',
   metered: 'tasks.metered',
   toolGone: 'tasks.tool-gone',
+  transcriptQueued: 'tasks.transcript-queued',
   transcriptErased: 'tasks.transcript-erased',
   asked: 'tasks.asked',
   askClosed: 'tasks.ask-closed',

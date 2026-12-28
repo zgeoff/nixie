@@ -3,7 +3,7 @@ import type { AgentService, ContextSource, Outage } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
-import { seedDamagedClear } from '@heynixie/events/test-utils';
+import { seedDamagedClear, seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
 import type { Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
@@ -414,6 +414,13 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     readStoredText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
 
     listTaskThreadIDs,
+    rebuildOnRestart: () => seedStaleProjections(testHost.store),
+    readCleanupEvents: async () => {
+      const queued = await testHost.readKindPayloads('tasks.transcript-queued');
+      const erased = await testHost.readKindPayloads('tasks.transcript-erased');
+
+      return { queued: queued.length, erased: erased.length };
+    },
 
     // What the model read and wrote that the log can still open, for each thread of tasks in the order
     // they opened.

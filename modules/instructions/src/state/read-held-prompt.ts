@@ -4,9 +4,7 @@ import type { InstructionsParts, InstructionsScope } from '../operations/types.t
 import type { HeldPrompt } from '../types.ts';
 import { pickPromptName } from './pick-prompt-name.ts';
 
-// The persona or an override by its name, opened from the store, so a forget reaches whatever is made
-// from it. It opens no other prompt. null for one that was never changed, was forgotten or would not
-// open.
+// Opens only the named prompt. Returns null when it is absent, forgotten or unreadable.
 export async function readHeldPrompt(
   tx: ReadTx<InstructionsScope>,
   parts: Pick<InstructionsParts, 'listHeld' | 'versions'>,

@@ -106,7 +106,9 @@ function makeGardenUse(
 
     await hooks.acted?.(outcome.actionID ?? 'none');
 
-    return outcome;
+    return use.name === 'garden_dig' && hooks.quotes !== undefined
+      ? { ...outcome, sources: hooks.quotes }
+      : outcome;
   };
 }
 

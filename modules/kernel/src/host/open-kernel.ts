@@ -12,6 +12,8 @@ import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
 import { readStoreHolds } from '../holds/read-store-holds.ts';
 import { writeHold } from '../holds/write-hold.ts';
 import { buildKernelOperations } from '../kernel-ops/build-kernel-operations.ts';
+import { describeForgetRefusal } from '../kernel-ops/forget/describe-forget-refusal.ts';
+import { readForgetRefusal } from '../kernel-ops/forget/read-forget-refusal.ts';
 import type {
   InstalledOperation,
   KernelContext,
@@ -187,8 +189,20 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     shortIDPrefixes: opening.shortIDPrefixes,
     wired: opening.wired,
     fingerprint: (purpose, bytes) => opening.keyRing.fingerprint(purpose, bytes),
-    forget: (tx, request) =>
-      parts().actions.forget(enterWrite(tx, request.actorID, request.atMs), request),
+    forget: async (tx, request) => {
+      const ktx = enterWrite(tx, request.actorID, request.atMs);
+
+      if (request.subject.type === 'kernel.action') {
+        const refused = await readForgetRefusal(ktx, context, request.subject);
+
+        // Roll back the caller's savepoint. Its failure carries only the kernel's guidance.
+        if (refused !== null) {
+          throw new Error(describeForgetRefusal(refused.refusal));
+        }
+      }
+
+      return parts().actions.forget(ktx, request);
+    },
     dropWords: async (tx, request) => {
       const dropped = await log.dropWords(tx, request.subject, {
         actorID: request.actorID,

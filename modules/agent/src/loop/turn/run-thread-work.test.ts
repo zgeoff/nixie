@@ -203,7 +203,7 @@ test.each([
     expect({ refused, log }).toStrictEqual({
       refused: ['turn', 'turn'],
       log: [
-        "turn failed: The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window, or forget the oversized record.",
+        "turn failed: The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window.",
         'said: Hello again.',
         'turn finished',
       ],
@@ -237,7 +237,7 @@ test.each([
     const log = await ctx.readLog();
 
     expect(log).toStrictEqual([
-      "turn failed: The newest message or tool result is larger than the model's context window, which is 50000 tokens. Choose a model with a larger window, or forget the oversized record.",
+      "turn failed: The newest message or tool result is larger than the model's context window, which is 50000 tokens. Choose a model with a larger window.",
     ]);
   },
 );
@@ -293,7 +293,7 @@ test.each<{ title: string; last: ScriptedReply; line: string }>([
   {
     title: 'says the transcript is too large',
     last: { fail: { error: 'overflow', detail: 'prompt is too long' } },
-    line: "turn failed: The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window, or forget the oversized record.",
+    line: "turn failed: The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window.",
   },
 ])(
   'it rebuilds once and $title when the compaction at the threshold fails and the turn is then refused for its size',
@@ -538,7 +538,7 @@ test('it sends nothing, stores no request and waits for you when the frame passe
         outcome: 'failed',
         failure: {
           text: expect.stringMatching(
-            /^This request holds \d+ bytes, more than the 6000 bytes that nixie sends a model at once, so nixie did not send it\. Forget the longest message or result in it, or start fresh\.$/u,
+            /^This request holds \d+ bytes, more than the 6000 bytes that nixie sends a model at once, so nixie did not send it\. Start fresh with a shorter message\.$/u,
           ),
           lastError: null,
         },

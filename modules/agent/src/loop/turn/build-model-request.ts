@@ -138,8 +138,7 @@ function makeToolUseInputFinder(
   return (answer, toolUseID) => own.get(`${answer}/${toolUseID}`) ?? newest.get(toolUseID) ?? {};
 }
 
-// A renewal opens with the newest summary, which a forget never erases, then the thread's recent
-// messages, then everything after the renewal.
+// A renewal opens with the latest summary, recent messages and records since renewal.
 function buildRenewedMessages(
   records: readonly LoopRecord[],
   payloads: OpenedPayloads,

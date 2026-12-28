@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
+import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { Conversation } from '../features/conversation/conversation.tsx';
 import { OutboxProvider } from '../features/conversation/outbox-provider.tsx';
@@ -363,11 +364,13 @@ test('it offers to attach a recording in the open conversation once you save a k
   expect(offerBefore).toBeNull();
 });
 
-test('it marks a listed file as sent once nixie sends it, with no reload', async () => {
+test('it refreshes the task label and send mark independently on a listed file', async () => {
   const streams = buildLiveStreams();
+  const timer = buildStubTimer();
 
   const stub = buildStubNixie({
     'kernel.actors': [],
+    'tasks.list': { tasks: [buildMockTask()], otherWork: [] },
     'code.read-sent': { sent: [] },
     'files.list': {
       files: [
@@ -379,7 +382,7 @@ test('it marks a listed file as sent once nixie sends it, with no reload', async
           durationMs: null,
           savedAtMs: 0,
           feature: 'code',
-          threadID: 'conversation',
+          threadID: 'tasks/task-1/run-1',
           madeWith: { type: 'code.run', id: 'run-1' },
         },
       ],
@@ -392,8 +395,12 @@ test('it marks a listed file as sent once nixie sends it, with no reload', async
       <FilesPage kind={undefined} onKind={() => {}} />
     </LiveProvider>,
     {
-      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
-      modules: [filesModule, codeModule],
+      nixie: {
+        ...stub.nixie,
+        startTimer: timer.startTimer,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+      },
+      modules: [filesModule, codeModule, tasksModule],
     },
   );
 
@@ -411,11 +418,48 @@ test('it marks a listed file as sent once nixie sends it, with no reload', async
 
   streams.opened[0]?.push({
     kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'code.file-sent' }),
+    event: buildMockWireEvent({ seq: 2, eventKind: 'code.file-sent' }),
   });
 
   await rendered.findByText('Sent to you');
 
+  stub.updateValue('code.read-sent', { sent: [] });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      seq: 3,
+      eventKind: 'events.erased',
+      subject: { type: 'code.send', id: 'send-1' },
+    }),
+  });
+
+  await waitFor(() => {
+    timer.advance(burstQuietMs);
+
+    expect(rendered.queryByText('Sent to you')).toBeNull();
+  });
+
+  await rendered.findByText('From the task “Water the ferns”');
+
+  stub.updateValue('tasks.list', { tasks: [], otherWork: [] });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      seq: 4,
+      eventKind: 'events.erased',
+      subject: { type: 'tasks.task', id: 'task-1' },
+    }),
+  });
+
+  await waitFor(() => {
+    timer.advance(burstQuietMs);
+
+    expect(rendered.getByText('From a task that was since forgotten')).toBeVisible();
+  });
+
+  expect(rendered.queryByText('From the task “Water the ferns”')).toBeNull();
   expect(markBefore).toBeNull();
 });
 
@@ -596,10 +640,22 @@ test('it lets you forget a run with no listed files from the tool result', async
     'code.forget': { kind: 'forgotten', erasedEvents: 1 },
   });
 
-  const rendered = render(
-    <ActionContents actionID="action-1" shows="input-and-result" offersForget />,
-    { nixie: stub.nixie, modules: [codeModule] },
-  );
+  const actionID = 'action-1';
+
+  const ReopenableResult = (): ReactElement => {
+    const [key, setKey] = useState(0);
+
+    return (
+      <>
+        <button type="button" onClick={() => setKey(key + 1)}>
+          Reopen
+        </button>
+        <ActionContents key={key} actionID={actionID} shows="input-and-result" offersForget />
+      </>
+    );
+  };
+
+  const rendered = render(<ReopenableResult />, { nixie: stub.nixie, modules: [codeModule] });
 
   const button = await rendered.findByRole('button', { name: 'Forget run' });
 
@@ -611,7 +667,10 @@ test('it lets you forget a run with no listed files from the tool result', async
 
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
   await rendered.findByText('Run forgotten.');
+  await user.click(rendered.getByRole('button', { name: 'Reopen' }));
+  await rendered.findByText('Run forgotten.');
 
+  expect(rendered.queryByRole('button', { name: 'Forget run' })).toBeNull();
   expect(rendered.getByText(/Nine pots/u)).toBeVisible();
 
   expect(stub.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([

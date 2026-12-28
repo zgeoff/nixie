@@ -13,37 +13,45 @@ import { render } from '../test-utils/render.tsx';
 import type { CardOutcome } from './pick-question-cards.ts';
 import { QuestionCard } from './question-card.tsx';
 
-test('it keeps that an approved action failed, and not why, once what the card quoted is forgotten', async () => {
-  const ctx = setupTest();
+test.each(['expired', 'damaged'] as const)(
+  'it keeps the approval reason when the result is %s and the question description fails',
+  async (state) => {
+    const ctx = setupTest();
 
-  // nixie keeps the ended question without the words that a forget erased
-  ctx.updateValue('kernel.questions', [buildMockQuestion({ description: { kind: 'failed' } })]);
+    ctx.updateValue('kernel.result', {
+      input: state === 'expired' ? { kind: 'present', value: {} } : { kind: 'damaged' },
+      result: { kind: 'failed', actionID: 'action-1', reason: state },
+    });
 
-  const rendered = render(
-    <QuestionCard
-      areNamesSettled
-      onSettled={() => {}}
-      outcome={{
-        kind: 'answered',
-        choice: 'approve',
-        answer: {
+    ctx.updateValue('kernel.questions', [buildMockQuestion({ description: { kind: 'failed' } })]);
+
+    const rendered = render(
+      <QuestionCard
+        areNamesSettled
+        onSettled={() => {}}
+        outcome={{
           kind: 'answered',
-          result: { kind: 'failed', actionID: 'action-1', reason: 'the tomato bed is dry' },
-        },
-      }}
-      question={buildMockQuestion()}
-    />,
-    { nixie: ctx.nixie },
-  );
+          choice: 'approve',
+          answer: {
+            kind: 'answered',
+            result: { kind: 'failed', actionID: 'action-1', reason: 'the tomato bed is dry' },
+          },
+        }}
+        question={buildMockQuestion()}
+      />,
+      { nixie: ctx.nixie },
+    );
 
-  await waitFor(() => {
-    expect(rendered.container).not.toHaveTextContent(/tomato/iu);
-  });
+    await waitFor(() => {
+      expect(ctx.calls.some((call) => call.operation === 'kernel.questions')).toBe(true);
+      expect(ctx.calls.some((call) => call.operation === 'kernel.result')).toBe(true);
+    });
 
-  expect(rendered.getByRole('status')).toHaveTextContent(
-    'Approved, but it failed when it ran: no reason given.',
-  );
-});
+    expect(rendered.getByRole('status')).toHaveTextContent(
+      'Approved, but it failed when it ran: the tomato bed is dry',
+    );
+  },
+);
 
 function setupTest() {
   const stub = buildStubNixie({

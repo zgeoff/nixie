@@ -260,8 +260,7 @@ function findTurnStop(
     : null;
 }
 
-// The end of a turn whose rebuilt transcript was refused for its size too, or null. A forget may have
-// taken the oversized record, so its rebuild goes first and the request again.
+// A pending renewal can change the size of the request. Try it before reporting overflow.
 function pickRefusalEnd(
   records: readonly LoopRecord[],
   turn: readonly LoopRecord[],

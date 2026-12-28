@@ -73,6 +73,10 @@ export function parseWorkClear(kind: string, clear: unknown): WorkClear {
       kind: named,
       clear: parseStored(named, WORK_SCHEMAS.toolGone, clear),
     }))
+    .with(TASK_KINDS.transcriptQueued, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.transcriptQueued, clear),
+    }))
     .with(TASK_KINDS.transcriptErased, (named) => ({
       kind: named,
       clear: parseStored(named, WORK_SCHEMAS.transcriptErased, clear),

@@ -1,10 +1,14 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { waitForAbort } from '../../act/test-utils/wait-for-abort.ts';
+import { done } from '../../authoring/done.ts';
 import { NeedsUserError } from '../../authoring/needs-user-error.ts';
 import { SendRefusedError } from '../../authoring/send-refused-error.ts';
 import { StillWorkingError } from '../../authoring/still-working-error.ts';
+import { defineFeature } from '../../feature-kit/define-feature.ts';
 import type { ActionResult, ProbeResult } from '../../types.ts';
+import { buildTestWire } from './build-test-wire.ts';
 import type { Line, WireAttempt, WireTerms } from './build-test-wire.ts';
 import { startWireHost } from './start-wire-host.ts';
 
@@ -1404,6 +1408,86 @@ test('it asks again after 30 seconds, then 2, 8 and 30 minutes, about work of wh
     looks: [1, 2, 3, 4, 5],
     sends: [{ outcome: 'failed', mayHaveGone: true }],
     attempts: 1,
+  });
+});
+
+test('it rolls back a feature forget while the send owner is absent and allows it once only the tool is gone', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const host = await startWireHost(line);
+
+  const kit = defineFeature<object>()({
+    name: 'desk',
+    subjects: { note: { shortIDPrefix: 'dnt', forget: 'plain' } },
+    migrations: [],
+  });
+
+  const removeInput = z.object({ actionID: z.string() });
+
+  const desk = kit.feature({
+    projections: [
+      kit.projection({
+        name: 'notes',
+        version: 1,
+        kinds: ['desk.noted'],
+        reset: () => Promise.resolve(),
+        apply: () => Promise.resolve(),
+        forget: () => Promise.resolve(),
+      }),
+    ],
+    operations: {
+      'desk.remove': kit.operation({
+        description: 'Forgets the wire.',
+        input: removeInput,
+        output: z.null(),
+        impact: () => ({
+          changesData: true,
+          undoable: false,
+          destinations: [],
+          widensAccess: false,
+        }),
+        describe: () => ({ sentence: 'Forget the wire', fields: [] }),
+        apply: async (tx, input) => {
+          await tx.append({ kind: 'desk.noted', subject: tx.newSubject('desk.note') });
+          await tx.forget({ type: 'kernel.action', id: input.actionID });
+
+          return done(null);
+        },
+      }),
+    },
+  });
+
+  await host.restart([buildTestWire(line), desk]);
+
+  const sent = await host.sendFromDesk();
+
+  invariant('actionID' in sent, sent.kind);
+
+  await host.restart([desk]);
+
+  const absent = await host.removeWire(sent.actionID);
+
+  const wire = defineFeature<object>()({
+    name: 'wire',
+    subjects: { job: { shortIDPrefix: 'job', forget: 'plain' } },
+    migrations: [],
+  });
+
+  await host.restart([desk, wire.feature({ operations: {} })]);
+
+  const disconnected = await host.removeWire(sent.actionID);
+
+  expect({ absent, disconnected }).toMatchObject({
+    absent: {
+      result: {
+        kind: 'failed',
+        reason: `Use the wire feature to remove kernel.action ${sent.actionID}. If you left it out, install it again first.`,
+      },
+      started: 'present',
+      notes: 0,
+    },
+    disconnected: { result: { kind: 'done' }, started: 'erased', notes: 1 },
   });
 });
 

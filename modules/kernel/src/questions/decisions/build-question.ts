@@ -61,8 +61,7 @@ export function buildQuestionState(row: QuestionRow): QuestionState<string> {
     .exhaustive();
 }
 
-// A closed question keeps the description it was raised with, which reads as failed once a forget
-// erased the event that held it.
+// A closed question keeps its original description. A failed read can also mean damage.
 export function buildStoredDescription(
   row: QuestionRow,
   raised: RaisedText,

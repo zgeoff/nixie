@@ -16,7 +16,7 @@ export interface ForgottenCard {
 // no longer holds its question, so an ended card reads its own question again.
 export function useForgottenCard(question: Question, isEnded: boolean): ForgottenCard {
   const nixie = useNixieClient();
-  const isActionForgotten = useForgottenAction(question.actionID);
+  const isActionForgotten = useForgottenAction(question.actionID, isEnded);
 
   const read = useQuery({
     ...buildOperationQuery(nixie, 'kernel.questions', { questionID: question.id }),
@@ -27,7 +27,5 @@ export function useForgottenCard(question: Question, isEnded: boolean): Forgotte
     ? read.data?.find((candidate) => candidate.id === question.id)
     : undefined;
 
-  const isErased = question.description.kind === 'drawn' && current?.description.kind === 'failed';
-
-  return { isForgotten: isActionForgotten || isErased, kept: current ?? question };
+  return { isForgotten: isActionForgotten, kept: current ?? question };
 }

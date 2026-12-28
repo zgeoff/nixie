@@ -18,6 +18,7 @@ import type { SignInReturn } from './types.ts';
 
 async function setupTest() {
   const judged: unknown[] = [];
+  const onTrade = { work: () => {} };
 
   // The works that the rules refuse, by the name a rule knows them by.
   const denied = new Set<string>();
@@ -131,6 +132,10 @@ async function setupTest() {
       connect: (...given) => getLatest().unsealing.connect(...given),
     }),
     policy: (_wired, input) => {
+      if (input.operation === 'secrets.sign-in') {
+        onTrade.work();
+      }
+
       if (input.operation.startsWith('secrets.')) {
         judged.push([input.operation, input.impact.contacts]);
       }
@@ -189,6 +194,7 @@ async function setupTest() {
     logged,
     provider,
     onKeep,
+    onTrade,
     finish,
     connect,
     list,
@@ -475,6 +481,55 @@ test('it ends the older sign-in of a feature for the same site, whichever type e
   const answer = await ctx.finish({ state: older.state });
 
   expect(answer).toStrictEqual({ kind: 'refused', reason: 'not-found' });
+});
+
+test('it sends no code when the initiating action is forgotten between return and exchange', async () => {
+  const ctx = await setupTest();
+  const client = await ctx.putClient();
+  const begun = await ctx.connect({ client });
+
+  const judging = Promise.withResolvers<void>();
+
+  ctx.onTrade.work = judging.resolve;
+
+  const finishing = ctx.finish({ state: begun.state });
+
+  await judging.promise;
+
+  const forgotten = await ctx.now.host
+    .capability()
+    .actByName('kernel.forget', { subject: { type: 'kernel.action', id: begun.actionID } }, {});
+
+  invariant(forgotten.kind === 'done', forgotten.kind);
+
+  const answer = await finishing;
+
+  expect({ answer, requests: ctx.requests.length }).toStrictEqual({
+    answer: { kind: 'refused', reason: 'not-found' },
+    requests: 0,
+  });
+});
+
+test('it keeps nothing when the initiating action was forgotten while the provider answered, and revokes the token', async () => {
+  const ctx = await setupTest();
+  const begun = await ctx.connect();
+
+  ctx.provider.token = async () => {
+    await ctx.now.host
+      .capability()
+      .actByName('kernel.forget', { subject: { type: 'kernel.action', id: begun.actionID } }, {});
+
+    return Response.json({ access_token: 'access-turnip-1', refresh_token: 'refresh-turnip-1' });
+  };
+
+  const answer = await ctx.finish({ state: begun.state });
+  const listed = await ctx.list();
+
+  expect({ answer, kept: listed.kept, revoked: ctx.requests[1] }).toStrictEqual({
+    answer: { kind: 'refused', reason: 'not-found' },
+    kept: [],
+    revoked: { to: '/revoke', token: 'refresh-turnip-1', client_id: 'nixie-garden' },
+  });
 });
 
 test('it keeps nothing for a session that locked while the provider answered, and revokes the token', async () => {
@@ -879,7 +934,7 @@ test('it waits for a removal of the same account to be told, then refuses the si
   });
 });
 
-test('it takes the sign-in away with a forget of the action that asked for it', async () => {
+test('it refuses a return after forgetting the action that requested the sign-in', async () => {
   const ctx = await setupTest();
   const begun = await ctx.connect();
 

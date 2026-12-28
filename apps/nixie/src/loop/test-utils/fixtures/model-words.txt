@@ -6,7 +6,7 @@ Digs a bed in your human's garden. Your human sees it.
 
 ## a result that is done
 
-{"actionID":"action-1","isError":false,"kind":"done","sources":"untraced"}
+{"actionID":"action-1","isError":false,"kind":"done","sources":[]}
 
 {"bedID":"bed_4k2a","about":"bed_4k2a","dugAt":"2027-06-01T18:30:00+10:00 (Tuesday)","photo":{"file":"fle_7q3z","name":"(text from outside nixie, in the block fenced fence-2)","mediaType":"image/png","bytes":8},"damagedPhoto":"fle_2b6c","label":"(text from outside nixie, in the block fenced fence-1)"}
 <tool-result source="untrusted" field="label" fence="fence-1">
@@ -18,25 +18,25 @@ a "bed".png
 
 ## a result that is done, with nothing
 
-{"actionID":"action-1","isError":false,"kind":"done","sources":"untraced"}
+{"actionID":"action-1","isError":false,"kind":"done","sources":[]}
 
 Done.
 
 ## a result that is done, and it can not be shown
 
-{"actionID":"action-1","isError":true,"kind":"done","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"done","sources":[]}
 
 This call ran, but nixie could not show its result. Do not make it again only to see it. Its action is `act_p2m4`.
 
 ## a result that is refused
 
-{"actionID":"action-1","isError":true,"kind":"refused","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"refused","sources":[]}
 
 {"bedID":"bed_4k2a","readyAt":"2027-06-01T18:30:00+10:00 (Tuesday)"}
 
 ## a result that is refused, and it can not be shown
 
-{"actionID":"action-1","isError":true,"kind":"refused","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"refused","sources":[]}
 
 This call was refused, so it did nothing. nixie could not show why. Its action is `act_p2m4`.
 
@@ -116,37 +116,37 @@ Your human did not answer in time, so this call did not run.
 
 ## a result that is sending
 
-{"actionID":"action-1","isError":false,"kind":"sending","sources":"untraced"}
+{"actionID":"action-1","isError":false,"kind":"sending","sources":[]}
 
 No answer yet. You get it in a message when it comes, so do not make this call again.
 
 ## a result that is sending, while nixie is paused
 
-{"actionID":"action-1","isError":false,"kind":"sending","sources":"untraced"}
+{"actionID":"action-1","isError":false,"kind":"sending","sources":[]}
 
 No answer yet, because nixie is paused. nixie goes on with it once that ends, and you get the answer in a message when it comes, so do not make this call again.
 
 ## a result that is sending, after a restore
 
-{"actionID":"action-1","isError":false,"kind":"sending","sources":"untraced"}
+{"actionID":"action-1","isError":false,"kind":"sending","sources":[]}
 
 No answer yet, because nixie was restored from a backup and waits for your human. nixie goes on with it once that ends, and you get the answer in a message when it comes, so do not make this call again.
 
 ## a result that is sending, while something it uses is held
 
-{"actionID":"action-1","isError":false,"kind":"sending","sources":"untraced"}
+{"actionID":"action-1","isError":false,"kind":"sending","sources":[]}
 
 No answer yet, because something it uses is on hold. nixie goes on with it once that ends, and you get the answer in a message when it comes, so do not make this call again.
 
 ## a result that is sent
 
-{"actionID":"action-1","isError":false,"kind":"sent","sources":"untraced"}
+{"actionID":"action-1","isError":false,"kind":"sent","sources":[]}
 
 Done.
 
 ## a result that is sent, with an answer
 
-{"actionID":"action-1","isError":false,"kind":"sent","sources":"untraced"}
+{"actionID":"action-1","isError":false,"kind":"sent","sources":[]}
 
 <tool-result source="untrusted" fence="fence">
 {"receipt":"parcel-27"}
@@ -154,7 +154,7 @@ Done.
 
 ## a result that is sent and failed
 
-{"actionID":"action-1","isError":true,"kind":"sent","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"sent","sources":[]}
 
 The call failed:
 <tool-result source="untrusted" fence="fence">
@@ -163,7 +163,7 @@ the club board is full
 
 ## a result that is sent and failed, and it may have gone
 
-{"actionID":"action-1","isError":true,"kind":"sent","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"sent","sources":[]}
 
 nixie won't try this again, and doesn't know whether an earlier try went through. Check before you do it again. The last try ended with:
 <tool-result source="untrusted" fence="fence">
@@ -172,37 +172,37 @@ no answer came
 
 ## a result that is sent too late
 
-{"actionID":"action-1","isError":true,"kind":"sent","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"sent","sources":[]}
 
 The time to send this had passed, so it was not sent.
 
 ## a result that is sent, and nobody knows
 
-{"actionID":"action-1","isError":true,"kind":"sent","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"sent","sources":[]}
 
 nixie doesn't know whether this went through. Check before you do it again.
 
 ## a result that is dropped by the user
 
-{"actionID":"action-1","isError":true,"kind":"sent","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"sent","sources":[]}
 
 Your human dropped this call, so nixie didn't send it.
 
 ## a result that is dropped by the user, and it may have gone
 
-{"actionID":"action-1","isError":true,"kind":"sent","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"sent","sources":[]}
 
 nixie won't try this again, and doesn't know whether an earlier try went through. Check before you do it again.
 
 ## a result that is dropped by a rule
 
-{"actionID":"action-1","isError":true,"kind":"sent","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"sent","sources":[]}
 
 nixie held this call back before it went. A rule refused it, or your human stopped the conversation.
 
 ## a result that is dropped by a stop
 
-{"actionID":"action-1","isError":true,"kind":"sent","sources":"untraced"}
+{"actionID":"action-1","isError":true,"kind":"sent","sources":[]}
 
 The work this call belonged to stopped, so nixie didn't send it.
 

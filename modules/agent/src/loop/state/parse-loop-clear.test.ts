@@ -259,10 +259,8 @@ test.each([
       turnID: 't-1',
       toolUseID: 'u-1',
       outcome: 'asked',
-      sources: [{ type: 'notes.note', id: 'n-1' }],
       shownItems: ['skills:k3f9@4'],
       loads: ['shed_rake'],
-      isUntraced: true,
       endsTurn: true,
       hasChanged: false,
       questionShortID: 'k3f9',
@@ -276,10 +274,8 @@ test.each([
       turnID: 't-1',
       toolUseID: 'u-1',
       outcome: 'done',
-      sources: [],
       shownItems: [],
       loads: [],
-      isUntraced: false,
       endsTurn: false,
       hasChanged: false,
     },
@@ -371,7 +367,7 @@ test.each([
   [
     'agent.renewed',
     { reason: 'forget', afterMessageID: null, sources: [], zone: 'Asia/Tokyo' },
-    { kind: 'renewed', reason: 'forget', afterMessageID: null, sources: [], zone: 'Asia/Tokyo' },
+    { kind: 'renewed', reason: 'forget', afterMessageID: null, zone: 'Asia/Tokyo' },
   ],
   [
     'agent.limited',
@@ -418,7 +414,7 @@ test.each([
   expect(parsed).toStrictEqual(record);
 });
 
-test('it drops a field it does not know, at every level', () => {
+test('it ignores the source list on an old renewal', () => {
   const parsed = parseLoopClear({
     kind: 'agent.renewed',
     clear: {
@@ -435,7 +431,6 @@ test('it drops a field it does not know, at every level', () => {
     reason: 'import',
     afterMessageID: null,
     zone: 'Asia/Tokyo',
-    sources: [{ type: 'threads.message', id: 'm-1' }],
   });
 });
 
@@ -507,18 +502,12 @@ test.each([
   ],
   ['agent.tool-use-input', { turnID: 't-1' }, 'toolUseID'],
   ['agent.tool-use-started', { turnID: 't-1', toolUseID: 'u-1' }, 'name'],
-  [
-    'agent.tool-use-ended',
-    { turnID: 't-1', toolUseID: 'u-1', outcome: 'done', untraced: 'yes' },
-    'untraced',
-  ],
   ['agent.request-ended', { turnID: 't-1', requestID: 'q-1', purpose: 'turn' }, 'outcome'],
   ['agent.turn-ended', { turnID: 't-1' }, 'outcome'],
   ['agent.compacted', { requestID: null }, 'turnID'],
   ['agent.compacted', { turnID: null }, 'requestID'],
   ['agent.cleared', {}, 'reason'],
   ['agent.renewed', { reason: 'forget', sources: [] }, 'afterMessageID'],
-  ['agent.renewed', { reason: 'forget', afterMessageID: null }, 'sources'],
   ['agent.limited', { turnID: 't-1' }, 'requestID'],
   ['agent.interrupt', {}, 'turnID'],
   ['agent.news', { turnID: 't-1', zone: 'UTC' }, 'version'],

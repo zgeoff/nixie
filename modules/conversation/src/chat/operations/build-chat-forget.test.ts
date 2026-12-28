@@ -173,7 +173,7 @@ test('it keeps a forgotten message in place with no text, and erases its event',
   });
 });
 
-test('it leaves no trace of a forgotten message in the database, its zone and its written time included', async () => {
+test('it removes the text, zone and written time from the message and keeps no plaintext in the store', async () => {
   const ctx = await setupTest();
 
   const posted = await ctx.owner.act('conversation.post', {
@@ -183,6 +183,20 @@ test('it leaves no trace of a forgotten message in the database, its zone and it
   });
 
   await ctx.owner.act('conversation.forget', { messageID: pickDoneValue(posted).messageID });
+
+  const [delivered] = await ctx.readDelivered();
+  const messages = await ctx.owner.act('conversation.read', {});
+
+  expect(delivered?.kind).toBe('erased');
+
+  expect(pickDoneValue(messages)).toStrictEqual([
+    {
+      messageID: pickDoneValue(posted).messageID,
+      atMs: 1_800_000_000_000,
+      author: { kind: 'actor', actorID: 'owner' },
+      state: 'forgotten',
+    },
+  ]);
 
   const stored = ctx.readStoredText();
 

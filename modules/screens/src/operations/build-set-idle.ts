@@ -120,7 +120,7 @@ export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
         kind: SCREEN_KINDS.idleSet,
         subject: screen,
 
-        // each picture is in an event of its own, which copies its original
+        // Each picture has its own file on the screen.
         payload: { blocks },
       });
 

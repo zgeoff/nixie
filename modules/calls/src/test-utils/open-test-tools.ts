@@ -59,9 +59,5 @@ export function openTestTools(step: ToolStep): ToolSurface {
 }
 
 function pickSources(result: ActionResult | OverLimit): ToolOutcome['sources'] {
-  if (result.kind === 'refused') {
-    return 'untraced';
-  }
-
-  return result.kind === 'done' ? (result.sources ?? 'untraced') : [];
+  return result.kind === 'done' ? (result.sources ?? []) : [];
 }

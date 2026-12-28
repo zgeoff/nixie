@@ -96,8 +96,7 @@ export function instructions(options: InstructionsOptions) {
       return renderPrompt(entry, { persona: pickPersona(), values }, collectUsed()[prompt]);
     },
 
-    // The persona alone, for a small request in the assistant's voice. Empty when there is none. It
-    // reads in its caller's transaction, so a forget of the persona reaches what the caller makes.
+    // Reads the current persona in the caller's transaction. Empty when there is none.
     readPersona: kit.readPort(async (tx): Promise<string> => {
       const held = await readHeldPrompt(tx, parts, PERSONA_NAME);
 

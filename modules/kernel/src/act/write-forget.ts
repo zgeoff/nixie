@@ -34,8 +34,9 @@ export async function writeForget(
     }
   }
 
-  const erased = await deps.context.log.erase(ktx.tx, { subject }, request);
+  // The owner may need its projection to identify private files from an older store.
   const attachments = await deps.context.readPrivateFiles(ktx, subject);
+  const erased = await deps.context.log.erase(ktx.tx, { subject }, request);
 
   if (erased.erasedEventIDs.length === 0 && attachments.length === 0) {
     return { erasedEvents: 0 };

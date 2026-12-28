@@ -92,10 +92,8 @@ function setupTest(hasContext = false) {
       turnID: 't-1',
       toolUseID,
       outcome,
-      sources: [],
       shownItems: [],
       loads: [],
-      isUntraced: false,
       endsTurn: false,
       hasChanged: false,
     }),
@@ -104,10 +102,8 @@ function setupTest(hasContext = false) {
       turnID: 't-1',
       toolUseID,
       outcome: 'done',
-      sources: [],
       shownItems: [],
       loads: [],
-      isUntraced: false,
       endsTurn: true,
       hasChanged: false,
     }),
@@ -124,7 +120,6 @@ function setupTest(hasContext = false) {
       zone: 'UTC',
       reason,
       afterMessageID: null,
-      sources: [],
     }),
     failed: (
       requestID: string,
@@ -1373,7 +1368,6 @@ test('it sends the request once a renewal follows the clear', () => {
       zone: 'UTC',
       reason: 'import',
       afterMessageID: null,
-      sources: [ctx.source],
     },
   );
 
@@ -1388,7 +1382,7 @@ test('it renews again after a later clear', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'renewed', zone: 'UTC', reason: 'import', afterMessageID: null, sources: [] },
+    { kind: 'renewed', zone: 'UTC', reason: 'import', afterMessageID: null },
     ctx.input(),
     { kind: 'cleared', reason: 'import' },
   );
@@ -1456,7 +1450,7 @@ test('it renews again when a forget erased the renewal itself', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null, sources: [ctx.source] },
+    { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null },
     ctx.input(),
   );
 

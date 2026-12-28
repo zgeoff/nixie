@@ -476,10 +476,10 @@ export async function startGarden(options: GardenOptions = {}) {
       }),
     forget: (messageID: string, threadID = 'bed') =>
       write((wired) => parts.work.forgetMessage(wired, threadID, messageID)),
-    forgetAction: (actionID: string) =>
-      testHost
-        .capability()
-        .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } }),
+    forgetTranscript: (id: string) =>
+      testHost.capability().act('kernel.forget', { subject: { type: AGENT_THREAD_TYPE, id } }),
+    forgetAction: (id: string) =>
+      testHost.capability().act('kernel.forget', { subject: { type: 'kernel.action', id } }),
     forgetAndCrash: async (messageID: string) => {
       await write((wired) => parts.work.forgetMessage(wired, 'bed', messageID));
       await crash();

@@ -17,6 +17,7 @@ const UNSAVED = {
   saved_at_ms: null,
   made_with_type: null,
   made_with_id: null,
+  has_legacy_reference: 0,
   is_shared: 0,
   is_listed: 1,
   thread_id: null,
@@ -24,7 +25,7 @@ const UNSAVED = {
 
 export const FILES_PROJECTION: Projection<FilesTables> = {
   name: 'files',
-  version: 2,
+  version: 3,
   kinds: Object.values(FILE_KINDS),
   reset: async (db) => {
     await db.deleteFrom('files_files').execute();
@@ -47,10 +48,8 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
       })
       .with(FILE_KINDS.saved, async () => {
         const clear = parseSavedClear(event.clear);
-
-        const madeWith = event.references.find(
-          (reference) => reference.role === 'made-with' || reference.role === 'copies',
-        )?.target;
+        const owner = event.references.find((reference) => reference.role === 'made-with');
+        const madeWith = owner ?? event.references.find((reference) => reference.role === 'copies');
 
         await db
           .updateTable('files_files')
@@ -63,8 +62,9 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
             bytes: clear.bytes,
             saved_seq: event.seq,
             saved_at_ms: event.atMs,
-            made_with_type: madeWith?.type ?? null,
-            made_with_id: madeWith?.id ?? null,
+            made_with_type: madeWith?.target.type ?? null,
+            made_with_id: madeWith?.target.id ?? null,
+            has_legacy_reference: madeWith?.role === 'copies' ? 1 : 0,
             is_shared: clear.isShared ? 1 : 0,
             is_listed: clear.isListed ? 1 : 0,
             thread_id: clear.threadIDs[0] ?? null,

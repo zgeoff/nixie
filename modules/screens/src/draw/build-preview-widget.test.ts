@@ -67,7 +67,7 @@ test('it lists what is wrong with the page beside its picture', async () => {
   });
 });
 
-test('it keeps the drawing of a widget with the original of a picture in it', async () => {
+test('it keeps the widget preview after forgetting the original picture', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint();
   const widgetID = await ctx.addDraft({ manifest: { images: [fileID] } });

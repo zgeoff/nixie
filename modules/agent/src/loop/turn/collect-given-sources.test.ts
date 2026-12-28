@@ -99,7 +99,7 @@ test('it keeps only the context that came after a renewal', () => {
     ctx.ended('t-1'),
     ctx.input('t-2'),
     ctx.context('t-2', 'pin', 1),
-    { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null, sources: [] },
+    { kind: 'renewed', zone: 'UTC', reason: 'forget', afterMessageID: null },
     ctx.context('t-2', 'after', 1),
   );
 

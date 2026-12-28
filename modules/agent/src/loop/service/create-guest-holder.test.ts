@@ -295,6 +295,22 @@ test('it keeps the sandbox of a thread that stays open', async () => {
   expect(ctx.guests.log).toStrictEqual(['open peas 1', 'close peas 1']);
 });
 
+test('it refuses a generic forget that would bypass transcript cleanup', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'One.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  const forgotten = await ctx.forgetTranscript('bed');
+
+  expect(forgotten).toMatchObject({
+    kind: 'refused',
+    refusal: { code: 'never-forgotten', endedBy: 'agent' },
+  });
+});
+
 test('it gives up the sandbox of each transcript when the transcript is erased', async () => {
   const ctx = await setupTest();
 

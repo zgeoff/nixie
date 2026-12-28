@@ -169,7 +169,7 @@ test('it keeps the guest while a viewer connects and ends it after the viewer le
   expect([during, ctx.readAsked()]).toStrictEqual([['open'], ['open', 'end']]);
 });
 
-test('it keeps an open desktop once its answer is discarded', async () => {
+test('it keeps the desktop when both the action and thread are forgotten before the opening commits', async () => {
   const ctx = await setupTest({ workers: 'running' });
 
   const gate = ctx.pauseAfterOpen();
@@ -182,11 +182,11 @@ test('it keeps an open desktop once its answer is discarded', async () => {
 
   const actionID = await gate.disposed;
 
-  await ctx.host
+  const removed = await ctx.host
     .capability(USER, ['kernel.forget'])
     .act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
 
-  await ctx.forgetConversation();
+  const thread = await ctx.forgetConversation();
 
   gate.commit();
 
@@ -195,6 +195,7 @@ test('it keeps an open desktop once its answer is discarded', async () => {
 
   await ctx.advance(60_000);
 
+  expect([removed.kind, thread.kind]).toStrictEqual(['done', 'done']);
   expect(ctx.readAsked()).toStrictEqual(['run', 'open']);
 });
 
@@ -481,6 +482,29 @@ test('it ends a take-over that a restart of nixie cut off', async () => {
 
   expect(heard.at(-1)).toMatchObject({ value: { how: 'lost' }, wakes: true });
   expect(ran.kind).toBe('done');
+});
+
+test('it keeps the desktop when just its opening action is forgotten', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.open();
+
+  if (opened.kind !== 'done') {
+    throw new Error(opened.kind);
+  }
+
+  await ctx.runWorker('computer.stay-awake');
+
+  const removed = await ctx.host
+    .capability(USER, ['kernel.forget'])
+    .act('kernel.forget', { subject: { type: 'kernel.action', id: opened.actionID } });
+
+  await ctx.runWorker('computer.stay-awake');
+
+  expect([removed.kind, ctx.readAsked(), ctx.desktop.connections.size]).toStrictEqual([
+    'done',
+    ['open'],
+    1,
+  ]);
 });
 
 test('it keeps the desktop once the conversation behind the last opening is forgotten', async () => {

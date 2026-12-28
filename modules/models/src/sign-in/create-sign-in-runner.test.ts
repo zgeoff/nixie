@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { EVENTS_OWNER } from '@heynixie/events';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { allowAll } from '@heynixie/kernel';
 import type { Policy } from '@heynixie/kernel';
 import {
@@ -112,6 +113,7 @@ async function setupTest(policy: Policy = allowAll) {
 
       await waitForQuiet();
     },
+    rebuildOnRestart: () => seedStaleProjections(testHost.store),
     restart: async () => {
       built = createParts();
 
@@ -450,6 +452,8 @@ test('it continues the sign-in when the action that asked is forgotten', async (
   const actionID = await ctx.readActionID();
 
   await ctx.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+  await ctx.rebuildOnRestart();
+  await ctx.restart();
 
   ctx.accept('refresh-fern-token');
 

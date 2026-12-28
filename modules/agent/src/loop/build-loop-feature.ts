@@ -110,7 +110,8 @@ function defineLoopKit(guest: GuestUse | null) {
   return defineFeature<LoopTables>()({
     name: AGENT_SERVICE,
     subjects: {
-      thread: { shortIDPrefix: 'agt', forget: 'plain' },
+      // Only the transcript owner can release guests and end the web session.
+      thread: { shortIDPrefix: 'agt', forget: 'never' },
       ask: { shortIDPrefix: 'ask', forget: 'never' },
     },
     migrations: [

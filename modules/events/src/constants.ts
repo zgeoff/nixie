@@ -1,3 +1,2 @@
-// The log's own record of each erasure. Its open part names the erased count and the target: a
-// subject, with every event that copies it, or one event.
+// The log records how many events it erased and which subject or event was selected.
 export const ERASED_KIND = 'events.erased';

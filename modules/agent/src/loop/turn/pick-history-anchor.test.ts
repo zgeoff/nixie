@@ -68,7 +68,7 @@ test('it reads after the message the newest renewal read after', () => {
 
   const records = ctx.build(
     { kind: 'compacted', zone: null, turnID: null, requestID: null },
-    { kind: 'renewed', zone: 'UTC', reason: 'import', afterMessageID: 'm-7', sources: [] },
+    { kind: 'renewed', zone: 'UTC', reason: 'import', afterMessageID: 'm-7' },
   );
 
   expect(pickHistoryAnchor(records)).toBe('m-7');

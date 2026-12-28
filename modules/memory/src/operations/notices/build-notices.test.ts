@@ -213,7 +213,7 @@ test('it names the topics of a move in a one-off task, however many moves other 
   ]);
 });
 
-test('it keeps each notice across a restart, and keeps the notice text out of the store', async () => {
+test('it keeps each notice across a restart without storing its text in plaintext', async () => {
   const ctx = await setupTest();
 
   await ctx.assistant.act('memory.remember', {

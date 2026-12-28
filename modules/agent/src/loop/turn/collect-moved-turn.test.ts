@@ -42,10 +42,8 @@ function setupTest() {
       turnID: 't-1',
       toolUseID,
       outcome: 'done',
-      sources: [],
       shownItems: [],
       loads: [],
-      isUntraced: false,
       endsTurn: false,
       hasChanged: false,
       erased,
@@ -55,7 +53,6 @@ function setupTest() {
       zone: 'UTC',
       reason,
       afterMessageID: null,
-      sources: [],
     }),
   };
 }

@@ -868,7 +868,7 @@ test('it shows a refusal with short IDs and times in the zone', async () => {
     kind: 'refused',
     text: `{"plantID":"${shortID}","readyAt":"2027-02-01T09:00:00+11:00 (Monday)"}`,
     isError: true,
-    sources: 'untraced',
+    sources: [],
   });
 });
 

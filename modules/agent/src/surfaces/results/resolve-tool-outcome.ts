@@ -67,18 +67,10 @@ export function resolveToolOutcome(parts: SurfaceParts, ask: OutcomeAsk): Promis
   });
 }
 
-// An output's words come from the action's sources. A refusal names no sources, so its words are
-// untraced; every other result copies no subject's words.
 function pickSources(result: ActionResult): ToolOutcome['sources'] {
   return match(result)
     .returnType<ToolOutcome['sources']>()
-    .with(
-      { kind: 'done' },
-      { kind: 'sending' },
-      { kind: 'sent' },
-      (valued) => valued.sources ?? 'untraced',
-    )
-    .with({ kind: 'refused' }, () => 'untraced')
+    .with({ kind: 'done' }, { kind: 'sending' }, { kind: 'sent' }, (valued) => valued.sources ?? [])
     .otherwise(() => []);
 }
 

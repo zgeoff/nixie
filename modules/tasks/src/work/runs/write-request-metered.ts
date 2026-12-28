@@ -19,7 +19,7 @@ export async function writeRequestMetered(
     return 'limit';
   }
 
-  const isTry = end.purpose === 'turn' && end.error !== 'auth' && end.cutBy !== 'forget';
+  const isTry = end.purpose === 'turn' && end.error !== 'auth';
 
   await tx.append({
     kind: TASK_KINDS.metered,

@@ -2,10 +2,6 @@ import type { LinkType } from './types.ts';
 
 export const NOTE_SUBJECT_TYPE = 'notebook.note';
 
-// A reference with this role names the event a note's text or a link's reason was copied from.
-// Forgetting the note erases that event too.
-export const COPIED_FROM_ROLE = 'copied-from';
-
 // A reference with this role names what a link points at. A forget doesn't follow it, so the link
 // stays and reads as gone.
 export const LINKS_TO_ROLE = 'links-to';

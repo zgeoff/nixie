@@ -7,9 +7,8 @@
 
 ## Decision
 
-nixie forgets a memory item by destroying its entire family of encryption keys. When nixie purges
-evidence from a forgotten source, it can keep the memory item's current text readable. Model
-providers control any copies they retain.
+nixie forgets a memory item by destroying its entire family of encryption keys. Forgetting a source
+leaves the memory and its citations intact. Model providers control any copies they retain.
 
 A forget erases the text from the live store only. A backup made before the forget keeps the text
 and its keys, and opens with the root key, until you delete that backup. nixie never deletes your

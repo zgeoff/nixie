@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
@@ -8,9 +9,14 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
 
 export function ForgetRun(props: SourceControlProps): ReactNode {
-  const [state, setState] = useState<'closed' | 'asking' | 'forgotten'>('closed');
+  const [state, setState] = useState<'closed' | 'asking'>('closed');
   const isCatchingUp = useCatchingUp(props.shownBy);
   const run = props.subject.id;
+  const client = useQueryClient();
+
+  // The retained result can reopen in this session after the run itself is gone.
+  const queryKey = ['forgotten-run', run];
+  const forgotten = useQuery<boolean>({ queryKey, enabled: false, gcTime: Infinity });
 
   // A later action can cite the run too. Only its own result identifies it as the run to forget.
   if (
@@ -20,7 +26,7 @@ export function ForgetRun(props: SourceControlProps): ReactNode {
     return null;
   }
 
-  if (state === 'forgotten') {
+  if (forgotten.data === true) {
     return (
       <>
         <p role="status">Run forgotten.</p>
@@ -41,7 +47,7 @@ export function ForgetRun(props: SourceControlProps): ReactNode {
           setState('closed');
         }}
         onForgotten={() => {
-          setState('forgotten');
+          client.setQueryData(queryKey, true);
           props.onForgotten?.(run);
         }}
       />
