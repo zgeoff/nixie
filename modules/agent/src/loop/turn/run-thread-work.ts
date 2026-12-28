@@ -127,11 +127,13 @@ export async function runThreadWork(
       return readIdleEnd(thread, read);
     }
 
-    const started = turn?.records.findLast((record) => record.kind === 'request-started');
-    const unpinned = threadStep.knownTurns.get(thread.threadID)?.unpinnedRequestID;
+    const last = turn?.records.findLast(
+      (record) =>
+        record.kind === 'request-started' ||
+        (record.kind === 'cleared' && record.reason === 'model'),
+    );
 
-    const newest =
-      started?.kind === 'request-started' && started.requestID !== unpinned ? started.choice : null;
+    const newest = last?.kind === 'request-started' ? last.choice : null;
 
     // A turn whose key was refused waits, so it takes whatever is chosen now.
     const isRefused = turn !== null && hasRefusedKey(turn.records);
@@ -224,9 +226,9 @@ export async function runThreadWork(
         isModelMissing &&
         waitsFor?.kind === 'model' &&
         waitsFor.provider === null &&
-        started?.kind === 'request-started'
+        newest !== null
       ) {
-        known.unpinnedRequestID = started.requestID;
+        await writeLoopEvent(run, LOOP_KINDS.cleared, { clear: { reason: 'model' }, payload: {} });
       }
 
       sendRetryUpdate(run, known, {
