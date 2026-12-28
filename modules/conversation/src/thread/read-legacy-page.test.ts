@@ -146,3 +146,56 @@ test('it pages reports and messages together, each once, from either end', async
     report: all.slice(0, 1),
   });
 });
+
+test('it lists a forgotten report among the forgotten messages, page by page', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptMain({ text: 'Noted.' });
+  ctx.scriptCheck({ text: 'Fares went up.' });
+
+  await ctx.post('Watch the fares.');
+  await ctx.settle();
+
+  await ctx.you().act('conversation.create', {
+    message: 'Check again.',
+    report: { threadID: 'conversation' },
+  });
+
+  await ctx.settle();
+
+  const readPage = async (input: ReadInput) => {
+    const read = await ctx.you().act('conversation.read', input);
+
+    return pickDoneValue(read).map((message) => [message.messageID, message.state]);
+  };
+
+  const [report, asked] = await readPage({});
+
+  const reportID = report?.[0] ?? '';
+  const askedID = asked?.[0] ?? '';
+
+  await ctx.you().act('conversation.forget', { messageID: reportID });
+  await ctx.you().act('conversation.forget', { messageID: askedID });
+
+  // The reports that follow push the forgotten one far from the newest.
+  await ctx.publishEmpty(50);
+
+  expect({
+    all: await readPage({ forgotten: true }),
+    newest: await readPage({ forgotten: true, newest: true, limit: 1 }),
+    before: await readPage({ forgotten: true, beforeMessageID: askedID, limit: 1 }),
+    beforeAll: await readPage({ forgotten: true, beforeMessageID: reportID, limit: 1 }),
+    after: await readPage({ forgotten: true, afterMessageID: reportID, limit: 1 }),
+    one: await readPage({ forgotten: true, messageID: reportID }),
+  }).toStrictEqual({
+    all: [
+      [reportID, 'forgotten'],
+      [askedID, 'forgotten'],
+    ],
+    newest: [[askedID, 'forgotten']],
+    before: [[reportID, 'forgotten']],
+    beforeAll: [],
+    after: [[askedID, 'forgotten']],
+    one: [[reportID, 'forgotten']],
+  });
+});

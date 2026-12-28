@@ -26,9 +26,9 @@ export async function readLegacyPage(
     return [];
   }
 
-  // The reports are the user's alone, and the list of forgotten messages is the record's.
+  // The reports are the user's alone.
   const items =
-    caller.kind === 'user' && query.isForgotten !== true
+    caller.kind === 'user'
       ? await readWithReports(tx, parts, query)
       : await readOwnItems(tx, parts, query);
 
@@ -48,7 +48,12 @@ async function readWithReports(
   if (query.messageID !== undefined) {
     const own = await readOwnItems(tx, parts, query);
 
-    return own.length > 0 ? own : readReportItems(tx, parts, { messageID: query.messageID });
+    return own.length > 0
+      ? own
+      : readReportItems(tx, parts, {
+          messageID: query.messageID,
+          ...(query.isForgotten === undefined ? {} : { isForgotten: query.isForgotten }),
+        });
   }
 
   const cursorID = query.after ?? query.before;
@@ -70,6 +75,7 @@ async function readWithReports(
   const reports = await readReportItems(tx, parts, {
     ...(query.before === undefined || cursorSeq === null ? {} : { beforeSeq: cursorSeq }),
     ...(query.after === undefined || cursorSeq === null ? {} : { afterSeq: cursorSeq }),
+    ...(query.isForgotten === undefined ? {} : { isForgotten: query.isForgotten }),
     isOldestFirst: !isFromEnd,
     limit: query.limit,
   });
@@ -91,6 +97,7 @@ interface ReportQuery {
   readonly messageID?: string;
   readonly beforeSeq?: number;
   readonly afterSeq?: number;
+  readonly isForgotten?: true;
   readonly isOldestFirst?: boolean;
   readonly limit?: number;
 }
@@ -100,16 +107,21 @@ async function readReportItems(
   parts: ThreadParts,
   query: ReportQuery,
 ): Promise<readonly Item[]> {
+  const { isForgotten, limit = 1, ...place } = query;
+
   const reports = await readPublications(tx, {
     threadID: CONVERSATION_THREAD_ID,
-    limit: 1,
-    ...query,
+    ...place,
+
+    // Only a report's record says whether it is forgotten, so a page of those looks at every one.
+    limit: isForgotten === true ? Number.MAX_SAFE_INTEGER : limit,
   });
 
   const items = await Promise.all(
     reports.map(async (report): Promise<readonly Item[]> => {
       const [message] = await parts.chat.readRecord(tx.wired, report.inbox_id, {
         messageID: report.message_id,
+        ...(isForgotten === undefined ? {} : { isForgotten }),
         limit: 1,
       });
 
