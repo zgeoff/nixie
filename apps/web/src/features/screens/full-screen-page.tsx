@@ -17,7 +17,7 @@ export interface FullScreenPageProps {
   readonly onClose: (() => void) | null;
 }
 
-const window = css({ inset: '0', position: 'fixed' });
+const fullWindow = css({ inset: '0', position: 'fixed' });
 
 const controls = css({
   display: 'flex',
@@ -101,7 +101,7 @@ export function FullScreenPage(props: FullScreenPageProps): ReactNode {
 
   return (
     <>
-      <main aria-label="Screen" className={window}>
+      <main aria-label="Screen" className={fullWindow}>
         <DrawnScreen feed={held.feed} onTouch={touch.reveal} scene={scene} />
       </main>
       <div className={controls} style={{ visibility: isShown ? 'visible' : 'hidden' }}>

@@ -6,8 +6,8 @@ import { defineConfig } from 'vite';
 import { themeStorageKey } from './src/system/theme/theme-storage-key.ts';
 import { updateDocumentTheme } from './src/system/theme/update-document-theme.ts';
 
-// Puts the distribution's web entry in the page. WEB_ENTRY names it, relative to this folder, because
-// the client belongs to no distribution.
+// The app calls the API on its own origin, and the dev server has no API. In development, put a proxy
+// in front of both.
 const webEntry: Plugin = {
   name: 'web-entry',
   transformIndexHtml: {
