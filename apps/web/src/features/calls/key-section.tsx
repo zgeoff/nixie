@@ -21,8 +21,10 @@ export function KeySection(props: KeySectionProps): ReactNode {
   const [isAsking, setAsking] = useState(false);
 
   const connect = useSecretSave('calls.connect', read, {
-    onSaved: () => {
-      setKey('');
+    onSaved: (saved) => {
+      if (key === saved.key) {
+        setKey('');
+      }
     },
     refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('calls.read') }),
   });

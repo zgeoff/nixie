@@ -34,3 +34,52 @@ test('it drops a key that got no answer once the form is gone', async () => {
     }).toStrictEqual({ saves: 0, presses: undefined });
   });
 });
+
+test('it empties the field once nixie has the key', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'calls.connect': null });
+
+  const page = render(<KeySection read={buildMockCallsRead({ isConnected: false })} />, {
+    nixie: stub.nixie,
+  });
+
+  const field = page.getByLabelText('Key');
+
+  await user.type(field, 'spk-invented');
+  await user.click(page.getByRole('button', { name: 'Save the key' }));
+
+  await waitFor(() => {
+    expect(field).toHaveValue('');
+  });
+});
+
+test('it keeps a key you typed during a save', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'calls.connect': null });
+
+  const page = render(<KeySection read={buildMockCallsRead({ isConnected: false })} />, {
+    nixie: stub.nixie,
+  });
+
+  const gate = stub.hold('calls.connect');
+  const field = page.getByLabelText('Key');
+  const save = page.getByRole('button', { name: 'Save the key' });
+
+  await user.type(field, 'spk-invented');
+  await user.click(save);
+
+  await waitFor(() => {
+    expect(save).toBeDisabled();
+  });
+
+  await user.clear(field);
+  await user.type(field, 'spk-newer');
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(save).toBeEnabled();
+  });
+
+  expect(field).toHaveValue('spk-newer');
+});

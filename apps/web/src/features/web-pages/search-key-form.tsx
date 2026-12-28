@@ -19,8 +19,10 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
   const [key, setKey] = useState('');
 
   const connect = useSecretSave('web.connect', connection, {
-    onSaved: () => {
-      setKey('');
+    onSaved: (saved) => {
+      if (key === saved.key) {
+        setKey('');
+      }
     },
     refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('web.connection') }),
   });

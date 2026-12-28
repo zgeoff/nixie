@@ -14,8 +14,10 @@ export function ConnectForm(): ReactNode {
   const [token, setToken] = useState('');
 
   const connect = useSecretSave('mail.connect', null, {
-    onSaved: () => {
-      setToken('');
+    onSaved: (saved) => {
+      if (token.trim() === saved.token) {
+        setToken('');
+      }
     },
     refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('mail.read-mailbox') }),

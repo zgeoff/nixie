@@ -142,6 +142,47 @@ test('it saves the key you typed during a save when you press Save again', async
   ]);
 });
 
+test('it keeps a key you typed during a save that fails, and the ID of the key it sent', async () => {
+  const ctx = setupTest();
+  const recordings = { ...ctx.listener, isConnected: true };
+
+  const page = render(
+    <QueryClientProvider client={ctx.queryClient}>
+      <KeyForm recordings={recordings} />
+    </QueryClientProvider>,
+    { nixie: ctx.stub.nixie },
+  );
+
+  ctx.stub.updateResult('recordings.connect', { kind: 'stopped', hasBegun: false });
+
+  const gate = ctx.stub.hold('recordings.connect');
+  const field = page.getByLabelText('Key');
+
+  await ctx.user.type(field, 'pear-pear-pear');
+  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+  await page.findByRole('button', { name: 'Saving…' });
+  await ctx.user.clear(field);
+  await ctx.user.type(field, 'plum-plum-plum');
+
+  gate.resolve();
+
+  await page.findByRole('alert');
+
+  expect(field).toHaveValue('plum-plum-plum');
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, 'pear-pear-pear');
+  await ctx.user.click(page.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(2);
+  });
+
+  const ids = ctx.stub.calls.map((call) => call.clientActionID);
+
+  expect(ids).toStrictEqual([expect.toBeString(), ids[0]]);
+});
+
 test('it no longer says that nixie has the key once another save fails', async () => {
   const ctx = setupTest();
 

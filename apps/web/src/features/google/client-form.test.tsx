@@ -40,3 +40,61 @@ test('it drops a client secret that got no answer once the form is gone', async 
     }).toStrictEqual({ saves: 0, presses: undefined });
   });
 });
+
+test('it empties the secret once nixie has one you typed with spaces around it', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'google.set-client': { clientID: 'pear.example' } });
+
+  const page = render(
+    <ClientForm
+      setup={{
+        returnURL: 'https://nixie.example/sign-in/return',
+        origin: 'https://nixie.example',
+        clientID: null,
+      }}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const secret = page.getByLabelText('Client secret');
+
+  await user.type(page.getByLabelText('Client ID'), 'pear.example');
+  await user.type(secret, ' plum-plum-plum ');
+  await user.click(page.getByRole('button', { name: 'Save the client' }));
+
+  await waitFor(() => {
+    expect(secret).toHaveValue('');
+  });
+});
+
+test('it keeps a secret you typed during a save', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'google.set-client': { clientID: 'pear.example' } });
+
+  const page = render(
+    <ClientForm
+      setup={{
+        returnURL: 'https://nixie.example/sign-in/return',
+        origin: 'https://nixie.example',
+        clientID: null,
+      }}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const gate = stub.hold('google.set-client');
+  const secret = page.getByLabelText('Client secret');
+
+  await user.type(page.getByLabelText('Client ID'), 'pear.example');
+  await user.type(secret, 'plum-plum-plum');
+  await user.click(page.getByRole('button', { name: 'Save the client' }));
+  await page.findByRole('button', { name: 'Saving…' });
+  await user.clear(secret);
+  await user.type(secret, 'quince-quince');
+
+  gate.resolve();
+
+  await page.findByRole('button', { name: 'Save the client' });
+
+  expect(secret).toHaveValue('quince-quince');
+});

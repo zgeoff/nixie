@@ -42,6 +42,46 @@ test('it drops a key that got no answer once the form is gone', async () => {
   });
 });
 
+test('it empties the key and says that it saved once nixie has it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('coding.connect', { serviceID: 'service-1' });
+
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://coding.example');
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'pear-pear-pear');
+  await ctx.user.type(ctx.page.getByLabelText('Machines, the usual one first'), 'studio/default');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save' }));
+
+  const status = await ctx.page.findByRole('status');
+
+  expect(status).toHaveTextContent('Saved.');
+  expect(ctx.page.getByLabelText('Key')).toHaveValue('');
+});
+
+test('it keeps a key you typed during a save, and does not say that it saved', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('coding.connect', { serviceID: 'service-1' });
+
+  const gate = ctx.stub.hold('coding.connect');
+  const key = ctx.page.getByLabelText('Key');
+
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://coding.example');
+  await ctx.user.type(key, 'pear-pear-pear');
+  await ctx.user.type(ctx.page.getByLabelText('Machines, the usual one first'), 'studio/default');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save' }));
+  await ctx.page.findByRole('button', { name: 'Connecting…' });
+  await ctx.user.clear(key);
+  await ctx.user.type(key, 'plum-plum-plum');
+
+  gate.resolve();
+
+  await ctx.page.findByRole('button', { name: 'Save' });
+
+  expect(key).toHaveValue('plum-plum-plum');
+  expect(ctx.page.queryByRole('status')).toBeNull();
+});
+
 test('it drops the previous save from the cache when a machine has no target', async () => {
   const ctx = setupTest();
   const machines = ctx.page.getByLabelText('Machines, the usual one first');

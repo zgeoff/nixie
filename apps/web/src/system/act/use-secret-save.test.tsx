@@ -5,6 +5,7 @@ import type { PropsWithChildren } from 'react';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { NixieClientContext } from '../utils/nixie-client-context.ts';
 import { openPresses } from './open-presses.ts';
+import type { SecretSaveOptions } from './use-secret-save.ts';
 import { useSecretSave } from './use-secret-save.ts';
 
 function setupTest() {
@@ -12,7 +13,7 @@ function setupTest() {
 
   const queryClient = new QueryClient();
 
-  const onSaved = mock<() => void>();
+  const onSaved = mock<SecretSaveOptions<'web.connect'>['onSaved']>();
   const refresh = mock(() => Promise.resolve());
 
   const hook = renderHook(
@@ -63,6 +64,27 @@ test('it drops a saved secret while the page still reads itself again', async ()
       presses: undefined,
     });
   });
+});
+
+test('it tells the form which input nixie saved', async () => {
+  const ctx = setupTest();
+
+  ctx.press('pear-pear-pear');
+
+  await waitFor(() => {
+    expect(ctx.onSaved.mock.calls).toStrictEqual([[{ key: 'pear-pear-pear' }]]);
+  });
+});
+
+test('it does not tell the form of a save that failed', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('web.connect', { kind: 'stopped', hasBegun: false });
+  ctx.press('pear-pear-pear');
+
+  await ctx.waitForFailure();
+
+  expect(ctx.onSaved).not.toHaveBeenCalled();
 });
 
 test('it drops a secret that got no answer once the form is gone', async () => {

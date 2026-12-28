@@ -5,11 +5,13 @@ import type { OpenPress } from './open-presses.ts';
 import { runOperation } from './run-operation.ts';
 import { usePress } from './use-press.ts';
 
-export interface SecretSaveOptions {
+export interface SecretSaveOptions<Name extends OperationName> {
   readonly mutationKey?: readonly unknown[];
 
-  // told once nixie has the secret, so the form can empty its field
-  readonly onSaved: () => void;
+  // Told what nixie saved, so the form can empty each field that still holds it. What you typed
+  // during the save stays, because nixie does not have it. react-query calls this from the latest
+  // render, so the form's state is what its fields hold now.
+  readonly onSaved: (saved: InputOf<Name>) => void;
 
   // reads again what the page shows, after a save that failed too
   readonly refresh: () => Promise<unknown>;
@@ -21,7 +23,7 @@ export interface SecretSaveOptions {
 export function useSecretSave<Name extends OperationName>(
   name: Name,
   shown: unknown,
-  options: SecretSaveOptions,
+  options: SecretSaveOptions<Name>,
 ) {
   const [presses] = useState(() => new Map<string, OpenPress>());
   const press = usePress(name, shown, presses);
@@ -30,7 +32,9 @@ export function useSecretSave<Name extends OperationName>(
     ...(options.mutationKey === undefined ? {} : { mutationKey: options.mutationKey }),
     gcTime: 0,
     mutationFn: (input: InputOf<Name>) => runOperation(press, input),
-    onSuccess: options.onSaved,
+    onSuccess: (_, saved) => {
+      options.onSaved(saved);
+    },
 
     // Not awaited: the save would keep the secret until the page had read itself again.
     onSettled: () => {
