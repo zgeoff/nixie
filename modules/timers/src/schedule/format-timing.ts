@@ -69,8 +69,11 @@ function formatCadence(given: Repeat): string {
   const repeat = withImpliedDate(given);
   const interval = repeat.interval ?? 1;
   const unit = FREQUENCY_UNITS[repeat.frequency];
-  const isWeekdays = isWeekdaySet(repeat);
-  const days = isWeekdays ? ['weekdays'] : (repeat.byDay ?? []).map((entry) => formatDay(entry));
+
+  const dayNames = new Set(repeat.byDay?.map((entry) => formatDay(entry)));
+
+  const isWeekdays = isWeekdaySet(dayNames);
+  const days = isWeekdays ? ['weekdays'] : [...dayNames];
   const every = interval === 1 ? `every ${unit}` : `every ${String(interval)} ${unit}s`;
   const hasDates = (repeat.byMonthDay ?? []).length > 0 || (repeat.byMonth ?? []).length > 0;
 
@@ -119,12 +122,6 @@ function toLocalDate(text: string): LocalDate {
   return { year, month, day };
 }
 
-function isWeekdaySet(repeat: Repeat): boolean {
-  const days = new Set<unknown>(repeat.byDay);
-
-  return days.size === 5 && ['mon', 'tue', 'wed', 'thu', 'fri'].every((day) => days.has(day));
-}
-
 const LONG_WEEKDAYS = {
   mon: 'Monday',
   tue: 'Tuesday',
@@ -155,6 +152,10 @@ function formatOrdinal(nth: number): string {
   return nth < 0 ? `${ORDINALS[-nth - 1] ?? ''} to last` : (ORDINALS[nth - 1] ?? '');
 }
 
+function isWeekdaySet(days: ReadonlySet<string>): boolean {
+  return days.size === 5 && WEEKDAY_KEYS.slice(1, 6).every((day) => days.has(LONG_WEEKDAYS[day]));
+}
+
 function joinWords(words: readonly string[]): string {
   const last = words.at(-1) ?? '';
 
@@ -162,7 +163,7 @@ function joinWords(words: readonly string[]): string {
 }
 
 function formatDays(repeat: Repeat, days: readonly string[]): string {
-  const monthDays = repeat.byMonthDay ?? [];
+  const monthDays = [...new Set(repeat.byMonthDay)];
 
   if (monthDays.length === 0) {
     return days.length === 0 ? '' : `on ${joinWords(days)}`;
@@ -194,7 +195,7 @@ function formatMonthDay(day: number): string {
 }
 
 function formatMonths(repeat: Repeat): string {
-  const months = (repeat.byMonth ?? []).map((month) => MONTHS[month - 1] ?? '');
+  const months = [...new Set(repeat.byMonth)].map((month) => MONTHS[month - 1] ?? '');
 
   return months.length === 0 ? '' : `in ${joinWords(months)}`;
 }
@@ -202,7 +203,7 @@ function formatMonths(repeat: Repeat): string {
 function formatTimes(repeat: Repeat): string {
   const isElapsed = repeat.frequency === 'minutely' || repeat.frequency === 'hourly';
 
-  return isElapsed ? '' : `at ${joinWords(repeat.at ?? ['00:00'])}`;
+  return isElapsed ? '' : `at ${joinWords([...new Set(repeat.at ?? ['00:00'])])}`;
 }
 
 const EPOCH_DATE = '1970-01-01';

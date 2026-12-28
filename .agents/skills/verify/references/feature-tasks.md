@@ -72,19 +72,21 @@ Queue a reply that creates two tasks, an ongoing one and an hourly one. Then sen
 bun verify action script-reply --text 'Both are set.' --tool-calls '{"calls":[{"name":"tasks_create","input":{"name":"Moon tables","brief":"Know the phases of the moon.","ongoing":true,"actions":[]}},{"name":"tasks_create","input":{"name":"Quay log","brief":"Ask for the phase of the moon, and write it down.","actions":[],"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]}'
 ```
 
-A task writes to another by its ID, so read both IDs from `data.task.taskID`:
+The task command returns the stored ID from `tasks.list`. Match each task's `data.task.taskID` to
+the `subject_id` in the query result.
 
 ```wringer
 bun verify task --name 'Moon tables'
 bun verify task --name 'Quay log'
+bun verify db query "select subject_id, short_id from events_short_ids where subject_type = 'tasks.task'"
 ```
 
-Queue what each task does with `--as` and the task's name. For the question, use `--as 'Quay log'`
-with
-`--tool-calls '{"calls":[{"name":"tasks_message","input":{"to":"<Moon tables ID>","text":"Which phase?","asks":true}}]}'`.
-For the answer, use `--as 'Moon tables'` with a `tasks_message` to the ID of "Quay log". Give each a
-`--text` too. Then queue the last two replies, and move the clock to the hour. The one without
-`--as` is for the conversation, because the report of "Moon tables" wakes it:
+Use each recipient's `short_id` in `to` so the assistant has to resolve it. Queue what each task
+does with `--as` and the task's name. For the question, use `--as 'Quay log'` with
+`--tool-calls '{"calls":[{"name":"tasks_message","input":{"to":"<Moon tables short ID>","text":"Which phase?","asks":true}}]}'`.
+For the answer, use `--as 'Moon tables'` with a `tasks_message` to the short ID of "Quay log".
+Include `--text` in both replies. Queue the last two replies, then move the clock to the hour. Omit
+`--as` for the conversation reply because the "Moon tables" report wakes the conversation.
 
 ```wringer
 bun verify action script-reply --as 'Quay log' --text 'The moon is full.'

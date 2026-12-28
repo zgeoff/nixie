@@ -32,6 +32,7 @@ export function buildNixieEnv(options: NixieEnvOptions) {
     TMPDIR: folder,
     PATH: options.path,
     NIXIE_DATA_PATH: join(dataFolder, 'nixie.db'),
+    NIXIE_FILES_DIR: join(dataFolder, 'files'),
     NIXIE_ROOT_KEY_PATH: join(dataFolder, 'root.key'),
 
     // off offers the switch on the page, and leaves it to the check to turn copies on

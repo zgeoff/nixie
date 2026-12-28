@@ -54,13 +54,19 @@ export function UnsentProvider(props: UnsentProviderProps): ReactNode {
       feed.subscribe((event) => {
         const eventKind = event.kind === 'event' ? event.event.eventKind : null;
 
-        if (
-          event.kind === 'opened' ||
-          (event.kind === 'event' &&
-            eventKind === 'events.erased' &&
-            ['threads.message', 'kernel.action'].includes(event.event.subject.type))
-        ) {
+        if (event.kind === 'opened') {
           sender.lookAgain();
+        } else if (
+          event.kind === 'event' &&
+          (eventKind === 'events.erased' || event.event.erased)
+        ) {
+          const subject = event.event.subject;
+
+          if (subject.type === 'threads.message') {
+            sender.lookAgain(subject.id);
+          } else if (subject.type === 'kernel.action') {
+            sender.lookAgain(null);
+          }
         } else if (eventKind === 'kernel.action-settled') {
           sender.lookAtAsked();
         }

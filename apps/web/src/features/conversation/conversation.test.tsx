@@ -381,6 +381,434 @@ test('it shows Interrupt after a reconnect only while the stream tells of a turn
   await expect(rendered.findByRole('button', { name: 'Interrupt' })).resolves.toBeInTheDocument();
 });
 
+test('it stops working when a turn fails before the posted message loads', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const ctx = renderConversation(stub);
+
+  ctx.open();
+
+  const box = await ctx.rendered.findByLabelText('Message');
+
+  await user.type(box, 'Plant mint');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+  await ctx.rendered.findByText('Sent');
+
+  ctx.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' });
+
+  await ctx.rendered.findByRole('button', { name: 'Interrupt' });
+
+  ctx.preview({
+    kind: 'turn-ended',
+    threadID: 'conversation',
+    turnID: 'turn-1',
+    outcome: 'failed',
+  });
+
+  await waitFor(() => {
+    expect(ctx.rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
+  });
+
+  stub.updateValue('conversation.read', [buildMockMessage({ text: 'Plant mint' })]);
+
+  ctx.tell(
+    buildMockWireEvent({
+      eventKind: 'threads.said',
+      subject: { type: 'threads.message', id: 'msg-1' },
+      clear: { threadID: 'conversation' },
+    }),
+  );
+
+  await waitFor(() => {
+    expect(ctx.rendered.queryByText('Sent')).toBeNull();
+  });
+
+  expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+});
+
+test('it stays idle when you return after an unanswered turn', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const ctx = renderConversation(stub);
+
+  ctx.open();
+
+  const box = await ctx.rendered.findByLabelText('Message');
+
+  await user.type(box, 'Plant mint');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+  await ctx.rendered.findByText('Sent');
+
+  const away = ctx.rendered.getByRole('button', { name: 'Another page' });
+
+  await user.click(away);
+
+  ctx.preview({
+    kind: 'turn-ended',
+    threadID: 'conversation',
+    turnID: 'turn-1',
+    outcome: 'finished',
+  });
+
+  stub.updateValue('conversation.read', [buildMockMessage({ text: 'Plant mint' })]);
+
+  await user.click(away);
+  await ctx.rendered.findByText('Plant mint');
+
+  expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+});
+
+test.each([
+  { eventKind: 'events.erased', erased: false },
+  { eventKind: 'threads.delivered', erased: true },
+])(
+  'it drops only the forgotten sent copy on $eventKind while the read is behind',
+  async (event) => {
+    const user = userEvent.setup();
+
+    const stub = buildStubNixie({
+      'conversation.read': [],
+      'conversation.post': { messageID: 'msg-1' },
+      'kernel.actors': [],
+      'kernel.questions': [],
+    });
+
+    const ctx = renderConversation(stub);
+
+    ctx.open();
+
+    const box = await ctx.rendered.findByLabelText('Message');
+
+    await user.type(box, 'Plant mint');
+    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+    await ctx.rendered.findByText('Sent');
+
+    stub.updateValue('conversation.post', { messageID: 'msg-2' });
+
+    await user.type(box, 'Plant basil');
+    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      expect(ctx.rendered.getAllByText('Sent')).toHaveLength(2);
+    });
+
+    stub.updateValue('conversation.read', [buildMockMessage({ text: 'Plant mint' })]);
+
+    ctx.tell(
+      buildMockWireEvent({
+        ...event,
+        clear: { threadID: 'conversation' },
+        subject: { type: 'threads.message', id: 'msg-1' },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(ctx.rendered.queryByText('Plant mint')).toBeNull();
+    });
+
+    expect(ctx.rendered.getByText('Plant basil')).toBeVisible();
+  },
+);
+
+test('it keeps working when a late end arrives for a turn that never started on this page', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const ctx = renderConversation(stub);
+
+  ctx.open();
+
+  const box = await ctx.rendered.findByLabelText('Message');
+
+  await user.type(box, 'Plant mint');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+  await ctx.rendered.findByText('Sent');
+
+  await act(async () => {
+    ctx.preview({
+      kind: 'turn-ended',
+      threadID: 'conversation',
+      turnID: 'older',
+      outcome: 'finished',
+    });
+
+    await Promise.resolve();
+  });
+
+  expect(ctx.rendered.getByRole('progressbar', { name: 'nixie is working' })).toBeVisible();
+});
+
+test('it never shows the sent copy again after a read reports the message forgotten', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const ctx = renderConversation(stub);
+
+  ctx.open();
+
+  const box = await ctx.rendered.findByLabelText('Message');
+
+  await user.type(box, 'Plant mint');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+  await ctx.rendered.findByText('Sent');
+
+  const away = ctx.rendered.getByRole('button', { name: 'Another page' });
+
+  await user.click(away);
+
+  stub.updateValue('conversation.read', [
+    {
+      messageID: 'msg-1',
+      atMs: 1_800_000_000_000,
+      author: { kind: 'actor', actorID: 'actor-owner' },
+      state: 'forgotten',
+    },
+  ]);
+
+  await user.click(away);
+  await ctx.rendered.findByText('— forgotten');
+  await user.click(away);
+
+  stub.hold('conversation.read');
+
+  await user.click(away);
+
+  expect(ctx.rendered.queryByText('Plant mint')).toBeNull();
+});
+
+test('it keeps the sent message and working indicator while the page reloads', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const ctx = renderConversation(stub);
+
+  ctx.open();
+
+  const box = await ctx.rendered.findByLabelText('Message');
+
+  await user.type(box, 'Plant mint');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+  await ctx.rendered.findByText('Sent');
+
+  const away = ctx.rendered.getByRole('button', { name: 'Another page' });
+
+  await user.click(away);
+
+  stub.hold('conversation.read');
+
+  await user.click(away);
+
+  expect(ctx.rendered.getByText('Plant mint')).toBeVisible();
+  expect(ctx.rendered.getByRole('progressbar', { name: 'nixie is working' })).toBeVisible();
+});
+
+test.each([
+  ['goes idle', 'msg-2', 0],
+  ['keeps working', 'msg-1', 1],
+] as const)(
+  'it %s when Stop ends a turn whose last input was %s without a reply',
+  async (_result, messageID, indicators) => {
+    const user = userEvent.setup();
+
+    const stub = buildStubNixie({
+      'conversation.read': [buildMockMessage({ text: 'Plant mint' })],
+      'conversation.post': { messageID: 'msg-2' },
+      'kernel.actors': [],
+      'kernel.questions': [],
+    });
+
+    const ctx = renderConversation(stub);
+    const turn = { threadID: 'conversation', turnID: 'turn-1' };
+
+    ctx.open();
+
+    await ctx.rendered.findByLabelText('Message');
+
+    ctx.preview({ kind: 'turn-started', ...turn });
+    ctx.preview({ kind: 'tool-use', ...turn, name: 'garden_water' });
+
+    await ctx.rendered.findByRole('button', { name: 'Interrupt' });
+    await user.type(ctx.rendered.getByLabelText('Message'), 'Plant basil');
+    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+    await ctx.rendered.findByText('Sent');
+
+    stub.updateValue('conversation.read', [
+      buildMockMessage({ messageID: 'msg-2', text: 'Plant basil' }),
+    ]);
+
+    ctx.tell(
+      buildMockWireEvent({
+        eventKind: 'threads.delivered',
+        subject: { type: 'threads.message', id: 'msg-2' },
+        clear: { threadID: 'conversation' },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(ctx.rendered.queryByText('Sent')).toBeNull();
+    });
+
+    ctx.preview({ kind: 'tool-use-ended', ...turn, name: 'garden_water', outcome: 'done' });
+
+    ctx.tell(
+      buildMockWireEvent({
+        eventKind: 'agent.input',
+        subject: { type: 'agent.thread', id: 'conversation' },
+        clear: { turnID: turn.turnID, messageID },
+      }),
+    );
+
+    ctx.preview({ kind: 'turn-ended', ...turn, outcome: 'interrupted' });
+
+    await waitFor(() => {
+      expect(ctx.rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
+    });
+
+    expect(ctx.rendered.queryAllByRole('progressbar', { name: 'nixie is working' })).toHaveLength(
+      indicators,
+    );
+  },
+);
+
+test.each([1, 2])(
+  'it keeps working on a later post when the first turn ends with %i messages loaded',
+  async (loaded) => {
+    const user = userEvent.setup();
+
+    const stub = buildStubNixie({
+      'conversation.read': [],
+      'conversation.post': { messageID: 'msg-1' },
+      'kernel.actors': [],
+      'kernel.questions': [],
+    });
+
+    const ctx = renderConversation(stub);
+
+    ctx.open();
+
+    const box = await ctx.rendered.findByLabelText('Message');
+
+    await user.type(box, 'Plant mint');
+    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+    await ctx.rendered.findByText('Sent');
+
+    ctx.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' });
+
+    await ctx.rendered.findByRole('button', { name: 'Interrupt' });
+
+    stub.updateValue('conversation.post', { messageID: 'msg-2' });
+
+    await user.type(box, 'Plant basil');
+    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      expect(ctx.rendered.getAllByText('Sent')).toHaveLength(2);
+    });
+
+    const messages = [
+      buildMockMessage({ text: 'Plant mint' }),
+      buildMockMessage({ messageID: 'msg-2', text: 'Plant basil' }),
+    ];
+
+    stub.updateValue('conversation.read', messages.slice(0, loaded));
+
+    ctx.tell(
+      buildMockWireEvent({
+        eventKind: 'threads.said',
+        subject: { type: 'threads.message', id: 'msg-1' },
+        clear: { threadID: 'conversation' },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(ctx.rendered.queryAllByText('Sent')).toHaveLength(2 - loaded);
+    });
+
+    ctx.preview({
+      kind: 'turn-ended',
+      threadID: 'conversation',
+      turnID: 'turn-1',
+      outcome: 'finished',
+    });
+
+    await waitFor(() => {
+      expect(ctx.rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
+    });
+
+    expect(ctx.rendered.getByRole('progressbar', { name: 'nixie is working' })).toBeVisible();
+  },
+);
+
+test('it leaves a sent message on its earlier page when you return to the conversation', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'conversation.post': { messageID: 'msg-1' },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const ctx = renderConversation(stub);
+
+  ctx.open();
+
+  const box = await ctx.rendered.findByLabelText('Message');
+
+  await user.type(box, 'Plant mint');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+  await ctx.rendered.findByText('Sent');
+
+  const away = ctx.rendered.getByRole('button', { name: 'Another page' });
+
+  await user.click(away);
+
+  stub.updateValue(
+    'conversation.read',
+    Array.from({ length: 100 }, (_, index) =>
+      buildMockMessage({ messageID: `later-${index}`, text: `Row ${index}` }),
+    ),
+  );
+
+  await user.click(away);
+  await ctx.rendered.findByText('Row 99');
+
+  expect(ctx.rendered.queryByText('Plant mint')).toBeNull();
+  expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+});
+
 test('it stops showing nixie working on a message whose turn ended with no reply while the stream was away', async () => {
   const user = userEvent.setup();
   const streams = buildLiveStreams();
@@ -1116,6 +1544,51 @@ test('it shows the picture of an unsent message after a reload', async () => {
   const picture = await page.rendered.findByRole('img', { name: 'leaf.png' });
 
   expect(picture).toBeVisible();
+});
+
+test('it removes a lost post whose action still returns the ID of a forgotten message', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  stub.updateValueByInput('conversation.read', (input) =>
+    pickField(input, 'messageID') === 'msg-1'
+      ? [
+          {
+            messageID: 'msg-1',
+            author: { kind: 'actor', actorID: 'actor-owner' },
+            atMs: 1_800_000_000_000,
+            state: 'forgotten',
+          },
+        ]
+      : [],
+  );
+
+  stub.nixie.storage.write(
+    'nixie.unsent.message.press-1',
+    JSON.stringify({
+      clientActionID: 'press-1',
+      operation: 'conversation.post',
+      text: 'Water the ferns.',
+      sessionID: 'session-1',
+      writtenAtMs: 1_800_000_000_000,
+    }),
+  );
+
+  stub.settlePress('press-1', {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { messageID: 'msg-1' },
+  });
+
+  const ctx = renderConversation(stub);
+
+  await waitFor(() => {
+    expect(stub.nixie.storage.read('nixie.unsent.message.press-1')).toBeNull();
+  });
+
+  expect(ctx.rendered.queryByText('Water the ferns.')).toBeNull();
 });
 
 test('it shows a message that nixie posted before its answer was lost, and waits for no reply to it', async () => {

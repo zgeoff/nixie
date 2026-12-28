@@ -32,7 +32,10 @@ export type Trimmed =
 // What stays of one rule of a grant's card once the subject has fewer tools or places. It never adds
 // any. An added rule that you changed since stays, and so does an ask rule that you made an allow,
 // because without the exception it would cover the subject.
-export function pickTrimmed(rule: TrimmedRule): Trimmed {
+export function pickTrimmed(
+  rule: TrimmedRule,
+  earlier: readonly Pick<TrimmedRule, 'effects' | 'places'>[],
+): Trimmed {
   const current = rule.current;
 
   if (current === null) {
@@ -44,7 +47,7 @@ export function pickTrimmed(rule: TrimmedRule): Trimmed {
       return { kind: 'leave' };
     }
 
-    const fields = trimFields(current, rule);
+    const fields = trimFields(current, rule, earlier);
 
     if (fields === null) {
       return { kind: 'retire' };
@@ -76,7 +79,9 @@ export function pickTrimmed(rule: TrimmedRule): Trimmed {
     return true;
   });
 
-  const kept = standing.map((block) => trimFields(block, rule)).filter((block) => block !== null);
+  const kept = standing
+    .map((block) => trimFields(block, rule, earlier))
+    .filter((block) => block !== null);
 
   if (isDeepStrictEqual(kept, standing)) {
     return { kind: 'leave' };
@@ -94,7 +99,21 @@ export function pickTrimmed(rule: TrimmedRule): Trimmed {
 }
 
 // The fields with only the effects and places the subject still has, or null when none is left.
-function trimFields<Fields extends MatchFields>(fields: Fields, rule: TrimmedRule): Fields | null {
+function trimFields<Fields extends MatchFields>(
+  fields: Fields,
+  rule: TrimmedRule,
+  earlier: readonly Pick<TrimmedRule, 'effects' | 'places'>[],
+): Fields | null {
+  return [...earlier, rule].reduce<Fields | null>(
+    (left, change) => (left === null ? null : pickKeptFields(left, change)),
+    fields,
+  );
+}
+
+function pickKeptFields<Fields extends MatchFields>(
+  fields: Fields,
+  rule: Pick<TrimmedRule, 'effects' | 'places'>,
+): Fields | null {
   const effects = (fields.effects ?? []).filter((effect) => rule.effects.has(effect));
   const destinations = fields.impact?.destinations;
 

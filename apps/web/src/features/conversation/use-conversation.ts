@@ -116,9 +116,27 @@ export function useConversation(
   useEffect(() => {
     const state = { isStopped: false, round: 0 };
 
+    const starts = new Map<string, string | null>();
+
     const apply = (change: ConversationChange): void => {
       if (!state.isStopped) {
-        setLive((current) => applyConversationChange(current, change, shown.current.newest));
+        let newest = shown.current.newest;
+
+        if (change.kind === 'opened') {
+          starts.clear();
+        } else if (change.kind === 'preview') {
+          const preview = change.preview;
+
+          if (preview.kind === 'turn-started') {
+            starts.set(preview.turnID, newest);
+          } else if (preview.kind === 'turn-ended') {
+            newest = starts.get(preview.turnID) ?? null;
+
+            starts.delete(preview.turnID);
+          }
+        }
+
+        setLive((current) => applyConversationChange(current, change, newest));
       }
     };
 
@@ -206,7 +224,7 @@ export function useConversation(
           apply({ kind: 'opened' });
         } else if (
           event.kind === 'event' &&
-          event.event.eventKind === ERASED_EVENT_KIND &&
+          (event.event.eventKind === ERASED_EVENT_KIND || event.event.erased) &&
           event.event.subject.type === 'threads.message'
         ) {
           apply({ kind: 'forgotten', messageIDs: [event.event.subject.id] });

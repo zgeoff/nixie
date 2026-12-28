@@ -2,8 +2,10 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { seedHistory, seedStaleProjections } from '@heynixie/events/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
+import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
+import { openRootKeyRing } from '@heynixie/store-sqlite';
 import { openInlineStore, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -24,6 +26,7 @@ import { readJourneyReachable } from './read-journey-reachable.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
 import { readModelToolResult } from './read-model-tool-result.ts';
 import { startServedJourney } from './start-served-journey.ts';
+import { writeInstalledStore } from './write-installed-store.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 
@@ -38,6 +41,7 @@ async function setupTest() {
 
   return {
     clock,
+    folder,
     copyImport: (variant: JourneyVariant) => copyImportedJourneyStore(folder, variant),
     readReachable: readJourneyReachable,
     readOrigin: readJourneyStoreOrigin,
@@ -139,7 +143,7 @@ test('it keeps you signed in with the same user ID after an imported store resta
   const after = await second.client(laptop.token).session.current({});
   const rules = await second.client(laptop.token).act('rules.list', {});
 
-  const names = rules.kind === 'done' ? rules.value.map((rule) => rule.body?.name) : [];
+  invariant(rules.kind === 'done');
 
   expect({ origin: origin.kind, before, after }).toStrictEqual({
     origin: 'imported',
@@ -171,9 +175,92 @@ test('it keeps you signed in with the same user ID after an imported store resta
     },
   });
 
-  const shipped = buildNixieStarterRules(LISTED_ACTORS, 'solver.example');
+  const shipped = buildNixieStarterRules(
+    {
+      ...LISTED_ACTORS,
+      host: { ...LISTED_ACTORS.host, id: '56226fd8-74d2-4113-9381-b35882d22e0e' },
+      'sign-in': { ...LISTED_ACTORS['sign-in'], id: '8e985bf0-3080-48c1-bd4a-f26ead6b5862' },
+      screen: { ...LISTED_ACTORS.screen, id: 'e24ce661-259a-4cbd-8b88-4399176821ef' },
+    },
+    CAPSOLVER_HOST,
+  );
 
-  expect(names).toIncludeSameMembers(shipped.map((rule) => rule.name));
+  expect(rules.value.map((rule) => rule.body)).toIncludeSameMembers([...shipped]);
+});
+
+test('it attributes an imported lapse to the system actor at the item end time', async () => {
+  const ctx = await setupTest();
+  const installed = await writeInstalledStore(ctx.folder);
+
+  const key = openRootKeyRing(installed.rootKeyPath);
+
+  invariant(key.kind === 'opened');
+
+  const subject = { type: 'memory.item', id: systemIDs.uuid() } as const;
+  const untilMs = Date.UTC(2026, 11, 27, 9);
+
+  const store = await openInlineStore(installed.dataPath, { log: throwHookFailure });
+
+  try {
+    await store.withWriteTransaction((tx) =>
+      seedHistory(tx, { keyRing: key.keyRing, ids: systemIDs }, [
+        {
+          eventID: systemIDs.uuid(),
+          atMs: untilMs - 60_000,
+          actorID: 'gardener',
+          kind: 'memory.item-written',
+          subject,
+          shortID: 'garden1234',
+          clear: {
+            versions: { change: 'write', version: 1 },
+            memory: {
+              subject: 'owner',
+              provenance: 'owner',
+              untilMs,
+              wordsVersion: 1,
+              writer: { byOwner: true, threadID: null, model: null },
+            },
+          },
+          content: {
+            kind: 'present',
+            payload: {
+              body: {
+                text: 'The greenhouse is closed',
+                gist: 'Greenhouse hours',
+                topic: 'Garden',
+                triggers: [],
+                subject: 'owner',
+                untilMs,
+                sources: [],
+              },
+            },
+          },
+        },
+        {
+          eventID: systemIDs.uuid(),
+          atMs: untilMs + 60_000,
+          actorID: 'system/clock',
+          kind: 'memory.item-retired',
+          subject,
+          clear: { versions: { change: 'retire', version: 1 } },
+          content: { kind: 'present', payload: {} },
+        },
+      ]),
+    );
+  } finally {
+    await store.close();
+  }
+
+  const journey = await ctx.startDirect(installed, createJourneyResponder([]));
+
+  const recalled = await journey.you.act('memory.recall', {
+    includeRetired: true,
+    includeHistory: true,
+  });
+
+  expect(readRecalled(recalled).items[0]?.stateChanges).toStrictEqual([
+    { kind: 'lapsed', version: 1, atMs: untilMs, actorID: 'system/clock' },
+  ]);
 });
 
 test('it rebuilds imported history and lets the model recall and retire memory without repeating messages after restart', async () => {
@@ -280,7 +367,23 @@ test('it rebuilds imported history and lets the model recall and retire memory w
     return texts;
   });
 
-  const recalled = await second.you.act('memory.recall', { includeRetired: true });
+  const recalled = await second.you.act('memory.recall', {
+    includeRetired: true,
+    includeHistory: true,
+  });
+
+  const retired = readRecalled(recalled).items.find(
+    (item) => item.text === reachable.memory.retired,
+  );
+
+  expect(retired?.stateChanges).toStrictEqual([
+    {
+      kind: 'retired',
+      version: 2,
+      atMs: 1_797_379_450_000,
+      actorID: '9c255233-5ebc-4e47-a926-1371060bd09f',
+    },
+  ]);
 
   const every = model.requests
     .map((body) => readModelToolResult(body, 'toolu_every'))
@@ -750,68 +853,74 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   });
 });
 
-test('it runs the imported task after restart on Saturday at 09:00 and schedules the next Saturday', async () => {
-  const ctx = await setupTest();
-  const reachable = await ctx.readReachable();
-  const imported = await ctx.copyImport('journey');
+test.each([
+  { month: 'January', dueAtMs: Date.UTC(2027, 0, 2, 9), nextDue: Date.UTC(2027, 0, 9, 9) },
+  { month: 'July', dueAtMs: Date.UTC(2027, 6, 3, 8), nextDue: Date.UTC(2027, 6, 10, 8) },
+])(
+  'it runs the imported task at 09:00 London time after restart in $month and schedules the next Saturday',
+  async (row) => {
+    const dueAtMs = row.dueAtMs;
 
-  const model = createJourneyResponder(
-    Array.from({ length: 8 }, (): JourneyTurn => () => ({
-      blocks: [{ type: 'text', text: 'Seeds checked.' }],
-      stopReason: 'end_turn',
-    })),
-  );
+    const ctx = await setupTest();
+    const reachable = await ctx.readReachable();
+    const imported = await ctx.copyImport('journey');
 
-  const dueAtMs = Date.UTC(2027, 0, 2, 9);
+    const model = createJourneyResponder(
+      Array.from({ length: 8 }, (): JourneyTurn => () => ({
+        blocks: [{ type: 'text', text: 'Seeds checked.' }],
+        stopReason: 'end_turn',
+      })),
+    );
 
-  ctx.clock.advance(Date.UTC(2027, 0, 1) - ctx.clock.now());
+    ctx.clock.advance(dueAtMs - 86_400_000 - ctx.clock.now());
 
-  const first = await ctx.startDirect(imported, model);
+    const first = await ctx.startDirect(imported, model);
 
-  await first.stop();
+    await first.stop();
 
-  const second = await ctx.startDirect(imported, model);
+    const second = await ctx.startDirect(imported, model);
 
-  const job = await waitFor(async () => {
-    const listed = await second.you.act('tasks.list', {});
+    const job = await waitFor(async () => {
+      const listed = await second.you.act('tasks.list', {});
 
-    invariant(listed.kind === 'done');
+      invariant(listed.kind === 'done');
 
-    const task = listed.value.tasks.find((item) => item.name === reachable.job.name);
+      const task = listed.value.tasks.find((item) => item.name === reachable.job.name);
 
-    invariant(task);
+      invariant(task);
 
-    expect(task.nextAtMs).toBe(dueAtMs);
+      expect(task.nextAtMs).toBe(dueAtMs);
 
-    return task;
-  });
+      return task;
+    });
 
-  ctx.clock.advance(dueAtMs - ctx.clock.now());
+    ctx.clock.advance(dueAtMs - ctx.clock.now());
 
-  const runs = await waitFor(async () => {
-    const read = await second.you.act('tasks.runs', { taskID: job.taskID });
+    const runs = await waitFor(async () => {
+      const read = await second.you.act('tasks.runs', { taskID: job.taskID });
 
-    invariant(read.kind === 'done');
+      invariant(read.kind === 'done');
 
-    expect(read.value.runs).not.toBeEmpty();
+      expect(read.value.runs).not.toBeEmpty();
 
-    return read.value.runs;
-  });
+      return read.value.runs;
+    });
 
-  const after = await second.you.act('tasks.read', { taskID: job.taskID });
+    const after = await second.you.act('tasks.read', { taskID: job.taskID });
 
-  invariant(after.kind === 'done');
+    invariant(after.kind === 'done');
 
-  expect({
-    runs: runs.map((run) => [run.startedBy, run.outcome, run.report]),
-    state: after.value.state,
-    nextDue: after.value.nextAtMs,
-  }).toStrictEqual({
-    runs: [[{ on: 'time.repeats', dueAtMs, isLate: false }, 'done', 'Seeds checked.']],
-    state: 'waiting',
-    nextDue: Date.UTC(2027, 0, 9, 9),
-  });
-});
+    expect({
+      runs: runs.map((run) => [run.startedBy, run.outcome, run.report]),
+      state: after.value.state,
+      nextDue: after.value.nextAtMs,
+    }).toStrictEqual({
+      runs: [[{ on: 'time.repeats', dueAtMs, isLate: false }, 'done', 'Seeds checked.']],
+      state: 'waiting',
+      nextDue: row.nextDue,
+    });
+  },
+);
 
 test('it limits Gmail searches to the account of the imported task', async () => {
   const ctx = await setupTest();

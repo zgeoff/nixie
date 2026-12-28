@@ -59,6 +59,7 @@ export type CreatePlan =
 interface CreateAction extends Pick<ActionOrigin, 'actor' | 'cause' | 'onlyUses'> {
   // When the create was asked, which a card can put well before it runs.
   readonly askedAtMs: number;
+  readonly onFresh?: (definition: WholeDefinition | null) => void;
 }
 
 // Stands in for the ID of a task that isn't there yet.
@@ -81,6 +82,9 @@ export async function readCreatePlan(
   const facts = await readSettingFacts(tx, parts, action, input);
 
   const fresh = pickFresh(parts, input, { facts, starter, askedAtMs: action.askedAtMs });
+  const proposed = fresh.kind === 'next' ? fresh.definition : null;
+
+  action.onFresh?.(proposed);
 
   if (fresh.kind !== 'next') {
     return fresh;
@@ -168,7 +172,11 @@ function pickFresh(
   input: CreateTaskInput,
   known: FreshFacts,
 ): Fresh {
-  const facts = known.facts;
+  const facts = {
+    ...known.facts,
+    accounts: known.facts.accounts.filter((account) => account.connectedAtMs <= known.askedAtMs),
+  };
+
   const starter = known.starter;
   const places = parseAskedPlaces(parts, input.places);
 

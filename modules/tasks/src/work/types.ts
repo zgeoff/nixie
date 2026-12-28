@@ -112,7 +112,11 @@ export interface TaskRules {
 
   // Takes out of what a yes added each tool and place that the task does not have.
   readonly trim: WiredPort<
-    [task: SubjectRef, kept: Pick<TaskGrant, 'operations' | 'places'>],
+    [
+      task: SubjectRef,
+      kept: Pick<TaskGrant, 'operations' | 'places'>,
+      history?: readonly (readonly [seq: number, kept: Pick<TaskGrant, 'operations' | 'places'>])[],
+    ],
     void
   >;
 

@@ -501,6 +501,37 @@ test('it proposes an allow only for what the allow that stands for the task does
   expect(proposed.changes.map((change) => change.body.effects)).toStrictEqual([['mail.send']]);
 });
 
+test('it keeps an earlier allow and exception that list a payment frame beside an address', () => {
+  const subject = { type: 'tasks.task', id: 'orders' };
+  const address = { kind: 'address', in: ['lee@example.org'] };
+
+  const fields = {
+    subjects: [subject],
+    cause: ['tasks.run'],
+    effects: ['mail.send'],
+    impact: {
+      destinations: [address, { kind: 'payment-frame', in: ['https://pay.test'] }],
+      widensAccess: false,
+    },
+  };
+
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [
+      buildMockStoredRule({ name: 'orders', ruling: 'allow', ...fields }),
+      buildMockStoredRule({ name: 'ask', ruling: 'ask', except: [fields] }),
+    ],
+    subject,
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+    reaches: [[address]],
+    atMs: 0,
+  });
+
+  expect(proposed).toStrictEqual({ changes: [], mayStillAsk: [], refused: [] });
+});
+
 test('it adds neither an allow nor an exception when the same places change order', () => {
   const subject = { type: 'tasks.task', id: 'watering' };
 

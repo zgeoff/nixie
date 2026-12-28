@@ -120,6 +120,111 @@ test.each<{
   expect(collected).toStrictEqual({ kinds: [], lines: [], mayRefuse: row.mayRefuse });
 });
 
+test.each([
+  ['lee*', '*@example.org', ['notebook.write']],
+  ['LEE*@*', '*@example.org', ['notebook.write']],
+  ['*@EXAMPLE.ORG', 'lee*@*', ['notebook.write']],
+  ['l*e*@*', '*x@example.org', ['notebook.write']],
+  ['lee*@*', 'sam*@example.org', []],
+  ['lee*@outside.*', '*@example.*', []],
+  ['lee*@*', '*@excepted.org', []],
+])('it checks whether denying %s can stop a tool granted %s', (denied, granted, mayRefuse) => {
+  const collected = collectRefusedPlaces({
+    rules: [
+      {
+        name: 'blocked',
+        ruling: 'deny',
+        effects: ['notebook.write'],
+        impact: { destinations: [{ kind: 'address', in: [denied] }] },
+        except: [{ impact: { destinations: [{ kind: 'address', in: ['lee*@excepted.org'] }] } }],
+      },
+    ],
+    actions: [
+      buildMockRuledAction(),
+      buildMockRuledAction({ operation: 'notebook.read', effects: ['notebook.read'] }),
+    ],
+    places: [{ line: `address ${granted}`, place: { kind: 'address', id: granted } }],
+  });
+
+  expect(collected).toStrictEqual({ kinds: [], lines: [], mayRefuse });
+});
+
+test.each([
+  ['LEE@EXAMPLE.ORG', ['notebook.write']],
+  ['lee*@EXAMPLE.ORG', ['notebook.write']],
+  ['lee*@outside.test', []],
+  ['@blocked', ['notebook.write']],
+  ['@excepted', []],
+  ['excepted-*@example.org', []],
+  ['lee@outside.test', []],
+  ['excepted@example.org', []],
+])('it checks whether the deny of %s can stop a call inside a wildcard', (id, mayRefuse) => {
+  const collected = collectRefusedPlaces({
+    rules: [
+      {
+        name: 'blocked',
+        ruling: 'deny',
+        impact: { destinations: [{ kind: 'address', in: [id] }] },
+        except: [
+          {
+            impact: {
+              destinations: [{ kind: 'address', in: ['excepted*@example.org', '@excepted'] }],
+            },
+          },
+        ],
+      },
+    ],
+    actions: [buildMockRuledAction()],
+    places: [{ line: 'address *@example.org', place: { kind: 'address', id: '*@example.org' } }],
+  });
+
+  expect(collected).toStrictEqual({ kinds: [], lines: [], mayRefuse });
+});
+
+test.each([
+  ['room', 'notebook.write'],
+  ['address', 'wallet.pay'],
+])('it ignores a list deny for an unrelated %s or tool %s', (kind, effect) => {
+  const collected = collectRefusedPlaces({
+    rules: [
+      {
+        name: 'blocked',
+        ruling: 'deny',
+        effects: [effect],
+        impact: { destinations: [{ kind, in: ['@blocked'] }] },
+      },
+    ],
+    actions: [buildMockRuledAction()],
+    places: [{ line: 'address *@example.org', place: { kind: 'address', id: '*@example.org' } }],
+  });
+
+  expect(collected).toStrictEqual({ kinds: [], lines: [], mayRefuse: [] });
+});
+
+test.each([
+  ['@blocked', ['notebook.write']],
+  ['@unrelated', []],
+])('it checks whether an unreadable %s can affect a listed address', (name, mayRefuse) => {
+  const collected = collectRefusedPlaces({
+    rules: [
+      {
+        name: 'blocked',
+        ruling: 'deny',
+        impact: { destinations: [{ kind: 'address', in: ['@blocked'] }] },
+      },
+    ],
+    actions: [buildMockRuledAction()],
+    places: [
+      {
+        line: 'address sam@example.org',
+        place: { kind: 'address', id: 'sam@example.org', lists: [{ name, sinceSeq: null }] },
+      },
+    ],
+  });
+
+  expect(collected).toStrictEqual({ kinds: [], lines: [], mayRefuse });
+});
+
 test('it names no place for an ask', () => {
   const collected = collectRefusedPlaces({
     rules: [{ name: 'ask', ruling: 'ask', impact: { destinations: [{ kind: 'address' }] } }],

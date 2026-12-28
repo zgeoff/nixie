@@ -60,7 +60,7 @@ export async function writeRunEnded(
   }
 
   // Work under way kept the rules that it began with.
-  await writeRulesSettled(tx, parts, run.task_id);
+  await writeRulesSettled(tx, parts, run.task_id, run.opened_seq);
 }
 
 // Whether the task has more to do after this run: an ongoing one always, and a one-off while its wait

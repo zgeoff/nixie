@@ -14,12 +14,12 @@ import { collectPlaceReaches } from './collect-place-reaches.ts';
 import { TASK_RULE_WRITTEN_KIND } from './constants.ts';
 import type { takeBackGrantOutputSchema } from './constants.ts';
 import { pickTakenBack } from './pick-taken-back.ts';
-import { pickTrimmed } from './pick-trimmed.ts';
 import type { TrimmedRule } from './pick-trimmed.ts';
+import { pickVersionTrim } from './pick-version-trim.ts';
 import { readListedPlaces } from './read-listed-places.ts';
 import { renderGrantChange } from './render-grant-change.ts';
 import { renderRefusedPlaces } from './render-refused-places.ts';
-import type { Grant, GrantProposal, ReadGrantChanges } from './types.ts';
+import type { Grant, GrantHistoryEntry, GrantProposal, ReadGrantChanges } from './types.ts';
 
 export interface GrantsDeps {
   readonly consent: GrantChangeInput['consent'];
@@ -62,6 +62,7 @@ export interface Grants {
     tx: WriteTx<RulesScope>,
     subject: SubjectRef,
     grant: Pick<Grant, 'operations' | 'places'>,
+    history?: readonly (readonly [seq: number, kept: Pick<Grant, 'operations' | 'places'>])[],
   ) => Promise<void>;
 }
 
@@ -187,6 +188,7 @@ export function createGrants(deps: GrantsDeps): Grants {
     tx: WriteTx<RulesScope>,
     row: WrittenRow,
     has: Pick<TrimmedRule, 'effects' | 'places'>,
+    earlier: readonly GrantHistoryEntry[],
   ): Promise<void> => {
     const held = await readHeld(tx, row);
 
@@ -194,8 +196,19 @@ export function createGrants(deps: GrantsDeps): Grants {
       return;
     }
 
+    const written =
+      earlier.length === 0
+        ? undefined
+        : await tx.db
+            .selectFrom('rules_rule_changes')
+            .select('seq')
+            .where('item_id', '=', row.item_id)
+            .where('version', '=', row.version)
+            .where('kind', 'in', ['write', 'edit'])
+            .executeTakeFirst();
+
     const head = held.head;
-    const trimmed = pickTrimmed({ ...has, ...held.rule });
+    const trimmed = pickVersionTrim({ ...has, ...held.rule }, earlier, written);
 
     if (trimmed.kind === 'leave') {
       return;
@@ -263,17 +276,28 @@ export function createGrants(deps: GrantsDeps): Grants {
 
       return edited.item;
     },
-    writeTrimmed: async (tx, subject, grant) => {
+    writeTrimmed: async (tx, subject, grant, history = []) => {
       const rows = await readWrittenRules(tx, { subject });
 
-      const effects = grant.operations.flatMap((operation) => {
-        const named = deps.readEffects(tx.wired, operation);
+      const readEffects = (operations: readonly string[]) =>
+        new Set(
+          operations.flatMap((operation) => {
+            const named = deps.readEffects(tx.wired, operation);
 
-        return named.length === 0 ? [operation] : [...named];
-      });
+            return named.length === 0 ? [operation] : [...named];
+          }),
+        );
+
+      const current = readEffects(grant.operations);
+
+      const earlier = history.map(([seq, kept]) => ({
+        seq,
+        effects: readEffects(kept.operations),
+        places: kept.places,
+      }));
 
       for (const row of rows) {
-        await writeOneTrimmed(tx, row, { effects: new Set(effects), places: grant.places });
+        await writeOneTrimmed(tx, row, { effects: current, places: grant.places }, earlier);
       }
     },
     writeTakenBack: async (tx, from) => {

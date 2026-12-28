@@ -15,6 +15,14 @@ function setupTest() {
   const timer = buildStubTimer();
   const signedOut: string[] = [];
 
+  const conversation = buildMessageSend('conversation.post', (message) => ({
+    text: message.text,
+    ...(message.files.length === 0 ? {} : { files: message.files }),
+    writtenAtMs: message.writtenAtMs,
+  }));
+
+  const response: { gate?: Promise<void> } = {};
+
   const stub = buildStubNixie({
     'conversation.post': { messageID: 'message-1' },
     'tasks.post': { kind: 'sent', messageID: 'message-2', woke: false, note: null },
@@ -33,11 +41,16 @@ function setupTest() {
       },
       sessionID,
       sends: [
-        buildMessageSend('conversation.post', (message) => ({
-          text: message.text,
-          ...(message.files.length === 0 ? {} : { files: message.files }),
-          writtenAtMs: message.writtenAtMs,
-        })),
+        {
+          ...conversation,
+          post: async (...args) => {
+            const value = await conversation.post(...args);
+
+            await response.gate;
+
+            return value;
+          },
+        },
         buildMessageSend('tasks.post', (message) => ({
           to: message.about?.id ?? '',
           text: message.text,
@@ -62,6 +75,7 @@ function setupTest() {
   };
 
   return {
+    response,
     device,
     timer,
     stub,
@@ -1304,6 +1318,102 @@ test('it never shows a message again that you discarded in another tab while it 
     ]);
   });
 });
+
+test.each([
+  { subject: 'message', messageID: 'message-2', finds: 0 },
+  { subject: 'action', messageID: null, finds: 1 },
+])(
+  'it keeps a successful post current when a different $subject was forgotten during the send',
+  async (row) => {
+    const ctx = setupTest();
+    const page = ctx.openPage();
+    const gate = Promise.withResolvers<void>();
+
+    ctx.response.gate = gate.promise;
+
+    page.add({ operation: 'conversation.post', about: null, text: 'Plant mint.' });
+
+    await waitFor(() => {
+      expect(ctx.stub.calls).toHaveLength(1);
+    });
+
+    page.lookAgain(row.messageID);
+    gate.resolve();
+
+    await waitFor(() => {
+      expect(page.list()[0]?.state).toBe('sent');
+    });
+
+    expect({ earlier: page.list()[0]?.isEarlier, finds: ctx.stub.finds.length }).toStrictEqual({
+      earlier: false,
+      finds: row.finds,
+    });
+  },
+);
+
+test('it discards a forgotten message even when the post still returns its ID', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = Promise.withResolvers<void>();
+
+  ctx.response.gate = gate.promise;
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Plant mint.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  page.lookAgain('message-1');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.list()[0]?.state).not.toBe('sending');
+  });
+
+  expect({ shown: page.readStates(), stored: ctx.device.texts.size }).toStrictEqual({
+    shown: [],
+    stored: 0,
+  });
+});
+
+test.each([null, undefined])(
+  'it checks a post forgotten before its answer arrived with message ID %s',
+  async (messageID) => {
+    const ctx = setupTest();
+    const page = ctx.openPage();
+    const gate = Promise.withResolvers<void>();
+
+    ctx.response.gate = gate.promise;
+
+    page.add({ operation: 'conversation.post', about: null, text: 'Plant mint.' });
+
+    await waitFor(() => {
+      expect(ctx.stub.calls).toHaveLength(1);
+    });
+
+    const id = page.findID('Plant mint.');
+
+    ctx.stub.settlePress(id, {
+      kind: 'failed',
+      actionID: 'action-1',
+      reason: 'the record of this action was forgotten',
+    });
+
+    page.lookAgain(messageID);
+    gate.resolve();
+
+    await waitFor(() => {
+      expect(page.list().some((entry) => entry.state !== 'sent')).toBeFalse();
+    });
+
+    expect({
+      shown: page.readStates(),
+      finds: ctx.stub.finds,
+      stored: ctx.device.texts.size,
+    }).toStrictEqual({ shown: [], finds: [id], stored: 0 });
+  },
+);
 
 test('it drops a message you had nixie forget while an older answer about it was on its way', async () => {
   const ctx = setupTest();

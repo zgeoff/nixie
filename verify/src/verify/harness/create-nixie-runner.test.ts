@@ -151,6 +151,7 @@ test('it installs an empty store on the real time at a reset, and keeps nothing 
 
   await writeFile(ctx.dataPath, 'a conversation');
 
+  await Bun.write(join(ctx.dataPath, '..', 'files', 'orchard.txt'), 'pears');
   await runner.stop();
   await runner.reset('scripted');
 

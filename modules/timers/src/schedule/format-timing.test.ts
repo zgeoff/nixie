@@ -3,6 +3,50 @@ import { buildSchedule } from '../test-utils/build-schedule.ts';
 import { formatTiming } from './format-timing.ts';
 
 test.each([
+  [
+    { repeat: { frequency: 'weekly', byDay: ['mon', 'mon', 'tue'], at: ['08:00'] } },
+    'every Monday and Tuesday at 08:00 (Australia/Sydney)',
+  ],
+  [
+    { repeat: { frequency: 'weekly', byDay: [{ day: 'fri' }, 'mon', 'fri'], at: ['08:00'] } },
+    'every Friday and Monday at 08:00 (Australia/Sydney)',
+  ],
+  [
+    {
+      repeat: {
+        frequency: 'weekly',
+        byDay: ['mon', 'tue', 'wed', 'thu', 'fri', { day: 'mon' }],
+        at: ['08:00'],
+      },
+    },
+    'every weekday at 08:00 (Australia/Sydney)',
+  ],
+  [
+    {
+      repeat: {
+        frequency: 'monthly',
+        byDay: [
+          { day: 'fri', nth: -1 },
+          { day: 'fri', nth: 1 },
+          { day: 'fri', nth: -1 },
+        ],
+        at: ['08:00'],
+      },
+    },
+    'every month, on the last Friday and the first Friday at 08:00 (Australia/Sydney)',
+  ],
+  [
+    { repeat: { frequency: 'monthly', byMonthDay: [31, 31], at: ['09:00'] } },
+    'every month, on day 31 (skipping shorter months) at 09:00 (Australia/Sydney)',
+  ],
+  [
+    { repeat: { frequency: 'yearly', byMonth: [9, 3, 9], byMonthDay: [15, 1, 15], at: ['08:00'] } },
+    'every year, on day 15 and day 1, in September and March at 08:00 (Australia/Sydney)',
+  ],
+  [
+    { repeat: { frequency: 'daily', at: ['18:30', '08:00', '18:30'] } },
+    'every day at 18:30 and 08:00 (Australia/Sydney)',
+  ],
   [{ repeat: { frequency: 'daily', at: ['06:30'] } }, 'every day at 06:30 (Australia/Sydney)'],
   [
     { repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'] } },

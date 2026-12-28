@@ -11,14 +11,6 @@ test.each([
     move: { dueAtMs: 60_000, skipMs: 50_000 },
   },
   {
-    title: 'takes the newest of two tasks with the name',
-    tasks: [
-      { name: 'Tide tables', state: 'waiting', nextAtMs: 60_000, createdAtMs: 1000 },
-      { name: 'Tide tables', state: 'waiting', nextAtMs: 80_000, createdAtMs: 2000 },
-    ],
-    move: { dueAtMs: 80_000, skipMs: 70_000 },
-  },
-  {
     title: 'moves nothing for a time that has come',
     tasks: [{ name: 'Tide tables', state: 'waiting', nextAtMs: 5000, createdAtMs: 1000 }],
     move: { dueAtMs: 5000, skipMs: 0 },
@@ -34,5 +26,36 @@ test.each([
     move: null,
   },
 ])('it $title', (row) => {
-  expect(pickTaskMove(row.tasks, 'Tide tables', 10_000)).toStrictEqual(row.move);
+  const tasks = row.tasks.map((task, index) => ({ ...task, taskID: String(index) }));
+
+  expect(pickTaskMove(tasks, 'Tide tables', 10_000, [])).toStrictEqual(row.move);
+});
+
+test('it advances to the older same-named task when its run changed last', () => {
+  const tasks = [
+    { taskID: 'newer', name: 'Tide tables', state: 'waiting', nextAtMs: 80_000, createdAtMs: 2000 },
+    { taskID: 'older', name: 'Tide tables', state: 'waiting', nextAtMs: 60_000, createdAtMs: 1000 },
+  ];
+
+  const events = [
+    {
+      sequence: 2,
+      kind: 'tasks.created',
+      subject: { type: 'tasks.task', id: 'newer' },
+      threadID: null,
+      note: null,
+    },
+    {
+      sequence: 3,
+      kind: 'tasks.run-opened',
+      subject: { type: 'tasks.run', id: 'run' },
+      threadID: 'tasks/older',
+      note: null,
+    },
+  ];
+
+  expect(pickTaskMove(tasks, 'Tide tables', 10_000, events)).toStrictEqual({
+    dueAtMs: 60_000,
+    skipMs: 50_000,
+  });
 });

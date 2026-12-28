@@ -20,7 +20,7 @@ export interface OpenedStore
 // An installation without starter actions only migrates and replays. It starts no service.
 export async function openHostStore(
   plan: KernelPlan<readonly Feature[]>,
-  mode: 'start' | 'setup' | 'migrate',
+  step: 'start' | 'setup',
   points: OpenPoints,
 ): Promise<OpenedStore | Refusal> {
   const services = plan.services ?? [];
@@ -37,18 +37,16 @@ export async function openHostStore(
     return { kind: 'refused', reason: 'installation', detail: collected.issue };
   }
 
-  if (mode !== 'migrate') {
-    const issue = findHostRefusal(plan, features, installed.rowNames);
+  const issue = findHostRefusal(plan, features, installed.rowNames);
 
-    if (issue !== null) {
-      return issue;
-    }
+  if (issue !== null) {
+    return issue;
   }
 
   const logged = await openLoggedStore(
     { ...plan, features },
     {
-      step: mode === 'start' ? 'start' : 'setup',
+      step,
       declared: plan.actors,
       nowMs: plan.clock.now(),
       ids: plan.ids,

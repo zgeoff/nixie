@@ -54,17 +54,28 @@ bun verify browser goto '/files?kind=image'
 bun verify browser snapshot --until-text 'wave.png'
 ```
 
-Forget the picture on the filtered page. Check that only the picture's events change from
-`erased = 0` to `erased = 1`. Check that the full list still includes the table:
+Keep both short IDs from the same code run (`made_with_id`). The table has 9 bytes and the picture
+is a PNG. Forget the picture on the filtered page. Compare the original events by sequence number.
+Check that only the picture's events lose their payloads and change to `erased = 1`. Look for a new
+`events.erased` row for the picture with `erased = 0`. Check that the full list still shows the
+table with its "Sent to you" mark.
 
 ```wringer
-bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'code.send', 'files.file')"
+bun verify db query "select made_with_id, short_id, media_type, bytes from files_files join events_short_ids on subject_id = file_id where subject_type = 'files.file' and made_with_type = 'code.run' order by saved_seq desc"
+bun verify db query "select seq, subject_type, short_id, kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where subject_type in ('code.run', 'code.send', 'files.file') order by seq"
 bun verify browser click --role button --name Forget
 bun verify browser snapshot --until-text 'Forget for good'
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser goto /files
 bun verify browser snapshot --until-text 'tides.csv'
-bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'code.send', 'files.file')"
+bun verify db query "select seq, subject_type, short_id, kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where subject_type in ('code.run', 'code.send', 'files.file') order by seq"
+```
+
+To check that the table's bytes survived, queue this reply with the table's short ID and send a
+message. Look for `high,low` in the program's output in `bun verify model input`.
+
+```wringer
+bun verify action script-reply --code-run '{"language":"bash","program":"cat tides.csv","files":[{"path":"tides.csv","file":"<short ID>"}]}' --text 'I read the table.'
 ```
 
 To see older files load, queue a code run that writes 32 files, and send a message. Then scroll the
@@ -76,16 +87,6 @@ bun verify browser goto /files
 bun verify browser press End
 bun verify browser snapshot --until-text 'row-32.csv'
 ```
-
-To have a second code run read a file that nixie holds, queue this and send a message. The program
-finds the file in its working folder, under the name in `path`:
-
-```wringer
-bun verify action script-reply --code-run '{"language":"bash","program":"cat tides.csv","files":[{"path":"tides.csv","file":"<short ID>"}]}' --text 'I read the table.'
-```
-
-Read the short ID of each file with
-`db query "select short_id from events_short_ids where subject_type = 'files.file'"`.
 
 ## Gotchas
 

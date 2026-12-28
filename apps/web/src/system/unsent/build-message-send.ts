@@ -29,7 +29,7 @@ export interface MessageSend {
   readonly readPosted: (
     client: NixieClient,
     clientActionID: string,
-  ) => Promise<{ readonly value: unknown } | null>;
+  ) => Promise<{ readonly value: unknown } | 'forgotten' | null>;
 }
 
 // Names the operation that posts the messages you write on a module's page, and says how it takes

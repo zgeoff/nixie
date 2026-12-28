@@ -451,6 +451,37 @@ test('it writes nothing when the task got one more place after you saw its card'
   expect({ answered: answered.value.kind, rules }).toStrictEqual({ answered: 'stale', rules: [] });
 });
 
+test('it warns that one address in a granted domain is denied on the offer and the card', async () => {
+  const ctx = await setupTest();
+
+  ctx.places.set('letters', ['address *@example.org']);
+
+  await ctx.writeRule({
+    name: 'blocked recipient',
+    ruling: 'deny',
+    effects: ['garden.write-to'],
+    impact: { destinations: [{ kind: 'address', in: ['lee@example.org'] }] },
+  });
+
+  const offered = await ctx.offer({ type: 'tasks.task', id: 'letters' });
+  const [card] = await ctx.openCards();
+
+  invariant(card?.description.kind === 'drawn', 'a card is open');
+
+  expect({
+    asking: offered?.mayStillAsk,
+    refused: offered?.refusedPlaces,
+    warning: card.description.value.fields.find((field) => field.label === 'May still ask'),
+  }).toStrictEqual({
+    asking: ['garden.write-to'],
+    refused: [],
+    warning: {
+      label: 'May still ask',
+      value: 'garden.write-to: a deny rule may still refuse this call',
+    },
+  });
+});
+
 test('it warns that a listed site is temporarily denied on the offer and the card', async () => {
   const ctx = await setupTest();
 

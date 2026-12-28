@@ -17,9 +17,12 @@ choose a different model for the conversation, for tasks and for small requests.
    | OpenAI API    | an API key from OpenAI's platform settings                                |
    | OpenRouter    | a key from OpenRouter's settings                                          |
 
-3. Paste the token or key. When it has a last day, fill in "Last day it works, if it has one", and
-   nixie warns you before that day.
+3. Paste the token or key. If it expires, fill in "Last day it works, if it has one".
 4. Press "Save the key", and use your passkey.
+
+Keep track of expiry dates yourself. When a transcript opens near the last day of the conversation
+provider's key, nixie asks the assistant to warn you. The assistant may miss the warning, and nixie
+skips providers used only for tasks or small requests.
 
 For the ChatGPT plan, open the address on any device, sign in and type the code. nixie goes on by
 itself when you finish.
