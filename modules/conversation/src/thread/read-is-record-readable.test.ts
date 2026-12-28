@@ -76,3 +76,30 @@ test('it keeps the scope of an inbox for the work it delegated', async () => {
     delegatedCheck: true,
   });
 });
+
+test('it keeps the record of the work before from a follow-up', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptCheck({ text: 'Done.' });
+  ctx.scriptChat({ text: 'As before.' });
+
+  const created = await ctx.createThread('Count the pears.');
+
+  await ctx.settle();
+  await ctx.send(created.threadID, 'And now?');
+  await ctx.settle();
+
+  const [first = '', followUp = ''] = [...new Set(ctx.inboxes.map((inbox) => inbox.inboxID))];
+  const later = { actorID: 'assistant', cause: [{ type: 'threads.thread', id: followUp }] };
+  const yours = { actorID: 'owner', cause: [{ type: 'threads.thread', id: followUp }] };
+
+  const readable = {
+    own: await ctx.canReadRecord(later, followUp),
+    before: await ctx.canReadRecord(later, first),
+
+    // Your own ID on work that runs in a thread gives it nothing more.
+    underYourID: await ctx.canReadRecord(yours, first),
+  };
+
+  expect(readable).toStrictEqual({ own: true, before: false, underYourID: false });
+});

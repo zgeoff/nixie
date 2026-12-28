@@ -6,7 +6,8 @@ import { readCaller } from './read-caller.ts';
 import { readMembershipID } from './state/read-membership-id.ts';
 import type { ConversationCaller } from './types.ts';
 
-// A runner record holds all an inbox was given, so an agent reads only its own participant's.
+// A runner record holds all an inbox was given, raw results too, so an agent reads only its own. A
+// follow-up is told the messages of the work before it and reads none of that work's record.
 export async function readIsRecordReadable(
   tx: ReadTx<ChatScope>,
   options: Pick<CreateConversationOptions, 'userIDs' | 'readAgentID'>,
@@ -19,7 +20,7 @@ export async function readIsRecordReadable(
   return (
     match(caller)
       .with({ kind: 'user' }, () => membershipID !== null)
-      .with({ kind: 'inbox' }, (asking) => asking.inbox.membershipID === membershipID)
+      .with({ kind: 'inbox' }, (asking) => asking.inbox.inboxID === inboxID)
 
       // Work outside every conversation thread reads the original record, as it always has.
       .with({ kind: 'other' }, () => membershipID === ORIGINAL_MEMBERSHIP_ID)
