@@ -1,4 +1,4 @@
-import type { Import } from '@heynixie/kernel';
+import type { ActionResult } from '@heynixie/kernel';
 import type { RuleBody } from '@heynixie/rules';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
 import type { NixieRole } from '../start/types.ts';
@@ -8,11 +8,10 @@ const WRITE_RULE = 'rules.change' satisfies keyof NixieOperations;
 
 // Only you can waive a question that always asks. Stop setup if a starter rule would waive
 // one or if writing any rule fails, because sign-in depends on the starter rules.
-export function makeStarterRules(
-  bodies: readonly RuleBody[],
-  alwaysAsk: readonly string[],
-): Import<NixieRole> {
-  return async (into) => {
+export function makeStarterRules(bodies: readonly RuleBody[], alwaysAsk: readonly string[]) {
+  return async (
+    act: (role: NixieRole, operation: string, input: unknown) => Promise<ActionResult>,
+  ) => {
     for (const body of bodies) {
       const lifted = findLiftedQuestion(body, alwaysAsk);
 
@@ -20,7 +19,7 @@ export function makeStarterRules(
         throw new StarterRuleError(body.name, `would allow ${lifted} without asking you`);
       }
 
-      const written = await into.act('owner', WRITE_RULE, { kind: 'write', body });
+      const written = await act('owner', WRITE_RULE, { kind: 'write', body });
 
       if (written.kind !== 'done') {
         throw new StarterRuleError(body.name, `ended ${written.kind}`);

@@ -59,7 +59,7 @@ async function setupTest() {
     const created = await createInstallation(older, {
       ...platform,
       ids: withActorIDs(ids, ['owner']),
-      build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+      build: () => ({ plan: buildTestPlan({ features: [] }) }),
     });
 
     invariant(created.kind === 'created', JSON.stringify(created));

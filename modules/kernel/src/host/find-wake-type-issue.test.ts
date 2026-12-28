@@ -25,7 +25,7 @@ async function setupTest() {
 
   await createInstallation(store, {
     ...opening,
-    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+    build: () => ({ plan: buildTestPlan({ features: [] }) }),
   });
 
   const kit = defineFeature<object>()({

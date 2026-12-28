@@ -74,7 +74,7 @@ async function setupTest() {
           ...opening,
           build: () => ({
             plan: buildTestPlan({ features: [first.feature], services: [first.service] }),
-            imports: [(into) => into.write((tx) => seedHistory(tx, opening, records))],
+            initialize: () => store.withWriteTransaction((tx) => seedHistory(tx, opening, records)),
           }),
         },
       );

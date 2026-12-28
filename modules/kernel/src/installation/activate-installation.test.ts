@@ -50,7 +50,7 @@ async function setupTest() {
     create: () =>
       createInstallation(kept, {
         ...opening,
-        build: () => ({ plan: buildTestPlan({ features: [orchard] }), imports: [] }),
+        build: () => ({ plan: buildTestPlan({ features: [orchard] }) }),
       }),
     stage: () =>
       expect(
@@ -58,7 +58,7 @@ async function setupTest() {
           kept,
           {
             ...opening,
-            build: () => ({ plan: buildTestPlan({ features: [orchard] }), imports: [] }),
+            build: () => ({ plan: buildTestPlan({ features: [orchard] }) }),
           },
           { beforeCommit: () => Promise.reject(new Error('stopped')) },
         ),

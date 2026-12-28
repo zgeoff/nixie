@@ -354,9 +354,8 @@ async function setupTest() {
           ...opening,
           build: () => ({
             plan: buildTestPlan({ features: [first.vault.feature], services: first.services }),
-            imports: [
-              (into) => into.write((tx) => seedHistory(tx, opening, [...group, ...records])),
-            ],
+            initialize: () =>
+              store.withWriteTransaction((tx) => seedHistory(tx, opening, [...group, ...records])),
           }),
         },
       );

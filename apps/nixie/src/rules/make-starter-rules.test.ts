@@ -39,18 +39,15 @@ function setupTest() {
       const writing = makeStarterRules(
         bodies,
         alwaysAsk,
-      )({
-        act: (_role, _operation, input) => {
-          written.push(input);
+      )((_role, _operation, input) => {
+        written.push(input);
 
-          return Promise.resolve({
-            kind: 'done',
-            actionID: toTagged<ActionID>('action-1'),
-            sources: [],
-            value: null,
-          });
-        },
-        write: () => Promise.reject(new Error('the starter rules write no event')),
+        return Promise.resolve({
+          kind: 'done',
+          actionID: toTagged<ActionID>('action-1'),
+          sources: [],
+          value: null,
+        });
       });
 
       const failure = await writing.then(() => null).catch((error: unknown) => error);

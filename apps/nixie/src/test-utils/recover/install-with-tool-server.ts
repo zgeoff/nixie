@@ -70,17 +70,17 @@ export async function installWithToolServer(
 
       return {
         plan: nixie.plan,
-        imports: [
-          (into) =>
-            into.write((tx) =>
-              seedHistory(
-                tx,
-                { keyRing: opened.keyRing, ids: systemIDs },
-                buildServerHistory(actors, server, deps.clock.now()),
-              ),
+        initialize: async (act) => {
+          await opened.store.withWriteTransaction((tx) =>
+            seedHistory(
+              tx,
+              { keyRing: opened.keyRing, ids: systemIDs },
+              buildServerHistory(actors, server, deps.clock.now()),
             ),
-          ...nixie.imports,
-        ],
+          );
+
+          await nixie.initialize(act);
+        },
       };
     },
   });

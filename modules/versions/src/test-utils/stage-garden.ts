@@ -68,7 +68,7 @@ export async function stageGarden(records: readonly HistoryRecord[] = []) {
     ...opening,
     build: () => ({
       plan: buildTestPlan({ features: [buildGarden().feature] }),
-      imports: [(into) => into.write((tx) => seedHistory(tx, opening, records))],
+      initialize: () => store.withWriteTransaction((tx) => seedHistory(tx, opening, records)),
     }),
   });
 

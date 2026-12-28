@@ -1,7 +1,6 @@
 import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import { readRuledContacts } from '../act/read-ruled-contacts.ts';
-import type { EventLog } from '../core-tier/types.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
 import { portsKey } from '../feature-kit/ports-key.ts';
@@ -126,9 +125,6 @@ export interface KernelHostStart<
   // The kernel's own parts, which the test kit opens feature transactions through.
   readonly opened: OpenedKernel | null;
   readonly services: readonly NamedService[];
-
-  // Direct writes during setup use the log before the host attaches wake hooks.
-  readonly log: EventLog | null;
 }
 
 export interface KernelStartOptions extends StartOptions {
@@ -174,7 +170,7 @@ export async function startKernelHost<
     if (store.kind === 'refused') {
       await plan.store.close();
 
-      return { result: store, opened: null, services: [], log: null };
+      return { result: store, opened: null, services: [] };
     }
 
     return await runStart<Features, Services>(
@@ -404,7 +400,6 @@ async function runStart<
       result: { kind: 'refused', reason: 'installation', detail: startedIssue },
       opened: null,
       services: [],
-      log: null,
     };
   }
 
@@ -465,6 +460,5 @@ async function runStart<
     result: { kind: 'started', host: created.host },
     opened,
     services: running,
-    log: store.log,
   };
 }

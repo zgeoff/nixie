@@ -53,7 +53,7 @@ async function setupTest() {
 
         return {
           plan: nixie.plan,
-          imports: [() => Promise.reject(new Error('setup stopped before activation'))],
+          initialize: () => Promise.reject(new Error('setup stopped before activation')),
         };
       },
     });

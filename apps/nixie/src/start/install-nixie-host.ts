@@ -71,7 +71,7 @@ export function createNixieInstallation(
 
         held.nixie = nixie;
 
-        return { plan: nixie.plan, imports: nixie.imports };
+        return { plan: nixie.plan, initialize: nixie.initialize };
       },
     }),
     () => held.nixie?.built.search ?? null,

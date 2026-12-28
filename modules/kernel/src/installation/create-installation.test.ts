@@ -17,10 +17,12 @@ import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
 import type { Actor, Feature } from '../types.ts';
 import { createInstallation, createInstallationAt } from './create-installation.ts';
-import type { Import, ImportInto } from './create-installation.ts';
+import type { Initialize } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
 import { seedStartedSend } from './test-utils/seed-started-send.ts';
+
+type Setup = Initialize<'owner' | 'assistant'>;
 
 async function setupTest() {
   const calls = { attempts: 0, probes: 0 };
@@ -77,12 +79,15 @@ async function setupTest() {
 
   const built: Readonly<Record<string, Actor>>[] = [];
 
-  const creation = (imports: readonly Import<'owner' | 'assistant'>[]) => ({
+  const creation = (initialize?: Setup) => ({
     ...opening,
     build: (actors: Readonly<Record<'owner' | 'assistant', Actor>>) => {
       built.push(actors);
 
-      return { plan: buildTestPlan({ features: [orchard] }), imports };
+      return {
+        plan: buildTestPlan({ features: [orchard] }),
+        ...(initialize === undefined ? {} : { initialize }),
+      };
     },
   });
 
@@ -90,8 +95,7 @@ async function setupTest() {
     calls,
     closes,
     built,
-    create: (imports: readonly Import<'owner' | 'assistant'>[]) =>
-      createInstallation(store, creation(imports)),
+    create: (initialize?: Setup) => createInstallation(store, creation(initialize)),
     createWithPendingSend: (sendID: string) => {
       // Replay rebuilds the sends table. Seed after replay and before the startup sweep.
       const pending = buildTestService({
@@ -105,7 +109,7 @@ async function setupTest() {
         ...opening,
         build: () => ({
           plan: { ...buildTestPlan({ features: [orchard] }), services: [pending.service] },
-          imports: [waitForQuiet],
+          initialize: waitForQuiet,
         }),
       });
     },
@@ -120,25 +124,25 @@ async function setupTest() {
           .execute(),
       ),
     serviceCalls,
-    createWithPantry: (imports: readonly Import<'owner' | 'assistant'>[] = []) =>
+    createWithPantry: (initialize?: Setup) =>
       createInstallation(store, {
         ...opening,
         build: () => ({
           plan: { ...buildTestPlan({ features: [orchard] }), services: [pantry.service] },
-          imports,
+          ...(initialize === undefined ? {} : { initialize }),
         }),
       }),
-    createBeside: (shed: Feature, imports: readonly Import<'owner' | 'assistant'>[]) =>
+    createBeside: (shed: Feature, initialize: Setup) =>
       createInstallation(store, {
-        ...creation(imports),
-        build: () => ({ plan: buildTestPlan({ features: [orchard, shed] }), imports }),
+        ...creation(initialize),
+        build: () => ({ plan: buildTestPlan({ features: [orchard, shed] }), initialize }),
       }),
     createKilledAfterStaging: () =>
-      createInstallationAt(store, creation([]), {
+      createInstallationAt(store, creation(), {
         afterStaging: () => Promise.reject(new Error('the install process was killed')),
       }),
     createKilledBeforeCommit: () =>
-      createInstallationAt(store, creation([]), {
+      createInstallationAt(store, creation(), {
         beforeCommit: () => Promise.reject(new Error('the install process was killed')),
       }),
     open: () =>
@@ -191,7 +195,7 @@ async function setupTest() {
 
 test('#createInstallation mints an actor for each role, builds the plan for them, and leaves an active installation it closes', async () => {
   const ctx = await setupTest();
-  const created = await ctx.create([]);
+  const created = await ctx.create();
   const installation = await ctx.readInstallation();
 
   expect({ created, built: ctx.built, installation, closes: ctx.closes }).toStrictEqual({
@@ -218,9 +222,9 @@ test('#createInstallation mints an actor for each role, builds the plan for them
 test('#createInstallation refuses a store that is already installed', async () => {
   const ctx = await setupTest();
 
-  await ctx.create([]);
+  await ctx.create();
 
-  const again = await ctx.create([]);
+  const again = await ctx.create();
 
   expect(again).toStrictEqual({
     kind: 'refused',
@@ -234,18 +238,15 @@ test('#createInstallation runs setup actions in order as an installation role', 
 
   const results: unknown[] = [];
 
-  await ctx.create([
-    async (into) => {
-      const planted = await into.act('owner', 'orchard.plant', { name: 'quince' });
+  await ctx.create(async (act) => {
+    const planted = await act('owner', 'orchard.plant', { name: 'quince' });
 
-      results.push(planted);
-    },
-    async (into) => {
-      const planted = await into.act('owner', 'orchard.plant', { name: 'medlar' });
+    results.push(planted);
 
-      results.push(planted);
-    },
-  ]);
+    const second = await act('owner', 'orchard.plant', { name: 'medlar' });
+
+    results.push(second);
+  });
 
   const names = await ctx.readTreeNames();
 
@@ -275,13 +276,11 @@ test('#createInstallation makes operations that declare sends unreachable during
 
   const results: unknown[] = [];
 
-  await ctx.create([
-    async (into) => {
-      const posted = await into.act('owner', 'orchard.post', { text: 'the quince is ripe' });
+  await ctx.create(async (act) => {
+    const posted = await act('owner', 'orchard.post', { text: 'the quince is ripe' });
 
-      results.push(posted);
-    },
-  ]);
+    results.push(posted);
+  });
 
   expect({ results, calls: ctx.calls }).toStrictEqual({
     results: [{ kind: 'unreachable', operation: 'orchard.post' }],
@@ -311,13 +310,11 @@ test('#createInstallation lets setup act while two installed operations share a 
   const shed = kit.feature({ operations: { 'shed.open': open, 'shed.unlock': open } });
   const results: unknown[] = [];
 
-  await ctx.createBeside(shed, [
-    async (into) => {
-      const planted = await into.act('owner', 'orchard.plant', { name: 'quince' });
+  await ctx.createBeside(shed, async (act) => {
+    const planted = await act('owner', 'orchard.plant', { name: 'quince' });
 
-      results.push(planted.kind);
-    },
-  ]);
+    results.push(planted.kind);
+  });
 
   expect(results).toStrictEqual(['done']);
 });
@@ -343,7 +340,7 @@ test('#createInstallation keeps a worker idle until the first normal start', asy
     ],
   });
 
-  await ctx.createBeside(shed, [waitForQuiet]);
+  await ctx.createBeside(shed, waitForQuiet);
 
   const duringSetup = rounds;
 
@@ -373,12 +370,11 @@ test('#createInstallation leaves a pending send untouched during setup', async (
 test('#createInstallation leaves the store staged when a later setup action throws', async () => {
   const ctx = await setupTest();
 
-  const creating = ctx.create([
-    async (into) => {
-      await into.act('owner', 'orchard.plant', { name: 'quince' });
-    },
-    () => Promise.reject(new Error('the second setup action found a broken row')),
-  ]);
+  const creating = ctx.create(async (act) => {
+    await act('owner', 'orchard.plant', { name: 'quince' });
+
+    throw new Error('the second setup action found a broken row');
+  });
 
   await expect(creating).rejects.toThrowWithMessage(
     Error,
@@ -422,7 +418,7 @@ test.each([
 test('#createInstallation checks each service once before running setup', async () => {
   const ctx = await setupTest();
 
-  await ctx.createWithPantry([() => Promise.resolve()]);
+  await ctx.createWithPantry(() => Promise.resolve());
 
   expect(ctx.serviceCalls).toStrictEqual(['checked', 'started']);
 });
@@ -460,7 +456,7 @@ test('#start sweeps a started send left on the staged store after activation', a
 
 test('#openInstallation keeps the actors and summary of an existing migrated store', async () => {
   const ctx = await setupTest();
-  const created = await ctx.create([]);
+  const created = await ctx.create();
 
   await ctx.seed.importSummary();
 
@@ -476,20 +472,21 @@ test('#openInstallation keeps the actors and summary of an existing migrated sto
   });
 });
 
-test('#createInstallation refuses a staged write after activation', async () => {
+test('#createInstallation prevents a retained operation from writing after activation', async () => {
   const ctx = await setupTest();
 
-  const captured: { into?: ImportInto<'owner' | 'assistant'> } = {};
+  const captured: { act?: Parameters<Setup>[0] } = {};
 
-  await ctx.create([
-    (into) => {
-      captured.into = into;
+  await ctx.create((act) => {
+    captured.act = act;
 
-      return Promise.resolve();
-    },
-  ]);
+    return Promise.resolve();
+  });
 
-  invariant(captured.into);
+  invariant(captured.act);
 
-  await expect(captured.into.write(() => Promise.resolve(null))).rejects.toThrow();
+  const result = await captured.act('owner', 'orchard.plant', { name: 'quince' });
+  const names = await ctx.readTreeNames();
+
+  expect({ result: result.kind, names }).toStrictEqual({ result: 'stopped', names: [] });
 });

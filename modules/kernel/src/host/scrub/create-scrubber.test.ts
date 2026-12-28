@@ -110,7 +110,7 @@ function setupTest() {
           { ...store, close: () => Promise.resolve() },
           {
             ...opening,
-            build: () => ({ plan: buildTestPlan({ features }), imports: [] }),
+            build: () => ({ plan: buildTestPlan({ features }) }),
             ids: withActorIDs(ids, ['owner']),
           },
         );

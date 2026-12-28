@@ -1,9 +1,7 @@
-import type { WriteTransaction } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
-import type { EventLog, Store } from '../core-tier/types.ts';
+import type { Store } from '../core-tier/types.ts';
 import { openHostStore } from '../host/open-host-store.ts';
 import { startKernelHost } from '../host/start-host.ts';
-import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import type { ActionResult, Actor, Feature, HostPlan, KernelPlan, Service } from '../types.ts';
 import { activateInstallation } from './activate-installation.ts';
 import { buildHeldInstallation } from './build-held-installation.ts';
@@ -12,18 +10,9 @@ import { hasEveryRole } from './open-installation.ts';
 import type { InstallationParts, InstallationRefused } from './open-installation.ts';
 import { resolveKernelInstallation } from './resolve-kernel-installation.ts';
 
-// Setup runs before activation, with sends and workers held.
-export interface ImportInto<Role extends string = string> {
-  // Acts as one of the installation's roles, by its role name, such as owner. An operation that
-  // declares a send is unreachable.
-  readonly act: (role: Role, operation: string, input: unknown) => Promise<ActionResult>;
-
-  // Direct writes are limited to the staged installation.
-  readonly write: <T>(work: (tx: WriteTransaction, log: EventLog) => Promise<T>) => Promise<T>;
-}
-
-// One step in setting up a new installation, such as writing the starter rules.
-export type Import<Role extends string = string> = (into: ImportInto<Role>) => Promise<void>;
+export type Initialize<Role extends string> = (
+  act: (role: Role, operation: string, input: unknown) => Promise<ActionResult>,
+) => Promise<void>;
 
 interface BuiltInstallation<
   Role extends string,
@@ -32,8 +21,8 @@ interface BuiltInstallation<
 > {
   readonly plan: HostPlan<Features, Services>;
 
-  // Runs in order, each after the last ends.
-  readonly imports: readonly Import<Role>[];
+  // Runs once before activation. Sends and workers stay held until normal startup.
+  readonly initialize?: Initialize<Role>;
 }
 
 export interface Creation<
@@ -123,9 +112,9 @@ async function runCreation<
   };
 
   const prepared =
-    built.imports.length === 0
+    built.initialize === undefined
       ? await openHostStore(plan, 'migrate', {})
-      : await runSetup(plan, built.imports, actors);
+      : await runSetup(plan, built.initialize, actors);
 
   if (prepared?.kind === 'refused') {
     return prepared;
@@ -146,46 +135,27 @@ async function runCreation<
 // Stop the host before activation, even when a starter action throws.
 async function runSetup<Role extends string>(
   plan: KernelPlan<readonly Feature[]>,
-  imports: readonly Import<Role>[],
+  initialize: Initialize<Role>,
   actors: Readonly<Record<Role, Actor>>,
 ): Promise<InstallationRefused | null> {
   const started = await startKernelHost(plan, { step: 'setup', workers: 'manual' });
 
-  if (started.result.kind === 'refused' || started.opened === null || started.log === null) {
-    invariant(started.result.kind === 'refused', 'a started host has its kernel and its log');
+  if (started.result.kind === 'refused' || started.opened === null) {
+    invariant(started.result.kind === 'refused', 'a started host has its kernel');
 
     return started.result;
   }
 
   const host = started.result.host;
   const context = started.opened.context;
-  const log = started.log;
 
-  const into: ImportInto<Role> = {
+  try {
     // Request one operation so unrelated tools with matching names cannot block setup.
-    act: (role, operation, input) =>
+    await initialize((role, operation, input) =>
       context.operations.get(operation) === undefined
         ? Promise.resolve({ kind: 'unreachable', operation })
         : host.capability(actors[role], [operation]).actByName(operation, input),
-    write: (work) =>
-      context.store.withWriteTransaction(async (tx) => {
-        const row = await KERNEL_OWNER.toTables(tx)
-          .selectFrom('kernel_installation')
-          .select('state')
-          .executeTakeFirst();
-
-        if (row?.state !== 'staged') {
-          throw new Error('setup can write only to a staged installation');
-        }
-
-        return work(tx, log);
-      }),
-  };
-
-  try {
-    for (const run of imports) {
-      await run(into);
-    }
+    );
   } finally {
     await host.stop({ graceMs: 0 });
   }

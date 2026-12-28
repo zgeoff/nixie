@@ -58,7 +58,7 @@ async function setupTest() {
       createInstallation(store, {
         ...platform,
         roles: wanted,
-        build: () => ({ plan: buildTestPlan({ features: [orchard] }), imports: [] }),
+        build: () => ({ plan: buildTestPlan({ features: [orchard] }) }),
       }),
 
     // Starts a feature that is new to the store, so the start upgrades it, whose worker records
@@ -117,7 +117,7 @@ async function setupTest() {
       createInstallation(store, {
         ...platform,
         roles,
-        build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+        build: () => ({ plan: buildTestPlan({ features: [] }) }),
       }),
     startWithTable: async (
       installation: OpenedInstallation,
@@ -231,7 +231,7 @@ test('#openInstallation refuses a store whose installation never finished', asyn
       {
         ...ctx.platform,
         roles: ctx.roles,
-        build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+        build: () => ({ plan: buildTestPlan({ features: [] }) }),
       },
       { afterStaging: () => Promise.reject(new Error('stopped')) },
     ),
@@ -319,7 +319,7 @@ test('#openInstallation leaves the copy to the start when only a feature changes
   await createInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+    build: () => ({ plan: buildTestPlan({ features: [] }) }),
   });
 
   const installation = await openInstallation(ctx.store, {
@@ -466,7 +466,7 @@ test('#startHost ends the upgrade before the first worker does its work, so noth
   await createInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+    build: () => ({ plan: buildTestPlan({ features: [] }) }),
   });
 
   const installation = await openInstallation(ctx.store, {
@@ -497,7 +497,7 @@ test('#startHost reports an upgrade whose end step throws, and still starts and 
   await createInstallation(ctx.store, {
     ...ctx.platform,
     roles: ctx.roles,
-    build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+    build: () => ({ plan: buildTestPlan({ features: [] }) }),
   });
 
   const installation = await openInstallation(ctx.store, {

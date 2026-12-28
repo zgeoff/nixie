@@ -76,7 +76,7 @@ async function setupTest() {
       createInstallation(kept, {
         ...platform,
         roles,
-        build: () => ({ plan: buildTestPlan({ features }), imports: [] }),
+        build: () => ({ plan: buildTestPlan({ features }) }),
       }),
     readActors: (actors: ReadonlyMap<string, { id: string; label: string }>) =>
       Object.fromEntries(actors),

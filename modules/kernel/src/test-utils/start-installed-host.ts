@@ -37,7 +37,7 @@ export async function startInstalledHost<
   if (options.isNew === true) {
     const created = await createInstallation(
       { ...store, close: () => Promise.resolve() },
-      { ...options, build: () => ({ plan: buildTestPlan(options), imports: [] }) },
+      { ...options, build: () => ({ plan: buildTestPlan(options) }) },
     );
 
     if (created.kind === 'refused') {
