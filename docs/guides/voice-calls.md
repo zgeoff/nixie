@@ -36,4 +36,4 @@ how many rings an hour you allow, and whether nixie may ring in quiet hours. The
 To stop every ring for a while, tick "Do not disturb". To try a ring, ask for one, such as "Ring me
 now, to test it."
 
-To change how the assistant talks on a call, edit "call" on the "Instructions" page.
+To change how the assistant talks on a call, edit "Calls" on the "Instructions" page.

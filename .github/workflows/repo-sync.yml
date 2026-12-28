@@ -47,7 +47,7 @@ jobs:
     with:
       ref: ${{ github.event.client_payload.sha }}
       include: hook-start, workflow-audit-fix, knip-runner
-      # pre-push-baseline keeps the scripts this repo still runs when tools retires the entry.
+      # lefthook.yml extends the pre-push baseline in @zgeoff/chex, so this repo syncs no copy of it.
       skip: agents, memory-cap, pre-push-baseline
     secrets:
       REPO_SYNC_APP_CLIENT_ID: ${{ secrets.REPO_SYNC_APP_CLIENT_ID }}
