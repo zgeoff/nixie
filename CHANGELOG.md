@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.195.1](https://github.com/zgeoff/nixie/compare/v0.195.0...v0.195.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* open notification links in a tab the worker controls ([#2904](https://github.com/zgeoff/nixie/issues/2904)) ([2e620c8](https://github.com/zgeoff/nixie/commit/2e620c89cf2b1a689369b9895cb8e2f222f393d4))
+
 ## [0.195.0](https://github.com/zgeoff/nixie/compare/v0.194.2...v0.195.0) (2026-12-28)
 
 
