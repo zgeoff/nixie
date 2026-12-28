@@ -46,7 +46,8 @@ globalThis.addEventListener('notificationclick', (event) => {
 });
 
 async function openLink(link) {
-  const windows = await globalThis.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  // A forced reload leaves a window uncontrolled, and the browser refuses to navigate it from here.
+  const windows = await globalThis.clients.matchAll({ type: 'window' });
   const target = windows.find((window) => new URL(window.url).origin === new URL(link).origin);
 
   if (target === undefined) {
