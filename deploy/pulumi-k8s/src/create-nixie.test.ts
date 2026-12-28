@@ -118,7 +118,7 @@ test('it registers one nixie on the claim, the settings and the secrets it creat
               name: 'secrets',
               secret: { secretName: 'nixie-secrets-0a1b2c3d', defaultMode: 0o440 },
             },
-            { name: 'tmp', emptyDir: { medium: 'Memory', sizeLimit: '64Mi' } },
+            { name: 'tmp', emptyDir: {} },
           ],
         },
       },
