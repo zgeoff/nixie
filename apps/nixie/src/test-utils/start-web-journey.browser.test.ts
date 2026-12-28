@@ -71,7 +71,8 @@ test('it asks you as the rule that you saved says, writes the note once you appr
 
   // the page of the rule that the save made
   await ctx.waitForSelector('section[aria-label="Edit the rule"]');
-  await ctx.openPage('Conversation');
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('Conversation');
 
   // the rule's form has text areas too, and stays on screen until the conversation replaces it
   await ctx.waitForSelector('textarea[aria-label=Message]');
@@ -186,7 +187,8 @@ test('it sets the reminder that you ask for, and brings it to the conversation w
 
   const came = await ctx.waitForText('came at');
 
-  await ctx.openPage('Conversation');
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('Conversation');
   await ctx.waitForText('The beans are dry.');
 
   expect({

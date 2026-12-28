@@ -1283,7 +1283,8 @@ test('it forgets the selected file and keeps the message that delivered it', asy
 
   const listed = await page.waitForText('No files yet.');
 
-  await page.view.click('a[href="/"]');
+  await page.view.click('a[href="/threads"]');
+  await page.view.click('main a[href="/"]');
 
   const conversation = await page.waitForText('I sent you the plan.');
 
@@ -1945,7 +1946,8 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
   await page.signIn();
   await page.view.navigate(`${served.url}/recordings`);
   await page.waitForText('nixie can’t listen to recordings yet.');
-  await page.view.click('nav a[href="/"]');
+  await page.view.click('nav a[href="/threads"]');
+  await page.view.click('main a[href="/"]');
   await page.waitForText('Turn on voice typing');
 
   const picker: unknown = await page.view.evaluate(
@@ -2563,7 +2565,8 @@ test('it expires a minimized tab after 90 seconds and counts it again on return'
 
   await waitForWatchers(0);
 
-  await first.view.click('a[href="/"]');
+  await first.view.click('a[href="/threads"]');
+  await first.view.click('main a[href="/"]');
 
   await waitForWatchers(1);
 
