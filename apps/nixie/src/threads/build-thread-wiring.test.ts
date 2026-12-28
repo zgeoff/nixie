@@ -206,6 +206,32 @@ async function setupTest() {
     scriptTask: () => {
       scripted.push({ when: isTask, text: 'All is well.' });
     },
+
+    // A script that keeps the newest message of its caller's own thread, then does more with it.
+    makeKeep: (title: string, more = 'return kept'): ScriptedToolUse => ({
+      name: 'execute',
+      input: {
+        code: [
+          "const read = await nixie.log.read({ include: ['user', 'assistant', 'others'] })",
+          'const id = read.entries.at(-1).messageID',
+          `const kept = await nixie.moments.keep({ first: id, last: id, title: '${title}' })`,
+          more,
+        ].join('\n'),
+      },
+    }),
+
+    // The one moment that nixie holds, as the user finds it.
+    readOnlyMoment: async () => {
+      const found = await nixie.you.act('moments.find', {});
+
+      invariant(found.kind === 'done', `the find ended ${found.kind}`);
+
+      const [only, ...others] = found.value.moments;
+
+      invariant(only !== undefined && others.length === 0, 'nixie holds one moment');
+
+      return only;
+    },
     waitForScript,
   };
 }
@@ -527,4 +553,112 @@ test('it brings memory to a task with no list of tools, as before', async () => 
   await ctx.waitForScript();
 
   expect(ctx.readFirstWords(ctx.isTask)).toContain('Tangerine');
+});
+
+test("it shows a check's moment to the check and to you, and to no other work", async () => {
+  const ctx = await setupTest();
+
+  await ctx.runCheck(
+    ['execute', 'log_read', 'moments_keep', 'moments_find'],
+    [ctx.makeKeep('Tangerine fares'), { name: 'moments_find', input: {} }],
+  );
+
+  const own = ctx.readResults(ctx.isCheck).at(-1);
+
+  const kept = await ctx.readOnlyMoment();
+
+  const uses = [
+    { name: 'moments_find', input: {} },
+    { name: 'moments_read', input: { momentID: kept.momentID } },
+    { name: 'moments_retire', input: { momentID: kept.momentID, version: 1 } },
+  ];
+
+  const names = uses.map((use) => use.name);
+
+  await ctx.runCheck(names, uses);
+  await ctx.runTask(names, uses);
+
+  for (const use of uses) {
+    await ctx.useInMain(use);
+  }
+
+  const after = await ctx.readOnlyMoment();
+
+  const hidden = [
+    expect.stringContaining('"moments":[]'),
+    'There is no moment with that ID.',
+    'There is no moment with that ID.',
+  ];
+
+  expect(own).toContain('Tangerine fares');
+
+  expect({
+    check: ctx.readResults(ctx.isCheck),
+    task: ctx.readResults(ctx.isTask),
+    main: ctx.readResults(ctx.isMain).slice(-3),
+  }).toStrictEqual({ check: hidden, task: hidden, main: hidden });
+
+  expect(ctx.readLastWords(ctx.isMain)).not.toContain('Tangerine');
+  expect(after).toStrictEqual(kept);
+});
+
+test("it shows a moment of the main chat to a task and to a check, and tells the main chat of a task's", async () => {
+  const ctx = await setupTest();
+
+  await ctx.postToMain('The gate code is Marmalade.');
+  await ctx.useInMain(ctx.makeKeep('Tangerine fares'));
+
+  const kept = await ctx.readOnlyMoment();
+
+  const read = { name: 'moments_read', input: { momentID: kept.momentID } };
+
+  await ctx.runCheck(['moments_read'], [read]);
+
+  await ctx.runTask(
+    ['execute', 'log_read', 'moments_keep', 'moments_read'],
+    [read, ctx.makeKeep('Periwinkle berths')],
+  );
+
+  await ctx.useInMain({ name: 'moments_find', input: {} });
+
+  expect(ctx.readResults(ctx.isCheck)).toStrictEqual([expect.stringContaining('Tangerine fares')]);
+  expect(ctx.readResults(ctx.isTask).at(0)).toContain('Tangerine fares');
+  expect(ctx.readResults(ctx.isMain).at(-1)).toContain('Periwinkle berths');
+  expect(ctx.readLastWords(ctx.isMain).split('Periwinkle berths')).toHaveLength(3);
+});
+
+test("it leaves a check's moment off a memory that the main chat recalls", async () => {
+  const ctx = await setupTest();
+
+  await ctx.nixie.you.act('memory.remember', {
+    gist: 'the bike',
+    topic: 'Misc',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+    text: 'The bike is Tangerine.',
+    subject: 'owner',
+  });
+
+  const recall = { name: 'memory_recall', input: { query: 'bike' } };
+
+  await ctx.runCheck(
+    ['execute', 'log_read', 'moments_keep', 'moments_read', 'moments_link', 'memory_recall'],
+    [
+      ctx.makeKeep(
+        'Periwinkle berths',
+        [
+          "const { items } = await nixie.memory.recall({ query: 'bike' })",
+          'return nixie.moments.link({ momentID: kept.momentID, itemID: items[0].itemID })',
+        ].join('\n'),
+      ),
+      recall,
+    ],
+  );
+
+  await ctx.useInMain(recall);
+
+  const main = ctx.readResults(ctx.isMain).at(-1);
+
+  expect(ctx.readResults(ctx.isCheck).at(-1)).toContain('Periwinkle berths');
+  expect(main).toContain('Tangerine');
+  expect(main).not.toContain('Periwinkle');
 });

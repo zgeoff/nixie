@@ -48,6 +48,9 @@ the moment keeps just its name.
 Forgetting the moment removes its title, note, reflections and copies of tool results. The
 conversation it came from stays.
 
+A task can open a moment from the conversation, even though it can't read the words around it. A
+moment from a check's [thread](threads.md) stays with that check and the user.
+
 ## Notes and their links
 
 The assistant can mark a note private. The user can still open it and can see its words in activity

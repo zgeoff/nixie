@@ -302,8 +302,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     scrubText: needs.secretsService.scrubText,
     readRecord: threading.readRecord,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
-    readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
-      running.readThreadModel(wired, threadID),
+    readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
     readTranscript: (wired, action): Promise<{ readonly openedSeq: number } | null> =>
       running.readTranscript(wired, action),
     readScope: agentThreads.readScope,
@@ -313,6 +312,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const momentKeeping = buildNixieMoments({
     ownerName,
+    canReadMoments: agentThreads.canReadMoments,
     readRecord: threading.readRecord,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
     readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),

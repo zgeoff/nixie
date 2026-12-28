@@ -6,6 +6,8 @@ import type { Actors } from '../start/types.ts';
 import { makeActionAccess } from './make-action-access.ts';
 import type { CanReadAction } from './make-action-access.ts';
 import { makeInboxActor } from './make-inbox-actor.ts';
+import { makeMomentAccess } from './make-moment-access.ts';
+import type { CanReadMoments } from './make-moment-access.ts';
 import { makeReadAgentID } from './make-read-agent-id.ts';
 import { makeRecordAccess } from './make-record-access.ts';
 import { makeThreadScope } from './make-thread-scope.ts';
@@ -27,6 +29,7 @@ export interface ThreadWiring {
   readonly actorID: NonNullable<ThreadsOptions['actorID']>;
   readonly canReadRecord: NonNullable<ThreadsOptions['canReadRecord']>;
   readonly canReadAction: CanReadAction;
+  readonly canReadMoments: CanReadMoments;
   readonly readAgentID: (wired: WiredRead) => Promise<string | null>;
   readonly readScope: (wired: WiredRead, threadID: string) => Promise<ThreadScope>;
 }
@@ -63,6 +66,7 @@ export function buildThreadWiring(needs: ThreadWiringNeeds): ThreadWiring {
         return found.length > 0;
       },
     }),
+    canReadMoments: makeMomentAccess({ ...inboxes, canReadRecord }),
     readAgentID: makeReadAgentID({
       assistantID: needs.actors.assistant.id,
       readByActor: (wired, actorID) => needs.registry().readByActor(wired, actorID),
