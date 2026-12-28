@@ -62,9 +62,12 @@ async function readAgentAccess(
   const creator =
     thread.creator_inbox_id === null ? null : await readMembershipID(tx, thread.creator_inbox_id);
 
-  // Past its participants, only whoever started a thread reads it. Posting there grants no read.
-  const isReadable = creator === inbox.membershipID;
-  const isCaller = isReadable ? true : await readIsStartedFrom(tx, inbox.threadID, threadID);
+  // Past its participants, only the work that started a thread reads it, and a follow-up of that
+  // work does not. Posting there grants no read.
+  const isReadable = thread.creator_inbox_id === inbox.inboxID;
+
+  const isCaller =
+    creator === inbox.membershipID ? true : await readIsStartedFrom(tx, inbox.threadID, threadID);
 
   return { isReadable, isWritable: isCaller };
 }

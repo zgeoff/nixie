@@ -2,6 +2,7 @@ import type { ReadTx, WiredTx } from '@heynixie/kernel';
 import type { ChatThread } from '../chat/operations/types.ts';
 import type { ChatScope } from '../chat/types.ts';
 import { ORIGINAL_MEMBERSHIP_ID } from './constants.ts';
+import { readThreadAccess } from './read-thread-access.ts';
 import { readPublications } from './state/read-publications.ts';
 import type { Caller, ThreadParts } from './types.ts';
 
@@ -54,7 +55,7 @@ async function readHolder(
 ): Promise<string | null> {
   const published = await tx.db
     .selectFrom('conversation_publications')
-    .select(['thread_id', 'inbox_id'])
+    .select(['thread_id', 'inbox_id', 'sender_inbox_id'])
     .where('message_id', '=', messageID)
     .execute();
 
@@ -75,7 +76,12 @@ async function readHolder(
       limit: 1,
     });
 
-    if (readable !== undefined) {
+    // Its own words it may forget wherever it wrote them. Another's only in a thread it reads now.
+    const access = await readThreadAccess(tx, caller, publication.thread_id);
+
+    const isReached = access.isReadable || publication.sender_inbox_id === caller.inbox.inboxID;
+
+    if (readable !== undefined && isReached) {
       return publication.inbox_id;
     }
   }

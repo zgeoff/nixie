@@ -175,3 +175,59 @@ test('it names no other chat to a blind review, in its brief or after it', async
     namesChat: given.some((messages) => messages.includes('thread conversation')),
   }).toStrictEqual({ requests: 2, hasBrief: true, namesChat: false });
 });
+
+test('it gives a follow-up no look into the checks that the check before it started', async () => {
+  const ctx = await setupTest();
+  const nested = await ctx.startNested();
+
+  ctx.scriptChat({ text: 'In May, I believe.' });
+
+  await ctx.send(nested.beans.threadID, 'When do the peas go in?');
+  await ctx.settle();
+
+  const followUp = ctx.inboxes.find((inbox) => inbox.isFollowUp);
+
+  invariant(followUp !== undefined, 'the thread has a follow-up');
+
+  const later = ctx.agentAt(followUp.inboxID);
+  const first = ctx.agentAt(nested.inboxID);
+
+  const list = await later.act('conversation.find', {});
+  const page = await later.act('conversation.history', { threadID: nested.peas.threadID });
+
+  const forgot = await later.act('conversation.forget', {
+    messageID: nested.peas.messageID ?? '',
+  });
+
+  const own = await later.act('conversation.history', { threadID: nested.beans.threadID });
+
+  // It may still write there, and forget what it wrote itself.
+  const wrote = await later.act('conversation.send', {
+    threadID: nested.peas.threadID,
+    message: 'Still May?',
+  });
+
+  const unsaid = await later.act('conversation.forget', {
+    messageID: wrote.kind === 'done' ? wrote.value.messageID : '',
+  });
+
+  const asStarter = await first.act('conversation.history', { threadID: nested.peas.threadID });
+
+  expect({
+    listed: JSON.stringify(list).includes(nested.peas.threadID),
+    page,
+    forgot,
+    own: own.kind,
+    asStarter: asStarter.kind,
+    wrote: wrote.kind,
+    unsaid: unsaid.kind,
+  }).toMatchObject({
+    listed: false,
+    page: { kind: 'refused', refusal: { kind: 'not-found' } },
+    forgot: { kind: 'refused', refusal: { kind: 'not-found' } },
+    own: 'done',
+    asStarter: 'done',
+    wrote: 'done',
+    unsaid: 'done',
+  });
+});
