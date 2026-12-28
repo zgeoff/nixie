@@ -8,8 +8,9 @@ import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
-import { BLIND_OWNER_NAME, INBOX_PREFIX } from '../thread/constants.ts';
+import { INBOX_PREFIX } from '../thread/constants.ts';
 import { makeCompactionReader } from '../thread/make-compaction-reader.ts';
+import { makeStandInReader } from '../thread/make-stand-in-reader.ts';
 import { makeSystemReader } from '../thread/make-system-reader.ts';
 import { buildChangeModel } from '../thread/operations/build-change-model.ts';
 import { buildThreadCreate } from '../thread/operations/build-thread-create.ts';
@@ -94,13 +95,7 @@ export function createConversation(options: CreateConversationOptions) {
             return inbox.isBlind ? '' : readPersona(tx.wired, inbox);
           },
         }),
-
-    // An inbox that can't be read is taken for a blind one.
-    readStandInName: async (tx, threadID) => {
-      const inbox = await readConversationInbox(tx, options, threadID);
-
-      return inbox === null || inbox.isBlind ? BLIND_OWNER_NAME : null;
-    },
+    readStandInName: makeStandInReader(options),
     ...(renderCompaction === undefined
       ? {}
       : {
