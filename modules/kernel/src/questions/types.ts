@@ -121,7 +121,11 @@ interface ClaimedQuestion {
 }
 
 // A subject in the cause of the actions asked about, or one that they use.
-export type QuestionsAbout = SubjectRef | { readonly uses: SubjectRef };
+// asker keeps only what that actor proposed in that work.
+export type QuestionsAbout =
+  | SubjectRef
+  | { readonly uses: SubjectRef }
+  | { readonly asker: { readonly actorID: string; readonly cause: readonly SubjectRef[] } };
 
 export type OpenQuestions = Awaited<ReturnType<ReadTx<never>['readOpenQuestions']>>;
 

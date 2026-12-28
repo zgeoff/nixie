@@ -1,5 +1,12 @@
 import { done } from '@heynixie/kernel';
-import type { Operation, Question, ReadTx } from '@heynixie/kernel';
+import type {
+  ActionOrigin,
+  Operation,
+  Question,
+  ReadTx,
+  SubjectRef,
+  WiredRead,
+} from '@heynixie/kernel';
 import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -9,8 +16,8 @@ import type { TasksScope } from '../types.ts';
 import { parseDefinitionWords } from '../work/state/parse-definition-words.ts';
 
 const DESCRIPTION = [
-  "Lists the proposals that wait for {{ owner.name }}'s review, yours and those of the tasks you started, each with its ID, the tool it would run, the task that made it, when it lapses, whether {{ owner.name }} has seen it and the line its card shows.",
-  'Use it before you propose something, so you never propose what already waits, and to find one to take back with proposals_withdraw.',
+  "Lists the proposals that wait for {{ owner.name }}'s review, yours from the work you do now and those of each task you may inspect, each with its ID, the tool it would run, the task that made it, when it lapses, whether {{ owner.name }} has seen it and the line its card shows.",
+  'Use it before you propose something, so you never propose what already waits, and to find one of yours to take back with proposals_withdraw.',
   'Only {{ owner.name }} approves or declines a proposal.',
 ].join(' ');
 
@@ -19,14 +26,12 @@ const listQuestionsInput = z.strictObject({
     .enum(['me', 'tasks'])
     .exactOptional()
     .describe(
-      'me for your own proposals, or tasks for those of the tasks you started. Leave it out for both.',
+      'me for your own proposals, or tasks for those of the tasks you may inspect. Leave it out for both.',
     ),
   tool: z
     .string()
     .exactOptional()
-    .describe(
-      'Only proposals to run one tool, by its name, such as rules_change. Leave it out for every tool.',
-    ),
+    .describe('Only proposals to run one tool, by its tool name. Leave it out for every tool.'),
 });
 
 const pendingQuestion = z.object({
@@ -45,24 +50,29 @@ const listQuestionsOutput = z.object({ proposals: z.array(pendingQuestion) });
 
 type ListQuestionsInput = z.infer<typeof listQuestionsInput>;
 
-export interface StartedTask {
+export interface ProposingTask {
   readonly taskID: string;
   readonly eventID: string;
 }
+
+type Caller = Pick<ActionOrigin, 'actor' | 'cause'>;
 
 export interface ListQuestionsOptions {
   // The name of the tool that runs an operation, or the operation itself when no tool does.
   readonly toToolName: (operation: string) => string;
 
-  // The tasks a thread started, the oldest first, each with the event that holds its name.
-  readonly readStarted: (
-    tx: ReadTx<TasksScope>,
-    threadID: string,
-  ) => Promise<readonly StartedTask[]>;
+  // Whether an actor is the user.
+  readonly isOwner: (actor: Caller['actor']) => boolean;
+
+  // Every task, the oldest first, each with the event that holds its name.
+  readonly readTasks: (tx: ReadTx<TasksScope>) => Promise<readonly ProposingTask[]>;
+
+  // Whether the caller may read the task's proposals beside its own.
+  readonly mayInspect: (wired: WiredRead, caller: Caller, task: SubjectRef) => Promise<boolean>;
 }
 
-// The questions that wait on the caller's own thread, and on each task that thread started. Only
-// tasks knows which tasks those are, so the kernel learns nothing of them.
+// The caller's own open questions, and those of each task it may inspect. Reading one gives no say
+// over it: only who proposed it can take it back, which the kernel decides.
 export function buildListQuestions(
   options: ListQuestionsOptions,
 ): Operation<TasksScope, ListQuestionsInput, z.infer<typeof listQuestionsOutput>> {
@@ -77,12 +87,7 @@ export function buildListQuestions(
       fields: [],
     }),
     apply: async (tx, input) => {
-      const listed = await readListedQuestions(
-        tx,
-        options,
-        input,
-        findAskingThread(tx.action.cause),
-      );
+      const listed = await readListedQuestions(tx, options, input, tx.action);
 
       const proposals = listed
         .map((entry) =>
@@ -108,38 +113,59 @@ async function readListedQuestions(
   tx: ReadTx<TasksScope>,
   options: ListQuestionsOptions,
   input: ListQuestionsInput,
-  threadID: string | null,
+  caller: Caller,
 ): Promise<readonly ListedQuestion[]> {
-  if (threadID === null) {
-    return [];
-  }
+  const own = await readOwnQuestions(tx, options, caller);
 
-  const isOwnListed = input.by !== 'tasks';
-  const isTasksListed = input.by !== 'me';
-
-  const own = isOwnListed
-    ? await tx.readOpenQuestions({ type: THREAD_SUBJECT_TYPE, id: threadID })
-    : [];
-
-  const ofTasks = isTasksListed ? await readTaskQuestions(tx, options, threadID) : [];
-  const listed = [...own.map((question) => ({ question, task: null })), ...ofTasks];
+  const ofOwn = input.by === 'tasks' ? [] : own.map((question) => ({ question, task: null }));
+  const ofTasks = input.by === 'me' ? [] : await readTaskQuestions(tx, options, { caller, own });
+  const listed = [...ofOwn, ...ofTasks];
 
   return listed.toSorted((left, right) => left.question.raisedAtMs - right.question.raisedAtMs);
+}
+
+// Every question is the user's to answer, so the user reads what the named thread asked, whoever
+// proposed it. Anyone else reads what it proposed itself, in the work it does now.
+function readOwnQuestions(
+  tx: ReadTx<TasksScope>,
+  options: ListQuestionsOptions,
+  caller: Caller,
+): Promise<readonly OpenQuestion[]> {
+  if (!options.isOwner(caller.actor)) {
+    return tx.readOpenQuestions({ own: true });
+  }
+
+  const threadID = findAskingThread(caller.cause);
+
+  return threadID === null
+    ? Promise.resolve([])
+    : tx.readOpenQuestions({ type: THREAD_SUBJECT_TYPE, id: threadID });
+}
+
+interface Inspection {
+  readonly caller: Caller;
+  readonly own: readonly OpenQuestion[];
 }
 
 async function readTaskQuestions(
   tx: ReadTx<TasksScope>,
   options: ListQuestionsOptions,
-  threadID: string,
+  inspection: Inspection,
 ): Promise<readonly ListedQuestion[]> {
-  const started = await options.readStarted(tx, threadID);
+  const tasks = await options.readTasks(tx);
+
+  const ownIDs = new Set(inspection.own.map((question) => question.id));
 
   const listed: ListedQuestion[] = [];
 
-  for (const one of started) {
-    const questions = await tx.readOpenQuestions({ type: TASK_SUBJECT_TYPE, id: one.taskID });
+  for (const one of tasks) {
+    const subject = { type: TASK_SUBJECT_TYPE, id: one.taskID };
 
-    if (questions.length === 0) {
+    const asked = await tx.readOpenQuestions(subject);
+
+    const others = asked.filter((question) => !ownIDs.has(question.id));
+
+    if (others.length === 0 || !(await options.mayInspect(tx.wired, inspection.caller, subject))) {
       continue;
     }
 
@@ -147,7 +173,7 @@ async function readTaskQuestions(
 
     const task = pickEventWords(opened, parseDefinitionWords)?.name ?? one.taskID;
 
-    for (const question of questions) {
+    for (const question of others) {
       listed.push({ question, task });
     }
   }

@@ -18,13 +18,13 @@ import type {
   Question,
   QuestionID,
   QuestionReason,
-  QuestionsFilter,
   WithdrawnBy,
 } from '../types.ts';
 import { answerQuestion } from './answer-question.ts';
 import { claimQuestion, readCurrentCard, readQuestionRow } from './claim-question.ts';
 import { closeQuestion } from './close-question.ts';
 import { buildQuestion, buildStoredDescription } from './decisions/build-question.ts';
+import { isAskedBy } from './decisions/is-asked-by.ts';
 import { isCausedBy } from './decisions/is-caused-by.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
@@ -227,7 +227,7 @@ async function readQuestions(
   ktx: KernelReadTx,
   context: KernelContext,
   parts: KernelParts,
-  filter: QuestionsFilter & { readonly uses?: SubjectRef },
+  filter: Parameters<Questions['read']>[1],
 ): Promise<readonly Question[]> {
   const rows = await ktx.db
     .selectFrom('kernel_questions')
@@ -244,6 +244,11 @@ async function readQuestions(
   const cause = filter.cause;
   const uses = filter.uses;
 
+  const asker =
+    filter.asker === undefined
+      ? undefined
+      : { ...filter.asker, isAdded: context.findLifetime(filter.asker.actorID) !== null };
+
   for (const row of rows.filter((asked) => uses === undefined || isUsing(asked, uses))) {
     const action = await parts().actions.readActionFacts(
       ktx,
@@ -252,7 +257,10 @@ async function readQuestions(
 
     const caused = cause === undefined || (action !== null && isCausedBy(action.cause, cause));
 
-    if (action !== null && caused) {
+    const owned =
+      asker === undefined || (action !== null && isAskedBy(action, asker, context.workTypes));
+
+    if (action !== null && caused && owned) {
       // An open question about an unknown send draws its card now and its reason holds no words, so
       // it needs nothing from the sealed payload.
       const raised: RaisedText =

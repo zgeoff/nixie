@@ -229,6 +229,13 @@ export interface CreateTasksOptions {
   // The models that the user marked for tasks.
   readonly listModels: WiredReadPort<[], readonly NamedModel[]>;
 
+  // Whether the caller of proposals_list may read a task's open proposals beside its own, such as
+  // under a grant the user gave it. It gives no say over them. Left out, no caller reads another's.
+  readonly mayInspectProposals?: WiredReadPort<
+    [caller: Pick<ActionOrigin, 'actor' | 'cause'>, task: SubjectRef],
+    boolean
+  >;
+
   // Checks the skills that a task is given. Left out, no task can be given a list of them.
   readonly pickSkills?: WiredReadPort<
     [action: Pick<ActionOrigin, 'actor' | 'cause'>, names: readonly string[]],

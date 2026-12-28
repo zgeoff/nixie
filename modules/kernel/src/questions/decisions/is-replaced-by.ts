@@ -1,6 +1,6 @@
 import type { SubjectRef } from '../../core-tier/types.ts';
+import { isAskedBy } from './is-asked-by.ts';
 import { isCausedBy } from './is-caused-by.ts';
-import { isSameWork } from './is-same-work.ts';
 import type { AskingWork } from './is-same-work.ts';
 
 export interface ReplaceCandidate {
@@ -30,8 +30,5 @@ export function isReplacedBy(
     return false;
   }
 
-  return (
-    asker === null ||
-    (candidate.actorID === asker.actorID && isSameWork(candidate, asker, workTypes))
-  );
+  return asker === null || isAskedBy(candidate, asker, workTypes);
 }

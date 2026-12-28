@@ -10,8 +10,25 @@ import { startTestBoard } from './test-utils/start-test-board.ts';
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
+    subjects: {
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+      helper: { shortIDPrefix: 'hlp', forget: 'plain' },
+      round: { shortIDPrefix: 'rnd', forget: 'plain', identifiesWork: true },
+    },
     migrations: [],
+  });
+
+  const mine = kit.operation({
+    description: 'Lists what the caller proposed.',
+    input: z.object({}),
+    output: z.array(z.string()),
+    impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
+    describe: () => ({ sentence: 'List your proposals.', fields: [] }),
+    apply: async (tx) => {
+      const own = await tx.readOpenQuestions({ own: true });
+
+      return done(own.map((question) => question.shortID));
+    },
   });
 
   const plant = kit.operation({
@@ -24,7 +41,7 @@ async function setupTest() {
   });
 
   const garden = kit.feature({
-    operations: { 'garden.plant': plant },
+    operations: { 'garden.plant': plant, 'garden.mine': mine },
     projections: [
       kit.projection({
         name: 'beds',
@@ -51,9 +68,43 @@ async function setupTest() {
 
       return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
     },
+
+    // Two added actors, each of which works under one lifetime.
+    findActor: (actorID) =>
+      actorID === 'iris' || actorID === 'juniper'
+        ? {
+            state: 'active',
+            actor: { id: actorID, label: actorID },
+            lifetime: { type: 'garden.helper', id: actorID },
+          }
+        : { state: 'missing' },
   });
 
+  const callAs = (actorID: string, round: string | null) =>
+    testHost.host.capability(
+      { id: actorID, label: actorID },
+      ['garden.plant', 'garden.mine', 'kernel.withdraw'],
+      { cause: round === null ? [] : [{ type: 'garden.round', id: round }] },
+    );
+
   return {
+    proposeAs: async (actorID: string, round: string | null) => {
+      const asked = await callAs(actorID, round).act('garden.plant', { seeds: 'carrots' });
+
+      invariant(asked.kind === 'asked', `the plant asks, got ${asked.kind}`);
+
+      return asked.shortID;
+    },
+    listOwn: async (actorID: string, round: string | null) => {
+      const listed = await callAs(actorID, round).act('garden.mine', {});
+
+      invariant(listed.kind === 'done', `the listing runs, got ${listed.kind}`);
+
+      return listed.value;
+    },
+    withdrawAs: (actorID: string, round: string | null, proposalID: string) =>
+      callAs(actorID, round).act('kernel.withdraw', { proposalID }),
+    readOwnOutsideAction: () => testHost.read(garden, (tx) => tx.readOpenQuestions({ own: true })),
     digBed: () =>
       testHost.write(garden, async (tx) => {
         const bed = tx.newSubject('garden.bed');
@@ -180,6 +231,57 @@ test('#readOpenQuestions leaves out a question once it expired', async () => {
   const open = await ctx.readFor(north.id);
 
   expect(open).toStrictEqual([]);
+});
+
+test('#readOpenQuestions lists as its own what the same actor proposed in the same work', async () => {
+  const ctx = await setupTest();
+  const friday = await ctx.proposeAs('iris', 'friday');
+  const monday = await ctx.proposeAs('iris', 'monday');
+  const other = await ctx.proposeAs('juniper', 'friday');
+
+  const listed = {
+    friday: await ctx.listOwn('iris', 'friday'),
+    monday: await ctx.listOwn('iris', 'monday'),
+    other: await ctx.listOwn('juniper', 'friday'),
+
+    // The lifetime that all of an added actor's work shares is no assignment.
+    noRound: await ctx.listOwn('iris', null),
+  };
+
+  expect(listed).toStrictEqual({ friday: [friday], monday: [monday], other: [other], noRound: [] });
+});
+
+test('#readOpenQuestions lists as its own exactly what the caller may take back', async () => {
+  const ctx = await setupTest();
+  const friday = await ctx.proposeAs('iris', 'friday');
+  const monday = await ctx.proposeAs('iris', 'monday');
+  const refused = await ctx.withdrawAs('iris', 'friday', monday);
+  const withdrawn = await ctx.withdrawAs('iris', 'friday', friday);
+  const listed = await ctx.listOwn('iris', 'friday');
+
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { code: 'not-yours' } });
+
+  expect({ withdrawn, listed }).toStrictEqual({
+    withdrawn: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { status: 'withdrawn' },
+      sources: [],
+      changed: friday,
+    },
+    listed: [],
+  });
+});
+
+test('#readOpenQuestions gives a read outside any action nothing as its own', async () => {
+  const ctx = await setupTest();
+  const north = await ctx.digBed();
+
+  await ctx.askToPlant(north.id);
+
+  const own = await ctx.readOwnOutsideAction();
+
+  expect(own).toStrictEqual([]);
 });
 
 test("#readOpenQuestions refuses a subject that is neither the feature's own nor in its action's cause", async () => {

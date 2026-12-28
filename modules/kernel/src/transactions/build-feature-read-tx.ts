@@ -42,6 +42,13 @@ export function buildFeatureReadTx(tx: ReadTransaction, scope: FeatureTxScope): 
     readSubjectState: (subject) => scope.log.readSubjectState(tx, subject),
     derived: { read: (eventID, name) => readOwnDerived(tx, scope, eventID, name) },
     readOpenQuestions: (about) => {
+      // The action's own actor and cause, so a feature can't ask as another caller.
+      if ('own' in about) {
+        return scope.readOpenQuestions(tx, {
+          asker: { actorID: scope.actorID, cause: scope.cause },
+        });
+      }
+
       if ('uses' in about) {
         const used = about.uses;
 

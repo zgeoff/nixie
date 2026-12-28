@@ -12,7 +12,7 @@ test('it refuses a list that holds a tool that changes any task, so no task give
   expect(() => readTaskTools({ options })).toThrow('tasks_change');
 });
 
-test.each(['tasks.list', 'tasks.create', 'tasks.stop'])(
+test.each(['tasks.list', 'tasks.create', 'tasks.stop', 'tasks.questions'])(
   'it lets a task be given %s',
   (operation) => {
     const tool = { name: operation.replace('.', '_'), operation, broughtBy: null, canRun: true };

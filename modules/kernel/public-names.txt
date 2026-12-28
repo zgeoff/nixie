@@ -874,6 +874,7 @@
 @heynixie/kernel ReadTx.readLastForgetSeq
 @heynixie/kernel ReadTx.readOpenActionCounts
 @heynixie/kernel ReadTx.readOpenQuestions
+@heynixie/kernel ReadTx.readOpenQuestions.own
 @heynixie/kernel ReadTx.readOpenQuestions.seenAtMs
 @heynixie/kernel ReadTx.readOpenQuestions.uses
 @heynixie/kernel ReadTx.readOwnActions

@@ -201,7 +201,7 @@ export interface ReadTx<S extends Scope> {
   // first, each with when a client first showed its card, or null. The subject is one of this
   // feature's own, and a cause may also be one in the cause of the action that reads.
   readonly readOpenQuestions: (
-    about: SubjectRef | { readonly uses: SubjectRef },
+    about: SubjectRef | { readonly uses: SubjectRef } | { readonly own: true },
   ) => Promise<readonly (Question & { readonly seenAtMs: number | null })[]>;
 
   // The newest actions of one of this feature's own operations first, at most limit of them, each

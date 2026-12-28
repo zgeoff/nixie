@@ -41,6 +41,9 @@ export const KEPT_AREAS = ['time', ...KEPT_OPERATIONS] as const;
 export const LIST_TASKS_OPERATION = 'tasks.list';
 export const CREATE_TASK_OPERATION = 'tasks.create';
 
+// Reads the caller's own proposals, and those it was allowed to inspect.
+export const LIST_PROPOSALS_OPERATION = 'tasks.questions';
+
 // The operations of tasks that a task gets only when its list has them written out in full, because each
 // lets it act on other tasks. No area holds them, and neither does everything a task may use.
 export const NAMED_ONLY_OPERATIONS = [CREATE_TASK_OPERATION, 'tasks.stop'] as const;

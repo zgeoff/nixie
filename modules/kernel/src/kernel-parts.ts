@@ -563,7 +563,10 @@ export interface Questions {
   readonly readClosed: (ktx: KernelReadTx, actionID: ActionID) => Promise<ClosedQuestion | null>;
   readonly read: (
     ktx: KernelReadTx,
-    filter: QuestionsFilter & { readonly uses?: SubjectRef },
+    filter: QuestionsFilter & {
+      readonly uses?: SubjectRef;
+      readonly asker?: { readonly actorID: string; readonly cause: readonly SubjectRef[] };
+    },
   ) => Promise<readonly Question[]>;
   readonly readOpen: (ktx: KernelReadTx, about: QuestionsAbout) => Promise<OpenQuestions>;
 

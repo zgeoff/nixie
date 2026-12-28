@@ -19,7 +19,7 @@ import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { createTasks } from '@heynixie/tasks';
 import type { NamedModel, TaskAccount } from '@heynixie/tasks';
-import { threads } from '@heynixie/threads';
+import { findAskingThread, threads } from '@heynixie/threads';
 import type { PastedSpan, Recent } from '@heynixie/threads';
 import { buildChores, buildPost, buildYard } from '@heynixie/threads/test-utils';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
@@ -186,6 +186,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       time: TIME_OPERATIONS,
       ownerName: 'your human',
       isOwner: (actor) => actor.id === USER.id,
+      mayInspectProposals: (_wired, caller) =>
+        Promise.resolve(findAskingThread(caller.cause) === 'conversation'),
       findPrice: () => Promise.resolve(prices.dollarsEach),
       rules: {
         offer: (wired, task, grant, cause) =>

@@ -205,7 +205,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // Only what starts a task picks its model, so a task gets it with tasks.create alone.
     'models.list-for-tasks': threads,
     'tasks.message': ['conversation', 'calls'],
-    'tasks.questions': ['you', 'conversation'],
+    'tasks.questions': ['you', ...threads],
 
     // Each shares its tool name with tasks.message, so only one of the three goes to each caller.
     'tasks.send': ['tasks'],

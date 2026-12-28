@@ -6,7 +6,7 @@ import { findAskingThread, threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { DEFAULT_SLOTS, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { buildListQuestions } from '../operations/build-list-questions.ts';
-import type { StartedTask } from '../operations/build-list-questions.ts';
+import type { ProposingTask } from '../operations/build-list-questions.ts';
 import { buildReadWakeLimit } from '../operations/build-read-wake-limit.ts';
 import { buildSetWakeLimit } from '../operations/build-set-wake-limit.ts';
 import { readWakeLimit } from '../settings/read-wake-limit.ts';
@@ -84,7 +84,7 @@ export function createTasks(options: CreateTasksOptions) {
     name: 'tasks',
     subjects: {
       task: { shortIDPrefix: 'tsk', forget: 'never' },
-      run: { shortIDPrefix: 'trn', forget: 'plain' },
+      run: { shortIDPrefix: 'trn', forget: 'plain', identifiesWork: true },
       settings: { shortIDPrefix: 'tse', forget: 'plain' },
     },
     migrations: WORK_MIGRATIONS,
@@ -124,7 +124,13 @@ export function createTasks(options: CreateTasksOptions) {
       'tasks.questions': kit.operation(
         buildListQuestions({
           toToolName: options.toToolName,
-          readStarted: (tx, threadID) => readStarted(tx, options.threadID, threadID),
+          isOwner: options.isOwner,
+          readTasks,
+          mayInspect: async (wired, caller, task) => {
+            const allowed = await options.mayInspectProposals?.(wired, caller, task);
+
+            return allowed ?? false;
+          },
         }),
       ),
       'tasks.forget': kit.operation(buildForgetTask(parts)),
@@ -253,16 +259,7 @@ function canStop(homeID: string, by: Pick<ActionOrigin, 'actor' | 'cause'>): boo
   return threadID === null || threadID === homeID;
 }
 
-// The conversation answers for every task, also for one that another task started.
-async function readStarted(
-  tx: ReadTx<TasksScope>,
-  homeID: string,
-  threadID: string,
-): Promise<readonly StartedTask[]> {
-  if (threadID !== homeID) {
-    return [];
-  }
-
+async function readTasks(tx: ReadTx<TasksScope>): Promise<readonly ProposingTask[]> {
   const rows = await tx.db
     .selectFrom('tasks_tasks')
     .select(['task_id', 'definition_event_id'])

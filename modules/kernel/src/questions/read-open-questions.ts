@@ -1,8 +1,8 @@
 import type { KernelParts, KernelReadTx } from '../kernel-parts.ts';
 import type { OpenQuestions, QuestionsAbout } from './types.ts';
 
-// The open questions whose held action names the subject in its cause, or uses it, oldest first, each
-// with when a client first showed its card.
+// The open questions whose held action names the subject in its cause, or uses it, or that the asker
+// proposed, oldest first, each with when a client first showed its card.
 export async function readOpenQuestions(
   ktx: KernelReadTx,
   parts: KernelParts,
@@ -10,7 +10,7 @@ export async function readOpenQuestions(
 ): Promise<OpenQuestions> {
   const questions = await parts().questions.read(ktx, {
     state: 'open',
-    ...('uses' in about ? { uses: about.uses } : { cause: about }),
+    ...toFilter(about),
   });
 
   const rows = await ktx.db
@@ -28,4 +28,12 @@ export async function readOpenQuestions(
   }
 
   return open;
+}
+
+function toFilter(about: QuestionsAbout) {
+  if ('asker' in about) {
+    return { asker: about.asker };
+  }
+
+  return 'uses' in about ? { uses: about.uses } : { cause: about };
 }

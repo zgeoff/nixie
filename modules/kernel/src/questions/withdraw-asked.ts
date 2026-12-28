@@ -1,7 +1,7 @@
 import type { ActionView } from '../act/types.ts';
 import type { KernelParts, KernelWriteTx } from '../kernel-parts.ts';
 import { closeQuestion } from './close-question.ts';
-import { isSameWork } from './decisions/is-same-work.ts';
+import { isAskedBy } from './decisions/is-asked-by.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 
 export type WithdrawnAsked = 'withdrawn' | 'closed' | 'not-yours' | 'not-withdrawable';
@@ -11,8 +11,7 @@ interface Withdrawing {
   readonly workTypes: ReadonlySet<string>;
 }
 
-// Takes a question back for whoever asked it: the same actor, in the same work, so one thread can't
-// take back what another asked.
+// Takes a question back for whoever asked it, so one thread can't take back what another asked.
 export async function withdrawAsked(
   ktx: KernelWriteTx,
   parts: KernelParts,
@@ -34,7 +33,10 @@ export async function withdrawAsked(
     QUESTION_SCHEMAS.actionID.parse(row.action_id),
   );
 
-  if (action?.actor.id !== by.asker.actor.id || !isSameWork(action, by.asker, by.workTypes)) {
+  const asker = { actorID: by.asker.actor.id, cause: by.asker.cause, isAdded: by.asker.isAdded };
+  const asked = action === null ? null : { actorID: action.actor.id, cause: action.cause };
+
+  if (asked === null || !isAskedBy(asked, asker, by.workTypes)) {
     return 'not-yours';
   }
 
