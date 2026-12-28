@@ -24,6 +24,10 @@ export async function readTurnState(
   }
 
   if (newest.kind === 'turn-ended') {
+    if (newest.silent) {
+      return 'silent';
+    }
+
     return newest.outcome === 'interrupted' ? 'interrupted' : 'over';
   }
 

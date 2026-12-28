@@ -359,6 +359,22 @@ test('#readTurnState tells an open turn from one that is over or interrupted, an
   ]);
 });
 
+test('#readTurnState tells a turn that ended silently from one with an empty reply', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] }, { text: '' });
+
+  await ctx.say('Dig.');
+  await ctx.settle();
+
+  const silent = await ctx.readTurnState('bed');
+
+  await ctx.say('Dig again.');
+  await ctx.settle();
+
+  expect([silent, await ctx.readTurnState('bed')]).toStrictEqual(['silent', 'over']);
+});
+
 test('#readTurnState tells a request that is out, also on a second try, from a wait between tries', async () => {
   const ctx = await setupTest();
 

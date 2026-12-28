@@ -20,7 +20,7 @@ export async function readIdleRun(
 
   const turn = await parts.work.readTurnState(tx.wired, run.thread_id);
 
-  if (turn !== 'over') {
+  if (turn !== 'over' && turn !== 'silent') {
     return null;
   }
 

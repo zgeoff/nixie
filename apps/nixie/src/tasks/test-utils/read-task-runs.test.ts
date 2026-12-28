@@ -412,6 +412,48 @@ test('it ends a one-off once the wait it set itself lapses, and reports what it 
   });
 });
 
+test('it ends a one-off whose last turn ended silently once the wait it set itself lapses', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'post.arrived', match: {} }, until: '2027-03-02T20:00' },
+        },
+      ],
+      when: ctx.isFor('Tiles'),
+    },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }], when: ctx.isFor('Tiles') },
+  );
+
+  const taskID = await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Read the letters about the tiles.',
+    actions: ['post.arrived', 'triggers_set'],
+  });
+
+  await ctx.pass(119 * 60_000);
+
+  const waiting = await readTask(ctx, taskID);
+
+  await ctx.pass(2 * 60_000);
+
+  const after = await readTask(ctx, taskID);
+  const listed = await readTaskRuns(ctx, { taskID });
+
+  expect({
+    waiting: waiting.state,
+    after: { state: after.state, report: after.report },
+    runs: listed.runs,
+  }).toStrictEqual({
+    waiting: 'waiting',
+    after: { state: 'done', report: null },
+    runs: [expect.objectContaining({ outcome: 'done', turns: 2 })],
+  });
+});
+
 test('it keeps a one-off with a schedule for its next start once the wait of one run lapses', async () => {
   const ctx = await setupTest();
 
