@@ -9,7 +9,7 @@ interface NamedCopy extends CopyName, SizedCopy {
   readonly writtenAtMs: number;
 }
 
-// The whole copies beside the store, newest first: by when each was written, then, of two written at
+// The whole copies beside the store, newest first: by the date of each data file, then, of two written at
 // once, the one with more migrations, then the later of two that hold as many. A copy taken after a
 // restore of older data holds fewer migrations than one from before it.
 export function readUpgradeCopies(dataPath: string): readonly NamedCopy[] {
@@ -34,7 +34,8 @@ export function readUpgradeCopies(dataPath: string): readonly NamedCopy[] {
 
           // What removing it frees, which a volume that compresses makes less than its size.
           bytes: files.reduce((sum, file) => sum + file.blocks * 512, 0),
-          writtenAtMs: Math.max(0, ...files.map((file) => file.mtimeMs)),
+          writtenAtMs:
+            statSync(join(parent, name, COPY_FILES.data), { throwIfNoEntry: false })?.mtimeMs ?? 0,
         },
       ];
     })
