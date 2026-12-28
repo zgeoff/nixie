@@ -12,7 +12,7 @@ import { readActivityPage } from './read-activity-page.ts';
 
 // One actor with two assignments, each a round in its cause. The gate shows a caller the actions of
 // its own round and those done outside any round.
-async function setupTest(config: { isUngated?: boolean } = {}) {
+async function setupTest(config: { isUngated?: boolean; isAsking?: boolean } = {}) {
   const kit = defineFeature<object>()({
     name: 'diary',
     subjects: { round: { shortIDPrefix: 'rnd', forget: 'plain' } },
@@ -48,12 +48,17 @@ async function setupTest(config: { isUngated?: boolean } = {}) {
       { id: 'helper', label: 'the helper' },
     ],
     ...(config.isUngated === true ? {} : { canReadAction: canReadOwnRound }),
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: config.isAsking === true && input.operation === 'diary.write' ? 'ask' : 'allow',
+        reason: { text: 'the diary rules', credits: [] },
+      }),
   });
 
   // The helper in one of its rounds, with the one operation the test grants it.
   const helperIn = (
     round: string,
-    operation: 'diary.write' | 'kernel.activity' | 'kernel.result',
+    operation: 'diary.write' | 'kernel.activity' | 'kernel.questions' | 'kernel.result',
   ) =>
     host.host.capability({ id: 'helper', label: 'the helper' }, [operation], {
       cause: [{ type: 'diary.round', id: round } satisfies SubjectRef],
@@ -77,6 +82,22 @@ async function setupTest(config: { isUngated?: boolean } = {}) {
       const records = page.value.records.map((record) => record.summary?.sentence ?? null);
 
       return { ...page.value, records };
+    },
+
+    // A write that waits on the user's answer.
+    askIn: async (round: string, line: string) => {
+      const asking = await helperIn(round, 'diary.write').act('diary.write', { line });
+
+      invariant(asking.kind === 'asked', `the write ended ${asking.kind}`);
+
+      return asking.actionID;
+    },
+    readQuestionsIn: async (round: string) => {
+      const listed = await helperIn(round, 'kernel.questions').act('kernel.questions', {});
+
+      invariant(listed.kind === 'done', `the question read ended ${listed.kind}`);
+
+      return listed.value;
     },
     readResultIn: (round: string, actionID: ActionID) =>
       helperIn(round, 'kernel.result').act('kernel.result', { actionID }),
@@ -261,4 +282,37 @@ test('it stops a gated read at its scan limit and reads on from there', async ()
 
   expect(first).toMatchObject({ records: [], hasMore: true, isStoppedEarly: true });
   expect(second).toMatchObject({ records: [{ operation: 'diary.write' }], hasMore: false });
+});
+
+test('it lists no open action the caller may not see', async () => {
+  const ctx = await setupTest({ isAsking: true });
+
+  await ctx.askIn('monday', 'the safe code');
+
+  const page = await ctx.readIn('friday', { state: 'open' });
+
+  expect(page.records).toStrictEqual([]);
+});
+
+test('it lists only the cards of actions the caller may see', async () => {
+  const ctx = await setupTest({ isAsking: true });
+
+  await ctx.askIn('monday', 'the safe code');
+
+  const mine = await ctx.askIn('friday', 'water the fern');
+  const questions = await ctx.readQuestionsIn('friday');
+
+  expect(questions.map((question) => question.actionID)).toStrictEqual([mine]);
+  expect(JSON.stringify(questions)).not.toContain('safe code');
+});
+
+test('it lists every card to the user', async () => {
+  const ctx = await setupTest({ isAsking: true });
+
+  await ctx.askIn('monday', 'the safe code');
+  await ctx.askIn('friday', 'water the fern');
+
+  const listed = await ctx.host.capability().act('kernel.questions', {});
+
+  expect(listed).toMatchObject({ kind: 'done', value: [expect.anything(), expect.anything()] });
 });
