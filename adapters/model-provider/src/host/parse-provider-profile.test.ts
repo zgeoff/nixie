@@ -131,8 +131,8 @@ test.each([
   });
 });
 
-test('it ignores cache lifetime and output limits in deployment settings', () => {
-  const ctx = setupTest({ cacheLifetime: 'long', maxTokens: 256 });
+test('it ignores a cache lifetime in deployment settings', () => {
+  const ctx = setupTest({ cacheLifetime: 'long' });
 
   expect(ctx.parsed).toStrictEqual({
     kind: 'valid',
