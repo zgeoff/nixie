@@ -102,8 +102,8 @@ const weekly = await work.schedule({
 });
 // → { instructionID: 'weekly' }
 
-// The scheduler starts independent work for the same agent.
-const check = await work.start({ instructionID: weekly.instructionID, firingID: friday });
+// The scheduler starts an occurrence for the same agent.
+const check = await work.startOccurrence({ instructionID: weekly.instructionID, firingID: friday });
 // → { workID: 'check', agentID: 'usual' }
 
 // A blind review starts fresh. Share only the quote and question.
@@ -141,6 +141,8 @@ interface Assignment {
   readonly inboxID: string;
   readonly agentID: string;
   readonly instructionID: string | null;
+  readonly originMessageID: string | null;
+  readonly returnTo: { readonly workID: string; readonly wake: boolean } | null;
   readonly report: (Omit<Publication, 'messageID'> & { readonly wake: boolean }) | null;
 }
 ```
@@ -206,6 +208,9 @@ interface Assignment {
   erases the report but retains a receipt without its text so a replay cannot publish it again.
 
 ## Designer's calls and assumptions
+
+For work that should return to the calling agent without a visible report, see
+[how the assistant picks up the result](work-in-a-thread/continuity.md#contracts-for-review).
 
 These are recommendations for [the architecture review](https://linear.app/zgeoff/issue/GEO-3088).
 

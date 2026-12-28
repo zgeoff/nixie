@@ -75,6 +75,10 @@ taking it over.
 
 ## Leave work running
 
+You can [pick up an overnight comparison](work-in-a-thread/continuity.md) by asking which sailing
+the assistant would take. The chat can use an answer you asked it to keep for later without
+interrupting you when it arrives.
+
 You can schedule a check in the same thread each Friday or start a fresh thread for each check. In a
 standing instruction, tell the agent what to check, when to start and where to send the result.
 Between Fridays, leave a message on the standing instruction. The agent receives it once, when the
