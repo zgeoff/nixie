@@ -20,9 +20,9 @@ choose a different model for the conversation, for tasks and for small requests.
 3. Paste the token or key. If it expires, fill in "Last day it works, if it has one".
 4. Press "Save the key", and use your passkey.
 
-When a transcript opens near the last day of the conversation provider's key, nixie asks the
-assistant to warn you. Keep track of expiry dates yourself. The assistant may miss the warning, and
-nixie skips providers used only for tasks or small requests.
+Keep track of expiry dates yourself. When a transcript opens near the last day of the conversation
+provider's key, nixie asks the assistant to warn you. The assistant may miss the warning, and nixie
+skips providers used only for tasks or small requests.
 
 For the ChatGPT plan, open the address on any device, sign in and type the code. nixie goes on by
 itself when you finish.

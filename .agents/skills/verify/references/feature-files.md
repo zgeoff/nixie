@@ -57,7 +57,7 @@ bun verify browser snapshot --until-text 'wave.png'
 Keep both short IDs from the same code run (`made_with_id`). The table has 9 bytes and the picture
 is a PNG. Forget the picture on the filtered page. Compare events by sequence number before and
 after. Only the picture's events should lose their payloads and change to `erased = 1`. Check that
-the full list still shows the table with its "Sent to you" mark:
+the full list still shows the table with its "Sent to you" mark.
 
 ```wringer
 bun verify db query "select made_with_id, short_id, media_type, bytes from files_files join events_short_ids on subject_id = file_id where subject_type = 'files.file' and made_with_type = 'code.run' order by saved_seq desc"
@@ -71,7 +71,7 @@ bun verify db query "select seq, subject_type, short_id, kind, erased, payload i
 ```
 
 To check that the table's bytes survived, queue this reply with the table's short ID and send a
-message. Look for `high,low` in the program's output in `bun verify model input`:
+message. Look for `high,low` in the program's output in `bun verify model input`.
 
 ```wringer
 bun verify action script-reply --code-run '{"language":"bash","program":"cat tides.csv","files":[{"path":"tides.csv","file":"<short ID>"}]}' --text 'I read the table.'

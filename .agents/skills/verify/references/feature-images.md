@@ -13,7 +13,7 @@ each picture in one library, which the user browses on the Images page.
   with "Forgotten" on its link.
 - settings: under "Drawing settings", the user saves a key for each provider, chooses a model for
   each profile and picks the default profile. The profile shows catalog prices when available. The
-  user can't edit prices here. The section stands open while no provider is connected.
+  user can't edit prices here. The section stays open while no provider is connected.
 - photo: the assistant asks before a photo of the user's goes to a provider. The approval card shows
   the photo.
 
