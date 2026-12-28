@@ -1,20 +1,25 @@
 import type { WorkerContext } from '@heynixie/kernel';
-import { CODING_KINDS, SERVICE_SUBJECT_TYPE } from '../constants.ts';
+import { CODING_KINDS } from '../constants.ts';
 import { writeCodingEvent } from '../record/write-coding-event.ts';
 import { readFollowed } from '../state/read-followed.ts';
 import { readService } from '../state/read-service.ts';
 import type { CodingParts, CodingScope, SessionRow, TrailEvent } from '../types.ts';
+import { pickHeldCursor } from './pick-held-cursor.ts';
 import { readTrailPage } from './read-trail-page.ts';
+import type { TrailPlace } from './types.ts';
 import { writeTrailEvents } from './write-trail-events.ts';
+import { writeTrailPlace } from './write-trail-place.ts';
 
 type Context = WorkerContext<CodingScope>;
 
 // Reads each newly followed session's own events from the place that its start took. The shared read
-// starts behind that place only when it follows nothing else yet.
+// starts behind that place only when it follows nothing else yet. The place held in memory is saved
+// first, so a later start never reads events from before the session was followed as its news.
 export async function readNewSessions(
   context: Context,
   parts: CodingParts,
   followed: readonly SessionRow[],
+  place: TrailPlace | null,
 ): Promise<void> {
   const fresh = followed.filter((session) => session.cursor !== null);
   const last = fresh.at(-1);
@@ -26,12 +31,17 @@ export async function readNewSessions(
   await context.write(async (tx) => {
     const service = await readService(tx);
 
-    if (service !== null && (service.cursor === null || fresh.length === followed.length)) {
-      await tx.append({
-        kind: CODING_KINDS.trailRead,
-        subject: { type: SERVICE_SUBJECT_TYPE, id: service.serviceID },
-        clear: { cursor: last.cursor },
-      });
+    if (service === null) {
+      return;
+    }
+
+    const cursor =
+      service.cursor === null || fresh.length === followed.length
+        ? last.cursor
+        : pickHeldCursor(service, place);
+
+    if (cursor !== null && cursor !== service.cursor) {
+      await writeTrailPlace(tx, service.serviceID, cursor);
     }
   });
 

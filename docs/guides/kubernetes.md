@@ -94,7 +94,9 @@ cause. The component never changes that job once it exists, so delete it with `k
 
 ## Upgrade
 
-1. Read the release notes for a setting that came or went.
+1. Read the release notes for a setting that came or went. Check that the volume has
+   [room for the upgrade](../runbooks/backup-and-restore.md#make-room-for-an-upgrade), because
+   Kubernetes stops the old release before the new one can refuse to start.
 2. Change the version of the component, and `image` with its digest, then run `pulumi up`.
 
    Expect: the StatefulSet updated, and your browser still signed in. A changed setting or secret

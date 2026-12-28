@@ -1,32 +1,62 @@
-import { closeSync, fsyncSync, openSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, fsyncSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
-import type { Clock, IDSource } from '@heynixie/kernel';
+import type { UpgradeRefusal } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
-import { parseCopyName } from './parse-copy-name.ts';
-import type { CopyName } from './parse-copy-name.ts';
+import { clearCopyRoom } from './clear-copy-room.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
+import { readUpgradeCopies } from './read-upgrade-copies.ts';
 import { removePartialCopies } from './remove-partial-copies.ts';
-
-export interface UpgradeCopyRequest {
-  readonly dataPath: string;
-  readonly clock: Clock;
-  readonly ids: IDSource;
-}
+import { removeUpgradeCopy } from './remove-upgrade-copy.ts';
+import type { UpgradeCopyRequest } from './types.ts';
 
 // Copies the store beside it, named for its schema version, with its keys in a file apart, and keeps
-// the 3 of the highest versions. Until an upgrade starts well, each start reuses the copy it took.
-export async function writeUpgradeCopy(store: Store, request: UpgradeCopyRequest): Promise<void> {
+// one earlier copy. Until an upgrade starts well, each start reuses the copy it took. It refuses, with
+// the store and every copy as they were, when the volume has no room for the upgrade.
+export async function writeUpgradeCopy(
+  store: Store,
+  request: UpgradeCopyRequest,
+): Promise<UpgradeRefusal | null> {
   const lineID = await store.readLineID();
   const kept = await readMarkedCopy(request.dataPath, lineID);
 
-  const folder = await (kept === null
-    ? writeVersionCopy(store, request)
-    : Promise.resolve(kept.folder));
+  if (kept !== null) {
+    removeOtherCopies(request, kept.folder);
+
+    return null;
+  }
+
+  const refusal = await clearCopyRoom(store, request);
+
+  if (refusal !== null) {
+    return refusal;
+  }
+
+  const folder = await writeVersionCopy(store, request);
 
   removeOtherCopies(request, folder);
+
+  return null;
+}
+
+// The copy just taken stays, even beside one of a higher version, and so does the newest of the
+// others, for the way back past one more upgrade. Only the copy just taken keeps its keys.
+function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
+  const [newest, ...rest] = readUpgradeCopies(request.dataPath).filter(
+    (copy) => copy.name !== basename(folder),
+  );
+
+  if (newest !== undefined) {
+    rmSync(join(dirname(request.dataPath), newest.name, COPY_FILES.apart), { force: true });
+  }
+
+  for (const copy of rest) {
+    removeUpgradeCopy(request, copy, 'older');
+  }
+
+  removePartialCopies(request.dataPath);
 }
 
 async function writeVersionCopy(store: Store, request: UpgradeCopyRequest): Promise<string> {
@@ -65,26 +95,10 @@ async function writeVersionCopy(store: Store, request: UpgradeCopyRequest): Prom
 // the number after the last of them.
 function resolveFreeFolder(dataPath: string, ran: number): string {
   const first = `${dataPath}.schema-${String(ran)}`;
-  const same = readCopies(dataPath).filter((copy) => copy.ran === ran);
+  const same = readUpgradeCopies(dataPath).filter((copy) => copy.ran === ran);
   const last = Math.max(0, ...same.map((copy) => copy.taken));
 
   return last === 0 ? first : `${first}-${String(last + 1)}`;
-}
-
-interface NamedCopy extends CopyName {
-  readonly name: string;
-}
-
-// The whole copies beside the store, newest first: by how many migrations each holds, then the later
-// of two that hold as many.
-function readCopies(dataPath: string): readonly NamedCopy[] {
-  return readdirSync(dirname(dataPath))
-    .flatMap((name) => {
-      const parsed = parseCopyName(basename(dataPath), name);
-
-      return parsed === null ? [] : [{ name, ...parsed }];
-    })
-    .toSorted((left, right) => right.ran - left.ran || right.taken - left.taken);
 }
 
 // On disk, with the folder that names it, before the first migration runs.
@@ -100,34 +114,4 @@ function writeMark(path: string, text: string): void {
     fsyncSync(file);
     closeSync(file);
   }
-}
-
-const KEPT_COPIES = 3;
-
-// The copy just taken stays even when copies of a higher version sit beside it, as they do after a
-// restore of older data. Beside it stay the last 2 others of its own version, which hold other data,
-// and the 2 of the highest versions among the rest. Only the copy just taken keeps its keys.
-function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
-  const parent = dirname(request.dataPath);
-  const copies = readCopies(request.dataPath);
-  const taken = basename(folder);
-  const ran = copies.find((copy) => copy.name === taken)?.ran;
-  const others = copies.filter((copy) => copy.name !== taken);
-
-  const kept = new Set([
-    ...others.filter((copy) => copy.ran === ran).slice(0, KEPT_COPIES - 1),
-    ...others.filter((copy) => copy.ran !== ran).slice(0, KEPT_COPIES - 1),
-  ]);
-
-  for (const copy of others) {
-    const path = join(parent, copy.name);
-
-    if (kept.has(copy)) {
-      rmSync(join(path, COPY_FILES.apart), { force: true });
-    } else {
-      rmSync(path, { recursive: true, force: true });
-    }
-  }
-
-  removePartialCopies(request.dataPath);
 }

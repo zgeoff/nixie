@@ -8,6 +8,7 @@ import type {
   StoppedProjection,
   Store,
 } from '../core-tier/types.ts';
+import type { UpgradeRefusal } from '../installation/open-installation.ts';
 import { resolveInstallation } from '../installation/resolve-installation.ts';
 import type {
   InstallationRequest,
@@ -39,8 +40,8 @@ export interface OpenPoints {
   readonly onProjectionMarked?: (marked: MarkedProjection) => void;
 
   // Runs before an upgrade changes a store, on one with migrations to run, or with a projection that
-  // another version built.
-  readonly beforeUpgrade?: () => Promise<void>;
+  // another version built. A refusal stops the start before anything changed.
+  readonly beforeUpgrade?: () => Promise<UpgradeRefusal | null>;
 }
 
 // Refuses a store that a newer release wrote, then migrates. One transaction then checks and writes
@@ -93,7 +94,11 @@ export async function openLoggedStore(
   }
 
   if (ledger.pending > 0 || versions.kind === 'changed') {
-    await points.beforeUpgrade?.();
+    const refusal = await points.beforeUpgrade?.();
+
+    if (refusal !== undefined && refusal !== null) {
+      return refusal;
+    }
   }
 
   const migrated = await plan.store.runMigrations(schemas, plan.clock.now());

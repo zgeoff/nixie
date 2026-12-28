@@ -14,8 +14,8 @@ export type SettledResult = Exclude<
 >;
 
 // Records the action's result, which sits in the payload, so forgetting the action forgets what it
-// returned. The clear fields hold only its state and IDs. A routine read keeps no result, so nothing
-// the user looked at is copied into history.
+// returned. The clear fields hold only its state and IDs. A routine read keeps no result and no list
+// of what it read, so nothing the user looked at is copied into history, however often a page reads.
 export function writeSettled(
   ktx: KernelWriteTx,
   actionID: ActionID,
@@ -73,8 +73,8 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
     subject: { type: 'kernel.action', id: actionID },
     clear: {
       state: kept.result.kind,
-      reads: reads.map((read) => ({ type: read.type, id: read.id })),
-      ...pickClearSources(kept.result, settle.sources ?? []),
+      reads: isRoutine ? [] : reads.map((read) => ({ type: read.type, id: read.id })),
+      ...(isRoutine ? {} : pickClearSources(kept.result, settle.sources ?? [])),
       ...('earlierShortID' in kept.result ? pick(kept.result, ['earlierShortID']) : {}),
       ...(isRoutine ? { routine: true } : {}),
       ...(freesKey ? { freesKey: true } : {}),

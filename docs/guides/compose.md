@@ -94,7 +94,8 @@ nixie reads its address from `origin` alone, and trusts no forwarded header.
    ```
 
    Expect: nixie healthy, with your browser still signed in. An upgrade that changes the store first
-   copies it to `/data/nixie.db.schema-<n>`.
+   copies it to `/data/nixie.db.schema-<n>`, and needs
+   [room for the upgrade](../runbooks/backup-and-restore.md#make-room-for-an-upgrade).
 
 To go back, stop nixie, then follow
 [Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Run each

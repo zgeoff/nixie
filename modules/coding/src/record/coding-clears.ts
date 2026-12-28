@@ -21,7 +21,13 @@ export const CODING_CLEARS = {
 
   // Null once the service took the key again.
   [CODING_KINDS.keyRefused]: z.object({ reason: z.string().nullable() }),
-  [CODING_KINDS.trailRead]: z.object({ cursor: z.string() }),
+
+  // Only nixie's own place, which changes nothing the user sees, so clients ignore it as they ignore a
+  // routine read. An older event lacks the mark.
+  [CODING_KINDS.trailRead]: z.object({
+    cursor: z.string(),
+    routine: z.literal(true).exactOptional(),
+  }),
   [CODING_KINDS.found]: z.object({
     externalID: z.string(),
     target: z.string(),

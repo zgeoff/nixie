@@ -1,12 +1,14 @@
+import type { UpgradeRefusal } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { readStoreNames } from './read-store-names.ts';
 import { removeUpgradeKeys } from './remove-upgrade-keys.ts';
+import type { UpgradeCopyRequest } from './types.ts';
 import { writeUpgradeCopy } from './write-upgrade-copy.ts';
-import type { UpgradeCopyRequest } from './write-upgrade-copy.ts';
 
 export interface UpgradeCopy {
-  // Copies the store beside itself. Call it before an upgrade changes the store.
-  readonly before: () => Promise<void>;
+  // Copies the store beside itself, or refuses when there is no room. Call it before an upgrade changes
+  // the store.
+  readonly before: () => Promise<UpgradeRefusal | null>;
 
   // Takes the keys out of each upgrade copy, so a forget from then on reaches it. Call it at every
   // good start.

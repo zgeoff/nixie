@@ -7,6 +7,16 @@ import type { readEveryByte } from './read-every-byte.ts';
 import type { removeStagedSets } from './remove-staged-sets.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
 
+export interface UpgradeCopyRequest {
+  readonly dataPath: string;
+  readonly clock: Clock;
+  readonly ids: IDSource;
+  readonly log: Log;
+
+  // How many bytes are free on the volume that holds the folder. Left out, it asks the volume.
+  readonly readFreeBytes?: (folder: string) => number;
+}
+
 export interface BackupRestoreRequest {
   // The backup's folder, which may be relative to where the caller runs.
   readonly from: string;

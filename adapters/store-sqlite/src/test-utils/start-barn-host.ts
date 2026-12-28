@@ -57,7 +57,7 @@ export async function startBarnHost(plan: BarnPlan) {
   };
 
   const barn = buildBarnFeature(plan);
-  const upgrade = createUpgradeCopy(store, { dataPath: plan.path, clock, ids });
+  const upgrade = createUpgradeCopy(store, { dataPath: plan.path, clock, ids, log: () => {} });
 
   const started = await startInstalledHost(store, {
     isNew,

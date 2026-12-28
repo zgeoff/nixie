@@ -20,7 +20,7 @@ async function setupTest() {
     beforeUpgrade: () => {
       copies.push('copied');
 
-      return Promise.resolve();
+      return Promise.resolve(null);
     },
   };
 

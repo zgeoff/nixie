@@ -4,9 +4,11 @@ import { readFollowed } from '../state/read-followed.ts';
 import { readService } from '../state/read-service.ts';
 import { writeTold } from '../telling/write-told.ts';
 import type { CodingParts, CodingScope, SessionRow, TrailPage } from '../types.ts';
+import { pickHeldCursor } from './pick-held-cursor.ts';
 import { readNewSessions } from './read-new-sessions.ts';
 import { readStates } from './read-states.ts';
 import { readTrailPage } from './read-trail-page.ts';
+import type { TrailPlace } from './types.ts';
 import { writePage } from './write-page.ts';
 
 type Context = WorkerContext<CodingScope>;
@@ -22,19 +24,28 @@ const TRAIL_WAIT_MS = 25_000;
 // A quiet trail can hide an end.
 const STATE_STANDS_MS = 60_000;
 
+// The trail tells of every session of the service, so its place can move every second, and each save of
+// it stays in the log for good.
+const PLACE_STANDS_MS = 10 * 60_000;
+
 // Follows every session over one read of the service's trail. It holds in memory when it last looked
 // at each session, so a start of nixie looks at each one before it tells anything about it.
 export function createFollower(parts: CodingParts): Follower {
   const lookedAtMs = new Map<string, number>();
+
+  const trail: { place: TrailPlace | null } = { place: null };
 
   const runRound = async (
     context: Context,
     serviceID: string,
     followed: readonly SessionRow[],
   ): Promise<boolean> => {
-    await readNewSessions(context, parts, followed);
+    await readNewSessions(context, parts, followed, trail.place);
 
-    const page = await readTrail(context, parts, pickWaitMs(context, followed));
+    const read = await readTrail(context, parts, trail.place, pickWaitMs(context, followed));
+
+    const page = read.page;
+    const place = read.place;
 
     const named = new Set(page.events.map((event) => event.sessionID));
 
@@ -46,7 +57,20 @@ export function createFollower(parts: CodingParts): Follower {
 
     const states = await readStates(context, parts, due);
 
-    await context.write((tx) => writePage(tx, serviceID, page, states));
+    const isPlaceDue = place === null || context.atMs - place.savedAtMs >= PLACE_STANDS_MS;
+
+    await context.write((tx) => writePage(tx, serviceID, { page, states, isPlaceDue }));
+
+    if (page.cursor !== '') {
+      trail.place = isPlaceDue
+        ? {
+            serviceID,
+            cursor: page.cursor,
+            savedCursor: page.cursor,
+            savedAtMs: context.atMs,
+          }
+        : { ...place, cursor: page.cursor };
+    }
 
     for (const session of due) {
       lookedAtMs.set(session.session_id, context.atMs);
@@ -104,15 +128,32 @@ export function createFollower(parts: CodingParts): Follower {
   };
 }
 
-async function readTrail(context: Context, parts: CodingParts, waitMs: number): Promise<TrailPage> {
+interface TrailRead {
+  readonly page: TrailPage;
+
+  // The place the read went on from, or null when it went on from the store's.
+  readonly place: TrailPlace | null;
+}
+
+async function readTrail(
+  context: Context,
+  parts: CodingParts,
+  held: TrailPlace | null,
+  waitMs: number,
+): Promise<TrailRead> {
   const service = await context.read(readService);
 
   // The service was disconnected while the round ran.
   if (service === null || service.cursor === null) {
-    return { cursor: '', events: [] };
+    return { page: { cursor: '', events: [] }, place: null };
   }
 
-  return readTrailPage(context, parts, { cursor: service.cursor, waitMs });
+  const heldCursor = pickHeldCursor(service, held);
+  const cursor = heldCursor ?? service.cursor;
+
+  const page = await readTrailPage(context, parts, { cursor, waitMs });
+
+  return { page, place: heldCursor === null ? null : held };
 }
 
 // Told before the read of the trail too, which can stay open for a while.
