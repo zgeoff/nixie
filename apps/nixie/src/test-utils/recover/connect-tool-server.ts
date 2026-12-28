@@ -102,7 +102,7 @@ export async function connectToolServer(
 
   const state = new URL(signIn.value.authorizeURL).searchParams.get('state');
 
-  invariant(state, 'the site needs a sign-in state');
+  invariant(state !== null && state !== '', 'the site needs a sign-in state');
 
   const finished = await nixie.finishSignIn({
     sessionID,

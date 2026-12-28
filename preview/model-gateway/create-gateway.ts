@@ -18,7 +18,10 @@ export function createGateway(
   clock: () => number,
   writeLine: (line: string) => void = console.error,
 ) {
-  const log: GatewayLog = (entry) => writeLine(JSON.stringify(entry));
+  const log: GatewayLog = (entry) => {
+    writeLine(JSON.stringify(entry));
+  };
+
   const counter = createCounter(config.store, config.limits, clock, log);
   const forward = makeStrictFetch(send);
 
@@ -88,7 +91,9 @@ export function createGateway(
       }
     };
 
-    const cut = (reason: ChargeReason) => finish(latest, false, spends && !absent, reason);
+    const cut = (reason: ChargeReason) => {
+      finish(latest, false, spends && !absent, reason);
+    };
 
     pending.add(cut);
 

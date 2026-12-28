@@ -19,30 +19,35 @@ try {
     },
   });
 
-  let stopping = false;
+  const stopped = Promise.withResolvers<void>();
 
-  const stop = async () => {
-    if (stopping) {
-      return;
-    }
+  const requestStop = () => {
+    stopped.resolve();
+  };
 
-    stopping = true;
+  process.once('SIGTERM', requestStop);
+  process.once('SIGINT', requestStop);
 
-    const timer = setTimeout(() => {
-      gateway.stop();
-      void server.stop(true);
-    }, 30_000);
+  await stopped.promise;
 
+  const timer = setTimeout(() => {
+    gateway.stop();
+    void server.stop(true);
+  }, 30_000);
+
+  try {
     await server.stop();
+  } catch {
+    console.error(JSON.stringify({ event: 'gateway.stop_failed' }));
 
+    process.exitCode = 1;
+  } finally {
     clearTimeout(timer);
 
     gateway.stop();
-    process.exit(0);
-  };
+  }
 
-  process.on('SIGTERM', stop);
-  process.on('SIGINT', stop);
+  process.exit();
 } catch {
   // A startup error can contain the contents of a malformed settings or counter file.
   console.error(JSON.stringify({ event: 'gateway.start_failed' }));

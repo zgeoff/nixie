@@ -234,7 +234,7 @@ function parseStore(value: unknown): Store {
   return store;
 }
 
-function check(condition: unknown): asserts condition {
+function check(condition: boolean): asserts condition {
   if (!condition) {
     throw new Error('Invalid preview counter');
   }

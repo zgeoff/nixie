@@ -10,7 +10,9 @@ function setupTest(at: string) {
   const config = parseConfig(settings);
   const directory = mkdtempSync(join(tmpdir(), 'gateway-'));
 
-  onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(directory, { recursive: true, force: true });
+  });
 
   const store = join(directory, 'count.json');
   let now = Date.parse(at);
