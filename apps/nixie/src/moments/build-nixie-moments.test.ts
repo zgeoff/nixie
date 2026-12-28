@@ -7,6 +7,7 @@ import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 
 type ModelRequest = ScriptedProvider['requests'][number];
@@ -116,10 +117,10 @@ async function setupTest() {
     },
 
     // One turn: your words, a tool that the model uses, and its reply. Returns your message's ID.
-    turn: async (text: string, toolUse: ScriptedToolUse, reply: string) => {
+    turn: async (text: string, toolUse: ScriptedToolUse | ScriptedToolUse[], reply: string) => {
       const count = scripted.requests.length + 2;
 
-      scripted.push({ toolUses: [toolUse] }, { text: reply });
+      scripted.push({ toolUses: Array.isArray(toolUse) ? toolUse : [toolUse] }, { text: reply });
 
       const posted = await you.act('conversation.post', { text });
 
@@ -317,7 +318,9 @@ test('it opens a photo of a kept moment by the ID that the model reads in the mo
   });
 });
 
-test('it reflects each night with the tools that the guide gives the task, under the model of the task run', async () => {
+test('it lets the scheduled model find moments, read their thread and reflect on the oldest 3 with memory enabled', async () => {
+  const ctx = await setupTest();
+
   const guide = readFileSync(
     new URL('../../../../docs/guides/reflect-on-moments.md', import.meta.url),
     'utf8',
@@ -325,46 +328,69 @@ test('it reflects each night with the tools that the guide gives the task, under
 
   const asked = /```text\n(?<text>[^`]+)```/u.exec(guide)?.groups?.['text'] ?? '';
   const [ask = '', brief = ''] = asked.replaceAll(/\s+/gu, ' ').trim().split('this brief: ');
-  const actions = [...ask.matchAll(/\b(?:moments|log)_[a-z]+/gu)].map((match) => match[0]);
+  const actions = [...ask.matchAll(/\b\w+_\w+\b/gu)].map((match) => match[0]);
 
-  const ctx = await setupTest();
-
-  await ctx.turn(
-    'The beans want shade.',
-    { name: 'log_read', input: {} },
-    'I will plant them by the wall.',
-  );
+  await ctx.turn('The beans want shade.', { name: 'log_read', input: {} }, 'By the wall.');
 
   const [first = null] = ctx.readShown('log_read', /(?<id>msg_[a-z0-9]{4})/u);
 
   await ctx.turn(
-    'Keep that.',
-    { name: 'moments_keep', input: { first, last: first, title: 'The shady bed' } },
+    'Keep the harvest note.',
+    {
+      name: 'moments_keep',
+      input: { first, last: first, title: 'Harvest' },
+    },
     'Kept.',
   );
 
-  const [momentID = null] = ctx.readShown('moments_keep', /(?<id>mom_[a-z0-9]{4})/u);
+  const [previous = null] = ctx.readShown('moments_keep', /(?<id>mom_[a-z0-9]{4})/u);
 
-  await ctx.you.act('tasks.create', {
-    name: 'Reflect on moments',
-    brief,
-    actions,
-    when: {
-      on: 'time.repeats',
-      match: { schedule: { repeat: { frequency: 'daily', at: ['04:00'] } } },
+  await ctx.turn(
+    'Reflect on the harvest.',
+    {
+      name: 'moments_reflect',
+      input: { momentID: previous, version: 1, text: 'Pick early.' },
     },
-  });
+    'Done.',
+  );
+
+  await ctx.turn(
+    'Keep these garden notes.',
+    ['Soil', 'Shade', 'Water', 'Frost'].map((title) => ({
+      name: 'moments_keep',
+      input: { first, last: first, title },
+    })),
+    'Kept.',
+  );
+
+  await ctx.turn(
+    asked,
+    {
+      name: 'tasks_create',
+      input: {
+        name: 'Reflect on moments',
+        brief,
+        actions,
+        when: {
+          on: 'time.repeats',
+          match: { schedule: { repeat: { frequency: 'daily', at: ['04:00'] } } },
+        },
+      },
+    },
+    'Scheduled.',
+  );
+
+  const found = Promise.withResolvers<void>();
+  const reads: ScriptedToolUse[] = [];
+  const writes: ScriptedToolUse[] = [];
+  const when = ctx.isOfNightTask;
 
   ctx.scripted.push(
-    { toolUses: [{ name: 'moments_read', input: { momentID } }], when: ctx.isOfNightTask },
-    {
-      toolUses: [
-        { name: 'moments_reflect', input: { momentID, version: 1, text: 'They burn by noon.' } },
-      ],
-      when: ctx.isOfNightTask,
-    },
-    { text: 'I reflected on 1 moment.', when: ctx.isOfNightTask },
-    { text: 'Noted.', when: (request) => !ctx.isOfNightTask(request) },
+    { toolUses: [{ name: 'moments_find', input: {} }], when },
+    { toolUses: reads, when, gate: found.promise },
+    { toolUses: writes, when },
+    { text: 'I reflected on 3 moments.', when },
+    { text: 'Noted.', when: (request) => !when(request) },
   );
 
   // nixie skips a start that is long past, so the clock stops a minute after it.
@@ -373,29 +399,103 @@ test('it reflects each night with the tools that the guide gives the task, under
 
   ctx.advanceClock(dayMs - sinceStartMs + 60_000);
 
+  const listRequests = () => ctx.scripted.requests.filter(when);
+
   await waitFor(() => {
-    expect(ctx.scripted.requests.filter(ctx.isOfNightTask)).toHaveLength(3);
+    expect(listRequests()).toHaveLength(2);
   });
 
-  await waitFor(async () => {
-    const moment = await ctx.readOnlyMoment();
+  const result = listRequests()[1]?.messages.at(-1);
 
-    expect(moment.reflections).toHaveLength(1);
+  invariant(
+    result?.role === 'result' && result.name === 'moments_find',
+    'the model listed moments',
+  );
+
+  const summary = z.object({
+    momentID: z.string(),
+    threadID: z.string(),
+    version: z.number(),
+    reflectionCount: z.number(),
   });
 
-  const after = await ctx.readOnlyMoment();
+  const page = z
+    .object({
+      moments: z.array(summary),
+      next: z.null(),
+    })
+    .parse(JSON.parse(result.text));
 
-  const offered =
-    ctx.scripted.requests.find(ctx.isOfNightTask)?.tools.map((tool) => tool.name) ?? [];
+  const selected = page.moments
+    .filter((moment) => moment.reflectionCount === 0)
+    .toReversed()
+    .slice(0, 3);
 
-  expect(after).toMatchObject({
-    title: 'The shady bed',
-    reflections: [{ text: 'They burn by noon.', model: ctx.usedModels.at(-1) }],
+  for (const moment of selected) {
+    const momentID = moment.momentID;
+    const version = moment.version;
+
+    reads.push({ name: 'moments_read', input: { momentID, include: 'all' } });
+    writes.push({ name: 'moments_reflect', input: { momentID, version, text: 'Try the wall.' } });
+  }
+
+  reads.push({ name: 'log_read', input: { threadID: selected[0]?.threadID ?? '' } });
+  found.resolve();
+
+  await waitFor(() => {
+    expect(listRequests()).toHaveLength(4);
   });
 
-  expect(
-    offered.filter((name) => name.startsWith('moments_') || name === 'log_read'),
-  ).toIncludeSameMembers(['moments_find', 'moments_read', 'moments_reflect', 'log_read']);
+  const [start, , context] = listRequests();
+
+  expect(JSON.stringify(start)).toContain('Take at most 3, oldest first.');
+
+  expect(start?.tools.map((tool) => tool.name)).toIncludeSameMembers([
+    'memory_recall',
+    'memory_list_unused',
+    'moments_find',
+    'moments_read',
+    'moments_reflect',
+    'log_read',
+    'proposals_withdraw',
+    'results_read',
+    'tasks_message',
+    'time_now',
+    'turn_end_silently',
+  ]);
+
+  expect(context?.messages.slice(-4)).toMatchObject([
+    ...['Soil', 'Shade', 'Water'].map((title) => ({
+      name: 'moments_read',
+      isError: false,
+      text: expect.stringContaining(title),
+    })),
+    { name: 'log_read', isError: false, text: expect.stringContaining('By the wall.') },
+  ]);
+
+  const listed = await ctx.you.act('moments.find', {});
+
+  invariant(listed.kind === 'done', 'the moments are listed');
+
+  const moments = await Promise.all(
+    listed.value.moments.map(async (item) => {
+      const read = await ctx.you.act('moments.read', { momentID: item.momentID });
+
+      invariant(read.kind === 'done', 'the moment is readable');
+
+      return read.value;
+    }),
+  );
+
+  const reflection = { text: 'Try the wall.', model: ctx.usedModels.at(-1) };
+
+  expect(moments).toMatchObject([
+    { title: 'Frost', reflections: [] },
+    { title: 'Water', reflections: [reflection] },
+    { title: 'Shade', reflections: [reflection] },
+    { title: 'Soil', reflections: [reflection] },
+    { title: 'Harvest', reflections: [{ text: 'Pick early.' }] },
+  ]);
 });
 
 test('it leaves what a model typed for a reflection in its stored transcript alone once you forget the moment, and keeps it in context', async () => {
