@@ -93,6 +93,17 @@ test('it fetches the named copy with its own keys after a later publication', as
   expect(ctx.readFetched()).toMatchObject({ data: 'data at 100', keys: 'keys at 100' });
 });
 
+test('it fetches the previous complete pair on a manual request when the newest keys are missing', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+  await ctx.publish(2, 200);
+  await ctx.keys.removeSnapshots(['keys-2']);
+  await ctx.fetch();
+
+  expect(ctx.readFetched()).toMatchObject({ data: 'data at 100', keys: 'keys at 100' });
+});
+
 test('it picks again when a publish lands during the fetch', async () => {
   const ctx = setupTest();
 
