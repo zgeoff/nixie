@@ -7,6 +7,7 @@ import { pickThreadHolds } from './pick-thread-holds.ts';
 export interface WiderChange {
   readonly actions: string[];
   readonly skills: string[];
+  readonly context: ('persona' | 'memory')[];
 }
 
 // What a change newly gives a task that the thread which asks was not given itself, or null when that
@@ -37,5 +38,12 @@ export function pickWiderChange(
     (skill) => !before.skills.includes(skill) && !holds.skills.includes(skill),
   );
 
-  return actions.length === 0 && skills.length === 0 ? null : { actions, skills };
+  // Memory comes into a task's context with no tool of its own, so its tools don't tell of it.
+  const context = (['persona', 'memory'] as const).filter(
+    (part) => after.context[part] && !before.context[part] && !holds.context[part],
+  );
+
+  const count = actions.length + skills.length + context.length;
+
+  return count === 0 ? null : { actions, skills, context };
 }

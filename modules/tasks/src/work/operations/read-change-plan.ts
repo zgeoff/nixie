@@ -111,7 +111,6 @@ export async function readChangePlan(
         ...wider,
         places: [],
         accounts: [],
-        context: [],
         heldSkills: [],
       },
     };

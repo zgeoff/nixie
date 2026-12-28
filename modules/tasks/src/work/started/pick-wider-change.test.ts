@@ -29,6 +29,7 @@ function setupTest() {
 
   return {
     before,
+    facts,
     pick: (after: Partial<WholeDefinition>, withheld: readonly string[]) =>
       pickWiderChange(before, { ...before, ...after }, withheld, facts),
   };
@@ -44,7 +45,11 @@ test('it names the tools and the triggers a change adds that the thread was not 
   const ctx = setupTest();
   const wider = ctx.pick({ actions: null }, ['shed.dig', 'shed.sow', 'mail.arrived']);
 
-  expect(wider).toStrictEqual({ actions: ['shed_sow', 'mail.arrived'], skills: [] });
+  expect(wider).toStrictEqual({
+    actions: ['shed_sow', 'mail.arrived'],
+    skills: [],
+    context: [],
+  });
 });
 
 test('it leaves a task what it had, though the thread was not given that', () => {
@@ -57,7 +62,28 @@ test('it names the memory a change turns on for a thread that cannot read it', (
   const ctx = setupTest();
   const wider = ctx.pick({ context: { persona: false, memory: true } }, ['diary.find']);
 
-  expect(wider).toStrictEqual({ actions: ['diary_find'], skills: [] });
+  expect(wider).toStrictEqual({ actions: ['diary_find'], skills: [], context: ['memory'] });
+});
+
+test('it names the memory a change turns on for a task that has no tools', () => {
+  const ctx = setupTest();
+
+  const wider = pickWiderChange(
+    { ...ctx.before, actions: [] },
+    { ...ctx.before, actions: [], context: { persona: false, memory: true } },
+    ['diary.find'],
+    ctx.facts,
+  );
+
+  expect(wider).toStrictEqual({ actions: [], skills: [], context: ['memory'] });
+});
+
+test('it leaves a task the memory it had, though the thread cannot read it', () => {
+  const ctx = setupTest();
+  const before = { ...ctx.before, context: { persona: false, memory: true } };
+  const wider = pickWiderChange(before, { ...before, model: 'pebble' }, ['diary.find'], ctx.facts);
+
+  expect(wider).toBeNull();
 });
 
 test('it names a skill that a thread which cannot read skills would add', () => {
