@@ -9,6 +9,8 @@ function setupTest() {
 
 test.each([
   ['Address Sam@Shop.example', 'address sam@shop.example'],
+  ['address Jo+**@*.example', 'address jo+**@*.example'],
+  ['address **@*', 'address **@*'],
   [' address  *@BÜCHER.example ', 'address *@bücher.example'],
   ['address *@xn--bcher-kva.example', 'address *@xn--bcher-kva.example'],
   ['address Jo+News@bücher.example', 'address jo+news@bücher.example'],
@@ -59,6 +61,10 @@ test.each([
   ['address sam@shop.example,x', /isn't a place/u],
   ['address jo lee@post.example', /isn't a place/u],
   ['address jo@@post.example', /isn't a place/u],
+  ['address jo lee@*.example', /isn't a place/u],
+  ['address jo@@*.example', /isn't a place/u],
+  ['address @*.example', /isn't a place/u],
+  ['address jo/*@post.example', /isn't a place/u],
   ['address @post.example', /isn't a place/u],
   ['address jo/lee@post.example', /isn't a place/u],
   ['address jo@localhost', /isn't a place/u],
@@ -98,6 +104,11 @@ test.each([
 });
 
 test.each([
+  [['room Café', 'room Cafe\u{301}'], ['room Café']],
+  [
+    ['room Cafe\u{301}', 'room Studio', 'room Café'],
+    ['room Cafe\u{301}', 'room Studio'],
+  ],
   [
     ['address jo@xn--bcher-kva.example', 'address jo@bücher.example'],
     ['address jo@xn--bcher-kva.example'],

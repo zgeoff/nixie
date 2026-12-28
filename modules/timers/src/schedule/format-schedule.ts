@@ -20,13 +20,18 @@ export function formatSchedule(schedule: RepeatSchedule): string {
         }
 
         return leftKey < rightKey ? -1 : 1;
-      }),
-    repeat.byMonthDay?.toSorted((left, right) => left - right) ?? null,
-    repeat.byMonth?.toSorted((left, right) => left - right) ?? null,
+      })
+      .filter((day, index, days) => day.join(',') !== days[index - 1]?.join(',')),
+    collectDistinctNumbers(repeat.byMonthDay),
+    collectDistinctNumbers(repeat.byMonth),
     repeat.at ?? null,
     repeat.starts ?? null,
     schedule.hours === undefined ? null : [schedule.hours.from, schedule.hours.until],
     schedule.zone,
     schedule.catchUp,
   ]);
+}
+
+function collectDistinctNumbers(values: readonly number[] | undefined): number[] | null {
+  return values === undefined ? null : [...new Set(values)].toSorted((left, right) => left - right);
 }

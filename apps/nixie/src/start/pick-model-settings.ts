@@ -284,6 +284,13 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     };
   }
 
+  if (owner !== null) {
+    return {
+      kind: 'invalid',
+      issue: `NIXIE_MODEL_BASE_URL has the wrong API path for ${listed}, so set it to the address of your own server${wayBack}`,
+    };
+  }
+
   const home = { profile, contextWindow, ...(within === undefined ? {} : { within }), ...seen };
 
   return { kind: 'set', settings: { choice, home, homeModels, keyPath, ...sandbox } };
