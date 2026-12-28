@@ -16,7 +16,7 @@ export interface CardOutcomeTextProps {
   readonly actionID: string;
   readonly questionID: string;
 
-  // whether a forget erased what the card said, which the reason of a failure can quote
+  // Whether the action was forgotten. The question keeps its own description.
   readonly isForgotten: boolean;
 }
 

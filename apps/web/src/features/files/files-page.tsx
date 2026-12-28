@@ -1,6 +1,5 @@
 import type { OutputOf } from '@heynixie/contract';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import type { InfiniteData } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 import { match } from 'ts-pattern';
@@ -8,13 +7,13 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { dropListedFile } from '../../system/files/omit-forgotten-files.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileFilter } from './file-filter.tsx';
 import { FileTile } from './file-tile.tsx';
 import { OlderFiles } from './older-files.tsx';
-import { omitForgottenFiles } from './omit-forgotten-files.ts';
 import type { FileKind } from './types.ts';
 import { useFileMarks } from './use-file-marks.ts';
 
@@ -80,14 +79,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
     // is cancelled, so it goes first.
     await queryClient.cancelQueries({ queryKey: listKey });
 
-    queryClient.setQueriesData<InfiniteData<OutputOf<'files.list'>, number | null>>(
-      { queryKey: listKey },
-      (list) =>
-        list && {
-          ...list,
-          pages: list.pages.map((part) => omitForgottenFiles(part, file)),
-        },
-    );
+    dropListedFile(queryClient, file.file);
 
     // The cancelled read may have been the last one that the live updates owed the page.
     if (isReading) {

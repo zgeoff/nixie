@@ -74,11 +74,26 @@ test('it edits a kept picture by sending it padded to the size nearest its shape
   ]);
 });
 
-test('it sends each reference beside the prompt', async () => {
+test('it sends the reference beside the prompt and leaves its ID out of the drawing record', async () => {
   const ctx = await setupTest();
   const keeper = await ctx.draw({ prompt: 'a keeper' });
 
-  await ctx.draw({ prompt: 'the keeper rowing', referenceImageIDs: [keeper.imageID] });
+  const drawn = await ctx.draw({
+    prompt: 'the keeper rowing',
+    referenceImageIDs: [keeper.imageID],
+  });
+
+  const log = await ctx.host.readOpenedLog();
+
+  const event = log.findLast((entry) => entry.envelope.kind === 'images.drawn');
+
+  expect(event?.envelope.clear).toStrictEqual({
+    file: drawn.fileID,
+    from: null,
+    profile: 'main',
+    model: 'model-a',
+    size: '100x50',
+  });
 
   const sizes = await Promise.all(
     (ctx.main.requests[1]?.references ?? []).map((bytes) => new Bun.Image(bytes).metadata()),

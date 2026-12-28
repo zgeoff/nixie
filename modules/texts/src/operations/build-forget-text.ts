@@ -14,7 +14,6 @@ const forgetOutput = z.object({
   kind: z.literal('forgotten'),
 });
 
-// Erases the words of the text, each message that woke for it and each result that opened it.
 export function buildForgetText(): Operation<
   TextsScope,
   z.infer<typeof textIDInput>,

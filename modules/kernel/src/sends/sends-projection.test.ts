@@ -110,7 +110,6 @@ test('it queues a committed send, due then, with its retry rule and what becomes
     when_unknown: 'fail',
     brought_by: null,
     failed_looks: 0,
-    unknown_reason: null,
     found_digest: null,
     last_seq: queued.seq,
   });

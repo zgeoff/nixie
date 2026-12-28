@@ -556,7 +556,7 @@ test('it discards a download that finishes after the file was erased', async () 
   ctx.pushErases(1, 'plan');
 
   await waitFor(() => {
-    expect(button).toBeEnabled();
+    expect(button).not.toBeInTheDocument();
   });
 
   pending.resolve({ kind: 'opened', file: new File(['pea,3'], 'plan.csv') });
@@ -811,6 +811,36 @@ test('it takes only the selected tile away at once, and reads the list once for 
     readsBeforeBurst: 0,
     reads: 1,
   });
+});
+
+test('it removes a remotely erased tile and keeps its sibling when the next list fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('costs')],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  const before = ctx.countLists();
+  const late = ctx.hold('files.list');
+
+  ctx.pushErases(1, 'plan');
+
+  await waitFor(() => {
+    ctx.timer.advance(burstQuietMs);
+
+    expect(ctx.countLists()).toBe(before + 1);
+  });
+
+  late.reject(new Error('the connection dropped'));
+
+  await rendered.findByRole('alert');
+
+  expect(ctx.listTiles(rendered)).toStrictEqual(['costs.csv']);
 });
 
 test('it reads the list once for a forget elsewhere, however slowly the bytes of each file go, and keeps your other files meanwhile', async () => {

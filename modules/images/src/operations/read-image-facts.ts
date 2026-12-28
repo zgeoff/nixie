@@ -9,8 +9,7 @@ import type { ImageFacts } from './constants.ts';
 const promptPayload = z.object({ prompt: z.string() });
 const namePayload = z.object({ name: z.string().nullable() });
 
-// The facts of each picture. It opens the event that made each, so the result goes when any of them is
-// forgotten.
+// Reads each picture's prompt and latest name from the events that hold them.
 export async function readImageFacts(
   tx: Pick<ReadTx<ImagesScope>, 'readPayloads' | 'wired'>,
   options: Pick<ImagesOptions, 'readShortID'>,

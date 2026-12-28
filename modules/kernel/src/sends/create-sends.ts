@@ -13,12 +13,10 @@ import { createWaker } from '../wake/create-waker.ts';
 import { isAskedMidway } from './decide/is-asked-midway.ts';
 import { resolveProbeAt } from './resolve-probe-at.ts';
 import { resolveStartBefore } from './resolve-start-before.ts';
-import { readAskedProbes } from './steps/read-asked-probes.ts';
 import { readSendIntent } from './steps/read-send-intent.ts';
 import { readSendRow } from './steps/read-send-row.ts';
 import { writeSendLost } from './steps/write-send-lost.ts';
 import { writeOwnerConfirmedOutcome, writeSendOutcome } from './steps/write-send-outcome.ts';
-import { writeUnknownQuestion } from './steps/write-unknown-question.ts';
 import type { AbandonedBy, QueuedSend, SendRow, SendState, Sends, SendsDeps } from './types.ts';
 import { createOutcomeWaiters } from './worker/create-outcome-waiters.ts';
 import { createSendWorker } from './worker/create-send-worker.ts';
@@ -370,21 +368,8 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       ktx.afterCommit(deps.wake);
     },
 
-    // An unknown send stays unknown when its question closes: its attempt may have happened, so a
-    // withdrawn question about it is asked again.
     onQuestionClosed: async (ktx, sendID, state, by) => {
       const row = await readSendRow(ktx, sendID);
-
-      if (row?.state === 'unknown' && row.next_attempt_at_ms === null && state === 'withdrawn') {
-        const probes = await readAskedProbes(ktx, context.log, sendID);
-
-        await writeUnknownQuestion(ktx, deps, row, {
-          why: row.unknown_reason ?? 'probe-unknown',
-          probes,
-        });
-
-        return;
-      }
 
       if (row?.state !== 'waiting-answer') {
         return;

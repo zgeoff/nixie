@@ -7,6 +7,7 @@ import { ForgetConfirmation } from '../forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { dropActionWords } from './drop-action-words.ts';
+import { dropActivitySummary } from './drop-activity-summary.ts';
 
 export interface ActionForgetControlProps {
   readonly actionID: string;
@@ -51,6 +52,7 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
         });
 
         void dropActionWords(queryClient, props.actionID);
+        dropActivitySummary(queryClient, props.actionID);
         void readAgain(queryClient, buildOperationKey('kernel.activity'));
       }}
     />

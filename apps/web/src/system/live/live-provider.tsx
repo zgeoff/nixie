@@ -5,8 +5,10 @@ import { useEffect, useState } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { createReadDropper } from '../act/create-read-dropper.ts';
 import { readAgain } from '../act/read-again.ts';
+import { dropActivitySummary } from '../activity/drop-activity-summary.ts';
 import { buildFileInfoKey } from '../files/build-file-info-key.ts';
 import { dropFileBytes } from '../files/drop-file-bytes.ts';
+import { dropListedFile } from '../files/omit-forgotten-files.ts';
 import { useBrowserLock } from '../lock/use-browser-lock.ts';
 import { buildFileMarksKey } from '../modules/build-file-marks-key.ts';
 import { buildOfferStandingKey } from '../modules/build-offer-standing-key.ts';
@@ -17,7 +19,7 @@ import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-t
 import type { LiveWatch } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { buildSubjectNameKey } from '../subjects/build-subject-name-key.ts';
-import { FILE_SUBJECT_TYPE, MESSAGE_SUBJECT_TYPE } from '../subjects/constants.ts';
+import { FILE_SUBJECT_TYPE } from '../subjects/constants.ts';
 import type { OperationName, WireEvent } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { CatchUpContext } from './catch-up-context.ts';
@@ -44,13 +46,11 @@ const systemWatches: readonly LiveWatch[] = [
   {
     eventKindPrefix: ERASED_EVENT_KIND,
     subjectPrefixes: [FILE_SUBJECT_TYPE],
-    operations: ['files.open', 'kernel.questions'],
+    operations: ['files.open'],
   },
-  {
-    eventKindPrefix: ERASED_EVENT_KIND,
-    subjectPrefixes: [MESSAGE_SUBJECT_TYPE],
-    operations: ['kernel.questions'],
-  },
+
+  // An open question can describe a record from any feature. Only the server knows what it read.
+  { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held-answer-dropped', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held', operations: ['kernel.status', 'kernel.result'] },
@@ -64,7 +64,7 @@ const systemWatches: readonly LiveWatch[] = [
   {
     eventKindPrefix: ERASED_EVENT_KIND,
     subjectPrefixes: ['kernel.'],
-    operations: ['kernel.result', 'kernel.questions'],
+    operations: ['kernel.result'],
   },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];
@@ -186,6 +186,14 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
             ]);
           } else {
             dropOld(operation);
+
+            if (operation === 'kernel.activity' && event.subject.type === 'kernel.action') {
+              dropActivitySummary(queryClient, event.subject.id);
+            }
+
+            if (operation === 'files.list' && event.subject.type === FILE_SUBJECT_TYPE) {
+              dropListedFile(queryClient, event.subject.id);
+            }
           }
         },
         read: async (event) => {

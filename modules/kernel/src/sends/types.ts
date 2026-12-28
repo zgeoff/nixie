@@ -284,7 +284,6 @@ export interface SendsTables {
 
     // the probes in a row that could not tell since the service last said it was still working
     failed_looks: number;
-    unknown_reason: UnknownReason | null;
 
     // a keyed digest of the service's own ID of what went
     found_digest: string | null;

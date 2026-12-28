@@ -210,7 +210,4 @@ export type PreparedRun =
   | (RunEnding & {
       readonly kind: 'ran';
       readonly staged: readonly StagedOutput[];
-
-      // each file, note, page and skill that the program read, once
-      readonly inputs: readonly SubjectRef[];
     });

@@ -10,7 +10,6 @@ const drawn = z.object({
 
   // the picture that the edit started from, or null for a new one
   from: z.string().nullable(),
-  references: z.array(z.string()),
   profile: z.string(),
   model: z.string(),
   size,
@@ -19,7 +18,6 @@ const drawn = z.object({
 const imported = z.object({
   file: z.string(),
 
-  // what the picture came from, such as a file
   size,
   hasPhoto: z.boolean(),
 });

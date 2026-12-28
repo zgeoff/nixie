@@ -51,8 +51,8 @@ export async function writeUnresolved(
     },
   });
 
-  const checks = await readSendChecks(ktx, deps.context.log, row.send_id);
+  const probes = await readSendChecks(ktx, deps.context.log, row.send_id);
 
-  await writeUnknownQuestion(ktx, deps, row, { why: unresolved.reason, probes: checks.probes });
+  await writeUnknownQuestion(ktx, deps, row, { why: unresolved.reason, probes });
   await writeSendResult(ktx, deps, row, { kind: 'unknown', attempts: row.attempts });
 }

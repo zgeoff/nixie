@@ -5,9 +5,7 @@ import type { SendsDeps } from '../types.ts';
 
 const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null };
 
-// Draws the action again for a question a send raises. An erased or unreadable input leaves nothing
-// to draw, and so does a damaged record, because a forget can raise the question and must go on. One
-// whose operation has gone shows the words the action kept.
+// Draw the question from readable input. If the operation is missing, use the saved words.
 export async function readQuestionCard(
   ktx: KernelWriteTx,
   deps: SendsDeps,

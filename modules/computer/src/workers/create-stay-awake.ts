@@ -222,7 +222,7 @@ async function readFacts(tx: ReadTx<ComputerScope>, desktop: DesktopPlan): Promi
 
   const lastUse = await readLastUse(tx);
 
-  // Forgetting an action can erase its intent, so the kernel skips its record.
+  // Forgetting the action can abandon a pending send before the desktop gets its receipt.
   const id = desktop.acts.pendingPageActionID;
   const isErased = id === null ? false : await tx.readIsErased({ type: 'kernel.action', id });
 

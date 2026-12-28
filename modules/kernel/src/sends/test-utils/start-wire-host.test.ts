@@ -1496,7 +1496,7 @@ test('it rolls back a feature forget while the send owner is absent and allows i
     absent: {
       result: {
         kind: 'failed',
-        reason: `Use the wire feature to remove kernel.action ${sent.actionID}. If you left it out, install it again first.`,
+        reason: `Install the wire feature again, then retry forgetting kernel.action ${sent.actionID}.`,
       },
       started: 'present',
       notes: 0,

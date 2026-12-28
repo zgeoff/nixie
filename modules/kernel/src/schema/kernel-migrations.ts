@@ -49,6 +49,12 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
         .execute();
     },
   },
+  {
+    name: 'drop-send-unknown-reason',
+    up: async (db) => {
+      await db.schema.alterTable('kernel_sends').dropColumn('unknown_reason').execute();
+    },
+  },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {
