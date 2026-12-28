@@ -45,6 +45,10 @@ async function setupTest(startAt: string) {
   return {
     user,
     repeat,
+    isSameSchedule: (key: string, schedule: RepeatSchedule) =>
+      host.read(scheduled.feature, (tx) =>
+        scheduled.timers.isSameSchedule(tx.wired, `garden/${key}`, schedule),
+      ),
     skip: (key: string) =>
       host.write(scheduled.feature, (tx) => scheduled.timers.skip(tx.wired, `garden/${key}`)),
     postpone: (key: string, until: string) =>
@@ -195,6 +199,29 @@ test('it leaves a time the user moved where they put it when the zone changes', 
   expect({ fired: await ctx.readFired(), armed: await ctx.readArmed() }).toStrictEqual({
     fired: ['garden/beans'],
     armed: ['garden/beans Europe/Lisbon 2027-06-03T08:00'],
+  });
+});
+
+test('it drops a postponed start that is still tomorrow in the new zone', async () => {
+  const ctx = await setupTest('2027-06-01T00:30Z');
+
+  const schedule = {
+    repeat: { frequency: 'daily', at: ['19:00'] },
+    zone: 'owner',
+    catchUp: 'once',
+  } as const;
+
+  await ctx.repeat('beans', { repeat: { ...schedule.repeat, starts: '2027-06-01' } });
+  await ctx.postpone('beans', '2027-06-01T12:00Z');
+
+  ctx.user.zone = 'America/Los_Angeles';
+
+  const same = await ctx.isSameSchedule('beans', schedule);
+  const set = await ctx.repeat('beans', schedule);
+
+  expect({ same, set }).toStrictEqual({
+    same: false,
+    set: { nextAtMs: Date.parse('2027-06-01T02:00Z') },
   });
 });
 

@@ -13,6 +13,7 @@ export async function readMatchingRepeat(
   tx: ReadTx<TimersScope>,
   existing: RepeatRow | undefined,
   schedule: RepeatSchedule,
+  zone: string,
 ): Promise<RepeatContent | null> {
   const kept = existing === undefined ? null : await readRepeatContentIfWhole(tx, existing);
 
@@ -21,11 +22,9 @@ export async function readMatchingRepeat(
   }
 
   const starts = kept.schedule.repeat.starts ?? '';
-  const zone = existing?.zone ?? kept.schedule.zone;
 
   if (
     schedule.repeat.starts === undefined &&
-    zone !== 'owner' &&
     starts > formatLocalDate(buildZoneParts(tx.nowMs, zone))
   ) {
     return null;

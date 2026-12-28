@@ -20,13 +20,12 @@ export async function writeRepeatSet(
   draft: RepeatDraft,
 ): Promise<NextTime> {
   const existing = await readRepeat(tx.db, draft.key);
-  const kept = await readMatchingRepeat(tx, existing, draft.schedule);
+  const zone = await readScheduleZone(tx, readZone, draft.schedule);
+  const kept = await readMatchingRepeat(tx, existing, draft.schedule, zone);
 
   if (existing !== undefined && kept !== null) {
     return writeRepeatKept(tx, { existing, kept, draft });
   }
-
-  const zone = await readScheduleZone(tx, readZone, draft.schedule);
 
   const afterMs = Math.min(draft.afterMs ?? tx.nowMs, tx.nowMs);
   const schedule = toFilledSchedule(draft.schedule, formatLocalDate(buildZoneParts(afterMs, zone)));

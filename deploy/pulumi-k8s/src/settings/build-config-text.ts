@@ -18,7 +18,7 @@ type Settings = Readonly<Record<string, NixieSetting | undefined>>;
 export function buildConfigText(
   settings: Settings,
   secretFileKeys: readonly string[],
-  deployment: Pick<NixieArgs, 'backup' | 'claimName'> = {},
+  deployment: Pick<NixieArgs, 'backup' | 'claimName'>,
 ): string {
   const paths: (readonly [string, string])[] = [];
 
