@@ -231,3 +231,77 @@ test('it gives a follow-up no look into the checks that the check before it star
     unsaid: 'done',
   });
 });
+
+test('it answers a repeated start with the first one, though the asker has lost its binding', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptCheck({ text: 'Looked.' });
+
+  const chat = ctx.agentAt('conversation');
+  const input = { message: 'Look.', returnOn: 'none' } as const;
+
+  const first = await chat.act('conversation.create', input, { once: 'look' });
+
+  await ctx.settle();
+
+  ctx.unbind();
+
+  const repeat = await chat.act('conversation.create', input, { once: 'look' });
+  const fresh = await chat.act('conversation.create', input, { once: 'look-again' });
+  const listed = await ctx.readThreads();
+
+  expect({ repeat, fresh, started: listed.length }).toMatchObject({
+    repeat: { kind: 'done', value: first.kind === 'done' ? first.value : {} },
+    fresh: { kind: 'refused', refusal: { kind: 'unavailable' } },
+    started: 1,
+  });
+});
+
+test('it answers a repeated stop with the first outcome, once the check is over', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('yard.mail');
+
+  ctx.scriptCheck(
+    { toolUses: [{ name: 'yard_mail', input: { to: 'Sam' } }] },
+    { text: 'Waiting.' },
+  );
+
+  const created = await ctx.createThread('Post it.');
+
+  await ctx.settle();
+
+  const stop = { threadID: created.threadID, messageID: created.startMessageID };
+
+  const first = await ctx.you().act('conversation.stop-check', stop, { once: 'stop' });
+  const repeat = await ctx.you().act('conversation.stop-check', stop, { once: 'stop' });
+  const fresh = await ctx.you().act('conversation.stop-check', stop, { once: 'stop-again' });
+
+  expect({ first, repeat, fresh }).toMatchObject({
+    first: { kind: 'done' },
+    repeat: { kind: 'done' },
+    fresh: { kind: 'refused', refusal: { kind: 'stale' } },
+  });
+});
+
+test('it gives one assignment of the agent nothing another started for it to read', async () => {
+  const ctx = await setupTest();
+  const nested = await ctx.startNested();
+
+  // The chat started the beans, and the beans started the peas.
+  const chat = ctx.agentAt('conversation');
+
+  const beans = await chat.act('conversation.history', { threadID: nested.beans.threadID });
+  const peas = await chat.act('conversation.history', { threadID: nested.peas.threadID });
+
+  const stopped = await chat.act('conversation.stop-check', {
+    threadID: nested.peas.threadID,
+    messageID: 'none',
+  });
+
+  expect({ beans: beans.kind, peas, stopped }).toMatchObject({
+    beans: 'done',
+    peas: { kind: 'refused', refusal: { kind: 'not-found' } },
+    stopped: { kind: 'refused', refusal: { kind: 'not-found' } },
+  });
+});
