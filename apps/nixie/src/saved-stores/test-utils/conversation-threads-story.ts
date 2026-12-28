@@ -4,8 +4,8 @@ import { z } from 'zod';
 import type { StoryNixie, StoryPart } from './types.ts';
 
 // The assistant starts a check that asks the conversation a question, one that reports to the user
-// alone and a blind one that ends silently. The user starts one of their own, writes on after it
-// ended, forgets a message there and stops another.
+// alone and a blind one that names its model and ends silently. The user starts one of their own,
+// writes on after it ended, forgets a message there and stops another.
 export const CONVERSATION_THREADS_STORY: StoryPart = {
   feature: 'conversation',
   name: 'conversation-threads',
@@ -101,6 +101,7 @@ async function writeBlindCheck(nixie: StoryNixie): Promise<void> {
     buildToolUse('threads_create', {
       message: 'Is 3 rows of 12 seeds 36 seeds?',
       blind: true,
+      model: { provider: 'home', model: 'orchard-large' },
       returnOn: 'next-turn',
     }),
     { text: 'It is being checked.' },
