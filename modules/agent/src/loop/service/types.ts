@@ -305,6 +305,11 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   // Wakes a thread that sat idle, whose turn may then end with nothing said.
   readonly idleWake?: IdleWake;
 
+  // Whether a thread takes the idle wake now, asked as its turn ends and again in the commit that
+  // wakes it. Left out, each thread takes it. A thread that starts to take it is timed from its next
+  // turn.
+  readonly probeIdleWake?: (tx: ReadTx<S>, threadID: string) => Promise<boolean>;
+
   readonly onReplied?: (tx: WriteTx<S>, reply: ModelReply) => Promise<void>;
   readonly onTurnEnded?: (tx: WriteTx<S>, end: ModelTurnEnd) => Promise<void>;
 

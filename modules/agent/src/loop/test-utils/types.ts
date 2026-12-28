@@ -48,6 +48,9 @@ export interface GardenOptions extends Partial<GardenStart> {
   readonly onRequestPriced?: (end: PricedRequest) => void;
   readonly idleWake?: IdleWake;
 
+  // Which of the garden's threads take the idle wake. Left out, each one does.
+  readonly probeIdleWake?: (threadID: string) => boolean;
+
   // The garden's threads go on while nixie is held. Left out, they wait.
   readonly runsWhileHeld?: true;
 

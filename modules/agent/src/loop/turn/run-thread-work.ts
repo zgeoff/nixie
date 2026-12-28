@@ -1,12 +1,13 @@
+import type { ReadTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import type { ModelChoice } from '../../types.ts';
+import type { IdleWake, ModelChoice } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { renderHeadsUp } from '../render/render-heads-up.ts';
 import { pickIdleWakeAtMs } from '../state/pick-idle-wake-at-ms.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { writeIdleWake } from '../state/write-idle-wake.ts';
-import type { LoopModel, LoopSettings } from '../types.ts';
+import type { LoopModel, LoopScope, LoopSettings } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { buildDefinitionsDigest } from './build-definitions-digest.ts';
 import { collectLeftBehind } from './collect-left-behind.ts';
@@ -124,7 +125,7 @@ export async function runThreadWork(
 
     // A step ends with its turn, so whatever is unread starts a step of its own, or waits in a pause.
     if (turn === null && hasRunTurn && !threadStep.isInterrupted()) {
-      return readIdleEnd(thread, read);
+      return readIdleEnd(ctx, thread, read);
     }
 
     const last = turn?.records.findLast(
@@ -300,7 +301,7 @@ export async function runThreadWork(
             isTurnOpen: true,
             isTurnFull,
           }
-        : readIdleEnd(thread, read);
+        : readIdleEnd(ctx, thread, read);
     }
   }
 
@@ -315,13 +316,30 @@ interface ReadThread {
 
 // The end of a step whose turn is over. A message that a full turn left behind and that wakes nobody asks
 // for the next step at once, which a pause, a hold or a stop holds as it does any other.
-async function readIdleEnd(thread: LoopThread, read: ReadThread): Promise<ThreadWorkEnd> {
+async function readIdleEnd(
+  ctx: WorkContext,
+  thread: LoopThread,
+  read: ReadThread,
+): Promise<ThreadWorkEnd> {
   const unread = await thread.step.readUnread();
 
   const left = collectLeftBehind(unread, pickTurnRoom(read.records).leftBeforeSeq);
-  const nextAtMs = left.length > 0 ? read.nowMs : pickIdleWakeAtMs(read.records, thread.idleWake);
+
+  const idleWake = await ctx.read((tx) => readIdleWake(tx, thread));
+
+  const nextAtMs = left.length > 0 ? read.nowMs : pickIdleWakeAtMs(read.records, idleWake);
 
   return buildIdleEnd(nextAtMs);
+}
+
+// The idle wake that the thread takes now, or undefined for none.
+async function readIdleWake(
+  tx: ReadTx<LoopScope>,
+  thread: LoopThread,
+): Promise<IdleWake | undefined> {
+  const isTaken = await thread.probeIdleWake?.(tx.wired);
+
+  return isTaken === false ? undefined : thread.idleWake;
 }
 
 // The end of a step with no turn open.
@@ -527,24 +545,28 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
 // With no turn open, a thread that has idled past its wait gets a wake first, and the next step
 // reads the records again and opens the woken turn.
 async function runIdle(run: StepRun): Promise<Moved> {
-  const idleWake = run.thread.idleWake;
-
   if (run.thread.step.isInterrupted()) {
     return 'wait';
   }
 
-  if (idleWake === undefined) {
+  if (run.thread.idleWake === undefined) {
     return runUnreadTurn(run);
   }
 
-  const isWoken = await run.ctx.write((tx) =>
-    writeIdleWake(tx, {
-      threadID: run.thread.threadID,
-      idleWake,
-      zone: run.runtime.timeZone,
-      records: run.allRecords,
-    }),
-  );
+  // Asked in the commit that wakes, so work that finished just before it is not woken.
+  const isWoken = await run.ctx.write(async (tx) => {
+    const idleWake = await readIdleWake(tx, run.thread);
+
+    return (
+      idleWake !== undefined &&
+      writeIdleWake(tx, {
+        threadID: run.thread.threadID,
+        idleWake,
+        zone: run.runtime.timeZone,
+        records: run.allRecords,
+      })
+    );
+  });
 
   return isWoken ? 'continue' : runUnreadTurn(run);
 }

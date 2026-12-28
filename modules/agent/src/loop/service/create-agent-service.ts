@@ -243,6 +243,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         const guests = createGuestHolder(guest);
         const zone = started.zone;
         const reader: MessageReader = { threadID, findListing: context.findListing, zone };
+        const probeIdleWake = running.options.probeIdleWake;
 
         const built = buildStepThread(step, running.options, {
           forStep: surface.forStep,
@@ -264,6 +265,12 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           knownTurns,
           knownRecords,
           sleep: (durationMs, signal) => context.clock.sleep(durationMs, signal),
+          ...(probeIdleWake === undefined
+            ? {}
+            : {
+                probeIdleWake: (wired: WiredRead) =>
+                  probeIdleWake(running.binding.enterRead(wired), threadID),
+              }),
         });
 
         const ctx: WorkContext = {

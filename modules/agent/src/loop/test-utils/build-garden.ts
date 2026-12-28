@@ -36,6 +36,7 @@ export function buildGarden(parts: GardenParts) {
   const dug = parts.dug;
   const facts = parts.facts;
   const onRequestEnded = options.onRequestEnded;
+  const probeIdleWake = options.probeIdleWake;
   const renderCompaction = options.renderCompaction;
 
   const work = agent.modelThreads.use<GardenScope>({
@@ -46,6 +47,9 @@ export function buildGarden(parts: GardenParts) {
       ),
     readPersona: () => Promise.resolve(hooks.persona ?? facts.persona),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
+    ...(probeIdleWake === undefined
+      ? {}
+      : { probeIdleWake: (_tx, threadID) => Promise.resolve(probeIdleWake(threadID)) }),
     ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
     ...(renderCompaction === undefined
       ? {}

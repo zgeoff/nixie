@@ -1628,6 +1628,96 @@ test('it wakes an idle thread, which may end the turn with nothing said', async 
   });
 });
 
+test('it wakes only the idle threads that the feature says take the idle wake', async () => {
+  const ctx = await setupTest({
+    idleWake: { afterMs: 1000, renderText: () => 'It is quiet.' },
+    probeIdleWake: (threadID) => threadID === 'bed',
+  });
+
+  ctx.script(
+    { text: 'Hello.' },
+    { text: 'Hello, shed.' },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
+  );
+
+  await ctx.openPlot('shed');
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.sayTo('shed', 'Hi.');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  expect({ count: ctx.requests.length, last: ctx.readWords(2).at(-1) }).toStrictEqual({
+    count: 3,
+    last: 'It is quiet.',
+  });
+});
+
+test('it asks again as the wait falls due, so a thread whose work finished meanwhile sleeps on', async () => {
+  const finished = new Set<string>();
+
+  const ctx = await setupTest({
+    idleWake: { afterMs: 1000, renderText: () => 'It is quiet.' },
+    probeIdleWake: (threadID) => !finished.has(threadID),
+  });
+
+  ctx.script({ text: 'Hello.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  finished.add('bed');
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  expect({ count: ctx.requests.length, log: await ctx.readLog() }).toStrictEqual({
+    count: 1,
+    log: ['said: Hello.', 'turn finished'],
+  });
+});
+
+test('it times a thread that starts to take the idle wake from its next turn', async () => {
+  const resting = new Set(['bed']);
+
+  const ctx = await setupTest({
+    idleWake: { afterMs: 1000, renderText: () => 'It is quiet.' },
+    probeIdleWake: (threadID) => !resting.has(threadID),
+  });
+
+  ctx.script(
+    { text: 'Hello.' },
+    { text: 'Hello again.' },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
+  );
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  resting.delete('bed');
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  const before = ctx.requests.length;
+
+  await ctx.say('Hi again.');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  await ctx.settle();
+
+  expect({ before, after: ctx.requests.length, last: ctx.readWords(2).at(-1) }).toStrictEqual({
+    before: 1,
+    after: 3,
+    last: 'It is quiet.',
+  });
+});
+
 test('it keeps task state when a message goes during a retry', async () => {
   const ctx = await setupTest();
 

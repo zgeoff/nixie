@@ -1,4 +1,4 @@
-import type { ActionResult, Scope, ShortIDs } from '@heynixie/kernel';
+import type { ActionResult, Scope, ShortIDs, WiredRead } from '@heynixie/kernel';
 import type { Message, OverLimit, Step } from '@heynixie/threads';
 import { findMessageType } from '@heynixie/threads';
 import { match } from 'ts-pattern';
@@ -25,6 +25,9 @@ export interface StepThreadParts {
   readonly knownTurns: Map<string, KnownTurn>;
   readonly knownRecords: Map<string, readonly LoopRecord[]>;
   readonly sleep: (durationMs: number, signal: AbortSignal) => Promise<void>;
+
+  // The feature's answer to whether this thread takes its idle wake now.
+  readonly probeIdleWake?: (wired: WiredRead) => Promise<boolean>;
 }
 
 // What a use comes to when nobody waits for its action any more.
@@ -214,6 +217,7 @@ export function buildStepThread<S extends Scope>(
     cause: step.capability.cause,
     ...(run === null ? {} : { scopeID: run.id }),
     ...(idleWake === undefined ? {} : { idleWake }),
+    ...(parts.probeIdleWake === undefined ? {} : { probeIdleWake: parts.probeIdleWake }),
     reserveReply: (wired) => step.within(wired, (tx) => tx.reserveReply()),
     say: (wired, reply) =>
       step.within(wired, async (tx) => {
