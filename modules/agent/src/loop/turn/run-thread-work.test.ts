@@ -739,19 +739,22 @@ test('it resumes on recent messages and explains the failed summary without runn
   const log = await ctx.readLog();
 
   const retried = ctx.requests.at(-1);
+  const status = retried?.messages[0];
+  const input = retried?.messages.at(-1);
 
-  expect(renewals).toStrictEqual(['compaction-failed']);
-  expect(ctx.uses).toHaveLength(0);
-
-  expect(retried?.messages[0]).toMatchObject({
-    text: expect.stringContaining('You requested a tool'),
+  expect({
+    renewals,
+    uses: ctx.uses,
+    status: status?.role === 'user' && status.text,
+    input: input?.role === 'user' && input.text,
+    end: log.at(-1),
+  }).toStrictEqual({
+    renewals: ['compaction-failed'],
+    uses: [],
+    status: expect.stringContaining('You requested a tool'),
+    input: expect.stringContaining('And outdoors?'),
+    end: 'turn finished',
   });
-
-  expect(retried?.messages.at(-1)).toMatchObject({
-    text: expect.stringContaining('And outdoors?'),
-  });
-
-  expect(log.at(-1)).toBe('turn finished');
 });
 
 test('it rebuilds once for an empty capped answer, then reports a second cut', async () => {
@@ -766,9 +769,39 @@ test('it rebuilds once for an empty capped answer, then reports a second cut', a
   const purposes = await ctx.readPurposes();
   const log = await ctx.readLog();
 
-  expect(renewals).toStrictEqual(['output-cap']);
-  expect(purposes).toStrictEqual(['turn', 'turn']);
-  expect(log).toStrictEqual([expect.stringContaining('The model reached its output limit')]);
+  expect({ renewals, purposes, log }).toStrictEqual({
+    renewals: ['output-cap'],
+    purposes: ['turn', 'turn'],
+    log: [expect.stringContaining('The model reached its output limit')],
+  });
+});
+
+test('it asks for text alone on the measured transcript before adding the new input', async () => {
+  const ctx = await setupTest({ contextWindow: 1000 });
+
+  const usage = { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+
+  ctx.script({ text: 'Six bulbs.', usage }, { text: 'Six planted.' }, { text: 'Water daily.' });
+
+  await ctx.say('How many bulbs?');
+  await ctx.settle();
+  await ctx.say('How often should I water?');
+  await ctx.settle();
+
+  const [, summary, next] = ctx.requests;
+  const measured = summary?.messages.find((message) => message.role === 'assistant');
+
+  expect({
+    choice: summary?.toolChoice,
+    tokens: measured?.contextTokens,
+    inputs: [summary, next].map(
+      (request) =>
+        request?.messages.filter(
+          (message) =>
+            message.role === 'user' && message.text.includes('How often should I water?'),
+        ).length,
+    ),
+  }).toStrictEqual({ choice: 'none', tokens: 890, inputs: [0, 1] });
 });
 
 test('it carries the previous summary into the next compaction', async () => {
@@ -790,22 +823,6 @@ test('it carries the previous summary into the next compaction', async () => {
   await ctx.settle();
   await ctx.say('Thanks.');
   await ctx.settle();
-
-  const [, first] = ctx.requests;
-
-  expect(first?.toolChoice).toBe('none');
-
-  expect(first?.messages).not.toContainEqual(
-    expect.objectContaining({ text: expect.stringContaining('When does the library close?') }),
-  );
-
-  expect(first?.messages).toContainEqual(
-    expect.objectContaining({ role: 'assistant', contextTokens: 890 }),
-  );
-
-  expect(ctx.requests[2]?.messages).toContainEqual(
-    expect.objectContaining({ text: expect.stringContaining('When does the library close?') }),
-  );
 
   expect(ctx.requests[3]?.messages[0]).toStrictEqual({
     role: 'user',

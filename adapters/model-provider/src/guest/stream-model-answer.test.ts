@@ -119,12 +119,29 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
   };
 }
 
-test('it keeps tools but forbids calls when summarizing on both APIs', async () => {
+test('it keeps tool definitions but forbids calls for a Messages summary', async () => {
   const ctx = setupTest([
     buildMessagesStream({
       blocks: [{ type: 'text', text: 'Sow in spring.' }],
       stopReason: 'end_turn',
     }),
+  ]);
+
+  await ctx.readRequestEvents(ctx.messagesProfile({ kind: 'api_key' }), {
+    ...ctx.request,
+    toolChoice: 'none',
+  });
+
+  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? 'null');
+
+  expect(isRecord(body) && [body['tool_choice'], body['tools']]).toStrictEqual([
+    { type: 'none' },
+    expect.arrayContaining([expect.objectContaining({ name: 'notes_write' })]),
+  ]);
+});
+
+test('it sizes a text-only plan summary from measured usage and reports its output limit', async () => {
+  const ctx = setupTest([
     buildResponsesStream({
       items: [],
       status: 'incomplete',
@@ -133,8 +150,6 @@ test('it keeps tools but forbids calls when summarizing on both APIs', async () 
   ]);
 
   const request = { ...ctx.request, toolChoice: 'none' as const };
-
-  await ctx.readRequestEvents(ctx.messagesProfile({ kind: 'api_key' }), request);
 
   const events = await ctx.readRequestEvents(
     {
@@ -160,26 +175,22 @@ test('it keeps tools but forbids calls when summarizing on both APIs', async () 
     },
   );
 
-  const bodies = ctx.scripted.requests.map((sent): unknown => JSON.parse(sent.body));
+  const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? 'null');
+  const answer = events.at(-1);
   const tool = expect.objectContaining({ name: 'notes_write' });
+  const added = expect.objectContaining({ type: 'additional_tools', tools: [tool] });
 
-  expect(bodies[0]).toMatchObject({
-    tool_choice: { type: 'none' },
-    tools: expect.arrayContaining([tool]),
+  expect({
+    choice: isRecord(body) && body['tool_choice'],
+    input: isRecord(body) && body['input'],
+    limit: isRecord(body) && body['max_output_tokens'],
+    reported: answer?.kind === 'answer' && answer.maxTokens,
+  }).toStrictEqual({
+    choice: 'none',
+    input: expect.arrayContaining([added]),
+    limit: 7902,
+    reported: 7902,
   });
-
-  expect(bodies[1]).toMatchObject({
-    tool_choice: 'none',
-    input: expect.arrayContaining([
-      expect.objectContaining({
-        type: 'additional_tools',
-        tools: [tool],
-      }),
-    ]),
-    max_output_tokens: 7902,
-  });
-
-  expect(events.at(-1)).toMatchObject({ kind: 'answer', stop: 'output_cap', maxTokens: 7902 });
 });
 
 test('it streams a Messages answer as text deltas, then the answer with the reported usage', async () => {

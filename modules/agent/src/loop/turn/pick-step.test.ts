@@ -111,9 +111,9 @@ function setupTest(hasContext = false) {
       endsTurn: true,
       hasChanged: false,
     }),
-    compacting: (requestID: string): RecordSpec => ({
+    compacting: (requestID: string, turnID = 't-1'): RecordSpec => ({
       kind: 'request-started',
-      turnID: 't-1',
+      turnID,
       requestID,
       purpose: 'compaction',
       contextWindow: 1000,
@@ -130,9 +130,10 @@ function setupTest(hasContext = false) {
       requestID: string,
       error: FailureKind,
       purpose: RequestPurpose = 'turn',
+      turnID = 't-1',
     ): RecordSpec => ({
       kind: 'request-ended',
-      turnID: 't-1',
+      turnID,
       requestID,
       purpose,
       outcome: 'failed',
@@ -1146,25 +1147,47 @@ test.each([
   },
 );
 
-test('it rebuilds after the configured number of failed summaries across turns', () => {
+test.each([
+  { rebuilt: false, step: { kind: 'renew', turnID: 't-2', reason: 'compaction-failed' } },
+  { rebuilt: true, step: { kind: 'request', turnID: 't-2', cutBy: null } },
+])('it counts failures on the current transcript when rebuilt is $rebuilt', (row) => {
   const ctx = setupTest();
-  const failed = ctx.failed('r-1', 'unknown', 'compaction');
-  const first = [ctx.input(), ctx.compacting('r-1'), failed, ctx.turnEnded()];
-  const next = [ctx.input(), ctx.compacting('r-2'), ctx.failed('r-2', 'unknown', 'compaction')];
   const facts = { ...ctx.facts, settings: { ...ctx.facts.settings, compactionFailureLimit: 2 } };
 
-  expect(pickStep(ctx.build(...first, ...next), facts)).toStrictEqual({
+  const records = ctx.build(
+    ctx.input(),
+    ctx.compacting('r-1'),
+    ctx.failed('r-1', 'unknown', 'compaction'),
+    ctx.turnEnded(),
+    ...(row.rebuilt ? [ctx.renewed('model')] : []),
+    ctx.input('t-2'),
+    ctx.compacting('r-2', 't-2'),
+    ctx.failed('r-2', 'unknown', 'compaction', 't-2'),
+  );
+
+  expect(pickStep(records, facts)).toStrictEqual(row.step);
+});
+
+test('it gets a fresh retry after the model made progress since the last output limit', () => {
+  const ctx = setupTest();
+  const capped = (id: string) => ({ ...ctx.failed(id, 'unknown'), stop: 'output_cap' as const });
+
+  const records = ctx.build(
+    ctx.input(),
+    ctx.started('r-1'),
+    capped('r-1'),
+    ctx.renewed('output-cap'),
+    ctx.started('r-2'),
+    ctx.toolUses('r-2', ['c-1']),
+    ctx.ended('c-1'),
+    ctx.started('r-3'),
+    capped('r-3'),
+  );
+
+  expect(pickStep(records, { ...ctx.facts, requestLimit: null })).toStrictEqual({
     kind: 'renew',
     turnID: 't-1',
-    reason: 'compaction-failed',
-  });
-
-  const rebuilt = ctx.build(...first, ctx.renewed('model'), ...next);
-
-  expect(pickStep(rebuilt, facts)).toStrictEqual({
-    kind: 'request',
-    turnID: 't-1',
-    cutBy: null,
+    reason: 'output-cap',
   });
 });
 

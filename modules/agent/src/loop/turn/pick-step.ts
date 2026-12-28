@@ -361,16 +361,20 @@ function pickRequestStep(
     return failTurn(turnID, { kind: 'too-many-pictures', limit });
   }
 
+  const lastMessage = turn.findLast((record) => record.kind === 'message');
+
   const capped = turn.filter(
     (record) =>
-      record.kind === 'request-ended' && record.purpose === 'turn' && record.stop === 'output_cap',
+      record.seq > (lastMessage?.seq ?? 0) &&
+      record.kind === 'request-ended' &&
+      record.purpose === 'turn' &&
+      record.stop === 'output_cap',
   );
 
   if (capped.length > 1) {
     return failTurn(turnID, { kind: 'output-cap' });
   }
 
-  const lastMessage = turn.findLast((record) => record.kind === 'message');
   const lastCompacted = turn.findLast((record) => record.kind === 'compacted');
   const capSeq = capped[0]?.seq ?? 0;
   const sinceSeq = Math.max(lastMessage?.seq ?? 0, lastCompacted?.seq ?? 0, capSeq);
