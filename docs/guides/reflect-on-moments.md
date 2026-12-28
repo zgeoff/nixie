@@ -6,7 +6,7 @@ the conversation has moved on. Set up a task that reflects each night on the mom
 reflection yet. The model chooses which moments to read. In the brief, ask the model to read up to 3
 moments, oldest first. nixie doesn't enforce that order or limit.
 
-Leave memory on so the task can read kept moments. Along with the 4 tools in the message, nixie
+With memory on, the model sees your pinned memory. Along with the 4 tools in the message, nixie
 gives the task 2 tools to read memory, `memory_recall` and `memory_list_unused`. The task also has
 built-in tools, including ones to check the time and send a message.
 
