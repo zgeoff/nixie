@@ -12,15 +12,12 @@ async function setupTest() {
 
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
 
-  const argsFile = join(folder, 'args.txt');
   const executablePath = join(folder, 'chromium');
 
-  // a stand-in for Chromium that writes the switches it was started with and exits
-  await writeFile(executablePath, `#!/bin/sh\nprintf '%s\\n' "$@" > '${argsFile}'\n`);
+  await writeFile(executablePath, `#!/bin/sh\nprintf '%s\\n' "$@" > "$0.args"\n`);
   await chmod(executablePath, 0o755);
 
   return {
-    // starts the stand-in the way nixie starts Chromium, and returns its switches
     readLaunchArgs: async () => {
       // the stand-in exits at once, so the launch always fails, after the switches are written
       await toSettledResult(
@@ -39,9 +36,9 @@ async function setupTest() {
         }),
       );
 
-      const text = await readFile(argsFile, 'utf8');
+      const text = await readFile(`${executablePath}.args`, 'utf8');
 
-      return text.split('\n').filter((arg) => arg !== '');
+      return text.split('\n');
     },
   };
 }

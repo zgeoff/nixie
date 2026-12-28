@@ -36,8 +36,7 @@ export interface LaunchedBrowser {
 }
 
 // Chromium keeps only the last --disable-features switch, so this one repeats the list that
-// Playwright passes before it. The launch unit test fails when a Playwright update changes that
-// list, on the update's own pull request.
+// Playwright passes before it. The launch test fails when a Playwright update changes that list.
 const PLAYWRIGHT_DISABLED_FEATURES = [
   'AvoidUnnecessaryBeforeUnloadCheckSync',
   'DestroyProfileOnBrowserClose',
