@@ -7,6 +7,7 @@ import { createStandInBrowser } from '@heynixie/secrets/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createWallet } from '../create-wallet.ts';
 import type { PayInput } from '../pay/build-pay-input.ts';
 import type { Checkout, CheckoutView, DayRates } from '../types.ts';
@@ -38,6 +39,7 @@ interface WalletQuery {
 type Destination = Parameters<Policy>[1]['impact']['destinations'][number];
 
 interface WalletHostOptions {
+  readonly keepsRefusedPage?: boolean;
   readonly startMs?: number;
 
   // running starts the worker loops; none by default.
@@ -91,7 +93,7 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
   };
 
   // Fresh instances for each host, since each use binds to one running service.
-  const createParts = () => {
+  const createParts = (keepsRefusedPage = false) => {
     const purse = buildPurse(held, () => {
       void cut('before-note');
     });
@@ -133,6 +135,56 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
       },
     });
 
+    // Reproduce the older writer on the first start only. It saved the checkout
+    // before returning the refusal and left the item without a purchase.
+    const pay = wallet.feature.operations['wallet.pay'];
+
+    invariant(pay.send !== undefined, 'wallet.pay sends a payment');
+
+    const send = pay.send;
+    const legacy = files.use();
+    let page: Awaited<ReturnType<typeof legacy.stage>> | null = null;
+
+    const older: typeof pay = {
+      ...pay,
+      send: {
+        ...send,
+        attempt: async (intent, context) => {
+          const result = await send.attempt(intent, context);
+
+          if (result.kind === 'unsent') {
+            page = await legacy.stage({
+              name: 'checkout.txt',
+              mediaType: 'text/plain',
+              bytes: new TextEncoder().encode('Total changed'),
+            });
+          }
+
+          return result;
+        },
+        record: async (tx, intent, outcome) => {
+          if (outcome.kind === 'done' && outcome.sent?.kind === 'unsent' && page !== null) {
+            await legacy.save(tx.wired, page, {
+              madeWith: { type: 'wallet.item', id: intent.itemID },
+              isListed: false,
+            });
+
+            return outcome.sent.refusal;
+          }
+
+          return send.record(tx, intent, outcome);
+        },
+      },
+    };
+
+    const feature = keepsRefusedPage
+      ? {
+          ...wallet.feature,
+          uses: [...wallet.feature.uses, legacy],
+          operations: { ...wallet.feature.operations, 'wallet.pay': older },
+        }
+      : wallet.feature;
+
     const fileService = files.create({
       storage: outside.storage,
       userID: OWNER.id,
@@ -161,7 +213,7 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
     return {
       wallet,
       bench,
-      features: [wallet.feature, purse.feature, bench.feature] as const,
+      features: [feature, purse.feature, bench.feature] as const,
       services: [service, fileService, threading] as const,
     };
   };
@@ -192,7 +244,7 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
     });
   };
 
-  const parts = createParts();
+  const parts = createParts(options.keepsRefusedPage);
 
   const first = await startTestHost({
     features: parts.features,
@@ -335,6 +387,22 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
 
       running.parts = next;
     },
+    readPaymentItem: async (actionID: string) => {
+      const sends = await running.testHost.readKindPayloads('kernel.send-queued');
+
+      const payment = z.object({
+        intent: z.object({ actionID: z.literal(actionID), itemID: z.string() }),
+      });
+
+      const items = sends.flatMap((read) => {
+        const parsed = read.kind === 'present' ? payment.safeParse(read.payload) : null;
+
+        return parsed?.success === true ? [parsed.data.intent.itemID] : [];
+      });
+
+      return z.tuple([z.string()]).parse(items)[0];
+    },
+    readItems: () => running.testHost.readKindPayloads('wallet.item-kept'),
     readSavedPages: () => running.testHost.readKindPayloads('files.saved'),
 
     // Kills nixie at the moment of the next payment. The promise ends once another nixie runs on the

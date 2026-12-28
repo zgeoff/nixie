@@ -33,6 +33,56 @@ To see the columns in your copy, run `sqlite3 <export_file> '.schema events'`. R
 [how the server exports the log](../architecture/platform/event-log.md#exporting-the-log) for what
 can change while it writes the file.
 
+## Find the item from an older refused payment
+
+Older versions of nixie could keep an item and a private checkout page when a payment was refused.
+Forgetting the payment action leaves the item alone. You can still find its full ID in the send
+record after the action's text is gone.
+
+Make a fresh export as above and keep it private. The gap count includes actions you forgot. Open
+the export with `sqlite3 -readonly <export_file>` and run this query. It lists refused actions with
+a surviving item and no matching purchase. It returns no rows if the export has damaged events.
+
+```sql
+SELECT a.subject_id AS action_id, i.subject_id AS item_id, i.at
+FROM events AS q
+JOIN events AS a ON a.subject_id = json_extract(q.clear, '$.actionID')
+JOIN events AS i ON i.subject_id = json_extract(q.payload, '$.intent.itemID')
+WHERE q.kind = 'kernel.send-queued' AND q.payload_status = 'present'
+  AND NOT EXISTS (SELECT 1 FROM events WHERE payload_status = 'damaged')
+  AND json_type(q.payload, '$.intent.purchaseID') = 'text'
+  AND json_extract(q.clear, '$.operation') = 'wallet.pay'
+  AND json_extract(q.payload, '$.intent.actionID') = a.subject_id
+  AND a.kind = 'kernel.action-settled' AND a.subject_type = 'kernel.action'
+  AND json_extract(a.clear, '$.state') = 'refused'
+  AND i.kind = 'wallet.item-kept' AND i.subject_type = 'wallet.item'
+  AND i.payload_status = 'present'
+  AND NOT EXISTS (
+    SELECT 1 FROM events AS p WHERE p.kind = 'wallet.purchased'
+      AND (json_extract(p.clear, '$.itemID') = i.subject_id
+        OR json_extract(p.clear, '$.actionID') = a.subject_id
+        OR p.subject_id = json_extract(q.payload, '$.intent.purchaseID'))
+  );
+```
+
+Match the full action ID from your payment to exactly one row. Never choose by item name, time or
+row order. If you can't verify the ID, a field is missing or the records disagree, leave the item
+alone. For a recorded purchase, use the purchase's own Forget control.
+
+To erase that item and its private page permanently, use your
+[signed-in client](../../libs/contract/README.md#usage). Set `itemID` to that row's full `item_id`.
+
+```ts
+const result = await nixie.act(
+  'kernel.forget',
+  { subject: { type: 'wallet.item', id: itemID } },
+  { clientActionID: crypto.randomUUID() },
+);
+```
+
+Check that `result.kind` is `done`. A fresh export should no longer list that item in the query. The
+original export still holds the text. Remove that file when you finish.
+
 ## When it refuses
 
 A refusal reads `refused <reason>:` and the cause. These need more from you:
