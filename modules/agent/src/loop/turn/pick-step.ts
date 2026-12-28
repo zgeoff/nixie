@@ -280,7 +280,7 @@ function pickRefusalEnd(
   });
 }
 
-// Expiry can leave a gap in a stored transcript. Imports can also request a rebuild.
+// Expiry can leave a gap in a transcript. Imported history may already carry a request to rebuild.
 function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null {
   const window = collectWindow(records);
 

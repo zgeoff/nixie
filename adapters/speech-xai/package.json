@@ -10,11 +10,11 @@
   },
   "dependencies": {
     "@heynixie/kernel": "workspace:*",
-    "@zgeoff/std": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@zgeoff/std": "catalog:",
     "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"
   }

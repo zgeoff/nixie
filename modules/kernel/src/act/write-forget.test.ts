@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
-import { seedDamagedClear, seedDamagedPayload } from '@heynixie/events/test-utils';
+import { seedDamagedClear, seedDamagedPayload, seedHistory } from '@heynixie/events/test-utils';
+import type { HistoryRecord } from '@heynixie/events/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { createTestIDs } from '../test-utils/create-test-ids.ts';
+import { openTestKeyRing } from '../test-utils/open-test-key-ring.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { ActionResult } from '../types.ts';
 
@@ -174,8 +177,10 @@ async function setupTest() {
 
   // Once set, the rules deny a prune's later checks, such as the commit of its approval.
   const pruning = { isDenied: false };
+  const ids = createTestIDs();
 
-  const testHost = await startTestHost({
+  let testHost = await startTestHost({
+    ids,
     features: [garden],
     policy: (_wired, input) => {
       const held = ['garden.plant', 'garden.label', 'garden.prune'].includes(input.operation);
@@ -197,6 +202,15 @@ async function setupTest() {
 
   return {
     ...testHost,
+    restartWithHistory: async (records: readonly HistoryRecord[]) => {
+      await testHost.store.withWriteTransaction((tx) =>
+        seedHistory(tx, { keyRing: openTestKeyRing(), ids }, records),
+      );
+
+      testHost = await testHost.restart();
+
+      return testHost;
+    },
     plantBed: (name: string, copiedBedIDs: readonly string[] = []) =>
       testHost.write(garden, (tx) =>
         tx.append({
@@ -404,17 +418,38 @@ test('#forget takes over a subject whose dropped event has damaged clear fields'
   });
 });
 
-test('#forget leaves imported history and copies alone', async () => {
+test('#forget leaves an imported event and a native copy of it when forgetting another bed', async () => {
   const ctx = await setupTest();
-  const planted = await ctx.plantBed('north');
-  const original = await ctx.plantBed('south');
-  const cutting = await ctx.takeCutting(planted.subject.id, [original.eventID]);
-  const result = await ctx.forget(planted.subject.id);
-  const kinds = await ctx.readPayloadKinds([planted.eventID, cutting.eventID, original.eventID]);
 
-  expect({ result, kinds }).toStrictEqual({
+  const restarted = await ctx.restartWithHistory([
+    {
+      eventID: 'old-name',
+      atMs: 0,
+      actorID: 'owner',
+      kind: 'garden.named',
+      subject: { type: 'garden.bed', id: 'south' },
+      content: { kind: 'present', payload: { name: 'south' } },
+    },
+  ]);
+
+  const planted = await ctx.plantBed('north');
+  const cutting = await ctx.takeCutting(planted.subject.id, ['old-name']);
+  const result = await ctx.forget(planted.subject.id);
+  const events = await restarted.readOpenedLog();
+
+  expect({
+    result,
+    garden: events
+      .map((event) => event.envelope)
+      .filter((event) => event.kind.startsWith('garden.'))
+      .map((event) => [event.eventID, event.origin, event.payload.kind]),
+  }).toStrictEqual({
     result: { erasedEvents: 1 },
-    kinds: ['erased', 'present', 'present'],
+    garden: [
+      ['old-name', 'imported', 'present'],
+      [planted.eventID, 'native', 'erased'],
+      [cutting.eventID, 'native', 'present'],
+    ],
   });
 });
 

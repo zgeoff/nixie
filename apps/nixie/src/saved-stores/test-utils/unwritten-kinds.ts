@@ -4,14 +4,13 @@ const ENDED_SIGN_IN = 'nixie drops the words of a sign-in in your browser as it 
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
-  'agent.cursor': 'only imported history holds it, and the story starts from a new install',
+  'agent.cursor': 'nixie reads this event from older stores and no longer writes it',
   'agent.limited':
     'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
-  'code.run-imported': 'only imported history holds it, and the story starts from a new install',
-  'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
-  'instructions.prompt-restored':
-    'no operation, worker or import of instructions restores a prompt',
-  'instructions.prompt-retired': 'no operation, worker or import of instructions retires a prompt',
+  'code.run-imported': 'nixie reads this event from older stores and no longer writes it',
+  'instructions.prompt-flagged': 'no operation or worker flags a prompt',
+  'instructions.prompt-restored': 'no operation or worker restores a prompt',
+  'instructions.prompt-retired': 'no operation or worker retires a prompt',
   'kernel.notice-dropped':
     'only a notice whose action has no row is dropped, and nixie never removes the row of an action, even when it forgets the action',
   'kernel.notice-waiting':
@@ -33,16 +32,16 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.copy-staged': 'the story sets no folder for copies of requests, so nixie keeps none',
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'models.key-taken': 'the story sets up no key file',
-  'moments.moment-flagged': 'no operation, worker or import of moments flags a moment',
-  'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
+  'moments.moment-flagged': 'no operation or worker flags a moment',
+  'notebook.note-flagged': 'no operation or worker flags a note',
   'notifications.turned-off':
     'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'screens.package-added': 'the story adds no package, because its network answers no registry',
-  'screens.widget-flagged': 'no operation, worker or import of screens flags a widget',
+  'screens.widget-flagged': 'no operation or worker flags a widget',
   'secrets.sign-in-ended': ENDED_SIGN_IN,
   'secrets.sign-in-sent': ENDED_SIGN_IN,
-  'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
+  'skills.skill-flagged': 'no operation or worker flags a skill',
   'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
   'tasks.model-taken':
     'only a run whose model has gone writes it, and the story takes no model away',

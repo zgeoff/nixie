@@ -1,21 +1,12 @@
 import type { Store } from '@heynixie/storage';
-import { parsePlainData } from '../act/parse-plain-data.ts';
-import type { JsonObject } from '../core-tier/types.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
-
-export interface ImportSummary {
-  readonly sourceFingerprint: string;
-  readonly manifest: JsonObject;
-}
 
 export interface Installation {
   readonly installationID: string;
   readonly state: 'staged' | 'active';
   readonly createdAtMs: number;
   readonly activatedAtMs: number | null;
-
-  // The summary activation recorded, as the import gave it; null for a fresh install.
-  readonly summary: ImportSummary | null;
+  readonly summary: string | null;
 }
 
 // The store's installation, or null on a store with none. Call it after a start or a staging has
@@ -36,33 +27,7 @@ export function readInstallation(store: Store): Promise<Installation | null> {
       state: row.state,
       createdAtMs: row.created_at_ms,
       activatedAtMs: row.activated_at_ms,
-      summary: row.summary === null ? null : parseImportSummary(row.summary),
+      summary: row.summary,
     };
   });
-}
-
-function parseImportSummary(text: string): ImportSummary {
-  const parsed = parsePlainData(JSON.parse(text));
-
-  if (parsed.kind === 'invalid' || !isImportSummary(parsed.input)) {
-    throw new Error('the stored import summary is damaged');
-  }
-
-  return parsed.input;
-}
-
-function isImportSummary(value: unknown): value is ImportSummary {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  const fingerprint: unknown = Reflect.get(value, 'sourceFingerprint');
-  const manifest: unknown = Reflect.get(value, 'manifest');
-
-  return (
-    typeof fingerprint === 'string' &&
-    typeof manifest === 'object' &&
-    manifest !== null &&
-    !Array.isArray(manifest)
-  );
 }

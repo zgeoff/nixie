@@ -47,7 +47,7 @@ export interface PaidPort {
   readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
 }
 
-export interface SearchInput {
+interface SearchInput {
   readonly query: string;
   readonly limit: number;
 
@@ -80,7 +80,7 @@ export type SearchReply =
   // an answer that the search got, and may be billed for, in a form that nixie can't read
   | { readonly kind: 'unreadable'; readonly detail: string };
 
-export interface SearchReach {
+interface SearchReach {
   readonly network: Pick<FeatureNetwork, 'fetch'>;
   readonly key: SealedSecret;
   readonly signal: AbortSignal;

@@ -28,6 +28,11 @@ async function setupTest() {
   writeFileSync(summaryPath, '');
 
   const repo = await createGitRepo(env, [
+    { message: 'start the garden', files: { 'beds.txt': 'peas' } },
+    {
+      message: 'record migrations',
+      files: { 'apps/nixie/src/schema/revisions.txt': 'garden 0 create-beds aa11\n' },
+    },
     {
       message: 'feat: add beds',
       files: {
@@ -75,6 +80,7 @@ async function setupTest() {
     folder,
     assetsPath,
     repoPath: repo.path,
+    runGit: (...args: string[]) => runGit(repo.path, env, args),
     runScript: (name: string, extra: Readonly<Record<string, string>> = {}, cwd = repo.path) =>
       run([process.execPath, join(import.meta.dir, name)], {
         cwd,
@@ -142,6 +148,68 @@ test.each([
   });
 
   expect(result.stderr).toContain(detail);
+});
+
+test('it publishes nothing when the current tag is the only release tag', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runGit('tag', '-d', 'v1.2.2');
+
+  const result = await ctx.runScript('publish-release-json.ts');
+
+  expect({ exitCode: result.exitCode, uploads: ctx.readUploads() }).toStrictEqual({
+    exitCode: 1,
+    uploads: [],
+  });
+});
+
+test.each([
+  ['apps/nixie/config.schema.json', 'HEAD~2'],
+  ['apps/nixie/src/schema/revisions.txt', 'HEAD~3'],
+])('it publishes nothing when the prior release lacks %s', async (path, revision) => {
+  const ctx = await setupTest();
+
+  await ctx.runGit('tag', '-f', 'v1.2.2', revision);
+
+  const result = await ctx.runScript('publish-release-json.ts');
+
+  expect({ exitCode: result.exitCode, uploads: ctx.readUploads() }).toStrictEqual({
+    exitCode: 1,
+    uploads: [],
+  });
+
+  expect(result.stderr).toContain(path);
+});
+
+test('it compares a rehearsal with the release before the tagged commit', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runGit('tag', 'v0.0.0-rehearsal');
+
+  const result = await ctx.runScript('publish-release-json.ts', {
+    TAG: 'v0.0.0-rehearsal',
+    VERSION: '0.0.0-rehearsal',
+  });
+
+  expect({ exitCode: result.exitCode, release: ctx.readRelease() }).toStrictEqual({
+    exitCode: 0,
+    release: {
+      format: 2,
+      version: '0.0.0-rehearsal',
+      tag: 'v0.0.0-rehearsal',
+      commit: 'a1b2c3',
+      images: {
+        nixie: `r/nixie:0.0.0-rehearsal@sha256:${'a'.repeat(64)}`,
+        backup: `r/nixie-backup:0.0.0-rehearsal@sha256:${'b'.repeat(64)}`,
+        code: `r/nixie-code:0.0.0-rehearsal@sha256:${'c'.repeat(64)}`,
+        computer: `r/nixie-computer:0.0.0-rehearsal@sha256:${'e'.repeat(64)}`,
+        draw: `r/nixie-draw:0.0.0-rehearsal@sha256:${'d'.repeat(64)}`,
+      },
+      since: 'v1.2.2',
+      migrations: [{ owner: 'garden', name: 'add-notes' }],
+      settings: { asset: 'config.schema.json', added: ['origin'], removed: ['hue'] },
+    },
+  });
 });
 
 test('it stops before release.json when an upload fails, and a rerun uploads only the rest', async () => {

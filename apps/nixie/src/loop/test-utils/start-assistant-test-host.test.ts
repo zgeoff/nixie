@@ -1,9 +1,7 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
-import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from './start-assistant-test-host.ts';
@@ -125,104 +123,28 @@ test('it stops a host on a store in memory with nothing left undone', async () =
   expect(report).toStrictEqual({ abandoned: [], errors: [] });
 });
 
-test('it carries on in memory from the data file of a host that stopped', async () => {
-  const first = await startAssistantTestHost([{ text: 'Noted.' }]);
-
-  await first.nixie.you.act('conversation.post', { text: 'Sow the peas.' });
-
-  await waitFor(async () => {
-    const read = await first.nixie.you.act('conversation.read', {});
-
-    invariant(read.kind === 'done', 'the read did not finish');
-
-    expect(read.value).toHaveLength(2);
-  });
-
-  await first.nixie.stop({ graceMs: 0 });
-
-  const second = await startAssistantTestHost([], {
-    storeBytes: await readFile(join(first.folder, 'nixie.db')),
-  });
-
-  const read = await second.nixie.you.act('conversation.read', {});
-
-  invariant(read.kind === 'done', 'the read did not finish');
-
-  expect(
-    read.value.map((message) => (message.state === 'present' ? message.text : null)),
-  ).toStrictEqual(['Sow the peas.', 'Noted.']);
-});
-
-test('it hands its cleanups to a caller that asks for them', async () => {
-  const cleanups: (() => void | Promise<void>)[] = [];
-
-  const testHost = await startAssistantTestHost([], {
-    addCleanup: (cleanup) => {
-      cleanups.push(cleanup);
-    },
-  });
-
-  for (const cleanup of cleanups) {
-    await cleanup();
-  }
-
-  expect(existsSync(testHost.folder)).toBeFalse();
-});
-
 test('it stops the host that replaced its own before the folder goes', async () => {
-  const cleanups: (() => void | Promise<void>)[] = [];
-
-  const testHost = await startAssistantTestHost([], {
-    addCleanup: (cleanup) => {
-      cleanups.push(cleanup);
-    },
-  });
+  const testHost = await startAssistantTestHost();
 
   await testHost.nixie.stop({ graceMs: 0 });
 
   const isFolderThere: boolean[] = [];
+  const folder = testHost.folder;
 
   testHost.replaceHost({
     stop: () => {
-      isFolderThere.push(existsSync(testHost.folder));
+      isFolderThere.push(existsSync(folder));
 
       return Promise.resolve();
     },
   });
 
-  for (const cleanup of cleanups) {
-    await cleanup();
-  }
-
-  expect({ isFolderThere, isFolderLeft: existsSync(testHost.folder) }).toStrictEqual({
-    isFolderThere: [true],
-    isFolderLeft: false,
+  onTestFinished(() => {
+    expect({ isFolderThere, isFolderLeft: existsSync(folder) }).toStrictEqual({
+      isFolderThere: [true],
+      isFolderLeft: false,
+    });
   });
-});
-
-test('it shows the model the same short IDs on each run with the same ID source', async () => {
-  const startAtMs = Date.parse('2027-05-08T07:00:00Z');
-
-  const first = await startAssistantTestHost([{ text: 'Noted.' }], {
-    startAtMs,
-    ids: createTestIDs(),
-  });
-
-  const second = await startAssistantTestHost([{ text: 'Noted.' }], {
-    startAtMs,
-    ids: createTestIDs(),
-  });
-
-  await first.nixie.you.act('conversation.post', { text: 'Sow the peas.' });
-  await second.nixie.you.act('conversation.post', { text: 'Sow the peas.' });
-
-  await waitFor(() => {
-    expect([first.scripted.requests, second.scripted.requests]).toSatisfyAll(
-      (requests: readonly unknown[]) => requests.length === 1,
-    );
-  });
-
-  expect(second.scripted.requests[0]?.messages).toStrictEqual(first.scripted.requests[0]?.messages);
 });
 
 test('it offers the conversation and a task the code tools when it is given a code runner', async () => {

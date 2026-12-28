@@ -8,7 +8,9 @@
 ## Decision
 
 The built-in backup job encrypts offsite backups on the host before upload. The job runs separately
-from nixie and holds the publishing credentials. nixie does not pass the deployment key to the job.
+from the server and holds the publishing credentials. The server keeps the root key. The job sends
+data and record keys to [separate repositories](../architecture/platform/backups.md) so it can
+replace the keys after a forget while keeping older data.
 
 ## Why
 
@@ -16,7 +18,7 @@ from nixie and holds the publishing credentials. nixie does not pass the deploym
   Encrypting the whole backup keeps those parts private.
 - nixie has no publishing credentials, which limits what its process can change directly in offsite
   storage.
-- After decrypting a backup, you still need the deployment key to unwrap record keys.
+- After decrypting a backup, you still need the root key to unwrap record keys.
 
 ## Rejected alternatives
 

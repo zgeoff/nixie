@@ -21,18 +21,18 @@ each source by its subject type.
   [Standing consent through rules](0059-the-rules-are-the-consent.md)
 - You can spot a wrong memory in the notice and undo the write.
 - You can open a cited subject to check whether it supports the memory.
-- A memory is its own item, never data computed from the note it cites, so forgetting one version of
-  that note doesn't forget the memory.
+- A memory is its own item. [Forgetting the note it cites](0072-forget-is-narrow.md) erases every
+  version of the note and leaves the memory intact.
 
 ## Rejected alternatives
 
-| Option                                                                              | Why not                                                                                       |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Require a typed quote, a destination check and a checker when no allow rule matches | You would have to review writes that the checker cannot confirm.                              |
-| Propose every write                                                                 | You would have to review everyday writes in your approval digest.                             |
-| Skip review only for writes you request                                             | You would have to approve facts you mention in passing.                                       |
-| Approve a write based only on a matching quote                                      | The assistant can attach a real quote to an unrelated memory.                                 |
-| Give the checker only the quote                                                     | The checker can miss a nearby question or denial.                                             |
-| Keep the quote as a label only, with no checker                                     | The assistant rarely passes a quote, so the label shows nothing.                              |
-| Label a memory by every event its turn read                                         | One email in a turn would label every memory from that turn.                                  |
-| Cite single events                                                                  | Forgetting one version of a note would erase the memory's source while the note still exists. |
+| Option                                                                              | Why not                                                                                          |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Require a typed quote, a destination check and a checker when no allow rule matches | You would have to review writes that the checker cannot confirm.                                 |
+| Propose every write                                                                 | You would have to review everyday writes in your approval digest.                                |
+| Skip review only for writes you request                                             | You would have to approve facts you mention in passing.                                          |
+| Approve a write based only on a matching quote                                      | The assistant can attach a real quote to an unrelated memory.                                    |
+| Give the checker only the quote                                                     | The checker can miss a nearby question or denial.                                                |
+| Keep the quote as a label only, with no checker                                     | The assistant rarely passes a quote, so the label shows nothing.                                 |
+| Label a memory by every event its turn read                                         | One email in a turn would label every memory from that turn.                                     |
+| Cite single events                                                                  | The original concern was losing the citation if one version disappeared while the note remained. |

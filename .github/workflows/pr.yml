@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@ef8f6c7e9f008cb9524a35d7c55ab641b59074b7 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@9b7b768809c92210d7d2fba383cab82abba41b84 # main
 
   # `chex name-leaks` keeps each feature's name out of the code of the core packages
   name-leaks:
@@ -54,6 +54,6 @@ jobs:
       contents: read
       pull-requests: write
       actions: read
-    uses: zgeoff/tools/.github/workflows/pr-gate.yml@ef8f6c7e9f008cb9524a35d7c55ab641b59074b7 # main
+    uses: zgeoff/tools/.github/workflows/pr-gate.yml@9b7b768809c92210d7d2fba383cab82abba41b84 # main
     with:
       needs: ${{ toJSON(needs) }}

@@ -29,7 +29,7 @@ export interface Said {
   readonly isCutShort?: true;
 }
 
-// Words that a runner heard the user say, such as on a call, and its own copies of them.
+// Words that a runner heard the user say, such as on a call.
 export interface Heard {
   readonly text: string;
 }

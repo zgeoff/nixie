@@ -566,7 +566,7 @@ export async function startGarden(options: GardenOptions = {}) {
     eraseTranscript: (threadID: string) =>
       write((wired) => parts.work.eraseTranscript(wired, threadID)),
 
-    // Adds a record of the agent's to the bed, as an import does.
+    // Adds a record directly to the bed.
     appendRecord: (record: GardenRecord) =>
       testHost.write(parts.running.owner, (tx) =>
         tx.append({

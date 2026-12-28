@@ -43,7 +43,7 @@ jobs:
       checks: read
       statuses: read
       actions: read
-    uses: zgeoff/tools/.github/workflows/repo-sync.yml@ef8f6c7e9f008cb9524a35d7c55ab641b59074b7 # main
+    uses: zgeoff/tools/.github/workflows/repo-sync.yml@9b7b768809c92210d7d2fba383cab82abba41b84 # main
     with:
       ref: ${{ github.event.client_payload.sha }}
       include: hook-start, workflow-audit-fix, knip-runner

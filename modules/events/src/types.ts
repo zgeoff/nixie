@@ -70,9 +70,6 @@ export interface EventEnvelope {
   // An erased event whose clear fields no longer opened, so clear reads as empty.
   readonly isClearLost?: true;
   readonly origin: 'native' | 'imported';
-
-  // Whether the payload is still here. erasedAtMs is null for an event imported as already erased at
-  // an unknown time.
   readonly payload: PayloadState;
 
   // Empty once the event is erased.
@@ -87,9 +84,11 @@ export type WhyErased = 'forget' | 'expiry' | 'dropped';
 
 export interface ErasedPayload {
   readonly kind: 'erased';
+
+  // Null when the time of erasure is unknown.
   readonly erasedAtMs: number | null;
 
-  // null for an event imported as already erased, which reads as forgotten.
+  // Older records can lack a reason. Treat those events as forgotten.
   readonly why: WhyErased | null;
 }
 
@@ -400,7 +399,7 @@ export type DerivedRead =
   | { readonly kind: 'unreadable' };
 
 // A cache of bytes derived from one event, in the transaction that holds it. nixie may drop them at
-// any time and an import never copies them, so a reader derives them again when they're absent.
+// any time, so a reader derives them again when they're absent.
 export interface DerivedAttachments {
   // Stores bytes reproducible from one committed event, replacing any under the same name. Checks
   // the source in the same transaction, so a write racing an erasure stores nothing.

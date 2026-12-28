@@ -254,10 +254,10 @@ export type LoopRecord = RecordBase &
         readonly turnID: string | null;
         readonly requestID: string | null;
 
-        // null in a summary that an import wrote, which each transcript shows in the zone it opened in.
+        // When null, each transcript shows the summary in the zone it opened in.
         readonly zone: string | null;
 
-        // Why nixie asked for the summary, left out by a summary that an import brought.
+        // Why nixie asked for the summary, when known.
         readonly cause?: CompactionCause;
 
         // The tokens of the transcript that the summary took the place of.
@@ -268,7 +268,7 @@ export type LoopRecord = RecordBase &
     // The thread's verdict on a request's end said its limit is reached.
     | { readonly kind: 'limited'; readonly turnID: string; readonly requestID: string }
 
-    // Asks for a renewal without a forget, such as after an import, or for a fresh start.
+    // Records a request to renew the transcript or start fresh.
     | { readonly kind: 'cleared'; readonly reason: ClearReason }
 
     // What the model was told of what happened outside the thread, with the version and the persona

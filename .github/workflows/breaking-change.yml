@@ -26,7 +26,7 @@ jobs:
   breaking-change:
     permissions:
       contents: read
-    uses: zgeoff/tools/.github/workflows/breaking-change.yml@ef8f6c7e9f008cb9524a35d7c55ab641b59074b7 # main
+    uses: zgeoff/tools/.github/workflows/breaking-change.yml@9b7b768809c92210d7d2fba383cab82abba41b84 # main
     with:
       compare: >-
         set -o pipefail && git ls-files -z -- '*/package.json' | xargs -0 -r jq -S '{name, exports}'

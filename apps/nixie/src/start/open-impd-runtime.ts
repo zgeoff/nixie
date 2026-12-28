@@ -1,8 +1,8 @@
 import { buildImpPort, openImpRuntime } from '@heynixie/sandbox-imp';
 import type { LateRuntime } from '@heynixie/sandboxes';
-import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NixieSandboxImages } from './open-nixie-model.ts';
+import type { NixieModelSettings } from './pick-model-settings.ts';
 import { readMountedSecret } from './read-mounted-secret.ts';
 import type { MountedFiles } from './types.ts';
 

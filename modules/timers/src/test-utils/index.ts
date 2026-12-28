@@ -1,2 +1,2 @@
 export { buildTimerBench } from './build-timer-bench.ts';
-export { readTimers, type TimerLine } from './read-timers.ts';
+export { readTimers } from './read-timers.ts';

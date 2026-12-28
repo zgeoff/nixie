@@ -38,11 +38,11 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
 
   const schedule = toFilledSchedule(given, formatLocalDate(buildZoneParts(facts.nowMs, zone)));
 
-  const fires = collectNextFires(
-    'check',
-    { schedule },
-    { afterMs: facts.nowMs, zone, count: CHECKED_FIRES },
-  );
+  const fires = collectNextFires('check', schedule, {
+    afterMs: facts.nowMs,
+    zone,
+    count: CHECKED_FIRES,
+  });
 
   const [first] = fires;
 

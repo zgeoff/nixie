@@ -104,8 +104,8 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 - [Back up and restore a store](runbooks/backup-and-restore.md) and replace older backups after you
   forget something.
 - [Export the log](runbooks/export-the-log.md) to one readable file and check what it holds.
-- [Recreate the imported test stores](runbooks/recreate-imported-test-stores.md) from the synthetic
-  fixtures in the last build with the importer.
+- [Recreate the imported test stores](runbooks/recreate-imported-test-stores.md) from synthetic
+  fixtures at the commit pinned in the runbook.
 
 ### For contributors
 

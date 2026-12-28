@@ -8,10 +8,14 @@ import { dirname, join } from 'node:path';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { runNixieCommand } from '../../run-nixie-command.ts';
 import { makePlainLog } from '../../start/make-plain-log.ts';
 import { openPublicNetwork } from '../../start/open-nixie-host.ts';
+import { startNixieHost } from '../../start/start-nixie-host.ts';
+import { systemIDs } from '../../start/system-ids.ts';
+import { stopTestNixie } from '../../start/test-utils/stop-test-nixie.ts';
 import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
@@ -20,10 +24,11 @@ import { buildFaultWorker } from './build-fault-worker.ts';
 import { buildRecordedPushNetwork } from './build-recorded-push-network.ts';
 import { buildStandInNetwork } from './build-stand-in-network.ts';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
+import { connectToolServer } from './connect-tool-server.ts';
 import { formatKillLine } from './format-kill-line.ts';
-import { installWithToolServer, signedInServerSchema } from './install-with-tool-server.ts';
 import { makeSwitchedVolumeReader } from './make-switched-volume-reader.ts';
 import { parseFaultPoint } from './parse-fault-point.ts';
+import { toolServerSchema } from './tool-server-schema.ts';
 
 // nixie refuses a setting it doesn't know, so the test build's own never reach it
 const {
@@ -80,19 +85,6 @@ const stopRequested = new Promise<void>((resolve) => {
 watchNixieFaults({ process, print });
 
 const argv = process.argv.slice(2);
-
-if (toolServer !== undefined && argv[0] === 'install') {
-  await installWithToolServer(
-    {
-      dataPath: env['NIXIE_DATA_PATH'] ?? '',
-      rootKeyPath: env['NIXIE_ROOT_KEY_PATH'] ?? '',
-    },
-    signedInServerSchema.parse(JSON.parse(toolServer)),
-    { clock, log: makePlainLog(print) },
-  );
-
-  process.exit(0);
-}
 
 process.exitCode = await runNixieCommand({
   argv,
@@ -173,6 +165,35 @@ process.exitCode = await runNixieCommand({
   readText: (path) => readFile(path, 'utf8'),
   readGuestScript: (program) => readFile(join(import.meta.dir, `${program}.js`)),
 });
+
+if (process.exitCode === 0 && toolServer !== undefined && argv[0] === 'install') {
+  const server = toolServerSchema.parse(JSON.parse(toolServer));
+
+  const started = await startNixieHost(
+    {
+      dataPath: env['NIXIE_DATA_PATH'] ?? '',
+      rootKeyPath: env['NIXIE_ROOT_KEY_PATH'] ?? '',
+      homeZone: 'UTC',
+    },
+    {
+      clock,
+      log: makePlainLog(print),
+      ids: systemIDs,
+      origin: 'https://nixie.example',
+      toolServerOrigins: toolServerOrigin === undefined ? [] : [toolServerOrigin],
+    },
+  );
+
+  invariant(started.kind === 'started', 'the installed host did not start');
+
+  try {
+    const setup = await connectToolServer(started.nixie, server);
+
+    await setup.signOut();
+  } finally {
+    await stopTestNixie(started.nixie);
+  }
+}
 
 process.exit();
 

@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import { buildTiming } from '../test-utils/build-timing.ts';
+import { buildSchedule } from '../test-utils/build-schedule.ts';
 import { collectNextFires } from './collect-next-fires.ts';
 import { pickNextFire } from './pick-next-fire.ts';
 
 function setupTest() {
   return {
     collect: (schedule: Record<string, unknown>, afterIso: string, zone: string, count: number) =>
-      collectNextFires('water-the-tomatoes', buildTiming({ schedule }), {
+      collectNextFires('water-the-tomatoes', buildSchedule(schedule), {
         afterMs: Date.parse(afterIso),
         zone,
         count,
@@ -169,9 +169,9 @@ test.each([
     expected: [],
   },
 ])('it keeps the instant and slot when $name', (row) => {
-  const timing = buildTiming({ schedule: row.schedule });
+  const schedule = buildSchedule(row.schedule);
 
-  const fires = collectNextFires('bell', timing, {
+  const fires = collectNextFires('bell', schedule, {
     afterMs: Date.parse(row.after),
     zone: row.schedule.zone,
     count: 4,
@@ -182,11 +182,11 @@ test.each([
     fire.dedupeKey,
   ]);
 
-  const first = pickNextFire('bell', timing, Date.parse(row.after), row.schedule.zone);
+  const first = pickNextFire('bell', schedule, Date.parse(row.after), row.schedule.zone);
 
   const successive = row.expected
     .slice(0, -1)
-    .map(([instant]) => pickNextFire('bell', timing, Date.parse(instant), row.schedule.zone));
+    .map(([instant]) => pickNextFire('bell', schedule, Date.parse(instant), row.schedule.zone));
 
   expect(first).toStrictEqual(fires[0] ?? null);
   expect(slots).toStrictEqual(row.expected);
@@ -391,12 +391,13 @@ test('it fires every 15 minutes from the start of the start date', () => {
 });
 
 test('it continues from the returned instant when Date.UTC maps year 99 to 1999', () => {
-  const timing = buildTiming({
-    schedule: { repeat: { frequency: 'daily', starts: '0099-12-31', at: ['12:00'] }, zone: 'UTC' },
+  const schedule = buildSchedule({
+    repeat: { frequency: 'daily', starts: '0099-12-31', at: ['12:00'] },
+    zone: 'UTC',
   });
 
   expect(
-    collectNextFires('bell', timing, {
+    collectNextFires('bell', schedule, {
       zone: 'UTC',
       count: 2,
       afterMs: Date.parse('0100-01-01T00:00:00Z'),
@@ -408,9 +409,9 @@ test('it continues from the returned instant when Date.UTC maps year 99 to 1999'
 });
 
 test('it gives no slots for a count of NaN', () => {
-  const timing = buildTiming({ at: '2028-05-01T00:00:00Z' });
+  const schedule = buildSchedule({ repeat: { frequency: 'hourly' } });
 
   expect(
-    collectNextFires('bell', timing, { zone: 'UTC', count: Number.NaN, afterMs: 0 }),
+    collectNextFires('bell', schedule, { zone: 'UTC', count: Number.NaN, afterMs: 0 }),
   ).toStrictEqual([]);
 });

@@ -422,7 +422,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       return { type: 'kernel.action', id: result.actionID } satisfies SubjectRef;
     },
 
-    // Copies tool uses into a moment as an import does, each at a position at one place of the log.
+    // Places several tool uses at different positions in one log entry.
     importUses: async (momentID: string, seq: number, positions: readonly number[]) => {
       await current.host.write(current.parts.moments.feature, async (tx) => {
         for (const position of positions) {

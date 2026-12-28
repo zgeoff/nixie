@@ -8,8 +8,7 @@ export type MemorySubject = 'owner' | 'shared' | 'self';
 // nobody else's message began. untrusted: anything else.
 export type Provenance = 'owner' | 'untrusted';
 
-// Who wrote the words of a version. threadID and model are null for the owner and for an import that
-// can't tell.
+// The thread and model are null when the user wrote the words or the history lacks those details.
 export interface VersionWriter {
   readonly byOwner: boolean;
   readonly threadID: string | null;

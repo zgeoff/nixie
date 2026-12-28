@@ -64,8 +64,8 @@ RUN pip install --no-cache-dir --only-binary=:all: \
     typing-extensions==4.16.0 \
     tzdata==2026.6 \
   && python -m pip uninstall --yes pip setuptools wheel \
-  && rm -rf /usr/local/lib/python3.13/ensurepip /usr/local/bin/pip /usr/local/bin/pip3 \
-    /usr/local/bin/pip3.13
+  && rm -rf /usr/local/lib/python3.15/ensurepip /usr/local/bin/pip /usr/local/bin/pip3 \
+    /usr/local/bin/pip3.15
 
 # Bun runs the javascript and typescript programs. The sandbox has no network, so nothing it
 # installs could arrive.
@@ -84,7 +84,7 @@ COPY --from=assemble / /
 # The environment of the Python base that the program reads, which a copy into scratch does not carry, then this image's own.
 ENV PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     LANG=C.UTF-8 \
-    PYTHON_VERSION=3.13.18 \
+    PYTHON_VERSION=3.15.3 \
     HOME=/home/code \
     MPLBACKEND=Agg \
     MPLCONFIGDIR=/tmp/matplotlib \

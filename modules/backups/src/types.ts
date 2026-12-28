@@ -53,7 +53,7 @@ export interface BackupsHost {
 }
 
 // What a client shows as waiting for the user, in the shape that notifications read.
-export interface WaitingItem {
+interface WaitingItem {
   readonly subject: SubjectRef;
   readonly sinceMs: number;
   readonly level: 'alert';

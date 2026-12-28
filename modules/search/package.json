@@ -12,10 +12,10 @@
     "@heynixie/events": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/logger": "workspace:*",
-    "@heynixie/storage": "workspace:*",
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/storage": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

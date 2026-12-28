@@ -93,7 +93,7 @@ export interface SkillChange {
   readonly number: number;
   readonly version: string;
 
-  // the action that made it, or null for a change that an import carried over
+  // the action that made it, when known
   readonly actionID: string | null;
 
   // whether the user approved it on a card

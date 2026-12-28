@@ -11,8 +11,13 @@ change them, and the policy it exports for the distribution to hand the kernel. 
 versioned item, so a ruling credits each rule with the item version that matched, and you can read
 earlier versions and edit a rule again.
 
-Rules live in the event log and change only in the app or through the assistant's proposals. nixie
-has no rules file, no rules import and no rules export. The
+Rules live in the event log. You can edit them directly, and the assistant can change them under
+[your consent rules](0059-the-rules-are-the-consent.md). Approving a
+[task's permissions](0061-a-jobs-yes-is-a-rule-change.md) or a
+[mandate](../architecture/policy/rules.md#permission-for-later-actions) changes rules too. When you
+end a mandate in the app or on the host, nixie retires its rules.
+
+nixie has no rules file, no rules import and no rules export. The
 [retired importer](0075-v2-is-unaware-of-v1.md) carried existing rules into v2 once.
 
 ## Why

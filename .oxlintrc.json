@@ -432,7 +432,7 @@
     {
       // A distribution wires every package, so it may name everything, as can the verify CLI.
       // The web client wires nothing.
-      "files": ["modules/**", "libs/**", "adapters/**", "guests/**", "apps/web/src/**"],
+      "files": ["modules/**", "libs/**", "adapters/**", "apps/web/src/**"],
       "rules": { "nixie/declared-names": "error" }
     },
     {
@@ -467,13 +467,6 @@
               "apps/nixie/src/image/run-image-check.ts",
               "apps/nixie/src/image/run-preview-check.ts",
               "apps/nixie/src/image/run-recipe-check.ts"
-            ],
-            // Each step named here deletes its own entries, so the list only shrinks.
-            "ignore": [
-              {
-                "movedBy": "8d",
-                "files": ["apps/nixie/src/model-guest/pick-model-settings.ts"]
-              }
             ]
           }
         ]

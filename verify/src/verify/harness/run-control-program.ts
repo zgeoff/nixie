@@ -214,7 +214,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       ...options.env,
       NIXIE_MODEL_BASE_URL: model.url,
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
-      NIXIE_TEST_TOOL_SERVER: toolServer.signedIn,
+      NIXIE_TEST_TOOL_SERVER: toolServer.connection,
       NIXIE_TEST_TOOL_SERVER_ORIGIN: toolServer.origin,
       NODE_EXTRA_CA_CERTS: trustPath,
     },
@@ -341,10 +341,11 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
     await runRestart({
       beforeStart: async () => {
+        toolServer.update('on');
+
         await nixie.reset(kind);
 
         model.reset(kind);
-        toolServer.update('on');
         signIn?.update('waiting');
         coding.reset();
         mail?.reset();

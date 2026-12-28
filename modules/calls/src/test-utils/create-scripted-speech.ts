@@ -7,7 +7,7 @@ import type {
   ToolText,
 } from '../types.ts';
 
-export interface ScriptedSession {
+interface ScriptedSession {
   readonly opening: Opening;
 
   // What the feature had it say, in order.

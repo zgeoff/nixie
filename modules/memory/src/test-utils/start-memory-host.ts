@@ -89,7 +89,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
       built.secrets.add(secret);
     },
 
-    // An item with no gist, which only an import makes.
+    // An item with no gist.
     writeItemWithoutGist: (text: string, source: StoredBody['sources'][number]) =>
       host.write(built.memory, async (tx) => {
         const writer = { byOwner: true, threadID: null, model: null };

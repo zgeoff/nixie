@@ -54,7 +54,6 @@ export function pickFailureKind(error: APIError): FailureKind {
   }
 
   if (error.status === 403) {
-    // a model gateway's spending limit, which the next send meets again
     if (error.code === 'limit_reached') {
       return 'quota';
     }

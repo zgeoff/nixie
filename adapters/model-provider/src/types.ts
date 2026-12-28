@@ -25,8 +25,6 @@ export interface JsonObject {
 
 export type ProviderAPI = 'anthropic-messages' | 'openai-responses';
 
-// What the credential file holds: an API key, or a plan login's token. A ChatGPT plan goes through
-// the model gateway, which holds the login; the profile names the account the gateway signed in.
 export type ProviderCredential =
   | { readonly kind: 'api_key' }
   | { readonly kind: 'claude_plan' }

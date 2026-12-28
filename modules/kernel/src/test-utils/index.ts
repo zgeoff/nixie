@@ -1,4 +1,4 @@
-export { readInstallation, type ImportSummary } from './read-installation.ts';
+export { readInstallation } from './read-installation.ts';
 export { buildMarket, buildStall } from './build-market.ts';
 export { capabilityAllExcept } from './capability-all-except.ts';
 export { listAllReach } from './list-all-reach.ts';
