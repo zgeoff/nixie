@@ -145,6 +145,7 @@ test.each([
     {
       kind: 'ask',
       text: 'no rule allows notebook.write',
+      credits: [],
       held: { by: 'no-rule' },
       conditionErrors: [{ rule: 'cond', ruling: 'allow', code: 'no_such_key', missing: 'missing' }],
     },
@@ -154,6 +155,7 @@ test.each([
     {
       kind: 'ask',
       text: "the rule cond may decide notebook.write, and can't be checked (a note)",
+      credits: ['cond'],
       held: { by: 'condition-error', rule: 'cond' },
       conditionErrors: [{ rule: 'cond', ruling: 'ask', code: 'no_such_key', missing: 'missing' }],
     },
@@ -163,6 +165,7 @@ test.each([
     {
       kind: 'ask',
       text: "the rule cond may decide notebook.write, and can't be checked (a note)",
+      credits: ['cond'],
       held: { by: 'condition-error', rule: 'cond' },
       conditionErrors: [{ rule: 'cond', ruling: 'deny', code: 'no_such_key', missing: 'missing' }],
     },
@@ -178,7 +181,10 @@ test.each([
     note: 'a note',
   });
 
-  expect(ctx.pick([rule], buildMockRuledAction())).toMatchObject(expected);
+  const picked = ctx.pick([rule], buildMockRuledAction());
+  const credits: readonly unknown[] = picked.credits.map((credit) => credit.body?.name);
+
+  expect({ ...picked, credits }).toStrictEqual(expected);
 });
 
 test('it lets a deny that matches win over a deny whose condition errors', () => {
@@ -276,22 +282,47 @@ test('it reports no failed condition for a rule whose fixed fields match another
 });
 
 test.each([
-  ['the conversation', [{ type: 'agent.thread', id: 'main' }], 'allow'],
-  [
-    'a task',
-    [
-      { type: 'tasks.task', id: 't1' },
-      { type: 'tasks.run', id: 'r1' },
-    ],
-    'ask',
-  ],
+  ['the conversation', [{ type: 'agent.thread', id: 'main' }]],
   [
     'the job tidy-notes',
     [
       { type: 'tasks.run', id: 'r2' },
       { type: 'tasks.task', id: 'tidy-notes' },
     ],
-    'allow',
+  ],
+] as const)(
+  'it allows an action in %s, which no ask rule for its cause covers',
+  (_title, cause) => {
+    const ctx = setupTest();
+
+    const allow = buildMockStoredRule({
+      name: 'allow-notes',
+      ruling: 'allow',
+      effects: ['notebook.write'],
+    });
+
+    const askInRuns = buildMockStoredRule({
+      name: 'ask-in-runs',
+      ruling: 'ask',
+      cause: ['tasks.run'],
+      except: [{ cause: ['tasks.run'], subjects: [{ type: 'tasks.task', id: 'tidy-notes' }] }],
+    });
+
+    expect(ctx.pick([allow, askInRuns], buildMockRuledAction({ cause }))).toStrictEqual({
+      kind: 'allow',
+      text: 'the rule allow-notes allows notebook.write',
+      credits: [allow],
+    });
+  },
+);
+
+test.each([
+  [
+    'a task',
+    [
+      { type: 'tasks.task', id: 't1' },
+      { type: 'tasks.run', id: 'r1' },
+    ],
   ],
   [
     'another job with the same operations',
@@ -299,9 +330,8 @@ test.each([
       { type: 'tasks.run', id: 'r3' },
       { type: 'tasks.task', id: 'sort-mail' },
     ],
-    'ask',
   ],
-] as const)('it decides the same action by its cause when it runs in %s', (_title, cause, kind) => {
+] as const)('it asks about the same action in %s, by its cause', (_title, cause) => {
   const ctx = setupTest();
 
   const allow = buildMockStoredRule({
@@ -317,19 +347,21 @@ test.each([
     except: [{ cause: ['tasks.run'], subjects: [{ type: 'tasks.task', id: 'tidy-notes' }] }],
   });
 
-  expect(ctx.pick([allow, askInRuns], buildMockRuledAction({ cause }))).toMatchObject({ kind });
+  expect(ctx.pick([allow, askInRuns], buildMockRuledAction({ cause }))).toStrictEqual({
+    kind: 'ask',
+    text: 'the rule ask-in-runs asks before notebook.write',
+    credits: [askInRuns],
+    held: { by: 'ask-rule', rule: 'ask-in-runs' },
+  });
 });
 
-test.each<[string, RuleCheck, RulingKind]>([
-  ['eq', { arg: 'title', op: 'eq', value: 'groceries' }, 'deny'],
-  ['in', { arg: 'title', op: 'in', value: ['chores', 'groceries'] }, 'deny'],
-  ['matches', { arg: 'title', op: 'matches', value: 'gro*' }, 'deny'],
-  ['lt', { arg: 'count', op: 'lt', value: 10 }, 'deny'],
-  ['gt', { arg: 'count', op: 'gt', value: 2 }, 'deny'],
-  ['gt on a value that is not more', { arg: 'count', op: 'gt', value: 5 }, 'allow'],
-  ['a missing argument', { arg: 'folder.name', op: 'eq', value: 'x' }, 'allow'],
-  ['a value that differs', { arg: 'title', op: 'eq', value: 'chores' }, 'allow'],
-])('it checks an argument with %s', (_title, check, kind) => {
+test.each<[string, RuleCheck]>([
+  ['eq', { arg: 'title', op: 'eq', value: 'groceries' }],
+  ['in', { arg: 'title', op: 'in', value: ['chores', 'groceries'] }],
+  ['matches', { arg: 'title', op: 'matches', value: 'gro*' }],
+  ['lt', { arg: 'count', op: 'lt', value: 10 }],
+  ['gt', { arg: 'count', op: 'gt', value: 2 }],
+])('it refuses an action whose argument passes the %s check of a deny rule', (_title, check) => {
   const ctx = setupTest();
 
   const allow = buildMockStoredRule({
@@ -347,7 +379,41 @@ test.each<[string, RuleCheck, RulingKind]>([
 
   const action = buildMockRuledAction({ input: { title: 'groceries', count: 5 } });
 
-  expect(ctx.pick([allow, deny], action)).toMatchObject({ kind });
+  expect(ctx.pick([allow, deny], action)).toStrictEqual({
+    kind: 'deny',
+    text: 'the rule deny-title refuses notebook.write',
+    credits: [deny],
+    deniedBy: [{ rule: 'deny-title' }],
+  });
+});
+
+test.each<[string, RuleCheck]>([
+  ['gt on a value that is not more', { arg: 'count', op: 'gt', value: 5 }],
+  ['a missing argument', { arg: 'folder.name', op: 'eq', value: 'x' }],
+  ['a value that differs', { arg: 'title', op: 'eq', value: 'chores' }],
+])('it passes over a deny rule whose check fails on %s', (_title, check) => {
+  const ctx = setupTest();
+
+  const allow = buildMockStoredRule({
+    name: 'allow-notes',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+  });
+
+  const deny = buildMockStoredRule({
+    name: 'deny-title',
+    ruling: 'deny',
+    effects: ['notebook.write'],
+    checks: [check],
+  });
+
+  const action = buildMockRuledAction({ input: { title: 'groceries', count: 5 } });
+
+  expect(ctx.pick([allow, deny], action)).toStrictEqual({
+    kind: 'allow',
+    text: 'the rule allow-notes allows notebook.write',
+    credits: [allow],
+  });
 });
 
 test('it lets an allow rule with a list argument check allow only when every value passes', () => {
