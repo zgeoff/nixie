@@ -1,4 +1,4 @@
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { browser } from '@wringer/browser';
 import { createHostUploader, createWringer, local } from '@wringer/core';
 import type { Wringer } from '@wringer/core';
@@ -36,6 +36,7 @@ import { addStandInPush } from './push/add-stand-in-push.ts';
 import { readConversationTurn } from './read-conversation-turn.ts';
 import { readHarnessReady } from './read-harness-ready.ts';
 import { readModelReceived } from './read-model-received.ts';
+import { readUpload } from './read-upload.ts';
 import { answerRecordingAction } from './recordings/answer-recording-action.ts';
 import { listenerReceivedCommand } from './recordings/listener-received-command.ts';
 import { runGoogleConnect } from './run-google-connect.ts';
@@ -172,18 +173,12 @@ export function createVerifyRegistry(env: Env): Wringer {
       input: z.strictObject({ path: z.string().min(1), text: z.string().min(1) }),
       data: controlRoutes.sendUpload.output,
       run: async (input, ctx) => {
-        const file = Bun.file(input.path);
+        const upload = await readUpload(input.path);
 
-        const bytes = await file.bytes();
-
-        const upload = {
-          name: basename(input.path),
-          mediaType: file.type,
-          bytes: bytes.toBase64(),
+        return postControl(ctx.drivers.http, controlRoutes.sendUpload, {
+          ...upload,
           text: input.text,
-        };
-
-        return postControl(ctx.drivers.http, controlRoutes.sendUpload, upload);
+        });
       },
     })
     .action({
