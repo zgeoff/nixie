@@ -122,23 +122,32 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       return button !== undefined;
     })()`;
 
-    await waitFor(
-      async () => {
-        const isFound: unknown = await view.evaluate(script);
+    try {
+      await waitFor(
+        async () => {
+          const isFound: unknown = await view.evaluate(script);
 
-        expect(isFound).toBe(true);
+          expect(isFound).toBe(true);
 
-        await view.click('[data-clicked-by-test]', { timeout: clickTryMs });
+          await view.click('[data-clicked-by-test]', { timeout: clickTryMs });
 
-        // A read that fails met a page that was leaving, so the click left it.
-        const heard = await toSettledResult(
-          view.evaluate('globalThis.isClickHeardByTest !== false'),
-        );
+          // A read that fails met a page that was leaving, so the click left it.
+          const heard = await toSettledResult(
+            view.evaluate('globalThis.isClickHeardByTest !== false'),
+          );
 
-        expect(heard.status === 'rejected' || heard.value === true).toBe(true);
-      },
-      { label },
-    );
+          expect(heard.status === 'rejected' || heard.value === true).toBe(true);
+        },
+        { label },
+      );
+    } finally {
+      // A page that has gone holds nothing to clear, so a failed clear changes nothing.
+      await toSettledResult(
+        view.evaluate(
+          "(() => { globalThis.removeEventListener('click', globalThis.hearClickByTest, { capture: true }); delete globalThis.hearClickByTest; delete globalThis.isClickHeardByTest; })()",
+        ),
+      );
+    }
   };
 
   return {

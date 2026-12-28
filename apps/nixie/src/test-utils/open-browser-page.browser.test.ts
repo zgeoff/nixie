@@ -1,5 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { toSettledResult } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { openBrowserPage } from './open-browser-page.ts';
 
 function setupTest() {
@@ -96,6 +98,19 @@ test('it waits for a button that is off to turn on before it clicks', async () =
   expect(shown.match(/Sown/gu)).toHaveLength(1);
 });
 
+test('it leaves no click listener on the page after a button that never turns on', async () => {
+  const ctx = setupTest();
+
+  const page = await ctx.openPage(
+    "<button disabled>Sow</button><script>globalThis.clickListeners = new Set(); const add = globalThis.addEventListener.bind(globalThis); const remove = globalThis.removeEventListener.bind(globalThis); globalThis.addEventListener = (type, listener, options) => { if (type === 'click') globalThis.clickListeners.add(listener); add(type, listener, options); }; globalThis.removeEventListener = (type, listener, options) => { if (type === 'click') globalThis.clickListeners.delete(listener); remove(type, listener, options); }</script>",
+  );
+
+  const clicked = await toSettledResult(page.clickButton('Sow'));
+  const heldCount = await page.view.evaluate<number>('globalThis.clickListeners.size');
+
+  expect({ status: clicked.status, heldCount }).toStrictEqual({ status: 'rejected', heldCount: 0 });
+});
+
 test('it clicks once a button that leaves for a page with a button of the same label', async () => {
   const ctx = setupTest();
 
@@ -103,15 +118,28 @@ test('it clicks once a button that leaves for a page with a button of the same l
     "<button onclick=\"if (location.search === '') { location.search = '?next'; } else { document.body.append('Sown'); }\">Sow</button>",
   );
 
+  const view = page.view;
+  const click = view.click.bind(view);
+
+  // Each click returns once the next page has loaded, so the helper reads what the click left.
+  view.click = async (
+    selector: number | string,
+    options?: number | Bun.WebView.ClickSelectorOptions,
+  ): Promise<void> => {
+    invariant(typeof selector === 'string' && typeof options !== 'number');
+
+    await click(selector, options);
+
+    await waitFor(async () => {
+      const isLeft: unknown = await view.evaluate(
+        "location.search === '?next' && document.readyState === 'complete'",
+      );
+
+      expect(isLeft).toBe(true);
+    });
+  };
+
   await page.clickButton('Sow');
-
-  await waitFor(async () => {
-    const isLeft: unknown = await page.view.evaluate(
-      "location.search === '?next' && document.readyState === 'complete'",
-    );
-
-    expect(isLeft).toBe(true);
-  });
 
   const shown = await page.view.evaluate<string>('document.body.innerText');
 
