@@ -250,7 +250,7 @@ test('it leaves files on the original thread when undo reopens an ongoing task',
 
   const [, reopened] = await ctx.listTaskThreadIDs();
 
-  invariant(reopened);
+  invariant(reopened !== undefined && reopened !== '');
 
   expect({
     original: await ctx.readThreadFile(original, picture),
