@@ -127,12 +127,17 @@ test('it brings the speech service back when it resets the data', async () => {
   await ctx.post(controlRoutes.updateSpeechService.path, { state: 'off' });
 
   const statusBeforeReset = await ctx.readSpeechStatus();
+
+  invariant(
+    statusBeforeReset === 503,
+    `the speech service answered ${String(statusBeforeReset)} while off`,
+  );
+
   const reset = await ctx.post(controlRoutes.resetData.path, {});
   const statusAfterReset = await ctx.readSpeechStatus();
 
   // the service asks a plain request to open a socket, and answers 503 while it is off
-  expect({ statusBeforeReset, reset, statusAfterReset }).toStrictEqual({
-    statusBeforeReset: 503,
+  expect({ reset, statusAfterReset }).toStrictEqual({
     reset: { model: 'scripted' },
     statusAfterReset: 426,
   });
