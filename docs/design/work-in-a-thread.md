@@ -211,7 +211,8 @@ check back.
 - When an agent starts or schedules work, derive the origin thread from the recorded creator. Show
   its ID and the author with the brief and each scheduled message. The origin grants no access and
   causes no post. Work you start yourself has no origin.
-- Refuse the call unless the assignment's tools include `threads_send`.
+- Refuse the call unless the assignment's tools include `threads_send`. The sender needs no
+  membership in the destination.
 - Deliver to everyone participating there at commit, including the same agent, under the usual
   [interruption and wake limit](work-in-a-thread/multiplayer.md#when-two-agents-speak-at-once).
 - Show the author and link the source thread, where an answer goes with the same `threads_send`. The
@@ -271,8 +272,7 @@ check back.
   identity and work. Follow
   [send recovery](../decisions/0019-never-retry-a-possibly-sent-action-blindly.md) when an outside
   effect is uncertain.
-- A nested script still counts against the assignment that started it, even after that assignment
-  finishes.
+- Count a nested script against the assignment that started it, even after that assignment finishes.
 - Check the worker's capability against the assignment and any final reply. Record the outcome and
   any return to the caller in one transaction. On a silent finish, return only the status if the
   caller requested a return. Never return a progress message in its place. If the caller has ended,

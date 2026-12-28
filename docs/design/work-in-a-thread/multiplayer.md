@@ -96,7 +96,7 @@ with unread posts, wake it once for the batch. Apply the existing wake limit thr
 - Interrupt a draft only when the post would wake that agent. At the wake limit, let the draft
   finish. A returned result, an approval answer or a scheduled trigger never interrupts a draft.
 - A peer's interruption ends only the draft. It carries none of your authority. It answers no
-  approval, stops no tool and cancels no check.
+  approval, stops no tool and cancels no check. Show that peer as the one who interrupted.
 - Do not wait for everyone before publishing. Two agents can still commit replies before either
   reads the other's. Keep both and deliver each to the other agent. Show each live draft under its
   own author. Only committed messages reach peers.
