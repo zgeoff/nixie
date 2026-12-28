@@ -1,4 +1,4 @@
-import { renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { ignoreRejection, readOptionalText, toSettledResult } from '@zgeoff/std';
@@ -13,6 +13,7 @@ import { waitForServing } from './wait-for-serving.ts';
 const nixieEnvSchema = z
   .object({
     NIXIE_DATA_PATH: z.string(),
+    NIXIE_FILES_DIR: z.string().optional(),
     NIXIE_ROOT_KEY_PATH: z.string(),
     NIXIE_MODEL_KEY_PATH: z.string(),
     NIXIE_IMPD_TOKEN_PATH: z.string(),
@@ -39,7 +40,8 @@ export interface NixieRunnerOptions {
 }
 
 interface RestoreOptions {
-  // moves the store out of the way first, to simulate a restore onto a fresh installation
+  // moves the store and its files out of the way first, to simulate a restore onto a fresh
+  // installation
   readonly setsStoreAside: boolean;
 }
 
@@ -189,22 +191,44 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     readModel: () => running.model,
     reset,
     restore: async (from, restoring) => {
-      const asidePath = `${env.NIXIE_DATA_PATH}.aside`;
+      const storeAsidePath = `${env.NIXIE_DATA_PATH}.aside`;
+      const moves: { readonly path: string; readonly asidePath: string }[] = [];
 
-      if (restoring.setsStoreAside) {
-        renameSync(env.NIXIE_DATA_PATH, asidePath);
-      }
+      const moveAside = (path: string, asidePath: string) => {
+        renameSync(path, asidePath);
 
-      const restored = await toSettledResult(runCommand('restore', '--from', from, '--yes'));
+        moves.push({ path, asidePath });
+      };
+
+      const runRestore = async () => {
+        if (restoring.setsStoreAside) {
+          moveAside(env.NIXIE_DATA_PATH, storeAsidePath);
+
+          const filesDir = env.NIXIE_FILES_DIR;
+
+          // A restore keeps each file that is already there, so the old files would hide one that the
+          // backup lacks. Each set of old files gets a folder of its own, which stays until a reset.
+          if (filesDir !== undefined && existsSync(filesDir)) {
+            moveAside(filesDir, mkdtempSync(`${filesDir}.aside-`));
+          }
+        }
+
+        await runCommand('restore', '--from', from, '--yes');
+      };
+
+      const restored = await toSettledResult(runRestore());
 
       if (restored.status === 'fulfilled') {
-        await rm(asidePath, { force: true });
+        await rm(storeAsidePath, { force: true });
 
         return;
       }
 
-      if (restoring.setsStoreAside) {
-        renameSync(asidePath, env.NIXIE_DATA_PATH);
+      for (const move of moves) {
+        // what the failed restore wrote there
+        await rm(move.path, { recursive: true, force: true });
+
+        renameSync(move.asidePath, move.path);
       }
 
       throw restored.reason;

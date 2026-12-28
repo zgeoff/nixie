@@ -8,11 +8,16 @@ export async function createTestProgram() {
   const folder = createTempDir('nixie-runner').path;
   const cliPath = join(folder, 'program.js');
   const dataPath = join(folder, 'data', 'nixie.db');
+  const filesPath = join(folder, 'data', 'files');
   const lines: string[] = [];
 
-  // A stand-in for nixie's program: it writes its store at the install, and says at the start how
-  // far its clock was moved before.
+  // A stand-in for nixie's program. It says at the start how far its clock was moved before. Its
+  // restore adds only the files that the files folder lacks, as nixie's does, then fails when the
+  // backup holds an entry named full-disk.
   const program = `
+import { cpSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 const path = process.env.NIXIE_DATA_PATH;
 const command = process.argv[2];
 
@@ -27,6 +32,18 @@ if (command === 'restore') {
   }
 
   await Bun.write(path, 'a backup');
+
+  const backup = process.argv[process.argv.indexOf('--from') + 1];
+  const files = join(backup, 'files');
+
+  if (existsSync(files)) {
+    cpSync(files, process.env.NIXIE_FILES_DIR, { recursive: true, force: false });
+  }
+
+  if (existsSync(join(backup, 'full-disk'))) {
+    console.log('refused restore-failed: the disk is full');
+    process.exit(1);
+  }
 }
 
 if (command === 'enrol-code') {
@@ -51,14 +68,19 @@ if (command !== 'start') {
   return {
     lines,
     dataPath,
+    filesPath,
+
+    // a folder for the test to write a backup in
+    backupPath: join(folder, 'fetched'),
 
     // the runner that each start of the program makes
-    createRunner: async () => {
+    createRunner: async (filesDir = filesPath) => {
       const runner = await createNixieRunner({
         cliPath,
         env: {
           PATH: process.env['PATH'],
           NIXIE_DATA_PATH: dataPath,
+          NIXIE_FILES_DIR: filesDir,
           NIXIE_ROOT_KEY_PATH: join(folder, 'data', 'root.key'),
           NIXIE_MODEL_KEY_PATH: join(folder, 'data', 'model.key'),
           NIXIE_IMPD_TOKEN_PATH: join(folder, 'data', 'impd.token'),

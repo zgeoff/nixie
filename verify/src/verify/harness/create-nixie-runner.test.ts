@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { createTestProgram } from './test-utils/create-test-program.ts';
 
 function setupTest() {
@@ -139,6 +139,99 @@ test('it puts a backup in place of a store that it set aside', async () => {
     store: 'a backup',
     aside: [],
   });
+});
+
+test('it restores only the files of the backup when it sets the store aside', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  await Bun.write(join(ctx.filesPath, 'pears.txt'), 'a file the backup lacks');
+  await Bun.write(join(ctx.filesPath, 'plums.txt'), 'the live plums');
+  await Bun.write(join(ctx.backupPath, 'files', 'plums.txt'), 'the plums of the backup');
+  await runner.restore(ctx.backupPath, { setsStoreAside: true });
+
+  const names = await readdir(ctx.filesPath);
+  const plums = await Bun.file(join(ctx.filesPath, 'plums.txt')).text();
+
+  expect({ names, plums }).toStrictEqual({
+    names: ['plums.txt'],
+    plums: 'the plums of the backup',
+  });
+});
+
+test('it keeps the files of each store that it set aside', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  await Bun.write(join(ctx.filesPath, 'pears.txt'), 'pears');
+  await Bun.write(join(ctx.backupPath, 'files', 'plums.txt'), 'plums');
+  await runner.restore(ctx.backupPath, { setsStoreAside: true });
+  await runner.restore(ctx.backupPath, { setsStoreAside: true });
+
+  const kept = await Array.fromAsync(
+    new Bun.Glob('files.aside-*/*').scan({ cwd: join(ctx.dataPath, '..') }),
+    (path) => basename(path),
+  );
+
+  expect(kept.toSorted()).toStrictEqual(['pears.txt', 'plums.txt']);
+});
+
+test('it leaves the files in place when it restores over the store', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  // the stand-in takes a restore only where no store is
+  await Bun.file(ctx.dataPath).delete();
+  await Bun.write(join(ctx.filesPath, 'pears.txt'), 'pears');
+  await Bun.write(join(ctx.backupPath, 'files', 'plums.txt'), 'plums');
+  await runner.restore(ctx.backupPath, { setsStoreAside: false });
+
+  const names = await readdir(ctx.filesPath);
+
+  expect(names.toSorted()).toStrictEqual(['pears.txt', 'plums.txt']);
+});
+
+test('it puts the store and its files back when a restore fails part way', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  await Bun.write(join(ctx.filesPath, 'pears.txt'), 'pears');
+  await Bun.write(join(ctx.backupPath, 'files', 'plums.txt'), 'plums');
+  await Bun.write(join(ctx.backupPath, 'full-disk'), '');
+
+  const restoring = runner.restore(ctx.backupPath, { setsStoreAside: true });
+
+  await expect(restoring).rejects.toThrow('refused restore-failed: the disk is full');
+
+  const names = await readdir(join(ctx.dataPath, '..'));
+  const files = await readdir(ctx.filesPath);
+  const store = await Bun.file(ctx.dataPath).text();
+
+  expect({ store, files, aside: names.filter((name) => name.includes('.aside')) }).toStrictEqual({
+    store: 'empty',
+    files: ['pears.txt'],
+    aside: [],
+  });
+});
+
+test('it puts the store back when it cannot set the files aside', async () => {
+  const ctx = await setupTest();
+
+  // the name of the folder leaves no room for a longer one beside it
+  const filesPath = join(ctx.dataPath, '..', 'f'.repeat(255));
+
+  const runner = await ctx.createRunner(filesPath);
+
+  await Bun.write(join(filesPath, 'pears.txt'), 'pears');
+
+  const restoring = runner.restore('/fetched', { setsStoreAside: true });
+
+  await expect(restoring).rejects.toThrow('ENAMETOOLONG');
+
+  const store = await Bun.file(ctx.dataPath).text();
+  const files = await readdir(filesPath);
+
+  expect({ store, files }).toStrictEqual({ store: 'empty', files: ['pears.txt'] });
 });
 
 test('it moves no clock, and keeps no move, after a signal ended nixie', async () => {
