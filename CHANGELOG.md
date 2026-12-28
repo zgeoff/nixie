@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.193.0](https://github.com/zgeoff/nixie/compare/v0.192.0...v0.193.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* drop unused model, search and host fields ([#2885](https://github.com/zgeoff/nixie/issues/2885))
+
+### Code Refactoring
+
+* drop unused model, search and host fields ([#2885](https://github.com/zgeoff/nixie/issues/2885)) ([aeb939e](https://github.com/zgeoff/nixie/commit/aeb939e0118422971ea85e53f749599659aaa347))
+
 ## [0.192.0](https://github.com/zgeoff/nixie/compare/v0.191.0...v0.192.0) (2026-12-28)
 
 
