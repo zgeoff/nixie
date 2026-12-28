@@ -46,6 +46,14 @@ export interface StoredActor extends RecordedActor {
   readonly label: string;
 }
 
+export interface ActorFacts {
+  readonly declared: readonly ActorRole[];
+  readonly stored: readonly StoredActor[];
+
+  // Every actor the installation has stored, even one whose row is gone.
+  readonly recorded: readonly RecordedActor[];
+}
+
 export interface ActorChanges {
   readonly kind: 'changes';
 

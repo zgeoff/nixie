@@ -138,7 +138,8 @@ When the repository is a folder of this host, mount it in both `docker run` comm
    ```
 
    Expect: nixie healthy, with your browser still signed in. An upgrade that changes the store first
-   copies it to `/data/nixie.db.schema-<n>`.
+   copies it to `/data/nixie.db.schema-<n>`, and needs
+   [room for the upgrade](../runbooks/backup-and-restore.md#make-room-for-an-upgrade).
 
 ### Replace the backup job of an older release
 

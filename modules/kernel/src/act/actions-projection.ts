@@ -17,7 +17,7 @@ export const ACTIONS_PROJECTION: Projection<KernelTables> = {
 
   // A new version makes the next start read every action again. On a busy machine that took 28
   // seconds for a store of 42,598 events, where a plain start took 1.2.
-  version: 18,
+  version: 19,
   kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
@@ -151,6 +151,12 @@ async function writeActionEvent(
     })
     .where('action_id', '=', event.subject.id)
     .execute();
+
+  // An older routine read lists all that its page showed. Nothing finds an action by those, and a page
+  // that stays open writes millions of them.
+  if (clear.routine === true) {
+    return;
+  }
 
   if (clear.reads.length > 0) {
     await db

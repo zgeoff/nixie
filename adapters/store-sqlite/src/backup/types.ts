@@ -3,7 +3,18 @@ import type { openSqliteStore } from '../open-sqlite-store.ts';
 import type { HeldWriterLock, openWriterLock } from '../open-writer-lock.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import type { readEveryByte } from './read-every-byte.ts';
+import type { Volume } from './read-volume.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
+
+export interface UpgradeCopyRequest {
+  readonly dataPath: string;
+  readonly clock: Clock;
+  readonly ids: IDSource;
+  readonly log: Log;
+
+  // What the volume that holds the folder has free. Left out, it asks the volume.
+  readonly readVolume?: (folder: string) => Volume;
+}
 
 export interface BackupRestoreRequest {
   // The backup's folder, which may be relative to where the caller runs.

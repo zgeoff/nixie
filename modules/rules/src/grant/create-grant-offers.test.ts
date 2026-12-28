@@ -121,16 +121,22 @@ async function setupTest() {
     return answerSeen(card, choice);
   };
 
+  const offerGrant = (grant: Grant, cause: readonly SubjectRef[], probeCoverage: boolean) =>
+    testHost.host.writePorts((wired) =>
+      rules.offerGrant(wired, subject, grant, cause, probeCoverage),
+    );
+
   return {
     first,
+    offerGrant,
     grants,
     runCards,
     answer,
     answerSeen,
-    offer: (grant: Grant, cause?: readonly SubjectRef[]) => {
+    offer: (grant: Grant, cause: readonly SubjectRef[] = []) => {
       grants.set('tidy', grant);
 
-      return testHost.host.writePorts((wired) => rules.offerGrant(wired, subject, grant, cause));
+      return offerGrant(grant, cause, false);
     },
     stopBed: (id: string) => testHost.host.writePorts((wired) => stopBed(wired, id)),
     trim: (grant: Grant) =>
@@ -214,6 +220,75 @@ test.each([
   });
 });
 
+test('it keeps a due restoration restricted when the settings change', async () => {
+  const ctx = await setupTest();
+
+  const approved = { ...ctx.first, operations: ['garden.sow', 'garden.weed'] };
+
+  const current = {
+    ...approved,
+    operations: [...approved.operations, 'garden.dig'],
+    had: ctx.first,
+  };
+
+  await ctx.offer(approved);
+  await ctx.answer('approve');
+  await ctx.offer(current);
+  await ctx.answer('reject');
+  await ctx.settle(current, ctx.first);
+  await ctx.offer({ ...current, settings: [{ label: 'Skills', before: [], after: ['Herbs'] }] });
+
+  const [card] = await ctx.runCards();
+
+  invariant(card?.description.kind === 'drawn');
+
+  const added = card.description.value.fields.filter((field) => field.label === 'Added tools');
+
+  expect(added).toStrictEqual([{ label: 'Added tools', value: 'garden.weed' }]);
+});
+
+test('it offers a new tool after probing coverage with a restored card open', async () => {
+  const ctx = await setupTest();
+
+  const approved = { ...ctx.first, operations: ['garden.sow', 'garden.weed'] };
+  const current = { ...approved, had: ctx.first };
+
+  await ctx.offer(approved);
+  await ctx.answer('approve');
+  await ctx.settle(current, ctx.first);
+
+  const [restored] = await ctx.runCards();
+
+  invariant(restored?.description.kind === 'drawn');
+
+  await ctx.offerGrant(current, [], true);
+  await ctx.offer({ ...current, operations: [...current.operations, 'garden.dig'] });
+
+  const [card] = await ctx.runCards();
+
+  invariant(card?.description.kind === 'drawn');
+
+  const added = card.description.value.fields.filter((field) => field.label === 'Added tools');
+
+  expect(added).toStrictEqual([{ label: 'Added tools', value: 'garden.weed, garden.dig' }]);
+});
+
+test('it suppresses a refresh when the open card has no basis', async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer(ctx.first);
+
+  const [card] = await ctx.runCards();
+
+  invariant(card?.description.kind === 'drawn');
+
+  ctx.grants.delete('tidy');
+
+  const offered = await ctx.offerGrant(ctx.first, [], false);
+
+  expect({ offered, cards: await ctx.runCards() }).toStrictEqual({ offered: null, cards: [] });
+});
+
 test('it opens no card, then or later, when a rule of yours refuses it', async () => {
   const ctx = await setupTest();
 
@@ -278,7 +353,7 @@ test('it asks about a change after an earlier card lapsed', async () => {
   expect(cards.map((card) => card.operation)).toStrictEqual(['rules.grant']);
 });
 
-test('it opens no card for a higher limit alone', async () => {
+test('it opens no card for a skill change alone', async () => {
   const ctx = await setupTest();
 
   await ctx.offer(ctx.first);
@@ -287,13 +362,13 @@ test('it opens no card for a higher limit alone', async () => {
   const offered = await ctx.offer({
     ...ctx.first,
     had: { operations: ['garden.sow'], places: [] },
-    settings: [{ label: 'Turns', before: ['40'], after: ['60'] }],
+    settings: [{ label: 'Skills', before: ['Sowing'], after: ['Pruning'] }],
   });
 
   expect({ offered, cards: await ctx.runCards() }).toStrictEqual({ offered: null, cards: [] });
 });
 
-test('it names only the tool that a change adds, with each limit before and after', async () => {
+test('it names only the tool that a change adds, with the skill before and after', async () => {
   const ctx = await setupTest();
 
   await ctx.offer(ctx.first);
@@ -303,7 +378,7 @@ test('it names only the tool that a change adds, with each limit before and afte
     ...ctx.first,
     operations: ['garden.sow', 'garden.dig'],
     had: { operations: ['garden.sow'], places: [] },
-    settings: [{ label: 'Turns', before: ['40'], after: ['60'] }],
+    settings: [{ label: 'Skills', before: ['Sowing'], after: ['Pruning'] }],
   });
 
   const [card] = await ctx.runCards();
@@ -314,7 +389,7 @@ test('it names only the tool that a change adds, with each limit before and afte
     sentence: 'Let the task "Tidy the beds" do more without asking',
     fields: [
       { label: 'Added tools', value: 'garden.dig' },
-      { label: 'Turns', value: 'from 40 to 60' },
+      { label: 'Skills', value: 'from "Sowing" to "Pruning"' },
       {
         label: 'Change 1',
         value:
@@ -364,19 +439,19 @@ test('it asks about a later change after you said no to one before it', async ()
   expect(rules.map((body) => body?.effects)).toStrictEqual([['garden.sow', 'garden.dig']]);
 });
 
-test('it writes nothing for a yes to a card whose task got a higher limit since', async () => {
+test('it writes nothing for a yes to a card whose task has changed skills since', async () => {
   const ctx = await setupTest();
 
   await ctx.offer({
     ...ctx.first,
-    settings: [{ label: 'Turns', before: null, after: ['900'] }],
+    settings: [{ label: 'Skills', before: null, after: ['Sowing'] }],
   });
 
   const [card] = await ctx.runCards();
 
   ctx.grants.set('tidy', {
     ...ctx.first,
-    settings: [{ label: 'Turns', before: null, after: ['9000'] }],
+    settings: [{ label: 'Skills', before: null, after: ['Pruning'] }],
   });
 
   const answered = await ctx.answerSeen(card, 'approve');

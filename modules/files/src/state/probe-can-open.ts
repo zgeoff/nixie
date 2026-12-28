@@ -1,4 +1,4 @@
-import type { ReadTx } from '@heynixie/kernel';
+import type { ReadTx, WiredReadPort } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { FILES_SERVICE } from '../constants.ts';
 import type { FileGiver, FilesScope } from '../types.ts';
@@ -13,7 +13,7 @@ export interface OpenRules {
 
   // The thread whose files a thread opens beside its own, such as the one that holds what a task made
   // in an earlier system, for one run of that task. null for none. Left out, no thread has one.
-  readonly pickSharedThread?: (threadID: string) => string | null;
+  readonly pickSharedThread?: WiredReadPort<[threadID: string], string | null>;
 
   // Whether a thread opens every file you uploaded, as the one where you talk to nixie does. Left out,
   // no thread does.
@@ -73,8 +73,9 @@ export async function probeCanOpen(
     return true;
   }
 
-  const sharedID = openRules.pickSharedThread?.(threadID) ?? null;
-  const threadIDs = sharedID === null ? [threadID] : [threadID, sharedID];
+  const sharedID = await openRules.pickSharedThread?.(tx.wired, threadID);
+
+  const threadIDs = sharedID === undefined || sharedID === null ? [threadID] : [threadID, sharedID];
 
   const opened = await tx.db
     .selectFrom('files_opens')

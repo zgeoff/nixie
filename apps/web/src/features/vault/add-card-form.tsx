@@ -21,6 +21,7 @@ export function AddCardForm(props: AddCardFormProps): ReactNode {
 
   return (
     <form
+      onChange={entryAdd.onChange}
       aria-label="Add a card"
       className={pageStyles.stack}
       onSubmit={(event) => {

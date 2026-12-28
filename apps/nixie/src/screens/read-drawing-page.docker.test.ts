@@ -30,23 +30,31 @@ async function setupTest() {
   return { ...host, webDir };
 }
 
-// The images job of main.yml sets NIXIE_RENDER_IMAGE to the image it built; elsewhere, set it to a
-// local build of guests/draw/Dockerfile to run this test.
-test.skipIf(process.env['NIXIE_RENDER_IMAGE'] === undefined)(
-  'it draws a preview in the image that ships, with the page of the web build',
+test.skipIf(
+  process.env['NIXIE_RENDER_IMAGE'] === undefined || process.env['NIXIE_IMAGE'] === undefined,
+)(
+  'it draws a widget at the requested width with the web client and renderer that ship',
   async () => {
     const ctx = await setupTest();
 
-    // The page says how wide it is, then that it is drawn.
-    const script = `
-      pageErrors = [{ shownID: 'widget', message: String(innerWidth) }];
-      isDrawn = true;
-    `;
+    const image = process.env['NIXIE_IMAGE'];
 
-    await Bun.write(join(ctx.webDir, 'drawing/drawing.js'), script);
-    await Bun.write(join(ctx.webDir, 'drawing/drawing.css'), '');
+    invariant(image !== undefined, 'the test has the nixie image with the web client');
 
-    const widgetID = await ctx.addDraft();
+    const created = await $`docker create ${image}`.text();
+
+    const container = created.trim();
+
+    registerTestCleanup(async () => {
+      await $`docker rm ${container}`.quiet();
+    });
+
+    await $`docker cp ${container}:/app/web/drawing ${ctx.webDir}`;
+
+    const widgetID = await ctx.addDraft({
+      html: '<script>console.error("Widget width", innerWidth)</script>',
+    });
+
     const drawn = await ctx.conversation.act('screens.preview-widget', { widgetID, width: 640 });
 
     expect(drawn).toMatchObject({
@@ -56,7 +64,7 @@ test.skipIf(process.env['NIXIE_RENDER_IMAGE'] === undefined)(
         reason: null,
         width: 640,
         height: 720,
-        errors: [{ region: 'widget', message: '640' }],
+        errors: [{ region: 'widget', message: 'Widget width 640' }],
       },
     });
   },

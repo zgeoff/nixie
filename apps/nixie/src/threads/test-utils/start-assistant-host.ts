@@ -4,7 +4,6 @@ import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createConversation } from '@heynixie/conversation';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear, seedStaleProjections } from '@heynixie/events/test-utils';
-import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
 import type { Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
 import {
@@ -27,6 +26,7 @@ import { timers } from '@heynixie/timers';
 import { createToolSurface } from '@heynixie/tool-surface';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildNixieFiles } from '../../files/build-nixie-files.ts';
 import { TOOL_WORDING } from '../../loop/tool-wording.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
 import { RESULTS_KEPT_MS, TASK_SETTING_TOOLS } from '../../start/constants.ts';
@@ -111,12 +111,10 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   const build = () => {
     const held: { agent: AgentService | null } = { agent: null };
 
-    const filing = files.create({
-      storage,
-      userID: USER.id,
-      threadType: 'threads.thread',
-      scrubBytes: (bytes) => bytes,
-      uploads: [{ types: ['image/png'], maxBytes: 1024 * 1024, maxPerMessage: 2 }],
+    const filing = buildNixieFiles(ACTORS, storage, (bytes) => bytes, {
+      isListening: () => Promise.resolve(false),
+      pickSharedThread: (wired, threadID): Promise<string | null> =>
+        tasks.pickTaskThreadID(wired, threadID),
     });
 
     const chat = createConversation({
@@ -186,8 +184,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       isOwner: (actor) => actor.id === USER.id,
       findPrice: () => Promise.resolve(prices.dollarsEach),
       rules: {
-        offer: (wired, task, grant, cause) =>
-          rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }, cause),
+        offer: (wired, task, grant, ...args) =>
+          rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }, ...args),
         takeBack: rules.takeBackGrant,
         trim: rules.trimGrant,
         parsePlaces: rules.parseGrantPlaces,
@@ -421,6 +419,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
       return { queued: queued.length, erased: erased.length };
     },
+    readThreadFile: (threadID: string, fileID: string) =>
+      parts.filing.readThreadFile.readInfo(threadID, fileID),
 
     // What the model read and wrote that the log can still open, for each thread of tasks in the order
     // they opened.

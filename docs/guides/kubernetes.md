@@ -110,10 +110,19 @@ in nixie's pod, so use it for nothing else.
 
 1. Read the release notes for a setting that came or went. If your program passes `backup` to the
    component, first [replace the backup job](#replace-the-backup-job-of-an-older-release).
-2. Change the version of the component, and `image` with its digest, then run `pulumi up`.
+2. Check that the volume has
+   [room for the upgrade](../runbooks/backup-and-restore.md#make-room-for-an-upgrade), because
+   Kubernetes stops the old release before the new one can refuse to start. nixie then stays down
+   until you make room or put the old release back, as below.
+3. Change the version of the component, and `image` with its digest, then run `pulumi up`.
 
    Expect: the StatefulSet updated, and your browser still signed in. A changed setting or secret
    restarts nixie the same way.
+
+An upgrade that rebuilds a large store can take longer than the 30 minutes that `pulumi up` waits.
+When the log holds no `nixie.start_refused` line, leave the pod to finish, then run
+`pulumi up --refresh`. When the pod is killed during a rebuild, the next start keeps the copy it
+took and rebuilds from the beginning, with no step from you.
 
 ### Replace the backup job of an older release
 

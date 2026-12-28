@@ -3,6 +3,7 @@ import { buildMigrateRefusal } from '../host/build-migrate-refusal.ts';
 import type { MigrateRefusal } from '../host/build-migrate-refusal.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import type { HeldInstallation } from './installation-key.ts';
+import type { UpgradeRefusal } from './open-installation.ts';
 import { resolveInstallation } from './resolve-installation.ts';
 import type { ResolvedInstallation } from './resolve-installation.ts';
 import type { InstallationRefusal } from './types.ts';
@@ -13,13 +14,17 @@ import type { InstallationRefusal } from './types.ts';
 export async function resolveKernelInstallation(
   held: HeldInstallation,
   step: 'start' | 'stage',
-): Promise<ResolvedInstallation | InstallationRefusal | MigrateRefusal> {
+): Promise<ResolvedInstallation | InstallationRefusal | MigrateRefusal | UpgradeRefusal> {
   const schemas = listOwnerSchemas([]);
 
   const ledger = await held.store.readMigrations(schemas);
 
   if (ledger.pending > 0) {
-    await held.beforeUpgrade();
+    const refusal = await held.beforeUpgrade();
+
+    if (refusal !== null) {
+      return refusal;
+    }
   }
 
   const migrated = await held.store.runMigrations(schemas, held.clock.now());

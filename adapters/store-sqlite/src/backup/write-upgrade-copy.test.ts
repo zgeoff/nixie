@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { EVENTS_OWNER, KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Migration, Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
@@ -45,6 +45,8 @@ async function setupTest() {
 
   // The log's own migrations come first, so a copy's version counts them too.
   const logVersion = EVENTS_OWNER.migrations.length;
+  const volume = { freeBytes: Number.MAX_SAFE_INTEGER };
+  const lines: { readonly event: string; readonly copy: unknown; readonly why: unknown }[] = [];
   const clock = { now: () => 2000, sleep: () => Promise.resolve() };
 
   // The log and a shed owner with this many migrations, so each count past the last upgrades.
@@ -78,9 +80,29 @@ async function setupTest() {
         uuid: () => crypto.randomUUID(),
         bytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
       },
+      log: (event, fields = {}) => {
+        const copy = fields['copy'];
+
+        lines.push({
+          event,
+          copy: typeof copy === 'string' ? basename(copy) : copy,
+          why: fields['why'],
+        });
+      },
+      readVolume: () => ({ freeBytes: volume.freeBytes, holdsJournals: false }),
     });
 
   return {
+    lines,
+
+    // Leaves this many bytes free on the volume that holds the store.
+    fillVolume: (freeBytes: number) => {
+      volume.freeBytes = freeBytes;
+    },
+
+    // The size of the data file of the newest copy, which is what the store's data takes.
+    readCopyBytes: (sheds: number) =>
+      statSync(join(folder, `nixie.db.schema-${String(logVersion + sheds)}`, COPY_FILES.data)).size,
     store,
     openStore,
     runSheds,
@@ -264,7 +286,7 @@ test('it keeps a complete copy whose mark has already gone', async () => {
   expect(ctx.readCopies()).toStrictEqual([{ sheds: 1, files: ['keys.db', 'nixie.db'] }]);
 });
 
-test('it keeps complete copies of the 3 highest versions', async () => {
+test('it keeps the newest copy and the one before it, each with its keys', async () => {
   const ctx = await setupTest();
 
   await ctx.runSheds(ctx.store, 1);
@@ -279,7 +301,6 @@ test('it keeps complete copies of the 3 highest versions', async () => {
   await ctx.writeCopy(ctx.store, 'nixie.db');
 
   expect(ctx.readCopies()).toStrictEqual([
-    { sheds: 3, files: ['keys.db', 'nixie.db'] },
     { sheds: 4, files: ['keys.db', 'nixie.db'] },
     { sheds: 5, files: ['keys.db', 'nixie.db'] },
   ]);
@@ -333,43 +354,7 @@ test('it keeps the older copy with the same count of migrations when restored ol
   });
 });
 
-test('it keeps the older copy with the same count of migrations when 3 newer copies sit beside it', async () => {
-  const ctx = await setupTest();
-  const restored = await ctx.openStore('restored.db');
-
-  await ctx.runSheds(restored, 1);
-  await ctx.runSheds(ctx.store, 1);
-
-  for (const count of [2, 3]) {
-    await ctx.writeCopy(ctx.store, 'nixie.db');
-    await ctx.runSheds(ctx.store, count);
-
-    ctx.endUpgrade('nixie.db');
-  }
-
-  await ctx.writeCopy(ctx.store, 'nixie.db');
-
-  ctx.endUpgrade('nixie.db');
-
-  const older = ctx.readCopyData(1);
-
-  await ctx.writeCopy(restored, 'nixie.db');
-
-  expect({
-    copies: ctx.readCopies(),
-    isOlderKept: ctx.readCopyData(1).equals(older),
-  }).toStrictEqual({
-    copies: [
-      { sheds: 1, files: ['keys.db', 'nixie.db'] },
-      { sheds: 1, files: ['keys.db', 'nixie.db'] },
-      { sheds: 2, files: ['keys.db', 'nixie.db'] },
-      { sheds: 3, files: ['keys.db', 'nixie.db'] },
-    ],
-    isOlderKept: true,
-  });
-});
-
-test('it keeps the copy just taken beside copies of higher versions, however the data path is written', async () => {
+test('it keeps the copy just taken and the newest of those of higher versions, however the data path is written', async () => {
   const ctx = await setupTest();
   const restored = await ctx.openStore('restored.db');
 
@@ -386,12 +371,11 @@ test('it keeps the copy just taken beside copies of higher versions, however the
 
   expect(ctx.readCopies()).toStrictEqual([
     { sheds: 1, files: ['keys.db', 'nixie.db'] },
-    { sheds: 3, files: ['keys.db', 'nixie.db'] },
     { sheds: 4, files: ['keys.db', 'nixie.db'] },
   ]);
 });
 
-test('it dates the copy just taken newest, beside a copy of its own version and one of a higher version', async () => {
+test('it dates the copy just taken newest, beside one of a higher version, and gives it a number no earlier copy of its version had', async () => {
   const ctx = await setupTest();
   const restored = await ctx.openStore('restored.db');
 
@@ -411,20 +395,19 @@ test('it dates the copy just taken newest, beside a copy of its own version and 
   expect(ctx.readNamesByDate()).toStrictEqual([
     `nixie.db.schema-${ctx.toVersion(1)}-2`,
     `nixie.db.schema-${ctx.toVersion(2)}`,
-    `nixie.db.schema-${ctx.toVersion(1)}`,
   ]);
 });
 
-test('it keeps the 3 newest copies when no upgrade ran a migration', async () => {
+test('it keeps the 2 newest copies when no upgrade ran a migration', async () => {
   const ctx = await setupTest();
 
   await ctx.runSheds(ctx.store, 1);
   await ctx.writeEndedCopies(5);
 
-  expect(ctx.readCopyNames()).toStrictEqual(['-3', '-4', '-5']);
+  expect(ctx.readCopyNames()).toStrictEqual(['-4', '-5']);
 });
 
-test('it keeps the 3 newest copies when two share a count of migrations, the later one first', async () => {
+test('it keeps the 2 newest copies when two earlier ones share a count of migrations', async () => {
   const ctx = await setupTest();
   const restored = await ctx.openStore('restored.db');
 
@@ -448,10 +431,87 @@ test('it keeps the 3 newest copies when two share a count of migrations, the lat
 
   expect({ copies: ctx.readCopies(), hasFirst: ctx.readHasFirstCopy(1) }).toStrictEqual({
     copies: [
-      { sheds: 1, files: ['keys.db', 'nixie.db'] },
       { sheds: 2, files: ['keys.db', 'nixie.db'] },
       { sheds: 3, files: ['keys.db', 'nixie.db'] },
     ],
     hasFirst: false,
   });
+});
+
+test('it removes the older copies, oldest first, only until the new copy and its upgrade fit', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  ctx.endUpgrade('nixie.db');
+
+  await ctx.runSheds(ctx.store, 2);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  ctx.endUpgrade('nixie.db');
+
+  await ctx.runSheds(ctx.store, 3);
+
+  // One older copy is about half of what the upgrade needs.
+  ctx.fillVolume(ctx.readCopyBytes(2) * 1.5);
+
+  const refusal = await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  expect({ refusal, copies: ctx.readCopies(), lines: ctx.lines }).toStrictEqual({
+    refusal: null,
+    copies: [
+      { sheds: 2, files: ['keys.db', 'nixie.db'] },
+      { sheds: 3, files: ['keys.db', 'nixie.db'] },
+    ],
+    lines: [
+      {
+        event: 'store.upgrade_copy_removed',
+        copy: `nixie.db.schema-${ctx.toVersion(1)}`,
+        why: 'no-room',
+      },
+    ],
+  });
+});
+
+test('it refuses an upgrade that would not fit even without the older copies, and removes none', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  ctx.endUpgrade('nixie.db');
+
+  await ctx.runSheds(ctx.store, 2);
+
+  ctx.fillVolume(10);
+
+  const refusal = await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  expect({ refusal, copies: ctx.readCopies(), hasMark: ctx.readHasMark() }).toStrictEqual({
+    refusal: {
+      kind: 'refused',
+      reason: 'no-room',
+      detail: expect.stringMatching(
+        /^the upgrade needs \d+ bytes free on the volume that holds the store, and 10 are free, or \d+ without the older upgrade copies/u,
+      ),
+    },
+    copies: [{ sheds: 1, files: ['keys.db', 'nixie.db'] }],
+    hasMark: false,
+  });
+});
+
+test('it logs each older copy that it removes once the new one is whole', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+  await ctx.writeEndedCopies(3);
+
+  expect(ctx.lines).toStrictEqual([
+    {
+      event: 'store.upgrade_copy_removed',
+      copy: `nixie.db.schema-${ctx.toVersion(1)}`,
+      why: 'older',
+    },
+  ]);
 });

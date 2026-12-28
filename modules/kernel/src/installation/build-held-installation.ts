@@ -20,12 +20,14 @@ export function buildHeldInstallation(
     rootKeyTexts: guards?.rootKeyTexts ?? [],
     beforeUpgrade: async () => {
       if (upgrade.isCopied) {
-        return;
+        return null;
       }
 
-      await guards?.beforeUpgrade?.();
+      const refusal = await guards?.beforeUpgrade?.();
 
-      upgrade.isCopied = true;
+      upgrade.isCopied = refusal === undefined || refusal === null;
+
+      return refusal ?? null;
     },
     endUpgrade: async () => {
       await guards?.endUpgrade?.();

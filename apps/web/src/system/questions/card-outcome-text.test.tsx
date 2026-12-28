@@ -777,7 +777,7 @@ test('it reads nothing on other events once the send ended', async () => {
     expect(ctx.countReads()).toBe(2);
   });
 
-  ctx.pushEvent('garden.watered');
+  ctx.pushEvent('kernel.rule-changed');
 
   // the batch that the event begins is the one timer beside the stream's own
   const pending = ctx.timer.countPending();

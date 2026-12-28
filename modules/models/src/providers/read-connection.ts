@@ -54,17 +54,19 @@ interface ConnectionFacts {
 }
 
 function pickState(facts: ConnectionFacts): ProviderState {
-  if (facts.takesCredential) {
-    if (facts.kept === null || facts.row?.is_connected !== 1) {
-      return 'not-connected';
-    }
-
-    if (facts.kept.isEnded) {
-      return 'ended';
-    }
+  if (!facts.takesCredential) {
+    return 'connected';
   }
 
-  const refusedAtMs = facts.row?.refused_at_ms ?? null;
+  if (facts.kept === null || facts.row?.is_connected !== 1) {
+    return 'not-connected';
+  }
+
+  if (facts.kept.isEnded) {
+    return 'ended';
+  }
+
+  const refusedAtMs = facts.row.refused_at_ms;
 
   return refusedAtMs !== null && facts.nowMs - refusedAtMs < REFUSAL_STANDS_MS
     ? 'key-refused'

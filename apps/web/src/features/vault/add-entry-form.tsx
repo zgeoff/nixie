@@ -21,6 +21,7 @@ export function AddEntryForm(props: AddEntryFormProps): ReactNode {
 
   return (
     <form
+      onChange={entryAdd.onChange}
       aria-label="Add an entry"
       className={pageStyles.stack}
       onSubmit={(event) => {

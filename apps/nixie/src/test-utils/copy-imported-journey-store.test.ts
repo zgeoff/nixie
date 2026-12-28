@@ -47,7 +47,9 @@ async function setupTest() {
       const read = await you.act('conversation.read', {});
 
       return read.kind === 'done'
-        ? read.value.map((message) => (message.state === 'present' ? message.text : null))
+        ? read.value.map((message) =>
+            message.state === 'present' ? message.text : { state: message.state },
+          )
         : [];
     },
     startDirect: async (
@@ -819,7 +821,7 @@ test('it rebuilds imported history and lets the model recall and retire memory w
     beforeRestart: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
-      null,
+      { state: 'forgotten' },
       'Understood, I will not keep that.',
       'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
       'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',
@@ -897,16 +899,8 @@ test('it lets the model read imported notes, tasks and reminders through its reg
 
   const you = journey.you;
 
-  const readTexts = async () => {
-    const read = await you.act('conversation.read', {});
-
-    return read.kind === 'done'
-      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-      : [];
-  };
-
   await waitFor(async () => {
-    const texts = await readTexts();
+    const texts = await ctx.readConversation(you);
 
     expect(texts.at(-1)).toBe('Noted.');
   });
@@ -914,7 +908,7 @@ test('it lets the model read imported notes, tasks and reminders through its reg
   await you.act('conversation.post', { text: question });
 
   const conversation = await waitFor(async () => {
-    const texts = await readTexts();
+    const texts = await ctx.readConversation(you);
 
     expect(texts.at(-1)).toBe('Here is the plan.');
 
@@ -998,7 +992,7 @@ test('it lets the model read imported notes, tasks and reminders through its reg
     conversation: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
-      null,
+      { state: 'forgotten' },
       'Understood, I will not keep that.',
       'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
       'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',
@@ -1198,7 +1192,7 @@ test('it asks no questions and delivers each overdue reminder once across a rest
     beforeRestart: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
-      null,
+      { state: 'forgotten' },
       'Understood, I will not keep that.',
       'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
       'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',

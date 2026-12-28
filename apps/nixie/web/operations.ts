@@ -301,7 +301,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Returns which of the files named were sent to {{ owner.name }}, in the order you name them. A file stays on this list until you forget its last send record.
+    // Returns the IDs of files sent to {{ owner.name }}, in the order you name them. A sent file stays in the result even after nixie forgets the file, until its last send is forgotten.
     // effects: code.read-sent
     readonly 'code.read-sent': {
       readonly input: {

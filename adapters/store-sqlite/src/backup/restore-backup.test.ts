@@ -999,6 +999,18 @@ test('#readWayBack names the copy when the older release meets the store that a 
   expect(wayBack).toStartWith('The store was upgraded before this. To go back, run nixie restore');
 });
 
+test('#readWayBack says to start the old release when the upgrade had no room', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000);
+
+  await original.stop();
+
+  const wayBack = await ctx.readWayBack('no-room');
+
+  expect(wayBack).toBe('Nothing in the store was changed. Start the release you had.');
+});
+
 test('#readWayBack says nothing about a refusal that no release change causes', async () => {
   const ctx = setupTest();
 

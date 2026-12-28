@@ -40,11 +40,7 @@ export function collectGrantFields(grant: Grant): readonly CardField[] {
   ];
 }
 
-const AMOUNT = /^\$?\d+(?:\.\d+)?$/u;
-
 // Any name is quoted, because one such as "none" or "except" could read as a word of the card.
 function renderEntries(entries: readonly string[]): string {
-  return entries.length === 0
-    ? 'none'
-    : entries.map((entry) => (AMOUNT.test(entry) ? entry : renderQuoted(entry))).join(', ');
+  return entries.length === 0 ? 'none' : entries.map((entry) => renderQuoted(entry)).join(', ');
 }

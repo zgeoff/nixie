@@ -10,12 +10,13 @@ import type { HeldStore } from './types.ts';
 export function buildCopiedOpening(
   held: HeldStore,
   places: ExportPlaces,
-  deps: Pick<NixieHostDeps, 'clock' | 'ids'>,
+  deps: Pick<NixieHostDeps, 'clock' | 'ids' | 'log'>,
 ): NixieOpening {
   const upgrade = createUpgradeCopy(held.store, {
     dataPath: places.dataPath,
     clock: deps.clock,
     ids: deps.ids,
+    log: deps.log,
   });
 
   return {

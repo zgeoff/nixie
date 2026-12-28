@@ -1,5 +1,5 @@
 import { expect, expectTypeOf, onTestFinished, test } from 'bun:test';
-import { openLocalKeyRing } from '@heynixie/events';
+import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -46,7 +46,7 @@ async function setupTest() {
       beforeUpgrade: () => {
         steps.push('copied');
 
-        return Promise.resolve();
+        return Promise.resolve(null);
       },
       endUpgrade: () => {
         steps.push('ended');
@@ -60,6 +60,12 @@ async function setupTest() {
         roles: wanted,
         build: () => ({ plan: buildTestPlan({ features: [orchard] }) }),
       }),
+
+    // Each projection the store has built, with the version it was built at.
+    readProjections: () =>
+      store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx).selectFrom('events_projections').selectAll().execute(),
+      ),
 
     // Starts a feature that is new to the store, so the start upgrades it, whose worker records
     // each round it begins. Each line of the host's log goes to lines.
@@ -275,6 +281,60 @@ test('#openInstallation copies the store once before an upgrade, whether the ker
     whileOpen: ['copied'],
     afterStart: ['copied', 'ended'],
   });
+});
+
+test('#openInstallation passes on the refusal of an upgrade that has no room, and migrates nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.create();
+
+  const refusal = { kind: 'refused', reason: 'no-room', detail: 'the shed is full' } as const;
+  const migrated: string[] = [];
+
+  const installation = await openInstallation(
+    {
+      ...ctx.store,
+      readMigrations: () => Promise.resolve({ ran: 1, pending: 1, refusal: null }),
+      runMigrations: (...given) => {
+        migrated.push('migrated');
+
+        return ctx.store.runMigrations(...given);
+      },
+    },
+    { ...ctx.platform, roles: ctx.roles, beforeUpgrade: () => Promise.resolve(refusal) },
+  );
+
+  expect({ installation, migrated }).toStrictEqual({ installation: refusal, migrated: [] });
+});
+
+test('#startHost passes on the refusal of a rebuild that has no room, and rebuilds nothing', async () => {
+  const ctx = await setupTest();
+
+  const refusal = { kind: 'refused', reason: 'no-room', detail: 'the shed is full' } as const;
+
+  await ctx.create();
+
+  // Only the features' migrations are left to run, so the installation opens.
+  const installation = await openInstallation(
+    {
+      ...ctx.store,
+      readMigrations: (schemas) =>
+        Promise.resolve({
+          ran: 1,
+          pending: schemas.some((schema) => schema.name === 'shed') ? 1 : 0,
+          refusal: null,
+        }),
+    },
+    { ...ctx.platform, roles: ctx.roles, beforeUpgrade: () => Promise.resolve(refusal) },
+  );
+
+  invariant(installation.kind === 'opened', 'the store needs no upgrade for the kernel');
+
+  const before = await ctx.readProjections();
+  const refused = await ctx.startWithWorker(installation, [], []);
+  const after = await ctx.readProjections();
+
+  expect({ refused, after }).toStrictEqual({ refused: refusal, after: before });
 });
 
 test('#startHost never ends the upgrade when the start fails', async () => {

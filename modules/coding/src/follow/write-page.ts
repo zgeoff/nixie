@@ -1,18 +1,26 @@
 import type { WriteTx } from '@heynixie/kernel';
-import { CODING_KINDS, SERVICE_SUBJECT_TYPE } from '../constants.ts';
 import { readFollowed } from '../state/read-followed.ts';
 import { readService } from '../state/read-service.ts';
 import type { CodingScope, TrailPage } from '../types.ts';
 import type { LiveState } from './types.ts';
 import { writeState } from './write-state.ts';
 import { writeTrailEvents } from './write-trail-events.ts';
+import { writeTrailPlace } from './write-trail-place.ts';
 
-// Saves one page of the trail with the states read after it, and the place that nixie read up to.
+interface ReadPage {
+  readonly page: TrailPage;
+
+  // How each session stood after the page was read, under nixie's ID for it.
+  readonly states: ReadonlyMap<string, LiveState>;
+  readonly isPlaceDue: boolean;
+}
+
+// Saves one page of the trail with the states read after it, and, when it is due, the place that nixie
+// read up to.
 export async function writePage(
   tx: WriteTx<CodingScope>,
   serviceID: string,
-  page: TrailPage,
-  states: ReadonlyMap<string, LiveState>,
+  read: ReadPage,
 ): Promise<void> {
   const service = await readService(tx);
 
@@ -24,25 +32,25 @@ export async function writePage(
   // A session that was let go while the read was out is left alone.
   const followed = await readFollowed(tx);
 
-  for (const session of followed) {
+  // A session that nixie just began to follow reads its own events first, from the place that its start
+  // took. The page can hold events from before that place.
+  for (const session of followed.filter((row) => row.cursor === null)) {
     await writeTrailEvents(
       tx,
       session,
-      page.events.filter((event) => event.sessionID === session.external_id),
+      read.page.events.filter((event) => event.sessionID === session.external_id),
     );
 
-    const live = states.get(session.session_id);
+    const live = read.states.get(session.session_id);
 
     if (live !== undefined) {
       await writeState(tx, session, live);
     }
   }
 
-  if (page.cursor !== '' && service.cursor !== page.cursor) {
-    await tx.append({
-      kind: CODING_KINDS.trailRead,
-      subject: { type: SERVICE_SUBJECT_TYPE, id: service.serviceID },
-      clear: { cursor: page.cursor },
-    });
+  const cursor = read.page.cursor;
+
+  if (read.isPlaceDue && cursor !== '' && service.cursor !== cursor) {
+    await writeTrailPlace(tx, serviceID, cursor);
   }
 }

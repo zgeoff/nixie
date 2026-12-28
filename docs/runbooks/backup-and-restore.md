@@ -179,6 +179,26 @@ You can restore any later backup you still have, even after you resume. Pause yo
 so it can't delete the backup you want. Stop nixie and [restore](#restore) the later backup over the
 current store. You lose any changes you made since the first restore.
 
+## Make room for an upgrade
+
+Before nixie upgrades the store, it copies the store beside itself. Keep free space of 2.1 times the
+size of the store's data on the volume that holds the store. The copy takes up to the size of the
+data. While the upgrade rebuilds the store, it can write as much again. The extra tenth of the
+data's size is for SQLite's log and for what a migration adds. When SQLite's temporary folder is on
+that volume too, as in the Compose recipe, keep 3.1 times the size free, because a rebuild can write
+as much there once more.
+
+nixie keeps the copy it just took and the newest earlier one, and deletes the others. When there is
+too little room for an upgrade, nixie first deletes earlier copies, starting with the oldest, until
+there is enough. It deletes even the newest earlier one when it must. It logs each one as
+`store.upgrade_copy_removed`. When all of them together wouldn't make enough room, nixie deletes
+none and refuses to start with the reason `no-room`.
+
+Read how many bytes the upgrade needs, and how many are free, in the `nixie.start_refused` log line.
+To upgrade, free space or grow the volume until it has the bytes the upgrade needs free, then start
+the new release again. Until then, start the release you had: the refused start changed nothing in
+the store.
+
 ## Go back after an upgrade
 
 Before starting an older release, even after a failed upgrade, stop nixie and copy every complete
