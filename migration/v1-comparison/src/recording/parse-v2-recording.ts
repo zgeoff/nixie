@@ -9,8 +9,8 @@ import type {
 } from '../types.ts';
 
 // Each schema names every field of v2's model requests, so a field that v2 adds fails the parse
-// until the comparison accounts for it. Compare the transcript, leaving out transport settings
-// such as tool choice and the token count used to size the next response.
+// until the comparison reads it or ignores it here. The model never reads the ignored ones: the
+// cache key, a block's signature, a tool use's ID and the model an answer came from.
 const signatureSchema = z.string().optional();
 
 const answerBlockSchema = z.discriminatedUnion('type', [
@@ -42,7 +42,6 @@ const messageSchema = z.discriminatedUnion('role', [
     role: z.literal('assistant'),
     content: z.array(answerBlockSchema),
     source: sourceSchema,
-    contextTokens: z.int().nonnegative().optional(),
   }),
   z.strictObject({
     role: z.literal('result'),
@@ -62,7 +61,6 @@ const toolSchema = z.strictObject({
 
 const requestSchema = z.strictObject({
   cacheKey: z.string(),
-  toolChoice: z.literal('none').optional(),
   system: z.string(),
   tools: z.array(toolSchema),
   messages: z.array(messageSchema),
