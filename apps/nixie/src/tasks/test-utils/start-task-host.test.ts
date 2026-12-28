@@ -1500,6 +1500,67 @@ test('it makes a change card stale when a different account takes the same name'
   expect(answer).toStrictEqual({ kind: 'stale', current: expect.anything() });
 });
 
+test.each([
+  {
+    title: 'refuses a duplicate name',
+    account: 'Letters',
+    removed: 0,
+    edits: [],
+    expected: { accounts: [], brief: 'Sort letters.' },
+  },
+  {
+    title: 'refuses a duplicate name with a brief edit',
+    account: 'Letters',
+    removed: 0,
+    edits: [{ path: ['brief'], value: 'File letters.' }],
+    expected: { accounts: [], brief: 'Sort letters.' },
+  },
+  {
+    title: 'refuses a replacement account with a brief edit',
+    account: 'Letters',
+    removed: 1,
+    edits: [{ path: ['brief'], value: 'File letters.' }],
+    expected: { accounts: [], brief: 'Sort letters.' },
+  },
+  {
+    title: 'accepts the original ID with a brief edit despite a duplicate name',
+    account: 'red',
+    removed: 0,
+    edits: [{ path: ['brief'], value: 'File letters.' }],
+    expected: { accounts: ['red'], brief: 'File letters.' },
+  },
+])('it $title on a refreshed change card', async (row) => {
+  const ctx = await setupTest({ asks: ['tasks.change'] });
+  const taskID = await ctx.createTask({ name: 'Sort', brief: 'Sort letters.', when: ctx.daily });
+
+  ctx.accounts.push({ type: 'post.box', id: 'red', name: 'Letters', connectedAtMs: 0 });
+
+  await ctx.attempt('tasks.change', { taskID, accounts: [row.account], brief: 'Read letters.' });
+  await ctx.pass(60_000);
+
+  ctx.accounts.splice(0, row.removed, {
+    type: 'post.box',
+    id: 'blue',
+    name: 'Letters',
+    connectedAtMs: ctx.clock.now(),
+  });
+
+  const [card] = await ctx.readQuestions();
+
+  invariant(card?.description.kind === 'drawn');
+
+  await ctx.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+    edits: row.edits,
+  });
+
+  const task = await ctx.act('tasks.read', { taskID });
+
+  expect(task).toMatchObject(row.expected);
+});
+
 test('it refuses a replacement account connected after the change was requested', async () => {
   const ctx = await setupTest({ asks: ['tasks.change'] });
   const taskID = await ctx.createTask({ name: 'Sort', brief: 'Sort letters.', when: ctx.daily });

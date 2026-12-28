@@ -90,10 +90,8 @@ export async function readChangePlan(
       places: places.places,
       ...(input.when === undefined ? {} : { startsOn: input.when?.on ?? null }),
     },
-    {
-      ...facts,
-      accounts: facts.accounts.filter((account) => account.connectedAtMs <= askedAtMs),
-    },
+    facts,
+    askedAtMs,
   );
 
   if (next.kind === 'refused') {
