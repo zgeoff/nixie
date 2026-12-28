@@ -195,7 +195,8 @@ export function buildSendOperation<Input extends SharedInput>(
 
       const mailboxID = intent?.mailboxID ?? mailbox?.mailboxID;
       const origins = mailbox?.mailboxID === mailboxID ? mailbox?.foundOrigins : undefined;
-      const draft = intent === undefined ? await shape.readDraft(tx, input) : intent;
+
+      const draft = await (intent ?? shape.readDraft(tx, input));
 
       return {
         changesData: true,

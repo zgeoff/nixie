@@ -15,7 +15,7 @@ export const mailProjection: Projection<GoogleTables> = {
   },
   apply: (db, event) => writeMail(db, event, event.data),
   forget: async (db, event, isReplaying) => {
-    if (isReplaying) {
+    if (isReplaying === true) {
       await writeMail(db, event, undefined);
     } else if (event.kind === MAIL_KINDS.polled) {
       await db.deleteFrom('google_places').where('account_id', '=', event.subject.id).execute();

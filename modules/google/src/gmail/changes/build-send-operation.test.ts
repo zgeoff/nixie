@@ -535,7 +535,7 @@ test('it applies a new rule to the queued recipient and account after the origin
     if (
       input.operation === 'google.mail-reply' &&
       input.impact.destinations.some((place) => place.id === 'sam@example.org') &&
-      input.impact.uses?.some((item) => item.id === ctx.accountID)
+      input.impact.uses?.some((item) => item.id === ctx.accountID) === true
     ) {
       denied.push(input.operation);
 
