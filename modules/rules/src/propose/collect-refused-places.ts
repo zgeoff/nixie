@@ -36,15 +36,39 @@ export interface RefusedPlaces {
 // the ID of no real place, which only a rule for every place meets
 const ANY_PLACE = '*';
 
-// The places that a deny keeps from a task's tools, whatever you say to its card. A deny that ends some
-// day is left out, because the yes would let the tool in from then on.
-export function collectRefusedPlaces(input: RefusedPlacesInput): RefusedPlaces {
-  const denies = input.rules.filter((rule) => isPlacesDeny(rule) && rule.expiresAtMs === undefined);
+// A temporary deny or one that catches only some calls can still stop a tool at a listed place.
+export function collectRefusedPlaces(
+  input: RefusedPlacesInput,
+): RefusedPlaces & { readonly mayRefuse: readonly string[] } {
+  const denies = input.rules.filter(isPlacesDeny);
 
-  const collectTools = (rules: readonly RuleBody[], place: RuledPlace): readonly string[] =>
-    input.actions
-      .filter((action) => rules.some((rule) => isMetBy(rule, buildReachingAction(action, place))))
-      .map((action) => action.operation);
+  const mayRefuse = new Set<string>();
+
+  const collectTools = (
+    rules: readonly RuleBody[],
+    place: RuledPlace,
+    possible?: Set<string>,
+  ): readonly string[] =>
+    input.actions.flatMap((action) => {
+      const reaching = buildReachingAction(action, place);
+      const matching = rules.filter((rule) => isMetBy(rule, reaching));
+
+      if (
+        matching.some(
+          (rule) =>
+            rule.expiresAtMs === undefined &&
+            action.effects.every((effect) => isMetBy(rule, { ...reaching, effects: [effect] })),
+        )
+      ) {
+        return [action.operation];
+      }
+
+      if (matching.length > 0) {
+        possible?.add(action.operation);
+      }
+
+      return [];
+    });
 
   const toRefused = (place: string, tools: ReadonlySet<string>): RefusedPlace => ({
     place,
@@ -69,16 +93,19 @@ export function collectRefusedPlaces(input: RefusedPlacesInput): RefusedPlaces {
     ]),
   );
 
+  const lines = input.places.flatMap((listed) => {
+    const tools = collectTools(denies, listed.place, mayRefuse);
+    const said = byKind.get(toShownKind(listed.place.kind));
+
+    return tools.every((tool) => said?.has(tool) === true)
+      ? []
+      : [toRefused(listed.line, new Set(tools))];
+  });
+
   return {
     kinds: [...byKind].map(([kind, tools]) => toRefused(kind, tools)),
-    lines: input.places.flatMap((listed) => {
-      const tools = collectTools(denies, listed.place);
-      const said = byKind.get(toShownKind(listed.place.kind));
-
-      return tools.every((tool) => said?.has(tool) === true)
-        ? []
-        : [toRefused(listed.line, new Set(tools))];
-    }),
+    lines,
+    mayRefuse: [...mayRefuse],
   };
 }
 

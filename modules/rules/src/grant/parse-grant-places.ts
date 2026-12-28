@@ -1,3 +1,4 @@
+import { toMailAddress } from '@heynixie/mail-text';
 import { match } from 'ts-pattern';
 import { PLACE_LIST_NAME } from '../constants.ts';
 import { collectRuleIssues } from '../match/collect-rule-issues.ts';
@@ -130,18 +131,42 @@ const DOMAIN = /^[a-z\d*_-]+(?:\.[a-z\d*_-]+)*$/u;
 
 // A card shows the ASCII form of a domain beside the address, so it holds nothing but a domain.
 function isAddress(id: string): boolean {
+  if (PLACE_LIST_NAME.test(id)) {
+    return true;
+  }
+
   const at = id.lastIndexOf('@');
 
-  return at !== -1 && DOMAIN.test(normalizeHost(id.slice(at + 1)));
+  if (at === -1) {
+    return false;
+  }
+
+  const domain = id.slice(at + 1);
+
+  if (id.includes('*')) {
+    return DOMAIN.test(normalizeHost(domain));
+  }
+
+  const ascii = /[^ -~]/u.test(domain) ? normalizeHost(domain) : domain;
+
+  return toMailAddress(`${id.slice(0, at)}@${ascii}`) !== null;
 }
 
 // The places without each one that another of them covers, which could read as a limit on it.
 function collectWidest(places: readonly string[]): readonly string[] {
-  return places.filter(
-    (place) =>
-      collectWiderPlaces(
-        [place],
-        places.filter((other) => other !== place),
-      ).length > 0,
-  );
+  const kept = new Set<string>();
+
+  for (const place of places) {
+    const others = places.filter(
+      (other) =>
+        other !== place &&
+        (!other.startsWith('address ') || other.includes('*') || kept.has(other)),
+    );
+
+    if (collectWiderPlaces([place], others).length > 0) {
+      kept.add(place);
+    }
+  }
+
+  return [...kept];
 }

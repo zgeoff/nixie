@@ -58,17 +58,19 @@ function resolveValue(body: ScriptedBody, value: unknown): unknown {
 
 type EarlierResult = z.output<typeof earlierResultSchema>;
 
-// The newest item that matches: an item of a result that is a list or holds one, or else a call's
-// input with its result.
+// The call input can identify a result, but only the result can supply the field.
 function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
-  const items = collectToolResults(body, earlier.from).flatMap((result) => listItems(result));
+  const items = collectToolResults(body, earlier.from).flatMap((result) =>
+    listItems(result, earlier.field),
+  );
+
   const wanted = Object.entries(earlier.where ?? {});
 
   const found = items
     .filter((item) => isRecord(item))
     .findLast(
       (item) =>
-        item[earlier.field] !== undefined && wanted.every(([key, value]) => item[key] === value),
+        Object.hasOwn(item, earlier.field) && wanted.every(([key, value]) => item[key] === value),
     );
 
   invariant(
@@ -79,16 +81,20 @@ function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
   return found[earlier.field];
 }
 
-function listItems(result: ToolResult): readonly unknown[] {
+function listItems(result: ToolResult, field: string): readonly unknown[] {
   if (Array.isArray(result.value)) {
     return result.value;
   }
 
-  const value = isRecord(result.value) ? result.value : {};
+  const value = result.value;
+
+  if (!isRecord(value)) {
+    return [];
+  }
 
   const listed = Object.values(value).flatMap((held): unknown[] =>
     Array.isArray(held) ? held : [],
   );
 
-  return [...listed, { ...result.input, ...value }];
+  return Object.hasOwn(value, field) ? [...listed, { ...result.input, ...value }] : listed;
 }

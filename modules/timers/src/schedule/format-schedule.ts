@@ -9,11 +9,20 @@ export function formatSchedule(schedule: RepeatSchedule): string {
   return JSON.stringify([
     repeat.frequency,
     repeat.interval ?? 1,
-    (repeat.byDay ?? []).map((day) =>
-      typeof day === 'string' ? [day, null] : [day.day, day.nth ?? null],
-    ),
-    repeat.byMonthDay ?? null,
-    repeat.byMonth ?? null,
+    (repeat.byDay ?? [])
+      .map((day) => (typeof day === 'string' ? [day, null] : [day.day, day.nth ?? null]))
+      .toSorted((left, right) => {
+        const leftKey = left.join(',');
+        const rightKey = right.join(',');
+
+        if (leftKey === rightKey) {
+          return 0;
+        }
+
+        return leftKey < rightKey ? -1 : 1;
+      }),
+    repeat.byMonthDay?.toSorted((left, right) => left - right) ?? null,
+    repeat.byMonth?.toSorted((left, right) => left - right) ?? null,
     repeat.at ?? null,
     repeat.starts ?? null,
     schedule.hours === undefined ? null : [schedule.hours.from, schedule.hours.until],

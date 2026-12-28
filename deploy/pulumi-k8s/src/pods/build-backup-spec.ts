@@ -36,7 +36,8 @@ export function buildBackupSpec(inputs: BackupSpecInputs): types.input.batch.v1.
         ...(inputs.pullSecret === undefined
           ? {}
           : { imagePullSecrets: [{ name: inputs.pullSecret }] }),
-        initContainers: [buildFoldersContainer(inputs.image)],
+        initContainers:
+          inputs.scriptConfigMap === null ? [] : [buildFoldersContainer(inputs.image)],
         containers: [
           inputs.scriptConfigMap === null
             ? buildJobContainer(inputs)

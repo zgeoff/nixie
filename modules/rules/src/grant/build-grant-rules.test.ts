@@ -451,6 +451,34 @@ test('it writes nothing when the task got one more place after you saw its card'
   expect({ answered: answered.value.kind, rules }).toStrictEqual({ answered: 'stale', rules: [] });
 });
 
+test('it warns that a listed site is temporarily denied on the offer and the card', async () => {
+  const ctx = await setupTest();
+
+  ctx.places.set('prices', ['host pond.test']);
+
+  await ctx.writeRule({
+    name: 'pause visits',
+    ruling: 'deny',
+    expiresAtMs: Date.UTC(2090, 0, 1),
+    impact: { destinations: [{ kind: 'host', in: ['pond.test'] }] },
+  });
+
+  const offered = await ctx.offer({ type: 'tasks.task', id: 'prices' });
+  const [card] = await ctx.openCards();
+
+  invariant(card?.description.kind === 'drawn', 'a card is open');
+
+  expect({
+    asking: offered?.mayStillAsk,
+    refused: offered?.refusedPlaces,
+    warning: card.description.value.fields.find((field) => field.label === 'May still ask'),
+  }).toStrictEqual({
+    asking: ['web.open'],
+    refused: [],
+    warning: { label: 'May still ask', value: 'web.open: a deny rule may still refuse this call' },
+  });
+});
+
 test('it says once which places your rules refuse, and names no tool for them', async () => {
   const ctx = await setupTest();
 
@@ -945,6 +973,30 @@ test("it lists the task's places on the card, with a rule for its sites and one 
         "Your other rules decide whether nixie asks before reaching a place outside nixie that isn't listed here. To reach a listed address or room, it may contact any site on the way without asking.",
     },
   ]);
+});
+
+test.each<[string, string, 'done' | 'asked']>([
+  ['jo@xn--bcher-kva.example', 'jo@bücher.example', 'done'],
+  ['jo@bücher.example', 'jo@xn--bcher-kva.example', 'done'],
+  ['jo@bücher.example', 'sam@xn--bcher-kva.example', 'asked'],
+  ['*@bücher.example', 'jo@xn--bcher-kva.example', 'asked'],
+])('it applies a stored grant for %s to %s as %s', async (granted, recipient, result) => {
+  const ctx = await setupTest();
+
+  const letters = { type: 'tasks.task', id: 'letters' };
+
+  ctx.places.set('letters', [`address ${granted}`]);
+
+  await ctx.writeRule({ name: 'ask in runs', ruling: 'ask', cause: ['tasks.run'] });
+  await ctx.offer(letters);
+
+  const [card] = await ctx.openCards();
+
+  await ctx.approve(card);
+
+  const outcome = await ctx.writeTo(letters, recipient);
+
+  expect(outcome).toBe(result);
 });
 
 test('it lets the task reach the places on its card, and asks before any other', async () => {

@@ -501,6 +501,41 @@ test('it proposes an allow only for what the allow that stands for the task does
   expect(proposed.changes.map((change) => change.body.effects)).toStrictEqual([['mail.send']]);
 });
 
+test('it adds neither an allow nor an exception when the same places change order', () => {
+  const subject = { type: 'tasks.task', id: 'watering' };
+
+  const fields = {
+    subjects: [subject],
+    cause: ['tasks.run'],
+    effects: ['garden.water'],
+    impact: {
+      destinations: [
+        { kind: 'address', in: ['fern@example.test', 'ivy@example.test'] },
+        { kind: 'room' },
+      ],
+      widensAccess: false,
+    },
+  };
+
+  const proposed = collectGrantChanges({
+    consent: { alwaysAsk: [], neverStanding: [] },
+    rules: [
+      buildMockStoredRule({ name: 'watering', ruling: 'allow', ...fields }),
+      buildMockStoredRule({ name: 'ask', ruling: 'ask', except: [fields] }),
+    ],
+    subject,
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [{ operation: 'garden.water', effects: ['garden.water'] }],
+    reaches: [
+      [{ kind: 'room' }, { kind: 'address', in: ['ivy@example.test', 'fern@example.test'] }],
+    ],
+    atMs: 0,
+  });
+
+  expect(proposed).toStrictEqual({ changes: [], mayStillAsk: [], refused: [] });
+});
+
 test('it gives the task a rule for each reach, and none for one that a rule of its own covers', () => {
   const standing = buildMockStoredRule({
     name: 'mail to Sam',

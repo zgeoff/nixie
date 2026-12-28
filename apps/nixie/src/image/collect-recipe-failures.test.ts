@@ -3,11 +3,17 @@ import { collectRecipeFailures } from './collect-recipe-failures.ts';
 import type { RecipeObservations } from './types.ts';
 
 function setupTest() {
-  const operations = ['devices.list', 'kernel.activity', 'rules.list'];
+  const operations = [
+    'devices.list',
+    'kernel.activity',
+    'rules.list',
+    'tasks.list',
+    'conversation.read',
+  ];
 
   const passing: RecipeObservations = {
     steps: { install: { exitCode: 0, output: 'installed /data/nixie.db\n' } },
-    served: { url: 'http://localhost:8080', page: '<div id="root"></div>', operations },
+    served: { url: 'http://localhost:8080', pageFailures: [], operations },
     second: { exitCode: 1, output: '{"event":"nixie.start_refused"}\n' },
     hasShipped: true,
     heldPasswords: [],

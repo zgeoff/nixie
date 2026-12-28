@@ -71,8 +71,14 @@ another model, and remove it then.
 To add a task model, press "Add a model for tasks", and fill in the name, the model and what it is
 for. "Change" and "Remove" are on its row.
 
-The test build sets `NIXIE_REQUEST_COPIES_DIR` and `NIXIE_REQUEST_COPIES=off`. With only the
-directory, as in the default Compose and Pulumi deployments, the controls are absent.
+### Checks that need `local`
+
+Use `local` for request copies, OpenRouter and ChatGPT plan sign-in. On `preview`, the copy controls
+are absent. A reset with `--model scripted` changes how "Your own model server" answers, but
+requests for OpenRouter and ChatGPT still go to the real providers.
+
+On `local`, the harness sets both `NIXIE_REQUEST_COPIES_DIR` and `NIXIE_REQUEST_COPIES=off`. The
+default Compose and Pulumi deployments set only the directory, so the controls are absent.
 
 Under "Copies of requests", press "Keep them for a day", and read when the copies stop. Send a
 message, and read that nixie kept a copy of its request. Then press "Stop":
@@ -119,9 +125,8 @@ Move the conversation back to "Your own model server", and the waiting turn goes
 
 ## Gotchas
 
-- The scripted model answers on "Your own model server", and on OpenRouter with a made-up key. To
-  get an answer, move the conversation back to one of them. A key for any other provider goes to the
-  real provider, which refuses it.
+- For a queued answer on either target, choose "Your own model server" in scripted mode. With a
+  made-up OpenRouter key, the scripted model answers for OpenRouter only on `local`.
 - The stand-in for the ChatGPT plan runs no model, so a message on it gets no answer while the
   sign-in stands.
 - The snapshot is long, because it lists every model of every provider. Read it from its evidence

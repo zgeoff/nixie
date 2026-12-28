@@ -30,6 +30,11 @@ export interface FeatureTimers {
     key: string,
     untilMs: number,
   ) => Promise<PostponeRefusal | null>;
+  readonly isSameSchedule: (
+    wired: WiredRead,
+    key: string,
+    schedule: RepeatDraft['schedule'],
+  ) => Promise<boolean>;
   readonly readNext: (wired: WiredRead, key: string, count: number) => Promise<readonly number[]>;
 
   // The feature's times that came late or passed, the newest first, 200 at most.
@@ -95,6 +100,8 @@ export function createTimerUse<S extends Scope>(options: TimerUseOptions<S>): Ti
     postpone: (wired, key, untilMs) => getInstalled().ports.postpone(wired, toKey(key), untilMs),
     checkPostpone: (wired, key, untilMs) =>
       getInstalled().ports.checkPostpone(wired, toKey(key), untilMs),
+    isSameSchedule: (wired, key, schedule) =>
+      getInstalled().ports.isSameSchedule(wired, toKey(key), schedule),
     readNext: (wired, key, count) => getInstalled().ports.readNext(wired, toKey(key), count),
     readPassed: async (wired, query) => {
       const topic = getInstalled().topic;

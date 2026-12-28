@@ -2,8 +2,10 @@ import { defineFeature } from '@heynixie/kernel';
 import { readPassedTimes } from './delivery/read-passed-times.ts';
 import { runCheckedHandler } from './delivery/run-checked-handler.ts';
 import { runDueTimers } from './delivery/run-due-timers.ts';
+import { readMatchingRepeat } from './repeats/read-matching-repeat.ts';
 import { readNextTimes } from './repeats/read-next-times.ts';
 import { readPostponeRefusal } from './repeats/read-postpone-refusal.ts';
+import { readRepeat } from './repeats/read-repeat.ts';
 import { repeatProjection } from './repeats/repeat-projection.ts';
 import { runZoneChange } from './repeats/run-zone-change.ts';
 import type { ZoneTry } from './repeats/run-zone-change.ts';
@@ -51,6 +53,11 @@ export function createTimerParts(options: TimerPartsOptions) {
     at: kit.port(writeTimerSet),
     cancel: kit.port(writeCancel),
     repeat: kit.port((tx, draft) => writeRepeatSet(tx, readZone, draft)),
+    isSameSchedule: kit.readPort(async (tx, key, schedule) => {
+      const existing = await readRepeat(tx.db, key);
+
+      return (await readMatchingRepeat(tx, existing, schedule)) !== null;
+    }),
     skip: kit.port((tx, key) => writeRepeatSkipped(tx, readZone, key)),
     postpone: kit.port((tx, key, untilMs) => writeRepeatPostponed(tx, readZone, { key, untilMs })),
     checkPostpone: kit.readPort((tx, key, untilMs) =>

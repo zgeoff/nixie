@@ -3,6 +3,8 @@ import { collectWiderPlaces } from './collect-wider-places.ts';
 
 test.each([
   ['the same place', 'address sam@shop.example', ['address sam@shop.example']],
+  ['a stored ASCII grant', 'address jo@bücher.example', ['address jo@xn--bcher-kva.example']],
+  ['a stored Unicode grant', 'address jo@xn--bcher-kva.example', ['address jo@bücher.example']],
   ['any place of the kind', 'address sam@shop.example', ['address']],
   ['a pattern of any place of the kind', 'address *@shop.example', ['address']],
   ['a place that fits a pattern', 'address sam@shop.example', ['address *@shop.example']],

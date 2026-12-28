@@ -7,8 +7,8 @@ import { buildTimerReferences } from '../timers/build-timer-references.ts';
 import { writeTimerCancel } from '../timers/write-timer-cancel.ts';
 import type { NextTime, RepeatDraft, TimersScope } from '../types.ts';
 import { buildZoneParts } from '../zone/build-zone-parts.ts';
-import { isSameSchedule } from './is-same-schedule.ts';
-import { readRepeat, readRepeatContentIfWhole } from './read-repeat.ts';
+import { readMatchingRepeat } from './read-matching-repeat.ts';
+import { readRepeat } from './read-repeat.ts';
 import { readScheduleZone } from './read-schedule-zone.ts';
 import { writeRepeatArmed } from './write-repeat-armed.ts';
 import type { ReadZone } from './write-repeat-armed.ts';
@@ -20,10 +20,9 @@ export async function writeRepeatSet(
   draft: RepeatDraft,
 ): Promise<NextTime> {
   const existing = await readRepeat(tx.db, draft.key);
+  const kept = await readMatchingRepeat(tx, existing, draft.schedule);
 
-  const kept = existing === undefined ? null : await readRepeatContentIfWhole(tx, existing);
-
-  if (existing !== undefined && kept !== null && isSameTiming(draft, kept.schedule)) {
+  if (existing !== undefined && kept !== null) {
     return writeRepeatKept(tx, { existing, kept, draft });
   }
 
@@ -54,12 +53,4 @@ export async function writeRepeatSet(
     handledKey: null,
     reason: 'set',
   });
-}
-
-// Whether every field is the same. A start date that was left out matches the kept one,
-// except for a repeat of every hour, which has none filled in.
-function isSameTiming(draft: RepeatDraft, kept: RepeatDraft['schedule']): boolean {
-  const asked = toFilledSchedule(draft.schedule, kept.repeat.starts ?? '');
-
-  return isSameSchedule(asked, kept);
 }

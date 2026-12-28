@@ -24,6 +24,7 @@ export interface GrantChangeInput {
 
   // each reach that a yes covers, which gets rules of its own
   readonly reaches: readonly PlaceReach[];
+  readonly mayRefuseAtPlace?: readonly string[];
   readonly atMs: number;
 }
 
@@ -47,8 +48,7 @@ export interface AskingOperation {
 export interface GrantChanges {
   readonly changes: readonly GrantChange[];
 
-  // Each operation that may still ask, with the first reason that holds. A deny of places alone names
-  // none.
+  // Each operation that may still ask, with the first reason that holds.
   readonly mayStillAsk: readonly AskingOperation[];
 
   // operations a deny refuses in every run, which a yes to the grant leaves refused
@@ -94,7 +94,7 @@ export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
           one.reach,
         ),
       )
-      .filter((block) => !own.some((stood) => isDeepStrictEqual(stood, block)));
+      .filter((block) => !own.some((stood) => isSameGrant(stood, block)));
 
     return blocks.length === 0
       ? []
@@ -141,7 +141,11 @@ export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
         ['always-asks', isNamed(input.consent.alwaysAsk, probe.operation)],
         ['never-standing', isNamed(neverCovered, probe.operation)],
         ['ask-rule', reading.some((rule) => rule.body.ruling === 'ask')],
-        ['deny-rule', reading.some((rule) => rule.body.ruling === 'deny')],
+        [
+          'deny-rule',
+          reading.some((rule) => rule.body.ruling === 'deny') ||
+            input.mayRefuseAtPlace?.includes(probe.operation.operation) === true,
+        ],
       ];
 
       const first = reasons.find(([, holds]) => holds);
@@ -243,6 +247,28 @@ function toEffects(operation: GrantedOperation): string[] {
   return operation.effects.length === 0 ? [operation.operation] : [...operation.effects];
 }
 
+function isSameGrant(left: MatchFields | RuleBody, right: MatchFields | RuleBody): boolean {
+  return isDeepStrictEqual(toComparableFields(left), toComparableFields(right));
+}
+
+function toComparableFields(fields: MatchFields): MatchFields {
+  const places = fields.impact?.destinations;
+
+  if (places === undefined || places === 'none') {
+    return fields;
+  }
+
+  const destinations = places
+    .map((entry) => toComparableEntry(entry))
+    .toSorted((left, right) => left.kind.localeCompare(right.kind));
+
+  return { ...fields, impact: { ...fields.impact, destinations } };
+}
+
+function toComparableEntry(entry: Exclude<PlaceReach, 'none'>[number]) {
+  return entry.in === undefined ? entry : { ...entry, in: entry.in.toSorted() };
+}
+
 // An allow that covers every action of the operation for as long as it stands.
 function isCoveringAllow(body: RuleBody, action: RuledAction): boolean {
   return (
@@ -259,7 +285,7 @@ function isCoveringAllow(body: RuleBody, action: RuledAction): boolean {
 function isGrantAllow(body: RuleBody, input: GrantChangeInput, reach: PlaceReach): boolean {
   const written = buildAllowRule(input, [], reach);
 
-  return isDeepStrictEqual({ ...body, name: written.name, effects: written.effects }, written);
+  return isSameGrant({ ...body, name: written.name, effects: written.effects }, written);
 }
 
 function buildAllowRule(

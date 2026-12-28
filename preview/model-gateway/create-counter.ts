@@ -101,8 +101,8 @@ export function createCounter(
 
         check(Number.isSafeInteger(count.micros));
 
-        const limit = name === 'day' ? Math.max(limits.day, count.raise ?? 0) : limits.month;
-        const reached = counts === store.providers.anthropic && count.micros >= toMicros(limit);
+        const reached =
+          counts === store.providers.anthropic && count.micros >= toMicros(limits[name]);
 
         if (reached !== (count.trippedAt !== null)) {
           if (reached) {

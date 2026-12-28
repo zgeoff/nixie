@@ -193,11 +193,13 @@ It can't recover words whose keys were removed.
    `kubectl --namespace nixie delete job <job_name> --cascade=foreground`, which returns once its
    pod has stopped.
 
-2. Find the name of the Secret that holds the root key, for `<secrets_name>` below:
+2. Read the volume claim and the root key Secret from the StatefulSet. Use the first line for
+   `<claim_name>` and the second for `<secrets_name>`. Stop if either is empty. With the wrong
+   claim, the job can overwrite another store.
 
    ```bash
    kubectl --namespace nixie get statefulset nixie \
-     --output jsonpath='{.spec.template.spec.volumes[?(@.name=="secrets")].secret.secretName}'
+     --output jsonpath='{.spec.template.spec.volumes[?(@.name=="data")].persistentVolumeClaim.claimName}{"\n"}{.spec.template.spec.volumes[?(@.name=="secrets")].secret.secretName}{"\n"}'
    ```
 
 3. Save this job as `restore.yaml`, with the images of your release, and run
@@ -245,7 +247,7 @@ It can't recover words whose keys were removed.
                - { name: restore, mountPath: /restore }
                - { name: tmp, mountPath: /tmp }
          volumes:
-           - { name: data, persistentVolumeClaim: { claimName: nixie-data } }
+           - { name: data, persistentVolumeClaim: { claimName: <claim_name> } }
            - { name: root-key, secret: { secretName: <secrets_name>, defaultMode: 0440 } }
            - { name: restore, emptyDir: {} }
            - { name: tmp, emptyDir: {} }

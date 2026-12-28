@@ -139,8 +139,17 @@ function foldEvent(held: Fields, event: Fields, seen: Set<string>): Fields {
     seen.add('final');
   }
 
-  return {
-    ...held,
-    ...Object.fromEntries(Object.entries(usage).filter(([, value]) => value !== null)),
-  };
+  const previous = held['cache_creation'];
+  const cache = usage['cache_creation'];
+  const merged = { ...held, ...buildUpdates(usage) };
+
+  if (isRecord(previous) && isRecord(cache)) {
+    merged['cache_creation'] = { ...previous, ...buildUpdates(cache) };
+  }
+
+  return merged;
+}
+
+function buildUpdates(fields: Fields): Fields {
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null));
 }

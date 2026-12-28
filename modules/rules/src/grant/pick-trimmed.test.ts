@@ -19,6 +19,12 @@ function setupTest() {
 
 test.each([
   {
+    title: 'keeps an approved site under a wider pattern and narrows another pattern',
+    effects: ['garden.sow'],
+    places: ['host seed*.test', 'host fern.slate.test'],
+    left: { effects: ['garden.sow'], in: ['seeds.test', 'fern.slate.test'] },
+  },
+  {
     title: 'takes out a tool and a place that the task lost',
     effects: ['garden.sow'],
     places: ['host seeds.test'],
@@ -60,6 +66,12 @@ test.each([
 });
 
 test.each([
+  {
+    title: 'keeps the original sites when the task gains every host',
+    places: ['host'],
+    isUnchanged: true,
+    kind: 'leave',
+  },
   { title: 'retires a rule with no place left', places: [], isUnchanged: true, kind: 'retire' },
   { title: 'leaves a rule that you changed since', places: [], isUnchanged: false, kind: 'leave' },
   {

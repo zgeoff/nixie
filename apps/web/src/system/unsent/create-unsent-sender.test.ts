@@ -21,14 +21,15 @@ function setupTest() {
   });
 
   // Opens the page in a tab, as a first visit, a reload or a second tab does.
-  const openPage = (sessionID = 'session-1', page = buildStubPage()) => {
+  const openPage = (sessionID = 'session-1', page = buildStubPage(), pageTimer = timer) => {
     const sender = createUnsentSender({
       nixie: {
         ...stub.nixie,
         page: page.view,
         storage: device.buildTab(),
         now: () => 1_800_000_000_000 + timer.now(),
-        startTimer: timer.startTimer,
+        startTimer: pageTimer.startTimer,
+        startLastingTimer: timer.startTimer,
       },
       sessionID,
       sends: [
@@ -72,6 +73,73 @@ function setupTest() {
     readIDs: () => new Set(stub.calls.map((call) => call.clientActionID)),
   };
 }
+
+test('it drops the sent copy when a forget may have reached it', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Check the seedlings.' });
+
+  await waitFor(() => {
+    expect(page.list()[0]?.state).toBe('sent');
+  });
+
+  page.lookAgain();
+
+  expect(page.list()).toStrictEqual([]);
+});
+
+test('it keeps only the newest 20 sent copies', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const texts = Array.from({ length: 21 }, (_, index) => `Bed ${String(index)}`);
+
+  for (const text of texts) {
+    page.add({ operation: 'conversation.post', about: null, text });
+  }
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual(texts.slice(1).map((text) => [text, 'sent']));
+  });
+});
+
+test('it stores the message when the page locks during the file write', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const store = createUnsentStore(ctx.device.buildTab());
+
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'Check the seedlings.',
+    files: [new File(['beds'], 'garden.txt')],
+  });
+
+  page.close();
+
+  await waitFor(() => {
+    expect(store.list().map((message) => message.text)).toStrictEqual(['Check the seedlings.']);
+  });
+});
+
+test('it leaves no message when sign-out clears the files before their write answers', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const storage = ctx.device.buildTab();
+
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'Check the seedlings.',
+    files: [new File(['beds'], 'garden.txt')],
+  });
+
+  page.close();
+
+  await removeUnsentMessages(storage, 'session-1');
+
+  expect(createUnsentStore(storage).list()).toStrictEqual([]);
+});
 
 test('it posts once a message whose answer was lost, after a reload', async () => {
   const ctx = setupTest();
@@ -1528,6 +1596,29 @@ test('it gives a big upload longer than a minute, then uploads again, and ignore
     pendingBefore: 1,
     states: [['What is this?', 'sent']],
     posted: [{ text: 'What is this?', files: ['file-1'], writtenAtMs: 1_800_000_000_000 }],
+  });
+});
+
+test('it releases the send lock after a minute even when the posting page has gone', async () => {
+  const ctx = setupTest();
+  const first = ctx.openPage('session-1', buildStubPage(), buildStubTimer());
+  const second = ctx.openPage();
+
+  ctx.stub.hold('conversation.post');
+  first.add({ operation: 'conversation.post', about: null, text: 'Check the seedlings.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  first.close();
+  second.discard(first.findID('Check the seedlings.'));
+  second.add({ operation: 'conversation.post', about: null, text: 'Check the bulbs.' });
+  ctx.stub.release('conversation.post');
+  ctx.timer.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.readPosted().at(-1)).toMatchObject({ text: 'Check the bulbs.' });
   });
 });
 

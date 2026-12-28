@@ -357,6 +357,7 @@ test("it runs the backup job on nixie's node every 5 minutes, one at a time, on 
             spec: {
               restartPolicy: 'Never',
               enableServiceLinks: false,
+              initContainers: [],
               affinity: {
                 podAffinity: {
                   requiredDuringSchedulingIgnoredDuringExecution: [
@@ -417,6 +418,13 @@ test("it runs a script of the deployment's own on the whole volume, on its own s
           template: {
             spec: {
               imagePullSecrets: [{ name: 'registry-pull' }],
+              initContainers: [
+                {
+                  name: 'folders',
+                  command: ['mkdir', '-p', '-m', '0700', '/data/files', '/data/backup'],
+                  volumeMounts: [{ name: 'data', mountPath: '/data' }],
+                },
+              ],
               containers: [
                 {
                   command: ['/bin/sh', '/opt/nixie-backup/backup.sh'],

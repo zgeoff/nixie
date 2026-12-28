@@ -1,5 +1,12 @@
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
-import type { ActAnswerOf, OperationName, OutputOf, WireEvent } from '@heynixie/contract';
+import type {
+  ActAnswerOf,
+  NixieClient,
+  OperationName,
+  OutputOf,
+  WireEvent,
+} from '@heynixie/contract';
+import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import type { FollowedEvent } from './types.ts';
 
@@ -29,41 +36,79 @@ export interface AppClient {
 
 // Every call the harness makes to nixie's API is in this file, so a change of the API changes this
 // file and no command.
-export async function createAppClient(url: string, code: string): Promise<AppClient> {
+export async function createAppClient(
+  url: string,
+  issueCode: () => Promise<string>,
+  sendRequest: (url: string, init: RequestInit) => Promise<Response>,
+): Promise<AppClient> {
   const build = (headers: Readonly<Record<string, string>>) =>
     buildNixieClient({
       baseURL: url,
-      fetch: (input, init) => fetch(input, init),
+      fetch: sendRequest,
       headers: { [clientHeaderName]: 'verify', ...headers },
     });
 
-  const enrolled = await build({}).session.enrol({
-    clientActionID: crypto.randomUUID(),
-    code,
-    deviceName: 'verify harness',
-    tokenDelivery: 'bearer',
-  });
+  const enrol = async () => {
+    const enrolled = await build({}).session.enrol({
+      clientActionID: crypto.randomUUID(),
+      code: await issueCode(),
+      deviceName: 'verify harness',
+      tokenDelivery: 'bearer',
+    });
 
-  const client = build({ authorization: `Bearer ${z.string().parse(enrolled.token)}` });
+    return build({ authorization: `Bearer ${z.string().parse(enrolled.token)}` });
+  };
+
+  let current = await enrol();
+
+  let renewal: Promise<NixieClient> | undefined;
+
+  const withSession = async <Result>(
+    call: (client: NixieClient) => Promise<Result>,
+  ): Promise<Result> => {
+    const session = current;
+
+    try {
+      return await call(session);
+    } catch (error) {
+      if (!isRecord(error) || error['code'] !== 'UNAUTHORIZED') {
+        throw error;
+      }
+
+      if (current === session) {
+        renewal ??= enrol();
+
+        try {
+          current = await renewal;
+        } finally {
+          renewal = undefined;
+        }
+      }
+
+      return call(current);
+    }
+  };
 
   return {
     readDeviceNames: async () => {
-      const listed = await client.act('devices.list', {});
+      const listed = await withSession((client) => client.act('devices.list', {}));
 
       return requireDone(listed).map((device) => device.deviceName ?? '');
     },
     readTasks: async () => {
-      const listed = await client.act('tasks.list', { include: 'all' });
+      const listed = await withSession((client) => client.act('tasks.list', { include: 'all' }));
 
       return requireDone(listed).tasks;
     },
     readHeldActions: async () => {
-      const listed = await client.act('kernel.questions', { state: 'open' });
+      const listed = await withSession((client) =>
+        client.act('kernel.questions', { state: 'open' }),
+      );
 
       return requireDone(listed);
     },
     followEvents: async function* followEvents(seq, signal) {
-      const events = await client.follow({ afterSeq: seq }, { signal });
+      const events = await withSession((client) => client.follow({ afterSeq: seq }, { signal }));
 
       for await (const live of events) {
         if (live.kind === 'event') {
@@ -72,16 +117,16 @@ export async function createAppClient(url: string, code: string): Promise<AppCli
       }
     },
     sendUpload: async (file, text) => {
-      const uploaded = await client.uploadFile(file);
+      const uploaded = await withSession((client) => client.uploadFile(file));
 
       if (uploaded.kind !== 'uploaded') {
         throw new Error(`nixie answered ${JSON.stringify(uploaded)}`);
       }
 
-      const posted = await client.act(
-        'conversation.post',
-        { text, files: [uploaded.fileID] },
-        { clientActionID: crypto.randomUUID() },
+      const clientActionID = crypto.randomUUID();
+
+      const posted = await withSession((client) =>
+        client.act('conversation.post', { text, files: [uploaded.fileID] }, { clientActionID }),
       );
 
       requireDone(posted);
@@ -89,14 +134,14 @@ export async function createAppClient(url: string, code: string): Promise<AppCli
       return uploaded.fileID;
     },
     readMessageText: async (messageID) => {
-      const read = await client.act('conversation.read', { messageID });
+      const read = await withSession((client) => client.act('conversation.read', { messageID }));
 
       const [message] = requireDone(read);
 
       return message?.state === 'present' ? message.text : null;
     },
     writeMessage: async (text) => {
-      const posted = await client.act('conversation.post', { text });
+      const posted = await withSession((client) => client.act('conversation.post', { text }));
 
       return requireDone(posted).messageID;
     },

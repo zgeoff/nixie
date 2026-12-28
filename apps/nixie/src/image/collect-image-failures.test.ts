@@ -62,8 +62,15 @@ function setupTest() {
         output: `{"time":"0","event":"nixie.running","dataPath":"/data/nixie.db"}\n{"time":"0","event":"nixie.serving","url":"${servedURL}"}\n{"time":"1","event":"nixie.stopped"}\n`,
       },
       url: servedURL,
-      page: '<!doctype html><html><body><div id="root"></div></body></html>',
-      operations: ['devices.list', 'devices.revoke', 'kernel.activity', 'rules.list'],
+      pageFailures: [],
+      operations: [
+        'devices.list',
+        'devices.revoke',
+        'kernel.activity',
+        'rules.list',
+        'tasks.list',
+        'conversation.read',
+      ],
       refusedStatus: 401,
     },
   };
@@ -193,15 +200,16 @@ test.each<[string, Partial<ImageObservations>, string]>([
 });
 
 test.each<[string, Partial<ServedObservations>, string]>([
-  [
-    'serves no web client',
-    { page: 'not found' },
-    "http://localhost:41873 did not serve the web client's page: not found",
-  ],
+  ['serves no web client', { pageFailures: ['missing client module'] }, 'missing client module'],
   [
     'lists no rules to a signed-in device',
-    { operations: ['devices.list', 'kernel.activity'] },
+    { operations: ['devices.list', 'kernel.activity', 'tasks.list', 'conversation.read'] },
     'a signed-in device did not list rules.list',
+  ],
+  [
+    'omits task and conversation access',
+    { operations: ['devices.list', 'kernel.activity', 'rules.list'] },
+    'a signed-in device did not list tasks.list, conversation.read',
   ],
   ['lets a wrong token in', { refusedStatus: 200 }, 'a wrong session token got 200, not 401'],
   [

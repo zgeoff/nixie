@@ -1,10 +1,9 @@
 import { isRecord } from '@zgeoff/std';
-import { DISCARDS_KEY, MESSAGE_PREFIX, POSTED_KEY } from './constants.ts';
+import { DISCARDS_KEY, KEPT_POSTS, MESSAGE_PREFIX, POSTED_KEY } from './constants.ts';
 import { parseUnsentMessage } from './parse-unsent-message.ts';
 import type { TabStorage, UnsentMessage, UnsentPost } from './types.ts';
 
 const keptDiscards = 500;
-const keptPosts = 20;
 
 export interface UnsentStore {
   // every message that waits, in the order you wrote them
@@ -36,16 +35,20 @@ export interface UnsentStore {
 export function createUnsentStore(storage: TabStorage): UnsentStore {
   const held = new Map<string, UnsentMessage>();
 
-  const list = (): readonly UnsentMessage[] => {
-    const discarded = new Set(readDiscards(storage));
-
+  const listAll = (): readonly UnsentMessage[] => {
     const stored = storage
       .listKeys(MESSAGE_PREFIX)
       .map((key) => parseUnsentMessage(storage.read(key) ?? ''))
       .filter((message) => message !== null)
       .filter((message) => !held.has(message.clientActionID));
 
-    return [...stored, ...held.values()]
+    return [...stored, ...held.values()];
+  };
+
+  const list = (): readonly UnsentMessage[] => {
+    const discarded = new Set(readDiscards(storage));
+
+    return listAll()
       .filter((message) => !discarded.has(message.filesID))
       .toSorted((first, second) => first.order - second.order);
   };
@@ -116,11 +119,15 @@ export function createUnsentStore(storage: TabStorage): UnsentStore {
 
       storage.write(DISCARDS_KEY, JSON.stringify(discards));
 
-      remove(clientActionID);
+      for (const candidate of listAll()) {
+        if (candidate.filesID === id) {
+          remove(candidate.clientActionID);
+        }
+      }
     },
     isStored: (clientActionID) => !held.has(clientActionID),
     settle: (clientActionID, post) => {
-      const posts = [...readPosts(storage), { clientActionID, ...post }].slice(-keptPosts);
+      const posts = [...readPosts(storage), { clientActionID, ...post }].slice(-KEPT_POSTS);
 
       // before the message goes, so no tab finds it gone without word
       storage.write(POSTED_KEY, JSON.stringify(posts));

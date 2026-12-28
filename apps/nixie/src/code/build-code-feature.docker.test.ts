@@ -18,7 +18,9 @@ import { buildCodeFeature } from './build-code-feature.ts';
 // The code feature on the test host, with the sandboxes service on the Docker runtime, which runs
 // execs as root, as the code image's VM does. The run's own clock is fake, so a test can pass the
 // wall time at once.
-async function setupTest(image = TEST_IMAGE) {
+async function setupTest() {
+  const image = process.env['NIXIE_CODE_IMAGE'] ?? TEST_IMAGE;
+
   const docker = await setupTestRuntime({ writablePaths: ['/work', '/opt/nixie', '/skills'] });
 
   const folder = mkdtempSync(join(tmpdir(), 'code-docker-'));
@@ -276,12 +278,11 @@ test('it puts each skill under /skills, where the program reads it and can neith
   });
 });
 
-// The images job of main.yml sets NIXIE_CODE_IMAGE to the code image it built; elsewhere, set it to
-// a local build of guests/code/Dockerfile to run this test.
+// The fallback Bun image lacks Python and pandas.
 test.skipIf(process.env['NIXIE_CODE_IMAGE'] === undefined)(
   'it runs a python program with pandas in the code image, with no network',
   async () => {
-    const ctx = await setupTest(process.env['NIXIE_CODE_IMAGE']);
+    const ctx = await setupTest();
 
     const result = await ctx.run.act('code.run', {
       language: 'python',

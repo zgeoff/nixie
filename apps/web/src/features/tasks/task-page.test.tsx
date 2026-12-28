@@ -581,6 +581,27 @@ test('it posts what you write to the task, and says when the task reads it later
   );
 });
 
+test('it hides the previous confirmation when the next task message is refused', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+  const rendered = ctx.render();
+
+  const box = await rendered.findByRole('textbox', { name: 'Message to the task' });
+
+  await ctx.user.type(box, 'Check the bulbs.{Enter}');
+  await rendered.findByText('It reads this when it starts next.');
+
+  ctx.stub.updateResult('tasks.post', {
+    kind: 'denied',
+    actionID: 'action-2',
+    reason: { text: 'quiet hours', credits: [] },
+  });
+
+  await ctx.user.type(box, 'Check the seedlings.{Enter}');
+  await rendered.findByText(/quiet hours/u);
+
+  expect(rendered.queryByText('It reads this when it starts next.')).toBeNull();
+});
+
 test('it finds the task that stopped this one beyond the first activity page', async () => {
   const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
 

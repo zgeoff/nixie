@@ -118,5 +118,5 @@ function toCaller(signedIn: SignedIn): Caller {
 }
 
 function isFileOutput(schema: Readonly<Record<string, unknown>>): boolean {
-  return isRecord(schema) && schema['field'] === 'file';
+  return isRecord(schema) && schema['type'] === 'object' && schema['field'] === 'file';
 }

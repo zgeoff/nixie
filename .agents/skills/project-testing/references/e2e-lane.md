@@ -7,18 +7,27 @@ of the real nixie. rig builds it once, before the tests, from the `nixie` progra
 [`run-fault-nixie.ts`](../../../../apps/nixie/src/test-utils/recover/run-fault-nixie.ts), starts
 nixie's own command. The product holds no fault point, and the release build refuses the entry.
 
+## Ship backups
+
+Outside CI, set `NIXIE_RESTIC_BINARY` to the path of the restic executable. Otherwise the tests that
+use restic in [ship-backups.test.ts](../../../../apps/backup-job/e2e/ship-backups.test.ts) and
+[ship-backup.test.ts](../../../../apps/nixie/e2e/ship-backup.test.ts) skip even with restic on
+`PATH`.
+
 ## Name a fault point
 
-Pass `start` of
-[`createFaultNixie`](../../../../apps/nixie/src/test-utils/recover/create-fault-nixie.ts) a fault
-point, written `<moment>:<event kind>`, such as `before-commit:conversation.posted`. nixie kills
-itself with SIGKILL at the first commit of a transaction that appends an event of that kind.
+Pass a fault point to `start` on the test build from
+[`createFaultNixie`](../../../../apps/nixie/src/test-utils/recover/create-fault-nixie.ts). Write it
+as `<moment>:<event kind>`, such as `before-commit:threads.delivered`. nixie kills itself with
+SIGKILL at the first commit of a transaction that appends an event of that kind.
 
+- Use the event kind from `events_log`. For a posted message, use `threads.delivered`.
+  `conversation.posted` is the message type.
 - Use `before-commit` to lose the transaction. nixie dies before it sends the commit to SQLite.
 - Use `after-commit` to keep the transaction and lose everything after it. nixie dies after SQLite
   commits, before its own code gets SQLite's answer.
-- Pick an event kind that nothing appends before the work you want to cut, because only the first
-  match kills nixie. Enrolling a device and posting a message append events too.
+- Pick an event kind that first occurs during the work you want to interrupt, because only the first
+  match kills nixie. When you enroll a device or post a message, nixie appends events too.
 - To kill nixie at a moment that no commit marks, such as while a program runs in a sandbox, start
   it with `null`. Wait for the moment from outside, then call `stop('SIGKILL')` on its handle, and
   check that it returns 137.

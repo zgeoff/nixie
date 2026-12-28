@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,13 +6,15 @@ import type { ModelProvider } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { isRecord } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { PROBE_TOOL_NAME, startCallHost } from './start-call-host.ts';
 
 function setupTest() {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-call-'));
   const requests: string[] = [];
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -30,7 +32,7 @@ function setupTest() {
 
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
 
-  onTestFinished(async () => {
+  stack.defer(async () => {
     await server.stop(true);
   });
 
@@ -44,7 +46,7 @@ function setupTest() {
         fetch,
       });
 
-      onTestFinished(async () => {
+      stack.defer(async () => {
         await started.host.stop({ graceMs: 0 });
       });
 

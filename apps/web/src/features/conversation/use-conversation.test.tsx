@@ -206,6 +206,48 @@ test('it shows no words that you forgot on another page once you come back', asy
   expect({ whileReading, onceRead }).toStrictEqual({ whileReading: null, onceRead: null });
 });
 
+test('it keeps a sent message forgotten on return before the stream reports the forget', async () => {
+  const ctx = setupTest();
+  const said = buildMockMessage({ text: 'Check the seedlings.' });
+
+  ctx.stub.updateValue('conversation.post', { messageID: said.messageID });
+  ctx.stub.updateValue('conversation.forget', { kind: 'forgotten' });
+
+  const page = renderConversation(ctx.stub);
+  const away = page.rendered.getByRole('button', { name: 'Another page' });
+
+  const box = await page.rendered.findByLabelText('Message');
+
+  await ctx.user.type(box, 'Check the seedlings.');
+  await ctx.user.click(page.rendered.getByRole('button', { name: 'Send' }));
+  await page.rendered.findByText('Sent');
+  await ctx.user.click(away);
+
+  ctx.stub.updateValue('conversation.read', [said]);
+
+  await ctx.user.click(away);
+
+  const forget = await page.rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  const confirm = await page.rendered.findByRole('button', { name: 'Forget for good' });
+
+  await ctx.user.click(confirm);
+  await page.rendered.findByText('— forgotten');
+  await ctx.user.click(away);
+
+  const gate = ctx.stub.hold('conversation.read');
+
+  await ctx.user.click(away);
+
+  const shown = page.rendered.queryByText('Check the seedlings.');
+
+  gate.resolve();
+
+  expect(shown).toBeNull();
+});
+
 test('it keeps the words that you have not sent while you look at another page', async () => {
   const ctx = setupTest();
   const page = renderConversation(ctx.stub);

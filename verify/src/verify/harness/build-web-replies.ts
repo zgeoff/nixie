@@ -36,11 +36,10 @@ function buildFetchInput(asked: AskedFetch) {
 const fetchedSchema = z.looseObject({ pageID: z.string() });
 
 function getLastPageID(body: ScriptedBody): string {
-  const page = collectToolResults(body, 'web_fetch')
-    .flatMap((result) => fetchedSchema.safeParse(result.value).data ?? [])
-    .at(-1);
+  const latest = collectToolResults(body, 'web_fetch').at(-1);
+  const page = fetchedSchema.safeParse(latest?.value).data;
 
-  invariant(page !== undefined, 'no fetch gave a page ID');
+  invariant(page !== undefined, 'last fetch gave no page ID');
 
   return page.pageID;
 }
