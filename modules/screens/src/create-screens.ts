@@ -51,6 +51,7 @@ import { createWidgetVersions } from './widgets/create-widget-versions.ts';
 // that come back.
 export function createScreens(options: ScreensOptions) {
   const versions = createWidgetVersions();
+  const tickets = createTickets();
   const drawing = options.drawing;
   const drawSandboxes = drawing === null ? null : createDrawSandboxes(drawing.image);
   const kit = defineScreensKit(options, versions, drawSandboxes);
@@ -110,7 +111,7 @@ export function createScreens(options: ScreensOptions) {
         'screens.forget-widget': buildForgetWidget(kit, parts),
       },
       projections: [versions.projection, screensProjection, widgetsProjection, packagesProjection],
-      inMemory: [buildChangeSignal(parts.live)],
+      inMemory: [buildChangeSignal(parts.live, tickets)],
       workers: [buildDisconnectWorker(kit, parts), buildPageDataWorker(kit, parts)],
     }),
 
@@ -128,7 +129,7 @@ export function createScreens(options: ScreensOptions) {
     serve: (host: ScreensHost): ServedScreens => {
       const served = {
         screens: parts,
-        tickets: createTickets(),
+        tickets,
         read: makeReadScreens(host, readWith),
         clock: host.clock,
       };

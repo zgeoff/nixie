@@ -109,6 +109,7 @@ export function buildFind(
                 MESSAGE_TYPE,
                 TOOL_USE_TYPE,
                 ACTION_TYPE,
+                ...parts.options.linksTo,
               ]),
             }
           : {};

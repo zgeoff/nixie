@@ -42,6 +42,20 @@ test('it finds what a ticket opens, and nothing for any other text', () => {
   ]);
 });
 
+test('it replaces only tickets for the erased file', () => {
+  const ctx = setupTest();
+  const pond = ctx.toTicket('ses-hall', 'fle-pond');
+  const hill = ctx.toTicket('ses-hall', 'fle-hill');
+  const first = ctx.tickets.issue(pond);
+  const other = ctx.tickets.issue(hill);
+
+  ctx.tickets.removeFile('fle-pond');
+
+  expect(ctx.tickets.find(first)).toBeNull();
+  expect(ctx.tickets.issue(pond)).not.toBe(first);
+  expect(ctx.tickets.issue(hill)).toBe(other);
+});
+
 test('it drops the ticket that was asked for longest ago once it holds 1000', () => {
   const ctx = setupTest();
   const oldest = ctx.tickets.issue(ctx.toTicket('ses-hall', 'fle-pond'));

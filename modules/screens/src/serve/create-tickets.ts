@@ -3,6 +3,7 @@ import type { Ticket } from './types.ts';
 export interface Tickets {
   // The same ticket for the same thing, so a page that is sent again isn't loaded again.
   readonly issue: (ticket: Ticket) => string;
+  readonly removeFile: (fileID: string) => boolean;
   readonly find: (value: string) => Ticket | null;
 }
 
@@ -31,6 +32,22 @@ export function createTickets(): Tickets {
       }
 
       return value;
+    },
+    removeFile: (fileID) => {
+      let removed = false;
+
+      for (const [value, ticket] of held) {
+        const target = ticket.target;
+
+        if (target.kind === 'page' ? target.fileIDs.includes(fileID) : target.fileID === fileID) {
+          held.delete(value);
+          values.delete(buildKey(ticket));
+
+          removed = true;
+        }
+      }
+
+      return removed;
     },
     find: (value) => held.get(value) ?? null,
   };

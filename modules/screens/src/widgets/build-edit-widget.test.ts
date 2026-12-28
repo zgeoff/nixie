@@ -161,7 +161,7 @@ test('it copies a file that you can open, and keeps the copy when you forget the
   ]);
 });
 
-test('it keeps nothing that a copied page names outside the copy itself', async () => {
+test('it checks a copied page for missing files just like a page written directly', async () => {
   const ctx = await setupTest();
 
   const added = await ctx.edit(1, {
@@ -187,7 +187,12 @@ test('it keeps nothing that a copied page names outside the copy itself', async 
           body: { needs: { problems: ['index.html: the widget has no file absent.js'] } },
         },
       },
-      { kind: 'present', payload: { body: { needs: { problems: [] } } } },
+      {
+        kind: 'present',
+        payload: {
+          body: { needs: { problems: ['index.html: the widget has no file absent.js'] } },
+        },
+      },
     ],
   ]);
 });

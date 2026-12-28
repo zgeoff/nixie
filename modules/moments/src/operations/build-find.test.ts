@@ -19,7 +19,7 @@ test('it lists the newest first, a page at a time', async () => {
   ]);
 });
 
-test('it reports message forgets to the exporter, skips unrelated forgets and tells no thread', async () => {
+test('it reports forgets of linked item types and messages to the exporter and tells no thread', async () => {
   const ctx = await startMomentHost();
   const plant = await ctx.plant();
   const message = await ctx.post('Harvest the peas.');
@@ -27,15 +27,15 @@ test('it reports message forgets to the exporter, skips unrelated forgets and te
 
   await ctx.you('garden.pull', { plant });
 
-  const unrelated = await ctx.readList({});
+  const linked = await ctx.readList({});
 
   await ctx.you('kernel.forget', { subject: message });
 
   const after = await ctx.readList({});
   const own = await ctx.actAs('home', 'moments.find', {});
 
-  expect(unrelated.lastForgetSeq).toBe(before.lastForgetSeq);
-  expect(after.lastForgetSeq).toBeGreaterThan(before.lastForgetSeq ?? Infinity);
+  expect(linked.lastForgetSeq).toBeGreaterThan(before.lastForgetSeq ?? Infinity);
+  expect(after.lastForgetSeq).toBeGreaterThan(linked.lastForgetSeq ?? Infinity);
   expect(own).toHaveProperty('value', { moments: [], next: null, isMeaningReady: true });
 });
 

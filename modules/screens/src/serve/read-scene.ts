@@ -99,6 +99,7 @@ async function readPage(
     instanceID: instance.instanceID,
     widgetID,
     revision: instance.revision,
+    fileIDs: [...revision.body.files, ...revision.body.images].map((file) => file.fileID),
   });
 
   return {

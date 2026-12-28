@@ -30,6 +30,7 @@ export type TicketTarget =
       readonly instanceID: string;
       readonly widgetID: string;
       readonly revision: number;
+      readonly fileIDs: readonly string[];
     }
   | {
       readonly kind: 'picture';

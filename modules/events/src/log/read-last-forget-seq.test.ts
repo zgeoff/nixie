@@ -42,6 +42,8 @@ async function setupTest() {
       store.withWriteTransaction((tx) =>
         log.erase(tx, { subject: note }, { actorID: 'actor-a', atMs: 3, why }),
       ),
+    readFor: (types: readonly string[]) =>
+      store.withReadTransaction((tx) => log.readLastForgetSeq(tx, types)),
     read: () =>
       store.withReadTransaction(async (tx) => ({
         lastForgetSeq: await log.readLastForgetSeq(tx),
@@ -77,6 +79,17 @@ test('it reads the seq of the record of a forget', async () => {
     state: 'erased',
     headSeq: 2,
   });
+});
+
+test('it skips forgets of other subject types', async () => {
+  const ctx = await setupTest();
+
+  await ctx.erase('forget');
+
+  const unrelated = await ctx.readFor(['notes.folder']);
+  const related = await ctx.readFor(['notes.folder', 'notes.note']);
+
+  expect({ unrelated, related }).toStrictEqual({ unrelated: 0, related: 2 });
 });
 
 test('it stays where it was after an expiry', async () => {

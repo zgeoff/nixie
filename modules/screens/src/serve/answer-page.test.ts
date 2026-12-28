@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { pickPage } from '../test-utils/pick-page.ts';
 import { startScreensHost } from '../test-utils/start-screens-host.ts';
+import { widgetBody } from '../widgets/constants.ts';
 
 async function setupTest() {
   const host = await startScreensHost();
@@ -121,6 +123,29 @@ test('it keeps the widget address when the original picture is forgotten', async
   const scene = await again.waitForScene();
 
   expect(pickPage(scene).path).toBe(shown.page.path);
+});
+
+test('it reloads an open widget when its own picture is erased', async () => {
+  const ctx = await setupTest();
+  const fileID = await ctx.paint();
+  const shown = await ctx.showWidget({ manifest: { images: [fileID] } });
+  const [saved] = await ctx.readKind('screens.widget-written');
+
+  invariant(saved?.kind === 'present', 'the widget has a saved revision');
+
+  const [picture] = widgetBody.parse(saved.payload['body']).images;
+
+  invariant(picture, 'the widget has a picture');
+
+  await ctx.forgetFile(picture.fileID);
+
+  const scene = await ctx.tab.waitForScene((one) => pickPage(one).path !== shown.page.path);
+
+  const [address] = pickPage(scene).path.split('/');
+
+  const answer = await ctx.readFrame(`${address}/pictures/${fileID}`);
+
+  expect(answer).toBeNull();
 });
 
 test('it keeps the idle screen’s own picture after the original is forgotten', async () => {
