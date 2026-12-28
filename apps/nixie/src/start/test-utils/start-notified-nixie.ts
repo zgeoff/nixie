@@ -26,7 +26,7 @@ interface PostedPush {
 
 // The standard distribution with no model, a desktop in memory, a page that says it is on screen when
 // the test says so, and a push service that records each push in place of the network.
-export async function startNotifiedNixie() {
+export async function startNotifiedNixie(startMs = Date.UTC(2031, 2, 3, 12)) {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-notified-'));
 
   const stack = createTestStack();
@@ -35,7 +35,7 @@ export async function startNotifiedNixie() {
 
   const store = await writeInstalledStore(folder);
 
-  const clock = buildJourneyClock(Date.now());
+  const clock = buildJourneyClock(startMs);
   const posted: PostedPush[] = [];
   const page: { shownAtMs: number | null } = { shownAtMs: null };
 

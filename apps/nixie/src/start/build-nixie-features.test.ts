@@ -637,7 +637,8 @@ test('it asks before a payment with no exchange rate, with the starter rules as 
 });
 
 test('it tells a browser of a waiting card, unasked, once no page was on screen for 2 minutes', async () => {
-  const notified = await startNotifiedNixie();
+  // The two-minute hold crosses midnight, when a proposal without an explicit end would expire.
+  const notified = await startNotifiedNixie(Date.UTC(2031, 2, 3, 23, 59, 1));
   const phone = await notified.addBrowser('Potting shed phone');
 
   const shownAtMs = notified.clock.now();
