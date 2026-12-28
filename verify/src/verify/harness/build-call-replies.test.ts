@@ -135,6 +135,25 @@ test.each([
   });
 });
 
+test('it rejects the first Red ID after a refused Red add and a successful Blue add', () => {
+  const body = buildScriptedBody([
+    { name: 'kites_add', input: { name: 'Red' }, result: '{"kiteID":"kte_1","name":"Red"}' },
+    { name: 'kites_add', input: { name: 'Red' }, result: 'Refused' },
+    { name: 'kites_add', input: { name: 'Blue' }, result: '{"kiteID":"kte_2","name":"Blue"}' },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'kites_fly',
+        input: { kiteID: { from: 'kites_add', where: { name: 'Red' }, field: 'kiteID' } },
+      },
+    ],
+  });
+
+  expect(() => getReplyContent(reply, body)).toThrow('no result of kites_add holds kiteID');
+});
+
 test('it discards an older output match when the same query returns another kite', () => {
   const body = buildScriptedBody([
     { name: 'kites_find', input: {}, result: '{"kiteID":"kte_1","name":"Red"}' },
