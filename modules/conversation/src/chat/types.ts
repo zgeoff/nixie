@@ -18,6 +18,11 @@ export interface CreateConversationOptions extends ThreadPorts {
   // The system prompt of one inbox, read as each step begins.
   readonly renderSystem: (wired: WiredRead, inbox: ConversationInbox) => Promise<string>;
 
+  // The instructions that blind work needs all the same, such as how to treat what it is given. They
+  // open its prompt in place of the session prompt, so put nothing personal in them. Left out, it
+  // gets none.
+  readonly renderBlindSystem?: (wired: WiredRead) => Promise<string>;
+
   // The part of that prompt that says who the assistant is, so a restart can say that it changed. Left
   // out, the assistant hears of no such change.
   readonly readPersona?: (wired: WiredRead, inbox: ConversationInbox) => Promise<string>;

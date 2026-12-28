@@ -6,19 +6,27 @@ import { readConversationInbox } from './read-conversation-inbox.ts';
 import { readPredecessorHistory } from './read-predecessor-history.ts';
 import { renderWorkFacts } from './render-work-facts.ts';
 
-// The system prompt of each inbox: the distribution's and the facts of its work, and for a follow-up
-// the work before it. Blind work gets the facts alone, so nothing personal reaches it. The
-// runner is read when a prompt is, because the runner is declared with this.
+// Each inbox's prompt: its instructions, the facts of its work, and for a follow-up the work before
+// it. Blind work gets instructions of its own in place of the session prompt, so nothing personal
+// reaches it. The runner is read per prompt, because the runner is declared with this.
 export function makeSystemReader(
-  options: Pick<CreateConversationOptions, 'readAgentID' | 'ownerName' | 'renderSystem'>,
+  options: Pick<
+    CreateConversationOptions,
+    'readAgentID' | 'ownerName' | 'renderSystem' | 'renderBlindSystem'
+  >,
   readRunner: () => Pick<ModelThreads, 'readRecord'>,
 ): (tx: ReadTx<ChatScope>, threadID: string) => Promise<string> {
+  const renderBlindSystem = options.renderBlindSystem ?? (() => Promise.resolve(''));
+
   return async (tx, threadID) => {
     const inbox = await readConversationInbox(tx, options, threadID);
 
     invariant(inbox !== null, 'the runner steps only a bound inbox of this feature');
 
-    const session = inbox.isBlind ? '' : await options.renderSystem(tx.wired, inbox);
+    const session = inbox.isBlind
+      ? await renderBlindSystem(tx.wired)
+      : await options.renderSystem(tx.wired, inbox);
+
     const facts = renderWorkFacts(inbox, options.ownerName);
 
     const history = await readPredecessorHistory(

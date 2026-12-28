@@ -39,6 +39,7 @@ type TalkHostOptions = Pick<
   TestConversationOptions,
   | 'renderCompaction'
   | 'renderSystem'
+  | 'renderBlindSystem'
   | 'checkModel'
   | 'findToolOperations'
   | 'readAgentID'

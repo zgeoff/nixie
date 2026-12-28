@@ -40,6 +40,9 @@ export interface TestConversationOptions {
   // The system prompt of each inbox. Left out, one line for every inbox.
   readonly renderSystem?: CreateConversationOptions['renderSystem'];
 
+  // The instructions that blind work gets. Left out, none.
+  readonly renderBlindSystem?: CreateConversationOptions['renderBlindSystem'];
+
   // Who the assistant is, as a part of the prompt. Left out, nothing is read.
   readonly readPersona?: CreateConversationOptions['readPersona'];
 
@@ -63,6 +66,9 @@ export function createTestConversation(options: TestConversationOptions) {
     readAgentID: options.readAgentID ?? (() => Promise.resolve('agent-original')),
     userIDs: [options.ownerID],
     renderSystem: options.renderSystem ?? (() => Promise.resolve('Answer briefly.')),
+    ...(options.renderBlindSystem === undefined
+      ? {}
+      : { renderBlindSystem: options.renderBlindSystem }),
     ...(options.readPersona === undefined ? {} : { readPersona: options.readPersona }),
     ownerName: 'Robin',
     readZone,
