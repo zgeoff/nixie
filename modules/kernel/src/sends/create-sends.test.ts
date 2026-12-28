@@ -152,6 +152,7 @@ async function setupTest() {
       findLifetime: () => null,
       isActorBound: () => true,
       isActorRetired: () => false,
+      readIsWorkResolved: () => Promise.resolve(true),
       listAddedActors: () => [],
       workTypes: new Set(),
       refusedPlaces: createRefusedPlaces({ now: clock.now, scrubText: (text) => text }),

@@ -1,5 +1,11 @@
 import type { SubjectRef } from '../core-tier/types.ts';
 
+// The actor a piece of work acts as, and its cause.
+export interface ActorWork {
+  readonly actorID: string;
+  readonly cause: readonly SubjectRef[];
+}
+
 // Why a hold stands: the store started from a copy, the user paused nixie, or a feature held one of
 // its own subjects, with its reason as <feature>.<reason>.
 // A restored one names the copy, and when it was taken.

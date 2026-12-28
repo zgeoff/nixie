@@ -129,7 +129,7 @@ test('it withdraws the waiting approval of an added agent that retires', async (
   });
 });
 
-test('it checks the caller again when an approval comes back', async () => {
+test("it holds an approval while the caller can't be resolved, and runs it once it can", async () => {
   const caller = { actor: { id: 'guest', label: 'Guest' }, cause: [] };
   let isMissing = false;
 
@@ -147,12 +147,47 @@ test('it checks the caller again when an approval comes back', async () => {
 
   const answered = await ctx.desk.answer(asked, 'approve');
 
-  expect(answered).toMatchObject({
-    kind: 'done',
-    value: { kind: 'not-run', result: { kind: 'denied' } },
-  });
+  await ctx.desk.testHost.runWorker('kernel.due');
 
-  expect(ctx.desk.ran).toStrictEqual([]);
+  const whileMissing = [...ctx.desk.ran];
+
+  isMissing = false;
+
+  ctx.desk.clock.advance(60_000);
+
+  await ctx.desk.testHost.runWorker('kernel.due');
+
+  expect({ answered, whileMissing, ran: ctx.desk.ran }).toMatchObject({
+    answered: {
+      kind: 'done',
+      value: {
+        kind: 'held',
+        by: [
+          {
+            subject: { type: 'kernel.actor', id: 'assistant' },
+            reason: 'kernel.unresolved-caller',
+          },
+        ],
+      },
+    },
+    whileMissing: [],
+    ran: ['list fruit'],
+  });
+});
+
+test("it asks nothing and runs nothing new while the caller can't be resolved", async () => {
+  const ctx = await setupTest({ readCallers: () => Promise.resolve(null) });
+
+  await ctx.desk.writeRule({ name: 'runs', ruling: 'allow', effects: ['desk.run'] });
+
+  const result = await ctx.desk.assistant.act('desk.run', { command: 'list fruit' });
+  const cards = await ctx.desk.readCards();
+
+  expect({ result, cards, ran: ctx.desk.ran }).toStrictEqual({
+    result: { kind: 'stopped', hasBegun: false },
+    cards: [],
+    ran: [],
+  });
 });
 
 test("it keeps a held approval from running past a later deny on the caller's rules", async () => {

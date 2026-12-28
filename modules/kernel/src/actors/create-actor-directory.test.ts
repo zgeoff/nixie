@@ -600,6 +600,42 @@ test.each([
   },
 );
 
+test('it lets an added actor whose work names no shift neither replace nor withdraw', async () => {
+  const ctx = await setupTest();
+
+  ctx.added.set('helper-1', {
+    state: 'active',
+    actor: { id: 'helper-1', label: 'Fern' },
+    lifetime: { type: 'crew.helper', id: 'h1' },
+  });
+
+  const helper = ctx.host.host.capability(
+    { id: 'helper-1', label: 'Fern' },
+    ['garden.prune', 'kernel.withdraw'],
+    { cause: [{ type: 'crew.grant', id: 'g1' }] },
+  );
+
+  await helper.act('garden.prune', { bedID: 'b1', note: 'roses' });
+
+  ctx.host.clock.advance(1);
+
+  const asked = await helper.act('garden.prune', { bedID: 'b1', note: 'thyme' });
+
+  invariant(asked.kind === 'asked', `the prune asks, got ${asked.kind}`);
+
+  const withdrawn = await helper.act('kernel.withdraw', { proposalID: asked.shortID });
+  const questions = await ctx.owner.act('kernel.questions', {});
+
+  invariant(questions.kind === 'done', 'the questions read');
+
+  const states = questions.value.map((question) => question.state.kind);
+
+  expect({ withdrawn: withdrawn.kind, states }).toStrictEqual({
+    withdrawn: 'refused',
+    states: ['open', 'open'],
+  });
+});
+
 test('#createActorDirectory throws when the lookup gives another actor', () => {
   const directory = createActorDirectory([], () => ({
     state: 'retired',

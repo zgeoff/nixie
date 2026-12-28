@@ -2,21 +2,19 @@ import { pick } from '@zgeoff/std';
 import type { JsonValue } from '../core-tier/types.ts';
 import { readActorHold } from '../holds/read-actor-hold.ts';
 import { readHolds } from '../holds/read-holds.ts';
-import { writeHeldAnswer } from '../holds/write-held-answer.ts';
 import type {
   InstalledOperation,
   KernelWriteTx,
   ResumeRequest,
   ResumeResult,
 } from '../kernel-parts.ts';
-import { readClosedState, readQuestionRow } from '../questions/claim-question.ts';
 import type { Claim } from '../questions/types.ts';
 import type { ActionID, PolicyFacts, Ruling } from '../types.ts';
 import { addEdits } from './add-edits.ts';
 import { applyAction } from './apply-action.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { buildPolicyFacts } from './build-policy-facts.ts';
-import { FORGOTTEN_REASON, UNBOUND_REASON } from './constants.ts';
+import { FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
@@ -25,14 +23,18 @@ import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import { readKeptEdits } from './read-kept-edits.ts';
+import { readStoppedCause } from './read-stopped-cause.ts';
 import { runPrepare } from './run-prepare.ts';
 import type { Prepared } from './run-prepare.ts';
 import type { ActDeps, CardContacts, FirstRuling, WaitMarks } from './types.ts';
+import { UnresolvedCommitError } from './unresolved-commit-error.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeAnsweredAsk } from './write-answered-ask.ts';
 import { writeEditedInput } from './write-edited-input.ts';
 import { writeFailed } from './write-failed.ts';
+import { writeKeptApproval } from './write-kept-approval.ts';
 import { ActionStoppedError } from './write-new-action.ts';
+import { writeOnceResolved } from './write-once-resolved.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeSettled } from './write-settled.ts';
 
@@ -131,11 +133,17 @@ async function runApproval(
   }
 
   if (judged.ruling.kind === 'deny') {
-    return writeRefusedAnswer(deps, request, {
-      phase: 'before-prepare',
-      ruling: judged.ruling,
-      cardContacts: judged.cardContacts,
-    });
+    // The rules refuse what they can't resolve, which holds the approval and doesn't spend it.
+    const kept = await writeKeptWhileUnresolved(deps, request, view);
+
+    return (
+      kept ??
+      writeRefusedAnswer(deps, request, {
+        phase: 'before-prepare',
+        ruling: judged.ruling,
+        cardContacts: judged.cardContacts,
+      })
+    );
   }
 
   const approved: ApprovedInput = {
@@ -191,17 +199,60 @@ async function runApproval(
     );
   }
 
-  return writeResume(deps, request, { isClaimed, approved }, (ktx, marks) =>
-    writeApproved(deps, ktx, marks, {
-      request,
-      installed,
-      view,
-      value: input.value,
-      inputDigest,
-      prepared,
-      isClaimed,
-    }),
-  );
+  const write = (): Promise<ResumeResult> =>
+    writeResume(deps, request, { isClaimed, approved }, (ktx, marks) =>
+      writeApproved(deps, ktx, marks, {
+        request,
+        installed,
+        view,
+        value: input.value,
+        inputDigest,
+        prepared,
+        isClaimed,
+      }),
+    );
+
+  return writeOnceResolved(deps, { runSignal: approval.run.signal, isClaimed }, write);
+}
+
+function writeKeptWhileUnresolved(
+  deps: ActDeps,
+  request: ResumeRequest,
+  view: Approval['view'],
+): Promise<ResumeResult | null> {
+  return deps.context.write(async (ktx): Promise<ResumeResult | null> => {
+    const unresolved = await readActorHold(ktx, deps.context, {
+      actorID: view.actor.id,
+      cause: view.cause,
+    });
+
+    if (unresolved === null) {
+      return null;
+    }
+
+    const kept = await writeKeptApproval(ktx, request, [unresolved]);
+
+    return readUnclaimed(deps, ktx, request, kept);
+  });
+}
+
+async function readUnclaimed(
+  deps: ActDeps,
+  ktx: KernelWriteTx,
+  request: ResumeRequest,
+  claim: Exclude<Claim, { kind: 'claimed' }>,
+): Promise<ResumeResult> {
+  if (claim.kind === 'held') {
+    return claim;
+  }
+
+  if (claim.kind === 'stale') {
+    return { kind: 'closed', result: { kind: 'stale', current: claim.current } };
+  }
+
+  const result = await readActionResult(deps, ktx, request.actionID);
+
+  return { kind: 'closed', result: { kind: 'closed', state: claim.state, result } };
 }
 
 type Deny = Extract<Ruling, { kind: 'deny' }>;
@@ -306,21 +357,7 @@ async function writeClaim(
   const by = unbound === null ? held : [...held, unbound];
 
   if (by.length > 0) {
-    // Record the approval under the same writer that saw the hold. A cancellation can then
-    // never slip between the two. A replay leaves its existing held answer in place.
-    if (request.checkHeld !== null) {
-      await request.checkHeld(ktx);
-
-      const row = await readQuestionRow(ktx, request.answer.questionID);
-
-      if (row !== undefined && row.state !== 'open') {
-        return { kind: 'closed', state: readClosedState(row) };
-      }
-
-      await writeHeldAnswer(ktx, request.answerer, request.answer, by);
-    }
-
-    return { kind: 'held', by };
+    return writeKeptApproval(ktx, request, by);
   }
 
   const claimed = await deps.parts().questions.claim(ktx, {
@@ -363,25 +400,6 @@ async function writeClaim(
   });
 
   return claimed;
-}
-
-async function readUnclaimed(
-  deps: ActDeps,
-  ktx: KernelWriteTx,
-  request: ResumeRequest,
-  claim: Exclude<Claim, { kind: 'claimed' }>,
-): Promise<ResumeResult> {
-  if (claim.kind === 'held') {
-    return claim;
-  }
-
-  if (claim.kind === 'stale') {
-    return { kind: 'closed', result: { kind: 'stale', current: claim.current } };
-  }
-
-  const result = await readActionResult(deps, ktx, request.actionID);
-
-  return { kind: 'closed', result: { kind: 'closed', state: claim.state, result } };
 }
 
 interface ClaimPlan {
@@ -475,18 +493,22 @@ async function writeApproved(
   const request = approved.request;
   const view = approved.view;
 
-  // A prepare can outlast the lookup's answer for who asked, and nothing of theirs then commits.
-  const unbound = await readActorHold(ktx, deps.context, {
+  // A prepare can outlast the host's answer for who asked, and nothing of theirs then commits.
+  const unresolved = await readActorHold(ktx, deps.context, {
     actorID: view.actor.id,
     cause: view.cause,
   });
 
-  if (unbound !== null) {
-    return writeFailed(ktx, {
-      actionID: request.actionID,
-      reason: UNBOUND_REASON,
-      reads: approved.prepared.reads,
-    });
+  if (unresolved !== null) {
+    const stopped = await readStoppedCause(ktx, view.cause);
+
+    if (stopped === null) {
+      throw new UnresolvedCommitError();
+    }
+
+    const revoked = { kind: 'revoked', cause: stopped } as const;
+
+    return writeSettled(ktx, request.actionID, revoked, approved.prepared.reads);
   }
 
   const judged = await judgeAction(deps, ktx, ktx.wired, {

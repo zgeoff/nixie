@@ -26,7 +26,7 @@ import type {
   WriteTransaction,
 } from './core-tier/types.ts';
 import type { FailureRecorder } from './failures/create-failure-recorder.ts';
-import type { StoreHold } from './holds/types.ts';
+import type { ActorWork, StoreHold } from './holds/types.ts';
 import type { HoldChange } from './holds/write-hold.ts';
 import type { PassNetwork } from './network/types.ts';
 import type { FoundPlace } from './places/parse-found-place.ts';
@@ -330,6 +330,12 @@ export interface KernelContext {
   readonly isActorBound: (actorID: string, cause: readonly SubjectRef[]) => boolean;
   readonly isActorRetired: (actorID: string) => boolean;
   readonly listAddedActors: () => readonly ListedActor[];
+
+  // Whether the host can resolve who delegated the work, read in the caller's transaction.
+  readonly readIsWorkResolved: (
+    ktx: KernelReadTx | KernelWriteTx,
+    work: ActorWork,
+  ) => Promise<boolean>;
 
   // The subject types whose subjects each name one assignment of work.
   readonly workTypes: ReadonlySet<string>;

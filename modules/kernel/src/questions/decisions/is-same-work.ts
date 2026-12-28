@@ -10,9 +10,9 @@ export interface AskingWork extends Work {
   readonly isAdded: boolean;
 }
 
-// Whether the asker does the work that asked. For work that names assignments, or an added actor,
-// both must name the same ones, so a shared grant or lifetime says nothing. A question that names
-// none, as each older one does, goes to work that shares any subject of it.
+// Whether the asker does the work that asked. Where either is an added actor's or names assignments,
+// both must name the same ones, so none named takes back nothing. Else any shared subject will do,
+// as for each question from before assignments.
 export function isSameWork(
   asked: Work,
   asker: AskingWork,

@@ -283,6 +283,9 @@
 @heynixie/kernel HostPlan.readFileFacts
 @heynixie/kernel HostPlan.readFileFacts.name
 @heynixie/kernel HostPlan.readFileFacts.type
+@heynixie/kernel HostPlan.readIsWorkResolved
+@heynixie/kernel HostPlan.readIsWorkResolved.actor
+@heynixie/kernel HostPlan.readIsWorkResolved.cause
 @heynixie/kernel HostPlan.resultsKeptMs
 @heynixie/kernel HostPlan.scrubPayload
 @heynixie/kernel HostPlan.scrubText
@@ -1293,6 +1296,7 @@
 @heynixie/kernel/test-utils TestHostOptions.readFileFacts
 @heynixie/kernel/test-utils TestHostOptions.readFileFacts.name
 @heynixie/kernel/test-utils TestHostOptions.readFileFacts.type
+@heynixie/kernel/test-utils TestHostOptions.readIsWorkResolved
 @heynixie/kernel/test-utils TestHostOptions.resultsKeptMs
 @heynixie/kernel/test-utils TestHostOptions.scrubPayload
 @heynixie/kernel/test-utils TestHostOptions.scrubText

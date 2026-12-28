@@ -16,6 +16,9 @@ export const HOLD_KINDS = {
 // Why work waits for an added actor the host can't resolve, and what the hold names.
 export const UNRESOLVED_ACTOR_REASON = 'kernel.unresolved-actor';
 export const UNRESOLVED_ACTOR_TYPE = 'kernel.actor';
+
+// Why work waits while the host can't resolve who delegated it. The hold names the actor at work.
+export const UNRESOLVED_CALLER_REASON = 'kernel.unresolved-caller';
 export const ANSWER_HELD = 'kernel.answer-held';
 
 // A held answer that no longer stands, such as for a card that changed, so its question waits.

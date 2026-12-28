@@ -98,6 +98,9 @@ export interface TestHostOptions<
   // The actors added beyond those, as a distribution looks them up; none by default.
   readonly findActor?: FindActor;
   readonly listActors?: ListActors;
+
+  // Whether the chain of callers behind work resolves; every one does by default.
+  readonly readIsWorkResolved?: HostPlan<readonly Feature[]>['readIsWorkResolved'];
   readonly startMs?: number;
 
   // Receives each late notice; by default the test outbox records it and delivers.
@@ -305,6 +308,9 @@ async function startOnStore<
     yourActorID: OWNER.id,
     ...(options.findActor === undefined ? {} : { findActor: options.findActor }),
     ...(options.listActors === undefined ? {} : { listActors: options.listActors }),
+    ...(options.readIsWorkResolved === undefined
+      ? {}
+      : { readIsWorkResolved: options.readIsWorkResolved }),
     ...(options.network === undefined ? {} : { network: options.network }),
     whenUnknown: options.whenUnknown ?? { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),

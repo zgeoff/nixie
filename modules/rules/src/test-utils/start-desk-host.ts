@@ -96,6 +96,7 @@ export async function startDeskHost(settings: DeskOptions = {}) {
 
       return running.parts.rules.policy(wired, input);
     },
+    readIsWorkResolved: (wired, work) => running.parts.rules.readIsWorkResolved(wired, work),
     onAnswered: (wired, answered) => running.parts.rules.recordAnswer(wired, answered),
     startMs: Date.UTC(2031, 2, 3, 9),
   });

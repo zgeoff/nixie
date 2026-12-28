@@ -399,6 +399,14 @@ export interface HostPlan<
   // start. It only lists them, and findActor alone decides what may act.
   readonly listActors?: ListActors;
 
+  // Whether everyone who delegated the work can be resolved now, such as from its assignment, read
+  // from the store or memory as the policy reads. While one can't, the work waits as held work does.
+  // Left out, every chain reads as resolved.
+  readonly readIsWorkResolved?: WiredReadPort<
+    [work: { readonly actor: Pick<Actor, 'id'>; readonly cause: readonly SubjectRef[] }],
+    boolean
+  >;
+
   // The user's actor ID. What this actor did or approved stands in for an answer when background work
   // goes to the same place.
   readonly yourActorID: string;

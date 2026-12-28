@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -22,6 +23,9 @@ async function setupTest() {
 
   const added = new Map<string, DirectoryEntry>();
 
+  // The actors whose chain of callers can't be resolved.
+  const unresolved = new Set<string>();
+
   const planted: string[] = [];
   const ordered: string[] = [];
   const lookups: string[] = [];
@@ -39,8 +43,20 @@ async function setupTest() {
     },
   });
 
+  // What a dig loses while it prepares: the lookup's entry for the helper, or its chain of callers.
+  const loses = { lookup: true };
+
+  // How many lookups had run at each prepare.
+  const prepares: number[] = [];
+
   const loseHelper = (): Promise<null> => {
-    added.delete('helper-1');
+    prepares.push(lookups.length);
+
+    if (loses.lookup) {
+      added.delete('helper-1');
+    } else {
+      unresolved.add('helper-1');
+    }
 
     return Promise.resolve(null);
   };
@@ -204,6 +220,11 @@ async function setupTest() {
 
       return added.get(actorID) ?? { state: 'missing' };
     },
+    readIsWorkResolved: (_wired, work) => {
+      const isResolved = !unresolved.has(work.actor.id);
+
+      return Promise.resolve(isResolved);
+    },
   });
 
   const helper: DirectoryEntry = {
@@ -218,6 +239,9 @@ async function setupTest() {
     host,
     added,
     helper,
+    unresolved,
+    loses,
+    prepares,
     planted,
     ordered,
     shipped,
@@ -339,25 +363,135 @@ test('it applies nothing when the lookup loses the actor while the action prepar
   });
 });
 
-test('it fails an approved action whose actor the lookup loses while it prepares', async () => {
+test.each([
+  { name: 'the actor', isLookup: true },
+  { name: 'a caller', isLookup: false },
+])(
+  'it keeps an approved action uncommitted when $name is lost while it prepares, and runs it once found',
+  async (row) => {
+    const ctx = await setupTest();
+    const asked = await ctx.buildHelper().act('garden.dig', { seed: 'leek' });
+
+    invariant(asked.kind === 'asked', `the dig asks, got ${asked.kind}`);
+
+    ctx.loses.lookup = row.isLookup;
+
+    const answering = ctx.answer(asked.questionID);
+
+    // Lookups that go on past the prepare show the commit looking again and again.
+    await waitFor(() => {
+      ctx.host.clock.advance(250);
+
+      expect(ctx.lookups.length - (ctx.prepares[0] ?? Number.MAX_SAFE_INTEGER)).toBeGreaterThan(12);
+    });
+
+    const waiting = Bun.peek.status(answering);
+    const whileLost = [...ctx.planted];
+
+    ctx.added.set('helper-1', ctx.helper);
+    ctx.unresolved.clear();
+
+    await waitFor(() => {
+      ctx.host.clock.advance(250);
+
+      expect(ctx.planted).toStrictEqual(['leek']);
+    });
+
+    const answered = await answering;
+
+    expect({ waiting, whileLost, answered, prepares: ctx.prepares.length }).toMatchObject({
+      waiting: 'pending',
+      whileLost: [],
+      answered: { kind: 'done', value: { kind: 'answered', result: { kind: 'done' } } },
+      prepares: 1,
+    });
+  },
+);
+
+test.each([
+  { name: 'its work is stopped', end: 'stop', result: 'revoked' },
+  { name: 'the action is forgotten', end: 'forget', result: 'failed' },
+] as const)('it ends the wait of a prepared approval once $name', async (row) => {
   const ctx = await setupTest();
   const asked = await ctx.buildHelper().act('garden.dig', { seed: 'leek' });
 
   invariant(asked.kind === 'asked', `the dig asks, got ${asked.kind}`);
 
+  const answering = ctx.answer(asked.questionID);
+
+  await waitFor(() => {
+    ctx.host.clock.advance(250);
+
+    expect(ctx.lookups.length - (ctx.prepares[0] ?? Number.MAX_SAFE_INTEGER)).toBeGreaterThan(12);
+  });
+
+  if (row.end === 'stop') {
+    await ctx.owner.act('garden.retire', { helperID: 'h1' });
+
+    ctx.added.set('helper-1', { state: 'retired', actor: { id: 'helper-1', label: 'Fern' } });
+  } else {
+    await ctx.owner.act('kernel.forget', {
+      subject: { type: 'kernel.action', id: asked.actionID },
+    });
+  }
+
+  await waitFor(() => {
+    ctx.host.clock.advance(250);
+
+    expect(Bun.peek.status(answering)).toBe('fulfilled');
+  });
+
+  const answered = await answering;
+
+  expect({ answered, planted: ctx.planted }).toMatchObject({
+    answered: { kind: 'done', value: { kind: 'answered', result: { kind: row.result } } },
+    planted: [],
+  });
+});
+
+test('it records a prepared approval as begun when nixie stops while it waits', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.buildHelper().act('garden.dig', { seed: 'leek' });
+
+  invariant(asked.kind === 'asked', `the dig asks, got ${asked.kind}`);
+
+  // The stopped host can't record the answering call itself, so only the approved action is read.
+  const answering = toSettledResult(ctx.answer(asked.questionID));
+
+  await waitFor(() => {
+    ctx.host.clock.advance(250);
+
+    expect(ctx.lookups.length - (ctx.prepares[0] ?? Number.MAX_SAFE_INTEGER)).toBeGreaterThan(12);
+  });
+
+  const next = await ctx.host.restart();
+
+  await answering;
+
+  const recorded = await next.capability().act('kernel.result', { actionID: asked.actionID });
+
+  expect({ recorded, planted: ctx.planted }).toMatchObject({
+    recorded: { kind: 'done', value: { result: { kind: 'failed' } } },
+    planted: [],
+  });
+});
+
+test('it holds an approval of an operation that prepares while a caller is unresolved', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.buildHelper().act('garden.dig', { seed: 'leek' });
+
+  invariant(asked.kind === 'asked', `the dig asks, got ${asked.kind}`);
+
+  ctx.unresolved.add('helper-1');
+
   const answered = await ctx.answer(asked.questionID);
 
-  invariant(answered.kind === 'done', `the answer is taken, got ${answered.kind}`);
-
-  expect({ answered: answered.value, planted: ctx.planted }).toMatchObject({
+  expect({ answered, prepares: ctx.prepares }).toMatchObject({
     answered: {
-      kind: 'answered',
-      result: {
-        kind: 'failed',
-        reason: "nixie could no longer resolve who asked for this, so it didn't finish it",
-      },
+      kind: 'done',
+      value: { kind: 'held', by: [{ reason: 'kernel.unresolved-caller' }] },
     },
-    planted: [],
+    prepares: [],
   });
 });
 
@@ -388,6 +522,35 @@ test('it keeps a queued send waiting while the lookup has no entry for who asked
   });
 
   expect(whileMissing).toStrictEqual(['kale']);
+});
+
+test("it keeps a queued send waiting while who delegated it can't be resolved", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('garden.pause', {});
+  await ctx.buildHelper().act('garden.order', { seed: 'leek' });
+
+  ctx.unresolved.add('helper-1');
+
+  await ctx.owner.act('garden.resume', {});
+
+  // A send of an installed actor shows that the sends run again.
+  await ctx.owner.act('garden.order', { seed: 'kale' });
+
+  await waitFor(() => {
+    expect(ctx.ordered).toContain('kale');
+  });
+
+  const whileUnresolved = [...ctx.ordered];
+
+  ctx.unresolved.clear();
+  ctx.host.clock.advance(60_000);
+
+  await waitFor(() => {
+    expect(ctx.ordered).toContain('leek');
+  });
+
+  expect(whileUnresolved).toStrictEqual(['kale']);
 });
 
 test('it follows nothing for an unresolved actor, and catches up once the lookup names it', async () => {
@@ -451,7 +614,11 @@ test.each([
   const hold = await readTestKernel(host, (_context, ktx) =>
     readActorHold(
       ktx,
-      { isActorBound: () => false, isActorRetired: () => false },
+      {
+        isActorBound: () => false,
+        isActorRetired: () => false,
+        readIsWorkResolved: () => Promise.resolve(true),
+      },
       { actorID: row.actorID, cause: [] },
     ),
   );

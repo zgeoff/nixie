@@ -261,6 +261,7 @@ async function runStart<
     isActorRetired: directory.isRetired,
     listAddedActors: directory.listAdded,
     workTypes: collectWorkTypes(plan.features),
+    readIsWorkResolved: plan.readIsWorkResolved ?? null,
     store: gate.store,
     log: store.log,
     writeLine: plan.log,

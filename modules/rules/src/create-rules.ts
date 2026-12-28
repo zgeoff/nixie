@@ -1,4 +1,5 @@
 import type {
+  Actor,
   AnsweredAsk,
   KernelPorts,
   PolicyInput,
@@ -38,6 +39,7 @@ import { toMandateMoment } from './mandate/to-mandate-moment.ts';
 import { toRuleWords } from './mandate/to-rule-words.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
 import { isLooserUse } from './match/is-looser-use.ts';
+import { readCallerChain } from './policy/read-caller-chain.ts';
 import { readNamesByShortID } from './policy/read-names-by-short-id.ts';
 import type { NamedUse } from './policy/read-names-by-short-id.ts';
 import { readPolicyRuling } from './policy/read-policy-ruling.ts';
@@ -86,11 +88,11 @@ export interface RulesOptions {
   readonly grants: GrantWiring | null;
   readonly consent: ConsentOptions;
 
-  // Each actor that delegated the action, with the cause it delegated under, or null when the chain
-  // can't be resolved, which denies the action. Read again for every check. Left out, no action is
-  // delegated.
+  // Each actor that delegated the work, with the cause it delegated under, or null when the chain
+  // can't be resolved. Read again for every check. A host given readIsWorkResolved holds such work,
+  // and the policy refuses it otherwise. Left out, no action is delegated.
   readonly readCallers?: WiredReadPort<
-    [input: PolicyInput],
+    [work: { readonly actor: Pick<Actor, 'id'>; readonly cause: readonly SubjectRef[] }],
     readonly Pick<PolicyInput, 'actor' | 'cause'>[] | null
   >;
 
@@ -487,6 +489,12 @@ export function createRules(options: RulesOptions) {
   return {
     feature,
     policy,
+
+    // What the host asks before anything of a piece of work goes on.
+    readIsWorkResolved: async (
+      wired: WiredRead,
+      work: Parameters<NonNullable<RulesOptions['readCallers']>>[1],
+    ): Promise<boolean> => (await readCallerChain(wired, work, options)) !== null,
 
     // Each card that waits for you, in the shape that notifications read.
     waiting: {

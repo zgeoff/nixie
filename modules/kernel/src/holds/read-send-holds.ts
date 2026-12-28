@@ -19,11 +19,11 @@ interface CheckedSend {
 }
 
 // A send that has started runs to its outcome whatever becomes of the work that asked for it, so
-// only a hold on everything, on something it uses or on an actor nixie can't resolve keeps its next
-// attempt waiting. One that runs while nixie is paused gets past that pause alone.
+// only a hold on everything, on something it uses or on an actor or caller nixie can't resolve
+// keeps its next attempt waiting. One that runs while nixie is paused gets past that pause alone.
 export async function readSendHolds(
   ktx: KernelReadTx | KernelWriteTx,
-  context: Pick<KernelContext, 'isActorBound' | 'isActorRetired'>,
+  context: Pick<KernelContext, 'isActorBound' | 'isActorRetired' | 'readIsWorkResolved'>,
   facts: HoldFacts,
   send: CheckedSend,
 ): Promise<readonly Hold[]> {

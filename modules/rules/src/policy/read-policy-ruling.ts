@@ -9,6 +9,7 @@ import { buildOfferedAsk } from './build-offered-ask.ts';
 import { collectRulesSince } from './collect-rules-since.ts';
 import { pickConsent } from './pick-consent.ts';
 import { pickDelegatedRuling } from './pick-delegated-ruling.ts';
+import { readCallerChain } from './read-caller-chain.ts';
 import { readCardOffers } from './read-card-offers.ts';
 import { readCeilingID } from './read-ceiling-id.ts';
 import { readConditionZone } from './read-condition-zone.ts';
@@ -32,8 +33,10 @@ export async function readPolicyRuling(
 ): Promise<Ruling> {
   const consent = options.consent;
   const isRuled = input.actor.id !== consent.you;
-  const chain = isRuled ? await readChain(tx, input, options) : [];
 
+  const chain = await readCallerChain(tx.wired, input, options);
+
+  // The host holds work whose chain it can't resolve. This refuses what gets here all the same.
   if (chain === null) {
     const reason = { text: 'the caller could not be resolved', credits: [] };
 
@@ -90,16 +93,6 @@ export async function readPolicyRuling(
   const cardOffers = await readCardOffers(options.cardOffers, tx.wired, input);
 
   return buildOfferedAsk(ruling, cardOffers);
-}
-
-function readChain(
-  tx: RulingTx,
-  input: PolicyInput,
-  options: RulesOptions,
-): Promise<readonly Pick<PolicyInput, 'actor' | 'cause'>[] | null> {
-  const readCallers = options.readCallers;
-
-  return readCallers === undefined ? Promise.resolve([]) : readCallers(tx.wired, input);
 }
 
 // Whose ask and deny rules also bind each actor that is judged, by the actor's ID.

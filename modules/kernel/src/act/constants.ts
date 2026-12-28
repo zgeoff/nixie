@@ -17,9 +17,6 @@ export const CUT_OFF_REASON =
   "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.";
 
 // What the assistant reads of an action that a forget came during.
-export const UNBOUND_REASON =
-  "nixie could no longer resolve who asked for this, so it didn't finish it";
-
 export const FORGOTTEN_REASON = 'A forget came during this action, so nixie kept nothing from it.';
 
 // What activity reads in place of a ruling's reason that a forget erased.

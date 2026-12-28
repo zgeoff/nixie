@@ -34,6 +34,7 @@ import { makeScrubbedLog } from '../transactions/make-scrubbed-log.ts';
 import type {
   Clock,
   Feature,
+  HostPlan,
   IDSource,
   Log,
   Outbox,
@@ -62,6 +63,9 @@ export interface KernelOpening {
   readonly isActorRetired: KernelContext['isActorRetired'];
   readonly listAddedActors: KernelContext['listAddedActors'];
   readonly workTypes: KernelContext['workTypes'];
+  readonly readIsWorkResolved: NonNullable<
+    HostPlan<readonly Feature[]>['readIsWorkResolved']
+  > | null;
   readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
@@ -146,6 +150,13 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     isActorRetired: opening.isActorRetired,
     listAddedActors: opening.listAddedActors,
     workTypes: opening.workTypes,
+    readIsWorkResolved: (ktx, work) => {
+      const read = opening.readIsWorkResolved;
+
+      return read === null
+        ? Promise.resolve(true)
+        : read(opening.wired.wireRead(ktx.tx), { actor: { id: work.actorID }, cause: work.cause });
+    },
     refusedPlaces: createRefusedPlaces({
       now: opening.clock.now,
       scrubText: opening.scrubText,
