@@ -48,9 +48,8 @@ bun verify model received --text low-tide-at-dawn
 
 To check that nixie asks for another tap after a pause, start with a sign-in whose card still waits.
 Press "Pause nixie" first, because nixie signs in soon after you approve. Approve the card with
-"Sign in" while nixie is paused. Run `action advance-clock --minutes 3`, because nixie keeps a tap
-for 2 minutes at most. Press "Resume nixie". Find the card under "Waiting for a tap" in "Approvals",
-and press "Tap and resume".
+"Sign in" while nixie is paused, then press "Resume nixie". Find the card under "Waiting for a tap"
+in "Approvals", and press "Tap and resume".
 
 To replace the recovery code, press "Make a new recovery code" on the "Vault" page. Then look for a
 second `vault.recovery-copy-set` in the log:
@@ -58,9 +57,6 @@ second `vault.recovery-copy-set` in the log:
 ```wringer
 bun verify db query "select seq, kind from events_log where kind like 'vault.%' order by seq"
 ```
-
-When a step fails, follow [When it goes wrong](when-it-goes-wrong.md). Name each path you didn't
-finish in `--not-reached`, with the reason, and leave it out of `--checked`.
 
 ## Gotchas
 
