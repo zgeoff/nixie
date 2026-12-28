@@ -21,6 +21,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { formatSetName } from '@heynixie/backup-set';
+import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -42,9 +43,9 @@ import { writeBackup } from './write-backup.ts';
 
 type Barn = Awaited<ReturnType<typeof startBarnHost>>;
 
-// Where a restore stops: after the live keys' copy, the join beside the data path, the backup's files
+// Where a restore stops: after the join beside the data path, the backup's files
 // or the sets of the backup job, then on either side of the restored store's move into place.
-type StopPoint = 'copied-keys' | 'joined' | 'added-files' | 'cleared-sets' | 'moving' | 'moved';
+type StopPoint = 'joined' | 'added-files' | 'cleared-sets' | 'moving' | 'moved';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-restore-'));
@@ -294,13 +295,6 @@ function setupTest() {
 
       const restoring = restore(buildRequest(from, filesDir, backupDir), {
         ...RESTORE_STEPS,
-        writeCopy: async (store, request) => {
-          const mark = await RESTORE_STEPS.writeCopy(store, request);
-
-          stopAt('copied-keys');
-
-          return mark;
-        },
         restoreCopy: async (request) => {
           const joined = await RESTORE_STEPS.restoreCopy(request);
 
@@ -427,6 +421,20 @@ function setupTest() {
         .filter((name) => name.startsWith('nixie.db.schema-'))
         .toSorted()
         .map((name) => readdirSync(join(folder, name)).toSorted()),
+
+    // Before backups kept their own keys, a successful upgrade left just the data
+    // with a four-column mark.
+    writeEarlierCopy: (name: string) => {
+      const data = new Database(join(folder, name, COPY_FILES.data));
+
+      try {
+        data.run(`alter table ${COPY_MARK_TABLE} drop column paired`);
+      } finally {
+        data.close();
+      }
+
+      rmSync(join(folder, name, COPY_FILES.apart));
+    },
     readWayBack: (reason = 'projection') => readWayBack({ dataPath, reason }),
     readNewestUpgradeCopyName: () => {
       const name = readdirSync(folder)
@@ -520,7 +528,7 @@ function setupTest() {
   };
 }
 
-test('it keeps forgotten what you forgot after the backup, keeps the rest, and starts held', async () => {
+test('it restores both notes from the backup despite a later forget and starts held', async () => {
   const ctx = setupTest();
 
   const notes = await ctx.writeBackupThenForget();
@@ -537,14 +545,38 @@ test('it keeps forgotten what you forgot after the backup, keeps the rest, and s
   }).toStrictEqual({
     backedUp: 'written',
     ended: 'held',
-    gone: true,
+    gone: false,
     kept: false,
     holds: ['kernel.restored'],
     leftovers: [],
   });
 });
 
-test('it joins the newer keys across an upgrade, migrates the restored data and keeps both copies', async () => {
+test('it never fills a missing snapshot key from a live store that still has it', async () => {
+  const ctx = setupTest();
+
+  const notes = await ctx.writeBackupThenForget();
+
+  await ctx.backup('after');
+  await ctx.restore('saved');
+
+  const live = await ctx.start(3000);
+  const before = await ctx.readIsErased(live, notes.gone);
+
+  await live.stop();
+
+  const ended = await ctx.restore('after');
+  const restored = await ctx.start(4000);
+
+  expect({
+    before,
+    ended,
+    gone: await ctx.readIsErased(restored, notes.gone),
+    kept: await ctx.readIsErased(restored, notes.kept),
+  }).toStrictEqual({ before: false, ended: 'held', gone: true, kept: false });
+});
+
+test('it uses the backup keys across an upgrade, migrates the restored data and keeps both copies', async () => {
   const ctx = setupTest();
 
   const notes = await ctx.writeBackupThenForget({
@@ -563,14 +595,17 @@ test('it joins the newer keys across an upgrade, migrates the restored data and 
     copies: ctx.readUpgradeCopies(),
   }).toStrictEqual({
     ended: 'held',
-    gone: true,
+    gone: false,
     kept: false,
     holds: ['kernel.restored'],
-    copies: [['nixie.db'], ['nixie.db']],
+    copies: [
+      ['keys.db', 'nixie.db'],
+      ['keys.db', 'nixie.db'],
+    ],
   });
 });
 
-test('it restores an upgrade copy that lost its keys, with the keys of the store at the data path', async () => {
+test('it restores the upgrade snapshot with its original keys after a later forget', async () => {
   const ctx = setupTest();
 
   const original = await ctx.start(1000, { isUpgradeCopied: true });
@@ -595,7 +630,85 @@ test('it restores an upgrade copy that lost its keys, with the keys of the store
     ended,
     gone: await ctx.readIsErased(restored, gone),
     kept: await ctx.readIsErased(restored, kept),
-  }).toStrictEqual({ files: ['nixie.db'], ended: 'held', gone: true, kept: false });
+  }).toStrictEqual({ files: ['keys.db', 'nixie.db'], ended: 'held', gone: false, kept: false });
+});
+
+test('it restores an earlier upgrade copy held with only the keys its store still has', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+  const gone = await ctx.writeNote(original, 'the gate code');
+  const kept = await ctx.writeNote(original, 'buy seed');
+
+  await original.stop();
+
+  const upgraded = await ctx.start(2000, { isUpgradeCopied: true, sheds: 1 });
+
+  await ctx.forget(upgraded, gone);
+  await upgraded.stop();
+
+  const copy = ctx.readUpgradeCopyName();
+
+  ctx.writeEarlierCopy(copy);
+
+  const ended = await ctx.restore(copy);
+  const restored = await ctx.start(3000);
+
+  expect({
+    ended,
+    gone: await ctx.readIsErased(restored, gone),
+    kept: await ctx.readIsErased(restored, kept),
+    leftKeys: existsSync(`${ctx.dataPath}.restore-keys`),
+  }).toStrictEqual({ ended: 'held', gone: true, kept: false, leftKeys: false });
+});
+
+test('it refuses a paired upgrade copy missing its keys even when the upgrade failed', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+
+  await expect(ctx.startUnreadable(2000, 1)).rejects.toThrow('no usable words');
+
+  const copy = ctx.readUpgradeCopyName();
+
+  ctx.removeFile(join(copy, COPY_FILES.apart));
+
+  const ended = await ctx.restore(copy);
+
+  expect(ended).toBe('refused');
+  expect(ctx.lines.at(-1)).toStartWith('refused no-keys:');
+});
+
+test('it refuses to use keys from another store for an earlier upgrade copy', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+
+  const upgraded = await ctx.start(2000, { isUpgradeCopied: true, sheds: 1 });
+
+  await upgraded.stop();
+
+  const copy = ctx.readUpgradeCopyName();
+
+  ctx.writeEarlierCopy(copy);
+  ctx.removeStore();
+
+  const other = await ctx.start(3000);
+
+  await ctx.writeNote(other, 'other store');
+  await other.stop();
+
+  const ended = await ctx.restore(copy);
+
+  expect(ended).toBe('refused');
+  expect(ctx.lines.at(-1)).toStartWith('refused apart-other-line:');
+  expect(existsSync(`${ctx.dataPath}.restore-keys`)).toBe(false);
 });
 
 test.each([
@@ -664,7 +777,7 @@ test('it asks nothing about a waiting send after a failed upgrade is put back, a
   }).toStrictEqual({ holds: ['kernel.paused'], questions: [], posted: 1 });
 });
 
-test('it asks nothing after a restore about a mail that a forget dropped', async () => {
+test('it asks before retrying mail forgotten after the snapshot', async () => {
   const ctx = setupTest();
   const posted: string[] = [];
 
@@ -705,7 +818,7 @@ test('it asks nothing after a restore about a mail that a forget dropped', async
   await waitFor(async () => {
     const sends = await restored.readSends();
 
-    expect(sends).toStrictEqual(['abandoned']);
+    expect(sends).toStrictEqual(['unknown']);
   });
 
   expect({
@@ -713,10 +826,10 @@ test('it asks nothing after a restore about a mail that a forget dropped', async
     asked: await restored.readQuestions(),
     posted,
     isPastCopy: lastForgetSeq > copiedAtSeq,
-  }).toStrictEqual({ questions: [], asked: [], posted: [], isPastCopy: true });
+  }).toStrictEqual({ questions: [], asked: ['unknown-send'], posted: [], isPastCopy: false });
 });
 
-test('it says after a restore that a forget withdrew the question about a mail', async () => {
+test('it expires the copied send question even if the live store later withdrew it', async () => {
   const ctx = setupTest();
   const posted: string[] = [];
 
@@ -758,7 +871,7 @@ test('it says after a restore that a forget withdrew the question about a mail',
   };
 
   expect({ questions, posted: posted.length }).toStrictEqual({
-    questions: { open: [], expired: [], withdrawn: [expect.any(String)] },
+    questions: { open: [], expired: [expect.any(String)], withdrawn: [] },
     posted: 1,
   });
 });
@@ -783,6 +896,31 @@ test('it starts held when another restore came after the copy', async () => {
   const holds = await restored.readHolds();
 
   expect(holds).toStrictEqual(['kernel.restored']);
+});
+
+test('it starts held if an earlier release wrote after the marked upgrade copy', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+
+  await expect(ctx.startUnreadable(2000, 0)).rejects.toThrow('no usable words');
+
+  // A release without the upgrade hooks leaves the mark in place.
+  const older = await ctx.start(3000);
+
+  await ctx.writeNote(older, 'mend the fence');
+  await older.stop();
+
+  const ended = await ctx.restore(ctx.readUpgradeCopyName());
+  const restored = await ctx.start(4000);
+
+  expect({ ended, holds: await restored.readHolds() }).toStrictEqual({
+    ended: 'held',
+    holds: ['kernel.restored'],
+  });
 });
 
 test('it keeps the hold of a restore that nothing had started on when the upgrade failed', async () => {
@@ -898,27 +1036,28 @@ test('#readWayBack names no copy when the refused start changed nothing, and the
   });
 });
 
-test('it refuses a folder with no keys when no store gives newer ones, and changes nothing', async () => {
-  const ctx = setupTest();
+test.each([true, false])(
+  'it refuses a paired copy missing keys, live store present: %s',
+  async (hasLive) => {
+    const ctx = setupTest();
 
-  const original = await ctx.start(1000, { isUpgradeCopied: true });
+    await ctx.writeBackupThenForget();
 
-  await original.stop();
+    ctx.removeFile(join('saved', 'keys.db'));
 
-  const upgraded = await ctx.start(2000, { isUpgradeCopied: true, sheds: 1 });
+    if (!hasLive) {
+      ctx.removeStore();
+    }
 
-  await upgraded.stop();
+    const ended = await ctx.restore('saved');
 
-  ctx.removeStore();
-
-  const ended = await ctx.restore(ctx.readUpgradeCopyName());
-
-  expect({ ended, lines: ctx.lines, hasStore: existsSync(ctx.dataPath) }).toStrictEqual({
-    ended: 'refused',
-    lines: [expect.stringMatching(/^refused no-keys: .* holds no keys\.db, and no store at /u)],
-    hasStore: false,
-  });
-});
+    expect({ ended, lines: ctx.lines, hasStore: existsSync(ctx.dataPath) }).toStrictEqual({
+      ended: 'refused',
+      lines: [expect.stringMatching(/^refused no-keys: .* holds no keys\.db/u)],
+      hasStore: hasLive,
+    });
+  },
+);
 
 test("it restores with the backup's own keys when no store is at the data path, so a forgotten note comes back", async () => {
   const ctx = setupTest();
@@ -1010,7 +1149,10 @@ test("it copies the restored store at its first upgrade, never the copy a killed
   await ctx.restore('saved');
   await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
 
-  expect(ctx.readUpgradeCopies()).toStrictEqual([['nixie.db'], ['nixie.db']]);
+  expect(ctx.readUpgradeCopies()).toStrictEqual([
+    ['keys.db', 'nixie.db'],
+    ['keys.db', 'nixie.db'],
+  ]);
 });
 
 test("it keeps a failed upgrade's copy and its keys when a restore stops before the swap", async () => {
@@ -1045,7 +1187,10 @@ test("it copies the restored store at its first upgrade when a restore stops aft
   await ctx.stopRestore('moved', 'saved');
   await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
 
-  expect(ctx.readUpgradeCopies()).toStrictEqual([['nixie.db'], ['nixie.db']]);
+  expect(ctx.readUpgradeCopies()).toStrictEqual([
+    ['keys.db', 'nixie.db'],
+    ['keys.db', 'nixie.db'],
+  ]);
 });
 
 test('it removes a log left beside the data path, so it never replays into the restored store', async () => {
@@ -1061,7 +1206,7 @@ test('it removes a log left beside the data path, so it never replays into the r
   expect({ ended, logs: ctx.readLogs() }).toStrictEqual({ ended: 'held', logs: [] });
 });
 
-test("it refuses keys older than the backup's data, leaves the store as it was and says why", async () => {
+test('it restores a newer backup over a store previously restored from an older one', async () => {
   const ctx = setupTest();
 
   const original = await ctx.start(1000);
@@ -1078,26 +1223,21 @@ test("it refuses keys older than the backup's data, leaves the store as it was a
   await ctx.backup('newer');
   await ctx.restore('older');
 
-  const before = ctx.readDataFile();
-
   const ended = await ctx.restore('newer');
+  const restored = await ctx.start(3000);
 
   expect({
     ended,
-    line: ctx.lines.at(-1),
-    isKept: ctx.readDataFile().equals(before),
+    holds: await restored.readHolds(),
     leftovers: ctx.readLeftovers(),
   }).toStrictEqual({
-    ended: 'refused',
-    line: expect.stringMatching(
-      /^refused apart-older: the store at .* holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was\. Restore an older backup, or move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal, to restore this one/u,
-    ),
-    isKept: true,
+    ended: 'held',
+    holds: ['kernel.restored'],
     leftovers: [],
   });
 });
 
-test('it refuses a backup of another installation, and says how to restore it with its own keys', async () => {
+test('it restores a complete backup without taking any keys from another installation', async () => {
   const ctx = setupTest();
   const other = join(ctx.dataPath, '..', 'other.db');
 
@@ -1118,12 +1258,7 @@ test('it refuses a backup of another installation, and says how to restore it wi
 
   const ended = await ctx.restore('saved');
 
-  expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
-    ended: 'refused',
-    line: expect.stringMatching(
-      /^refused apart-other-line: the backup comes from another line of history .* move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal, and anything you forgot after the backup comes back$/u,
-    ),
-  });
+  expect(ended).toBe('held');
 });
 
 test('it refuses when a store appears at the data path while it waits for the lock, and leaves that store as it was', async () => {
@@ -1239,7 +1374,7 @@ test('it refuses a store this user cannot read, and says to check that', async (
   });
 });
 
-test('it refuses while the store is not a database, and says how to restore without its keys', async () => {
+test('it refuses while the store is not a database, and says how to move it aside', async () => {
   const ctx = setupTest();
 
   await ctx.writeBackupThenForget();
@@ -1251,7 +1386,7 @@ test('it refuses while the store is not a database, and says how to restore with
   expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused store-unreadable: .*; to restore with the backup's own keys, move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal, and anything you forgot after the backup comes back$/u,
+      /^refused store-unreadable: .*; to restore, move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal, and anything you forgot after the backup comes back$/u,
     ),
     leftovers: [],
   });
@@ -1315,7 +1450,7 @@ test('it starts a new line of history at each restore of one backup', async () =
   expect(new Set(lines).size).toBe(3);
 });
 
-test('it removes the keys a killed restore left at the next good start', async () => {
+test('it removes the joined database a killed restore left at the next good start', async () => {
   const ctx = setupTest();
 
   await ctx.writeBackupThenForget({ before: { isUpgradeCopied: true } });
@@ -1326,7 +1461,7 @@ test('it removes the keys a killed restore left at the next good start', async (
   await ctx.start(3000, { isUpgradeCopied: true });
 
   expect({ left, after: ctx.readLeftovers() }).toStrictEqual({
-    left: ['nixie.db.restore-keys', 'nixie.db.restoring'],
+    left: ['nixie.db.restoring'],
     after: [],
   });
 });
@@ -1355,10 +1490,9 @@ test('it removes the joined store a restore killed inside its join left, with it
 });
 
 test.each([
-  { point: 'copied-keys', leftovers: ['nixie.db.restore-keys'], restored: false },
   {
     point: 'joined',
-    leftovers: ['nixie.db.restore-keys', 'nixie.db.restoring'],
+    leftovers: ['nixie.db.restoring'],
     restored: false,
   },
   { point: 'moving', leftovers: ['nixie.db.restoring'], restored: false },
@@ -1400,7 +1534,7 @@ test.each([
       isRestored: row.restored,
       kept: false,
       ended: 'held',
-      gone: true,
+      gone: false,
       rerunHolds: ['kernel.restored'],
       leftovers: [],
     });
@@ -1724,7 +1858,7 @@ test.each([{ cutBytes: 1 }, { cutBytes: 50 }, { cutBytes: 300 }, { cutBytes: 500
     }).toStrictEqual({
       ended: 'refused',
       line: expect.stringMatching(
-        /^refused store-unreadable: .*nixie\.db: the file was cut short, to \d+ of its \d+ bytes; to restore with the backup's own keys, move the store aside first with every file whose path starts with /u,
+        /^refused store-unreadable: .*nixie\.db: the file was cut short, to \d+ of its \d+ bytes; to restore, move the store aside first with every file whose path starts with /u,
       ),
       isKept: true,
       leftovers: [],
@@ -1732,7 +1866,7 @@ test.each([{ cutBytes: 1 }, { cutBytes: 50 }, { cutBytes: 300 }, { cutBytes: 500
   },
 );
 
-test('it takes the keys of a store in place that has bytes after its last page', async () => {
+test('it restores over a store in place that has bytes after its last page', async () => {
   const ctx = setupTest();
 
   const notes = await ctx.writeBackupThenForget();
@@ -1744,11 +1878,11 @@ test('it takes the keys of a store in place that has bytes after its last page',
 
   expect({ ended, isErased: await ctx.readIsErased(restored, notes.gone) }).toStrictEqual({
     ended: 'held',
-    isErased: true,
+    isErased: false,
   });
 });
 
-test('it takes the keys of a store whose log still holds the pages that a killed nixie had not moved', async () => {
+test('it restores over a store whose log still holds the pages that a killed nixie had not moved', async () => {
   const ctx = setupTest();
 
   const notes = await ctx.writeBackupThenForget();
@@ -1761,7 +1895,7 @@ test('it takes the keys of a store whose log still holds the pages that a killed
 
   expect({ ended, isErased: await ctx.readIsErased(restored, notes.gone) }).toStrictEqual({
     ended: 'held',
-    isErased: true,
+    isErased: false,
   });
 });
 
@@ -1783,7 +1917,7 @@ test('it says to move an empty store aside, and leaves it empty', async () => {
   }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused store-unreadable: .*nixie\.db: the file is empty; to restore with the backup's own keys, move the store aside first/u,
+      /^refused store-unreadable: .*nixie\.db: the file is empty; to restore, move the store aside first/u,
     ),
     bytes: 0,
     logs: [],
@@ -2207,7 +2341,7 @@ test('it leaves the old store whole and no set when stopped after clearing the s
     files: ['floor.json', 'job.lock'],
     holds: [],
     ended: 'held',
-    gone: true,
+    gone: false,
     rerunHolds: ['kernel.restored'],
   });
 });
@@ -2265,7 +2399,6 @@ test('it refuses when the backup folder holds the root key, before it warns or c
 });
 
 test.each([
-  { step: 'writeCopy', sets: 2, isRestored: false },
   { step: 'restoreCopy', sets: 2, isRestored: false },
   { step: 'writeMissingFiles', sets: 2, isRestored: false },
   { step: 'removeSets', sets: 0, isRestored: false },
@@ -2314,9 +2447,9 @@ test.each([
       exit: 'SIGKILL',
       sets: row.sets,
       isRestored: row.isRestored,
-      isForgotten: true,
+      isForgotten: !row.isRestored,
       ended: 'held',
-      isStillForgotten: true,
+      isStillForgotten: false,
       rerunHolds: ['kernel.restored'],
       leftovers: [],
     });

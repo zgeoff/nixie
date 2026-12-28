@@ -118,7 +118,7 @@ async function closeErasedActions(ktx: KernelWriteTx, deps: SendsDeps): Promise<
   }
 }
 
-// Returns whether a forget made since the copy ended the send.
+// Returns whether the restored action was already erased.
 async function writeRestoredSend(
   ktx: KernelWriteTx,
   deps: SendsDeps,
@@ -152,8 +152,7 @@ async function writeRestoredSend(
   return isForgotten;
 }
 
-// What was forgotten since the copy was taken is gone from it too, so a question about it would
-// show a card with no words.
+// A legacy backup can lack the keys for an action or card while the question is still open.
 async function withdrawForgottenQuestions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
   const open = await ktx.db
     .selectFrom('kernel_questions')

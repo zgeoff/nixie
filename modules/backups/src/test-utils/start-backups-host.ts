@@ -1,4 +1,3 @@
-import type { CopyMark } from '@heynixie/backup-set';
 import { defineFeature, done } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
@@ -47,12 +46,16 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
   const source: BackupSource = {
     everyMs: HOUR_MS,
     staging,
-    copyStore: async (): Promise<CopyMark> => {
+    copyStore: async () => {
       const logSeq = await store.readHeadSeq();
 
-      return { copyID: 'copy', logSeq, lines: [{ lineID: store.lineID, fromSeq: 0 }] };
+      return {
+        copyID: 'copy',
+        lacksFiles: folder.lacksFiles,
+        logSeq,
+        lines: [{ lineID: store.lineID, fromSeq: 0 }],
+      };
     },
-    probeLacksFiles: () => Promise.resolve(folder.lacksFiles),
     readLineID: () => Promise.resolve(store.lineID),
     openCopy: () => Promise.resolve(pair.opened),
   };

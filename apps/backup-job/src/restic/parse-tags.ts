@@ -6,7 +6,8 @@ const REASONS = ['schedule', 'forget', 'asked'] as const;
 // The mark that the tags hold, or null for a snapshot that lacks part of it, has a part twice, or
 // lacks a line of history.
 export function parseTags(tags: readonly string[]): SnapshotMark | null {
-  const publish = findNumber(tags, /^publish-(?<value>\d+)$/u);
+  const publishes = tags.filter((tag) => /^(?:paired-)?publish-/u.test(tag));
+  const publish = findNumber(publishes, /^(?:paired-)?publish-(?<value>\d+)$/u);
   const logSeq = findNumber(tags, /^seq-(?<value>\d+)$/u);
   const set = findNumber(tags, /^set-(?<value>\d+)$/u);
   const copyID = findText(tags, /^copy-(?<value>.+)$/u);
@@ -25,7 +26,8 @@ export function parseTags(tags: readonly string[]): SnapshotMark | null {
 
   const isWhole = lines.length > 0 && lines.every((line, index) => line.index === index);
 
-  return publish === null ||
+  return publishes.length !== 1 ||
+    publish === null ||
     logSeq === null ||
     set === null ||
     copyID === null ||
@@ -35,6 +37,7 @@ export function parseTags(tags: readonly string[]): SnapshotMark | null {
     ? null
     : {
         publish,
+        ...(publishes[0]?.startsWith('paired-') === true ? { paired: true as const } : {}),
         logSeq,
         copyID,
         set,

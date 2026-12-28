@@ -149,7 +149,7 @@ test('it forgets what a tool was given and what came back, and says what stays',
   expect(question).toHaveTextContent('Other records and past conversations stay.');
 
   expect(question).toHaveTextContent(
-    'Backups you made yourself can still contain it. nixie refreshes managed backups if enabled.',
+    'Restoring an older backup can bring it back. Delete older backups to prevent that.',
   );
 
   const confirm = within(question).getByRole('button', { name: 'Forget for good' });

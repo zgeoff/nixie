@@ -23,7 +23,7 @@ export function buildWalletModule(options: WalletModuleOptions): WebModule<'wall
       // a forget erases what you bought, and writes no event of the wallet
       {
         eventKindPrefix: 'events.erased',
-        subjectPrefixes: ['wallet.', 'files.'],
+        subjectPrefixes: ['wallet.'],
         operations: ['wallet.read'],
       },
     ],

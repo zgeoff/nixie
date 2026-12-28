@@ -70,7 +70,6 @@ test('it stages a scheduled set at once while no set waits', async () => {
     waiting: { set: 1, stagedAtMs: ctx.startMs },
     failure: null,
     lastCheck: null,
-    forget: 'complete',
     notice: null,
   });
 });
@@ -84,7 +83,12 @@ test.each([true, false])(
 
     await ctx.round();
 
-    expect(ctx.staging.sets.get(1)?.manifest?.lacksFiles).toBe(lacksFiles);
+    expect(ctx.staging.sets.get(1)?.manifest).toMatchObject({
+      format: 1,
+      stagedFiles: true,
+      hasFilesFolder: true,
+      lacksFiles,
+    });
   },
 );
 
@@ -118,7 +122,7 @@ test('it stages the next set an interval after the last, once the job took that 
   expect({ early, due: ctx.staging.readShared().sets }).toStrictEqual({ early: [], due: [2] });
 });
 
-test('it stages a forget set as soon as a forgotten record commits, in place of a set that waits', async () => {
+test('it keeps the scheduled set and its floor when a record is forgotten', async () => {
   const ctx = await setupTest({ workers: 'running' });
 
   await waitForQuiet();
@@ -128,12 +132,12 @@ test('it stages a forget set as soon as a forgotten record commits, in place of 
   await waitForQuiet();
 
   expect({ shared: ctx.staging.readShared(), why: ctx.readWhy() }).toStrictEqual({
-    shared: { sets: [2], floor: 1, askedAtMs: null },
-    why: ['forget'],
+    shared: { sets: [1], floor: 0, askedAtMs: null },
+    why: ['schedule'],
   });
 });
 
-test('it leaves a stale set staged while the job runs, and records no receipt for it', async () => {
+test('it accepts the receipt of an in-flight copy after a forget', async () => {
   const ctx = await setupTest();
 
   await ctx.round();
@@ -153,9 +157,9 @@ test('it leaves a stale set staged while the job runs, and records no receipt fo
   const received = await ctx.readKind('backups.received');
 
   expect({ during, received, after: ctx.staging.readShared().sets }).toStrictEqual({
-    during: [1, 2],
-    received: [],
-    after: [2],
+    during: [1],
+    received: [{ kind: 'present', payload: { set: 1, outcome: 'published', failure: null } }],
+    after: [],
   });
 });
 
@@ -203,7 +207,6 @@ test('it records a set whose start crashed after the marker, with the receipt th
       waiting: null,
       failure: null,
       lastCheck: null,
-      forget: 'complete',
       notice: null,
     },
   });
@@ -308,19 +311,15 @@ test('#recordReceipts lets an ask through right after the job sent the set that 
   });
 });
 
-test('#recordReceipts keeps a set received that the round was about to withdraw', async () => {
+test('#recordReceipts records the receipt once when a forget precedes the next round', async () => {
   const ctx = await setupTest();
 
   await ctx.round();
   await ctx.forgetNote();
 
-  // The job answers after the round read which sets wait, and an ask records it first.
-  ctx.staging.setFloorHook(() => {
-    ctx.publish(1);
+  ctx.publish(1);
 
-    return ctx.recordReceipts();
-  });
-
+  await ctx.recordReceipts();
   await ctx.round();
 
   expect({
@@ -403,7 +402,7 @@ test('it stages nothing after a restore until the resume, then what is due', asy
   await ctx.resume();
   await ctx.round();
 
-  expect({ held, resumed: ctx.readWhy() }).toStrictEqual({ held: [], resumed: ['forget'] });
+  expect({ held, resumed: ctx.readWhy() }).toStrictEqual({ held: [], resumed: ['schedule'] });
   expect(answer).toMatchObject({ kind: 'refused', refusal: { code: 'restore-waits' } });
 });
 
@@ -471,32 +470,26 @@ test.each([
   expect(read).toMatchObject({ lastReceivedAtMs: null, waiting: null, failure });
 });
 
-test('it reads a forget as complete once a set that copied at its record published', async () => {
+test('it keeps the publication schedule after Forget and still stages a requested copy', async () => {
   const ctx = await setupTest();
 
   await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.round();
   await ctx.forgetNote();
-
-  const before = await ctx.read();
-
   await ctx.round();
 
-  const staged = await ctx.read();
+  const before = ctx.staging.readShared().sets;
 
-  ctx.publish(2);
-
+  await ctx.stage();
   await ctx.round();
 
-  const published = await ctx.read();
-
-  expect([before, staged, published]).toMatchObject([
-    { forget: 'pending' },
-    { forget: 'pending' },
-    { forget: 'complete' },
-  ]);
+  expect({ before, why: ctx.readWhy() }).toStrictEqual({ before: [], why: ['asked'] });
 });
 
-test('it reads the failure of the newest set that covers the forget, and covers it again an interval later', async () => {
+test('it reports the newest failure and tries again an interval later', async () => {
   const ctx = await setupTest();
 
   await ctx.forgetNote();
@@ -515,13 +508,13 @@ test('it reads the failure of the newest set that covers the forget, and covers 
   await ctx.round();
 
   expect({ failed, early, next: ctx.staging.readShared().sets }).toMatchObject({
-    failed: { forget: 'failed', failure: 'no room' },
+    failed: { failure: 'no room' },
     early: [],
     next: [2],
   });
 });
 
-test("it can't tell of a forget before its first look and while the folder can't be read, and keeps the set", async () => {
+test('it keeps the staged set when the folder cannot be read', async () => {
   const ctx = await setupTest();
   const first = await ctx.read();
 
@@ -533,10 +526,7 @@ test("it can't tell of a forget before its first look and while the folder can't
 
   const broken = await ctx.read();
 
-  expect([first, broken]).toMatchObject([
-    { forget: 'unknown', waiting: null },
-    { forget: 'unknown', waiting: { set: 1 } },
-  ]);
+  expect([first, broken]).toMatchObject([{ waiting: null }, { waiting: { set: 1 } }]);
 });
 
 test('it checks the newest pair once a set is published, and again 30 days after it opened', async () => {
@@ -789,7 +779,7 @@ test('it calls no withdrawn backup late once a restored nixie is resumed', async
   expect(read).toMatchObject({ waiting: null, notice: null });
 });
 
-test('it counts how late a backup is from the set that waits, not from one that a forget replaced', async () => {
+test('it keeps the original deadline for a late backup across a forget', async () => {
   const ctx = await setupTest();
 
   await ctx.round();
@@ -799,8 +789,6 @@ test('it counts how late a backup is from the set that waits, not from one that 
   await ctx.forgetNote();
   await ctx.round();
 
-  ctx.advanceHours(0.5);
-
   const early = await ctx.read();
 
   ctx.advanceHours(0.5);
@@ -808,8 +796,8 @@ test('it counts how late a backup is from the set that waits, not from one that 
   const late = await ctx.read();
 
   expect([early, late]).toMatchObject([
-    { waiting: { set: 2 }, notice: null },
-    { waiting: { set: 2 }, notice: { cause: 'late', sinceMs: ctx.startMs + 1.5 * 3_600_000 } },
+    { waiting: { set: 1 }, notice: null },
+    { waiting: { set: 1 }, notice: { cause: 'late', sinceMs: ctx.startMs + 3_600_000 } },
   ]);
 });
 
@@ -880,7 +868,7 @@ test('it raises one notice for a failed receipt, however many sets fail after it
   expect(fixed.items).toStrictEqual([]);
 });
 
-test('it raises one notice for an hour with no receipt, though a forget replaced the set', async () => {
+test('it raises one notice for an hour with no receipt, even when a record was forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.round();

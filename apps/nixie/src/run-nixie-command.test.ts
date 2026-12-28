@@ -589,7 +589,7 @@ test('it starts and stops an installed store with no server when NIXIE_PORT is u
   });
 });
 
-test('it copies a store it upgrades beside the data file, and takes the keys out once the start is good', async () => {
+test('it keeps the whole upgrade snapshot beside the data file after a good start', async () => {
   const ctx = setupTest();
 
   await ctx.installOneMigrationBehind();
@@ -599,7 +599,9 @@ test('it copies a store it upgrades beside the data file, and takes the keys out
   expect({ code, lines: ctx.readLog(), copies: ctx.readUpgradeCopies() }).toStrictEqual({
     code: 0,
     lines: [{ event: 'nixie.running', dataPath: ctx.dataPath }, { event: 'nixie.stopped' }],
-    copies: [{ name: expect.stringMatching(/^nixie\.db\.schema-\d+$/u), files: ['nixie.db'] }],
+    copies: [
+      { name: expect.stringMatching(/^nixie\.db\.schema-\d+$/u), files: ['keys.db', 'nixie.db'] },
+    ],
   });
 });
 
@@ -1699,7 +1701,7 @@ test('it says what a restore loses before it asks for --yes, and without it chan
     code: 2,
     lines: [
       expect.stringMatching(
-        /^warning: the restore replaces the store at .* and what nixie wrote since the backup is lost; what you forgot since the backup stays forgotten/u,
+        /^warning: the restore replaces the store at .* and what nixie wrote since the backup is lost; anything you forgot after the backup comes back/u,
       ),
       expect.stringMatching(
         /^refused unconfirmed: to restore, run nixie restore --from .*saved --yes$/u,
@@ -1761,7 +1763,7 @@ test("it adds each of the backup's files that the files folder lacks, and leaves
   });
 });
 
-test('it keeps a file you forgot after the backup forgotten through a restore onto the live store, and removes the bytes that the restore brought back', async () => {
+test('it restores a saved file forgotten after the backup over the live store', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1786,18 +1788,12 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
   const restored = await ctx.startFilesHost(filesDir);
   const opened = await restored.you.actByName('files.open', { file: kept.fileID });
 
-  expect({ restoredBytes, opened }).toStrictEqual({
+  expect({ restoredBytes, opened }).toMatchObject({
     restoredBytes: [kept.fileID],
     opened: {
-      kind: 'refused',
-      actionID: expect.any(String),
-      refusal: { kind: 'no-file' },
-      sentence: 'The file is gone.',
+      kind: 'done',
+      value: { name: 'beans.png', mediaType: 'image/png', bytes: expect.any(Number) },
     },
-  });
-
-  await waitFor(() => {
-    expect(ctx.readFiles('kept-files')).toStrictEqual([]);
   });
 });
 

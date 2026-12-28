@@ -20,9 +20,11 @@ After you copy the recipe, run every command from its folder, which holds `compo
 
    `secrets/` and `backup.env` will hold secrets, so the last command keeps other users out.
 
-2. In `compose.yaml`, set each `image` to the release's own, by version and digest. The release
+2. Stop the old job with `docker compose stop backup`. If it sends a waiting copy, it can remove
+   older keys. Upgrade the server and job together.
+3. In `compose.yaml`, set each `image` to the release's own, by version and digest. The release
    notes list both. `setup` and `nixie` take the `nixie` image, and `backup` takes `nixie-backup`.
-3. Make the root key that nixie needs to open the store.
+4. Make the root key that nixie needs to open the store.
 
    ```bash
    (umask 077 && openssl rand 32 > secrets/nixie-root-key)
@@ -31,17 +33,17 @@ After you copy the recipe, run every command from its folder, which holds `compo
    Copy it somewhere safe, apart from this host and from your backups. Without it, nobody can open
    the store or a backup.
 
-4. In `config.yaml`, set `origin` to the address your browser opens. Keep the default to open nixie
+5. In `config.yaml`, set `origin` to the address your browser opens. Keep the default to open nixie
    on this host alone. To open it from another machine,
    [put a proxy that ends HTTPS in front](#put-a-proxy-in-front).
-5. To let the assistant run, set `impd_url` and `impd_token_path` in `config.yaml`, and put the
+6. To let the assistant run, set `impd_url` and `impd_token_path` in `config.yaml`, and put the
    token of your [sandbox host](sandbox-host.md) in `secrets/impd-token`.
-6. In `backup.env`, give the backup job its storage: two restic repositories, a password for each,
+7. In `backup.env`, give the backup job its storage: two restic repositories, a password for each,
    and the variables that restic needs for them. Put no quotes around a value, because Docker takes
    every character after the `=` as part of it. Choose the storage as
    [Back up on a schedule](../runbooks/backup-and-restore.md#back-up-on-a-schedule) says. Keep both
    passwords beside your copy of the root key.
-7. Make the store, start nixie, and print the code that signs your browser in:
+8. Make the store, start nixie, and print the code that signs your browser in:
 
    ```bash
    docker compose run --rm nixie install
@@ -51,7 +53,7 @@ After you copy the recipe, run every command from its folder, which holds `compo
 
    Expect: `installed /data/nixie.db`, then a code. Open the origin in your browser, and type it.
 
-8. [Connect a model](models.md), because the assistant answers only once it has one. Then see what
+9. [Connect a model](models.md), because the assistant answers only once it has one. Then see what
    the [other features](connect-services.md) need.
 
 ## Change a setting or a secret
@@ -99,7 +101,8 @@ nixie reads its address from `origin` alone, and trusts no forwarded header.
 To go back, stop nixie, then follow
 [Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Run each
 `nixie` command there as `docker compose run --rm nixie <command>`. To start the older release, put
-its images back in `compose.yaml`.
+its server and setup images back in `compose.yaml`. Keep the new backup image so the old job can't
+remove keys.
 
 To list the copies, newest first, run this command in place of the `ls` there. Take the folder on
 the first line: `nixie.db.schema-104-2` is newer than `nixie.db.schema-104`, also when their dates
@@ -114,6 +117,11 @@ docker compose run --rm --no-deps --entrypoint sh nixie -c 'ls -lt /data/nixie.d
 A restore replaces the store, and loses what nixie wrote since the backup. On a new host, do steps 1
 to 6 of [Install](#install) first, with the root key and both passwords you kept.
 
+The fetch uses each backup's own keys. If you
+[select an older snapshot](../runbooks/backup-and-restore.md#fetch-a-backup-from-storage) from an
+earlier release and its original keys are gone, the job checks the newest keys from those releases.
+It can't recover words whose keys were removed.
+
 Replace these placeholders in each command:
 
 | Placeholder        | Stands for                                             |
@@ -122,8 +130,8 @@ Replace these placeholders in each command:
 | `<backup_image>`   | the image of the `backup` service, from `compose.yaml` |
 
 1. When the host you lost still runs, stop both services there, because a backup job that goes on
-   can replace the keys in storage that you restore from. Stop them on this host too, then let
-   `setup` make the folders and copy your secrets, as a new host needs:
+   can rotate away the backup you want. Stop them on this host too, then let `setup` make the
+   folders and copy your secrets, as a new host needs:
 
    ```bash
    docker compose stop
@@ -148,8 +156,8 @@ Replace these placeholders in each command:
    ```
 
    Expect: a `warning:` line for each thing you lose or that comes back, then
-   `refused unconfirmed:`. On a new host, what you forgot after the backup's keys were last sent
-   comes back, so forget it again.
+   `refused unconfirmed:`. Items you forgot after the backup can come back even on the same host.
+   [Delete older copies yourself](../runbooks/backup-and-restore.md#after-a-forget).
 
 4. When you accept every warning, restore it, and start nixie:
 
@@ -161,9 +169,9 @@ Replace these placeholders in each command:
    Expect: `restored /data/nixie.db from /restore/pair`.
 
 5. Sign in again with a new code from `docker compose exec nixie nixie enrol-code`. nixie starts
-   held. Check that this is the backup you want, because you can
-   [go forward to a later one](../runbooks/backup-and-restore.md#go-forward-to-a-later-backup) only
-   until you resume. Then press **Resume nixie** in the banner, or run
+   held. Check that this is the backup you want. You can
+   [go forward to a later one](../runbooks/backup-and-restore.md#go-forward-to-a-later-backup) while
+   you still have it. Then press **Resume nixie** in the banner, or run
    `docker compose exec nixie nixie resume`.
 6. Once nixie runs on the restored store, remove the volume, because it holds the keys beside the
    data:

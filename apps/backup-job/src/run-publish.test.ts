@@ -72,12 +72,12 @@ test.each<[repository: 'data' | 'keys', call: RepositoryCall, nth: number]>([
   ['data', 'listSnapshots', 2],
   ['data', 'removeOldSnapshots', 1],
   ['keys', 'listSnapshots', 1],
-  ['keys', 'removeSnapshots', 1],
+  ['keys', 'prune', 1],
   ['keys', 'listSnapshots', 2],
   ['keys', 'readHasLeftovers', 1],
   ['keys', 'check', 1],
 ])(
-  'it leaves one key snapshot that opens the newest data when a forget lands at each step: %s %s %d',
+  'it keeps all three pairs when the next set arrives at each step: %s %s %d',
   async (name, call, nth) => {
     const ctx = setupTest();
 
@@ -87,9 +87,7 @@ test.each<[repository: 'data' | 'keys', call: RepositoryCall, nth: number]>([
 
     ctx.stage(41, 200);
 
-    // nixie puts the floor over the set that waits, then stages one without the forgotten keys.
     const readHasLanded = ctx[name].setHookAt(call, nth, () => {
-      ctx.writeFloor(41);
       ctx.stage(42, 300);
     });
 
@@ -105,7 +103,7 @@ test.each<[repository: 'data' | 'keys', call: RepositoryCall, nth: number]>([
       receipt: ctx.readReceipt(42),
     }).toStrictEqual({
       hasLanded: true,
-      keys: [300],
+      keys: [100, 200, 300],
       pair: {
         kind: 'picked',
         keys: expect.objectContaining({ mark: expect.objectContaining({ logSeq: 300 }) }),
@@ -115,6 +113,21 @@ test.each<[repository: 'data' | 'keys', call: RepositoryCall, nth: number]>([
     });
   },
 );
+
+test('it ships the files staged with a new set even after they leave the live folder', async () => {
+  const ctx = setupTest();
+  const folder = writeStagedSet(ctx.backupDir, { set: 1, logSeq: 100, stagedFiles: true });
+  const files = join(folder, 'files');
+
+  mkdirSync(files);
+  writeFileSync(join(files, 'kettle'), 'sealed kettle');
+
+  await ctx.run();
+
+  const [snapshot] = await ctx.data.listSnapshots();
+
+  expect(snapshot?.paths).toStrictEqual([join(folder, 'nixie.db'), files]);
+});
 
 test('it ships a set with the files folder, and leaves its receipt', async () => {
   const ctx = setupTest();
@@ -138,6 +151,7 @@ test('it ships a set with the files folder, and leaves its receipt', async () =>
       shippedAtMs: 1000,
       isUnfinished: false,
       mark: {
+        paired: true,
         publish: 1,
         copyID: 'copy-41',
         logSeq: 200,
@@ -150,41 +164,11 @@ test('it ships a set with the files folder, and leaves its receipt', async () =>
   });
 });
 
-test('it removes only its own snapshots when a forget withdraws the set while its data snapshot writes', async () => {
-  const ctx = setupTest();
-
-  ctx.stage(40, 100);
-
-  await ctx.run();
-
-  ctx.stage(41, 200);
-
-  ctx.data.setHook((call) => {
-    if (call === 'writePaths') {
-      ctx.writeFloor(41);
-    }
-  });
-
-  const ended = await ctx.run();
-
-  expect({
-    ended,
-    receipt: ctx.readReceipt(41),
-    data: ctx.data.readIDs(),
-    keys: ctx.keys.readIDs(),
-  }).toStrictEqual({
-    ended: { kind: 'ran', receipts: [], answer: null },
-    receipt: null,
-    data: ['data-1-finished'],
-    keys: ['keys-1'],
-  });
-});
-
 test.each([
   { lacksFiles: true, thinned: 0 },
   { lacksFiles: false, thinned: 1 },
 ])(
-  'it thins out the older data $thinned times when nixie staged the set with lacksFiles $lacksFiles, and removes the older keys either way',
+  'it thins out the older data $thinned times when nixie staged the set with lacksFiles $lacksFiles, and keeps the keys of retained data',
   async (row) => {
     const ctx = setupTest();
 
@@ -211,12 +195,12 @@ test.each([
       receipt: { format: 1, set: 41, outcome: 'published', publish: 2 },
       thinned: row.thinned,
       data: ['data-1-finished', 'data-2-finished'],
-      keys: ['keys-2'],
+      keys: ['keys-1', 'keys-2'],
     });
   },
 );
 
-test('it still removes the older keys when the data fails, and says why the set failed', async () => {
+test('it keeps the older keys when the data fails, and says why the set failed', async () => {
   const ctx = setupTest();
 
   ctx.stage(40, 100);
@@ -235,7 +219,7 @@ test('it still removes the older keys when the data fails, and says why the set 
 
   expect({ receipt: ctx.readReceipt(41), keys: ctx.keys.readIDs() }).toStrictEqual({
     receipt: { format: 1, set: 41, outcome: 'failed', failure: 'the shed is full' },
-    keys: ['keys-2'],
+    keys: ['keys-1', 'keys-2'],
   });
 });
 
@@ -270,7 +254,7 @@ test.each([
   },
 );
 
-test('it replaces the keys while the data repository is out of reach, by the number of the keys alone', async () => {
+test('it writes no keys while the data repository is out of reach, by the number of the keys alone', async () => {
   const ctx = setupTest();
 
   ctx.stage(40, 100);
@@ -287,7 +271,7 @@ test('it replaces the keys while the data repository is out of reach, by the num
 
   expect({ receipt: ctx.readReceipt(41), keys: ctx.keys.readMarks() }).toMatchObject({
     receipt: { outcome: 'failed', failure: 'no answer' },
-    keys: [{ publish: 2, logSeq: 200 }],
+    keys: [{ publish: 1, logSeq: 100 }],
   });
 });
 
@@ -536,7 +520,7 @@ test('it ships nothing of a new store over the keys of another one, and says how
   });
 });
 
-test('it replaces the keys with those of a store that was restored from their backup', async () => {
+test('it also keeps the keys of a store that was restored from their backup', async () => {
   const ctx = setupTest();
 
   ctx.stage(40, 100);
@@ -552,7 +536,7 @@ test('it replaces the keys with those of a store that was restored from their ba
 
   expect({ receipt: ctx.readReceipt(41), keys: ctx.keys.readIDs() }).toStrictEqual({
     receipt: { format: 1, set: 41, outcome: 'published', publish: 2 },
-    keys: ['keys-2'],
+    keys: ['keys-1', 'keys-2'],
   });
 });
 
@@ -602,198 +586,124 @@ test('it keeps the keys that another nixie writes while the set ships', async ()
   });
 });
 
-test('it removes the data of a set nixie took back, also when it fails to remove the keys', async () => {
-  const ctx = setupTest();
-
-  ctx.stage(40, 100);
-
-  await ctx.run();
-
-  ctx.stage(41, 200);
-
-  ctx.data.setHookAt('writePaths', 1, () => {
-    ctx.writeFloor(41);
-  });
-
-  ctx.keys.setHookAt('removeSnapshots', 1, () => {
-    throw new RepositoryError('no answer');
-  });
-
-  await expect(ctx.run()).rejects.toThrow('no answer');
-
-  expect(ctx.data.readIDs()).toStrictEqual(['data-1-finished']);
-});
-
-test('it publishes the next set once storage answers again, after a forget withdrew the first set and its data could not be removed', async () => {
-  const ctx = setupTest();
-
-  ctx.stage(1, 100);
-
-  ctx.data.setHook((call) => {
-    if (call === 'writePaths') {
-      ctx.writeFloor(1);
-    }
-
-    if (call === 'removeSnapshots') {
-      throw new RepositoryError('no answer');
-    }
-  });
-
-  await expect(ctx.run()).rejects.toThrow('no answer');
-
-  ctx.data.setHook(() => {});
-  ctx.stage(2, 200);
-
-  await ctx.run();
-
-  expect(ctx.readReceipt(2)).toStrictEqual({
-    format: 1,
-    set: 2,
-    outcome: 'published',
-    publish: expect.any(Number),
-  });
-});
-
-// What a withdraw leaves when it is cut short: a killed job throws a plain error, and storage a
-// RepositoryError.
-test.each<[left: string, failing: readonly ('data' | 'keys')[], error: Error]>([
-  ['its data, by a kill', ['data'], new Error('killed')],
-  ['its keys, by a kill', ['keys'], new Error('killed')],
-  ['its data and its keys, by a kill', ['data', 'keys'], new Error('killed')],
-  ['its data, by storage', ['data'], new RepositoryError('no answer')],
-  ['its keys, by storage', ['keys'], new RepositoryError('no answer')],
-  ['its data and its keys, by storage', ['data', 'keys'], new RepositoryError('no answer')],
-])(
-  'it takes nothing of a withdrawn first set for a backup, and clears it with the next set, when the withdraw leaves %s',
-  async (_left, failing, error) => {
-    const ctx = setupTest();
-
-    ctx.stage(1, 100);
-
-    ctx.data.setHook((call) => {
-      if (call === 'writePaths') {
-        ctx.writeFloor(1);
-      }
-
-      if (call === 'removeSnapshots' && failing.includes('data')) {
-        throw error;
-      }
-    });
-
-    ctx.keys.setHook((call) => {
-      if (call === 'removeSnapshots' && failing.includes('keys')) {
-        throw error;
-      }
-    });
-
-    await expect(ctx.run()).rejects.toThrow(error.message);
-
-    const cutShort = await ctx.readPair();
-
-    ctx.data.setHook(() => {});
-    ctx.keys.setHook(() => {});
-    ctx.stage(2, 200);
-
-    await ctx.run();
-
-    expect({
-      cutShort: cutShort.kind,
-      receipt: ctx.readReceipt(2),
-      data: ctx.data.readMarks().map((mark) => mark?.logSeq),
-      keys: ctx.keys.readMarks().map((mark) => mark?.logSeq),
-      pair: await ctx.readPair(),
-    }).toStrictEqual({
-      cutShort: 'refused',
-      receipt: { format: 1, set: 2, outcome: 'published', publish: 2 },
-      data: [200],
-      keys: [200],
-      pair: expect.objectContaining({ kind: 'picked' }),
-    });
-  },
-);
-
-test.each<[left: string, failing: readonly ('data' | 'keys')[], error: Error]>([
-  ['its data, by a kill', ['data'], new Error('killed')],
-  ['its keys, by a kill', ['keys'], new Error('killed')],
-  ['its data and its keys, by a kill', ['data', 'keys'], new Error('killed')],
-  ['its data, by storage', ['data'], new RepositoryError('no answer')],
-  ['its keys, by storage', ['keys'], new RepositoryError('no answer')],
-  ['its data and its keys, by storage', ['data', 'keys'], new RepositoryError('no answer')],
-])(
-  'it clears a withdrawn later set with the next one, and keeps the backup before it, when the withdraw leaves %s',
-  async (_left, failing, error) => {
-    const ctx = setupTest();
-
-    ctx.stage(1, 100);
-
-    await ctx.run();
-
-    ctx.stage(2, 200);
-
-    ctx.data.setHook((call) => {
-      if (call === 'writePaths') {
-        ctx.writeFloor(2);
-      }
-
-      if (call === 'removeSnapshots' && failing.includes('data')) {
-        throw error;
-      }
-    });
-
-    ctx.keys.setHook((call) => {
-      if (call === 'removeSnapshots' && failing.includes('keys')) {
-        throw error;
-      }
-    });
-
-    await expect(ctx.run()).rejects.toThrow(error.message);
-
-    ctx.data.setHook(() => {});
-    ctx.keys.setHook(() => {});
-    ctx.stage(3, 300);
-
-    await ctx.run();
-
-    expect({
-      receipt: ctx.readReceipt(3),
-      data: ctx.data.readMarks().map((mark) => mark?.logSeq),
-      keys: ctx.keys.readMarks().map((mark) => mark?.logSeq),
-    }).toStrictEqual({
-      receipt: { format: 1, set: 3, outcome: 'published', publish: expect.any(Number) },
-      data: [100, 300],
-      keys: [300],
-    });
-  },
-);
-
-test('it fetches the backup before a withdrawn set whose data stayed behind', async () => {
+test('it leaves older keys in place when given another data repository', async () => {
   const ctx = setupTest();
 
   ctx.stage(1, 100);
 
   await ctx.run();
 
+  const other = createTestRepository('other');
+
   ctx.stage(2, 200);
 
-  ctx.data.setHook((call) => {
-    if (call === 'writePaths') {
-      ctx.writeFloor(2);
-    }
-
-    if (call === 'removeSnapshots') {
-      throw new RepositoryError('no answer');
-    }
-  });
-
-  await expect(ctx.run()).rejects.toThrow('no answer');
+  await runPublish(
+    { data: other, keys: ctx.keys },
+    {
+      backupDir: ctx.backupDir,
+      filesDir: ctx.filesDir,
+      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+    },
+  );
 
   const pair = await ctx.readPair();
 
   expect(pair).toMatchObject({
     kind: 'picked',
-    keys: { mark: { logSeq: 100 } },
-    data: { mark: { logSeq: 100 } },
+    keys: { snapshotID: 'keys-1' },
+    data: { snapshotID: 'data-1-finished' },
   });
+});
+
+test('it keeps the legacy keys while any older data still needs them', async () => {
+  const ctx = setupTest();
+
+  ctx.keys.add({
+    snapshotID: 'legacy-keys',
+    paths: ['/keys.db'],
+    isUnfinished: false,
+    mark: buildMockSnapshotMark({ publish: 2, logSeq: 100 }),
+  });
+
+  ctx.data.add({
+    snapshotID: 'legacy-data',
+    paths: [],
+    isUnfinished: false,
+    mark: buildMockSnapshotMark({ publish: 1, logSeq: 50 }),
+  });
+
+  ctx.stage(3, 200);
+
+  await ctx.run();
+
+  const before = ctx.keys.readIDs();
+
+  ctx.data.setHook(async (call) => {
+    if (call === 'removeOldSnapshots') {
+      await ctx.data.removeSnapshots(['legacy-data']);
+    }
+  });
+
+  ctx.stage(4, 300);
+
+  await ctx.run();
+
+  expect({ before, after: ctx.keys.readIDs() }).toStrictEqual({
+    before: ['legacy-keys', 'keys-1'],
+    after: ['keys-1', 'keys-2'],
+  });
+});
+
+test('it rotates only the keys of data removed by retention', async () => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+  ctx.stage(2, 200);
+
+  await ctx.run();
+
+  ctx.data.setHook(async (call) => {
+    if (call === 'removeOldSnapshots') {
+      await ctx.data.removeSnapshots(['data-1-finished']);
+    }
+  });
+
+  ctx.stage(3, 300);
+
+  await ctx.run();
+
+  expect(ctx.keys.readIDs()).toStrictEqual(['keys-2', 'keys-3']);
+});
+
+test.each([
+  ['writePaths', ['keys-1', 'keys-2', 'keys-3']],
+  ['finishSnapshot', ['keys-1', 'keys-3']],
+] as const)('it can fetch the earlier pair after a kill at %s', async (step, left) => {
+  const ctx = setupTest();
+
+  ctx.stage(1, 100);
+
+  await ctx.run();
+
+  ctx.data.setHookAt(step, 1, () => {
+    throw new Error('killed');
+  });
+
+  ctx.stage(2, 200);
+
+  await expect(ctx.run()).rejects.toThrow('killed');
+
+  const pair = await ctx.readPair();
+
+  expect(pair).toMatchObject({
+    kind: 'picked',
+    data: { snapshotID: 'data-1-finished' },
+    keys: { snapshotID: 'keys-1' },
+  });
+
+  await ctx.run();
+
+  expect(ctx.keys.readIDs()).toStrictEqual(left);
 });
 
 test('it publishes after a first set whose data reached storage in a write that failed', async () => {
@@ -803,8 +713,6 @@ test('it publishes after a first set whose data reached storage in a write that 
 
   ctx.data.setHook((call) => {
     if (call === 'writePaths') {
-      ctx.writeFloor(1);
-
       ctx.data.add({
         snapshotID: 'stray',
         paths: [],
@@ -906,6 +814,13 @@ test('it fails a set while storage keeps the bytes of the older keys, and publis
   await ctx.run();
 
   ctx.stage(2, 200);
+
+  ctx.data.setHook(async (call) => {
+    if (call === 'removeOldSnapshots') {
+      await ctx.data.removeSnapshots(['data-1-finished']);
+    }
+  });
+
   ctx.keys.setRefusesDeletes(true);
 
   await ctx.run();
@@ -948,61 +863,6 @@ test('it publishes a set while storage keeps the bytes of older data', async () 
     outcome: 'published',
     publish: 2,
   });
-});
-
-test('it fails the withdraw of a set while storage keeps the bytes of its keys, and each set until they go', async () => {
-  const ctx = setupTest();
-
-  ctx.stage(1, 100);
-  ctx.keys.setRefusesDeletes(true);
-
-  ctx.data.setHookAt('writePaths', 1, () => {
-    ctx.writeFloor(1);
-  });
-
-  await expect(ctx.run()).rejects.toThrow('storage still holds keys that the job removed');
-
-  ctx.stage(2, 200);
-
-  await ctx.run();
-
-  ctx.stage(3, 300);
-  ctx.keys.setRefusesDeletes(false);
-
-  await ctx.run();
-
-  expect([ctx.readReceipt(1), ctx.readReceipt(2), ctx.readReceipt(3)]).toStrictEqual([
-    null,
-    {
-      format: 1,
-      set: 2,
-      outcome: 'failed',
-      failure:
-        'storage still holds keys that the job removed; let the job delete from the key repository',
-    },
-    { format: 1, set: 3, outcome: 'published', publish: expect.any(Number) },
-  ]);
-});
-
-test('it fails the withdraw of a set whose key snapshot storage kept', async () => {
-  const ctx = setupTest();
-
-  ctx.stage(1, 100);
-
-  ctx.data.setHookAt('writePaths', 1, () => {
-    ctx.writeFloor(1);
-  });
-
-  const running = runPublish(
-    { data: ctx.data, keys: { ...ctx.keys, removeSnapshots: () => Promise.resolve() } },
-    {
-      backupDir: ctx.backupDir,
-      filesDir: ctx.filesDir,
-      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
-    },
-  );
-
-  await expect(running).rejects.toThrow('storage still holds keys that the job removed');
 });
 
 test('it runs one command at a time on the key repository', async () => {
@@ -1049,7 +909,7 @@ test('it fails a first set whose key repository could not be pruned', async () =
   });
 });
 
-test('it fails a set whose data storage kept as unfinished, and still removes the older keys', async () => {
+test('it fails a set whose data storage kept as unfinished, and keeps the older keys', async () => {
   const ctx = setupTest();
 
   ctx.stage(1, 100);
@@ -1074,28 +934,7 @@ test('it fails a set whose data storage kept as unfinished, and still removes th
       outcome: 'failed',
       failure: 'the data repository kept the new data marked as unfinished',
     },
-    keys: ['keys-2'],
-  });
-});
-
-test("it removes its own snapshots when it can't read the floor after them, and throws", async () => {
-  const ctx = setupTest();
-
-  ctx.stage(40, 100);
-
-  await ctx.run();
-
-  ctx.stage(41, 200);
-
-  ctx.data.setHookAt('writePaths', 1, () => {
-    writeFileSync(join(ctx.backupDir, 'floor.json'), 'gate');
-  });
-
-  await expect(ctx.run()).rejects.toThrow("floor.json in the backup folder can't be read");
-
-  expect({ data: ctx.data.readIDs(), keys: ctx.keys.readIDs() }).toStrictEqual({
-    data: ['data-1-finished'],
-    keys: ['keys-1'],
+    keys: ['keys-1', 'keys-2'],
   });
 });
 

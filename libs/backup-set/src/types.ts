@@ -17,6 +17,9 @@ export interface CopyMark {
 
 export interface Manifest extends CopyMark {
   readonly format: 1;
+
+  // The set includes any external files. Older sets need the live files folder.
+  readonly stagedFiles?: true;
   readonly set: number;
   readonly why: 'schedule' | 'forget' | 'asked';
   readonly stagedAtMs: number;

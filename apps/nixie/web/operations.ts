@@ -96,7 +96,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether a backup in storage still holds the key of what was last forgotten: complete when none does, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. A backup that {{ owner.name }} made by hand before the forget may still hold it. notice is what {{ owner.name }} sees above every page while a backup has failed or is late, and null when all is well.
+    // Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. Restoring a backup can bring back records forgotten since it was made. Delete older copies to prevent that. notice is what {{ owner.name }} sees above every page while a backup has failed or is late, and null when all is well.
     // effects: backups.read
     readonly 'backups.read': {
       readonly input: Readonly<Record<string, never>>;
@@ -120,7 +120,6 @@ declare module '@heynixie/contract' {
               // field: time
               readonly atMs: number;
             } | null;
-            readonly forget: 'pending' | 'failed' | 'complete' | 'unknown';
             readonly notice: {
               readonly cause: 'failed' | 'late';
 
@@ -131,7 +130,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Asks for a backup now, and returns before it is made. Use it when {{ owner.name }} asks for a backup, or before a risky change. To see how it went, use backups_read. Backups already run on a schedule and after each forget, so you rarely need it. It refuses when backups are off, while an earlier one waits to be sent, and while nixie waits to be resumed after a restore.
+    // Asks for a backup now, and returns before it is made. Use it when {{ owner.name }} asks for a backup, or before a risky change. To see how it went, use backups_read. Backups already run on a schedule, so you rarely need it. It refuses when backups are off, while an earlier one waits to be sent, and while nixie waits to be resumed after a restore.
     // effects: backups.stage
     readonly 'backups.stage': {
       readonly input: Readonly<Record<string, never>>;

@@ -1,4 +1,6 @@
-// Apart from the other tags, because the removal of old snapshots names the newest by it.
-export function formatPublishTag(publish: number): string {
-  return `publish-${String(publish)}`;
+import type { SnapshotMark } from '../types.ts';
+
+// Retention protects the newest data even if the clock moved back.
+export function formatPublishTag(mark: SnapshotMark): string {
+  return `${mark.paired === true ? 'paired-' : ''}publish-${String(mark.publish)}`;
 }

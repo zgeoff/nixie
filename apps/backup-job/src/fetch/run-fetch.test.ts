@@ -44,8 +44,8 @@ function setupTest() {
         retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
       });
     },
-    fetch: () =>
-      runFetch(repositories, { to, dataSnapshotID: null, backupDir: null, filesDir: null }),
+    fetch: (dataSnapshotID: string | null = null) =>
+      runFetch(repositories, { to, dataSnapshotID, backupDir: null, filesDir: null }),
     runBeside: (name: string) =>
       runFetch(repositories, {
         to: join(folder, name),
@@ -81,6 +81,16 @@ test('it fetches the newest pair with the files into a new folder', async () => 
     },
     hasPartial: false,
   });
+});
+
+test('it fetches the named copy with its own keys after a later publication', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+  await ctx.publish(2, 200);
+  await ctx.fetch('data-1-finished');
+
+  expect(ctx.readFetched()).toMatchObject({ data: 'data at 100', keys: 'keys at 100' });
 });
 
 test('it picks again when a publish lands during the fetch', async () => {
@@ -123,7 +133,7 @@ test('it gives up when a newer backup lands during each try', async () => {
     ended: {
       kind: 'refused',
       reason: 'keys-replaced',
-      detail: 'a newer backup replaced the keys during each try; try again',
+      detail: 'the selected backup changed during each try; try again',
     },
     isThere: false,
   });

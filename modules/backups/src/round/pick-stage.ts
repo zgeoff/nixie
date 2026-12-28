@@ -5,11 +5,8 @@ export interface StageFacts {
   readonly nowMs: number;
   readonly everyMs: number;
 
-  // The position of the last forget in the log, or 0.
-  readonly lastForgetSeq: number;
-
   // The newest set that wasn't withdrawn.
-  readonly newest: Pick<NumberedSet, 'state' | 'logSeq' | 'stagedAtMs'> | null;
+  readonly newest: Pick<NumberedSet, 'state' | 'stagedAtMs'> | null;
   readonly isAsked: boolean;
 }
 
@@ -20,10 +17,6 @@ export function pickStage(facts: StageFacts): Manifest['why'] | null {
 
   if (newest?.state === 'staged') {
     return null;
-  }
-
-  if (facts.lastForgetSeq > (newest?.logSeq ?? 0)) {
-    return 'forget';
   }
 
   if (facts.isAsked) {

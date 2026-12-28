@@ -5,6 +5,7 @@ export const SET_FILES = {
   // The store without its keys.
   data: 'nixie.db',
   keys: 'keys.db',
+  files: 'files',
 
   // Written last, once the rest is on the disk, so a set without it was cut short.
   complete: 'complete',

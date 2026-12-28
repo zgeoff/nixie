@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import { SET_FILES, parseSetName } from '@heynixie/backup-set';
 import { toSettledResult } from '@zgeoff/std';
 import type { Repositories } from '../types.ts';
-import { pickNewestKeys, pickPair } from './pick-pair.ts';
+import { pickPair } from './pick-pair.ts';
 import type { MarkedSnapshot, PairRefusal } from './pick-pair.ts';
 
 export interface FetchRequest {
@@ -31,7 +31,7 @@ export type FetchedPair =
       readonly detail: string;
     };
 
-// A set that lands during a fetch removes the keys it copies, so it picks again.
+// Retention can rotate the selected pair during a fetch.
 const MAX_PICKS = 3;
 
 // Copies the keys and the data they fit into the folder, as nixie's own backup command writes one.
@@ -63,10 +63,19 @@ export async function copyPair(
     }
 
     const copied = await toSettledResult(copySnapshots(repositories, picked, places, request));
-    const relisted = await repositories.keys.listSnapshots();
 
-    // The keys that were copied may be gone from storage, or cut short here.
-    if (pickNewestKeys(relisted)?.snapshotID !== picked.keys.snapshotID) {
+    const [keys, data] = await Promise.all([
+      repositories.keys.listSnapshots(),
+      repositories.data.listSnapshots(),
+    ]);
+
+    const current = pickPair(keys, data, request.dataSnapshotID);
+
+    if (
+      current.kind !== 'picked' ||
+      current.keys.snapshotID !== picked.keys.snapshotID ||
+      current.data.snapshotID !== picked.data.snapshotID
+    ) {
       continue;
     }
 
@@ -84,7 +93,7 @@ export async function copyPair(
   return {
     kind: 'refused',
     reason: 'keys-replaced',
-    detail: 'a newer backup replaced the keys during each try; try again',
+    detail: 'the selected backup changed during each try; try again',
   };
 }
 

@@ -4,7 +4,6 @@ import type { BackupSource, BackupsOptions, CheckOutcome } from '../types.ts';
 export interface BackupsMemory {
   // Null until something first asks, which is as nixie starts.
   startedAtMs: number | null;
-  isLookGood: boolean;
   lastReceivedAtMs: number | null;
   lastCheck: CheckOutcome | null;
 

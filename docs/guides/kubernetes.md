@@ -88,10 +88,27 @@ cause. The component never changes that job once it exists, so delete it with `k
 ## Upgrade
 
 1. Read the release notes for a setting that came or went.
-2. Change the version of the component, and `image` with its digest, then run `pulumi up`.
+2. Suspend the old backup job before upgrading the server and job together. An old job that sends a
+   waiting copy can remove older keys.
+
+   ```bash
+   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":true}}'
+   kubectl --namespace nixie get jobs
+   ```
+
+   Wait for active backup jobs to finish before you continue.
+
+3. Change the version of the component and `image` with its digest. If you set `backup.image`,
+   update it too. Then run `pulumi up`.
 
    Expect: the StatefulSet updated, and your browser still signed in. A changed setting or secret
    restarts nixie the same way.
+
+4. Start the updated job schedule with
+   `kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'`.
+
+If you roll back, keep `backup.image` set to the new backup image so the old job can't remove keys.
+Resume the schedule once the old server starts.
 
 When the new release refuses to start, `pulumi up` waits for up to 30 minutes. Read why in
 `kubectl --namespace nixie logs nixie-0 --container nixie`, and press Ctrl+C. When the log says that
@@ -157,8 +174,13 @@ A restore replaces the store, and loses what nixie wrote since the backup. On a 
 [install](#install) first, with the root key and both passwords you kept, then restore in place of
 the empty store.
 
+The fetch uses each backup's own keys. If you
+[select an older snapshot](../runbooks/backup-and-restore.md#fetch-a-backup-from-storage) from an
+earlier release and its original keys are gone, the job checks the newest keys from those releases.
+It can't recover words whose keys were removed.
+
 1. Stop nixie and its backup job. When the cluster you lost still runs, stop both there too, because
-   a backup job that goes on can replace the keys in storage that you restore from:
+   a backup job that goes on can rotate away the backup you want:
 
    ```bash
    kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":true}}'
@@ -229,21 +251,6 @@ the empty store.
            - { name: tmp, emptyDir: {} }
    ```
 
-   On a new cluster only, add this container after `fetch`. It moves the empty store aside, because
-   nixie refuses to restore a backup over a store whose keys are newer:
-
-   ```yaml
-   - name: aside
-     image: <nixie_image>
-     command:
-       - sh
-       - -c
-       - '[ -d /data/aside ] || { mkdir /data/aside && mv /data/nixie.db* /data/aside/; }'
-     securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
-     volumeMounts:
-       - { name: data, mountPath: /data }
-   ```
-
 4. Read what the restore would do. It restores nothing yet, and the job fails on purpose:
 
    ```bash
@@ -251,12 +258,10 @@ the empty store.
    ```
 
    Expect: a `warning:` line for each thing you lose or that comes back, then
-   `refused unconfirmed:`. On a new cluster, what you forgot after the backup's keys were last sent
-   comes back, so forget it again.
+   `refused unconfirmed:`. Items you forgot after the backup can come back even on the same cluster.
+   [Delete older copies yourself](../runbooks/backup-and-restore.md#after-a-forget).
 
-   To cancel, go to step 6. On a new cluster, put the empty store back first, because nixie can't
-   start without one: change the last line of the `aside` container's `command` to
-   `'mv /data/aside/nixie.db* /data/ && rmdir /data/aside'`, then delete the job and apply it again.
+   To cancel, go to step 6.
 
 5. When you accept every warning, add `'--yes'` to the end of the `restore` container's `args`, and
    run the job again:
@@ -279,10 +284,9 @@ the empty store.
    kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
    ```
 
-7. Sign in again with a new code. nixie starts held. Check that this is the backup you want, because
-   you can
-   [go forward to a later one](../runbooks/backup-and-restore.md#go-forward-to-a-later-backup) only
-   until you resume. Then press **Resume nixie** in the banner, or run `nixie resume` in the pod as
+7. Sign in again with a new code. nixie starts held. Check that this is the backup you want. You can
+   [go forward to a later one](../runbooks/backup-and-restore.md#go-forward-to-a-later-backup) while
+   you still have it. Then press **Resume nixie** in the banner, or run `nixie resume` in the pod as
    step 6 of [Install](#install) runs `nixie enrol-code`.
 
 ## Remove it

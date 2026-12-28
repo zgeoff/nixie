@@ -474,7 +474,7 @@ export const controlRoutes = {
   restoreBackup: {
     path: '/control/restore-backup',
 
-    // setStoreAside restores with the backup's own keys, as a backup newer than the store needs
+    // setStoreAside simulates restoring onto a fresh installation
     input: z.strictObject({
       snapshot: z.string().min(1),
       setStoreAside: z.boolean().optional(),

@@ -9,7 +9,7 @@ const argsSchema = z.object({
   filesDir: z.string(),
   backupDir: z.string(),
   rootKeyPath: z.string(),
-  step: z.enum(['writeCopy', 'restoreCopy', 'writeMissingFiles', 'removeSets', 'moveStore']),
+  step: z.enum(['restoreCopy', 'writeMissingFiles', 'removeSets', 'moveStore']),
 });
 
 const { step, ...paths } = argsSchema.parse(JSON.parse(process.argv[2] ?? ''));
@@ -28,13 +28,6 @@ await restoreBackup(
   },
   {
     ...RESTORE_STEPS,
-    writeCopy: async (store, request) => {
-      const mark = await RESTORE_STEPS.writeCopy(store, request);
-
-      killAfter('writeCopy');
-
-      return mark;
-    },
     restoreCopy: async (request) => {
       const joined = await RESTORE_STEPS.restoreCopy(request);
 

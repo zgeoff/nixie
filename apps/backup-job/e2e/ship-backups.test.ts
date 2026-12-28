@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseReceipt } from '@heynixie/backup-set';
+import { SET_FILES, parseReceipt } from '@heynixie/backup-set';
 import { writeQuickRepository } from '@heynixie/backup-set/test-utils';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -136,6 +136,14 @@ async function setupTest() {
       return listed;
     },
     stage: (set: number, logSeq: number) => writeStagedSet(backupDir, { set, logSeq }),
+    stageWithFiles: (set: number, logSeq: number) => {
+      const staged = writeStagedSet(backupDir, { set, logSeq, stagedFiles: true });
+      const files = join(staged, SET_FILES.files);
+
+      mkdirSync(files);
+
+      return files;
+    },
     writeFile: (name: string, text: string) => {
       writeFileSync(join(filesDir, name), text);
     },
@@ -157,7 +165,7 @@ async function setupTest() {
 }
 
 test.skipIf(isResticMissing)(
-  'it keeps the newest key snapshot alone and prunes the blob of every older one, while the data repo keeps both',
+  'it keeps the keys of both the legacy backup and the new pair',
   async () => {
     const ctx = await setupTest();
 
@@ -182,17 +190,17 @@ test.skipIf(isResticMissing)(
     }).toStrictEqual({
       exitCode: 0,
       receipt: { format: 1, set: 2, outcome: 'published', publish: 2 },
-      blobs: ['keys at 200'],
+      blobs: expect.toIncludeSameMembers(['keys at 100', 'keys at 200']),
       data: [
         expect.objectContaining({ tags: expect.toIncludeAllMembers(['publish-1']) }),
-        expect.objectContaining({ tags: expect.toIncludeAllMembers(['publish-2']) }),
+        expect.objectContaining({ tags: expect.toIncludeAllMembers(['paired-publish-2']) }),
       ],
     });
   },
 );
 
 test.skipIf(isResticMissing)(
-  'it publishes the next set, and leaves no key of the first, after a job was killed while it withdrew the first',
+  'it publishes the next set, and leaves no key of the first, after a legacy job was killed withdrawing it',
   async () => {
     const ctx = await setupTest();
 
@@ -226,7 +234,14 @@ test.skipIf(isResticMissing)(
       blobs: ['keys at 200'],
       data: [
         expect.objectContaining({
-          tags: ['publish-2', 'seq-200', 'copy-copy-2', 'set-2', 'why-schedule', 'line-0-0-first'],
+          tags: [
+            'paired-publish-2',
+            'seq-200',
+            'copy-copy-2',
+            'set-2',
+            'why-schedule',
+            'line-0-0-first',
+          ],
         }),
       ],
     });
@@ -240,11 +255,14 @@ test.skipIf(isResticMissing)(
 
     ctx.writeQuickRepositories();
 
-    await seedPublishedSet(ctx.repositories, {
-      publish: 1,
-      logSeq: 100,
-      folder: join(ctx.folder, 'earlier'),
-    });
+    // The next publication removes this incomplete upload and its keys.
+    const first = writeStagedSet(join(ctx.folder, 'earlier'), { set: 1, logSeq: 100 });
+    const mark = buildMockSnapshotMark({ paired: true });
+
+    await Promise.all([
+      ctx.repositories.data.writePaths([join(first, 'nixie.db')], mark),
+      ctx.repositories.keys.writeFile(join(first, 'keys.db'), 'keys.db', mark),
+    ]);
 
     ctx.stage(2, 200);
 
@@ -312,10 +330,12 @@ test.skipIf(isResticMissing)(
     ctx.writeQuickRepositories();
 
     const to = join(ctx.folder, 'fetched');
+    const files = ctx.stageWithFiles(1, 100);
 
-    ctx.writeFile('kettle', 'sealed kettle');
-    ctx.writeFile('spade.partial', 'sealed spa');
-    ctx.stage(1, 100);
+    writeFileSync(join(files, 'kettle'), 'sealed kettle');
+    writeFileSync(join(files, 'spade.partial'), 'sealed spa');
+
+    ctx.writeFile('kettle', 'later live contents');
 
     await ctx.runJob(['run']);
 
@@ -419,10 +439,11 @@ test.skipIf(isResticMissing)(
       lines: [
         { ...shipped, repository: 'data', set: 1, publish: 1 },
         { ...shipped, repository: 'data', set: 2, publish: 2 },
+        { ...shipped, repository: 'key', set: 1, publish: 1 },
         { ...shipped, repository: 'key', set: 2, publish: 2 },
       ],
       data: 'data at 100',
-      keys: 'keys at 200',
+      keys: 'keys at 100',
     });
   },
 );

@@ -16,11 +16,8 @@ export interface BackupSource {
   readonly everyMs: number;
   readonly staging: BackupStaging;
 
-  // Copies the store into a folder that doesn't exist yet.
-  readonly copyStore: (folder: string) => Promise<CopyMark>;
-
-  // Whether files that nixie keeps are gone from their folder.
-  readonly probeLacksFiles: () => Promise<boolean>;
+  // Copies the store and the files it names before the set is marked complete.
+  readonly copyStore: (folder: string) => Promise<CopyMark & { readonly lacksFiles: boolean }>;
 
   // The line of history the store is on, or null before its first copy.
   readonly readLineID: () => Promise<string | null>;
@@ -30,7 +27,7 @@ export interface BackupSource {
 }
 
 export interface BackupsOptions {
-  // Null turns every backup off, also after a forget.
+  // Null turns every backup off.
   readonly source: BackupSource | null;
 
   // The host's own clock, which tells how late a backup is.

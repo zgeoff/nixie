@@ -4,7 +4,7 @@ import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
-import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
+import { writeStoreCopy } from '../write-store-copy.ts';
 import { parseCopyName } from './parse-copy-name.ts';
 import type { CopyName } from './parse-copy-name.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
@@ -106,7 +106,7 @@ const KEPT_COPIES = 3;
 
 // The copy just taken stays even when copies of a higher version sit beside it, as they do after a
 // restore of older data. Beside it stay the last 2 others of its own version, which hold other data,
-// and the 2 of the highest versions among the rest. Only the copy just taken keeps its keys.
+// and the 2 of the highest versions among the rest.
 function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
   const parent = dirname(request.dataPath);
   const copies = readCopies(request.dataPath);
@@ -122,9 +122,7 @@ function removeOtherCopies(request: UpgradeCopyRequest, folder: string): void {
   for (const copy of others) {
     const path = join(parent, copy.name);
 
-    if (kept.has(copy)) {
-      rmSync(join(path, COPY_FILES.apart), { force: true });
-    } else {
+    if (!kept.has(copy)) {
       rmSync(path, { recursive: true, force: true });
     }
   }

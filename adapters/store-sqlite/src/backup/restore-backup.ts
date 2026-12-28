@@ -1,7 +1,9 @@
+import { Database } from 'bun:sqlite';
 import { existsSync, realpathSync, renameSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { SHARED_FILES } from '@heynixie/backup-set';
 import { toErrorFields } from '@heynixie/logger';
+import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
 import { match } from 'ts-pattern';
 import { createFolderFlushed } from '../files-folder/create-folder-flushed.ts';
@@ -9,13 +11,14 @@ import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
-import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
+import { COPY_FILES } from '../write-store-copy.ts';
 import { buildFailureRefusal } from './build-failure-refusal.ts';
 import { buildUnreadableRefusal } from './build-unreadable-refusal.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { formatShellWord } from './format-shell-word.ts';
 import { isInside } from './is-inside.ts';
 import { isSystemError } from './is-system-error.ts';
+import { parseCopyName } from './parse-copy-name.ts';
 import { readEveryByte } from './read-every-byte.ts';
 import { readFoldersIssue } from './read-folders-issue.ts';
 import { readStagedSets } from './read-staged-sets.ts';
@@ -33,16 +36,13 @@ export const RESTORE_STEPS: RestoreSteps = {
   openLock: openWriterLock,
   readBytes: readEveryByte,
   openStore: openSqliteStore,
-  writeCopy: writeStoreCopy,
   restoreCopy: restoreStoreCopy,
   writeMissingFiles,
   removeSets: removeStagedSets,
   moveStore: renameSync,
 };
 
-// Restores a backup with nixie stopped, with the newest keys there are: a fresh copy of the store
-// at the data path, or the backup's own when there is none. Unconfirmed, it warns of what the restore
-// would lose or bring back, and changes nothing.
+// Unconfirmed, warn about replacing the store with the backup and change nothing.
 export async function restoreBackup(
   request: BackupRestoreRequest,
   steps: RestoreSteps = RESTORE_STEPS,
@@ -106,11 +106,13 @@ async function runRestoreSteps(
     };
   }
 
-  if (!hasLive && !existsSync(backupKeys)) {
+  const hasKeys = existsSync(backupKeys);
+
+  if (!hasKeys && !(hasLive && probeEarlierUpgrade(request.dataPath, from, backupData))) {
     return {
       kind: 'refused',
       reason: 'no-keys',
-      detail: `${from} holds no ${COPY_FILES.apart}, and no store at ${request.dataPath} gives newer keys; name a folder that nixie backup wrote`,
+      detail: `${from} holds no ${COPY_FILES.apart}; name a folder that nixie backup wrote`,
     };
   }
 
@@ -171,11 +173,17 @@ async function runRestoreSteps(
   const filesCopy =
     hasFiles && request.filesDir !== null ? { from: backupFiles, to: request.filesDir } : null;
 
-  const warning = hasLive
-    ? `warning: the restore replaces the store at ${request.dataPath} with the backup in ${from}, and what nixie wrote since the backup is lost; what you forgot since the backup stays forgotten, because the restore keeps the store's newer keys`
-    : `warning: there is no store at ${request.dataPath}, so the restore uses the keys in the backup, and anything you forgot after the backup comes back`;
+  if (hasKeys) {
+    const warning = hasLive
+      ? `warning: the restore replaces the store at ${request.dataPath} with the backup in ${from}, and what nixie wrote since the backup is lost; anything you forgot after the backup comes back`
+      : `warning: there is no store at ${request.dataPath}, so the restore uses the keys in the backup, and anything you forgot after the backup comes back`;
 
-  request.warn(warning);
+    request.warn(warning);
+  } else {
+    request.warn(
+      `warning: the restore replaces the store at ${request.dataPath} with an older upgrade copy and loses later writes. It uses only the keys this store still has and starts held`,
+    );
+  }
 
   if (filesCopy !== null) {
     request.warn(
@@ -220,7 +228,7 @@ async function runRestoreSteps(
         files: {
           from,
           backupData,
-          backupKeys,
+          backupKeys: hasKeys ? backupKeys : null,
           hasLive,
           filesCopy,
         },
@@ -245,6 +253,41 @@ function readAccessIssue(path: string): string | null {
 
     // A path through a file leads to no backup, whoever reads it.
     return 'code' in error && error.code === 'ENOTDIR' ? null : error.message;
+  }
+}
+
+// Only older upgrade copies lost their keys after a successful start. The join checks
+// the history and rejects a paired mark again on the actual data it restores.
+function probeEarlierUpgrade(dataPath: string, from: string, data: string): boolean {
+  const folder = realpathSync(from);
+
+  if (
+    dirname(folder) !== realpathSync(dirname(dataPath)) ||
+    parseCopyName(basename(dataPath), basename(folder)) === null
+  ) {
+    return false;
+  }
+
+  try {
+    const copy = new Database(data, { readonly: true });
+
+    try {
+      return (
+        copy
+          .query(
+            "select count(*) from pragma_table_info(?) having group_concat(name) = 'copy_id,taken_at_ms,seq,lines'",
+          )
+          .get(COPY_MARK_TABLE) !== null
+      );
+    } finally {
+      copy.close();
+    }
+  } catch (error) {
+    if (!isSystemError(error)) {
+      throw error;
+    }
+
+    return false;
   }
 }
 

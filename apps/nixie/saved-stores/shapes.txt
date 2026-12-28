@@ -1114,6 +1114,7 @@ threads.opened clear{cause:[],feature:string,inheritedUses:[],kind:string,starte
 threads.opened clear{cause:[{id:string,type:string}],feature:string,followed:{kind:string,limits:[],operations:null},inheritedUses:[],kind:string,startedBy:string,withheld:[]} payload{} references[for:threads.thread] attachments[]
 threads.opened clear{cause:[{id:string,type:string}],feature:string,inheritedUses:[],kind:string,startedBy:string,withheld:[]} payload{} references[for:calls.call] attachments[]
 threads.opened clear{cause:[{id:string,type:string}],feature:string,inheritedUses:[],kind:string,startedBy:string,withheld:[]} payload{} references[for:tasks.task] attachments[]
+threads.restored clear{copiedAtMs:number,threads:[]} payload{} references[] attachments[]
 threads.restored clear{copiedAtMs:number,threads:[{hasOpenRun:boolean,hasOpenStep:boolean,kind:string,openActions:number,threadID:string}]} payload{} references[] attachments[]
 threads.run-began clear{onlyUses:[],operations:null,run:{id:string,type:string}} payload{} references[] attachments[]
 threads.run-began clear{onlyUses:[{in:[],type:string}],operations:[string],run:{id:string,type:string}} payload{} references[] attachments[]

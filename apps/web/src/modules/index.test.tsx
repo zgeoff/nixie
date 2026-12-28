@@ -39,15 +39,19 @@ import { UnsentProvider } from '../system/unsent/unsent-provider.tsx';
 import {
   buildMomentsModule,
   buildNotebookModule,
+  buildWalletModule,
+  callsModule,
   codeModule,
   computerModule,
   conversationModule,
   filesModule,
+  imagesModule,
   instructionsModule,
   placesModule,
   recordingsModule,
   remindersModule,
   rulesModule,
+  screensModule,
   tasksModule,
 } from './index.ts';
 
@@ -60,6 +64,33 @@ test.each([
   const watches = [...(computerModule.watches ?? []), ...(conversationModule.watches ?? [])];
 
   expect(collectWatchedOperations(watches, 'events.erased', row.subject)).toStrictEqual(row.reads);
+});
+
+test.each([
+  { subject: 'moments.moment', reads: ['moments.find', 'moments.read'] },
+  { subject: 'moments.tool-use', reads: ['moments.read'] },
+  { subject: 'threads.message', reads: ['moments.read'] },
+  { subject: 'memory.item', reads: ['moments.read', 'moments.find-items'] },
+  { subject: 'kernel.action', reads: [] },
+])('it refreshes only moment reads that depend on an erased $subject', (row) => {
+  const memory = { module: 'memory', type: 'memory.item', to: '/memory' };
+  const watches = buildMomentsModule({ memory }).watches ?? [];
+
+  expect(collectWatchedOperations(watches, 'events.erased', row.subject)).toStrictEqual(row.reads);
+});
+
+test('it refreshes file reads and widget text without refreshing unrelated lists on file erasure', () => {
+  const wallet = buildWalletModule({ cardsPage: '/cards', linkPayer: () => null });
+
+  const watches = [filesModule, screensModule, imagesModule, callsModule, wallet].flatMap(
+    (module) => module.watches ?? [],
+  );
+
+  expect(collectWatchedOperations(watches, 'events.erased', 'files.file')).toStrictEqual([
+    'files.list',
+    'files.open',
+    'screens.read-widget',
+  ]);
 });
 
 test('it forgets a task message in a moment even when the conversation is installed', async () => {

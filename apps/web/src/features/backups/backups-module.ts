@@ -5,12 +5,7 @@ import { ForgetBackupLine } from './forget-backup-line.tsx';
 export const backupsModule: WebModule<'backups'> = {
   name: 'backups',
   needs: ['backups.read'],
-  watches: [
-    { eventKindPrefix: 'backups.', operations: ['backups.read'] },
-
-    // a forget leaves the backups behind at once, before nixie makes the next one
-    { eventKindPrefix: 'events.erased', operations: ['backups.read'] },
-  ],
+  watches: [{ eventKindPrefix: 'backups.', operations: ['backups.read'] }],
   Notice: BackupNotice,
   AfterForget: ForgetBackupLine,
 };

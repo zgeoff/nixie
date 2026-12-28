@@ -230,7 +230,7 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
         '--keep-monthly',
         String(retention.monthly),
         '--keep-tag',
-        formatPublishTag(newest.publish),
+        formatPublishTag(newest),
         '--prune',
       ]);
 

@@ -5,7 +5,7 @@ import { formatPublishTag } from './format-publish-tag.ts';
 // its place, because restic promises no order.
 export function formatTags(mark: SnapshotMark): readonly string[] {
   return [
-    formatPublishTag(mark.publish),
+    formatPublishTag(mark),
     `seq-${String(mark.logSeq)}`,
     `copy-${mark.copyID}`,
     `set-${String(mark.set)}`,

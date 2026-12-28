@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { SET_FILES, SHARED_FILES, formatSetName } from '@heynixie/backup-set';
 import { writeQuickRepository } from '@heynixie/backup-set/test-utils';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { resolveProgram } from '@zgeoff/rig/e2e';
-import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { run } from '@zgeoff/testing/process';
@@ -61,6 +61,22 @@ async function setupTest() {
         invariant(existsSync(join(backupDir, name, 'complete')), `set ${name} is not staged yet`);
       }),
 
+    // Stand in for the job on the preceding set. The stage command records the receipt first.
+    stageNext: async (set: number) => {
+      writeFileSync(
+        join(backupDir, formatSetName(set), SET_FILES.receipt),
+        JSON.stringify({ format: 1, set, outcome: 'published', publish: set }),
+      );
+
+      await runProgram('nixie', ['stage-backup'], {
+        NIXIE_DATA_PATH: dataPath,
+        NIXIE_ROOT_KEY_PATH: join(folder, 'root.key'),
+      });
+    },
+    writeLegacyFloor: () => {
+      writeFileSync(join(backupDir, SHARED_FILES.floor), JSON.stringify({ format: 1, set: 1 }));
+    },
+
     // Without them, the job makes its own, which each restic command takes half a second to open.
     writeQuickRepositories: () => {
       writeQuickRepository(join(folder, 'data-repository'), 'data-word');
@@ -108,7 +124,7 @@ async function setupTest() {
 }
 
 test.skipIf(isResticMissing)(
-  'it comes back on an empty host from a backup in the list of storage, with its messages and files, and without what was forgotten',
+  'it comes back on an empty host from a backup in the list of storage, with its messages and files, including a message forgotten after staging',
   async () => {
     const ctx = await setupTest();
 
@@ -120,7 +136,6 @@ test.skipIf(isResticMissing)(
 
     const client = ctx.nixie.connect(first, token);
 
-    // The set that the start stages, so that the forget replaces it.
     await ctx.waitForSet('000000000001');
 
     const fern = await encodeTestPicture({ width: 4, height: 3 }, 'png');
@@ -137,9 +152,15 @@ test.skipIf(isResticMissing)(
 
     invariant(kept.kind === 'done' && forgotten.kind === 'done', 'nixie took the messages');
 
-    // The forget replaces the set that the start staged, so the next one holds all of this.
-    await client.act('conversation.forget', { messageID: forgotten.value.messageID });
+    await ctx.stageNext(1);
     await ctx.waitForSet('000000000002');
+
+    const removed = await client.act('conversation.forget', {
+      messageID: forgotten.value.messageID,
+    });
+
+    invariant(removed.kind === 'done', 'the message was forgotten after staging');
+
     await first.stop();
     await ctx.runJob(['run']);
 
@@ -171,13 +192,16 @@ test.skipIf(isResticMissing)(
 
     expect({ file: openedBytes, messages: read.value }).toMatchObject({
       file: fern,
-      messages: [{ messageID: kept.value.messageID }, { state: 'forgotten' }],
+      messages: [
+        { messageID: kept.value.messageID },
+        { messageID: forgotten.value.messageID, text: 'Hide the trowel.' },
+      ],
     });
   },
 );
 
 test.skipIf(isResticMissing)(
-  'it says that a forget is out of the backups once storage has the next one',
+  'it ships the same waiting set after a forget and records its receipt',
   async () => {
     const ctx = await setupTest();
 
@@ -189,7 +213,6 @@ test.skipIf(isResticMissing)(
 
     const client = ctx.nixie.connect(first, token);
 
-    // The set that the start stages, so that the forget replaces it.
     await ctx.waitForSet('000000000001');
 
     const posted = await client.act('conversation.post', { text: 'Hide the trowel.' });
@@ -197,7 +220,6 @@ test.skipIf(isResticMissing)(
     invariant(posted.kind === 'done', 'nixie took the message');
 
     await client.act('conversation.forget', { messageID: posted.value.messageID });
-    await ctx.waitForSet('000000000002');
 
     const before = await client.act('backups.read', {});
 
@@ -212,19 +234,18 @@ test.skipIf(isResticMissing)(
 
       invariant(read.kind === 'done' && read.value.state === 'on', 'nixie makes backups');
       invariant(read.value.lastReceivedAtMs !== null, 'nixie has not seen the receipt yet');
-      invariant(read.value.forget !== 'unknown', 'the first look since the start is not over yet');
 
       return read;
     });
 
     expect({ before, after }).toMatchObject({
-      before: { value: { lastReceivedAtMs: null, forget: 'pending' } },
-      after: { value: { failure: null, forget: 'complete' } },
+      before: { value: { lastReceivedAtMs: null, waiting: { set: 1 } } },
+      after: { value: { failure: null, waiting: null } },
     });
   },
 );
 
-test('it opens no message you forgot from older data, because the newest keys lack its key', async () => {
+test('it restores a message forgotten after a backup and leaves out one forgotten before it', async () => {
   const ctx = await setupTest();
 
   await using first = await ctx.nixie.start(null);
@@ -233,7 +254,6 @@ test('it opens no message you forgot from older data, because the newest keys la
 
   const client = ctx.nixie.connect(first, token);
 
-  // The set that the start stages, so that the forget replaces it.
   await ctx.waitForSet('000000000001');
 
   const kept = await client.act('conversation.post', { text: 'Water the ferns.' });
@@ -245,16 +265,15 @@ test('it opens no message you forgot from older data, because the newest keys la
     'nixie took the messages',
   );
 
-  // This forget replaces the set that the start staged, so the next one holds the other messages.
   await client.act('conversation.forget', { messageID: early.value.messageID });
+  await ctx.stageNext(1);
   await ctx.waitForSet('000000000002');
 
   const pair = ctx.copyFromSet('000000000002', 'nixie.db');
 
   await client.act('conversation.forget', { messageID: hidden.value.messageID });
-  await ctx.waitForSet('000000000003');
 
-  ctx.copyFromSet('000000000003', 'keys.db');
+  ctx.copyFromSet('000000000002', 'keys.db');
 
   await first.stop();
 
@@ -271,19 +290,15 @@ test('it opens no message you forgot from older data, because the newest keys la
 
   expect(read.value).toMatchObject([
     { messageID: kept.value.messageID, text: 'Water the ferns.' },
-    { messageID: hidden.value.messageID, state: 'forgotten' },
+    { messageID: hidden.value.messageID, text: 'Hide the trowel.' },
     { messageID: early.value.messageID, state: 'forgotten' },
   ]);
 });
 
-test('it stages the next set above the floor once a copy older than the floor is restored and resumed', async () => {
+test('it stages above a legacy floor after a restore and resume', async () => {
   const ctx = await setupTest();
 
   await using first = await ctx.nixie.start(null);
-
-  const token = await ctx.nixie.enrol(first);
-
-  const client = ctx.nixie.connect(first, token);
 
   await ctx.waitForSet('000000000001');
 
@@ -291,15 +306,9 @@ test('it stages the next set above the floor once a copy older than the floor is
 
   const pair = ctx.copyFromSet('000000000001', 'keys.db');
 
-  const posted = await client.act('conversation.post', { text: 'Hide the trowel.' });
-
-  invariant(posted.kind === 'done', 'nixie took the message');
-
-  // The forget puts the floor over the first set.
-  await client.act('conversation.forget', { messageID: posted.value.messageID });
-  await ctx.waitForSet('000000000002');
   await first.stop();
 
+  ctx.writeLegacyFloor();
   ctx.removeStore();
 
   await ctx.restore(pair);
@@ -321,7 +330,7 @@ test('it stages the next set above the floor once a copy older than the floor is
   expect(read).toMatchObject({ value: { waiting: { set: 2 }, failure: null } });
 });
 
-test('it goes forward to a later backup before the resume, once the restored store is out of the way', async () => {
+test('it restores a later snapshot over an earlier one before resuming', async () => {
   const ctx = await setupTest();
 
   await using first = await ctx.nixie.start(null);
@@ -330,7 +339,6 @@ test('it goes forward to a later backup before the resume, once the restored sto
 
   const client = ctx.nixie.connect(first, token);
 
-  // The set that the start stages, so that the forget replaces it.
   await ctx.waitForSet('000000000001');
 
   const older = await client.act('conversation.post', { text: 'Water the ferns.' });
@@ -339,9 +347,12 @@ test('it goes forward to a later backup before the resume, once the restored sto
   invariant(older.kind === 'done' && hidden.kind === 'done', 'nixie took the messages');
 
   await client.act('conversation.forget', { messageID: hidden.value.messageID });
+  await ctx.stageNext(1);
   await ctx.waitForSet('000000000002');
 
   const earlier = ctx.copyFromSet('000000000002', 'nixie.db', 'earlier');
+
+  ctx.copyFromSet('000000000002', 'keys.db', 'earlier');
 
   const newer = await client.act('conversation.post', { text: 'Paint the gate.' });
   const alsoHidden = await client.act('conversation.post', { text: 'Lock the shed.' });
@@ -349,21 +360,17 @@ test('it goes forward to a later backup before the resume, once the restored sto
   invariant(newer.kind === 'done' && alsoHidden.kind === 'done', 'nixie took the messages');
 
   await client.act('conversation.forget', { messageID: alsoHidden.value.messageID });
+  await ctx.stageNext(2);
   await ctx.waitForSet('000000000003');
 
   const later = ctx.copyFromSet('000000000003', 'nixie.db', 'later');
 
   ctx.copyFromSet('000000000003', 'keys.db', 'later');
-  ctx.copyFromSet('000000000003', 'keys.db', 'earlier');
 
   await first.stop();
   await ctx.restore(earlier);
 
-  const refused = await toSettledResult(ctx.restore(later));
-
-  ctx.removeStore();
-
-  await ctx.restore(later);
+  const restored = await ctx.restore(later);
 
   await using second = await ctx.nixie.start(null);
 
@@ -372,10 +379,7 @@ test('it goes forward to a later backup before the resume, once the restored sto
 
   invariant(read.kind === 'done', 'nixie reads the conversation');
 
-  expect(refused).toMatchObject({
-    status: 'rejected',
-    reason: { message: expect.stringContaining('move the store aside first') },
-  });
+  expect(restored).toContain('nixie starts held');
 
   expect(read.value).toMatchObject([
     { messageID: older.value.messageID },

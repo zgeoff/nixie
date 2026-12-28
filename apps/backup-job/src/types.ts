@@ -11,6 +11,9 @@ export interface Retention {
 export interface SnapshotMark extends CopyMark {
   // Counted up in storage, so it never goes back, as a set's own number does after a restore.
   readonly publish: number;
+
+  // Absent on older snapshots whose keys were replaced on every publish.
+  readonly paired?: true;
   readonly set: number;
   readonly why: Manifest['why'];
 }
@@ -24,8 +27,7 @@ export interface Snapshot {
   // Null for a snapshot that this job didn't write.
   readonly mark: SnapshotMark | null;
 
-  // Whether this job wrote it for a set that may still be withdrawn, or was cut short, so it is no
-  // backup.
+  // True until the job confirms the data snapshot is complete.
   readonly isUnfinished: boolean;
 
   // Where in the snapshot each file or folder is that it was taken of.
@@ -50,7 +52,7 @@ export interface Repository {
   // its removal fails too.
   readonly writeFile: (path: string, name: string, mark: SnapshotMark) => Promise<string>;
 
-  // Unfinished, because its set may still be withdrawn.
+  // Unfinished until the job confirms that every file was read.
   readonly writePaths: (paths: readonly string[], mark: SnapshotMark) => Promise<string>;
 
   // Gives the snapshot another ID. Storage can refuse it with no error, so list the snapshots after it.
@@ -83,6 +85,6 @@ export interface Repositories {
   // Keeps many copies of the data, sealed without its keys.
   readonly data: Repository;
 
-  // Keeps the newest keys alone, so a forgotten key leaves every backup.
+  // Keeps the keys that open each retained backup.
   readonly keys: Repository;
 }

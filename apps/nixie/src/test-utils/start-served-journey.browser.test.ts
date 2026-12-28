@@ -1186,7 +1186,7 @@ test.each([
     change: 'Forget',
     confirm: 'Forget for good',
     question:
-      'Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you made yourself can still contain it. nixie refreshes managed backups if enabled. It applies to version 1.',
+      'Forget this item for good? You cannot undo it. Its text goes from every version. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Restoring an older backup can bring it back. Delete older backups to prevent that. It applies to version 1.',
   },
   {
     change: 'Retire',
@@ -1368,7 +1368,7 @@ test('it forgets an action from the conversation and keeps the program’s files
     copy: copy.kind,
   }).toStrictEqual({
     asked:
-      'Forget this action for good? nixie withdraws any pending questions and abandons pending sends for this action. Other records and past conversations stay. Backups you made yourself can still contain it. nixie refreshes managed backups if enabled.',
+      'Forget this action for good? nixie withdraws any pending questions and abandons pending sends for this action. Other records and past conversations stay. Restoring an older backup can bring it back. Delete older backups to prevent that.',
     hasResult: false,
     file: 'done',
     copy: 'done',

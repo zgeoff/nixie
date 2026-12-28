@@ -12,8 +12,7 @@ export interface WaitingSet {
   readonly manifest: Manifest | null;
 }
 
-// Each whole set that has no receipt yet, oldest first, so the newest keys are always the newest
-// set's.
+// Each whole set that has no receipt yet, oldest first.
 export async function listWaitingSets(backupDir: string): Promise<readonly WaitingSet[]> {
   const names = await readdir(backupDir);
   const read = await Promise.all(names.map((name) => readWaitingSet(backupDir, name)));

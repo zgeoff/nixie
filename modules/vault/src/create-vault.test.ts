@@ -313,7 +313,7 @@ test('it drops the key of an action that a stop cancelled', async () => {
   await expect(ctx.unlockAs(actionID, ref)).rejects.toThrow('that secret is locked');
 });
 
-test('it writes the record that makes a backup due, with the cause lock', async () => {
+test('it records a forget when a secret is locked', async () => {
   const ctx = await setupTest();
 
   ctx.live.add('fern');
@@ -330,7 +330,7 @@ test('it writes the record that makes a backup due, with the cause lock', async 
   expect(after).toBeGreaterThan(before);
 });
 
-test('it makes a backup due when a secret is unlocked and when the recovery code is replaced', async () => {
+test('it records a forget on unlocking a secret and on replacing the recovery code', async () => {
   const ctx = await setupTest();
 
   ctx.live.add('fern');

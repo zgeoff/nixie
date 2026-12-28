@@ -1,16 +1,14 @@
 # backups
 
-nixie makes a copy of its store each hour and after each forget, and the backup job sends the copy
-to storage. The user hears of it only when a backup fails or is late, and when they forget
-something.
+nixie makes a copy of its store each hour or on request, and the backup job sends the copy to
+storage. The user hears of it only when a backup fails or is late, and when they forget something.
 
 ## Sub-features
 
 - notice: every page shows a line above it once a backup fails, or once a copy has waited an hour
   for the job. The line goes when storage has the next backup.
 - before-forget: before you confirm, check for a warning that older backups may still hold the text.
-- after-forget: a line that starts with "Key backups:" stands where the forgotten thing was, and
-  says whether a backup in storage still holds its key.
+- after-forget: check that the item disappears and the backup schedule stays the same.
 - stage: the user asks for a copy on the host with `nixie stage-backup`, or asks the assistant for
   one. nixie refuses while a copy waits for the job, and while a restore waits for the user.
 - assistant: the user asks in the conversation how the backups are.
@@ -64,9 +62,9 @@ bun verify action advance-clock --minutes 61
 bun verify browser snapshot --until-text 'had not uploaded within the backup interval' --wait-ms 70000
 ```
 
-To see both lines of a forget, send a message, then press its "Forget" and read the confirmation.
-Press "Forget for good", and read that the key backups are pending. Then ship the copy, and read
-that they are complete, with no reload.
+To check the warning, send a message and press "Forget". Read that restoring an older backup can
+bring it back. Press "Forget for good". Check that nixie marks the message forgotten without
+offering to update backups.
 
 To have the assistant ask for a backup and read how they are, ship the copy that waits, queue the
 assistant's calls, then send a message. The log then holds a `backups.asked` event:
@@ -78,16 +76,15 @@ bun verify action script-reply --text 'A copy is on its way.' --backup
 
 To restore, you need two backups in storage, the older one with a message in it. On a fresh start,
 send a message, and use up the first copy with `ship-backup --storage broken`. Move the clock 61
-minutes and ship. Send another message, move the clock 61 minutes and ship again.
+minutes and ship. Forget the message, send another, move the clock 61 minutes and ship again.
 
 Then run `bun verify backups`, which lists the `data` repository first, the older backup on top.
 Pass its `snapshotID` to `action restore-backup --snapshot <ID>`. Sign in again, because a restore
-signs every browser out. Read which messages came back.
+signs every browser out. The first message should be back and the second absent. Check that nixie
+starts paused.
 
-To go forward again, restore the later backup now, because the first backup after a resume replaces
-the keys that open it. Add `--set-store-aside` to the command, or nixie refuses the later backup.
-
-To end the pause, press "Resume nixie" in the banner. Sign in again first when you went forward.
+Restore the later snapshot over the earlier one and sign in again. The first message should now say
+it was forgotten and the second should be readable. Press "Resume nixie" in the banner.
 
 ## Gotchas
 
@@ -98,6 +95,6 @@ To end the pause, press "Resume nixie" in the banner. Sign in again first when y
   hour, and the oldest one of all. When you ship three within one real hour, the middle one goes.
 - After a restore, the page can show the notice of a backup that failed before the restored copy was
   made.
-- A preview makes no backup, and neither does `local` without `NIXIE_VERIFY_BACKUPS=1`. The line
-  after a forget then says that the key backups are off.
+- A preview makes no backup, and neither does `local` without `NIXIE_VERIFY_BACKUPS=1`. The warning
+  about older copies still applies to manual backups.
 - Storage is a folder on this disk, so you learn nothing here about a real storage provider.

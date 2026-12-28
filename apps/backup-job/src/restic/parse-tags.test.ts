@@ -18,6 +18,14 @@ test('it reads back the mark that the tags were written from, in any order', () 
   expect(parseTags(formatTags(mark).toReversed())).toStrictEqual(mark);
 });
 
+test('it distinguishes paired copies from legacy snapshots without relying on the date', () => {
+  const tags = ['seq-1', 'copy-a', 'set-1', 'why-asked', 'line-0-0-first'];
+  const mark = parseTags(['paired-publish-3', ...tags]);
+
+  expect(mark).toMatchObject({ paired: true, publish: 3 });
+  expect(parseTags(['publish-3', 'paired-publish-3', ...tags])).toBeNull();
+});
+
 test.each([
   ['with no tag', []],
   ['without a publish number', ['seq-1', 'copy-a', 'set-1', 'why-asked', 'line-0-0-first']],

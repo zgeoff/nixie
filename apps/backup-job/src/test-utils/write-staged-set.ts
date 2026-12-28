@@ -5,6 +5,7 @@ import type { Manifest } from '@heynixie/backup-set';
 
 export interface StagedSetFacts {
   readonly set: number;
+  readonly stagedFiles?: true;
 
   // The position of the log that the copy holds, which its two files name.
   readonly logSeq: number;
@@ -26,6 +27,7 @@ export function writeStagedSet(backupDir: string, facts: StagedSetFacts): string
 
   const manifest: Manifest = {
     format: 1,
+    ...(facts.stagedFiles === true ? { stagedFiles: true } : {}),
     set: facts.set,
     why: 'schedule',
     stagedAtMs: 1000,

@@ -43,7 +43,7 @@ test('it builds the same rows live and after a rebuild', async () => {
     4000,
   );
 
-  await ctx.append('backups.staged', 'stale', { set: 42, logSeq: 9, why: 'schedule' }, 5000);
+  await ctx.append('backups.staged', 'stale', { set: 42, logSeq: 9, why: 'forget' }, 5000);
   await ctx.append('backups.withdrawn', 'stale', { set: 42 }, 6000);
 
   const rows = [

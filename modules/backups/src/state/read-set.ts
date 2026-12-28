@@ -8,9 +8,6 @@ export interface SetQuery {
 
   // Only sets with a higher number.
   readonly above?: number;
-
-  // Only sets whose copy holds this position of the log.
-  readonly minLogSeq?: number;
 }
 
 // The newest or the oldest set that fits, or null.
@@ -25,7 +22,6 @@ export async function readSet(
     .selectAll()
     .where('state', 'in', query.states)
     .where('set_number', '>', query.above ?? 0)
-    .where('log_seq', '>=', query.minLogSeq ?? 0)
     .orderBy('set_number', direction)
     .limit(1)
     .executeTakeFirst();

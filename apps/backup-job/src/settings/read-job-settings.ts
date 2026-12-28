@@ -70,7 +70,7 @@ export function readJobSettings(
     return {
       kind: 'refused',
       lines: [
-        'refused one-repository: NIXIE_BACKUP_DATA_REPOSITORY and NIXIE_BACKUP_KEY_REPOSITORY name one repository; give the keys one of their own, because it keeps the newest keys alone, so what you forget leaves every backup',
+        'refused one-repository: NIXIE_BACKUP_DATA_REPOSITORY and NIXIE_BACKUP_KEY_REPOSITORY name one repository; give the keys one of their own so the encrypted data and its keys stay apart',
       ],
     };
   }

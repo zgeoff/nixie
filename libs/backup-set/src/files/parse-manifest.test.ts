@@ -28,8 +28,16 @@ test('it reads the manifest of a set', () => {
   expect(parseManifest(JSON.stringify(ctx.manifest))).toStrictEqual(ctx.manifest);
 });
 
+test('it reads a set with a staged copy of its files', () => {
+  const ctx = setupTest();
+  const manifest = { ...ctx.manifest, stagedFiles: true, why: 'schedule' };
+
+  expect(parseManifest(JSON.stringify(manifest))).toStrictEqual(manifest);
+});
+
 test.each([
   ['of another format', { format: 2 }],
+  ['with a false marker for staged files', { stagedFiles: false }],
   [
     'that names a file no set holds',
     {

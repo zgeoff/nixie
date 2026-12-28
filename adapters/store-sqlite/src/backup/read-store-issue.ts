@@ -9,7 +9,7 @@ import { isSystemError } from './is-system-error.ts';
 import type { readEveryByte } from './read-every-byte.ts';
 import { readLengthIssue } from './read-length-issue.ts';
 
-// Why the file in place can never give its keys, or null when it may. It changes nothing in the file
+// Why the file in place cannot safely be replaced, or null when it can. It changes nothing in the file
 // or its log, because an open for writing turns an empty file into a new database. It leaves a
 // store that this user may not read, or that another program locks, for the open to report.
 export async function readStoreIssue(
@@ -38,7 +38,7 @@ export async function readStoreIssue(
   }
 
   // A log that holds writes may hold the pages that the file lacks, as a kill part way through
-  // moving them leaves it. A file that is too long still gives every key.
+  // moving them leaves it. A file that is too long can still be replaced.
   if (!hasLog || statSync(logPath).size === 0) {
     const lengthIssue = readLengthIssue(storePath);
 

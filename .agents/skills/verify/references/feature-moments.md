@@ -64,5 +64,4 @@ use on the moment's page, then press "See it in the activity", which shows that 
 - The page shows the assistant's own messages as "nixie", and a message from another thread as
   "nixie · another task".
 - A search goes by words alone on the test build, and the page says so.
-- After the page says that the moment is forgotten, wait for the text "Key backups", because the
-  line about backups appears a little later.
+- Check that the confirmation warns that restoring an older backup can bring the moment back.

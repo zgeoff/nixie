@@ -31,7 +31,7 @@ export async function readRepeatContentIfWhole(
   return opened.kind === 'present' ? parseRepeatContent(opened.payload) : null;
 }
 
-// The table holds no schedule, because its event is what a forget erases.
+// The schedule stays in the sealed event. Cancelling the repeat removes its row.
 export async function readRepeatContent(
   tx: ReadTx<TimersScope>,
   repeat: RepeatRow,

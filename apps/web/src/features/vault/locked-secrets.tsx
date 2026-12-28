@@ -44,8 +44,8 @@ export function LockedSecrets(): ReactNode {
       </h2>
       <p>
         nixie can’t open a locked secret without your passkey, and neither can anyone who holds its
-        disk. A backup made before you locked a secret can still open it, until nixie removes that
-        backup. Change the password too if someone else may hold one.
+        disk. A backup made before you locked a secret can still open it. Delete older backups.
+        Change the password too if someone else may hold one.
       </p>
       {recoveryCode === null ? null : <RecoveryCode code={recoveryCode} />}
       {change.isError ? <p role="alert">{describeLockError(change.error)}</p> : null}
@@ -214,7 +214,7 @@ function Holders(props: HoldersProps): ReactNode {
       <h3 className={pageStyles.subheading}>Recovery code</h3>
       <p>
         A new code replaces the one you have. A backup made before that still opens with the old
-        one, until nixie removes that backup.
+        one. Delete older backups.
       </p>
       <div className={pageStyles.actions}>
         <button

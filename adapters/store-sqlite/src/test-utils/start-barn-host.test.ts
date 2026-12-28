@@ -299,7 +299,7 @@ test('it never posts a keyed letter again after a restore, inside its window too
   expect({ sends, posted: ctx.posted.length }).toStrictEqual({ sends: ['unknown'], posted: 1 });
 });
 
-test('it keeps what you forget after an upgrade out of the copy made before it, and nothing else', async () => {
+test('it restores both notes from the upgrade snapshot despite a later forget', async () => {
   const ctx = setupTest();
 
   const original = await ctx.start('nixie.db', 1000, { isUpgradeCopied: true });
@@ -316,22 +316,20 @@ test('it keeps what you forget after an upgrade out of the copy made before it, 
     subject: { type: 'barn.note', id: forgotten.value },
   });
 
-  // The keys of the store that runs now come from a copy taken as the restore begins.
-  await ctx.copy(upgraded, 'now', 3000);
   await upgraded.stop();
 
   const copy = ctx.readUpgradeCopy();
 
-  await ctx.restore(copy.name, 'now');
+  await ctx.restore(copy.name, copy.name);
 
   const restored = await ctx.start('restored.db', 86_400_000, { sheds: 1 });
   const gone = await restored.capability.act('barn.read', { note: forgotten.value });
   const left = await restored.capability.act('barn.read', { note: kept.value });
 
   expect({ files: copy.files, read: [gone, left] }).toMatchObject({
-    files: ['nixie.db'],
+    files: ['keys.db', 'nixie.db'],
     read: [
-      { kind: 'done', value: true },
+      { kind: 'done', value: false },
       { kind: 'done', value: false },
     ],
   });

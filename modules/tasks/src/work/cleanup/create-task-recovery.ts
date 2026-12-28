@@ -15,7 +15,7 @@ interface PendingTask {
   readonly runs: Map<string, string>;
 }
 
-// A copy can predate the stop and cleanup events but open with keys from after the forget.
+// A legacy copy can predate the stop and cleanup events but open with keys from after the forget.
 // Replay keeps just the IDs needed to finish that work, even when the task never ran.
 export function createTaskRecovery(parts: TaskParts) {
   const pending = new Map<string, PendingTask>();

@@ -195,7 +195,7 @@ test('it forgets everything only on a second press, which says how many items go
   await user.click(ask);
 
   await rendered.findByText(
-    'Forget everything in memory? 14 items will go, with every version. Copies in messages, replies, notes and summaries stay. Backups you made yourself can still contain it. nixie refreshes managed backups if enabled. The model provider keeps anything nixie already sent it.',
+    'Forget everything in memory? 14 items will go, with every version. Copies in messages, replies, notes and summaries stay. Restoring an older backup can bring it back. Delete older backups to prevent that. The model provider keeps anything nixie already sent it.',
   );
 
   const before = stub.calls.filter((call) => call.operation === 'memory.forget').length;
@@ -771,7 +771,7 @@ test("it shows each module's line after you forget the items you ticked", async 
   expect(shown).toBeInTheDocument();
 
   expect(question).toBe(
-    'Forget 1 item for good? You cannot undo it. Copies in messages, replies, notes and summaries stay. Backups you made yourself can still contain it. nixie refreshes managed backups if enabled. The model provider keeps anything nixie already sent it.',
+    'Forget 1 item for good? You cannot undo it. Copies in messages, replies, notes and summaries stay. Restoring an older backup can bring it back. Delete older backups to prevent that. The model provider keeps anything nixie already sent it.',
   );
 });
 

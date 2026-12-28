@@ -30,9 +30,8 @@ export interface JoinRequest {
   readonly putsBack: boolean;
 }
 
-// Rows kept apart in an earlier copy would bring back what was deleted since, and rows from another
-// line of history hold what that line kept or forgot. The log's seq orders the copies, because the
-// clock can go backwards between them.
+// Older copies can have only a later set of keys from the same history. New copies
+// carry the same mark on both halves and must stay together.
 export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Promise<Joined> {
   await sql`attach ${request.apartPath} as apart`.execute(db);
 
@@ -48,6 +47,18 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
 
     if (issue !== null) {
       return { kind: 'refused', reason: toJoinRefusal(issue) };
+    }
+
+    if (
+      (data.paired || apart.paired) &&
+      (!data.paired ||
+        !apart.paired ||
+        data.copyID !== apart.copyID ||
+        data.logSeq !== apart.logSeq ||
+        data.takenAtMs !== apart.takenAtMs ||
+        JSON.stringify(data.lines) !== JSON.stringify(apart.lines))
+    ) {
+      return { kind: 'refused', reason: 'no-mark' };
     }
 
     for (const table of request.tables) {
@@ -75,12 +86,25 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
 async function readPairMark(
   db: Kysely<unknown>,
   schema: 'main' | 'apart',
-): Promise<CopyMark | null> {
+): Promise<(CopyMark & { readonly paired: boolean; readonly takenAtMs: number }) | null> {
   const mark = await readMarkRow(db, schema);
 
-  return mark === null || mark.lines.length === 0
-    ? null
-    : { copyID: mark.copyID, logSeq: mark.seq, lines: mark.lines };
+  if (mark === null || mark.lines.length === 0) {
+    return null;
+  }
+
+  const columns =
+    await sql`select name from pragma_table_info(${COPY_MARK_TABLE}, ${schema}) where name = 'paired'`.execute(
+      db,
+    );
+
+  return {
+    copyID: mark.copyID,
+    logSeq: mark.seq,
+    lines: mark.lines,
+    takenAtMs: mark.takenAtMs,
+    paired: columns.rows.length > 0,
+  };
 }
 
 function toJoinRefusal(issue: PairIssue): JoinRefusal {

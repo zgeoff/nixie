@@ -187,6 +187,9 @@ export async function writeStory(
           await writeStoryBackup(nixie.source.store, place);
           await stop();
           await writeRestoredBackup(place);
+
+          staging.sets.clear();
+
           await rm(place.folder, { recursive: true });
 
           nixie = await start();

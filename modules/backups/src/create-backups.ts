@@ -17,15 +17,13 @@ import { readRecordedSets } from './state/read-recorded-sets.ts';
 import { readSet } from './state/read-set.ts';
 import type { BackupsHost, BackupsOptions, BackupsTables, WaitingRead } from './types.ts';
 
-// Copies the store on a schedule and after each forget, into a folder that a separate job ships from.
-// Off, it still answers that it is off, and does nothing after a forget either.
+// Copies the store on a schedule or on request into a folder that a separate job ships from.
 export function createBackups(options: BackupsOptions) {
   const source = options.source;
   const clock = options.clock;
 
   const memory: BackupsMemory = {
     startedAtMs: null,
-    isLookGood: false,
     lastReceivedAtMs: null,
     lastCheck: null,
     zone: null,
@@ -39,7 +37,7 @@ export function createBackups(options: BackupsOptions) {
   };
 
   // Null with backups off, when nothing is ever seen.
-  const seen = source === null ? null : { memory, everyMs: source.everyMs };
+  const seen = source === null ? null : { everyMs: source.everyMs };
 
   const kit = defineFeature<BackupsTables>()({
     name: 'backups',
@@ -61,9 +59,9 @@ export function createBackups(options: BackupsOptions) {
             {
               name: 'stage',
               everyMs: LOOK_EVERY_MS,
-              wakesOn: { forgets: true, kinds: ['backups.asked'] },
+              wakesOn: { kinds: ['backups.asked'] },
 
-              // A pause must not make a forget wait to leave the backups.
+              // Scheduled backups continue while the user has paused work.
               runsWhileHeld: true,
               work: (context) =>
                 runRound(context, {

@@ -28,7 +28,7 @@ export const imagesModule: WebModule<'images'> = {
     },
     {
       eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['images.', 'files.'],
+      subjectPrefixes: [IMAGE_SUBJECT_TYPE],
       operations: ['images.list', 'images.read'],
     },
   ],

@@ -543,7 +543,7 @@ export async function startLockHost(options: LockHostOptions = {}) {
     releaseTask: () => testHost.write(safe, (tx) => tx.release(task, 'limit')),
     stopTask: () => testHost.write(safe, (tx) => tx.stopCause(task)),
 
-    // The last forget in the log, which makes a backup due when it moves.
+    // The position of the last forget in the log.
     readLastForgetSeq: () => testHost.read(safe, (tx) => tx.readLastForgetSeq()),
 
     // Leaves the store as a rebuild that skipped the locked secret does, until a start rebuilds it.

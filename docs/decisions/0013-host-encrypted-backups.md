@@ -1,7 +1,7 @@
 # 0013: Encrypt offsite backups on the host
 
 - Date: 2026-10-10
-- Updated: 2026-12-22
+- Updated: 2026-12-28
 - Decided by: the user
 - Status: decided
 
@@ -9,8 +9,10 @@
 
 The built-in backup job encrypts offsite backups on the host before upload. The job runs separately
 from the server and holds the publishing credentials. The server keeps the root key. The job sends
-data and record keys to [separate repositories](../architecture/platform/backups.md) so it can
-replace the keys after a forget while keeping older data.
+data and record keys to [separate repositories](../architecture/platform/backups.md) so existing
+installations can keep their repositories and credentials. Under
+[decision 0072](0072-forget-is-narrow.md), the job retains each new pair until rotation removes the
+data or you delete the backup.
 
 ## Why
 

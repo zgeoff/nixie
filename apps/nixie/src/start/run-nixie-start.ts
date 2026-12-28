@@ -296,7 +296,13 @@ async function openHost(
           backups: createBackupSource(
             opened.store,
             opened.keyRing,
-            { dataPath: settings.dataPath, backup: settings.backup, keptFolder },
+            {
+              dataPath: settings.dataPath,
+              backup: settings.backup,
+              keptFolder,
+              rootKeyPath: settings.rootKeyPath,
+              listKeptFiles: listKeptInFolder,
+            },
             deps,
           ),
         }),

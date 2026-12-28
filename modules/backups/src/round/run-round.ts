@@ -18,18 +18,9 @@ import type { AnsweredSet } from './write-received.ts';
 
 type Context = WorkerContext<BackupsScope>;
 
-// One look at the folder: it records what the job answered, takes back each set that a forget made
-// stale, stages the set that is due, and moves the check of the newest pair along.
+// Records receipts, stages the next set when due and checks the newest stored backup.
 export async function runRound(context: Context, deps: RoundDeps): Promise<void> {
-  try {
-    await runFolderSteps(context, deps);
-    await withdrawStaleSets(context, deps);
-  } catch (error) {
-    deps.memory.isLookGood = false;
-    throw error;
-  }
-
-  deps.memory.isLookGood = true;
+  await runFolderSteps(context, deps);
 
   const facts = await context.read(async (tx) => {
     const askedSetID = await readAskedSetID(tx);
@@ -38,7 +29,6 @@ export async function runRound(context: Context, deps: RoundDeps): Promise<void>
       lastPublished: await readSet(tx, { states: ['published'], order: 'newest' }),
       lastCheck: await readLastCheck(tx),
       newest: await readSet(tx, { states: ['staged', 'published', 'failed'], order: 'newest' }),
-      lastForgetSeq: await tx.readLastForgetSeq(),
       isAsked: askedSetID !== null,
       isRestored: await readIsRestored(tx),
       zone: await deps.readZone(tx.wired),
@@ -53,7 +43,7 @@ export async function runRound(context: Context, deps: RoundDeps): Promise<void>
     return;
   }
 
-  // Until the resume, a set would replace the only keys that fit the backup nixie came from.
+  // Wait for the user to resume the restored store before taking a new snapshot.
   const why = facts.isRestored
     ? null
     : pickStage({ ...facts, nowMs: context.atMs, everyMs: deps.everyMs });
@@ -63,8 +53,7 @@ export async function runRound(context: Context, deps: RoundDeps): Promise<void>
   }
 
   if (!context.closing.aborted) {
-    // The newest pair can be later than the backup nixie came from, and lacks each file you forgot in
-    // between, so until the resume the check leaves the files out.
+    // While restored, the local file inventory can differ from the newest stored copy.
     const listKeptFiles = facts.isRestored ? null : deps.listKeptFiles;
 
     await runCopyCheck(context, { ...deps, listKeptFiles }, facts);
@@ -184,24 +173,6 @@ async function writeRaisedFloor(deps: RoundDeps, set: number): Promise<void> {
   }
 }
 
-// A set copied before the last forget still holds the keys of what was forgotten. The floor goes
-// first, so from then on the job publishes none of them.
-async function withdrawStaleSets(context: Context, deps: RoundDeps): Promise<void> {
-  const stale = await context.read(async (tx) => {
-    const lastForgetSeq = await tx.readLastForgetSeq();
-    const waiting = await readRecordedSets(tx, []);
-
-    return waiting.filter((set) => set.logSeq < lastForgetSeq);
-  });
-
-  for (const recorded of stale) {
-    await writeRaisedFloor(deps, recorded.set);
-    await writeWithdrawn(context, recorded);
-
-    await deps.staging.removeSet(recorded.set);
-  }
-}
-
 async function stageSet(context: Context, deps: RoundDeps, why: StagedFacts['why']): Promise<void> {
   const staging = deps.staging;
 
@@ -215,17 +186,16 @@ async function stageSet(context: Context, deps: RoundDeps, why: StagedFacts['why
 
   await staging.writeSet(set, async (folder) => {
     const mark = await deps.copyStore(folder);
-    const lacksFiles = await deps.probeLacksFiles();
 
     copied.logSeq = mark.logSeq;
 
     return {
       format: 1,
+      stagedFiles: true,
       set,
       why,
       stagedAtMs: context.atMs,
       hasFilesFolder: deps.listKeptFiles !== null,
-      lacksFiles,
       ...mark,
     };
   });

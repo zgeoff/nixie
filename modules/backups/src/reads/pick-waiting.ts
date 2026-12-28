@@ -12,8 +12,7 @@ export interface WaitingFacts {
   // The oldest set that failed since the last one was published.
   readonly firstFailed: Pick<NumberedSet, 'setID' | 'receivedAtMs'> | null;
 
-  // The oldest set since then that got no receipt, a withdrawn one too, because each forget replaces
-  // the set that waits and would otherwise start the wait again.
+  // Keep the start of an outage even if a missing set had to be replaced.
   readonly firstUnanswered: Pick<NumberedSet, 'setID' | 'stagedAtMs'> | null;
 
   // The oldest check that failed since the last good one.

@@ -58,8 +58,30 @@ test('it never pairs the newest keys with data of another copy, though the numbe
 
   expect(picked).toStrictEqual([
     'no-data-of-publish',
-    'no data has the number of the newest keys, 2; the newest data that they fit is --data-snapshot d2',
+    'no data has the number of the newest keys, 2; no data fits them',
   ]);
+});
+
+test('it refuses named data when the legacy publish number belongs to a different copy', () => {
+  const ctx = setupTest();
+  const picked = ctx.pick([ctx.buildSnapshot('k2', 2, 20)], [ctx.buildSnapshot('d2', 2, 15)], 'd2');
+
+  expect(picked).toStrictEqual([
+    'no-data-of-publish',
+    'the data and keys with that number identify different copies',
+  ]);
+});
+
+test('it takes the original legacy keys when they still exist', () => {
+  const ctx = setupTest();
+
+  const picked = ctx.pick(
+    [ctx.buildSnapshot('k1', 1, 10), ctx.buildSnapshot('k2', 2, 20)],
+    [ctx.buildSnapshot('d1', 1, 10)],
+    'd1',
+  );
+
+  expect(picked).toStrictEqual(['k1', 'd1']);
 });
 
 test('it takes older data that you name', () => {
@@ -97,6 +119,37 @@ test.each([
   );
 
   expect(picked).toStrictEqual([reason, detail]);
+});
+
+test('it refuses to open new data with another copy even on the same line', () => {
+  const ctx = setupTest();
+  const data = { ...ctx.buildSnapshot('d1', 1, 10), mark: buildMockSnapshotMark({ paired: true }) };
+
+  const later = {
+    ...ctx.buildSnapshot('k2', 2, 20),
+    mark: buildMockSnapshotMark({ paired: true, publish: 2 }),
+  };
+
+  const picked = ctx.pick([later, ctx.buildSnapshot('legacy', 3, 300)], [data], 'd1');
+
+  expect(picked[0]).toBe('no-data-of-publish');
+});
+
+test('it opens an older legacy copy with the last compatible legacy keys after an upgrade', () => {
+  const ctx = setupTest();
+
+  const current = {
+    ...ctx.buildSnapshot('k3', 3, 30),
+    mark: buildMockSnapshotMark({ paired: true, publish: 3 }),
+  };
+
+  const picked = ctx.pick(
+    [current, ctx.buildSnapshot('k2', 2, 20)],
+    [ctx.buildSnapshot('d1', 1, 10)],
+    'd1',
+  );
+
+  expect(picked).toStrictEqual(['k2', 'd1']);
 });
 
 test('it refuses with no keys', () => {

@@ -1,54 +1,55 @@
 # Backups and forgetting
 
-If the user forgets a note today, restoring yesterday's backup could bring the note back. To prevent
-that, nixie keeps the keys separate from the data. It can pair yesterday's encrypted data with
-today's keys, which can no longer open the forgotten note. The server makes local copies and a
-separate backup job sends them to storage.
+Each backup captures the store at one point in time. If the user forgets a note today, restoring
+yesterday's backup can bring it back, even over the same installation. A
+[forget](event-log.md#erasing) removes the note's keys from the live store. The user decides which
+[older backups to delete](../../runbooks/backup-and-restore.md#after-a-forget).
 
 ```mermaid
 flowchart LR
-    Store[Local store] --> Set[Completed copy]
+    Store[Local store] --> Set[Staged backup]
+    Files[Encrypted files] --> Set
     Set --> Job[Backup job]
-    Files[File folder] --> Job
-    Job --> Keys[Key repository]
-    Job --> Data[Data repository]
+    Job -->|Keys first| Keys[Key repository]
+    Job -->|Data and files| Data[Data repository]
     Job -->|Receipt| Server[Server]
-    Server -->|Withdraw old copies| Set
 ```
-
-A [forget](event-log.md#erasing) removes the selected item's keys. A conversation that repeated the
-note keeps its own keys, so it remains readable after a restore too. The
-[backup and restore runbook](../../runbooks/backup-and-restore.md) covers repository settings,
-checks and the copies the user has to replace by hand.
 
 ## A forget during publication
 
-A forget can happen while the backup job is still sending a copy. The server numbers its copies so
-it can withdraw a whole range at once. It records the last number it withdrew, so a job that already
-opened a folder can still learn that the keys in it are stale. If the job can't read that number, it
-can't assume that the copy is safe.
+The server stages a copy of each encrypted [file](files.md) in the store's inventory. The job can
+finish sending that copy even if the user forgets a file while the job works. A forget neither
+withdraws the copy nor requests a replacement. For older staged backups that still refer to the live
+files folder, the job checks whether the server withdrew the copy before it starts.
 
-Only one backup job at a time can publish from the shared folder. Two jobs could otherwise each
-delete the other's copy of the keys. The job checks the copy, publishes keys before data and checks
-again for withdrawal before removing older snapshots. If the server withdrew the copy, the job
-removes the snapshots it just made and sends no receipt for that copy. The server can make a fresh
-copy without waiting for the next scheduled backup.
+## Backup pairs
 
-## Why the repositories differ
+The user's root key stays outside both repositories. Only one job at a time can publish from the
+shared folder. It tags both snapshots with the same `paired-publish-N` number and marks the data
+unfinished until the upload succeeds. A fetch skips unfinished data and checks that both snapshots
+name the same copy, including its position in the store's history.
 
-The data repository can hold several generations. When [files](files.md) live in a separate folder,
-the job reads that folder in place. An earlier snapshot can hold the last copy of a file missing
-from a later one. The folder has to stay separate from the staged backups or the data repository
-would get a copy of the keys too.
+Before rotating backups, the job checks the keys and confirms that the data snapshot is complete. It
+keeps the new pair and applies the user's retention settings to older data. It removes matching keys
+only for data it removed. An interrupted upload can leave keys behind. When the new backup lacks
+files, the job skips rotation because an older backup may hold the last copy.
 
-Once the job has published replacement keys, it has to remove the older keys even if publishing data
-fails. An old key can still open the forgotten item. A storage service that keeps deleted versions
-defeats that guarantee. The user's root key stays outside both repositories.
+Earlier releases normally kept only the newest keys. For data tagged `publish-N`, the job looks for
+the original keys first. When the user asks for a specific snapshot whose keys are gone, the job
+checks the newest keys from those releases against the snapshot's history. It cannot recover words
+whose keys those releases removed.
+
+A restore checks the marks in both databases and refuses an unmarked backup. Older releases removed
+the keys from local upgrade copies after a successful start. For one of those copies beside its
+store, nixie can use the store's remaining keys. It locks the store and checks that its history
+includes the copy's position. This recovery always starts held.
 
 ## Work that outlived the copy
 
 The server [holds work after a restore](../../decisions/0079-a-restored-store-starts-held.md). A
 message that was queued in the copy could have reached its recipient before the original server
 stopped. Resuming treats such a [send](../policy/sends.md) as an attempt with an unknown outcome.
-Going back to the copy made immediately before a failed upgrade is different. The server accepted no
-intervening work, so the rollback doesn't create that uncertainty.
+
+A failed upgrade leaves a mark naming the copy made just before it began. With the store locked, a
+rollback to that copy checks that the store still has the same history and no later events. Only
+then can it preserve the previous hold state without imposing a new hold.

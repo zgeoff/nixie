@@ -1,6 +1,7 @@
 # 0017: Store backup publish numbers in snapshot tags
 
 - Date: 2026-11-13
+- Updated: 2026-12-28
 - Decided by: the designer
 - Status: decided
 
@@ -10,11 +11,9 @@ The backup job counts up from the highest publish number it can read in the rest
 job writes both snapshots in one publish, it gives them the same number.
 
 When you fetch a [managed backup](../architecture/platform/backups.md), the job selects the newest
-keys. By default, exactly one data snapshot must match both their publish number and their copy ID.
-If you name an older data snapshot, the job checks that the newest keys cover it.
-
-See the original
-[backup pairing rules](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/platform/backups.md#backup-pairs).
+complete pair. Both snapshots must match the publish number and copy ID. Naming an older snapshot
+selects its own pair. Only data published under the old rules can use later compatible legacy keys
+if its own keys are gone. See [decision 0072](0072-forget-is-narrow.md).
 
 ## Why
 

@@ -40,7 +40,9 @@ function setupTest() {
   // stands for the module that says what the backups keep
   const backups: WebModule<'backups'> = {
     name: 'backups',
-    AfterForget: () => <p>Key backups: pending.</p>,
+    AfterForget: () => (
+      <p>Restoring an older backup can bring it back. Delete older backups to prevent that.</p>
+    ),
   };
 
   return {
@@ -64,7 +66,7 @@ function setupTest() {
     timer,
 
     // tells the page that something changed, as another device's change does
-    pushEvent: async (eventKind: string) => {
+    pushEvent: async (eventKind: string, type = 'threads.message', id = 'subject-1') => {
       await waitFor(() => {
         expect(streams.opened.length).toBeGreaterThan(0);
       });
@@ -73,7 +75,7 @@ function setupTest() {
         streams.opened[0]?.push({
           kind: 'event',
           event: buildMockWireEvent({
-            subject: { type: 'threads.message', id: 'subject-1' },
+            subject: { type, id },
             eventKind,
           }),
         });
@@ -574,7 +576,7 @@ test('it takes a memory out of the search once the memory is forgotten', async (
 
   ctx.stub.updateValue('moments.find-items', { items: [] });
 
-  await ctx.pushEvent('events.erased');
+  await ctx.pushEvent('events.erased', 'memory.item', 'item-2');
 
   await waitFor(() => {
     ctx.timer.advance(burstQuietMs);
@@ -961,7 +963,11 @@ test('it shows what a forget of the moment takes, forgets the version it showed,
     'The moment is forgotten.',
   );
 
-  expect(rendered.getByText('Key backups: pending.')).toBeInTheDocument();
+  expect(
+    rendered.getByText(
+      'Restoring an older backup can bring it back. Delete older backups to prevent that.',
+    ),
+  ).toBeInTheDocument();
 
   expect(rendered.getByRole('link', { name: 'Back to the moments' })).toHaveAttribute(
     'href',

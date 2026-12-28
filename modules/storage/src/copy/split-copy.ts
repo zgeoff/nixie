@@ -60,11 +60,11 @@ export async function splitCopy(db: Kysely<unknown>, request: CopyRequest): Prom
       for (const schema of ['copied', 'apart']) {
         const mark = sql.id(schema, COPY_MARK_TABLE);
 
-        await sql`create table ${mark} (copy_id text not null, taken_at_ms integer not null, seq integer not null, lines text not null) strict`.execute(
+        await sql`create table ${mark} (copy_id text not null, taken_at_ms integer not null, seq integer not null, lines text not null, paired integer not null) strict`.execute(
           db,
         );
 
-        await sql`insert into ${mark} values (${request.copyID}, ${request.takenAtMs}, ${seq}, ${linesText})`.execute(
+        await sql`insert into ${mark} values (${request.copyID}, ${request.takenAtMs}, ${seq}, ${linesText}, 1)`.execute(
           db,
         );
       }

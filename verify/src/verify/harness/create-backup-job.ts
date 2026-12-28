@@ -12,8 +12,7 @@ export interface BackupJobOptions {
   // the folder that nixie shares with the job
   readonly backupDir: string;
 
-  // where the two repositories go. A reset of nixie empties it too, because the keys of the last
-  // store would refuse those of the next
+  // where the two repositories go. A reset starts the next test with empty repositories.
   readonly storageDir: string;
 }
 

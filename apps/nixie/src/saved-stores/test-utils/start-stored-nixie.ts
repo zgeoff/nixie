@@ -183,9 +183,13 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
         copyStore: async () => {
           const logSeq = await store.withReadTransaction((tx) => log.readHeadSeq(tx));
 
-          return { copyID: 'copy', logSeq, lines: [{ lineID: LINE_ID, fromSeq: 0 }] };
+          return {
+            copyID: 'copy',
+            logSeq,
+            lacksFiles: false,
+            lines: [{ lineID: LINE_ID, fromSeq: 0 }],
+          };
         },
-        probeLacksFiles: () => Promise.resolve(false),
         readLineID: () => Promise.resolve(LINE_ID),
         openCopy: () => Promise.resolve({ kind: 'opens', takenAtMs: plan.clock.now() }),
       },

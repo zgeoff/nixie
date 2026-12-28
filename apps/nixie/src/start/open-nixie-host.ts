@@ -158,8 +158,7 @@ export interface NixieOpening {
   // Runs once before an upgrade changes the store, such as to copy it. null keeps no copy.
   readonly beforeUpgrade: (() => Promise<void>) | null;
 
-  // Ends any upgrade on every good start, once the host is whole, such as to take the keys out of
-  // each copy.
+  // Ends any upgrade on every good start by clearing the mark and unfinished copies.
   readonly endUpgrade: (() => Promise<void>) | null;
 
   // What the export of the whole log reads and writes through. Left out, the export fails.

@@ -1,3 +1,2 @@
-// Data that a withdraw or a kill left behind must never pass for a backup, so it is tagged until its
-// set can no longer be withdrawn.
+// A data snapshot becomes a backup only after every file has been read.
 export const UNFINISHED_TAG = 'unfinished';

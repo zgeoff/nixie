@@ -6,7 +6,7 @@ import type { StoryNixie, StoryPart } from './types.ts';
 const STAGE = 'backups.stage';
 const storedFile = z.object({ file: z.string() });
 
-// A backup you asked for that storage took, one that a forget took back, one that failed and one that
+// A backup you asked for that storage took, one missing after restore, one that failed and one that
 // still waits. The check of the stored one opens it, then can't fetch it, then gets no answer.
 export const BACKUPS_STORY: StoryPart = {
   feature: 'backups',
@@ -30,6 +30,8 @@ export const BACKUPS_STORY: StoryPart = {
       subject: { type: 'files.file', id: storedFile.parse(saved).file },
     });
 
+    await nixie.restoreBackup();
+    await nixie.act('kernel.resume', {});
     await nixie.runWorker(STAGE);
 
     await runAnswered(nixie, {

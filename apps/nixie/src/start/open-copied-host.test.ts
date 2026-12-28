@@ -231,7 +231,7 @@ async function setupTest() {
   };
 }
 
-test('it keeps the copy whole, with its keys, when an upgrade is cut inside a migration, and the next good start takes the keys out', async () => {
+test('it keeps the copy whole, with its keys, when an upgrade is cut inside a migration, and after the next good start', async () => {
   const ctx = await setupTest();
 
   await ctx.writeRuleAndStop('live', 'moss-gate-2291');
@@ -267,11 +267,11 @@ test('it keeps the copy whole, with its keys, when an upgrade is cut inside a mi
     others: [],
     rules: expect.toIncludeAllMembers(['moss-gate-2291']),
     next: 'started',
-    after: [{ name: copy.name, files: ['nixie.db'] }],
+    after: [{ name: copy.name, files: ['keys.db', 'nixie.db'] }],
   });
 });
 
-test('it starts and reports the upgrade when the keys cannot be taken out of the copy', async () => {
+test('it starts without changing a read-only upgrade snapshot', async () => {
   const ctx = await setupTest();
 
   await ctx.startUpgraded('live', () => {
@@ -285,7 +285,7 @@ test('it starts and reports the upgrade when the keys cannot be taken out of the
   expect({ started, copies: ctx.readUpgradeCopies('live') }).toStrictEqual({
     started: {
       kind: 'started',
-      lines: [{ event: 'kernel.upgrade_end_failed', error: 'Error', code: 'EACCES' }],
+      lines: [],
     },
     copies: [
       {
