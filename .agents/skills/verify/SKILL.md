@@ -111,6 +111,10 @@ These hold for every feature, so keep them here and out of each map. The help ma
   before the message or the event that starts its turn. An approval's answer, a reminder that comes
   due and a task's report each start a turn of the conversation too. The report of a task that a
   time started waits for the user's next message instead.
+- When a side thread or a task can ask the model alongside the conversation, name whose turn takes
+  the reply, or the first turn to ask takes it. Pass `--in-thread '<the thread's first message>'`,
+  `--as '<the task's name>'` or `--in-conversation`.
+- To end a turn with no words, pass `--silent` in place of `--text`.
 - A turn with no queued reply fails, because the scripted model refuses its request, and the failed
   turn waits until you press "Retry" or send a message. Read why in the `scripted-model.refused`
   record of `conversation turn`. When a leftover reply answers the wrong turn, run `up --restart`.

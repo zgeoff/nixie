@@ -822,6 +822,125 @@ test.each([
   expect(isConversationTurn({ system: row.system })).toBe(row.isTurn);
 });
 
+test('it ends a turn with no words after its calls, and searches only for the call that waits for one', () => {
+  const replies = buildScriptedReplies(
+    { silent: true, forget: { actionID: 'act_7k2m' } },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'conversation_forget' } } },
+    { toolUse: { name: 'conversation_forget', input: { actionID: 'act_7k2m' } } },
+    { toolUse: { name: 'turn_end_silently', input: {} } },
+  ]);
+});
+
+test('it keeps every reply of a silent turn for the side thread that it names', () => {
+  const replies = buildScriptedReplies(
+    { silent: true, inThread: 'Count the herons.', forget: { actionID: 'act_7k2m' } },
+    { nowMs: () => 0 },
+  );
+
+  const check = {
+    system: 'You are nixie. Your first message contains the brief.',
+    messages: [{ role: 'user', content: 'Count the herons.' }],
+  };
+
+  expect(
+    replies.map((reply) => ({
+      reply: getReplyContent(reply, {}),
+      forCheck: reply.when?.(check),
+      forConversation: reply.when?.({ system: 'You are nixie.' }),
+    })),
+  ).toStrictEqual([
+    {
+      reply: { name: 'tool_search', input: { query: 'conversation_forget' } },
+      forCheck: true,
+      forConversation: false,
+    },
+    {
+      reply: { name: 'conversation_forget', input: { actionID: 'act_7k2m' } },
+      forCheck: true,
+      forConversation: false,
+    },
+    {
+      reply: { name: 'turn_end_silently', input: {} },
+      forCheck: true,
+      forConversation: false,
+    },
+  ]);
+});
+
+test.each([
+  {
+    name: 'the check that the message started',
+    body: {
+      system: 'You are nixie. Your first message contains the brief.',
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'Count the herons.' }] }],
+    },
+    inThread: true,
+    inConversation: false,
+  },
+  {
+    name: 'a follow-up in that thread',
+    body: {
+      system:
+        'You are nixie. The check has finished. Your replies stay in this thread. Wren: Count the herons.',
+      messages: [{ role: 'user', content: 'And the egrets?' }],
+    },
+    inThread: true,
+    inConversation: false,
+  },
+  {
+    name: 'a check in another thread that wrote those words itself',
+    body: {
+      system: 'You are nixie. Your first message contains the brief.',
+      messages: [
+        { role: 'user', content: 'List the ponds.' },
+        { role: 'assistant', content: 'Count the herons.' },
+      ],
+    },
+    inThread: false,
+    inConversation: false,
+  },
+  {
+    name: 'the conversation, which holds the same words',
+    body: {
+      system: 'You are nixie.',
+      messages: [{ role: 'user', content: 'Count the herons.' }],
+    },
+    inThread: false,
+    inConversation: true,
+  },
+  {
+    name: 'a task with the same words',
+    body: {
+      system: 'You are "Bird log", a task working for Wren.',
+      messages: [{ role: 'user', content: 'Count the herons.' }],
+    },
+    inThread: false,
+    inConversation: false,
+  },
+  {
+    name: 'the request for the working line',
+    body: {
+      system: 'Write one short status phrase for a spinner.',
+      messages: [{ role: 'user', content: 'Count the herons.' }],
+    },
+    inThread: false,
+    inConversation: false,
+  },
+])('it matches a reply for a thread, and one for the conversation, to $name', (row) => {
+  const clock = { nowMs: () => 0 };
+  const [forThread] = buildScriptedReplies({ text: 'Nine.', inThread: 'Count the herons.' }, clock);
+  const [forConversation] = buildScriptedReplies({ text: 'Nine.', inConversation: true }, clock);
+
+  expect({
+    inThread: forThread?.when?.(row.body),
+    inConversation: forConversation?.when?.(row.body),
+  }).toStrictEqual({ inThread: row.inThread, inConversation: row.inConversation });
+});
+
 test('it asks about an explicit recording without a message', () => {
   const replies = buildScriptedReplies(
     { text: 'Rain.', askRecording: { fileID: 'fle_rain', question: 'What fell?' } },

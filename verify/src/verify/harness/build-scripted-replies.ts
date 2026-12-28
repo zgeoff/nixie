@@ -24,7 +24,8 @@ import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 // The replies one `script-reply` queues. A started task's first turn asks the same model while the
-// conversation's next turn does, so each reply names the thread it answers.
+// conversation's next turn does, as a side thread's turn can, so a reply can name the thread it
+// answers.
 export function buildScriptedReplies(
   reply: z.output<typeof controlRoutes.addReply.input>,
   clock: Pick<WaitClock, 'nowMs'>,
@@ -82,10 +83,7 @@ export function buildScriptedReplies(
     ...(reply.forget === undefined
       ? []
       : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
-    {
-      text: reply.text,
-      ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
-    },
+    buildLastReply(reply),
   ]);
 
   const replies: ScriptedReply[] = [];
@@ -110,15 +108,21 @@ export function buildScriptedReplies(
     : replies.with(firstCall, { ...call, sayFirst: reply.sayFirst });
 }
 
-// A reply as a task answers that task alone. One that starts a task answers the conversation, and any
-// other answers whoever asks first.
+// A reply that names a task, a side thread or the conversation answers that one alone. One that
+// starts a task answers no task, and any other answers whoever asks first.
 function pickMatch(
   reply: z.output<typeof controlRoutes.addReply.input>,
 ): Pick<ScriptedReply, 'when'> {
-  const name = reply.as;
+  if (reply.as !== undefined) {
+    return { when: buildTaskMatch(reply.as) };
+  }
 
-  if (name !== undefined) {
-    return { when: buildTaskMatch(name) };
+  if (reply.inThread !== undefined) {
+    return { when: buildThreadMatch(reply.inThread) };
+  }
+
+  if (reply.inConversation === true) {
+    return { when: (body) => isConversationTurn(body) && !isSideThread(body) };
   }
 
   return reply.task === undefined ? {} : { when: isConversationTurn };
@@ -127,6 +131,28 @@ function pickMatch(
 function buildTaskMatch(name: string) {
   return (body: ScriptedBody) =>
     !isWorkingLineRequest(body) && hasText(body.system, `You are "${name}", a task working for `);
+}
+
+// A check holds its first message among the user's. A follow-up opens on a new transcript, whose
+// prompt holds the messages before it.
+function buildThreadMatch(firstMessage: string) {
+  return (body: ScriptedBody) => {
+    const incoming = (body.messages ?? []).filter((message) => message.role === 'user');
+
+    return (
+      isConversationTurn(body) &&
+      isSideThread(body) &&
+      hasText([body.system, incoming], firstMessage)
+    );
+  };
+}
+
+// Only the prompt of a side thread says that its work is a check, or that its check has finished.
+function isSideThread(body: ScriptedBody): boolean {
+  return (
+    hasText(body.system, 'Your first message contains the brief.') ||
+    hasText(body.system, 'The check has finished. Your replies stay in this thread.')
+  );
 }
 
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
@@ -139,6 +165,19 @@ function buildTaskStart(task: TaskScript): ScriptedReply {
       name: 'tasks_create',
       input: persona === 'none' ? { ...start, context: { persona: false } } : start,
     },
+  };
+}
+
+// What ends the turn: the words, or the call that ends it with none. The model is offered that call
+// from the start, so it needs no search.
+function buildLastReply(reply: z.output<typeof controlRoutes.addReply.input>): ScriptedReply {
+  if (reply.text === undefined) {
+    return { toolUse: { name: 'turn_end_silently', input: {} } };
+  }
+
+  return {
+    text: reply.text,
+    ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
   };
 }
 

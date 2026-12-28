@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import { addReplyIssues } from './add-reply-issues.ts';
 import { codingControlRoutes } from './coding-control-routes.ts';
 import { standInAccounts } from './constants.ts';
 import { conversationControlRoutes } from './conversation-control-routes.ts';
 import { listedTaskSchema } from './listed-task-schema.ts';
 import { mailControlRoutes } from './mail-control-routes.ts';
 import { askRecordingFields, recordingControlRoutes } from './recording-control-routes.ts';
+import { replyTurnFields } from './reply-turn-fields.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
@@ -216,197 +218,191 @@ export const controlRoutes = {
   },
   addReply: {
     path: '/control/add-reply',
-    input: z.strictObject({
-      text: z.string().min(1),
+    input: z
+      .strictObject({
+        ...replyTurnFields,
 
-      // the open task whose turn this answers; absent, any turn takes it
-      as: z.string().min(1).optional(),
+        // a memory the model saves with the memory tool before its reply
+        memory: z.string().min(1).optional(),
 
-      // how long the model keeps its reply open in real time, once it has sent the words
-      holdSeconds: z.int().min(1).max(300).optional(),
+        // a reminder the model sets before its reply, at one time or on a schedule
+        reminder: reminderTimeSchema
+          .extend({ name: z.string().min(1), note: z.string().min(1) })
+          .refine(
+            (reminder) => (reminder.inMinutes === undefined) !== (reminder.schedule === undefined),
+            'give inMinutes or schedule, and not both',
+          )
+          .optional(),
 
-      // what the small model answers when nixie asks what the turn is doing
-      workingLine: z.string().min(1).optional(),
+        // a reminder the model changes before its reply; what is left out stays
+        editReminder: reminderTimeSchema
+          .extend({
+            reminderID: z.string().min(1),
+            name: z.string().min(1).optional(),
+            note: z.string().min(1).optional(),
+          })
+          .refine(
+            (edit) => edit.inMinutes === undefined || edit.schedule === undefined,
+            'give inMinutes or schedule, and not both',
+          )
+          .optional(),
 
-      // a memory the model saves with the memory tool before its reply
-      memory: z.string().min(1).optional(),
+        // the ID of a repeat whose next time the model skips before its reply
+        skipReminder: z.string().min(1).optional(),
 
-      // a reminder the model sets before its reply, at one time or on a schedule
-      reminder: reminderTimeSchema
-        .extend({ name: z.string().min(1), note: z.string().min(1) })
-        .refine(
-          (reminder) => (reminder.inMinutes === undefined) !== (reminder.schedule === undefined),
-          'give inMinutes or schedule, and not both',
-        )
-        .optional(),
+        // a repeat whose next time the model moves before its reply, to that many minutes after the
+        // call on nixie's clock
+        snoozeReminder: z
+          .strictObject({
+            reminderID: z.string().min(1),
+            inMinutes: z.number().positive().max(maxReminderMinutes),
+          })
+          .optional(),
 
-      // a reminder the model changes before its reply; what is left out stays
-      editReminder: reminderTimeSchema
-        .extend({
-          reminderID: z.string().min(1),
-          name: z.string().min(1).optional(),
-          note: z.string().min(1).optional(),
-        })
-        .refine(
-          (edit) => edit.inMinutes === undefined || edit.schedule === undefined,
-          'give inMinutes or schedule, and not both',
-        )
-        .optional(),
+        // a mandate that the model proposes with the mandate tool before its reply: one allow rule for
+        // the memory tool that remembers a fact, held by a condition with its note
+        ruleCondition: z
+          .strictObject({
+            title: z.string().min(1),
+            cel: z.string().min(1),
+            note: z.string().min(1),
+          })
+          .optional(),
 
-      // the ID of a repeat whose next time the model skips before its reply
-      skipReminder: z.string().min(1).optional(),
+        // a lasting rule that the model proposes with the rule tool before its reply
+        ruleWrite: writtenRuleSchema.optional(),
 
-      // a repeat whose next time the model moves before its reply, to that many minutes after the
-      // call on nixie's clock
-      snoozeReminder: z
-        .strictObject({
-          reminderID: z.string().min(1),
-          inMinutes: z.number().positive().max(maxReminderMinutes),
-        })
-        .optional(),
+        // the places the model proposes with the places tool before its reply
+        placeProposal: z.array(proposedPlaceSchema).min(1).optional(),
 
-      // a mandate that the model proposes with the mandate tool before its reply: one allow rule for
-      // the memory tool that remembers a fact, held by a condition with its note
-      ruleCondition: z
-        .strictObject({ title: z.string().min(1), cel: z.string().min(1), note: z.string().min(1) })
-        .optional(),
+        // the one contact the model proposes to know before its reply
+        contactProposal: z
+          .strictObject({ place: z.string().min(1), name: z.string().min(1).optional() })
+          .optional(),
 
-      // a lasting rule that the model proposes with the rule tool before its reply
-      ruleWrite: writtenRuleSchema.optional(),
+        // the place on the list that the model blocks, and the ID of the one it takes off, before its
+        // reply
+        blockPlace: z.string().min(1).optional(),
+        removePlace: z.string().min(1).optional(),
 
-      // the places the model proposes with the places tool before its reply
-      placeProposal: z.array(proposedPlaceSchema).min(1).optional(),
+        // a task the model creates with the task tool before its reply, and the task's first reply
+        task: startedTaskSchema.optional(),
 
-      // the one contact the model proposes to know before its reply
-      contactProposal: z
-        .strictObject({ place: z.string().min(1), name: z.string().min(1).optional() })
-        .optional(),
+        // the model reads each of these skills with the skill read tool before its reply
+        skillRead: z.strictObject({ names: skillNamesSchema }).optional(),
 
-      // the place on the list that the model blocks, and the ID of the one it takes off, before its
-      // reply
-      blockPlace: z.string().min(1).optional(),
-      removePlace: z.string().min(1).optional(),
+        // a new skill that the model writes, a passage of a skill that it reads and then replaces, and
+        // the name of a skill that it retires, each before its reply
+        skillWrite: z
+          .strictObject({
+            name: z.string().min(1),
+            description: z.string().min(1),
+            text: z.string().min(1),
+          })
+          .optional(),
+        skillEdit: z
+          .strictObject({ name: z.string().min(1), find: z.string().min(1), replace: z.string() })
+          .optional(),
+        skillRetire: z.string().min(1).optional(),
 
-      // a task the model creates with the task tool before its reply, and the task's first reply
-      task: startedTaskSchema.optional(),
+        // the model asks for a backup, then reads how the backups are, before its reply
+        backup: z.boolean().optional(),
 
-      // the model reads each of these skills with the skill read tool before its reply
-      skillRead: z.strictObject({ names: skillNamesSchema }).optional(),
+        // a program the model runs with the code tool before its reply; with `send`, it then sends the
+        // first file the program wrote
+        codeRun: z
+          .strictObject({
+            language: z.enum(['python', 'javascript', 'typescript', 'bash']),
+            program: z.string().min(1),
 
-      // a new skill that the model writes, a passage of a skill that it reads and then replaces, and
-      // the name of a skill that it retires, each before its reply
-      skillWrite: z
-        .strictObject({
-          name: z.string().min(1),
-          description: z.string().min(1),
-          text: z.string().min(1),
-        })
-        .optional(),
-      skillEdit: z
-        .strictObject({ name: z.string().min(1), find: z.string().min(1), replace: z.string() })
-        .optional(),
-      skillRetire: z.string().min(1).optional(),
+            // files that nixie holds, which the program reads at each path
+            files: z.array(codeFileSchema).optional(),
 
-      // the model asks for a backup, then reads how the backups are, before its reply
-      backup: z.boolean().optional(),
+            // names of skills, whose files the program reads under /skills/
+            skills: skillNamesSchema.optional(),
+            send: z.boolean().optional(),
 
-      // a program the model runs with the code tool before its reply; with `send`, it then sends the
-      // first file the program wrote
-      codeRun: z
-        .strictObject({
-          language: z.enum(['python', 'javascript', 'typescript', 'bash']),
-          program: z.string().min(1),
+            // the words under the file it sends
+            caption: z.string().min(1).optional(),
+          })
+          .optional(),
+        ...askRecordingFields,
 
-          // files that nixie holds, which the program reads at each path
-          files: z.array(codeFileSchema).optional(),
+        // the computer tools the model uses one after another before its reply, such as browser_open. A
+        // step on a page names the control, and the harness adds the IDs that the computer last showed.
+        computer: z.array(computerStepSchema).min(1).optional(),
 
-          // names of skills, whose files the program reads under /skills/
-          skills: skillNamesSchema.optional(),
-          send: z.boolean().optional(),
+        // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
+        // pins it as asked, with the default profile unless the script names one
+        draw: z.union([drawnSchema, importedSchema]).optional(),
 
-          // the words under the file it sends
-          caption: z.string().min(1).optional(),
-        })
-        .optional(),
-      ...askRecordingFields,
+        // a tool of a connected server that the model finds and calls before its reply
+        serverTool: z
+          .strictObject({
+            server: z.string().min(1),
+            tool: z.string().min(1),
+            input: toolInputSchema.optional(),
+          })
+          .optional(),
 
-      // the computer tools the model uses one after another before its reply, such as browser_open. A
-      // step on a page names the control, and the harness adds the IDs that the computer last showed.
-      computer: z.array(computerStepSchema).min(1).optional(),
+        // a search the model makes with the web search tool before its reply
+        webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
 
-      // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
-      // pins it as asked, with the default profile unless the script names one
-      draw: z.union([drawnSchema, importedSchema]).optional(),
+        // the pages the model then fetches, in order; lastPage names the page of the fetch before
+        webFetches: z.array(webFetchSchema).min(1).optional(),
 
-      // a tool of a connected server that the model finds and calls before its reply
-      serverTool: z
-        .strictObject({
-          server: z.string().min(1),
-          tool: z.string().min(1),
-          input: toolInputSchema.optional(),
-        })
-        .optional(),
+        // 2 notes the model writes with the notebook tool before its reply, and the link between them
+        notebook: writtenNotesSchema.optional(),
 
-      // a search the model makes with the web search tool before its reply
-      webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
+        // the tools the model calls in order, each with its whole input, before its reply. The text
+        // $message in a list of an input stands for the ID of the user's newest message.
+        toolCalls: toolCallsSchema.optional(),
 
-      // the pages the model then fetches, in order; lastPage names the page of the fetch before
-      webFetches: z.array(webFetchSchema).min(1).optional(),
+        // the ID of a note that the model retires, or asks to forget, before its reply
+        retireNote: z.string().min(1).optional(),
+        forgetNote: z.string().min(1).optional(),
 
-      // 2 notes the model writes with the notebook tool before its reply, and the link between them
-      notebook: writtenNotesSchema.optional(),
+        // a moment the model keeps before its reply, from that many of the newest messages
+        keepMoment: z
+          .strictObject({ title: z.string().min(1), messages: z.int().min(1).max(50).default(1) })
+          .optional(),
 
-      // the tools the model calls in order, each with its whole input, before its reply. The text
-      // $message in a list of an input stands for the ID of the user's newest message.
-      toolCalls: toolCallsSchema.optional(),
+        // the ID of a message, or of a tool call, that the model asks to forget before its reply
+        forget: forgottenSchema.optional(),
 
-      // the ID of a note that the model retires, or asks to forget, before its reply
-      retireNote: z.string().min(1).optional(),
-      forgetNote: z.string().min(1).optional(),
+        // the sender that the model waits for in the connected Google account's mail, as an address or
+        // `@domain`
+        gmailWatch: z.strictObject({ from: z.string().min(1) }).optional(),
 
-      // a moment the model keeps before its reply, from that many of the newest messages
-      keepMoment: z
-        .strictObject({ title: z.string().min(1), messages: z.int().min(1).max(50).default(1) })
-        .optional(),
+        // the model searches that account's mail, and answers the newest mail it finds with this text
+        gmailReply: z
+          .strictObject({
+            query: z.string().min(1),
+            text: z.string().min(1),
 
-      // the ID of a message, or of a tool call, that the model asks to forget before its reply
-      forget: forgottenSchema.optional(),
+            // the same words as HTML
+            html: z.string().min(1).optional(),
+          })
+          .optional(),
 
-      // what the model writes before its first tool call, in the same answer as the call
-      sayFirst: z.string().min(1).optional(),
+        // an event the model puts in that account's calendar, and a file it makes in its Drive
+        calendarCreate: createdEventSchema.optional(),
+        driveCreate: z
+          .strictObject({
+            name: z.string().min(1),
+            text: z.string().min(1),
+            as: z.enum(['google_doc', 'text']).default('text'),
+          })
+          .optional(),
 
-      // the sender that the model waits for in the connected Google account's mail, as an address or
-      // `@domain`
-      gmailWatch: z.strictObject({ from: z.string().min(1) }).optional(),
+        // words that the model proposes to add to the end of one part of a prompt before its reply
+        promptAppend: promptAppendSchema.optional(),
 
-      // the model searches that account's mail, and answers the newest mail it finds with this text
-      gmailReply: z
-        .strictObject({
-          query: z.string().min(1),
-          text: z.string().min(1),
-
-          // the same words as HTML
-          html: z.string().min(1).optional(),
-        })
-        .optional(),
-
-      // an event the model puts in that account's calendar, and a file it makes in its Drive
-      calendarCreate: createdEventSchema.optional(),
-      driveCreate: z
-        .strictObject({
-          name: z.string().min(1),
-          text: z.string().min(1),
-          as: z.enum(['google_doc', 'text']).default('text'),
-        })
-        .optional(),
-
-      // words that the model proposes to add to the end of one part of a prompt before its reply
-      promptAppend: promptAppendSchema.optional(),
-
-      // why the model rings you before its reply, and words that it passes to the last call
-      callRing: z.string().min(1).optional(),
-      callBrief: z.string().min(1).optional(),
-    }),
+        // why the model rings you before its reply, and words that it passes to the last call
+        callRing: z.string().min(1).optional(),
+        callBrief: z.string().min(1).optional(),
+      })
+      .superRefine(addReplyIssues),
     output: z.strictObject({ replies: z.int().positive() }),
   },
   ...conversationControlRoutes,

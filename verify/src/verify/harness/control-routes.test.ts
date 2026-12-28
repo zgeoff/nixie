@@ -21,3 +21,35 @@ test.each([
 
   expect(controlRoutes.addReply.input.safeParse(reply).success).toBe(false);
 });
+
+test.each([
+  { name: 'neither text nor silent', reply: {}, path: 'text' },
+  { name: 'both text and silent', reply: { text: 'Nine.', silent: true }, path: 'text' },
+  {
+    name: 'a silent end that is held open',
+    reply: { silent: true, holdSeconds: 5 },
+    path: 'holdSeconds',
+  },
+  {
+    name: 'a thread and the conversation',
+    reply: { text: 'Nine.', inThread: 'Count the herons.', inConversation: true },
+    path: 'as',
+  },
+  {
+    name: 'a task and a thread',
+    reply: { text: 'Nine.', as: 'Bird log', inThread: 'Count the herons.' },
+    path: 'as',
+  },
+])('#addReply rejects a reply with $name', (row) => {
+  const parsed = controlRoutes.addReply.input.safeParse(row.reply);
+
+  expect(parsed.error?.issues.map((issue) => issue.path)).toStrictEqual([[row.path]]);
+});
+
+test.each([
+  { name: 'words alone', reply: { text: 'Nine.' } },
+  { name: 'a silent end in a thread', reply: { silent: true, inThread: 'Count the herons.' } },
+  { name: 'words for a task', reply: { text: 'Nine.', as: 'Bird log', inConversation: false } },
+])('#addReply takes a reply with $name', (row) => {
+  expect(controlRoutes.addReply.input.safeParse(row.reply).data).toStrictEqual(row.reply);
+});
