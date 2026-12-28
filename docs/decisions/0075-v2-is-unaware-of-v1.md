@@ -4,7 +4,12 @@
 - Decided by: the user
 - Status: decided
 
-## Decision
+## Outcome
+
+The one-time import ended and nixie removed `migration/`. Existing stores keep their imported
+history. The plans below to import more records as features arrive no longer apply.
+
+## Decision at the time
 
 v2's runtime never reads a v1 format and holds no rename table. Everything that knows v1 lives in
 `migration/`.

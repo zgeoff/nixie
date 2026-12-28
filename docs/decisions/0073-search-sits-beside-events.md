@@ -21,8 +21,9 @@ disk.
 
 Each feature reads and replaces derived attachments on its own events through `tx.derived`
 (`DerivedAttachments`). The log refuses writes to missing or erased events and erases the
-attachments with their source. Treat them as a cache. A reader must accept a missing attachment, an
-import never copies one, and replacing one adds no event, activity entry or migration.
+attachments with their source. Treat them as a cache. A reader must accept a missing attachment. The
+one-time import into v2 skipped attachments. Replacing one adds no event, activity entry or
+migration.
 
 Search runs an encode worker for each use, in the transactions of the feature whose events it
 encodes. On its first pass the worker loads stored vectors. It encodes missing ones outside a

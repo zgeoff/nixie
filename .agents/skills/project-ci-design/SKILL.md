@@ -23,15 +23,13 @@ metadata:
 - Keep `against: base` in `breaking-change.yml`. It compares with the base and not the shared
   default of the last release, so a breaking change that merged with its `!` never fails a later
   pull request, which answers only for its own change (principle 4).
-- Mark a breaking change with `!` in the pull request title, including a change to a package's
-  public entry or to a released schema revision. `breaking-change.yml` prints each package's name
-  and `exports` map, one line per revision in a `*-schema.ts` file, and one line per Kysely
-  migration that the distribution's start applies, each with its owner, its position, its name and
-  its checksum. Appending a revision or a migration passes. Editing, renaming, removing or inserting
-  before a released one fails without the `!`, because the store refuses to open on any of them. The
-  check leaves `testbeds/` out, because a base from before their removal holds testbed revisions
-  that were never released. Keep the command inline, because it also runs in a checkout of the base,
-  which may predate any script it would call.
+- Mark a breaking change with `!` before the colon in the pull request title. Keep the comparison
+  inline in [breaking-change.yml](../../../.github/workflows/breaking-change.yml) so it runs on the
+  base even when the base lacks a script added in the pull request. Compare package names and
+  exports, sorted lines of the config schema and the distribution's Kysely migrations. Check changes
+  to individual settings yourself because swapping values can leave the same sorted lines. Append
+  migrations because the store checks the position, name and checksum of each released migration for
+  its owner.
 - Keep `test-e2e`, `test-docker` and `test-browser` at `always` under `slow-tests` in `ci.yml`,
   because no pull request runs the e2e, docker or browser lane. Find each lane's files, command and
   limit in the `project-testing` skill.
