@@ -2,6 +2,7 @@ import type { AnySchema } from '@orpc/contract';
 import { getAsyncIteratorObjectSchemasDetails } from '@orpc/contract';
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
+import { HANDLER_ERROR_STATUS_MAP } from '../errors/handler-error-status-map.ts';
 
 export interface ProcedureSnapshot {
   readonly input: readonly unknown[];
@@ -12,13 +13,22 @@ export interface ProcedureSnapshot {
 // The wire shape of each procedure of a contract, keyed by its dotted path: the JSON Schema of its
 // input and output, or of each value a stream yields, and each typed error's status and data. A
 // change to any of them changes the snapshot, so a break shows in review.
-export function buildContractSnapshot(contract: unknown): Record<string, ProcedureSnapshot> {
+export function buildContractSnapshot(
+  contract: unknown,
+  errorStatuses = HANDLER_ERROR_STATUS_MAP,
+): Record<string, ProcedureSnapshot> {
   return Object.fromEntries(
-    collectProcedures(contract, []).toSorted(([left], [right]) => left.localeCompare(right)),
+    collectProcedures(contract, [], errorStatuses).toSorted(([left], [right]) =>
+      left.localeCompare(right),
+    ),
   );
 }
 
-function collectProcedures(node: unknown, path: readonly string[]): [string, ProcedureSnapshot][] {
+function collectProcedures(
+  node: unknown,
+  path: readonly string[],
+  errorStatuses: Readonly<Record<string, number>>,
+): [string, ProcedureSnapshot][] {
   if (!isRecord(node)) {
     return [];
   }
@@ -26,13 +36,18 @@ function collectProcedures(node: unknown, path: readonly string[]): [string, Pro
   const definition = node['~orpc'];
 
   if (isRecord(definition)) {
-    return [[path.join('.'), buildProcedureSnapshot(definition)]];
+    return [[path.join('.'), buildProcedureSnapshot(definition, errorStatuses)]];
   }
 
-  return Object.entries(node).flatMap(([key, child]) => collectProcedures(child, [...path, key]));
+  return Object.entries(node).flatMap(([key, child]) =>
+    collectProcedures(child, [...path, key], errorStatuses),
+  );
 }
 
-function buildProcedureSnapshot(definition: Record<string, unknown>): ProcedureSnapshot {
+function buildProcedureSnapshot(
+  definition: Record<string, unknown>,
+  errorStatuses: Readonly<Record<string, number>>,
+): ProcedureSnapshot {
   const inputSchemas = pickSchemas(definition['inputSchemas']);
   const outputSchemas = pickSchemas(definition['outputSchemas']);
   const stream = getAsyncIteratorObjectSchemasDetails(outputSchemas);
@@ -43,7 +58,7 @@ function buildProcedureSnapshot(definition: Record<string, unknown>): ProcedureS
       stream === undefined
         ? outputSchemas.map((schema) => toJSONSchema(schema, 'output'))
         : { yield: stream.yieldSchemas.map((schema) => toJSONSchema(schema, 'output')) },
-    errors: buildErrorsSnapshot(definition['errorMap']),
+    errors: buildErrorsSnapshot(definition['errorMap'], errorStatuses),
   };
 }
 
@@ -65,7 +80,10 @@ function isZodSchema(value: unknown): value is z.ZodType {
   return value instanceof z.ZodType;
 }
 
-function buildErrorsSnapshot(errorMap: unknown): Record<string, unknown> {
+function buildErrorsSnapshot(
+  errorMap: unknown,
+  errorStatuses: Readonly<Record<string, number>>,
+): Record<string, unknown> {
   if (!isRecord(errorMap)) {
     return {};
   }
@@ -74,13 +92,13 @@ function buildErrorsSnapshot(errorMap: unknown): Record<string, unknown> {
     Object.entries(errorMap)
       .toSorted(([left], [right]) => left.localeCompare(right))
       .map(([code, item]) => {
-        const status = isRecord(item) ? item['status'] : undefined;
+        const status = Object.hasOwn(errorStatuses, code) ? errorStatuses[code] : undefined;
         const data = isRecord(item) ? item['data'] : undefined;
 
         return [
           code,
           {
-            status: typeof status === 'number' ? status : null,
+            status: status ?? 400,
             data: isZodSchema(data) ? toJSONSchema(data, 'output') : null,
           },
         ];

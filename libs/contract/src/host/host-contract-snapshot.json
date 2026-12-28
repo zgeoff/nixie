@@ -152,11 +152,11 @@
     ],
     "errors": {
       "STARTING": {
-        "status": null,
+        "status": 400,
         "data": null
       },
       "UNSUPPORTED": {
-        "status": null,
+        "status": 400,
         "data": null
       }
     }
@@ -227,11 +227,11 @@
     ],
     "errors": {
       "STARTING": {
-        "status": null,
+        "status": 400,
         "data": null
       },
       "UNSUPPORTED": {
-        "status": null,
+        "status": 400,
         "data": null
       }
     }
@@ -321,11 +321,11 @@
     ],
     "errors": {
       "STARTING": {
-        "status": null,
+        "status": 400,
         "data": null
       },
       "UNSUPPORTED": {
-        "status": null,
+        "status": 400,
         "data": null
       }
     }
@@ -423,7 +423,7 @@
     ],
     "errors": {
       "STARTING": {
-        "status": null,
+        "status": 400,
         "data": null
       }
     }
@@ -446,7 +446,7 @@
     ],
     "errors": {
       "STARTING": {
-        "status": null,
+        "status": 400,
         "data": null
       }
     }
@@ -508,11 +508,11 @@
     ],
     "errors": {
       "STARTING": {
-        "status": null,
+        "status": 400,
         "data": null
       },
       "UNSUPPORTED": {
-        "status": null,
+        "status": 400,
         "data": null
       }
     }

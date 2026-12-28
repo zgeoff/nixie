@@ -17,7 +17,11 @@ test('it matches the committed contract snapshot; run bun run contract:snapshot 
 
 test('it snapshots each procedure by its dotted path, with its input, output and typed errors', () => {
   const read = oc
-    .errors({ NOT_FOUND: { status: 404, data: z.object({ noteID: z.string() }) } })
+    .errors({
+      NOT_FOUND: { data: z.object({ noteID: z.string() }) },
+      NOT_DONE: {},
+      SHELF_CLOSED: {},
+    })
     .input(z.object({ noteID: z.string() }))
     .output(z.object({ text: z.string() }));
 
@@ -43,6 +47,8 @@ test('it snapshots each procedure by its dotted path, with its input, output and
         },
       ],
       errors: {
+        NOT_DONE: { status: 409, data: null },
+        SHELF_CLOSED: { status: 500, data: null },
         NOT_FOUND: {
           status: 404,
           data: {
