@@ -383,6 +383,32 @@ test("it asks for your passkey before you leave for Google's page", async () => 
   });
 });
 
+test('it opens the sign-in page without keeping its address in the mutation cache', async () => {
+  const ctx = setupTest();
+
+  const queryClient = new QueryClient();
+
+  const cache = queryClient.getMutationCache();
+
+  const page = render(
+    <QueryClientProvider client={queryClient}>
+      <GooglePage />
+    </QueryClientProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const connect = await page.findByRole('button', { name: 'Connect a Google account' });
+
+  await ctx.user.click(connect);
+
+  await waitFor(() => {
+    expect(cache.getAll()[0]?.state.status).toBe('success');
+  });
+
+  expect(ctx.leave.mock.calls).toStrictEqual([['https://accounts.example/sign-in?state=pear']]);
+  expect(cache.getAll()[0]?.state.data).toBeUndefined();
+});
+
 test('it stays on the page when you close the passkey sheet', async () => {
   const ctx = setupTest();
 
