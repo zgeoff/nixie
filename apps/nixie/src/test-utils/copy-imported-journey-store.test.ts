@@ -608,7 +608,7 @@ test('it asks no questions and delivers each overdue reminder once across a rest
           timing: 'once on Wed 16 Dec 2026 at 02:00 (UTC)',
           state: 'delivered',
           nextAtMs: null,
-          cameAtMs: [expect.any(Number)],
+          cameAtMs: [expect.toBeWithin(Date.UTC(2026, 11, 16, 12), Date.UTC(2026, 11, 16, 12, 1))],
         },
         {
           reminderID: expect.any(String),
@@ -617,7 +617,7 @@ test('it asks no questions and delivers each overdue reminder once across a rest
           timing: 'once on Wed 16 Dec 2026 at 01:00 (UTC)',
           state: 'delivered',
           nextAtMs: null,
-          cameAtMs: [expect.any(Number)],
+          cameAtMs: [expect.toBeWithin(Date.UTC(2026, 11, 16, 12), Date.UTC(2026, 11, 16, 12, 1))],
         },
         {
           reminderID: expect.any(String),
@@ -626,7 +626,7 @@ test('it asks no questions and delivers each overdue reminder once across a rest
           timing: 'once on Wed 16 Dec 2026 at 00:04 (UTC)',
           state: 'delivered',
           nextAtMs: null,
-          cameAtMs: [expect.any(Number)],
+          cameAtMs: [expect.toBeWithin(Date.UTC(2026, 11, 16, 12), Date.UTC(2026, 11, 16, 12, 1))],
         },
         {
           reminderID: expect.any(String),
