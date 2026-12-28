@@ -91,6 +91,64 @@ test('it gives a message to the check that runs, which answers it before it fini
   });
 });
 
+test('it answers you in a check whose approval still waits, while the chat goes on', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('yard.mail');
+
+  ctx.scriptMain(
+    { toolUses: [{ name: 'threads_create', input: { message: 'Mail Sam the list.' } }] },
+    { text: 'I am on it.' },
+    { text: 'The beans go in tomorrow.' },
+  );
+
+  ctx.scriptCheck(
+    { toolUses: [{ name: 'yard_mail', input: { to: 'Sam' } }] },
+    { text: 'I asked you.' },
+    { text: 'The list has the beans too.' },
+  );
+
+  await ctx.post('Get the seed list to Sam.');
+  await ctx.settle();
+
+  const [held] = await ctx.readThreads();
+
+  const threadID = held?.threadID ?? '';
+
+  await ctx.send(threadID, 'Are the beans on it?');
+  await ctx.post('When do the beans go in?');
+  await ctx.settle();
+
+  const page = await ctx.readThread(threadID);
+  const cards = await ctx.readQuestions();
+
+  expect({
+    state: page.state,
+    texts: page.items.map((item) => ('text' in item ? item.text : item.state)),
+    main: await ctx.readTexts(),
+    isCardOpen: page.questionIDs?.join(',') === cards.map((card) => card.id).join(','),
+    cards: cards.length,
+    posted: ctx.jobs.posted,
+  }).toStrictEqual({
+    state: 'waiting',
+    texts: [
+      'Mail Sam the list.',
+      'I asked you.',
+      'Are the beans on it?',
+      'The list has the beans too.',
+    ],
+    main: [
+      'Get the seed list to Sam.',
+      'I am on it.',
+      'When do the beans go in?',
+      'The beans go in tomorrow.',
+    ],
+    isCardOpen: true,
+    cards: 1,
+    posted: [],
+  });
+});
+
 test('it posts the same message once when the same send is asked twice', async () => {
   const ctx = await setupTest();
 

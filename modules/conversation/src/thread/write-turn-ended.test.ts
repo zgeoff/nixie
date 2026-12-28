@@ -106,6 +106,57 @@ test('it goes on with a check that a restart cut off, and returns its result onc
   });
 });
 
+test('it does what you approve after a restart once, and returns one result', async () => {
+  const ctx = await setupTest();
+
+  ctx.asking.add('yard.mail');
+
+  ctx.scriptMain(
+    { toolUses: [{ name: 'threads_create', input: { message: 'Mail Sam the list.' } }] },
+    { text: 'I am on it.' },
+    { text: 'Sam has the list.' },
+  );
+
+  ctx.scriptCheck(
+    { toolUses: [{ name: 'yard_mail', input: { to: 'Sam' } }] },
+    { text: 'I asked you.' },
+    { text: 'It is sent.' },
+  );
+
+  await ctx.post('Get the seed list to Sam.');
+  await ctx.settle();
+  await ctx.restart();
+  await ctx.settle();
+
+  const [card] = await ctx.readQuestions();
+
+  invariant(card?.description.kind === 'drawn', 'the check asked for approval');
+
+  await ctx.you().act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  await ctx.jobs.get('Sam').begun.promise;
+
+  ctx.jobs.get('Sam').finish.resolve();
+
+  await ctx.settle();
+
+  const [ended] = await ctx.readThreads();
+
+  expect({
+    state: ended?.state,
+    main: await ctx.readTexts(),
+    posted: ctx.jobs.posted,
+  }).toStrictEqual({
+    state: 'finished',
+    main: ['Get the seed list to Sam.', 'I am on it.', 'Sam has the list.'],
+    posted: ['Sam'],
+  });
+});
+
 test('it fails a check whose model turn fails, and tells the agent that asked', async () => {
   const ctx = await setupTest();
 
