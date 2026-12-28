@@ -4,7 +4,7 @@ export const ASSIGNMENT_SUBJECT = 'conversation.assignment';
 
 // Runner threads other than the main one. A public thread ID never starts with it.
 export const INBOX_PREFIX = 'conversation-inbox/';
-export const MAIN_MEMBERSHIP_ID = 'conversation-main';
+export const ORIGINAL_MEMBERSHIP_ID = 'conversation-original';
 
 export const THREAD_KINDS = {
   opened: 'conversation.thread-opened',

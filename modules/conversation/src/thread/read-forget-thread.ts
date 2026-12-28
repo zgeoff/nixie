@@ -1,7 +1,7 @@
 import type { ReadTx, WiredTx } from '@heynixie/kernel';
 import type { ChatThread } from '../chat/operations/types.ts';
 import type { ChatScope } from '../chat/types.ts';
-import { MAIN_MEMBERSHIP_ID } from './constants.ts';
+import { ORIGINAL_MEMBERSHIP_ID } from './constants.ts';
 import { readPublications } from './state/read-publications.ts';
 import type { Caller, ThreadParts } from './types.ts';
 
@@ -31,7 +31,7 @@ export async function readForgetThread(
   const holder = await readHolder(tx, caller, sourceID);
 
   if (holder === null) {
-    const isMain = caller.kind !== 'inbox' || caller.inbox.membershipID === MAIN_MEMBERSHIP_ID;
+    const isMain = caller.kind !== 'inbox' || caller.inbox.membershipID === ORIGINAL_MEMBERSHIP_ID;
 
     return isMain ? main : bindThread(parts, main, { inboxID: caller.inbox.inboxID, copies: [] });
   }

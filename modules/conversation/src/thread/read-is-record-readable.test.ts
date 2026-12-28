@@ -44,7 +44,35 @@ test('it names no inbox it does not know', async () => {
   const unknown = await ctx.readInbox('conversation-inbox/none');
 
   expect({ known, unknown }).toMatchObject({
-    known: { kind: 'main', agentID: 'agent-original', assignmentID: null },
+    known: { kind: 'chat', agentID: 'agent-original', assignmentID: null },
     unknown: null,
+  });
+});
+
+test('it keeps the scope of an inbox for the work it delegated', async () => {
+  const ctx = await setupTest();
+
+  ctx.scriptCheck({ text: 'Done.' });
+
+  await ctx.createThread('Count the pears.');
+  await ctx.settle();
+
+  const inboxID = ctx.inboxes[0]?.inboxID ?? '';
+  const task = { type: 'threads.thread', id: 'task-1' };
+  const own = { actorID: 'assistant', cause: [task] };
+  const delegated = { actorID: 'assistant', cause: [{ ...task, id: inboxID }, task] };
+
+  const readable = {
+    ownOriginal: await ctx.canReadRecord(own, 'conversation'),
+    ownCheck: await ctx.canReadRecord(own, inboxID),
+    delegatedOriginal: await ctx.canReadRecord(delegated, 'conversation'),
+    delegatedCheck: await ctx.canReadRecord(delegated, inboxID),
+  };
+
+  expect(readable).toStrictEqual({
+    ownOriginal: true,
+    ownCheck: false,
+    delegatedOriginal: false,
+    delegatedCheck: true,
   });
 });

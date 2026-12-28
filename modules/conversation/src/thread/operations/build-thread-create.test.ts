@@ -141,8 +141,16 @@ test('it posts a private report for you alone, and wakes no agent', async () => 
   });
 });
 
-test('it gives a blind review no tool and no list of threads', async () => {
-  const ctx = await setupTest();
+test('it gives a blind review no tool, no session prompt and no persona', async () => {
+  const personas: boolean[] = [];
+
+  const ctx = await startThreadHost({
+    readPersona: (_wired, inbox) => {
+      personas.push(inbox.isBlind);
+
+      return Promise.resolve('You are warm.');
+    },
+  });
 
   ctx.scriptMain(
     { toolUses: [{ name: 'threads_create', input: { message: 'Judge this.', blind: true } }] },
@@ -150,16 +158,29 @@ test('it gives a blind review no tool and no list of threads', async () => {
     { text: 'It passes.' },
   );
 
-  ctx.scriptCheck({ text: 'Fine by me.' });
+  ctx.script({
+    text: 'Fine by me.',
+    when: (request) => JSON.stringify(request).includes('Shared memory and persona are off.'),
+  });
 
   await ctx.post('Have it judged.');
   await ctx.settle();
 
   const review = ctx.requests.find((request) =>
-    JSON.stringify(request).includes('You are in the check, blind.'),
+    JSON.stringify(request).includes('Shared memory and persona are off.'),
   );
 
-  expect(review?.tools.map((tool) => tool.name)).toStrictEqual(['turn_end_silently']);
+  expect({
+    tools: review?.tools.map((tool) => tool.name),
+    hasSession: JSON.stringify(review).includes('You are in the'),
+    wasSessionAsked: ctx.inboxes.some((inbox) => inbox.isBlind),
+    wasPersonaAsked: personas.includes(true),
+  }).toStrictEqual({
+    tools: ['turn_end_silently'],
+    hasSession: false,
+    wasSessionAsked: false,
+    wasPersonaAsked: false,
+  });
 });
 
 test.each<[string, Omit<CreateInput, 'message'>, PlainRefusal]>([

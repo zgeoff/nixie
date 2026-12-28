@@ -103,7 +103,7 @@ async function readCreatePlan(
   caller: Caller,
   asked: CreateInput,
 ): Promise<Planned> {
-  const agentID = await parts.options.readOriginalAgentID(tx.wired);
+  const agentID = await parts.options.readAgentID(tx.wired);
 
   const mayStart = caller.kind === 'user' || (caller.kind === 'inbox' && !caller.inbox.isBlind);
 

@@ -4,7 +4,7 @@ import { readShownMessage } from '../chat/operations/read-shown-message.ts';
 import type { ConversationMessage } from '../chat/schema/message-schema.ts';
 import type { ChatScope } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
-import { MAIN_MEMBERSHIP_ID } from './constants.ts';
+import { ORIGINAL_MEMBERSHIP_ID } from './constants.ts';
 import { readHistoryMessage } from './read-history-message.ts';
 import { readPublications } from './state/read-publications.ts';
 import type { Caller, ThreadParts } from './types.ts';
@@ -19,7 +19,8 @@ export async function readLegacyPage(
   caller: Caller,
   query: RecordQuery,
 ): Promise<ConversationMessage[]> {
-  const isElsewhere = caller.kind === 'inbox' && caller.inbox.membershipID !== MAIN_MEMBERSHIP_ID;
+  const isElsewhere =
+    caller.kind === 'inbox' && caller.inbox.membershipID !== ORIGINAL_MEMBERSHIP_ID;
 
   if (caller.kind === 'unbound' || isElsewhere) {
     return [];

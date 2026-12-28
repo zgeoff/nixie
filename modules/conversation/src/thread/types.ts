@@ -29,7 +29,9 @@ export interface ConversationInbox {
   // null on the main chat.
   readonly assignmentID: string | null;
   readonly agentID: string;
-  readonly kind: 'main' | 'chat' | 'check';
+
+  // The original inbox is a chat with no assignment.
+  readonly kind: 'chat' | 'check';
 
   // A chat on a thread whose check has finished.
   readonly isFollowUp: boolean;
@@ -144,7 +146,7 @@ export type PublicationRow = ThreadTables['conversation_publications'];
 export interface ThreadParts {
   readonly options: Pick<
     CreateConversationOptions,
-    | 'readOriginalAgentID'
+    | 'readAgentID'
     | 'userIDs'
     | 'checkModel'
     | 'findToolOperations'

@@ -3,7 +3,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { toExactOptional } from '@zgeoff/std';
 import type { ChatKit, ChatScope } from '../../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
-import { MAIN_MEMBERSHIP_ID, MEMBERSHIP_SUBJECT, THREAD_KINDS } from '../constants.ts';
+import { MEMBERSHIP_SUBJECT, ORIGINAL_MEMBERSHIP_ID, THREAD_KINDS } from '../constants.ts';
 import { readCaller } from '../read-caller.ts';
 import { changeModelInput } from '../schema/change-model-input.ts';
 import type { ChangeModelInput } from '../schema/change-model-input.ts';
@@ -37,7 +37,7 @@ export function buildChangeModel(kit: ChatKit, parts: ThreadParts) {
         cause: tx.action.cause,
       });
 
-      const agentID = await parts.options.readOriginalAgentID(tx.wired);
+      const agentID = await parts.options.readAgentID(tx.wired);
       const membershipID = await readChangedMembershipID(tx, caller, { asked, agentID });
 
       if (membershipID === null || agentID === null) {
@@ -53,7 +53,7 @@ export function buildChangeModel(kit: ChatKit, parts: ThreadParts) {
       const subject = { type: MEMBERSHIP_SUBJECT, id: membershipID } as const;
 
       // The main chat's membership has a row only once something is kept for it.
-      if (membershipID === MAIN_MEMBERSHIP_ID) {
+      if (membershipID === ORIGINAL_MEMBERSHIP_ID) {
         await tx.append({
           kind: THREAD_KINDS.memberAdded,
           subject,
@@ -104,7 +104,7 @@ async function readChangedMembershipID(
   }
 
   if (threadID === CONVERSATION_THREAD_ID) {
-    return MAIN_MEMBERSHIP_ID;
+    return ORIGINAL_MEMBERSHIP_ID;
   }
 
   const row = await tx.db

@@ -3,7 +3,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { ChatScope } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
-import { MAIN_MEMBERSHIP_ID } from './constants.ts';
+import { ORIGINAL_MEMBERSHIP_ID } from './constants.ts';
 import { readThreadInboxes } from './state/read-thread-inboxes.ts';
 import { readThreadRow } from './state/read-thread-row.ts';
 import type { ThreadParts } from './types.ts';
@@ -23,7 +23,7 @@ export async function resolveRecipientInbox(
   parts: Pick<ThreadParts, 'chat' | 'main'>,
   recipient: Recipient,
 ): Promise<string> {
-  if (recipient.membershipID === MAIN_MEMBERSHIP_ID) {
+  if (recipient.membershipID === ORIGINAL_MEMBERSHIP_ID) {
     await parts.main.open(tx.wired);
 
     return CONVERSATION_THREAD_ID;

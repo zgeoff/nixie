@@ -1,7 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ChatScope, CreateConversationOptions } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
-import { MAIN_MEMBERSHIP_ID } from './constants.ts';
+import { ORIGINAL_MEMBERSHIP_ID } from './constants.ts';
 import { readBoundAgentID } from './read-bound-agent-id.ts';
 import { modelSettingSchema } from './schema/model-setting-schema.ts';
 import { readInboxRow } from './state/read-inbox-row.ts';
@@ -11,11 +11,11 @@ import type { ConversationInbox, InboxRow, ModelSetting } from './types.ts';
 // has no binding.
 export async function readConversationInbox(
   tx: ReadTx<ChatScope>,
-  options: Pick<CreateConversationOptions, 'readOriginalAgentID'>,
+  options: Pick<CreateConversationOptions, 'readAgentID'>,
   inboxID: string,
 ): Promise<ConversationInbox | null> {
   if (inboxID === CONVERSATION_THREAD_ID) {
-    const agentID = await readBoundAgentID(tx, options, MAIN_MEMBERSHIP_ID);
+    const agentID = await readBoundAgentID(tx, options, ORIGINAL_MEMBERSHIP_ID);
 
     if (agentID === null) {
       return null;
@@ -24,15 +24,15 @@ export async function readConversationInbox(
     return {
       inboxID,
       threadID: inboxID,
-      membershipID: MAIN_MEMBERSHIP_ID,
+      membershipID: ORIGINAL_MEMBERSHIP_ID,
       assignmentID: null,
       agentID,
-      kind: 'main',
+      kind: 'chat',
       isFollowUp: false,
       isBlind: false,
       returnTo: null,
       report: null,
-      model: await readModel(tx, MAIN_MEMBERSHIP_ID),
+      model: await readModel(tx, ORIGINAL_MEMBERSHIP_ID),
     };
   }
 

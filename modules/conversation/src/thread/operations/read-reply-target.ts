@@ -1,7 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ChatScope } from '../../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
-import { MAIN_MEMBERSHIP_ID } from '../constants.ts';
+import { ORIGINAL_MEMBERSHIP_ID } from '../constants.ts';
 import { readPublications } from '../state/read-publications.ts';
 import type { Caller, ThreadParts } from '../types.ts';
 
@@ -33,7 +33,7 @@ export async function readReplyTarget(
 
   if (
     target.threadID !== CONVERSATION_THREAD_ID ||
-    (membershipID !== null && membershipID !== MAIN_MEMBERSHIP_ID)
+    (membershipID !== null && membershipID !== ORIGINAL_MEMBERSHIP_ID)
   ) {
     return undefined;
   }

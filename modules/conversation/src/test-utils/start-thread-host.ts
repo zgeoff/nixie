@@ -1,4 +1,5 @@
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import type { ConversationInbox } from '../thread/types.ts';
 import type { TestConversationOptions } from './create-test-conversation.ts';
 import { pickDoneValue } from './pick-done-value.ts';
@@ -13,12 +14,12 @@ const THREAD_OPERATIONS = [
   'conversation.change-model',
 ];
 
-// A talk host whose model may work in threads. Each inbox's prompt names its kind, so a test gives
-// the main chat and the work beside it answers of their own.
+// A talk host whose model may work in threads. Each inbox's prompt names its kind, and the original
+// inbox's says main, so a test gives the chat and the work beside it answers of their own.
 export async function startThreadHost(
   options: Pick<
     TestConversationOptions,
-    'checkModel' | 'findToolOperations' | 'readOriginalAgentID'
+    'checkModel' | 'findToolOperations' | 'readAgentID' | 'readPersona'
   > = {},
 ) {
   // Each inbox that a prompt was rendered for, oldest first.
@@ -30,7 +31,9 @@ export async function startThreadHost(
     renderSystem: (_wired, inbox) => {
       inboxes.push(inbox);
 
-      return Promise.resolve(`You are in the ${inbox.kind}${inbox.isBlind ? ', blind' : ''}.`);
+      const name = inbox.inboxID === CONVERSATION_THREAD_ID ? 'main' : inbox.kind;
+
+      return Promise.resolve(`You are in the ${name}.`);
     },
   });
 

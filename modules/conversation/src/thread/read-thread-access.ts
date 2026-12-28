@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { ChatScope } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
-import { MAIN_MEMBERSHIP_ID } from './constants.ts';
+import { ORIGINAL_MEMBERSHIP_ID } from './constants.ts';
 import { readMembershipID } from './state/read-membership-id.ts';
 import { readThreadRow } from './state/read-thread-row.ts';
 import type { Caller, CallerInbox, ThreadAccess } from './types.ts';
@@ -38,7 +38,7 @@ async function readAgentAccess(
   threadID: string,
 ): Promise<ThreadAccess> {
   if (threadID === CONVERSATION_THREAD_ID) {
-    const isOwn = inbox.membershipID === MAIN_MEMBERSHIP_ID;
+    const isOwn = inbox.membershipID === ORIGINAL_MEMBERSHIP_ID;
 
     const isCaller = await readIsStartedFrom(tx, inbox.threadID, threadID);
 

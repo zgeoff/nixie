@@ -9,6 +9,7 @@ import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { INBOX_PREFIX } from '../thread/constants.ts';
+import { makeCompactionReader } from '../thread/make-compaction-reader.ts';
 import { makeSystemReader } from '../thread/make-system-reader.ts';
 import { buildChangeModel } from '../thread/operations/build-change-model.ts';
 import { buildThreadCreate } from '../thread/operations/build-thread-create.ts';
@@ -21,6 +22,7 @@ import { readIsRecordReadable } from '../thread/read-is-record-readable.ts';
 import { readInboxRow } from '../thread/state/read-inbox-row.ts';
 import { THREAD_PROJECTION } from '../thread/thread-projection.ts';
 import type { ConversationCaller, ThreadParts } from '../thread/types.ts';
+import { writeOriginalMember } from '../thread/write-original-member.ts';
 import { writeRepliesPublished } from '../thread/write-replies-published.ts';
 import { writeReplyNoted } from '../thread/write-reply-noted.ts';
 import { writeTurnEnded } from '../thread/write-turn-ended.ts';
@@ -85,14 +87,13 @@ export function createConversation(options: CreateConversationOptions) {
           readPersona: async (tx, threadID) => {
             const inbox = await readOwnInbox(tx, threadID);
 
-            return readPersona(tx.wired, inbox);
+            return inbox.isBlind ? '' : readPersona(tx.wired, inbox);
           },
         }),
     ...(renderCompaction === undefined
       ? {}
       : {
-          renderCompaction: (tx, threadID, summary) =>
-            renderCompaction(tx.wired, threadID, summary),
+          renderCompaction: makeCompactionReader(options, renderCompaction),
         }),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     onReplied: async (tx, reply) => {
@@ -363,7 +364,10 @@ export function createConversation(options: CreateConversationOptions) {
 
     // Opens the conversation's thread when nothing has yet. An installation does it first, so a
     // feature can send to the conversation before the user writes.
-    open: kit.port((tx) => open(tx.wired)),
+    open: kit.port(async (tx) => {
+      await open(tx.wired);
+      await writeOriginalMember(tx, options);
+    }),
 
     // Whether a runner thread is one of the conversation's.
     isInboxID: (threadID: string) =>

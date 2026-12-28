@@ -40,8 +40,11 @@ export interface TestConversationOptions {
   // The system prompt of each inbox. Left out, one line for every inbox.
   readonly renderSystem?: CreateConversationOptions['renderSystem'];
 
+  // Who the assistant is, as a part of the prompt. Left out, nothing is read.
+  readonly readPersona?: CreateConversationOptions['readPersona'];
+
   // The registry's ID of the original agent. Left out, one that is bound and is no actor's ID.
-  readonly readOriginalAgentID?: CreateConversationOptions['readOriginalAgentID'];
+  readonly readAgentID?: CreateConversationOptions['readAgentID'];
 
   // What the threads ask of the distribution. Left out, no model and no tool name is known.
   readonly checkModel?: CreateConversationOptions['checkModel'];
@@ -57,9 +60,10 @@ export function createTestConversation(options: TestConversationOptions) {
   const readZone = () => Promise.resolve(zone);
 
   const chat = createConversation({
-    readOriginalAgentID: options.readOriginalAgentID ?? (() => Promise.resolve('agent-original')),
+    readAgentID: options.readAgentID ?? (() => Promise.resolve('agent-original')),
     userIDs: [options.ownerID],
     renderSystem: options.renderSystem ?? (() => Promise.resolve('Answer briefly.')),
+    ...(options.readPersona === undefined ? {} : { readPersona: options.readPersona }),
     ownerName: 'Robin',
     readZone,
     wordForUser: () => Promise.resolve(null),

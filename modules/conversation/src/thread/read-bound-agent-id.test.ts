@@ -6,7 +6,7 @@ async function setupTest() {
   const binding: { agentID: string | null } = { agentID: 'agent-original' };
 
   const host = await startThreadHost({
-    readOriginalAgentID: () => Promise.resolve(binding.agentID),
+    readAgentID: () => Promise.resolve(binding.agentID),
   });
 
   return { ...host, binding };
@@ -113,4 +113,14 @@ test("it lets an action outside every thread forget no message of another thread
     .act('conversation.forget', { messageID: created.startMessageID });
 
   expect(forgotten).toMatchObject({ kind: 'refused', refusal: { kind: 'not-found' } });
+});
+
+test('it denies the original inbox once another agent answers than the first open recorded', async () => {
+  const ctx = await setupTest();
+
+  ctx.binding.agentID = 'agent-other';
+
+  const original = await ctx.readInbox('conversation');
+
+  expect(original).toBeNull();
 });

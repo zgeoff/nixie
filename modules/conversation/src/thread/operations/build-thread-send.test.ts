@@ -320,3 +320,37 @@ test('it refuses to let two pieces of work wait for each other', async () => {
     'That thread waits to hear from you, so you cannot wait for it.',
   );
 });
+
+test('it answers your message while a check is in the middle of a request', async () => {
+  const ctx = await setupTest();
+
+  const entered = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+
+  ctx.scriptCheck({
+    text: 'Counting.',
+    gate: held.promise,
+    when: () => {
+      entered.resolve();
+
+      return true;
+    },
+  });
+
+  await ctx.createThread('Count the pears.');
+
+  await entered.promise;
+
+  ctx.scriptMain({ text: 'Yes?' });
+
+  await ctx.post('Are you there?');
+  await ctx.settle();
+
+  const whileHeld = await ctx.readTexts();
+
+  held.resolve();
+
+  await ctx.settle();
+
+  expect(whileHeld).toStrictEqual(['Are you there?', 'Yes?']);
+});

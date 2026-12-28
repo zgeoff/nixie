@@ -1,9 +1,10 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createKernelPorts } from '@heynixie/kernel';
-import type { KernelPorts, Policy } from '@heynixie/kernel';
+import type { KernelPorts, Policy, ReadTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
+import type { ChatScope } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import type { ConversationCaller } from '../thread/types.ts';
 import { buildPlainSurface } from './build-plain-surface.ts';
@@ -24,7 +25,12 @@ const THREAD = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
 
 type TalkHostOptions = Pick<
   TestConversationOptions,
-  'renderCompaction' | 'renderSystem' | 'checkModel' | 'findToolOperations' | 'readOriginalAgentID'
+  | 'renderCompaction'
+  | 'renderSystem'
+  | 'checkModel'
+  | 'findToolOperations'
+  | 'readAgentID'
+  | 'readPersona'
 > & {
   // Operations every thread may call, beside the yard's.
   readonly operations?: readonly string[];
@@ -255,6 +261,10 @@ export async function startTalkHost(options: TalkHostOptions = {}) {
       testHost = await testHost.crash(parts.features, parts.services);
     },
     readOpenedLog: () => testHost.readOpenedLog(),
+
+    // Runs a read as the feature does, for a reader that it hands its runner.
+    readAsFeature: <T>(read: (tx: ReadTx<ChatScope>) => Promise<T>) =>
+      testHost.write(parts.features[0], (tx) => read(tx)),
 
     // The ports the distribution wires, as it asks them.
     readInbox: (inboxID: string) =>
