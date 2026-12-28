@@ -38,9 +38,9 @@ export interface ImportRecord {
   readonly content: ImportedContent | ImportedErasure;
 }
 
-export type ImportRefusal = 'native-events' | 'invalid' | 'conflict' | 'reserved-kind';
+type ImportRefusal = 'native-events' | 'invalid' | 'conflict' | 'reserved-kind';
 
-export type ImportResult =
+type ImportResult =
   | { readonly kind: 'imported'; readonly imported: number; readonly skipped: number }
   | {
       readonly kind: 'refused';

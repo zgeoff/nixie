@@ -6,9 +6,8 @@ import {
   openLocalKeyRing,
 } from '@heynixie/events';
 import type { EraseTarget } from '@heynixie/events';
-import { importEvents } from '@heynixie/events/import';
-import type { ImportRecord } from '@heynixie/events/import';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { importEvents, seedStaleProjections } from '@heynixie/events/test-utils';
+import type { ImportRecord } from '@heynixie/events/test-utils';
 import { createInstallation } from '@heynixie/kernel';
 import {
   buildTestPlan,

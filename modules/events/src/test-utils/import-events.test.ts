@@ -5,8 +5,8 @@ import { openLocalKeyRing } from '../crypto/open-local-key-ring.ts';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { openEventLog } from '../open-event-log.ts';
 import { buildOwnedProjections } from '../projections/build-owned-projections.ts';
-import { NOTES_OWNER, buildNotesProjection } from '../test-utils/build-notes-projection.ts';
 import type { OwnedProjections } from '../types.ts';
+import { NOTES_OWNER, buildNotesProjection } from './build-notes-projection.ts';
 import { importEvents } from './import-events.ts';
 import type { ImportRecord } from './import-events.ts';
 

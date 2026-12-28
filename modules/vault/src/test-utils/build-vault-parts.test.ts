@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
-import { importEvents } from '@heynixie/events/import';
-import type { ImportRecord } from '@heynixie/events/import';
+import { importEvents } from '@heynixie/events/test-utils';
+import type { ImportRecord } from '@heynixie/events/test-utils';
 import { createInstallation, createKernelPorts } from '@heynixie/kernel';
 import type { ImportInto } from '@heynixie/kernel/test-utils';
 import {

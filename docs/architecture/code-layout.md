@@ -25,8 +25,8 @@ then run `bun run package-map`, which writes the tables.
 Find what each package may import under [Edges](#edges).
 
 A subpath beside `.` is an entry other packages import for one purpose. `./test-utils` holds test
-helpers, which only tests and other test helpers may import. `./import` lets tests stage historical
-events. `./guest-main` is the entry that runs inside a sandbox.
+helpers, which only tests and other test helpers may import. `./guest-main` is the entry that runs
+inside a sandbox.
 
 <!-- generated:packages -->
 
@@ -34,7 +34,7 @@ events. `./guest-main` is the entry that runs inside a sandbox.
 | ---------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `modules/agent`              | core         | the agent: the model loop that runs each thread, the tool sets a model works through with the words of their results, and the contracts that a distribution implements | `./test-utils`                                 |
 | `modules/devices`            | core         | the devices service: signed-in devices, their sessions, the codes that sign one in, and the passkeys whose tap proves that you are there                               | `./test-utils`                                 |
-| `modules/events`             | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                                                  | `./import`, `./test-utils`                     |
+| `modules/events`             | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                                                  | `./test-utils`                                 |
 | `modules/files`              | core         | the files service: files that features save, uploads and hand to threads, sealed wherever their bytes are stored                                                       | `./test-utils`                                 |
 | `modules/http-surface`       | core         | the web server: answers each request on the capability of the session that sent it, and feeds its pages what happens live                                              |                                                |
 | `modules/kernel`             | core         | runs operations under the user's policy: actions, keyed repeats, questions, sends and the feature kit                                                                  | `./test-utils`                                 |

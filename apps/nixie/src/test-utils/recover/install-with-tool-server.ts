@@ -1,4 +1,4 @@
-import { importEvents } from '@heynixie/events/import';
+import { importEvents } from '@heynixie/events/test-utils';
 import { createInstallation } from '@heynixie/kernel';
 import type { Log } from '@heynixie/kernel';
 import type { ImportInto } from '@heynixie/kernel/test-utils';
