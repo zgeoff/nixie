@@ -19,6 +19,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
+import { RESULTS_KEPT_MS } from '../start/constants.ts';
 import { startModelHost } from '../start/test-utils/start-model-host.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
@@ -118,6 +119,41 @@ async function setupTest() {
       return path;
     },
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
+
+    // The ID of the action that posted the one message of the conversation.
+    readPostID: async (client: ReturnType<ServedJourney['client']>): Promise<string> => {
+      const activity = await client.act('kernel.activity', { newestFirst: true, limit: 50 });
+
+      invariant(activity.kind === 'done', 'nixie lists what it did');
+
+      const post = activity.value.records.find(
+        (record) => record.operation === 'conversation.post',
+      );
+
+      invariant(post !== undefined, 'nixie recorded the post');
+
+      return post.id;
+    },
+
+    // Moves time on in steps that each use the page's session, which ends after 30 days unused.
+    advanceSignedIn: async (
+      page: Awaited<ReturnType<typeof openBrowserPage>>,
+      durationMs: number,
+    ): Promise<void> => {
+      const stepMs = 28 * 24 * 60 * 60 * 1000;
+
+      for (let leftMs = durationMs; leftMs > 0; leftMs -= stepMs) {
+        clock.advance(Math.min(leftMs, stepMs));
+
+        const status = await page.view.evaluate(`fetch('/rpc/session/current', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-nixie-client': 'test' },
+          body: JSON.stringify({ json: {} }),
+        }).then((response) => response.status)`);
+
+        invariant(status === 200, `the session answered ${String(status)}`);
+      }
+    },
     readTexts: readModelRequestTexts,
 
     openHTTP2Page: async (served: Pick<ServedJourney, 'url' | 'issueCode'>, path = '/') => {
@@ -2214,6 +2250,76 @@ test('it posts once a message whose answer was lost, after nixie restarted and t
     timesShown: shown.split('I watered the ferns.').length - 1,
     offersDiscard: shown.includes('Discard'),
   }).toStrictEqual({ messages: 2, requests: 1, timesShown: 1, offersDiscard: false });
+});
+
+test('it drops the copy of a message whose answer was lost, once you had nixie forget the post', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.loseReplies('conversation.post');
+  await page.send('The shears need oil.');
+  await page.waitForText('No answer yet');
+
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  const actionID = await ctx.readPostID(you);
+
+  await you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+  await page.view.reload();
+
+  await waitFor(async () => {
+    const kept: unknown = await page.view.evaluate(
+      "Object.keys(localStorage).filter((key) => key.startsWith('nixie.unsent.message.')).length",
+    );
+
+    expect(kept).toBe(0);
+  });
+});
+
+test('it says that a message may have been sent, and offers no second send, once the result of its post expired', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.loseReplies('conversation.post');
+  await page.send('The shears need oil.');
+  await page.waitForText('No answer yet');
+  await ctx.advanceSignedIn(page, RESULTS_KEPT_MS);
+
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  const actionID = await ctx.readPostID(you);
+
+  await waitFor(async () => {
+    // the hourly round may have been at work as time moved on, and then sleeps for an hour more
+    ctx.clock.advance(3_600_000);
+
+    const read = await you.act('kernel.result', { actionID });
+
+    expect(read).toMatchObject({ kind: 'done', value: { result: { kind: 'failed' } } });
+  });
+
+  await page.view.reload();
+
+  await waitFor(async () => {
+    const item = await page.view.evaluate(`(() => {
+      const discard = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Discard');
+      const shown = discard?.closest('li');
+      return {
+        status: shown?.querySelector('[role=status]').textContent.split(' · ')[0],
+        buttons: [...(shown?.querySelectorAll('button') ?? [])].map((button) => button.textContent),
+      };
+    })()`);
+
+    expect(item).toStrictEqual({ status: 'Maybe sent', buttons: ['Discard'] });
+  });
 });
 
 test('it posts once a message you wrote while nixie was stopped, with two tabs open, after both reload', async () => {
