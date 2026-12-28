@@ -11,35 +11,38 @@ function setupTest() {
 }
 
 test.each([
-  ['allow', 'allow', 'allow'],
-  ['allow', 'ask', 'ask'],
-  ['ask', 'allow', 'ask'],
-  ['ask', 'ask', 'ask'],
-  ['allow', 'deny', 'deny'],
-  ['deny', 'allow', 'deny'],
-  ['ask', 'deny', 'deny'],
-  ['deny', 'ask', 'deny'],
-  ['deny', 'deny', 'deny'],
-] as const)('it combines the recipient %s with the caller %s as %s', (acting, asking, expected) => {
-  const caller = setupTest();
-  const input = buildMockPolicyInput();
+  ['allow', 'allow', 'allow', 'the assistant: the assistant\nGuest: Guest'],
+  ['allow', 'ask', 'ask', 'the assistant: the assistant\nGuest: Guest'],
+  ['ask', 'allow', 'ask', 'the assistant: the assistant\nGuest: Guest'],
+  ['ask', 'ask', 'ask', 'the assistant: the assistant\nGuest: Guest'],
+  ['allow', 'deny', 'deny', 'Guest'],
+  ['deny', 'allow', 'deny', 'the assistant'],
+  ['ask', 'deny', 'deny', 'Guest'],
+  ['deny', 'ask', 'deny', 'the assistant'],
+  ['deny', 'deny', 'deny', 'the assistant'],
+] as const)(
+  'it combines the recipient %s with the caller %s as %s',
+  (acting, asking, expected, text) => {
+    const caller = setupTest();
+    const input = buildMockPolicyInput();
 
-  const judge = (request: PolicyInput): Ruling => {
-    const isCaller = request.actor.id === caller.actor.id;
-    const cause = isCaller ? caller.cause : input.cause;
+    const judge = (request: PolicyInput): Ruling => {
+      const isCaller = request.actor.id === caller.actor.id;
+      const cause = isCaller ? caller.cause : input.cause;
 
-    expect(request.cause).toStrictEqual(cause);
+      expect(request.cause).toStrictEqual(cause);
 
-    const kind = isCaller ? asking : acting;
-    const reason = { text: request.actor.label, credits: [] };
+      const kind = isCaller ? asking : acting;
+      const reason = { text: request.actor.label, credits: [] };
 
-    return { kind, reason };
-  };
+      return { kind, reason };
+    };
 
-  const result = pickDelegatedRuling(input, [caller], judge);
+    const result = pickDelegatedRuling(input, [caller], judge);
 
-  expect(result.kind).toBe(expected);
-});
+    expect(result).toStrictEqual({ kind: expected, reason: { text, credits: [] } });
+  },
+);
 
 test('it keeps the earliest expiry and drops standing offers on a delegated question', () => {
   const caller = setupTest();
@@ -51,8 +54,15 @@ test('it keeps the earliest expiry and drops standing offers on a delegated ques
     reason: { text: 'check', credits: [], detail: { always: {}, answerTakes: 'recent' } },
   }));
 
-  expect(result).toMatchObject({ kind: 'ask', expiresAtMs: 30 });
-  expect(result.reason.detail).toStrictEqual({ answerTakes: 'recent' });
+  expect(result).toStrictEqual({
+    kind: 'ask',
+    expiresAtMs: 30,
+    reason: {
+      text: 'the assistant: check\nGuest: check',
+      credits: [],
+      detail: { answerTakes: 'recent' },
+    },
+  });
 });
 
 test('it credits a rule that binds both actors once', () => {
@@ -65,5 +75,8 @@ test('it credits a rule that binds both actors once', () => {
     reason: { text: 'fine', credits: [credit] },
   }));
 
-  expect(result.reason.credits).toStrictEqual([credit]);
+  expect(result).toStrictEqual({
+    kind: 'allow',
+    reason: { text: 'the assistant: fine\nGuest: fine', credits: [credit] },
+  });
 });

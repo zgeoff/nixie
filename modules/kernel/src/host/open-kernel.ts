@@ -61,7 +61,7 @@ export interface KernelOpening {
   readonly findLifetime: KernelContext['findLifetime'];
   readonly isActorBound: KernelContext['isActorBound'];
   readonly isActorRetired: KernelContext['isActorRetired'];
-  readonly listAddedActors: KernelContext['listAddedActors'];
+  readonly listNamedActors: KernelContext['listNamedActors'];
   readonly workTypes: KernelContext['workTypes'];
   readonly readIsWorkResolved: NonNullable<
     HostPlan<readonly Feature[]>['readIsWorkResolved']
@@ -148,7 +148,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     findLifetime: opening.findLifetime,
     isActorBound: opening.isActorBound,
     isActorRetired: opening.isActorRetired,
-    listAddedActors: opening.listAddedActors,
+    listNamedActors: opening.listNamedActors,
     workTypes: opening.workTypes,
     readIsWorkResolved: (ktx, work) => {
       const read = opening.readIsWorkResolved;

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { DirectoryEntry } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import type { RulesOptions } from '../create-rules.ts';
 import { startDeskHost } from '../test-utils/start-desk-host.ts';
 import type { ConsentOptions } from './types.ts';
@@ -43,9 +44,15 @@ test('it asks an added agent for what only the assistant is allowed', async () =
   const own = await ctx.desk.assistant.act('desk.run', { command: 'list fruit' });
   const added = await ctx.scout.act('desk.run', { command: 'list nuts' });
 
-  expect({ own: own.kind, added: added.kind, ran: ctx.desk.ran }).toStrictEqual({
-    own: 'done',
-    added: 'asked',
+  expect({ own, added, ran: ctx.desk.ran }).toStrictEqual({
+    own: { kind: 'done', actionID: expect.any(String), value: null, sources: [], changed: '' },
+    added: {
+      kind: 'asked',
+      actionID: expect.any(String),
+      questionID: expect.any(String),
+      shortID: expect.any(String),
+      reason: { text: 'no rule allows desk.run', credits: [], detail: expect.any(Object) },
+    },
     ran: ['list fruit'],
   });
 });
@@ -64,12 +71,20 @@ test('it holds an added agent to an ask rule that names the assistant', async ()
 
   const asked = await ctx.scout.act('desk.run', { command: 'list fruit' });
 
-  expect(asked).toMatchObject({
-    kind: 'asked',
-    reason: { text: 'the rule check-assistant asks before desk.run' },
+  expect({ asked, ran: ctx.desk.ran }).toStrictEqual({
+    asked: {
+      kind: 'asked',
+      actionID: expect.any(String),
+      questionID: expect.any(String),
+      shortID: expect.any(String),
+      reason: {
+        text: 'the rule check-assistant asks before desk.run',
+        credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+        detail: expect.any(Object),
+      },
+    },
+    ran: [],
   });
-
-  expect(ctx.desk.ran).toStrictEqual([]);
 });
 
 test('it refuses an added agent what a deny on the assistant refuses', async () => {
@@ -121,10 +136,16 @@ test('it withdraws the waiting approval of an added agent that retires', async (
   const cards = await ctx.desk.readCards();
   const late = await ctx.scout.act('desk.run', { command: 'list nuts' });
 
-  expect({ asked: asked.kind, cards, late: late.kind, ran: ctx.desk.ran }).toStrictEqual({
-    asked: 'asked',
+  expect({ asked, cards, late, ran: ctx.desk.ran }).toStrictEqual({
+    asked: {
+      kind: 'asked',
+      actionID: expect.any(String),
+      questionID: expect.any(String),
+      shortID: expect.any(String),
+      reason: { text: 'no rule allows desk.run', credits: [], detail: expect.any(Object) },
+    },
     cards: [],
-    late: 'revoked',
+    late: { kind: 'revoked', cause: { type: 'desk.agent', id: 'scout' } },
     ran: [],
   });
 });
@@ -143,6 +164,8 @@ test("it holds an approval while the caller can't be resolved, and runs it once 
 
   const asked = await ctx.desk.assistant.act('desk.run', { command: 'list fruit' });
 
+  invariant(asked.kind === 'asked', `the run asks, got ${asked.kind}`);
+
   isMissing = true;
 
   const answered = await ctx.desk.answer(asked, 'approve');
@@ -157,15 +180,21 @@ test("it holds an approval while the caller can't be resolved, and runs it once 
 
   await ctx.desk.testHost.runWorker('kernel.due');
 
-  expect({ answered, whileMissing, ran: ctx.desk.ran }).toMatchObject({
+  expect({ answered, whileMissing, ran: ctx.desk.ran }).toStrictEqual({
     answered: {
       kind: 'done',
+      actionID: expect.any(String),
+      sources: [
+        { type: 'kernel.question', id: asked.questionID },
+        { type: 'kernel.action', id: asked.actionID },
+      ],
       value: {
         kind: 'held',
         by: [
           {
             subject: { type: 'kernel.actor', id: 'assistant' },
             reason: 'kernel.unresolved-caller',
+            sinceMs: expect.any(Number),
           },
         ],
       },
@@ -227,12 +256,28 @@ test("it keeps one actor's permanent permission from authorizing another actor's
   const asked = await ctx.desk.assistant.act('desk.run', { command: 'sort apples' });
   const answered = await ctx.desk.answer(asked, 'approve');
 
-  expect(answered).toMatchObject({
-    kind: 'done',
-    value: { kind: 'answered', result: { kind: 'done' } },
-  });
+  invariant(asked.kind === 'asked', `the run asks, got ${asked.kind}`);
 
-  expect(ctx.desk.ran).toStrictEqual(['sort apples']);
+  expect({ answered, ran: ctx.desk.ran }).toStrictEqual({
+    answered: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: {
+        kind: 'answered',
+        result: {
+          kind: 'done',
+          actionID: asked.actionID,
+          value: null,
+          sources: [],
+        },
+      },
+      sources: [
+        { type: 'kernel.question', id: asked.questionID },
+        { type: 'kernel.action', id: asked.actionID },
+      ],
+    },
+    ran: ['sort apples'],
+  });
 });
 
 test('it judges no rule and asks no tap for you as a caller', async () => {
@@ -247,7 +292,13 @@ test('it judges no rule and asks no tap for you as a caller', async () => {
 
   const ran = await ctx.desk.assistant.act('desk.run', { command: 'list fruit' });
 
-  expect(ran.kind).toBe('done');
+  expect(ran).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: null,
+    sources: [],
+    changed: '',
+  });
 });
 
 test('it shows the bound ruling when you test a rule for an added agent', async () => {
@@ -270,8 +321,20 @@ test('it shows the bound ruling when you test a rule for an added agent', async 
     },
   });
 
-  expect(tested).toMatchObject({
+  const refusal = {
+    kind: 'deny' as const,
+    text: 'the rule no-assistant-runs refuses desk.run',
+    credits: [{ isDraft: false, rule: expect.any(String), version: 1 }],
+  };
+
+  expect(tested).toStrictEqual({
     kind: 'done',
-    value: { current: { kind: 'deny' }, draft: { kind: 'deny' } },
+    actionID: expect.any(String),
+    value: {
+      current: refusal,
+      draft: { ...refusal, words: { words: '**Allow** `desk.run`.' } },
+      issues: [],
+    },
+    sources: [{ type: 'rules.rule', id: expect.any(String) }],
   });
 });

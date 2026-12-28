@@ -333,9 +333,14 @@ test('it runs nothing for a cached capability of an unresolved actor, and record
     expect(ctx.ordered).toStrictEqual(['leek']);
   });
 
-  expect({ missing, found: found.kind }).toStrictEqual({
+  expect({ missing, found }).toStrictEqual({
     missing: { kind: 'stopped', hasBegun: false },
-    found: 'sending',
+    found: {
+      kind: 'sending',
+      actionID: expect.any(String),
+      sendID: expect.any(String),
+      sources: [],
+    },
   });
 });
 
@@ -357,8 +362,8 @@ test('it applies nothing when the lookup loses the actor while the action prepar
   const ctx = await setupTest();
   const sown = await ctx.buildHelper().act('garden.sow', { seed: 'leek' });
 
-  expect({ kind: sown.kind, planted: ctx.planted }).toStrictEqual({
-    kind: 'stopped',
+  expect({ sown, planted: ctx.planted }).toStrictEqual({
+    sown: { kind: 'stopped', hasBegun: true },
     planted: [],
   });
 });
@@ -399,18 +404,41 @@ test.each([
 
     const answered = await answering;
 
-    expect({ waiting, whileLost, answered, prepares: ctx.prepares.length }).toMatchObject({
+    expect({ waiting, whileLost, answered, prepares: ctx.prepares.length }).toStrictEqual({
       waiting: 'pending',
       whileLost: [],
-      answered: { kind: 'done', value: { kind: 'answered', result: { kind: 'done' } } },
+      answered: {
+        kind: 'done',
+        actionID: expect.any(String),
+        value: {
+          kind: 'answered',
+          result: { kind: 'done', actionID: asked.actionID, value: null, sources: [] },
+        },
+        sources: [
+          { type: 'kernel.question', id: asked.questionID },
+          { type: 'kernel.action', id: asked.actionID },
+        ],
+      },
       prepares: 1,
     });
   },
 );
 
 test.each([
-  { name: 'its work is stopped', end: 'stop', result: 'revoked' },
-  { name: 'the action is forgotten', end: 'forget', result: 'failed' },
+  {
+    name: 'its work is stopped',
+    end: 'stop',
+    result: { kind: 'revoked', cause: { type: 'garden.helper', id: 'h1' } },
+  },
+  {
+    name: 'the action is forgotten',
+    end: 'forget',
+    result: {
+      kind: 'failed',
+      actionID: expect.any(String),
+      reason: 'A forget came during this action, so nixie kept nothing from it.',
+    },
+  },
 ] as const)('it ends the wait of a prepared approval once $name', async (row) => {
   const ctx = await setupTest();
   const asked = await ctx.buildHelper().act('garden.dig', { seed: 'leek' });
@@ -443,8 +471,16 @@ test.each([
 
   const answered = await answering;
 
-  expect({ answered, planted: ctx.planted }).toMatchObject({
-    answered: { kind: 'done', value: { kind: 'answered', result: { kind: row.result } } },
+  expect({ answered, planted: ctx.planted }).toStrictEqual({
+    answered: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { kind: 'answered', result: row.result },
+      sources: [
+        { type: 'kernel.question', id: asked.questionID },
+        { type: 'kernel.action', id: asked.actionID },
+      ],
+    },
     planted: [],
   });
 });
@@ -470,10 +506,15 @@ test('it records a prepared approval as begun when nixie stops while it waits', 
 
   const recorded = await next.capability().act('kernel.result', { actionID: asked.actionID });
 
-  expect({ recorded, planted: ctx.planted }).toMatchObject({
-    recorded: { kind: 'done', value: { result: { kind: 'failed' } } },
-    planted: [],
+  invariant(recorded.kind === 'done', `the result reads, got ${recorded.kind}`);
+
+  // A failure is all the test decides of what the next start recorded.
+  expect(recorded.value.result).toMatchObject({
+    kind: 'failed',
+    reason: expect.stringContaining('nixie stopped after it began this approved action'),
   });
+
+  expect(ctx.planted).toStrictEqual([]);
 });
 
 test('it holds an approval of an operation that prepares while a caller is unresolved', async () => {
@@ -486,10 +527,24 @@ test('it holds an approval of an operation that prepares while a caller is unres
 
   const answered = await ctx.answer(asked.questionID);
 
-  expect({ answered, prepares: ctx.prepares }).toMatchObject({
+  expect({ answered, prepares: ctx.prepares }).toStrictEqual({
     answered: {
       kind: 'done',
-      value: { kind: 'held', by: [{ reason: 'kernel.unresolved-caller' }] },
+      actionID: expect.any(String),
+      value: {
+        kind: 'held',
+        by: [
+          {
+            subject: { type: 'kernel.actor', id: 'helper-1' },
+            reason: 'kernel.unresolved-caller',
+            sinceMs: expect.any(Number),
+          },
+        ],
+      },
+      sources: [
+        { type: 'kernel.question', id: asked.questionID },
+        { type: 'kernel.action', id: asked.actionID },
+      ],
     },
     prepares: [],
   });
@@ -599,9 +654,17 @@ test('it follows nothing for an unresolved actor, and catches up once the lookup
 });
 
 test.each([
-  { name: 'an installed actor whose role a release dropped', actorID: 'actor-7', isHeld: false },
-  { name: 'an ID that nixie never recorded', actorID: 'helper-9', isHeld: true },
-])('#readActorHold answers a hold for $name: $isHeld', async (row) => {
+  { name: 'an installed actor whose role a release dropped', actorID: 'actor-7', expected: null },
+  {
+    name: 'an ID that nixie never recorded',
+    actorID: 'helper-9',
+    expected: {
+      subject: { type: 'kernel.actor', id: 'helper-9' },
+      reason: 'kernel.unresolved-actor',
+      sinceMs: expect.any(Number),
+    },
+  },
+])('#readActorHold answers for $name', async (row) => {
   const host = await startTestHost({
     features: [],
     actors: [
@@ -623,7 +686,7 @@ test.each([
     ),
   );
 
-  expect(hold !== null).toBe(row.isHeld);
+  expect(hold).toStrictEqual(row.expected);
 });
 
 test("it still asks what happened to a retired actor's send once its work is stopped", async () => {

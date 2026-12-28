@@ -326,10 +326,10 @@ export interface KernelContext {
   // The subject that all of an added actor's work shares, or null for every other actor.
   readonly findLifetime: (actorID: string) => SubjectRef | null;
 
-  // Whether work under the cause may go on as the actor, and the added actors to name.
+  // Whether work under the cause may go on as the actor, and the actors the distribution names.
   readonly isActorBound: (actorID: string, cause: readonly SubjectRef[]) => boolean;
   readonly isActorRetired: (actorID: string) => boolean;
-  readonly listAddedActors: () => readonly ListedActor[];
+  readonly listNamedActors: () => readonly ListedActor[];
 
   // Whether the host can resolve who delegated the work, read in the caller's transaction.
   readonly readIsWorkResolved: (

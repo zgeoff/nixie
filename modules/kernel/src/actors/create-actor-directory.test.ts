@@ -47,6 +47,20 @@ async function setupTest() {
     },
   });
 
+  // Ends a grant, as narrowing what a helper may do does before a narrower grant takes its place.
+  const revoke = crewKit.operation({
+    description: 'Revokes a grant.',
+    input: z.object({ grantID: z.string() }),
+    output: z.null(),
+    impact: () => changes,
+    describe: () => ({ sentence: 'Revoke a grant.', fields: [] }),
+    apply: async (tx, input) => {
+      await tx.stopCause({ type: 'crew.grant', id: input.grantID });
+
+      return done(null);
+    },
+  });
+
   const pause = crewKit.operation({
     description: 'Pauses a shift.',
     input: z.object({ shiftID: z.string() }),
@@ -173,7 +187,12 @@ async function setupTest() {
   const host = await startTestHost({
     features: [
       crewKit.feature({
-        operations: { 'crew.retire': retire, 'crew.pause': pause, 'crew.resume': resume },
+        operations: {
+          'crew.retire': retire,
+          'crew.revoke': revoke,
+          'crew.pause': pause,
+          'crew.resume': resume,
+        },
       }),
       gardenKit.feature({
         operations: {
@@ -434,11 +453,23 @@ test("it withdraws a retired actor's waiting question, which stays readable and 
   invariant(questions.kind === 'done', 'the questions read');
 
   expect({
-    answered: answered.value.kind,
+    answered: answered.value,
     questions: questions.value.map((question) => [question.actorID, question.state.kind]),
     pruned: ctx.pruned,
   }).toStrictEqual({
-    answered: 'closed',
+    answered: {
+      kind: 'closed',
+      state: {
+        kind: 'withdrawn',
+        atMs: 0,
+        by: { kind: 'stop', cause: { type: 'crew.helper', id: 'h1' } },
+      },
+      result: {
+        kind: 'withdrawn',
+        actionID: asked.actionID,
+        by: { kind: 'stop', cause: { type: 'crew.helper', id: 'h1' } },
+      },
+    },
     questions: [['helper-1', 'withdrawn']],
     pruned: [],
   });
@@ -485,10 +516,43 @@ test("it abandons a retired actor's queued send, which no restart attempts", asy
   });
 });
 
-test.each([
-  { name: 'its own work', shiftID: 's1', kind: 'done' },
-  { name: 'other work of the same actor', shiftID: 's2', kind: 'refused' },
-])('it lets $name withdraw a proposal only when it is its own', async (row) => {
+test('it withdraws the card of an added actor that takes back its own proposal', async () => {
+  const ctx = await setupTest();
+
+  ctx.added.set('helper-1', {
+    state: 'active',
+    actor: { id: 'helper-1', label: 'Fern' },
+    lifetime: { type: 'crew.helper', id: 'h1' },
+  });
+
+  const helper = ctx.host.host.capability(
+    { id: 'helper-1', label: 'Fern' },
+    ['garden.prune', 'kernel.withdraw'],
+    { cause: [{ type: 'crew.shift', id: 's1' }] },
+  );
+
+  const asked = await helper.act('garden.prune', { bedID: 'b1', note: 'roses' });
+
+  invariant(asked.kind === 'asked', `the prune asks, got ${asked.kind}`);
+
+  const withdrawn = await helper.act('kernel.withdraw', { proposalID: asked.shortID });
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done', 'the questions read');
+
+  expect({ withdrawn, open: open.value }).toStrictEqual({
+    withdrawn: {
+      kind: 'done',
+      actionID: expect.any(String),
+      value: { status: 'withdrawn' },
+      sources: [],
+      changed: asked.shortID,
+    },
+    open: [],
+  });
+});
+
+test('it refuses an added actor a proposal that its other work made', async () => {
   const ctx = await setupTest();
 
   ctx.added.set('helper-1', {
@@ -507,11 +571,45 @@ test.each([
 
   const withdrawn = await ctx.host.host
     .capability({ id: 'helper-1', label: 'Fern' }, ['kernel.withdraw'], {
-      cause: [{ type: 'crew.shift', id: row.shiftID }],
+      cause: [{ type: 'crew.shift', id: 's2' }],
     })
     .act('kernel.withdraw', { proposalID: asked.shortID });
 
-  expect(withdrawn.kind).toBe(row.kind);
+  expect(withdrawn).toMatchObject({ kind: 'refused', refusal: { code: 'not-yours' } });
+});
+
+test('it takes the cards of a revoked grant off the open ones, and keeps the others', async () => {
+  const ctx = await setupTest();
+
+  ctx.added.set('helper-1', {
+    state: 'active',
+    actor: { id: 'helper-1', label: 'Fern' },
+    lifetime: { type: 'crew.helper', id: 'h1' },
+  });
+
+  const wide = await ctx.host.host
+    .capability({ id: 'helper-1', label: 'Fern' }, ['garden.prune'], {
+      cause: [{ type: 'crew.grant', id: 'g1' }],
+    })
+    .act('garden.prune', { bedID: 'b1', note: 'roses' });
+
+  const other = await ctx.host.host
+    .capability({ id: 'helper-1', label: 'Fern' }, ['garden.prune'], {
+      cause: [{ type: 'crew.grant', id: 'g2' }],
+    })
+    .act('garden.prune', { bedID: 'b2', note: 'thyme' });
+
+  invariant(wide.kind === 'asked' && other.kind === 'asked', 'both prunes ask');
+
+  await ctx.owner.act('crew.revoke', { grantID: 'g1' });
+
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done', 'the questions read');
+
+  const cards = open.value.map((question) => question.id);
+
+  expect(cards).toStrictEqual([other.questionID]);
 });
 
 test.each([
@@ -547,10 +645,7 @@ test.each([
   expect(questions.value.map((question) => question.state.kind)).toStrictEqual([...row.states]);
 });
 
-test.each([
-  { name: 'its own work', shiftID: 's1', kind: 'done' },
-  { name: 'other work of the same actor', shiftID: 's2', kind: 'failed' },
-])('it lets an action forget an earlier one only for $name', async (row) => {
+test('it lets an action forget an earlier one of its own work', async () => {
   const ctx = await setupTest();
 
   ctx.added.set('helper-1', {
@@ -569,38 +664,20 @@ test.each([
 
   const erased = await ctx.host.host
     .capability({ id: 'helper-1', label: 'Fern' }, ['garden.erase'], {
-      cause: [{ type: 'crew.shift', id: row.shiftID }],
+      cause: [{ type: 'crew.shift', id: 's1' }],
     })
     .act('garden.erase', { actionID: planted.actionID });
 
-  expect(erased.kind).toBe(row.kind);
+  expect(erased).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: null,
+    sources: [],
+    changed: planted.actionID,
+  });
 });
 
-test.each([
-  { name: 'a shift of its cause', about: { type: 'crew.shift', id: 's1' }, kind: 'done' },
-  { name: 'its lifetime', about: { type: 'crew.helper', id: 'h1' }, kind: 'failed' },
-])(
-  'it reads for an action the questions about $name only when that names its work',
-  async (row) => {
-    const ctx = await setupTest();
-
-    ctx.added.set('helper-1', {
-      state: 'active',
-      actor: { id: 'helper-1', label: 'Fern' },
-      lifetime: { type: 'crew.helper', id: 'h1' },
-    });
-
-    const listed = await ctx.host.host
-      .capability({ id: 'helper-1', label: 'Fern' }, ['garden.list-asks'], {
-        cause: [{ type: 'crew.shift', id: 's1' }],
-      })
-      .act('garden.list-asks', row.about);
-
-    expect(listed.kind).toBe(row.kind);
-  },
-);
-
-test('it lets an added actor whose work names no shift neither replace nor withdraw', async () => {
+test("it fails an action that forgets an earlier one of the same actor's other work", async () => {
   const ctx = await setupTest();
 
   ctx.added.set('helper-1', {
@@ -609,31 +686,62 @@ test('it lets an added actor whose work names no shift neither replace nor withd
     lifetime: { type: 'crew.helper', id: 'h1' },
   });
 
-  const helper = ctx.host.host.capability(
-    { id: 'helper-1', label: 'Fern' },
-    ['garden.prune', 'kernel.withdraw'],
-    { cause: [{ type: 'crew.grant', id: 'g1' }] },
-  );
+  const planted = await ctx.host.host
+    .capability({ id: 'helper-1', label: 'Fern' }, ['garden.plant'], {
+      cause: [{ type: 'crew.shift', id: 's1' }],
+    })
+    .act('garden.plant', { seed: 'leek' });
 
-  await helper.act('garden.prune', { bedID: 'b1', note: 'roses' });
+  invariant(planted.kind === 'done', `the plant runs, got ${planted.kind}`);
 
-  ctx.host.clock.advance(1);
+  const erased = await ctx.host.host
+    .capability({ id: 'helper-1', label: 'Fern' }, ['garden.erase'], {
+      cause: [{ type: 'crew.shift', id: 's2' }],
+    })
+    .act('garden.erase', { actionID: planted.actionID });
 
-  const asked = await helper.act('garden.prune', { bedID: 'b1', note: 'thyme' });
+  expect(erased).toMatchObject({ kind: 'failed' });
+});
 
-  invariant(asked.kind === 'asked', `the prune asks, got ${asked.kind}`);
+test('it reads for an action the questions about a shift of its cause', async () => {
+  const ctx = await setupTest();
 
-  const withdrawn = await helper.act('kernel.withdraw', { proposalID: asked.shortID });
-  const questions = await ctx.owner.act('kernel.questions', {});
-
-  invariant(questions.kind === 'done', 'the questions read');
-
-  const states = questions.value.map((question) => question.state.kind);
-
-  expect({ withdrawn: withdrawn.kind, states }).toStrictEqual({
-    withdrawn: 'refused',
-    states: ['open', 'open'],
+  ctx.added.set('helper-1', {
+    state: 'active',
+    actor: { id: 'helper-1', label: 'Fern' },
+    lifetime: { type: 'crew.helper', id: 'h1' },
   });
+
+  const listed = await ctx.host.host
+    .capability({ id: 'helper-1', label: 'Fern' }, ['garden.list-asks'], {
+      cause: [{ type: 'crew.shift', id: 's1' }],
+    })
+    .act('garden.list-asks', { type: 'crew.shift', id: 's1' });
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: null,
+    sources: [],
+  });
+});
+
+test('it refuses an action the questions about its lifetime, which names no one piece of work', async () => {
+  const ctx = await setupTest();
+
+  ctx.added.set('helper-1', {
+    state: 'active',
+    actor: { id: 'helper-1', label: 'Fern' },
+    lifetime: { type: 'crew.helper', id: 'h1' },
+  });
+
+  const listed = await ctx.host.host
+    .capability({ id: 'helper-1', label: 'Fern' }, ['garden.list-asks'], {
+      cause: [{ type: 'crew.shift', id: 's1' }],
+    })
+    .act('garden.list-asks', { type: 'crew.helper', id: 'h1' });
+
+  expect(listed).toMatchObject({ kind: 'failed' });
 });
 
 test('#createActorDirectory throws when the lookup gives another actor', () => {
@@ -656,7 +764,7 @@ test('#createActorDirectory throws when the listing names one actor twice', () =
 
   const directory = createActorDirectory([], undefined, () => [entry, entry]);
 
-  expect(() => directory.listAdded()).toThrow('the listed actors name one actor twice');
+  expect(() => directory.listNamed()).toThrow('the listed actors name one actor twice');
 });
 
 test.each([
@@ -685,7 +793,7 @@ test.each([
     })
     .act('kernel.withdraw', { proposalID: asked.shortID });
 
-  expect(withdrawn.kind).toBe('refused');
+  expect(withdrawn).toMatchObject({ kind: 'refused', refusal: { code: 'not-yours' } });
 });
 
 test('#createActorDirectory binds a system actor without looking it up', () => {

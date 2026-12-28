@@ -722,17 +722,43 @@ test('it refuses an action with an unknown price that a deny rule on every actio
   });
 });
 
-test.each([
-  ['allow', 'ask', false],
-  ['ask', 'ask', true],
-  ['deny', 'deny', true],
-] as const)("it binds an action to the ceiling's %s rule as %s", (ruling, kind, isCredited) => {
+test('it gives an action nothing from an allow rule of the ceiling', () => {
   const ctx = setupTest();
-  const rule = buildMockStoredRule({ name: 'theirs', ruling, actors: ['elder'] });
+  const rule = buildMockStoredRule({ name: 'theirs', ruling: 'allow', actors: ['elder'] });
   const ruled = ctx.pick([rule], buildMockRuledAction({ actorID: 'newcomer' }), 'elder');
-  const credits = isCredited ? [rule] : [];
 
-  expect({ kind: ruled.kind, credits: ruled.credits }).toStrictEqual({ kind, credits });
+  expect(ruled).toStrictEqual({
+    kind: 'ask',
+    text: 'no rule allows notebook.write',
+    credits: [],
+    held: { by: 'no-rule' },
+  });
+});
+
+test("it binds an action to the ceiling's ask rule", () => {
+  const ctx = setupTest();
+  const rule = buildMockStoredRule({ name: 'theirs', ruling: 'ask', actors: ['elder'] });
+  const ruled = ctx.pick([rule], buildMockRuledAction({ actorID: 'newcomer' }), 'elder');
+
+  expect(ruled).toStrictEqual({
+    kind: 'ask',
+    text: 'the rule theirs asks before notebook.write',
+    credits: [rule],
+    held: { by: 'ask-rule', rule: 'theirs' },
+  });
+});
+
+test("it binds an action to the ceiling's deny rule", () => {
+  const ctx = setupTest();
+  const rule = buildMockStoredRule({ name: 'theirs', ruling: 'deny', actors: ['elder'] });
+  const ruled = ctx.pick([rule], buildMockRuledAction({ actorID: 'newcomer' }), 'elder');
+
+  expect(ruled).toStrictEqual({
+    kind: 'deny',
+    text: 'the rule theirs refuses notebook.write',
+    credits: [rule],
+    deniedBy: [{ rule: 'theirs' }],
+  });
 });
 
 test('it credits a rule once when it binds both the actor and the ceiling', () => {
@@ -740,7 +766,12 @@ test('it credits a rule once when it binds both the actor and the ceiling', () =
   const rule = buildMockStoredRule({ name: 'everyone', ruling: 'deny' });
   const ruled = ctx.pick([rule], buildMockRuledAction({ actorID: 'newcomer' }), 'elder');
 
-  expect(ruled.credits).toStrictEqual([rule]);
+  expect(ruled).toStrictEqual({
+    kind: 'deny',
+    text: 'the rule everyone refuses notebook.write',
+    credits: [rule],
+    deniedBy: [{ rule: 'everyone' }],
+  });
 });
 
 test('it binds a condition that names the ceiling to the actor under it', () => {
@@ -755,7 +786,12 @@ test('it binds a condition that names the ceiling to the actor under it', () => 
 
   const ruled = ctx.pick([rule], buildMockRuledAction({ actorID: 'newcomer' }), 'elder');
 
-  expect(ruled.kind).toBe('deny');
+  expect(ruled).toStrictEqual({
+    kind: 'deny',
+    text: 'the rule elder-only refuses notebook.write (Not for the elder.)',
+    credits: [rule],
+    deniedBy: [{ rule: 'elder-only', note: 'Not for the elder.' }],
+  });
 });
 
 test('it keeps an ask from a ceiling rule whose condition fails', () => {
@@ -771,8 +807,13 @@ test('it keeps an ask from a ceiling rule whose condition fails', () => {
 
   const ruled = ctx.pick([rule], buildMockRuledAction({ actorID: 'newcomer' }), 'elder');
 
-  expect({
-    kind: ruled.kind,
-    errors: ruled.conditionErrors?.map((failed) => failed.rule),
-  }).toStrictEqual({ kind: 'ask', errors: ['unchecked'] });
+  expect(ruled).toStrictEqual({
+    kind: 'ask',
+    text: "the rule unchecked may decide notebook.write, and can't be checked (Only for x.)",
+    credits: [rule],
+    held: { by: 'condition-error', rule: 'unchecked' },
+    conditionErrors: [
+      { rule: 'unchecked', ruling: 'deny', code: 'no_such_key', missing: 'missing' },
+    ],
+  });
 });

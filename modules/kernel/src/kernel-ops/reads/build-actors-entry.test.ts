@@ -60,7 +60,40 @@ test('#kernel.actors keeps the label of a retired added actor, with no role, aft
   ]);
 });
 
-test('#kernel.actors lists an installed actor once, as installed, when the lookup lists its ID too', async () => {
+test('#kernel.actors names an installed actor as it is listed now, once and under its role', async () => {
+  let name = 'Wren';
+
+  const host = await startTestHost({
+    features: [buildTestGarden({ label: 'a bed' })],
+    actors: [
+      { id: 'owner', label: 'Ash' },
+      { id: 'actor-7', role: 'helper', label: 'Wren' },
+    ],
+    listActors: () => [
+      {
+        actor: { id: 'actor-7', label: name },
+        lifetime: { type: 'crew.helper', id: 'h1' },
+        state: 'active',
+      },
+    ],
+  });
+
+  name = 'Slate';
+
+  const listed = await host.capability().act('kernel.actors', {});
+
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: [
+      { id: 'actor-7', role: 'helper', label: 'Slate' },
+      { id: 'owner', role: 'owner', label: 'Ash' },
+    ],
+    sources: [],
+  });
+});
+
+test('#kernel.actors keeps your installed name when the listing names your ID', async () => {
   const host = await startTestHost({
     features: [buildTestGarden({ label: 'a bed' })],
     actors: [{ id: 'owner', label: 'Ash' }],
@@ -75,7 +108,10 @@ test('#kernel.actors lists an installed actor once, as installed, when the looku
 
   const listed = await host.capability().act('kernel.actors', {});
 
-  invariant(listed.kind === 'done', `the actors read, got ${listed.kind}`);
-
-  expect(listed.value).toStrictEqual([{ id: 'owner', role: 'owner', label: 'Ash' }]);
+  expect(listed).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: [{ id: 'owner', role: 'owner', label: 'Ash' }],
+    sources: [],
+  });
 });
