@@ -595,3 +595,15 @@ test("it decides the assistant's actions with the agents feature left out", asyn
 
   expect(set.kind).toBe('done');
 });
+
+test('it refuses a message in the chat with the agents feature left out', async () => {
+  const ctx = setupTest();
+
+  const started = await ctx.startLeavingOut('agents');
+
+  invariant(started.kind === 'started', 'the host did not start');
+
+  const posted = await started.nixie.you.act('conversation.post', { text: 'Is the gate shut?' });
+
+  expect(posted).toMatchObject({ kind: 'refused', refusal: { kind: 'unavailable' } });
+});

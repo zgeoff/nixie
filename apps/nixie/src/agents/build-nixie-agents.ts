@@ -10,6 +10,7 @@ import {
 } from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 import { pickAssistantTools } from './pick-assistant-tools.ts';
+import { readAgentsInstalled } from './read-agents-installed.ts';
 
 interface NixieAgentsNeeds {
   readonly ownerName: string;
@@ -39,7 +40,7 @@ export function buildNixieAgents(
   actors: Actors,
   needs: NixieAgentsNeeds,
 ): ReturnType<typeof agents> {
-  return agents({
+  const registry = agents({
     isOwner: (actor) => actor.id === actors.owner.id,
     ownerName: needs.ownerName,
     originalActor: actors.assistant,
@@ -69,4 +70,17 @@ export function buildNixieAgents(
     // In nixie a new agent always needs your yes, a rule of yours included.
     creationApproval: { questionLimitMs: needs.lapseDays * DAY_MS },
   });
+
+  // With the agents feature left out there is no agent to find, so no thread of the conversation runs.
+  return {
+    ...registry,
+    readAgent: (wired, agentID) =>
+      readAgentsInstalled(wired)
+        ? registry.readAgent(wired, agentID)
+        : Promise.resolve({ kind: 'missing' }),
+    readByActor: (wired, actorID) =>
+      readAgentsInstalled(wired)
+        ? registry.readByActor(wired, actorID)
+        : Promise.resolve({ kind: 'missing' }),
+  };
 }
