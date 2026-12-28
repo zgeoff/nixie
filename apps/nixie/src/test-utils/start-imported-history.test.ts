@@ -89,6 +89,7 @@ test('it forgets an imported run and still recognizes both files as code outputs
   const before = [await ctx.probeCodeFile('meterraw01'), await ctx.probeCodeFile('meterlog01')];
   const run = 'b185c6b0-c17b-493b-aa4c-e6a02cfa9e46';
 
+  const original = await ctx.exportLog();
   const forgotten = await ctx.forgetRun(run);
 
   const after = [await ctx.probeCodeFile('meterraw01'), await ctx.probeCodeFile('meterlog01')];
@@ -107,6 +108,33 @@ test('it forgets an imported run and still recognizes both files as code outputs
     after: [true, true],
     photo: false,
   });
+
+  const rebuilt = await ctx.rebuild();
+  const exported = await rebuilt.exportLog();
+
+  expect([
+    await rebuilt.probeCodeFile('meterraw01'),
+    await rebuilt.probeCodeFile('meterlog01'),
+    await rebuilt.probeCodeFile('fle_5ypf'),
+  ]).toStrictEqual([true, true, false]);
+
+  expect(original.eventsFor('code.run-imported', run)).toMatchObject([
+    { payload_status: 'present' },
+  ]);
+
+  expect(exported.eventsFor('code.run-imported', run)).toMatchObject([
+    { payload_status: 'erased', payload: null },
+  ]);
+
+  expect(exported.archive).toStrictEqual(original.archive);
+
+  expect(exported.eventsFor('history.tool_result', 'meterrun01')).toContainEqual(
+    expect.objectContaining({
+      subject_type: 'history.thread',
+      payload_status: 'present',
+      payload: expect.stringContaining('meterlog01'),
+    }),
+  );
 });
 
 test('it reads an imported file from the files folder after a start', async () => {
@@ -217,7 +245,8 @@ test('it publishes an imported widget after you forget the message containing it
   });
 
   const before = await ctx.readPublishedRevision('tidewidget');
-  const state = await ctx.forgetMessage('SYNTH-alpha');
+  const original = await ctx.exportLog();
+  const message = await ctx.forgetMessage('SYNTH-alpha');
 
   const published = await ctx.actOnScreens('screens.publish-widget', {
     widgetID: 'tidewidget',
@@ -232,7 +261,40 @@ test('it publishes an imported widget after you forget the message containing it
     after: 3,
   });
 
-  expect(state).toBe('forgotten');
+  expect(message.state).toBe('forgotten');
+
+  const rebuilt = await ctx.rebuild();
+  const exported = await rebuilt.exportLog();
+  const state = await rebuilt.readMessageState(message.messageID);
+  const revision = await rebuilt.readPublishedRevision('tidewidget');
+
+  expect({ state, revision }).toStrictEqual({ state: 'forgotten', revision: 3 });
+
+  expect(original.eventsFor('threads.delivered', message.messageID)).toMatchObject([
+    { payload_status: 'present', payload: expect.stringContaining('SYNTH-alpha') },
+  ]);
+
+  expect(exported.eventsFor('threads.delivered', message.messageID)).toMatchObject([
+    { payload_status: 'erased', payload: null },
+  ]);
+
+  expect(exported.archive).toStrictEqual(original.archive);
+
+  expect(exported.archive).toContainEqual(
+    expect.objectContaining({
+      subject_type: 'history.record',
+      kind: 'history.project.committed',
+      payload_status: 'present',
+    }),
+  );
+
+  expect(exported.eventsFor('history.owner_message', 'conversation')).toContainEqual(
+    expect.objectContaining({
+      subject_type: 'history.thread',
+      payload_status: 'present',
+      payload: expect.stringContaining('SYNTH-alpha'),
+    }),
+  );
 });
 
 test('it reads the page text from an earlier revision of an imported widget', async () => {

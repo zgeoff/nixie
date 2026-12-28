@@ -3,6 +3,8 @@ import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { createNixieRunner } from './create-nixie-runner.ts';
+import { runStoreRestore } from './run-store-restore.ts';
+import { startModelAPI } from './start-model-api.ts';
 
 async function setupTest() {
   const folder = createTempDir('nixie-runner').path;
@@ -195,6 +197,45 @@ test('it keeps the store when nixie refuses the backup, and says why', async () 
   const store = await Bun.file(ctx.dataPath).text();
 
   expect(store).toBe('empty');
+});
+
+test('it keeps model requests and queued replies until a restore succeeds', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  await runner.reset('scripted');
+
+  const model = startModelAPI({ model: 'scripted', realURL: null, onRefused: () => {} });
+
+  onTestFinished(model.stop);
+
+  const ask = () =>
+    fetch(model.url, {
+      method: 'POST',
+      body: '{"system":"Orchard","messages":[{"role":"user","content":"Pick plums?"}]}',
+    });
+
+  model.addReplies({ text: 'Yes.' }, { text: 'Still waiting.' }, { text: 'Discard me.' });
+
+  await ask();
+
+  await expect(runStoreRestore(runner, model, '/fetched', false)).rejects.toThrow('refused');
+
+  expect(model.requests).toHaveLength(1);
+
+  const kept = await ask();
+  const text = await kept.text();
+
+  expect(text).toContain('Still waiting.');
+
+  await runStoreRestore(runner, model, '/fetched', true);
+
+  expect(model.requests).toHaveLength(0);
+
+  const answer = await ask();
+
+  expect(answer.status).toBe(400);
+  expect(model.requests).toHaveLength(1);
 });
 
 test('it puts a backup in place of a store that it set aside', async () => {
