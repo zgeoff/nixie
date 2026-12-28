@@ -3,7 +3,6 @@ import type {
   Effect,
   InstalledUse,
   ReadTx,
-  Scope,
   ServiceContext,
   WiredTx,
   Worker,
@@ -30,7 +29,6 @@ import { writeMessageForgotten } from '../record/write-message-forgotten.ts';
 import { buildReadRestored } from '../restores/build-read-restored.ts';
 import { writeRestored } from '../restores/write-restored.ts';
 import { isRunnable, runnerKey } from '../runners/runner-key.ts';
-import type { Runnable } from '../runners/runner-key.ts';
 import { pickAllowed } from '../runs/pick-allowed.ts';
 import { readThreadsThatMay } from '../runs/read-threads-that-may.ts';
 import { writeInterrupted } from '../runs/write-interrupted.ts';
@@ -91,6 +89,7 @@ import type { ThreadsPorts } from './attach-key.ts';
 import { collectFileTypes } from './collect-file-types.ts';
 import { collectMessageTypes } from './collect-message-types.ts';
 import { findUsesIssue } from './find-uses-issue.ts';
+import { pickRunner } from './pick-runner.ts';
 import type { RecordOperations, ThreadsOptions, ThreadsService } from './types.ts';
 
 // A hold or its release is an event on this subject, so a thread a release frees steps at once.
@@ -421,6 +420,7 @@ export function createThreadsService(
 
         const deps: StepDeps = {
           ...pickRunner(use),
+          userTurns: new Set(),
           types: known.types,
           wakeLimit: options.wakeLimit,
           ...stepPorts,
@@ -432,7 +432,9 @@ export function createThreadsService(
           openNetwork: context.openNetwork,
         };
 
-        return Array.from({ length: deps.options.slots }, (_, slot) =>
+        const userSlots = deps.options.userSlots ?? 0;
+
+        return Array.from({ length: deps.options.slots + userSlots }, (_, slot) =>
           kit.worker({
             name: `${installed.feature}-${String(slot + 1)}`,
             everyMs: STEP_EVERY_MS,
@@ -456,6 +458,9 @@ export function createThreadsService(
                     {
                       feature: installed.feature,
                       runsWhileHeld: deps.options.runsWhileHeld,
+
+                      // The slots past the runner's own are the ones kept for the user.
+                      userTurns: slot < deps.options.slots ? null : deps.userTurns,
                     },
                     new Set([...steps.keys(), ...skipped]),
                     failed,
@@ -560,13 +565,6 @@ function refuseTextFiles(_wired: WiredTx, request: GivenFiles): Promise<FileRefu
   const refusal: FileRefusal | null = fileID === undefined ? null : { kind: 'no-file', fileID };
 
   return Promise.resolve(refusal);
-}
-
-// The runner's feature binding and options, read once the host has bound the use.
-function pickRunner(use: Runnable<Scope>): Pick<StepDeps, 'binding' | 'options'> {
-  const runner = use[runnerKey];
-
-  return { binding: runner.getBinding(), options: runner.options };
 }
 
 // What the rules know the steps of a runner by when they go outside.

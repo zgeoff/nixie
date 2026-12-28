@@ -236,6 +236,10 @@ export interface RunnerOptions<S extends Scope> {
   // How many of the feature's threads run at once.
   readonly slots: number;
 
+  // Slots beside slots, which step only a thread with a message of the user's: one that waits, or
+  // one that the unfinished turn took. Other work never takes them. None when left out.
+  readonly userSlots?: number;
+
   // Runs while the thread is open and a message wakes it, and again after a crash cut a step off.
   readonly runStep: (step: Step<S>) => Promise<StepEnd | void>;
 

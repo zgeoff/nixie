@@ -18,10 +18,15 @@ export interface NextThread {
 interface ListedRunner {
   readonly feature: string;
   readonly runsWhileHeld: RunsWhileHeld;
+
+  // Null for a slot that steps any thread. A slot kept for the user passes the threads whose latest
+  // turn took a message of theirs.
+  readonly userTurns: ReadonlySet<string> | null;
 }
 
 // The open thread of the feature to step now: one cut mid-step, interrupted or due, then the one whose
-// waking message waited longest, and one whose last step failed after all the others.
+// waking message waited longest, and one whose last step failed after all the others. A slot kept for
+// the user finds only their waiting messages and their unfinished turns.
 export async function readNextThread(
   tx: ReadTx<ThreadsScope>,
   runner: ListedRunner,
@@ -38,6 +43,7 @@ export async function readNextThread(
       'is_stepping',
       'is_interrupted',
       'next_at_ms',
+      'is_turn_open',
       'is_turn_full',
     ])
     .where('feature', '=', runner.feature)
@@ -63,6 +69,9 @@ export async function readNextThread(
   // would never end.
   const working = free.flatMap((thread) => (thread.run_id === null ? [] : [thread.thread_id]));
 
+  // The threads whose turn this slot may go on with.
+  const own = free.filter((thread) => isSlotTurn(thread, runner.userTurns));
+
   // A full turn waits for its own time, or for the user.
   const hearing = free.filter((thread) => thread.is_turn_full === 0);
 
@@ -83,16 +92,18 @@ export async function readNextThread(
           )
           .where('state', '=', 'unread')
           .where((eb) =>
-            eb.or([
-              eb('wakes', '=', 1),
-              eb.and([eb('is_forgotten', '=', 1), eb('thread_id', 'in', working)]),
-            ]),
+            runner.userTurns === null
+              ? eb.or([
+                  eb('wakes', '=', 1),
+                  eb.and([eb('is_forgotten', '=', 1), eb('thread_id', 'in', working)]),
+                ])
+              : eb.and([eb('wakes', '=', 1), eb('from_kind', '=', 'user')]),
           )
           .groupBy('thread_id')
           .orderBy('seq')
           .execute();
 
-  const cut = free.filter(
+  const cut = own.filter(
     (thread) =>
       thread.is_stepping === 1 ||
       thread.is_interrupted === 1 ||
@@ -107,7 +118,7 @@ export async function readNextThread(
   );
 
   const dueAtMs = [
-    ...free.map((thread) => thread.next_at_ms).filter((atMs) => atMs !== null),
+    ...own.map((thread) => thread.next_at_ms).filter((atMs) => atMs !== null),
     ...waking.map((message) => message.wakes_at_ms).filter((atMs) => atMs > tx.nowMs),
   ];
 
@@ -115,4 +126,21 @@ export async function readNextThread(
     thread: nextID === null ? null : await readThreadRow(tx, nextID),
     nextAtMs: dueAtMs.length === 0 ? null : Math.min(...dueAtMs),
   };
+}
+
+interface TurnFacts {
+  readonly thread_id: string;
+  readonly is_stepping: number;
+  readonly is_turn_open: number;
+}
+
+// A set can keep a thread past its turn's end, so the turn has to be unfinished too.
+function isSlotTurn(thread: TurnFacts, userTurns: ReadonlySet<string> | null): boolean {
+  if (userTurns === null) {
+    return true;
+  }
+
+  const isUnfinished = thread.is_stepping === 1 || thread.is_turn_open === 1;
+
+  return isUnfinished && userTurns.has(thread.thread_id);
 }
