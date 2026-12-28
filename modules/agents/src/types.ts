@@ -1,0 +1,107 @@
+import type { Actor, MemoryProjection, SubjectRef } from '@heynixie/kernel';
+
+export interface PermittedTool {
+  readonly operation: string;
+  readonly toolName: string;
+
+  // The operations that come with the tool, which no model names.
+  readonly covers?: readonly string[];
+}
+
+export interface AgentsOptions {
+  // Whether the actor is the user, who alone reads, clones, edits and retires agents.
+  readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
+
+  // What the user reads as their own name in a refusal.
+  readonly ownerName: string;
+
+  // The installed assistant, which the original agent keeps.
+  readonly originalActor: Actor;
+
+  // Every installed actor, whose ID and label no other agent takes.
+  readonly installedActors: readonly Actor[];
+
+  // The outer limit of what an agent may be granted: the tools the distribution allows an
+  // assistant now. An agent holds no operation that isn't listed here.
+  readonly listPermitted: () => readonly PermittedTool[];
+
+  // What the work of every agent may use beside its tools, such as the reads a turn begins with.
+  readonly keptOperations: readonly string[];
+
+  // What reaches the shared memory, which an agent with shared memory off can't use.
+  readonly memoryOperations: readonly string[];
+
+  // How long the question about a new agent waits, when a rule would have let the request run.
+  readonly creationQuestionLimitMs: number;
+}
+
+export interface AgentIdentity {
+  readonly agentID: string;
+  readonly actor: Actor;
+  readonly isOriginal: boolean;
+
+  // The subject whose stop ends the actor's capabilities, which the host adds to the cause of each.
+  // null for the original, whose actor stays installed.
+  readonly lifetime: SubjectRef | null;
+}
+
+export interface AgentProfile {
+  readonly name: string;
+  readonly persona: string | null;
+  readonly instructions: string | null;
+
+  // The preferred model, or null for the distribution's default.
+  readonly model: string | null;
+  readonly sharedMemory: boolean;
+  readonly version: number;
+}
+
+// The outer limit on what work of the agent may do. distribution: the registry adds no limit, so
+// the distribution's own limits and the user's rules decide, as for the installed assistant.
+// listed: only these operations, and none when empty. Neither grants anything by itself.
+export type AgentAccess =
+  | { readonly kind: 'distribution' }
+  | { readonly kind: 'listed'; readonly operations: readonly string[] };
+
+export type AgentRead =
+  | {
+      readonly kind: 'active';
+      readonly identity: AgentIdentity;
+      readonly profile: AgentProfile;
+      readonly access: AgentAccess;
+    }
+  | { readonly kind: 'retired'; readonly identity: AgentIdentity }
+  | {
+      readonly kind: 'held';
+      readonly reason: 'unreadable' | 'mismatched-original';
+      readonly identity: AgentIdentity;
+    }
+  | { readonly kind: 'missing' };
+
+export type OriginalRegistration =
+  | { readonly kind: 'registered' | 'kept'; readonly agentID: string }
+
+  // The stored original agent belongs to another actor than the installed assistant.
+  | { readonly kind: 'mismatched'; readonly agentID: string };
+
+export interface RegisteredActor {
+  readonly state: 'active' | 'retired';
+  readonly actor: Actor;
+  readonly lifetime: SubjectRef;
+}
+
+export type AgentDirectoryEntry =
+  | { readonly state: 'active'; readonly actor: Actor; readonly lifetime: SubjectRef }
+  | { readonly state: 'retired'; readonly actor: Actor }
+  | { readonly state: 'missing' };
+
+// The actors of the agents that the feature registered, filled from committed events and rebuilt by
+// the replay at start. The installed actors, the original agent's included, aren't in it.
+export interface AgentDirectory {
+  readonly findActor: (actorID: string) => AgentDirectoryEntry;
+  readonly listActors: () => readonly RegisteredActor[];
+}
+
+export interface HeldDirectory extends AgentDirectory {
+  readonly projection: MemoryProjection;
+}

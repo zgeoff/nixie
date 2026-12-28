@@ -1,0 +1,22 @@
+{
+  "name": "@heynixie/agents",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the agents the user has, each with its own actor, settings and approved tools",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/test-distribution": "workspace:*"
+  }
+}

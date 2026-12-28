@@ -55,6 +55,14 @@ export const CONTEXT_OPERATIONS = [
   'models.context',
 ] as const;
 
+// What the work of every added agent may use beside the tools it was given: the reads nixie makes as
+// a turn begins, reading back what its own tools returned, and taking back its own question.
+export const AGENT_KEPT_OPERATIONS = [
+  ...CONTEXT_OPERATIONS,
+  'agent.read-results',
+  'kernel.withdraw',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What a task may wait for.
 export const NIXIE_TRIGGERS = [
   'time.at',
@@ -258,6 +266,7 @@ type WalletEffect = 'wallet.open-locked' | 'wallet.repeat-unconfirmed' | 'wallet
 // and a payment that may be the second one. Those of places widen access, so they ask anyway. Here a
 // task's card can name each among what may still ask.
 export const ALWAYS_ASK: readonly Effect[] = [
+  'agents.create',
   'tasks.give-own-note',
   'places.propose',
   'places.propose-contact',

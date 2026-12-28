@@ -389,6 +389,30 @@ test('it keeps a device that signed in since the restore, at a second start befo
   });
 });
 
+test('it keeps each agent under its ID through a restore, while the start is held', async () => {
+  const ctx = await setupTest();
+  const backedUp = await ctx.startNixie('live');
+  const created = await backedUp.you.act('agents.create', { name: 'Slate' });
+
+  invariant(created.kind === 'done', `the create ended ${created.kind}`);
+
+  const before = await backedUp.you.act('agents.list', {});
+
+  await backedUp.stop({ graceMs: 0 });
+  await ctx.backUp('live');
+  await ctx.restore('saved', 'live');
+
+  const restored = await ctx.startNixie('live');
+  const after = await restored.you.act('agents.list', {});
+
+  invariant(before.kind === 'done' && after.kind === 'done', 'both lists are read');
+
+  expect({ after: after.value, isHeld: restored.host.restoredFrom !== null }).toStrictEqual({
+    after: before.value,
+    isHeld: true,
+  });
+});
+
 test('it ends the sessions again when the same backup is restored a second time', async () => {
   const ctx = await setupTest();
   const backedUp = await ctx.startNixie('live');

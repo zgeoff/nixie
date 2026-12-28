@@ -226,6 +226,15 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'threads.list-waits': ['you', ...threads],
     'threads.stop-wait': ['you', ...threads],
 
+    // The agents. A thread may ask for a new one, which asks you first, because it widens access. Only
+    // you read what one was given, and clone, change and retire it.
+    'agents.list': ['you', ...threads],
+    'agents.create': ['you', ...threads],
+    'agents.read': ['you'],
+    'agents.clone': ['you'],
+    'agents.edit': ['you'],
+    'agents.retire': ['you'],
+
     // What a restore cut, for the page that shows it.
     'threads.read-restored': ['you', 'host'],
 

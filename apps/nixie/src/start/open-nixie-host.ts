@@ -330,6 +330,14 @@ async function startNixie(
     // A feature can send to the conversation from here on, before you first write in it.
     await nixie.built.assistant.openConversation(host);
 
+    const original = await host.writePorts((wired) =>
+      nixie.built.assistant.agents.registerOriginal(wired),
+    );
+
+    if (original.kind === 'mismatched') {
+      nixie.built.log('agents.original-mismatched', { agentID: original.agentID }, 'error');
+    }
+
     sessions = await endRestoredSessions({
       restoredFrom: host.restoredFrom,
       signOutAll: (once) => hostCommands.act('devices.sign-out-all', {}, { once }),

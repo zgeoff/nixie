@@ -804,6 +804,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
   }).toStrictEqual({
     granted: [
       'actions_list',
+      'agents_create',
+      'agents_list',
       'calendar_cancel_event',
       'calendar_change_event',
       'calendar_create_event',
@@ -932,6 +934,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     ],
     task: [
       'actions_list',
+      'agents_create',
+      'agents_list',
       'calls_list',
       'code_run',
       'coding_list',
@@ -1027,6 +1031,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     ],
     conversation: [
       'actions_list',
+      'agents_create',
+      'agents_list',
       'backups_read',
       'backups_stage',
       'calls_brief',

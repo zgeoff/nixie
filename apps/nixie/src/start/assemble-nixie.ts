@@ -25,11 +25,14 @@ export function assembleNixie(
 
   const plan: HostPlan<NixieTables['features'], typeof services> & {
     readonly services: typeof services;
+    readonly listActors: typeof built.assistant.agents.directory.listActors;
   } = {
     features: tables.features,
     services,
     capabilities,
-    policy: built.assistant.guardPolicy(built.ruling.policy),
+    policy: built.assistant.agents.guardPolicy(built.assistant.guardPolicy(built.ruling.policy)),
+    findActor: built.assistant.agents.directory.findActor,
+    listActors: built.assistant.agents.directory.listActors,
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     yourActorID: actors.owner.id,

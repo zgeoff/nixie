@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",
+    "@heynixie/agents": "workspace:*",
     "@heynixie/backups": "workspace:*",
     "@heynixie/calls": "workspace:*",
     "@heynixie/code": "workspace:*",

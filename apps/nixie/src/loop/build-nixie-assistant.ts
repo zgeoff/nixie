@@ -48,6 +48,7 @@ import type { ThreadSkills } from '@heynixie/skills';
 import { pickTaskTools, pickToolName, toTaskID } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
+import { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { buildNixieCoding } from '../coding/build-nixie-coding.ts';
@@ -62,6 +63,7 @@ import {
   CONTEXT_CALLER,
   CONVERSATION_FEATURE,
   NIXIE_TRIGGERS,
+  RULE_SETTINGS,
   TASKS_FEATURE,
   TASK_SETTING_TOOLS,
   TRIGGER_DESCRIPTIONS,
@@ -390,6 +392,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     });
   };
 
+  const registry = buildNixieAgents(actors, {
+    ownerName,
+    listTools,
+    memory: remembering.feature,
+    lapseDays: (parts.ruleSettings ?? RULE_SETTINGS).lapseDays.action,
+  });
+
   const listTriggers = () => {
     const usable = reach.forKind(TASKS_FEATURE);
 
@@ -524,9 +533,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     // What keeps a send that the user stopped from going.
     guardPolicy: chatting.guardPolicy,
 
+    // Who each agent is, and what holds an added one to its profile and to the assistant's limits.
+    agents: registry,
+
     listTaskTools: () =>
       listTools().map((tool) => ({ name: tool.name, operation: tool.operation })),
     features: [
+      registry.feature,
       chatting.feature,
       skilling.feature,
       keeping.feature,

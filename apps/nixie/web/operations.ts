@@ -96,6 +96,339 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Creates an agent with another agent's persona, instructions and model, and an identity of its own. It copies no tools and no shared memory.
+    // effects: agents.clone
+    readonly 'agents.clone': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly sourceID: string;
+        readonly name: string;
+        readonly persona?: string | null;
+        readonly instructions?: string | null;
+        readonly model?: string | null;
+        readonly memory?: boolean;
+        readonly tools?: readonly string[];
+      };
+      readonly output: {
+        // field: id of agents.agent
+        readonly agentID: string;
+        readonly version: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'original-agent';
+            readonly fields: readonly string[];
+          }
+        | {
+            readonly kind: 'keeps-original';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
+    // Creates a new agent, with an identity of its own, and returns its agentID. Use it when {{ owner.name }} wants another agent to work with them or for them. The new agent gets no tools and no shared memory unless you ask for them here. Ask only for tools that you have yourself and that the agent needs. You can't change them afterwards.
+    // effects: agents.create
+    readonly 'agents.create': {
+      readonly input: {
+        readonly name: string;
+        readonly persona?: string;
+        readonly instructions?: string;
+        readonly model?: string;
+        readonly memory?: boolean;
+        readonly tools?: readonly string[];
+      };
+      readonly output: {
+        // field: id of agents.agent
+        readonly agentID: string;
+        readonly version: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'original-agent';
+            readonly fields: readonly string[];
+          }
+        | {
+            readonly kind: 'keeps-original';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
+    // Changes an agent's name, persona, instructions, model, shared memory or tools. A field left out stays as it is, and null clears a persona, instructions or model.
+    // effects: agents.edit
+    readonly 'agents.edit': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly agentID: string;
+        readonly version: number;
+        readonly name?: string;
+        readonly persona?: string | null;
+        readonly instructions?: string | null;
+        readonly model?: string | null;
+        readonly memory?: boolean;
+        readonly tools?: readonly string[];
+      };
+      readonly output: {
+        readonly version: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'original-agent';
+            readonly fields: readonly string[];
+          }
+        | {
+            readonly kind: 'keeps-original';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
+    // Lists the agents you can address, with their agentID and name. isOriginal marks the first one.
+    // effects: agents.list
+    readonly 'agents.list': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly agents: readonly {
+          // field: id of agents.agent
+          readonly agentID: string;
+          readonly name: string | null;
+          readonly state: 'active' | 'retired' | 'held';
+          readonly isOriginal: boolean;
+        }[];
+      };
+      readonly refusal: never;
+    };
+
+    // Returns an agent's settings and the tools it was given, at its current version.
+    // effects: agents.read
+    readonly 'agents.read': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly agentID: string;
+      };
+      readonly output: {
+        // field: id of agents.agent
+        readonly agentID: string;
+        readonly state: 'active' | 'retired';
+        readonly isOriginal: boolean;
+        readonly version: number;
+        readonly name: string;
+        readonly persona: string | null;
+        readonly instructions: string | null;
+        readonly model: string | null;
+        readonly memory: boolean;
+        readonly tools: readonly string[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'original-agent';
+            readonly fields: readonly string[];
+          }
+        | {
+            readonly kind: 'keeps-original';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
+    // Retires an agent for good. Its work stops and it takes no more. Its name stays on what it did.
+    // effects: agents.retire
+    readonly 'agents.retire': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly agentID: string;
+      };
+      readonly output: {
+        // field: id of agents.agent
+        readonly agentID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'original-agent';
+            readonly fields: readonly string[];
+          }
+        | {
+            readonly kind: 'keeps-original';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
     // Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether a backup in storage still holds the key of what was last forgotten: complete when none does, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. A backup that {{ owner.name }} made by hand before the forget may still hold it. notice is what {{ owner.name }} sees above every page while a backup has failed or is late, and null when all is well.
     // effects: backups.read
     readonly 'backups.read': {
@@ -2096,14 +2429,15 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists everyone nixie acts for, each with its actor ID, its role and its label, ordered by role. Use it to name who asked for an action that kernel.activity or kernel.questions shows by actor ID.
+    // Lists everyone nixie acts for, ordered by role, then each actor added later, retired ones included. Each has its actor ID and label, with a role for the first kind and a state for the second. Use it to name who asked for an action that kernel.activity or kernel.questions shows by actor ID.
     // effects: kernel.actors
     readonly 'kernel.actors': {
       readonly input: Readonly<Record<string, never>>;
       readonly output: readonly {
         readonly id: string;
-        readonly role: string;
         readonly label: string;
+        readonly role?: string;
+        readonly state?: 'active' | 'retired';
       }[];
       readonly refusal: never;
     };

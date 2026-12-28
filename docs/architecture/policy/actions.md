@@ -31,6 +31,11 @@ A task can have access to one tool on a connected server. Even a rule that allow
 give the task the other tools on that server. The rules can still refuse a particular use of the
 tool the task has.
 
+The user can add agents beside the assistant. Each one asks under its own identity, so activity can
+still name it after the user retires it. The user approves the tools an agent gets, and no rule can
+add to them. The kernel ties every request to the agent that made it. Once the user retires that
+agent, its waiting questions close and the kernel refuses anything more it asks for.
+
 The kernel keeps the caller's limits with a waiting action or a queued [send](sends.md). A later
 change to the thread that asked can't give the action more power while it waits. If the operation
 itself is gone, the kernel can't run it.

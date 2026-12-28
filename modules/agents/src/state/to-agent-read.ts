@@ -1,0 +1,78 @@
+import type { ItemRead } from '@heynixie/versions';
+import { AGENT_SUBJECT_TYPE, UNREADABLE_LABEL } from '../constants.ts';
+import type { AgentBody } from '../schema/agent-body-schema.ts';
+import type { AgentAccess, AgentIdentity, AgentRead, AgentsOptions } from '../types.ts';
+import type { IdentityRow } from './types.ts';
+
+export type AgentReadOptions = Pick<AgentsOptions, 'originalActor' | 'listPermitted'>;
+
+// What one agent's identity row and current version say about it now.
+export function toAgentRead(
+  row: IdentityRow,
+  read: ItemRead<AgentBody>,
+  options: AgentReadOptions,
+): AgentRead {
+  const isOriginal = row.is_original === 1;
+
+  const identity: AgentIdentity = {
+    agentID: row.agent_id,
+    actor: {
+      id: row.actor_id,
+      label: read.kind === 'found' ? read.item.body.name : UNREADABLE_LABEL,
+    },
+    isOriginal,
+    lifetime: isOriginal ? null : { type: AGENT_SUBJECT_TYPE, id: row.agent_id },
+  };
+
+  if (read.kind !== 'found') {
+    return { kind: 'held', reason: 'unreadable', identity };
+  }
+
+  if (isOriginal && row.actor_id !== options.originalActor.id) {
+    return { kind: 'held', reason: 'mismatched-original', identity };
+  }
+
+  if (read.item.state === 'retired') {
+    return { kind: 'retired', identity };
+  }
+
+  const body = read.item.body;
+
+  return {
+    kind: 'active',
+    identity,
+    profile: {
+      name: body.name,
+      persona: body.persona,
+      instructions: body.instructions,
+      model: body.model,
+      sharedMemory: body.sharedMemory,
+      version: read.item.version,
+    },
+    access: toAccess(isOriginal, body.operations, options),
+  };
+}
+
+// Only the operations that are still permitted, so a narrower distribution narrows every agent.
+function toAccess(
+  isOriginal: boolean,
+  operations: readonly string[],
+  options: AgentReadOptions,
+): AgentAccess {
+  if (isOriginal) {
+    return { kind: 'distribution' };
+  }
+
+  const permitted = new Map(
+    options.listPermitted().map((tool) => [tool.operation, tool.covers ?? []]),
+  );
+
+  return {
+    kind: 'listed',
+    operations: operations.flatMap((operation) => {
+      const covered = permitted.get(operation);
+
+      return covered === undefined ? [] : [operation, ...covered];
+    }),
+  };
+}

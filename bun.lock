@@ -348,6 +348,7 @@
       },
       "dependencies": {
         "@heynixie/agent": "workspace:*",
+        "@heynixie/agents": "workspace:*",
         "@heynixie/backups": "workspace:*",
         "@heynixie/calls": "workspace:*",
         "@heynixie/code": "workspace:*",
@@ -647,6 +648,22 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "modules/agents": {
+      "name": "@heynixie/agents",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/versions": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/test-distribution": "workspace:*",
       },
     },
     "modules/backups": {
@@ -1784,6 +1801,8 @@
     "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw=="],
 
     "@heynixie/agent": ["@heynixie/agent@workspace:modules/agent"],
+
+    "@heynixie/agents": ["@heynixie/agents@workspace:modules/agents"],
 
     "@heynixie/backup-job": ["@heynixie/backup-job@workspace:apps/backup-job"],
 

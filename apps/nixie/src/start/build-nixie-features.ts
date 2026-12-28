@@ -216,6 +216,10 @@ export function buildNixieFeatures(
       ruleSettings.lapseDays,
     ),
     readZone,
+    readCallers: (wired, input) =>
+      wired.readInstalled().subjectTypes.has('agents.agent')
+        ? assistant.agents.readCallers(wired, input)
+        : Promise.resolve([]),
     grants: {
       read: async (wired, subject): Promise<Grant | null> => {
         const grant = await assistant.readTaskGrant(wired, subject);
