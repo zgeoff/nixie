@@ -1,9 +1,8 @@
-import { importEvents } from '@heynixie/events/import';
+import { importEvents } from '@heynixie/events/test-utils';
 import { createInstallation } from '@heynixie/kernel';
 import type { Log } from '@heynixie/kernel';
 import type { ImportInto } from '@heynixie/kernel/test-utils';
 import { MCP_KINDS, buildMCPImportEvents } from '@heynixie/mcp/test-utils';
-import { secrets } from '@heynixie/secrets';
 import { openNewStore } from '@heynixie/store-sqlite';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -89,30 +88,12 @@ function makeServerImport(actors: Actors, server: SignedInServer, atMs: number) 
 
   return (into: ImportInto<NixieRole>) =>
     into.write(async (tx, log) => {
-      const kept = await secrets.importKept(tx, log, {
+      const tokenRef = `mcp/sign-in/${systemIDs.uuid()}`;
+
+      const secret = () => ({
         ...act,
-        newID: systemIDs.uuid,
-        kept: [
-          {
-            feature: 'mcp',
-            type: 'sign-in',
-            label: `the sign-in to ${server.name}`,
-            value: server.refreshToken,
-            sites: {
-              origins: [address.origin],
-              paths: [address.pathname],
-              methods: ['POST'],
-              placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
-            },
-            signIn: {
-              tokenURL: server.site.tokenURL,
-              authorizeURL: server.site.authorizeURL,
-              origins: [new URL(server.site.tokenURL).origin],
-              clientID: server.clientID,
-              resource: server.url,
-            },
-          },
-        ],
+        eventID: systemIDs.uuid(),
+        subject: { type: 'secrets.secret', id: systemIDs.uuid() },
       });
 
       const built = buildMCPImportEvents(
@@ -145,9 +126,41 @@ function makeServerImport(actors: Actors, server: SignedInServer, atMs: number) 
       });
 
       const imported = await importEvents(tx, log, [
+        {
+          ...secret(),
+          kind: 'secrets.secret-stored',
+          clear: { secret: { ref: tokenRef, version: 1, change: 'created' } },
+          content: {
+            kind: 'present',
+            payload: { value: server.refreshToken, label: `the sign-in to ${server.name}` },
+          },
+        },
+        {
+          ...secret(),
+          kind: 'secrets.sites-changed',
+          clear: { ref: tokenRef },
+          content: {
+            kind: 'present',
+            payload: {
+              sites: {
+                origins: [address.origin],
+                paths: [address.pathname],
+                methods: ['POST'],
+                placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+              },
+              signIn: {
+                tokenURL: server.site.tokenURL,
+                authorizeURL: server.site.authorizeURL,
+                origins: [new URL(server.site.tokenURL).origin],
+                clientID: server.clientID,
+                resource: server.url,
+              },
+            },
+          },
+        },
         connected,
         later(MCP_KINDS.signInFound, { site: { ...server.site, revokeURL: null } }),
-        later(MCP_KINDS.signedIn, { tokenRef: kept.refs[0] ?? '', actionID: systemIDs.uuid() }),
+        later(MCP_KINDS.signedIn, { tokenRef, actionID: systemIDs.uuid() }),
       ]);
 
       invariant(imported.kind === 'imported', () => JSON.stringify(imported));

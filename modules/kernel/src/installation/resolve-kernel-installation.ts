@@ -2,7 +2,6 @@ import { openEventLog } from '@heynixie/events';
 import { buildMigrateRefusal } from '../host/build-migrate-refusal.ts';
 import type { MigrateRefusal } from '../host/build-migrate-refusal.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import type { ImportedActor } from '../host/types.ts';
 import type { HeldInstallation } from './installation-key.ts';
 import { resolveInstallation } from './resolve-installation.ts';
 import type { ResolvedInstallation } from './resolve-installation.ts';
@@ -14,7 +13,6 @@ import type { InstallationRefusal } from './types.ts';
 export async function resolveKernelInstallation(
   held: HeldInstallation,
   step: 'start' | 'stage',
-  imported: readonly ImportedActor[],
 ): Promise<ResolvedInstallation | InstallationRefusal | MigrateRefusal> {
   const schemas = listOwnerSchemas([]);
 
@@ -51,7 +49,7 @@ export async function resolveKernelInstallation(
     return resolveInstallation(
       tx,
       log,
-      { step, declared: held.roles, imported, nowMs: held.clock.now(), ids: held.ids },
+      { step, declared: held.roles, nowMs: held.clock.now(), ids: held.ids },
       check.kind === 'matched',
     );
   });

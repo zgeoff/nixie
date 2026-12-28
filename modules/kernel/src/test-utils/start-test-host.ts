@@ -4,6 +4,7 @@ import type { Store } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { TestStore } from '@heynixie/storage/test-utils';
 import { toSettledResult } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { allowAll } from '../authoring/allow-all.ts';
 import type { BroughtReach } from '../authoring/to-brought-reach.ts';
 import type { PayloadRead } from '../core-tier/types.ts';
@@ -45,7 +46,7 @@ import type {
 import { buildTestCapabilities } from './build-test-capabilities.ts';
 import { createCrashSwitch } from './create-crash-switch.ts';
 import { createStartWait } from './create-start-wait.ts';
-import { createTestIDs } from './create-test-ids.ts';
+import { createTestIDs, withActorIDs } from './create-test-ids.ts';
 import { listAllReach } from './list-all-reach.ts';
 import { makeRunWorker } from './make-run-worker.ts';
 import { manualClock } from './manual-clock.ts';
@@ -262,8 +263,6 @@ interface SharedParts {
 const OWNER: TestActor = { id: 'owner', label: 'Owner' };
 const TEST_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
 
-// Each test actor's ID doubles as its role unless it names one, and the installation keeps it as an
-// imported actor, so a test's actors stay the same on every run and every restart.
 async function startOnStore<
   const Features extends readonly Feature[],
   const Services extends readonly Service[],
@@ -328,14 +327,19 @@ async function startOnStore<
   };
 
   if (step === 'create') {
+    const byRole = Object.fromEntries(actors.map((actor) => [actor.role ?? actor.id, actor.id]));
+
+    invariant(Object.keys(byRole).length === actors.length, 'test actors need distinct roles');
+
+    invariant(
+      new Set(Object.values(byRole)).size === actors.length,
+      'test actors need distinct IDs',
+    );
+
     const created = await createInstallation(hostStore, {
       ...opening,
+      ids: withActorIDs(shared.ids, Object.values(byRole)),
       build: () => ({ plan, imports: [] }),
-      importedActors: actors.map((actor) => ({
-        role: actor.role ?? actor.id,
-        id: actor.id,
-        label: actor.label,
-      })),
     });
 
     if (created.kind === 'refused') {

@@ -581,6 +581,18 @@ test('it never brings an item that the thread wrote or recalled since its transc
   ]);
 });
 
+test('it keeps the memory news position when another feature forgets an item', async () => {
+  const ctx = await setupTest();
+  const letter = await ctx.writeLetter();
+  const before = await ctx.readContext('');
+
+  await ctx.forgetLetter(letter);
+
+  const after = await ctx.readContext('');
+
+  expect(after.seq).toBe(before.seq);
+});
+
 test('it names a forgotten item in the news by its short ID alone', async () => {
   const ctx = await setupTest();
   const written = await ctx.remember('Likes rain', []);

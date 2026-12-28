@@ -27,7 +27,11 @@ export const imagesModule: WebModule<'images'> = {
       eventKindPrefix: 'images.',
       operations: ['images.list', 'images.read', 'images.read-settings'],
     },
-    { eventKindPrefix: 'events.erased', operations: ['images.list', 'images.read'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['images.', 'files.'],
+      operations: ['images.list', 'images.read'],
+    },
   ],
   subjects: { types: [IMAGE_SUBJECT_TYPE], name: nameImageSubject },
   forgets: (subject) => ({ operation: 'images.forget', input: { imageID: subject.id } }),

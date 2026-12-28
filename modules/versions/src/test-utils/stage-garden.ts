@@ -6,9 +6,8 @@ import {
   openLocalKeyRing,
 } from '@heynixie/events';
 import type { EraseTarget } from '@heynixie/events';
-import { importEvents } from '@heynixie/events/import';
-import type { ImportRecord } from '@heynixie/events/import';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { importEvents, seedStaleProjections } from '@heynixie/events/test-utils';
+import type { ImportRecord } from '@heynixie/events/test-utils';
 import { createInstallation } from '@heynixie/kernel';
 import {
   buildTestPlan,
@@ -26,8 +25,6 @@ import { buildGarden } from './build-garden.ts';
 import type { Bed, BedChange, BedRead, GardenTables } from './build-garden.ts';
 
 type RawTables = Record<string, Record<string, unknown>>;
-
-const OWNER_ID = 'owner';
 
 const GARDEN_TABLES = [
   'garden_bed_items',
@@ -79,7 +76,6 @@ export async function stageGarden() {
     if (!created.isCreated) {
       const result = await createInstallation(kept, {
         ...opening,
-        importedActors: [{ role: 'owner', id: OWNER_ID, label: 'Owner' }],
         build: () => ({
           plan: buildTestPlan({ features: [buildGarden().feature] }),
           imports: [importPending],
@@ -119,6 +115,9 @@ export async function stageGarden() {
 
   return {
     clock,
+    get ownerID() {
+      return readCapability().actor.id;
+    },
     importRecords: (records: readonly ImportRecord[]) => {
       pending.push(...records);
 
@@ -168,7 +167,7 @@ export async function stageGarden() {
     },
     erase: (target: EraseTarget) =>
       store.withWriteTransaction((tx) =>
-        log.erase(tx, target, { actorID: OWNER_ID, atMs: clock.now() }),
+        log.erase(tx, target, { actorID: readCapability().actor.id, atMs: clock.now() }),
       ),
     readTables: (): Promise<readonly (readonly Record<string, unknown>[])[]> =>
       store.withReadTransaction(async (tx) => {

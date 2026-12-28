@@ -292,7 +292,7 @@ export interface EventLog {
   ) => Promise<EraseResult>;
 
   // The seq of the log's record of the last forget, or 0 when nothing was ever forgotten.
-  readLastForgetSeq: (tx: ReadTransaction) => Promise<number>;
+  readLastForgetSeq: (tx: ReadTransaction, types?: readonly string[]) => Promise<number>;
 
   // Whether each named table projection of the owner holds every event of its kinds. false from the
   // write in which one skipped an event, until a start rebuilds it whole. Throws for a name that the

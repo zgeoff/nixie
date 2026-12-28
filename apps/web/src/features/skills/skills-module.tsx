@@ -20,6 +20,7 @@ export const skillsModule: WebModule<'skills'> = {
     { eventKindPrefix: 'skills.', operations: ['skills.list', 'skills.open', 'skills.notices'] },
     {
       eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['skills.'],
       operations: ['skills.list', 'skills.open', 'skills.notices'],
     },
   ],

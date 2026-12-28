@@ -18,19 +18,24 @@ to account for the bytes even when they live outside the database.
 
 ## The gap between an upload and a message
 
-The server stages encrypted bytes under a random ID. It holds the key in memory while the upload
-waits. The action that claims the upload must come from the same actor and, when the upload names a
-cause such as a session, the same cause. Knowing the ID alone doesn't let another session attach the
-photo.
+The server encrypts the photo and gives the upload a random ID. Until someone saves it, the server
+holds the key in memory. The caller that attaches the photo must be the one that uploaded it. If the
+upload came from a particular session, that session must claim it too. Knowing the ID alone doesn't
+let a second device attach the photo.
 
-Saving the file records its name and key in the protected part of an event. The server releases the
-key it held only after the transaction commits. If the message rolls back, the user can still try
-again while the upload lasts. If the process dies first, the next process can discard the staged
-bytes because it has lost their key.
+Saving the file records its name and key in the protected part of an event. The server lets go of
+the key in memory only once it has saved both the message and the attachment. If the server fails to
+save the message, the user can still try again while the upload lasts. If the server restarts first,
+it loses the key and can discard the abandoned upload.
 
 Cleanup works from the server's records. It marks the file for removal before deleting the bytes, so
 a late save can't succeed halfway through removal. A crash after deletion can leave the same work
 for the next start. Removing a missing file therefore counts as success.
+
+A [restored copy](backups.md) can see an upload waiting even though the original server has since
+saved it. If the bytes live outside the database, cleaning up that upload could destroy the
+original's file. While holding the restored copy for the user, nixie drops the record of the staged
+upload and leaves those external bytes alone.
 
 ## A picture in another request
 
@@ -38,8 +43,12 @@ An attachment gives a thread access to a file. When the assistant asks to see a 
 outside the thread's reach looks missing. A feature that needs to read a file for background work
 has a separate way to read files it saved itself.
 
-When a feature saves a file for an item, it passes the owner as `madeWith`. Forgetting the owner
-also removes its unlisted files. The user can still open files saved separately on the Files page.
+A [picture in the library](../connections/pictures.md) has a private file. The server removes that
+file when the user [forgets the picture](event-log.md#erasing).
+
+A photo the user uploads with a message has its own identity. Even though the ordinary Files list
+leaves uploads out, the thread can still read the photo after the user forgets the message. The user
+doesn't need to save it again for it to survive.
 
 The server can shrink a picture on upload. It can fit the saved picture to a particular
 [model](../assistant/models.md) again, or show a crop in more detail. A small picture in a request

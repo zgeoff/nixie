@@ -1,107 +1,75 @@
 # Cards and answers
 
-When the rules ask, nixie holds the action, shows the user a card and waits. The user approves,
-rejects or puts off the card, and can change its words first. An approval takes effect in one
-commit, which claims the action, keeps what the user changed, tells the distribution of the answer
-and logs the ruling on the approval. An action runs only once that commit stands, so a crash or a
-second press never makes one answer count twice.
+When the assistant needs the user's approval, nixie shows a card describing the proposed action. The
+user can keep talking to the assistant, then answer on another device. Before acting on a yes, the
+server checks that the proposal still matches what the user saw.
 
 ```mermaid
-flowchart LR
-  ask[the rules ask] --> card
-  card -->|reject, expiry, withdrawal| result
-  card -->|"approve, with edits"| claim
-  claim --> prepare
-  prepare --> apply
-  apply --> result["result, with the edits"]
+flowchart TD
+    Card[Open card] -->|Put off| Later[Ask again later]
+    Later --> Card
+    Card -->|Reject, expire or withdraw| Closed[Closed without approval]
+    Card -->|Approve| Check{Still the same proposal?}
+    Check -->|No| Review[Review the current proposal]
+    Check -->|Yes| Pause{Work paused?}
+    Pause -->|Yes| Hold[Keep the answer]
+    Hold -->|Resume| Check
+    Pause -->|No| Accept[Accept one answer]
+    Accept --> Work[Continue the action]
 ```
 
-A question is the record behind a card. The claim is the commit that takes an approval. `prepare`
-and `apply` are the two steps that an operation declares, the first outside the database and the
-second in the write that ends the action.
-
-[Features and operations](../server/features.md) says what a feature declares for its card.
-[Actions](actions.md) owns the path around a card. [Sends](sends.md) explains when a lost reply
-leads to a question. The [rules](rules.md) decide when the user needs to answer.
+The server keeps the question behind the card with the [action](actions.md) that needs an answer.
+The [rules](rules.md) decide when to ask. A card can also ask what happened to a [send](sends.md)
+whose reply never arrived.
 
 ## The card the user saw
 
-An answer names the version of the card it was given for, and the kernel draws the card again before
-it takes the answer. When the card reads differently now, an answer that lets something run gets
-`stale`, so the user never approves words they didn't see. An answer that a send happened gets
-`stale` then too.
+Suppose the user opens a card on a phone, then edits the relevant vault entry on a laptop. The edit
+withdraws questions that depend on that entry. Otherwise the user might approve using a different
+password from the one they meant to use.
 
-An answer to a card whose action can no longer do anything is wasted, so a feature keeps such a card
-off the page in two places:
+Even when the question stays open, the server compares the version on the device with a fresh
+description of the action. If the description has changed, the old card can't authorise the new
+action. If two devices answer at once, the first answer the server accepts settles the question. The
+other device can learn the outcome. A single press that approves several routine cards answers each
+separately, so an outdated card doesn't block the others.
 
-- Before a card goes up, an operation's `check` refuses an action that can't work, such as a forget
-  of a message that is gone.
-- While a card waits, its action names what it acts on in the `uses` of its impact. When that thing
-  changes, the feature calls `tx.withdrawQuestions` in the same commit. The cards close, and whoever
-  asked hears why.
+An approval or a request to send again needs the same [proof of presence](devices.md) as the action
+it would allow. Rejecting an action lets nothing proceed, so it needs no tap. Putting off a question
+moves the time the user will see it again, but can't move the action's own deadline.
 
-When the user forgets an action, the kernel withdraws its open questions. Forgetting an item the
-card mentions leaves the question open.
+## What the user approved
 
-The first answer to commit counts, and any later one hears what became of the action. The page
-answers several routine cards with one `kernel.answer` for each, so a stale card holds back no
-other. The kernel doesn't know which cards are routine, because another distribution may judge that
-differently. The rules put the tap that an answer takes in the ruling's `detail`, and the page reads
-it there.
+The user can change the fields the card offers for editing. The server checks the revised request
+again. If the user needs to tap a passkey before anything can start, the card stays open and the
+attempted edits don't count as an answer.
 
-An approval, and an answer that sends something again, carry the impact of the action they let run,
-so the rules ask the same tap for them as for the action. Every other answer lets nothing run and
-takes no tap.
+Once the server accepts the approval, it keeps the edits with it. An action can fail after that
+point. The assistant can still tell which version the user approved, and a second press can't start
+the work again. If the user forgets the action, nixie erases its record of the edits. Earlier
+answers and notices can still contain copies.
 
-## What the user changed
-
-The edited input and the list of edits commit with the claim, before `prepare`. An action that then
-fails, crashes or is denied for good in its commit still tells whoever asked what the user approved.
-An answer that the rules deny and leave the user to give again, such as one that needs a better tap,
-takes back its claim. The card stays open, and no edits are kept. An action with a `prepare` is the
-exception: its claim commits first, so such a denial in its commit closes the card.
-
-The edits live in the event that holds the edited input, and the kernel adds them to a result as
-somebody reads it. Earlier answers and late notices can keep their own copies of the edits.
-
-## Telling the distribution
-
-The distribution can pass a hook, `onAnswered`, which hears each approval and rejection of a card
-that the rules raised. It runs inside the commit that takes the answer, so nothing it writes is kept
-when that commit fails. An approval counts even when the action then fails, because the user said
-yes.
-
-The answer never depends on the hook. When the hook throws, a savepoint takes back its writes alone.
-A hook that waits on anything outside the database would hold up every other write, so the kernel
-runs the write again without it. Either fault shows in nixie's health at once and is marked as not
-tried again, because nothing tells the hook of that answer a second time.
+If the user rejects an action and the same [task run](../assistant/tasks.md) requests exactly that
+action again, the server returns the rejection if the rules would ask again. For future work,
+similar answers can inform a [suggestion to save a rule](rules.md#permission-for-later-actions). A
+failure to record an answer for suggestions doesn't undo the answer itself.
 
 ## Answers held in a pause
 
-An approval given while the work is paused is kept with its edits and its tap. Once the pause ends,
-the kernel draws the card again and asks the rules, giving them the time of the user's answer and
-its place in the log. The card opens again when it reads differently by then, when the passkey
-behind the tap has ended, or when a deny that changed after the answer matches the action. A
-rejection sends nothing, so it counts at once.
+If work is paused, nixie keeps an approval with its edits and proof of presence but leaves the
+question open. The user can change their mind. A new answer replaces the held one, and a rejection
+takes effect at once.
 
-A feature can call `tx.rejectHeldApprovals(cause, note)` for a cause it owns. In the same commit,
-the kernel rejects a held approval only if the last subject of that type in the action's cause
-matches the supplied subject. That keeps a child thread's approvals separate from its starter's.
-Unanswered cards stay open and work under way continues. The rules skip these cancellations when
-learning from user choices.
+On resuming, the server checks the proposal again using the time the user answered. If the card has
+changed, the passkey has been revoked or a later rule forbids the action, nixie asks again. A
+[restored backup](../platform/backups.md) loses held approvals because the server can't tell what
+happened after it made the copy.
 
-A restore from a backup drops every held answer, because the store can't say what happened outside
-since the backup. nixie asks again.
+## Which questions disappear
 
-## Cards that wait
+Forgetting a picture on a card leaves the question open. The server still checks what the user would
+approve, so a missing picture can change whether the action can go ahead.
 
-A feature asks which cards wait by the work they came from, or by one of its own subjects that the
-waiting actions would use. It can also ask by a subject in the cause of the action it is running,
-even one that another feature owns.
-
-The kernel gives the distribution every open question, with the time a put-off card returns. No
-event marks that return, so whatever tells the user of cards looks again at the earliest of those
-times.
-
-A closed question names the first subject in the cause of its answer, such as the browser session
-that gave it, so a card answered on one device can say so on another.
+Forgetting the [action itself](actions.md) closes its open questions, even a question about a
+[send](sends.md) that might have reached its destination. Closing that question can't establish
+whether the message arrived.

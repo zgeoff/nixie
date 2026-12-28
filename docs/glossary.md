@@ -5,47 +5,49 @@ tables are in order, from what you see each day to what runs underneath.
 
 ## What the assistant works on
 
-| Term         | Meaning                                                                                                                                                                                                                           |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Assistant    | The part of nixie that you talk with. A [model](guides/models.md) decides what it says and which tools it uses.                                                                                                                   |
-| Brief        | The instructions of one task, which you can change on the task's page. Copy one from the [example tasks](guides/examples/tasks.md).                                                                                               |
-| Conversation | The one line of messages between you and the assistant, on nixie's first page.                                                                                                                                                    |
-| Ongoing      | Said of a task that keeps what it learned from one start to the next. Any other task starts each time with its brief and nothing from the time before. See [example tasks](guides/examples/tasks.md#watch-something-over-months). |
-| Recording    | A sound file, such as a voice memo or a song, that you attach to a message. See [Recordings](guides/recordings.md).                                                                                                               |
-| Task         | Work that the assistant does in the background, at a time, after an event or at once. See the [example tasks](guides/examples/tasks.md).                                                                                          |
-| Task run     | One time that a task works, from its start to its report. The page "Past runs" lists the ones that ended.                                                                                                                         |
-| Thread       | A line of work with messages of its own, such as the conversation, one task or one call. See [when something is asked or read](architecture/assistant/asks-and-reads.md).                                                         |
-| Transcript   | What the model reads as the history of a thread. nixie opens a new one after a summary, a fresh start or a forget. See [asks and reads](architecture/assistant/asks-and-reads.md).                                                |
-| Trigger      | What starts a task or wakes the conversation, such as a time, a mail that arrives or a while with no message from you. See the [example tasks](guides/examples/tasks.md#answer-to-a-mail).                                        |
-| Turn         | One round of the assistant's work, from what woke it to its last word. A turn can use many tools.                                                                                                                                 |
+| Term         | Meaning                                                                                                                                                                                      |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent        | The part of the server that puts together requests for the model, follows up on tool calls and records what happened. See [how the assistant takes a turn](architecture/assistant/agent.md). |
+| Assistant    | The part of nixie that you talk with. A [model](guides/models.md) decides what it says and which tools it uses.                                                                              |
+| Brief        | The instructions of one task, which you can change on the task's page. Copy one from the [example tasks](guides/examples/tasks.md).                                                          |
+| Conversation | The one line of messages between you and the assistant, on nixie's first page.                                                                                                               |
+| Ongoing      | An ongoing task keeps its thread between starts. A one-off task gets a new thread each time. See [example tasks](guides/examples/tasks.md#watch-something-over-months).                      |
+| Recording    | A sound file, such as a voice memo or a song, that you attach to a message. See [Recordings](guides/recordings.md).                                                                          |
+| Task         | Work that the assistant does in the background, at a time, after an event or at once. See the [example tasks](guides/examples/tasks.md).                                                     |
+| Task run     | One time that a task works, from its start to its report. The page "Past runs" lists the ones that ended.                                                                                    |
+| Thread       | A line of work with messages of its own, such as the conversation, one task or one call. See [threads and triggers](architecture/assistant/threads.md).                                      |
+| Transcript   | What the model reads as the history of a thread. nixie opens a new one after a summary or a fresh start. See [the conversation](architecture/assistant/conversation.md).                     |
+| Trigger      | What starts a task or wakes the conversation, such as a time, a mail that arrives or a while with no message from you. See the [example tasks](guides/examples/tasks.md#answer-to-a-mail).   |
+| Turn         | One round of the assistant's work, from what woke it to its last word. A turn can use many tools.                                                                                            |
 
 ## What happens to your messages
 
-The words of a message go away only when you forget it.
+When you forget a message, nixie erases its words from that message. Copies in other records, such
+as a saved model request, can remain.
 
 | Term      | Meaning                                                                                                                                                                                                                                                                                                  |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Cleared   | Every message stays. nixie drops the transcript that the assistant reads, and opens a new one. After a fresh start, the new transcript holds none of the old messages. After any other clear, it opens with your recent messages and the assistant's replies, and none from before the last fresh start. |
-| Erased    | The words are gone from the store, because nixie destroyed the key that opens them. The [event log](architecture/platform/event-log.md) keeps that the message existed, and when.                                                                                                                        |
+| Erased    | nixie destroyed the key that opens this record's words. The [event log](architecture/platform/event-log.md) still shows when the message existed.                                                                                                                                                        |
 | Forgotten | You forgot the message, so nixie erased its words. The page keeps the message's place, author and time ([decision 0072](decisions/0072-forget-is-narrow.md)).                                                                                                                                            |
 | Fresh     | Every message stays on the page, and the assistant can still look it up. After you press "Start fresh", the assistant's next turn has its memories and none of the old messages.                                                                                                                         |
 
 ## What the assistant may do
 
-| Term          | Meaning                                                                                                                                                                                      |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Action        | One thing that the assistant, a task or you ask nixie to do, such as sending a mail. nixie checks each one against your rules and records it. See [Actions](architecture/policy/actions.md). |
-| Always asks   | Said of an action that nixie asks you about by itself, such as one that would let it do more. You answer each of these cards alone.                                                          |
-| Approval      | Your yes to a card, on the "Approvals" page.                                                                                                                                                 |
-| Blocked place | A site, address or phone number that nixie never reaches. You block one on the "Places" page.                                                                                                |
-| Card          | A question on the "Approvals" page that shows what nixie wants to do, and waits for your answer. See [Cards and answers](architecture/policy/cards-and-answers.md).                          |
-| Known place   | A site, address or phone number that you marked as known on the "Places" page. The starter rules let mail and texts go there without asking.                                                 |
-| Lapse         | What a card does when nobody answers it in time. nixie then doesn't do the action.                                                                                                           |
-| Mandate       | A set of allow rules for one piece of work, which ends by itself within a day. See the [example](guides/examples/rules.md#give-freedom-for-a-day).                                           |
-| Place         | Where an action goes outside nixie: a site, a mail address, a phone number or a tool server. In a rule, `nowhere` means that it stays inside.                                                |
-| Routine       | Said of a card that you can approve together with others in one press.                                                                                                                       |
-| Rule          | Your answer in advance to a kind of action: allow it, ask first or refuse it. See the [example rules](guides/examples/rules.md).                                                             |
-| Starter rule  | One of the rules that nixie comes with. You can change or retire each one.                                                                                                                   |
+| Term          | Meaning                                                                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Action        | One thing that the assistant, a task or you ask nixie to do, such as sending mail. nixie checks the caller's access before applying your rules. See [Actions](architecture/policy/actions.md). |
+| Always asks   | Said of an action that nixie asks you about by itself, such as one that would let it do more. You answer each of these cards alone.                                                            |
+| Approval      | Your yes to a card, on the "Approvals" page.                                                                                                                                                   |
+| Blocked place | A site, address or phone number you marked as blocked on the "Places" page. You can remove the [starter rule](architecture/policy/outside-access.md#what-a-place-means) that refuses contact.  |
+| Card          | A question on the "Approvals" page that shows what nixie wants to do, and waits for your answer. See [Cards and answers](architecture/policy/cards-and-answers.md).                            |
+| Known place   | A site, address or phone number that you marked as known on the "Places" page. The starter rules let mail and texts go there without asking.                                                   |
+| Lapse         | What a card does when nobody answers it in time. nixie then doesn't do the action.                                                                                                             |
+| Mandate       | A set of allow rules for one piece of work, which ends by itself within a day. See the [example](guides/examples/rules.md#give-freedom-for-a-day).                                             |
+| Place         | Where an action goes outside nixie: a site, a mail address, a phone number or a tool server. In a rule, `nowhere` means that it stays inside.                                                  |
+| Routine       | Said of a card that you can approve together with others in one press.                                                                                                                         |
+| Rule          | Your answer in advance to a kind of action: allow it, ask first or refuse it. See the [example rules](guides/examples/rules.md).                                                               |
+| Starter rule  | One of the rules that nixie comes with. You can change or retire each one.                                                                                                                     |
 
 ## What the assistant keeps and reads
 
@@ -85,30 +87,30 @@ The words of a message go away only when you forget it.
 
 ## Running nixie
 
-| Term     | Meaning                                                                                                                                         |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Held     | Said of a nixie that starts and does no work until you press "Resume nixie", such as after a [restore](runbooks/backup-and-restore.md#restore). |
-| Host     | The machine that nixie runs on. The server that runs the sandboxes is always called the sandbox host.                                           |
-| Imp      | A virtual machine on a sandbox host that runs impz. The program there that makes imps is called impd.                                           |
-| Origin   | The address that your browser opens, such as `https://nixie.example.com`. You set it in `config.yaml`.                                          |
-| Root key | The key that opens everything nixie keeps. Without it, nobody can open the store or a backup. See [Compose](guides/compose.md#install).         |
-| Short ID | The short name of one record, such as `nte_4k2p` for a note. nixie's pages and commands use it.                                                 |
-| Store    | The file that holds everything nixie knows. See [Storage](architecture/platform/storage.md).                                                    |
+| Term     | Meaning                                                                                                                                                                           |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Held     | Said of a nixie that starts and does no work until you press "Resume nixie", such as after a [restore](runbooks/backup-and-restore.md#restore).                                   |
+| Host     | The machine that nixie runs on. The server that runs the sandboxes is always called the sandbox host.                                                                             |
+| Imp      | A virtual machine on a sandbox host that runs impz. The program there that makes imps is called impd.                                                                             |
+| Origin   | The address that your browser opens, such as `https://nixie.example.com`. You set it in `config.yaml`.                                                                            |
+| Root key | The key you need to open the store or restore a backup. [Locked vault entries](architecture/policy/secrets.md) need a separate key too. See [Compose](guides/compose.md#install). |
+| Short ID | The short name of one record, such as `nte_4k2p` for a note. nixie's pages and commands use it.                                                                                   |
+| Store    | The local database where nixie keeps its work. Attached files can live in a separate folder. See [Storage](architecture/platform/storage.md).                                     |
 
 ## In the API and the architecture docs
 
 | Term         | Meaning                                                                                                                                                                                                             |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Actor        | Who asks for an action: you, the assistant or a part of nixie.                                                                                                                                                      |
-| Adapter      | The package that talks to one outside system. See the [layers](architecture/server/features.md#layers).                                                                                                             |
+| Adapter      | The part of nixie that talks to one outside system. See the [layers](architecture/server/features.md#layers).                                                                                                       |
 | Capability   | What lets an actor run a set of operations. See [Features and operations](architecture/server/features.md).                                                                                                         |
-| Distribution | A program that wires a set of features together, with their rules and settings. `nixie` is the standard one. See the [layers](architecture/server/features.md#layers).                                              |
+| Distribution | A choice of features, how they work together and the policy they follow. See the [layers](architecture/server/features.md#layers).                                                                                  |
 | Event        | A record of one change to what nixie knows. See [The event log](architecture/platform/event-log.md).                                                                                                                |
-| Feature      | One part of what nixie does, such as reminders, in a package that a distribution can leave out. See the [layers](architecture/server/features.md#layers).                                                           |
+| Feature      | One part of what nixie does, such as reminders, that a distribution can leave out. See the [layers](architecture/server/features.md#layers).                                                                        |
 | Impact       | What an operation says it would do before it runs: the data it changes, the places it reaches, and whether you can undo it. Your rules match on it. See [Features and operations](architecture/server/features.md). |
 | Kernel       | The part that checks, runs and records every action. See the [layers](architecture/server/features.md#layers).                                                                                                      |
-| Operation    | A kind of action that a feature declares, such as `mail.send`. See [Features and operations](architecture/server/features.md).                                                                                      |
-| Port         | A function that one part of nixie needs and another part supplies. See [Features and operations](architecture/server/features.md).                                                                                  |
-| Projection   | The tables that nixie builds from events, and can build again. See [The event log](architecture/platform/event-log.md).                                                                                             |
+| Operation    | One kind of work, such as sending mail. See [Features and operations](architecture/server/features.md).                                                                                                             |
+| Port         | A connection that lets one part of nixie ask another for a specific service. See [Features and operations](architecture/server/features.md).                                                                        |
+| Projection   | A view of events that nixie can rebuild from the log. See [The event log](architecture/platform/event-log.md).                                                                                                      |
 | Question     | The record behind a card. See [Cards and answers](architecture/policy/cards-and-answers.md).                                                                                                                        |
 | Ruling       | What the rules decide about one action: allow, ask or deny.                                                                                                                                                         |

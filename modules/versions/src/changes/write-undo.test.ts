@@ -36,6 +36,6 @@ test('it refuses to undo an edit whose earlier version was forgotten, and keeps 
 
   expect({ refused, current: current.read }).toStrictEqual({
     refused: { kind: 'refused', code: 'version-forgotten', message: expect.any(String) },
-    current: { kind: 'found', item: { ...edited.item, actorID: 'owner' } },
+    current: { kind: 'found', item: { ...edited.item, actorID: ctx.ownerID } },
   });
 });

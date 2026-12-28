@@ -22,7 +22,6 @@ interface PresentContent {
   readonly kind: 'present';
   readonly payload: JsonObject;
   readonly attachments: readonly AttachmentDraft[];
-  readonly keyID: string | null;
 }
 
 interface ErasedContent {
@@ -33,7 +32,6 @@ interface ErasedContent {
 // What one log row holds before it is written. Native appends and imports both write through it.
 export interface EventRecord {
   readonly eventID: string;
-  readonly seq: number | null;
   readonly atMs: number;
   readonly actorID: string;
   readonly kind: string;
@@ -116,7 +114,7 @@ async function writePresentEvent(
   content: PresentContent,
 ): Promise<LogRow> {
   const db = EVENTS_OWNER.toTables(tx);
-  const keyID = content.keyID ?? writer.ids.uuid();
+  const keyID = writer.ids.uuid();
   const dataKey = createContentKey();
 
   const plain = new TextEncoder().encode(JSON.stringify(content.payload));
@@ -190,7 +188,7 @@ async function writeLogRow(
 
   const inserted = await EVENTS_OWNER.toTables(tx)
     .insertInto('events_log')
-    .values({ ...values, ...(record.seq === null ? {} : { seq: record.seq }) })
+    .values(values)
     .returning('seq')
     .executeTakeFirstOrThrow();
 

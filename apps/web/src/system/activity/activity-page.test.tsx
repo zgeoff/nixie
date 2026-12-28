@@ -60,7 +60,14 @@ function setupTest() {
     },
     user: userEvent.setup(),
     pushEvent: (eventKind: string, clear: Readonly<Record<string, boolean>> = {}) => {
-      streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ eventKind, clear }) });
+      streams.opened[0]?.push({
+        kind: 'event',
+        event: buildMockWireEvent({
+          subject: { type: 'kernel.action', id: 'subject-1' },
+          eventKind,
+          clear,
+        }),
+      });
     },
     countReads: () => stub.calls.filter((call) => call.operation === 'kernel.result').length,
   };

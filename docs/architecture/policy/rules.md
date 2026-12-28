@@ -1,66 +1,74 @@
 # How the user's rules decide an action
 
-A rule answers a question about one action, such as whether the assistant can send a message to two
-people. The rules see the recipients together. Permission to write to one person can't carry a
-second person along, and adding an allowed recipient can't hide a refusal.
+The user can tell nixie to allow an action, ask first or refuse it. Several rules can apply to the
+same request. If the assistant wants to send mail to two people, the server needs permission for the
+message as a whole. Adding an allowed recipient can't hide one the user has blocked.
 
 ```mermaid
 flowchart TD
-    Action[Assistant action] --> Deny{Matching deny?}
+    Action[Assistant action] --> Deny{Does a rule forbid it?}
     Deny -->|Yes| Refuse[Refuse]
-    Deny -->|No| Ask{Matching ask or unresolved restriction?}
+    Deny -->|No| Ask{Question required or restriction unresolved?}
     Ask -->|Yes| Question[Ask]
-    Ask -->|No| Allow{Matching allow?}
+    Ask -->|No| Allow{Does one rule allow it all?}
     Allow -->|No| Question
     Allow -->|Yes| Permit[Allow]
-    Question --> Policy[Distribution policy]
+    Question --> Policy[Check for extra safeguards]
     Permit --> Policy
 ```
 
-The [kernel](actions.md) asks for a ruling after checking the caller's capability. Rules can't give
-a caller an operation it lacks. The standard distribution supplies the policy around the rules,
-including when a [passkey tap](devices.md) is needed and when the user gets a
-[card](cards-and-answers.md).
+An [action](actions.md) reaches the rules only if the caller can request that kind of work. The
+rules can narrow a task's access. They can't give it a tool it never had.
 
 ## What one rule covers
 
-The order of the rules makes no difference. The ruling credits the versions of the rules that
-decided it. A more specific allow can't override a deny. The exception belongs on the deny itself.
+A rule that refuses an action wins over one that asks, and a rule that asks wins over one that
+allows it. The order on the page makes no difference. Even a very specific permission can't override
+a refusal. The exception belongs on the rule that would refuse the action. The server records which
+versions of the rules decided the outcome.
 
-Two separate rules allowing mail to one address each don't cover a message to both. One allow must
-cover the whole recipient list. An ask or a deny catches even one listed recipient. Exceptions
-reverse the test. An exception for one recipient on a deny can't release the other recipients from
-it.
+Suppose one rule allows mail to a printer and another allows mail to a courier. Neither covers
+sending the same message to both, which could reveal each address to the other recipient. One rule
+must allow the whole list. A rule that asks before writing to the printer still catches the joint
+message. If the user blocks all mail except mail to the printer, that exception can't let the
+courier receive a copy.
 
-The same distinction matters for facts the server can't establish. An unknown price fits no price
-limit on an allow and every price limit on an ask or a deny. Rules without a price test ignore it. A
-condition that fails to evaluate can't grant permission. If the broken condition could have required
-a question or a refusal, the rules ask unless a deny already settles the matter.
+### When the price is missing
 
-## When the distribution intervenes
+A rule that allows a purchase up to a price limit needs evidence that the price fits. A rule that
+asks or refuses above a limit still applies when the price is unknown. Otherwise losing a price
+could make an expensive action easier to take. Rules without a price test ignore it.
 
-In the standard distribution, the user's own action goes through the tap check without asking the
-user to approve it again. For the assistant, an action that widens access can still require a
-question even when an ordinary allow covers it. To lift that question, a matching allow must have
-been last written by the user and explicitly cover the widening or name each effect that requires a
-question.
+If the server can't evaluate a condition, that condition can't grant permission. If it could have
+required a question or a refusal, the server asks unless another rule already forbids the action.
 
-The distribution also sets aside reads that supply context without interrupting work. A deny still
-stops those reads, as does a denial the server can't rule out.
+## When the server asks for more
 
-An approval applies to the action on the card. A later ask doesn't undo that answer, but a new or
-changed deny can stop a [send](sends.md) before its next attempt. The server compares positions in
-the event log so two changes in the same millisecond still have an order.
+When the user takes an action directly, nixie can require a [passkey tap](devices.md) without asking
+the user to approve the same action again. When the assistant acts, even an allowed action can
+require a [card](cards-and-answers.md) if it widens access. For instance, changing a rule can let
+the assistant do more in future. To skip that question, a matching permission must have been last
+written by the user and explicitly cover the widening or name each effect that requires a question.
+
+Some reads supply context to the assistant without interrupting work to ask the user. The server
+skips such a read if a rule forbids it or if the server can't rule out a refusal.
+
+An approval applies to the action on the card. A new rule requiring approval doesn't undo that
+answer, but a new or changed prohibition can stop a [send](sends.md) before its next attempt. The
+server compares positions in the event log so two changes in the same millisecond still have an
+order.
 
 ## Permission for later actions
 
-When the rules ask because no rule covers the action, the card can offer to save an allow. An
-explicit ask gets no such offer because adding an allow would leave the ask in force. Repeated
-approvals can prompt a separate suggestion. A rejection among the similar answers in the same period
-suppresses that suggestion. Repetition alone never grants permission.
+If no rule covers the action, the card can offer to save a rule allowing similar actions. If an
+existing rule requires a question, the card omits that offer. Adding permission would still leave
+the question in force.
 
-A mandate groups rules for a limited time. Approval writes the rules, so later actions face the same
-checks as any other action. Expiry takes effect when the rules are read, even if nobody has cleaned
-up the expired items. Ending a mandate early retires the unchanged rules together. A rule the user
-has since edited has a different [version](../platform/settings-and-versions.md), so ending the
-mandate leaves that edit alone.
+Repeated approvals can prompt a separate suggestion. A rejection among the similar answers in the
+same period suppresses that suggestion. Repetition alone never grants permission.
+
+A [mandate](../../guides/examples/rules.md#give-freedom-for-a-day) groups permissions for a limited
+time. Approval writes the rules, so later actions face the same checks as any other action. Expiry
+takes effect when the rules are read, even if nobody has cleaned up the expired items. Ending a
+mandate early retires the unchanged rules together. A rule the user has since edited has a different
+[version](../platform/settings-and-versions.md), so ending the mandate leaves that edit alone.

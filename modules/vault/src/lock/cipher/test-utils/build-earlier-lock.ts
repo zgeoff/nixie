@@ -1,7 +1,9 @@
-import type { ImportedLock } from '../types.ts';
-
 interface EarlierLock {
-  readonly lock: ImportedLock;
+  readonly lock: {
+    readonly publicKey: string;
+    readonly salt: string;
+    readonly recoveryCopy: string;
+  };
 
   // The value and the entry's key, as the earlier nixie kept them.
   readonly sealed: { readonly value: string; readonly boundTo: string; readonly key: string };

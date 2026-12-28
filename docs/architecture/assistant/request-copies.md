@@ -1,53 +1,53 @@
 # Request copies
 
-nixie can keep a copy of what it sent to a model, so the user can see what the model knew when it
-answered. nixie keeps none until the user asks for them, in the settings or on the Models page,
-because each one holds the user's words. When the user forgets a message, a saved request that
-quotes it stays readable.
+The user can inspect what nixie sent to a model for a particular answer. The conversation alone
+can't show which instructions, summaries and tool results the model received. A saved request can
+still contain a message the user has forgotten.
 
-The model providers feature owns the copies, and the agent's `onRequestSent` hook, which
-[asks and reads](asks-and-reads.md#hooks) describes, hands it each request.
+```mermaid
+flowchart LR
+    Request[Request from a thread] -->|Copying enabled| Body[Remove detected secrets]
+    Body --> File[Encrypted file]
+    File --> Copy[Readable copy]
+    Copy -->|Deletion or expiry| Key[Discard key]
+    Key --> Remove[Remove file]
+```
 
-## Where the bytes live
+A copy holds the body of a request, without the headers that carry the provider's credentials. nixie
+removes secrets it recognises before saving the body. Short values and values excluded from the
+check can still appear in a copy.
 
-A distribution offers copies only when it gives them a storage. The standard one does when
-`NIXIE_REQUEST_COPIES` is set and `NIXIE_REQUEST_COPIES_DIR` names a folder. With `always`, nixie
-copies from its first start. With `off`, it waits for the switch on the Models page, which counts
-over the setting once the user presses it. nixie refuses to start when that folder is inside the
-files folder or the backup folder, because a backup takes both whole. For the same reason, copies
-refuse a storage that keeps its bytes in nixie's own store.
+## Which requests leave a copy
 
-A copy holds the request's body and none of its headers, so it never holds the key that pays for the
-request. Every secret nixie knows is cut out of the body before the bytes are sealed. Each copy has
-a key of its own, which only its record holds. When the user deletes a copy, nixie erases its key
-before removing the bytes. An export of the log leaves the key out.
+The installation needs a separate place to store copies. Its settings determine whether copying
+starts automatically. Once the user switches copying on or off on the Models page, that choice takes
+precedence.
 
-## Writing a copy
+A [turn](agent.md) can include several requests. Each copy describes one of them. A
+[question outside a turn](asks-and-reads.md) leaves no copy. A failure to save a copy, such as a
+full disk, leaves a gap in the record without stopping the request. The user can't tell from that
+gap whether the model saw the request.
 
-The bytes are written outside every transaction, so a slow disk never holds up other writes. A note
-goes into the log before the bytes do. A crash between the two leaves a note with no copy, and the
-next start removes whatever bytes it finds under it.
+## What happens when the user forgets a message
 
-A copy that can't be saved, such as on a full disk, is lost and logged, and the request still goes
-to the model.
+A message can reach the model directly or through a tool result. In either case, the request copy
+holds its own text. [Forgetting the message](../../decisions/0072-forget-is-narrow.md) leaves the
+copy intact, even if nixie is still saving it when the user presses Forget.
 
-## Removing copies
+The user can delete all request copies separately. This also turns copying off. If the server is
+still writing a file when the user deletes the copies, it discards that file too. If a crash
+interrupts the write, the server can find the unfinished file at the next start.
 
-One worker removes the bytes of every copy that was dropped, even during a pause. It removes the
-oldest copies past the days or the bytes that the distribution sets. What is left of a record goes
-only after its bytes do, so the worker tries again when it can't remove them.
+## How a copy disappears
 
-The user can also delete every copy, which leaves copying off. All of the copies are dropped in one
-transaction, so nixie opens none of them from then on, and the worker wakes to remove them. A copy
-whose bytes are still being written is dropped too. Whoever writes those bytes then removes them,
-because the worker could look for them too early.
+Each copy has its own key. The server can discard that key at once, even when removing the file
+takes longer. It checks again when the user downloads a copy because the user might have deleted the
+copies on another device while the file was opening. The download bypasses the ordinary record of an
+action's result, which would otherwise keep the same words again.
 
-A restored store is the exception. Until the user lets it go on, the original nixie may still run
-and use the same folder. The worker then ages out no copy, and removes only the records of copies
-that aren't there. It still removes a copy that the user deletes.
+nixie keeps the files outside the folders it [backs up](../platform/backups.md). An
+[export of the log](../../runbooks/export-the-log.md) leaves out the keys.
 
-## Reading a copy
-
-The operation `models.read-copy` decides whether whoever asks may have a copy, and answers with its
-size. The page then downloads the bytes from an address of their own, which asks the operation
-again. The bytes never pass through the action, because the log would otherwise keep a second copy.
+nixie removes the oldest copies as they reach the limits on age or space. A restored server waits
+for the user to resume it before it expires copies, because the original server might still be using
+the folder. The user can still delete the copies during that wait.

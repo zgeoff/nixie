@@ -31,9 +31,13 @@ doesn't remove the need to settle a previous start.
 
 ## A question while nixie was away
 
-The service's history tells nixie what happened. Its current state tells nixie whether a question
-still waits. The server reads the state after the page of history and records both with its new
-place in the history. It checks again which sessions it still follows, so a late page can't bring
-back work the user let go or change the records of a replacement service.
+Suppose the coding service asked for clarification while nixie was offline. The user might already
+have answered on the other machine. Reading the history alone could make nixie ask the same question
+again.
+
+After reading a batch of events, nixie checks what still needs an answer. It saves both accounts
+with its new place in the history. Before doing so, it checks that it still follows the session on
+the same service. A late reply can't bring back a session the user closed or overwrite the history
+of a replacement service.
 
 Closing a finished session removes it from the tasks page but keeps its history and result.

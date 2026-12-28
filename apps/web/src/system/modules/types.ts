@@ -32,6 +32,7 @@ type OperationOf<Feature extends string> = Extract<OperationName, `${Feature}.${
 
 // The reads to do again when the stream sends an event whose kind starts with the prefix.
 export interface LiveWatch {
+  readonly subjectPrefixes?: readonly string[];
   readonly batch?: boolean;
   readonly eventKindPrefix: string;
   readonly operations: readonly OperationName[];

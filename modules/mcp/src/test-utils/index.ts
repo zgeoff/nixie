@@ -1,5 +1,5 @@
 export { MCP_KINDS } from '../constants.ts';
-export { buildMCPImportEvents } from '../import/build-mcp-import-events.ts';
+export { buildMCPImportEvents } from './build-mcp-import-events.ts';
 export { buildTool } from './build-tool.ts';
 export { createSignInSite } from './create-sign-in-site.ts';
 export { createStandIn } from './create-stand-in.ts';

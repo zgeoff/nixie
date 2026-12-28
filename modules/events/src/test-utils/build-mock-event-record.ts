@@ -4,7 +4,6 @@ import type { EventRecord } from '../log/write-event-record.ts';
 export function buildMockEventRecord(fields: Partial<EventRecord> = {}): EventRecord {
   return {
     eventID: 'e-9',
-    seq: null,
     atMs: 5000,
     actorID: 'actor-a',
     kind: 'notes.written',
@@ -17,7 +16,6 @@ export function buildMockEventRecord(fields: Partial<EventRecord> = {}): EventRe
       kind: 'present',
       payload: { text: 'oil the hinge' },
       attachments: [],
-      keyID: null,
     },
     ...fields,
   };

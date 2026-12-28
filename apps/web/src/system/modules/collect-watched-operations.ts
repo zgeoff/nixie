@@ -6,11 +6,18 @@ import type { LiveWatch } from './types.ts';
 export function collectWatchedOperations(
   watches: readonly LiveWatch[],
   eventKind: string | null,
+  subjectType?: string,
 ): readonly OperationName[] {
   const matching =
     eventKind === null
       ? watches
-      : watches.filter((watch) => eventKind.startsWith(watch.eventKindPrefix));
+      : watches.filter(
+          (watch) =>
+            eventKind.startsWith(watch.eventKindPrefix) &&
+            (subjectType === undefined ||
+              watch.subjectPrefixes === undefined ||
+              watch.subjectPrefixes.some((prefix) => subjectType.startsWith(prefix))),
+        );
 
   return [...new Set(matching.flatMap((watch) => watch.operations))];
 }

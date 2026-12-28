@@ -1,15 +1,12 @@
 import { expect, test } from 'bun:test';
 import { openSealedValue } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
-import { createTestLockClient } from '../../lock/cipher/test-utils/create-test-lock-client.ts';
 import { buildEarlierLock } from './build-earlier-lock.ts';
+import { createTestLockClient } from './create-test-lock-client.ts';
 
 test('it seals a value that its recovery code opens', () => {
   const earlier = buildEarlierLock();
   const client = createTestLockClient();
-
-  invariant(earlier.lock.recoveryCopy !== null);
-
   const recovery = { kind: 'recovery', code: earlier.code } as const;
   const privateKey = client.openCopy(earlier.lock.recoveryCopy, recovery, earlier.lock.salt);
 

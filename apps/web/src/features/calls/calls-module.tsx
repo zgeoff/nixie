@@ -24,7 +24,11 @@ export const callsModule: WebModule<'calls'> = {
     { eventKindPrefix: 'calls.', operations: ['calls.read'] },
     { eventKindPrefix: 'threads.said', operations: ['threads.read'] },
     { eventKindPrefix: 'threads.heard', operations: ['threads.read'] },
-    { eventKindPrefix: 'events.erased', operations: ['threads.read'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['calls.', 'threads.', 'files.'],
+      operations: ['threads.read'],
+    },
   ],
   subjects: { types: ['calls.call'], name: () => Promise.resolve('a call') },
   popsUpAnywhere: (threadID) => threadID.startsWith('calls/'),

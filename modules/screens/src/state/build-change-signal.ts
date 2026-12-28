@@ -9,11 +9,11 @@ import {
   WIDGET_KIND_PREFIX,
 } from '../constants.ts';
 import type { LiveScreens } from '../live/types.ts';
+import type { Tickets } from '../serve/create-tickets.ts';
 
-// Tells the open screens of each commit, and of each forget, that may change what one of them shows. A
-// forgotten file takes the pages that hold a copy off the screen until they load again without it.
 export function buildChangeSignal(
-  live: Pick<LiveScreens, 'addForgottenFile' | 'notify'>,
+  live: Pick<LiveScreens, 'notify'>,
+  tickets: Pick<Tickets, 'removeFile'>,
 ): MemoryProjection {
   return {
     name: 'changes',
@@ -22,15 +22,16 @@ export function buildChangeSignal(
       ...Object.values(LAYOUT_KINDS),
       ...Object.values(INSTANCE_KINDS),
       PUBLISHED_KIND,
-      `${WIDGET_KIND_PREFIX}written`,
       ERASED_KIND,
+      `${WIDGET_KIND_PREFIX}written`,
     ],
     apply: (event) => {
-      if (event.kind === ERASED_KIND && event.subject.type === FILE_SUBJECT_TYPE) {
-        live.addForgottenFile(event.subject.id);
+      if (
+        event.kind !== ERASED_KIND ||
+        (event.subject.type === FILE_SUBJECT_TYPE && tickets.removeFile(event.subject.id))
+      ) {
+        live.notify();
       }
-
-      live.notify();
     },
     forget: () => {
       live.notify();

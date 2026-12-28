@@ -9,7 +9,6 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import type { z } from 'zod';
-import type { versionsKey } from './constants.ts';
 
 export type ChangeKind = 'write' | 'edit' | 'retire' | 'restore' | 'flag';
 
@@ -278,7 +277,6 @@ export interface VersionedCore<
     tx: ReadTx<VersionsScope<Owner, Type, Tables>>,
     item: SubjectRef,
   ) => Promise<readonly ChangeHead[]>;
-  readonly [versionsKey]: VersionsInternals<Owner, Type, Tables, Body, Flag>;
 }
 
 export interface VersionedUndo<
@@ -292,18 +290,6 @@ export interface VersionedUndo<
     changeID: string,
     options?: ChangeOptions,
   ) => Promise<VersionsResult<Body>>;
-}
-
-// The test builder needs these to seed history for a versioned type.
-interface VersionsInternals<
-  Owner extends string,
-  Type extends string,
-  Tables extends TableShape<Tables>,
-  Body,
-  Flag extends string,
-> {
-  readonly spec: VersionedSpec<Owner, Type, Tables, Body, Flag, boolean>;
-  readonly names: TableNames;
 }
 
 export type Reference = NonNullable<NewEvent['references']>[number];

@@ -37,8 +37,6 @@ export function buildReadSkill(kit: SkillsKit, parts: SkillsParts) {
       return done(output);
     },
 
-    // A forget of a skill erases every result whose text came from it, so the instructions and
-    // each file name the skill; a miss names nothing.
     sources: (output, reads) =>
       output.kind === 'skill' || output.kind === 'file'
         ? reads.filter((read) => read.type === SKILL_SUBJECT_TYPE)

@@ -1,7 +1,7 @@
 # Threads, triggers and timers
 
-A thread can receive a message while the assistant is busy, while nixie is paused or while nobody is
-looking at the conversation. A message can wake the thread or wait until it next wakes. Several
+A thread is a line of work with its own messages. The conversation has one, and a task can have one
+too. A message can wake the assistant or wait for the next time it works on that thread. Several
 arrivals can therefore give the assistant several things to consider in one turn.
 
 ```mermaid
@@ -10,25 +10,23 @@ flowchart LR
     Source[Outside event] --> Feature
     Feature -->|Trigger| Wait[Matching waits]
     Wait -->|Delivery| Thread[Thread]
-    Thread -->|Due wake| Runner[Runner]
+    Thread -->|Ready for work| Runner[Runner]
     Runner -->|Read and reply| Thread
 ```
 
-A feature offers a trigger for something it can report. A thread sets a wait for the events it wants
-to hear about. A runner does the thread's work, such as taking an [assistant turn](agent.md) or
-running a [script](scripts.md).
+A trigger is something nixie can report, such as the arrival of [mail](../connections/mail.md). A
+wait describes which news a thread wants. The runner is the part of nixie that picks up work on a
+thread. Depending on the thread, it can start an [assistant turn](agent.md) or continue a
+[script](scripts.md).
 
 ## Which news wakes the thread
 
-Two waits on one thread can match the same event. The thread hears that firing once, at the earliest
-time either wait allows. If a feature reports a batch in one transaction, a wake it gives the thread
-can carry the rest of that batch. A later arrival can join a wake still due. Grouping changes when
-the assistant wakes without requiring the source to discard news.
+Suppose a task waits both for mail from a shop and for a reply to an order enquiry. One email can
+match both waits. The thread hears about the email once, at the earliest time either wait allows.
+Other news can arrive before the assistant starts work and join the same wake-up.
 
-A wait cannot give a thread a right it lacks. The thread service checks which triggers the
-distribution offers now, what the thread was given and what its starter could give it. If a feature
-disappears, its waits can fall silent without losing the information the feature needs to clean up
-its timers when it returns.
+A wait can't grant access. A task can listen only for events that nixie offers it and that whoever
+started the task could let it receive. If a feature disappears, a wait for its news can fall silent.
 
 ## Who gets the next step
 
@@ -47,10 +45,9 @@ A timer gives a feature a chance to act. A reminder can deliver its note to the
 conversation has to check again. The user might have written since the timer was set, or moved to
 another [time zone](times.md).
 
-nixie handles each timer in its own transaction. A failed delivery can back off while other timers
-due at the same time go ahead. If the transaction itself fails to commit, a separate transaction
-records the failure. Otherwise the same timer could come straight back on every pass.
+nixie records the timer's delivery and its effects together. A restart can't leave a reminder in the
+conversation and the timer still waiting to deliver it. If delivery fails, nixie waits before trying
+again. Other timers due at the same time can still go ahead.
 
-A timer can also wait for a hold to lift. The worker can forget when it meant to look again on
-restart because it still has the pending timer. Looking early is safe. Treating that delay as
-delivery would lose the wake.
+While a pause keeps the work waiting, the timer remains due. When the pause ends, the
+[schedule](times.md) determines whether the work can still start.

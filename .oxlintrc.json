@@ -6,13 +6,11 @@
     "node": true,
     "es2024": true
   },
-  // the comparison's v1 recorder imports v1's packages, and runs only inside a v1 checkout
   "ignorePatterns": [
     ".claude/**",
     ".reviews/**",
     ".worktrees/**",
     "apps/web/src/styled-system/**",
-    "migration/v1-comparison/recorder/**",
     // another project's list of patterns, as data
     "modules/secrets/src/scan/public-rules.generated.ts"
   ],
@@ -28,15 +26,7 @@
       {
         // resolves a workspace import to the package's folder, so an edge sees another package's
         // test-utils subpath and the SQLite store
-        "workspaces": [
-          "modules/*",
-          "libs/*",
-          "adapters/*",
-          "apps/*",
-          "migration/*",
-          "testing/*",
-          "verify"
-        ],
+        "workspaces": ["modules/*", "libs/*", "adapters/*", "apps/*", "testing/*", "verify"],
         "zones": {
           "sqlite-adapter": ["adapters/store-sqlite/**"],
           // storage's test helper opens in-memory copies of a migrated template
@@ -74,14 +64,7 @@
           // private packages that only tests import
           "testing": ["testing/*{,/**}"],
           // product code: every workspace file but a test or a test helper
-          "product": [
-            "modules/**",
-            "libs/**",
-            "adapters/**",
-            "apps/**",
-            "migration/**",
-            "deploy/**"
-          ],
+          "product": ["modules/**", "libs/**", "adapters/**", "apps/**", "deploy/**"],
           // An import by name resolves to the package's bare folder, so a zone of named packages
           // matches the folder and the files in it.
           "lib": ["libs/**"],
@@ -108,16 +91,12 @@
           "distribution": ["apps/{nixie,small}{,/**}"],
           // the entry that a distribution's web client starts from, with the list of its pages
           "web-entry": ["apps/{nixie,small}/web/**"],
-          "migration": ["migration/**"],
           "verify": ["verify{,/**}"],
           // the entry with the servers that stand in for Google, and none of the feature's own names
           "stand-in-google": ["modules/google/test-utils/stand-in-google"],
           "deployment": ["deploy/**"],
           // only a relative import resolves to a file under src/ or web/
-          "package-files": [
-            "{modules,libs,adapters,apps,migration,testing}/*/src/**",
-            "apps/*/web/**"
-          ]
+          "package-files": ["{modules,libs,adapters,apps,testing}/*/src/**", "apps/*/web/**"]
         },
         "edges": [
           {
@@ -266,7 +245,7 @@
             "allow": ["module", "lib", "adapter"],
             "allowWithin": "*/*",
             "ignore": ["apps/*/web/**"],
-            "reason": "a distribution wires modules and adapters together, and only its web entry imports the client; it never depends on the migration or another distribution, so move what two distributions need to a package"
+            "reason": "a distribution wires modules and adapters together, and only its web entry imports the client; it never depends on another distribution, so move what two distributions need to a package"
           },
           {
             "name": "web-entry",
@@ -275,13 +254,6 @@
             "allowWithin": "*/*/*",
             "ignore": ["**/*.test.ts", "**/*.test.tsx"],
             "reason": "a web entry runs in the browser, so it lists the client's pages and reaches nixie only through the contract"
-          },
-          {
-            "name": "migration",
-            "from": ["migration"],
-            "allow": ["module", "lib", "adapter", "distribution", "migration"],
-            "allowWithin": "*/*",
-            "reason": "the transcript comparison never depends on a client"
           },
           {
             "name": "verify",
@@ -412,7 +384,6 @@
               "client",
               "backup-job",
               "distribution",
-              "migration",
               "deployment"
             ],
             "reason": "a package in no zone could import anything; a new app joins the distribution or the client zone, or gets a zone of its own"
@@ -455,31 +426,25 @@
   },
   "overrides": [
     {
-      // v2 is unaware of v1: everything that knows v1 lives in migration/, which the rule leaves out
-      "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "testing/**"],
-      "rules": { "nixie/no-v1-names": "error" }
-    },
-    {
       "files": ["libs/**"],
       "rules": { "nixie/no-lib-state": "error" }
     },
     {
-      // A distribution wires every package, so it may name everything, and so may what drives a whole
-      // nixie from outside: the transcript comparison and the verify CLI. The web client wires nothing.
+      // A distribution wires every package, so it may name everything, as can the verify CLI.
+      // The web client wires nothing.
       "files": ["modules/**", "libs/**", "adapters/**", "guests/**", "apps/web/src/**"],
       "rules": { "nixie/declared-names": "error" }
     },
     {
       // A package writes each line to the log it is given, which holds no words and no secret.
-      "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**", "testing/**"],
+      "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "testing/**"],
       "rules": { "no-console": "error" }
     },
     {
-      // Programs of their own: an app's entry, CI's image checks, the v1 recorder, and test code.
+      // Programs of their own: an app's entry, CI's image checks, and test code.
       "files": [
         "apps/{backup-job,nixie,small}/src/main.ts",
         "apps/nixie/src/image/run-{image,preview,recipe}-check.ts",
-        "migration/v1-comparison/src/recording/run-v1-recording.ts",
         "**/*.test.ts",
         "**/test-utils/**"
       ],
@@ -564,11 +529,6 @@
           }
         ]
       }
-    },
-    // The hash header fixes the format of existing skill versions.
-    {
-      "files": ["modules/skills/src/definitions/build-content-hash.ts"],
-      "rules": { "nixie/no-v1-names": "off" }
     },
     {
       // each decodes or encodes a picture held in memory, and never reads or writes a file

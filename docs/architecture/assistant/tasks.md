@@ -15,9 +15,9 @@ flowchart TD
     Report --> Starter[Starter or conversation]
 ```
 
-A starter is the thread that asked for the work. [Threads and triggers](threads.md) describes when a
-message wakes a thread. The [agent](agent.md) controls each turn, and tasks decide whether the work
-continues after that turn.
+The conversation can start a task, and one task can start another. The [thread](threads.md) that
+asked for the work is the starter. The [agent](agent.md) can finish a turn while the task still has
+work waiting.
 
 ## What carries over
 
@@ -36,18 +36,18 @@ A task can pass on only what it had when its work began and still has now. A tas
 access to an account cannot give it to another task. A task that just gained access has to reach its
 next start before it can pass that access on.
 
-For work that can start while the user is away, nixie can offer [rules](../policy/rules.md) for the
-access the user's rules leave uncovered. The offer can wait on a
-[card](../policy/cards-and-answers.md) while the task works. Accepting it changes the rules for that
-task. When the task loses a tool or place, nixie removes the corresponding grants once the work that
-began with them has ended. A tool server being offline does not by itself take the tool away from
-the task.
+A scheduled task can start while the user is away. If it needs access the user's
+[rules](../policy/rules.md) don't cover, nixie can offer to save a rule for that task. The user can
+leave the offer on a [card](../policy/cards-and-answers.md) while the task works. Accepting it
+changes the rules for future actions too. When the task loses a tool or place, nixie removes the
+corresponding grants once the work that began with them has ended. A tool server being offline does
+not by itself take the tool away from the task.
 
 ## Who hears the result
 
-A finished turn can leave questions, requests for answers or unread messages that wake the task.
-nixie checks these in the transaction that records the end of the turn. Otherwise a restart could
-leave a task waiting for a judgement that never comes.
+When a turn ends, nixie checks whether questions, requests for answers or unread messages can still
+wake the task. It saves that decision together with the end of the turn. A restart between the two
+could otherwise strand a task with nothing left to wake it.
 
 The task can send its last reply as a report. If the task has no answer, nixie can tell its starter
 how the work ended. A failure on a scheduled start needs a separate notice because nobody is waiting

@@ -72,7 +72,7 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
         shouldRead: (event) =>
           shouldReadTrouble(event, latestTrouble.current) ||
           hasReopened(event) ||
-          event.eventKind === ERASED_EVENT_KIND ||
+          (event.eventKind === ERASED_EVENT_KIND && event.subject.type === 'agent.thread') ||
           (showsRecords && isTurnEvent(event)),
         read: async (event) => {
           const queryKey = buildOperationKey('agent.transcript');

@@ -34,7 +34,11 @@ export const screensModule: WebModule<'screens'> = {
   watches: [
     { eventKindPrefix: 'screens.', operations: [...LISTS] },
     { eventKindPrefix: 'devices.', operations: ['screens.list'] },
-    { eventKindPrefix: 'events.erased', operations: [...LISTS] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['screens.', 'files.'],
+      operations: [...LISTS],
+    },
   ],
   subjects: {
     types: ['screens.screen', 'screens.widget', 'screens.instance'],

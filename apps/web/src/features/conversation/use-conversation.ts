@@ -197,7 +197,8 @@ export function useConversation(
       }),
       feed.addReader({
         operation: 'conversation.read',
-        shouldRead: (event) => event.eventKind === ERASED_EVENT_KIND,
+        shouldRead: (event) =>
+          event.eventKind === ERASED_EVENT_KIND && event.subject.type === 'threads.message',
         read: (_event, signal) => runSafely(readForgotten, signal),
       }),
       feed.subscribe((event) => {

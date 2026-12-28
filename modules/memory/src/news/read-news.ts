@@ -1,6 +1,5 @@
 import { field } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
-import { MEMORY_ITEM_TYPE } from '../constants.ts';
 import { readMemoryItems } from '../items/read-memory-items.ts';
 import { toItemID } from '../items/to-item-id.ts';
 import type { MemoryParts } from '../operations/types.ts';
@@ -82,36 +81,25 @@ async function readForgotten(
   tx: ReadTx<MemoryScope>,
   toldSeq: number,
 ): Promise<readonly NewsItem[]> {
-  const lastForgetSeq = await tx.readLastForgetSeq();
-
-  if (lastForgetSeq <= toldSeq) {
-    return [];
-  }
-
   const rows = await tx.db
-    .selectFrom('memory_item_items')
-    .select(['item_id', 'short_id'])
-    .where('is_forgotten', '=', 1)
+    .selectFrom('memory_changes as change')
+    .innerJoin('memory_item_items as item', 'item.item_id', 'change.item_id')
+    .select(['item.item_id', 'item.short_id'])
+    .where('change.seq', '>', toldSeq)
+    .where('item.is_forgotten', '=', 1)
+    .distinct()
     .execute();
 
-  const items: NewsItem[] = [];
-
-  for (const row of rows) {
-    const isNew = await tx.readIsErased({ type: MEMORY_ITEM_TYPE, id: row.item_id }, toldSeq);
-
-    if (isNew) {
-      items.push({
-        itemID: toItemID(row.item_id),
-        shortID: row.short_id,
-        change: 'forgotten',
-        wordsVersion: null,
-        text: null,
-        untilMs: null,
-        by: 'owner',
-        threadID: null,
-      });
-    }
-  }
+  const items: NewsItem[] = rows.map((row) => ({
+    itemID: toItemID(row.item_id),
+    shortID: row.short_id,
+    change: 'forgotten',
+    wordsVersion: null,
+    text: null,
+    untilMs: null,
+    by: 'owner',
+    threadID: null,
+  }));
 
   return items;
 }

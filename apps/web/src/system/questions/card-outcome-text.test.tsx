@@ -45,7 +45,13 @@ function setupTest() {
       });
     },
     pushEvent: (eventKind: string) => {
-      streams.opened.at(-1)?.push({ kind: 'event', event: buildMockWireEvent({ eventKind }) });
+      streams.opened.at(-1)?.push({
+        kind: 'event',
+        event: buildMockWireEvent({
+          subject: { type: 'kernel.action', id: 'subject-1' },
+          eventKind,
+        }),
+      });
     },
     countReads: () => stub.calls.filter((call) => call.operation !== 'kernel.actors').length,
   };

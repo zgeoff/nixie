@@ -1,6 +1,5 @@
 **events** keeps nixie's encrypted event log: ordered append, explicit references, per-event keys,
-short IDs, durable erasure, projections in tables and in memory, derived attachments and the offline
-import path.
+short IDs, durable erasure, projections in tables and in memory, and derived attachments.
 
 ```ts
 const log = openEventLog({
@@ -22,5 +21,5 @@ await store.withWriteTransaction((tx) =>
 );
 ```
 
-For the rules on appending, erasing, projections and importing history, read
+For the rules on appending, erasing, projections and imported history, read
 [the event log](../../docs/architecture/platform/event-log.md).

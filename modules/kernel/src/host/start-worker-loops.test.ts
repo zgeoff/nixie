@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { createInstallation } from '../installation/create-installation.ts';
-import { createTestIDs } from '../test-utils/create-test-ids.ts';
+import { createTestIDs, withActorIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
@@ -111,7 +111,7 @@ function setupTest() {
       {
         ...opening,
         build: () => ({ plan, imports: [] }),
-        importedActors: [{ role: 'owner', id: 'owner', label: 'Owner' }],
+        ids: withActorIDs(opening.ids, ['owner']),
       },
     );
 

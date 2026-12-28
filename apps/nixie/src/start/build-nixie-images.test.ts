@@ -154,12 +154,12 @@ async function setupTest() {
       });
 
       return {
-        waitForPath: (isWanted: (path: string) => boolean = () => true): Promise<string> =>
+        waitForPath: (): Promise<string> =>
           waitFor(() => {
             const scene = screen.received.findLast((message) => message.kind === 'scene')?.scene;
             const path = scene?.layout?.regions[0]?.page?.path;
 
-            invariant(path !== undefined && isWanted(path), 'the page is there');
+            invariant(path !== undefined, 'the page is there');
 
             return path;
           }),
@@ -480,7 +480,7 @@ test('it shows a drawn picture on a page whose script names it by the ID that th
   expect(picture?.mediaType).toBe('image/png');
 });
 
-test('it loads an open page again with a picture that you forget on the Images page', async () => {
+test('it serves the widget and its copy at the same address after you forget the original image', async () => {
   const ctx = await setupTest();
 
   await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
@@ -495,16 +495,13 @@ test('it loads an open page again with a picture that you forget on the Images p
   });
 
   const screen = await ctx.showWidget();
-  const before = await screen.waitForPath();
+  const path = await screen.waitForPath();
 
   await ctx.act('images.forget', { imageID: heron?.imageID ?? '' });
 
-  // Only a new address makes a browser load the page again.
-  const after = await screen.waitForPath((path) => path !== before);
+  const folder = path.slice(0, path.indexOf('/'));
 
-  const folder = after.slice(0, after.indexOf('/'));
-
-  const page = await ctx.readFrame(after);
+  const page = await ctx.readFrame(path);
   const picture = await ctx.readFrame(`${folder}/pictures/${heron?.fileID ?? ''}`);
 
   expect([page?.mediaType, picture]).toStrictEqual([

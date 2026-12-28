@@ -1,4 +1,4 @@
-import type { ActorRole, ImportedActor } from '../host/types.ts';
+import type { ActorRole } from '../host/types.ts';
 
 // unkeyed: an installation whose log lost the record of its key ring.
 export type InstallationState = 'empty' | 'partial' | 'staged' | 'active' | 'unkeyed';
@@ -43,9 +43,12 @@ export interface InstallationRefusal {
   readonly detail: string;
 }
 
+export interface StoredActor extends RecordedActor {
+  readonly label: string;
+}
+
 export interface ActorChanges {
   readonly kind: 'changes';
-  readonly insert: readonly ImportedActor[];
 
   // Roles never stored before, which get a new random ID.
   readonly mint: readonly ActorRole[];

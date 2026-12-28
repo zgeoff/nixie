@@ -8,7 +8,5 @@ export async function readNewsSeq(tx: ReadTx<MemoryScope>): Promise<number> {
     .select((eb) => eb.fn.max('seq').as('seq'))
     .executeTakeFirst();
 
-  const lastForgetSeq = await tx.readLastForgetSeq();
-
-  return Math.max(last?.seq ?? 0, lastForgetSeq);
+  return last?.seq ?? 0;
 }

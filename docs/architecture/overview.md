@@ -1,34 +1,61 @@
 # How nixie fits together
 
-The user can close the browser while the assistant works. The server keeps the conversation, decides
-which actions the assistant can take and records what happened. When the user comes back, the
-browser can show the work even if the assistant never got to describe it.
+Suppose the user writes, “Ask the pottery studio if the kiln is free on Friday. Tell me when they
+reply.” The assistant can draft the message, ask for permission and wait for an answer even if the
+user closes the browser. The model works out what to do next. The server decides what the assistant
+can do and remembers how far it got.
 
 ```mermaid
-flowchart LR
-    User[User] -->|Message| Server[Server]
-    Server --> Thread[Conversation thread]
-    Thread --> Agent[Agent]
-    Agent -->|Request| Model[Model]
-    Model -->|Tool call| Action[Action]
-    Action -->|Result| Agent
-    Agent -->|Reply| Log[Event log]
-    Log -->|Changes| Browser[Browser]
+flowchart TD
+    User[User] -->|Request| Conversation[Conversation]
+    Conversation --> Agent[Agent]
+    Agent -->|History and available tools| Model[Model]
+    Model -->|Proposed tool call| Server[Server checks the action]
+    Server -->|Needs permission| Card[Question for the user]
+    Card -->|Answer| Server
+    Server -->|Allowed| Mail[Outgoing mail]
+    Mail -->|Outcome| Conversation
+    Studio[Reply from the studio] -->|Wakes the conversation| Conversation
 ```
 
-## From a message to a reply
+## From the request to the first reply
 
-A thread holds work for the assistant. The [conversation](assistant/conversation.md) can span many
-requests to a model, even within one reply. The [agent](assistant/agent.md) assembles each request
-from the thread and the tools the assistant can use. The user can keep
-[request copies](assistant/request-copies.md) to see exactly what went into an answer.
+The [conversation](assistant/conversation.md) is the history the user can return to on another
+device. The model gets a selection of that history called a transcript. The
+[agent](assistant/agent.md) is the part of the server that gathers the context, asks the
+[model](assistant/models.md) for an answer and acts on its requests. It can go back to the model
+several times before the user sees a reply.
 
-The model asks for a tool by name. The distribution chooses the
-[features and operations](server/features.md) behind the tools. The kernel, the part of the server
-that runs [actions](policy/actions.md), checks what the caller can reach. The user's
-[rules](policy/rules.md) can leave a question on a [card](policy/cards-and-answers.md) while the
-conversation continues. For an action that changes something outside nixie, the server tracks the
-[send](policy/sends.md) separately so it can recover even if the reply goes missing.
+A [tool](assistant/tools.md) lets the model ask the server to do something, such as look up the
+studio's address. The assistant might find it in [memory](assistant/memory.md) or on a
+[web page](connections/web-pages.md). The server can also ask a model
+[one question outside the conversation](assistant/asks-and-reads.md), for example to describe what
+the assistant is doing while the user waits.
+
+## Who decides whether the mail goes out
+
+The version of nixie the user runs determines which [features and operations](server/features.md)
+the assistant has access to. Sending the studio a particular message is one
+[action](policy/actions.md). The server checks the recipient against the user's
+[rules](policy/rules.md). If the user has to decide, a [card](policy/cards-and-answers.md) shows
+what would go out. The user can keep talking to the assistant while that question waits.
+
+Permission to write to the studio doesn't give the model the mailbox password. The server checks
+[where the request can go](policy/outside-access.md) and supplies the
+[credential](policy/secrets.md) to the mail service. It records the [send](policy/sends.md)
+separately from the decision to allow it. If the connection breaks, nixie can look for evidence of
+delivery before risking a second message.
+
+## What happens while the user is away
+
+A [thread](assistant/threads.md) holds messages and unfinished work. The conversation can wait for a
+[mail reply](connections/mail.md) without keeping the model busy. When a matching reply arrives, the
+server wakes the thread. The assistant can report the news in the conversation and the user can get
+a [notice](connections/notifications.md) while the browser is closed.
+
+A [task](assistant/tasks.md) gives recurring or separate work its own thread. The user could ask for
+a check every Friday morning instead. The server keeps the [schedule](assistant/times.md) and
+decides when the next Friday morning falls if the user travels.
 
 ## Where the work runs
 
@@ -38,54 +65,46 @@ flowchart LR
     Server --> Store[(Local store)]
     Server --> Host[Sandbox host]
     Host --> Guests[Sandboxes]
-    Guests -->|Forwarded ports| Server
-    Server --> Services[Outside services]
+    Guests -->|Limited connections| Server
+    Server --> Services[Models and outside services]
     Server --> Copies[Local copies]
     Copies --> Backup[Backup job]
     Backup --> Data[Data repository]
     Backup --> Keys[Key repository]
 ```
 
-Both [Compose](../guides/compose.md) and the [Pulumi component](../guides/kubernetes.md) give one
-server control of the [store](platform/storage.md). The [code layout](code-layout.md) shows which
-parts of that process can depend on each other. The server asks a separate host to run
-[sandboxes](platform/sandboxes.md), including the ones that run [scripts](assistant/scripts.md). The
-[sandbox network](platform/sandbox-network.md) limits what a guest can reach.
+With [Compose](../guides/compose.md) or [Kubernetes](../guides/kubernetes.md), one server controls
+the [store](platform/storage.md). It can [restart](server/starting.md) and recover work without a
+browser connected. The user signs in on a [device](policy/devices.md). The
+[browser](connections/web.md) asks the server what changed while it was away.
 
-The server [checks its installation at startup](server/starting.md) before taking requests. It can
-stay available for inspection while work is on hold.
+The server uses [sandboxes](platform/sandboxes.md) to isolate work such as running a
+[script](assistant/scripts.md) the model wrote. Each sandbox has
+[limits on what it can reach](platform/sandbox-network.md). The user can take over the assistant's
+[desktop](connections/computer.md). A [coding session](connections/coding.md) runs on a machine
+under a separate service's control.
 
-## What survives a restart
+## What the server keeps
 
-A [thread](assistant/threads.md) can wait for a reply or a [scheduled time](assistant/times.md)
-without keeping a process alive. A [task](assistant/tasks.md) can finish one piece of work and still
-have another due. The assistant can draw on [memory](assistant/memory.md) across those boundaries.
+The [event log](platform/event-log.md) records what happened, so the browser can show the work even
+if the model never described it. The server uses that history to rebuild
+[search](platform/search.md) and to tell when edits from different devices started from the same
+[version](platform/settings-and-versions.md). [Files](platform/files.md) can live outside the
+database. [Backups](platform/backups.md) have to account for both, including when the user forgets a
+message with a photo attached.
 
-The [event log](platform/event-log.md) lets the server rebuild views of the user's work.
-[Search](platform/search.md) can rebuild its index from that history. A [file](platform/files.md)
-can have bytes outside the database, so [backups](platform/backups.md) have to account for both. For
-[settings and other versioned items](platform/settings-and-versions.md), the server can tell whether
-the user edited the version still in force.
+If the user forgets the request about the kiln, nixie erases that message. The email and the
+studio's answer are [separate records](../decisions/0072-forget-is-narrow.md). They can still
+contain the same words. Even a message already queued for delivery can go out after the user forgets
+the request that led to it.
 
-## What can leave the server
+## What leaves the server
 
-The [browser](connections/web.md) signs in as a [device](policy/devices.md). A browser can miss an
-update or receive a [notice](connections/notifications.md) while closed. A
-[voice call](connections/calls.md) has its own live connection, even though the user can pick up the
-conversation in text.
+A model running elsewhere receives the context the agent sends it. The user can keep
+[request copies](assistant/request-copies.md) to inspect that context. A
+[voice call](connections/calls.md) sends sound to a speech service and has its own thread.
 
-The distribution chooses the [models](assistant/models.md) and the [tools](assistant/tools.md) they
-can see. A feature can [ask a model a question](assistant/asks-and-reads.md) without starting
-another turn. The [transcript comparison](platform/transcript-comparison.md) checks what reaches the
-model.
-
-[Signing in to an outside service](connections/connections.md) gives nixie a credential. The
-[secrets service](policy/secrets.md) limits where it can go. A
-[destination check](policy/outside-access.md) can apply several times while
-[reading a web page](connections/web-pages.md). Permission to use a site doesn't settle what the
-assistant can send, such as a [photo](connections/pictures.md) or
-[card details](policy/payments.md).
-
-Some work continues outside the server. A [mail or text reply](connections/mail.md) can wake a
-waiting thread. The user can take control of the [desktop](connections/computer.md), and a
-[coding session](connections/coding.md) can keep going while nixie loses contact with it.
+[Connecting an account](connections/connections.md) lets nixie reach an outside service. The action
+determines what the service learns. Sending a [photo for editing](connections/pictures.md) discloses
+more than asking for a drawing. During a [payment](policy/payments.md), the shop can receive card
+details before the browser shows a receipt.

@@ -33,7 +33,11 @@ export const filesModule: WebModule<'files'> = {
     }),
   ],
   watches: [
-    { eventKindPrefix: 'events.erased', operations: ['files.open', 'files.list'] },
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: ['files.'],
+      operations: ['files.open', 'files.list'],
+    },
 
     // The list holds saved files alone, so a file on its way in or out changes nothing on it. After a
     // forget, nixie removes the bytes of each file by itself, long after the erases took it off the list.

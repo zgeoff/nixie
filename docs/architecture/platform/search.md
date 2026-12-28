@@ -1,39 +1,46 @@
 # Search
 
-Search finds the items of a feature by their words and by their meaning. It is one service, and each
-feature tells it which words of its own events to index. Both indexes live in memory. Nothing on
-disk holds a readable copy of the text, because the log seals it and a forget must be able to take
-it back. [0073](../../decisions/0073-search-sits-beside-events.md) gives the reasons.
+A search for “heating bill” can find a note that mentions only “winter gas costs”. nixie looks for
+the words in the question and, when it can, for items close in meaning. A new note can turn up under
+its own words before a search by meaning finds it.
 
-An encoder is the model that turns a text into a vector, so that texts close in meaning have vectors
-close together.
+```mermaid
+flowchart LR
+    Item[Recorded item] --> Words[Word index]
+    Item --> Encoder
+    Encoder --> Meaning[Index by meaning]
+    Words --> Matches[Ranked matches]
+    Meaning --> Matches
+    Matches --> Feature[Feature opens the matching items]
+```
 
-## What a feature finds
+An encoder is a model that represents a passage as a list of numbers called a vector. Passages with
+similar meanings have nearby vectors. A word match and a distance between vectors use different
+scales, so when nixie combines the two lists it uses each item's position in each list. An item near
+the top of both gets credit for both matches.
 
-A feature finds only subjects of its own event kinds, and a hit names the subject and holds no text.
-The feature opens the text itself, on its own reading rules.
+## What the assistant can find
 
-The feature also says which subjects are visible, such as those that aren't retired. That test
-applies before the limit, so a hidden subject never takes the place of one the caller could see.
+The same search service can help the assistant find a note or recall a
+[memory](../assistant/memory.md). Each feature chooses the words to index from its own records and
+which items the caller can see. Search filters out hidden items before limiting the results, so they
+can't crowd visible items off the page.
 
-## When an item can be found
+A match identifies an item. The feature still has to open it under its own reading rules. Searching
+one collection gives the assistant no access to another.
 
-An event can be found by its words once its transaction commits, and never when it rolls back. Its
-vector comes a moment later, from a worker that also runs while nixie is paused. A forget takes the
-words and the vector in the commit that erases them. A vector that was still being made for a
-forgotten subject is thrown away.
+## Why results can change
 
-## Starting
+A word enters the index when the server commits the change. A background worker makes the vector
+later, even while nixie is paused. If the user forgets the item in the meantime, the worker discards
+the late result. A [forget](event-log.md#erasing) removes that item's entry from both indexes.
+Another item that contains the same words can still match.
 
-Each start replays the log into the word index. The vectors are stored, sealed beside their event,
-because making them again takes far longer than loading them. A change of encoder makes every vector
-again, because vectors of two encoders can't be compared.
+Both indexes live in memory. On restart the server rebuilds the word index from the
+[event log](event-log.md). Making every vector again would take much longer, so the server keeps an
+[encrypted copy](event-log.md#derived-attachments) with each source event. Switching encoders
+requires new vectors because distances between the two models' results have no shared meaning.
 
-Loading the encoder never holds up a start or a search. Until its vectors are ready, a search
-answers by words alone, and the result says so. When the encoder won't load, nixie tries again at
-waits that double up to a limit.
-
-## Failures
-
-A failure names the error and never quotes the text, because failures reach the log and the text is
-the user's.
+The server can start and answer searches while the encoder loads. When only word matches are
+available, the results say so. If the encoder fails to load, the server keeps trying and reports the
+failure without quoting the user's text.

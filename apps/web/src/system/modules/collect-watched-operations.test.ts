@@ -25,6 +25,28 @@ test('it collects every watched operation once for a read of everything', () => 
   ).toStrictEqual(['kernel.questions', 'kernel.activity']);
 });
 
+test('it refreshes only the affected feature and readers that follow every erasure', () => {
+  expect(
+    collectWatchedOperations(
+      [
+        {
+          eventKindPrefix: 'events.erased',
+          subjectPrefixes: ['files.'],
+          operations: ['files.list'],
+        },
+        {
+          eventKindPrefix: 'events.erased',
+          subjectPrefixes: ['tasks.', 'threads.'],
+          operations: ['tasks.list'],
+        },
+        { eventKindPrefix: 'events.erased', operations: ['backups.read'] },
+      ],
+      'events.erased',
+      'threads.message',
+    ),
+  ).toStrictEqual(['tasks.list', 'backups.read']);
+});
+
 test('it collects nothing for an event no watch covers', () => {
   expect(
     collectWatchedOperations(

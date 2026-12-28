@@ -14,8 +14,7 @@ follow [Run nixie with Compose](compose.md).
    bun add @heynixie/pulumi-k8s@<version> @pulumi/pulumi @pulumi/kubernetes
    ```
 
-2. Make the secrets. The root key opens everything nixie keeps, and each password opens one backup
-   repository:
+2. Make the root key for the store and a separate password for each backup repository.
 
    ```bash
    openssl rand -base64 32 | pulumi config set --secret rootKey

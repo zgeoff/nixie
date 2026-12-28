@@ -43,7 +43,13 @@ function setupTest() {
       }
     },
     pushEvent: (eventKind: string) => {
-      streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ eventKind }) });
+      streams.opened[0]?.push({
+        kind: 'event',
+        event: buildMockWireEvent({
+          subject: { type: 'kernel.action', id: 'subject-1' },
+          eventKind,
+        }),
+      });
     },
     readAnswers: () =>
       stub.calls.filter((call) => call.operation === 'kernel.answer').map((call) => call.input),

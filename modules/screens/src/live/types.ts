@@ -62,10 +62,6 @@ export interface LiveScreens {
   // Forgets what a removed screen left.
   readonly removeScreen: (screenID: string) => void;
 
-  // Keeps that a file was forgotten, so a page that holds it is loaded again without it.
-  readonly addForgottenFile: (fileID: string) => void;
-  readonly isForgottenFile: (fileID: string) => boolean;
-
   // Runs once something of any screen may have changed, until the returned function is called.
   readonly subscribe: (onChange: () => void) => () => void;
   readonly notify: () => void;

@@ -141,9 +141,7 @@ function listSizeProblems(files: readonly EditFile[]): readonly string[] {
   ];
 }
 
-// Kept with the revision, so a publish knows what the page lacks before anybody is asked, when nothing
-// can open a file. It leaves out what a copied file names, because a forget of the original has to take
-// that too.
+// Save what the page needs so a publish can report missing files before asking for approval.
 async function readNeeds(
   context: PrepareContext<ScreensScope>,
   parts: ProjectParts,
@@ -156,7 +154,7 @@ async function readNeeds(
 
   const isRead = (path: string) => path === entry || isPageCode(path);
 
-  for (const file of files.filter((one) => one.originalID === null && isRead(one.path))) {
+  for (const file of files.filter((one) => isRead(one.path))) {
     const data = 'data' in file ? file.data : await readHeld(context, parts, file.fileID);
 
     if (data !== null) {

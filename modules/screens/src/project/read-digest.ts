@@ -2,8 +2,7 @@ import type { PrepareContext } from '@heynixie/kernel';
 import type { ScreensScope } from '../types.ts';
 import type { NewFile } from './types.ts';
 
-// A copy of a file never shares its bytes with a text that reads the same, so a forget of the original
-// takes the copy and nothing else.
+// Keep each source's photo classification when two files have identical bytes.
 export function readDigest(
   context: PrepareContext<ScreensScope>,
   file: Pick<NewFile, 'data' | 'originalID'>,

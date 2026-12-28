@@ -179,7 +179,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
             { keyRing, ids },
             {
               eventID: draft.eventID,
-              seq: null,
               atMs: draft.atMs,
               actorID: draft.actorID,
               kind: draft.kind,
@@ -192,7 +191,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
                 kind: 'present',
                 payload,
                 attachments: draft.attachments ?? [],
-                keyID: null,
               },
             },
           );
@@ -271,7 +269,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
     probeHeld: (tx, subject) => probeHeld(tx, subject),
 
-    readLastForgetSeq: (tx) => readLastForgetSeq(tx),
+    readLastForgetSeq: (tx, types) => readLastForgetSeq(tx, types),
     readIsWhole: (tx, owner, names) => {
       const missing = names.find(
         (name) => !projections.some((held) => held.owner === owner && held.name === name),
@@ -532,7 +530,6 @@ async function writeErasedEvent(
 
   const envelope = await writeEventRecord(tx, writer, {
     eventID: writer.ids.uuid(),
-    seq: null,
     atMs: erasure.by.atMs,
     actorID: erasure.by.actorID,
     kind: ERASED_KIND,
@@ -547,7 +544,7 @@ async function writeErasedEvent(
       target: 'subject' in erasure.target ? 'subject' : 'event',
     },
     origin: 'native',
-    content: { kind: 'present', payload: {}, attachments: [], keyID: null },
+    content: { kind: 'present', payload: {}, attachments: [] },
   });
 
   if (erasure.by.why === 'forget') {

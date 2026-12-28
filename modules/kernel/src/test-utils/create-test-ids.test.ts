@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createTestIDs } from './create-test-ids.ts';
+import { createTestIDs, withActorIDs } from './create-test-ids.ts';
 
 test('it draws a new uuid each time, and the same ones in a new source', () => {
   const first = createTestIDs();
@@ -25,4 +25,14 @@ test('it draws a thousand byte strings with no repeat', () => {
   const drawn = new Set(Array.from({ length: 1000 }, () => ids.bytes(4).join(',')));
 
   expect(drawn.size).toBe(1000);
+});
+
+test('it draws the actor IDs in order before taking IDs from the source', () => {
+  const ids = withActorIDs(createTestIDs(), ['you', 'assistant']);
+
+  expect([ids.uuid(), ids.uuid(), ids.uuid()]).toStrictEqual([
+    'you',
+    'assistant',
+    '00000000-0000-4000-8000-000000000001',
+  ]);
 });

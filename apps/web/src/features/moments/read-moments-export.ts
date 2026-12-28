@@ -57,7 +57,7 @@ export async function readMomentsExport(
   return { exportedAtMs: nixie.now(), moments };
 }
 
-// Where the newest forget of anything stands in nixie's log.
+// Where the newest forget that can affect an export stands in nixie's log.
 async function readForgetSeq(read: ReadAct): Promise<number | null> {
   const found = await read('moments.find', { includeRetired: true, limit: 1 });
 

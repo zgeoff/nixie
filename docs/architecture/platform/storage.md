@@ -1,44 +1,59 @@
 # Storage
 
-nixie keeps the event log, the tables and the keys that open the log's sealed payloads in one SQLite
-file. The bytes of saved files are in it too, unless the deployment names a folder for them. A copy
-or a backup puts the keys in a file of their own, so the data can be kept for long without them. One
-process holds the store. Every reader and writer in that process, except a copy of the store, shares
-one connection, so a write never meets another writer, and a transaction must be short.
+The user can send a message from a phone and read the reply on a laptop because both devices talk to
+the same server. One process on that server manages the store, a SQLite database on local disk. It
+keeps the [event log](event-log.md), the views built from that log and the keys that open the
+protected content. The server can keep the encrypted contents of [files](files.md) in a separate
+folder.
 
-[The event log](event-log.md) says what the store holds and how a forget erases it.
+```mermaid
+flowchart LR
+    Phone --> Server
+    Laptop --> Server
+    Server --> Store[(SQLite database)]
+    Server --> Folder[Optional file folder]
+    Store --> Data[Backup data]
+    Store --> Keys[Backup keys]
+```
 
-## One process
+The server separates the data from the keys when it makes a [backup](backups.md). That lets it
+replace the keys after a forget while keeping older copies of the data.
 
-The store holds a lock beside the file's real path, so a second nixie finds it held through a
-symlink too. A file with a second hard link is refused, because the other name would have a lock of
-its own. The second nixie refuses to start, because two processes that each rebuild tables from the
-log would undo each other's work.
+## One writer
 
-## Transactions
+Two servers could each rebuild a view while the other was using it. The server therefore locks the
+store for as long as it has it open. A second server finds the same lock even if it follows a
+symbolic link. The server refuses a database with a second hard link because the two names would
+give it two different places to lock.
 
-A feature reaches the store only inside a transaction that the kernel opens for it, on tables whose
-names start with the feature's own. So the kernel sees each event a feature appends, and a feature
-can't change another's rows.
+## What commits together
 
-A transaction may wait only for the database. A write that waits for a request, a timer or a file
-rolls back with an `OutsideWaitError`, because every other read and write waits behind it. Code that
-needs an outside answer gets it before the transaction opens.
+A transaction is a group of changes the database accepts or discards as a whole. When a reminder
+comes due, nixie can deliver the note to the conversation and mark the reminder handled together. A
+crash leaves both changes in place or neither, so the next server knows whether to deliver the note.
 
-A second connection for reads would let a long read run beside a write. Only a copy of the store
-uses one, because the copy takes seconds. Other reads have none, because no measurement shows that
-they wait long enough behind writes for anyone to notice.
+Ordinary reads and writes take turns on one connection. A slow web request inside a write would make
+even an unrelated page wait. The store rolls back a write if it detects a wait outside the database.
+For work that has to change something outside nixie, the server can record a
+[send](../policy/sends.md) and deal with the reply in a later transaction.
 
-## Migrations
+Making a copy can take much longer than reading a page. The server uses a separate connection for
+the copy so the user can keep working.
 
-The start runs the missing migrations of every feature in one transaction, so a failure leaves the
-store as it was. The store records a checksum of each migration it ran. It refuses to open when this
-nixie holds another text of a migration that ran, or lacks one of a feature that it has, because the
-tables may then differ from what the code expects. The store still opens when it ran migrations of a
-feature that was left out.
+## Opening a store after an upgrade
 
-## Scrubbing
+A migration changes how the database stores information. The server keeps a record of migrations it
+has applied to each feature, including a checksum that lets it detect a change to an old migration.
+If an installed feature has changed or lost a step the store already went through, the server
+refuses to start. It can't tell whether the database still holds the information the feature
+expects.
 
-SQLite leaves a deleted value in the file and in its write-ahead log until something overwrites it.
-After a forget commits, a scrub rewrites both. It fails while another reader holds the write-ahead
-log, so whoever asks for a scrub tries again.
+A [distribution](../server/features.md) can leave a feature out entirely. Its recorded migrations
+stay in the store for when the feature returns. The server applies all outstanding migrations
+together, so a failure leaves the store in its previous shape.
+
+## Scrubbing after a forget
+
+SQLite can retain old bytes in unused space and in the journal it uses to recover after a crash.
+Once a forget commits, nixie scrubs those places too. A reader still using the journal can delay the
+scrub, so nixie retries it. Scrubbing the live store can't change a copy someone made earlier.

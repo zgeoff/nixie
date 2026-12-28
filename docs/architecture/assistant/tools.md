@@ -1,12 +1,13 @@
 # Which tools the model can use
 
-The model can know a tool's name without having its instructions or permission to use it. The
-distribution limits which operations a thread can reach. The agent decides how to present those
-operations to the model, and the kernel checks each action when the model asks for it.
+The model can know a tool's name without having its instructions or permission to use it. For
+example, the assistant might have a tool for writing mail but still need the user's approval to send
+a particular message. nixie decides which tools to offer for the work, which instructions the model
+needs and whether the requested action can go ahead.
 
 ```mermaid
 flowchart TD
-    Reach[Thread capability] --> Offered[Offered tools]
+    Reach[Access given to the thread] --> Offered[Offered tools]
     Offered -->|At opening| Loaded[Loaded tools]
     Offered -->|Search| Loaded
     Loaded --> Call[Tool call]
@@ -23,8 +24,8 @@ even if the model has already used the tool in this turn.
 ## How a tool reaches the model
 
 When a model can load more tools, it starts with a selection and a search tool. A search can bring
-another definition into later requests. If the agent knows a deferred tool was missing from the
-request, guessing its name cannot run it. The model has to search and try again.
+another definition into later requests. If the model guesses the name of a tool that nixie knows it
+hasn't shown yet, the call stops. The model has to search and try again.
 
 A model that cannot load more tools gets the offered list up front. A
 [voice call](../connections/calls.md) takes this path too. Its list stays fixed while the user
@@ -49,8 +50,8 @@ has read a recent edit.
 
 A [tool server](../../guides/tool-servers.md) can change a tool between a request and the user's
 approval. nixie compares listings by content, so a server that returns the same tools in a different
-order does not prompt a change notice. A changed listing can tell affected threads without waking
-them.
+order does not prompt a change notice. If the list changes, the assistant can learn about it the
+next time it works on an affected thread. The change alone needn't wake the thread.
 
 At [send](../policy/sends.md) time, nixie checks the tool again. A missing tool, a move to another
 address or arguments that no longer fit can stop the call. When the tool changed at the same address

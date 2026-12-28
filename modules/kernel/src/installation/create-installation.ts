@@ -2,22 +2,13 @@ import type { WriteTransaction } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import type { EventLog, Store } from '../core-tier/types.ts';
 import { startKernelHost } from '../host/start-host.ts';
-import type {
-  ActionResult,
-  Actor,
-  Feature,
-  HostPlan,
-  ImportedActor,
-  KernelPlan,
-  Service,
-} from '../types.ts';
-import { activateImportAt } from './activate-import.ts';
+import type { ActionResult, Actor, Feature, HostPlan, KernelPlan, Service } from '../types.ts';
+import { activateImport } from './activate-import.ts';
 import { buildHeldInstallation } from './build-held-installation.ts';
 import type { HeldInstallation } from './installation-key.ts';
 import { hasEveryRole } from './open-installation.ts';
 import type { InstallationParts, InstallationRefused } from './open-installation.ts';
 import { readInstallationState } from './read-installation.ts';
-import type { ImportSummary } from './read-installation.ts';
 import { resolveKernelInstallation } from './resolve-kernel-installation.ts';
 import { stageFeatures } from './stage-features.ts';
 
@@ -56,14 +47,6 @@ export interface Creation<
   readonly build: (
     actors: Readonly<Record<Role, Actor>>,
   ) => BuiltInstallation<Role, Features, Services>;
-
-  // Actors to keep with these IDs, such as those of an imported log. Every other role gets a new
-  // ID.
-  readonly importedActors?: readonly ImportedActor[];
-
-  // What activation keeps beside the installation, read once in the activation commit after every
-  // import has run. Only an import passes it.
-  readonly summary?: () => ImportSummary | null;
 }
 
 export interface CreationPoints {
@@ -118,7 +101,7 @@ async function runCreation<
   creation: Creation<Role, Features, Services>,
   points: CreationPoints,
 ): Promise<CreatedInstallation<Role>> {
-  const resolved = await resolveKernelInstallation(held, 'stage', creation.importedActors ?? []);
+  const resolved = await resolveKernelInstallation(held, 'stage');
 
   if (resolved.kind === 'refused') {
     return resolved;
@@ -154,9 +137,8 @@ async function runCreation<
     return imported;
   }
 
-  const activated = await activateImportAt(
+  const activated = await activateImport(
     { store: held.store, clock: held.clock, actors: held.roles },
-    creation.summary ?? (() => null),
     points,
   );
 

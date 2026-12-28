@@ -1,8 +1,8 @@
 # Where a secret can go
 
-An assistant can use a password to sign in without reading the password. The feature names the
-account and the work to do. The secrets service checks where the value would go before opening it,
-then puts it into the request or the page itself.
+The assistant can use a password to sign in without reading the password. It names the account and
+the work to do. The secrets service checks where the value would go before opening it, then puts it
+into the request or the page itself.
 
 ```mermaid
 flowchart TD
@@ -12,26 +12,28 @@ flowchart TD
     Store -->|Sealed value| Open[Open for this action]
     Vault[Vault] -->|Key for the action and lock| Open
     Open --> Place
-    Place --> Request[Bound request]
+    Place --> Request[Checked request]
     Place --> Fill[Checked page and controls]
 ```
 
-A binding limits a value to particular sites and a way of using it. A sealed value needs a key from
-the feature that holds its lock. The [rules](rules.md) decide whether an action can proceed and the
-[network](outside-access.md) limits where it can connect. Neither decision opens a sealed value.
+Each secret has limits on where and how nixie can use it. Together these limits form a binding. A
+sealed value needs a separate key to open its lock. The [rules](rules.md) decide whether an action
+can proceed and the [network](outside-access.md) limits where it can connect. Neither decision opens
+a sealed value.
 
 ## The request that carries the value
 
-Two requests to the same site can have different rights to a credential. A binding can limit the
-path and method as well as the origin. The service uses the same binding to check the request and to
-place the value. A caller can't supply its own host header to change the recipient after the check,
-or use a password meant for typing as an API credential.
+Two requests to the same site can have different rights to a credential. For example, a binding can
+allow only a request to submit a form at a particular address. The service uses the same binding to
+check the request and to place the value. The caller can't change the recipient after the check or
+use a password meant for typing as an API credential.
 
 ## When an account needs another token
 
-After a [browser sign-in](../connections/connections.md), several requests can need a fresh token at
-once. They share one renewal. Giving up on one request can't cancel a renewal that other callers
-still need.
+After a [browser sign-in](../connections/connections.md), an outside service can give nixie a
+short-lived token to prove it can use the account. When that token expires, several requests can
+need a fresh one at once. They share one renewal. Giving up on one request can't cancel a renewal
+that other callers still need.
 
 A provider can replace the token that authorises the next renewal. The service stores the
 replacement before using the short-lived token that arrived with it. Otherwise a restart could leave
@@ -51,8 +53,8 @@ prevents the vault from handing out the key under that tap.
 
 ## What the page can reveal
 
-For a password, one binding must cover both the top page and the frame that holds the field. A
-familiar sign-in form embedded on an unrelated site doesn't qualify. [Payment fields](payments.md)
+For a password, one binding must cover both the top page and the embedded page that holds the field.
+A familiar sign-in form embedded on an unrelated site doesn't qualify. [Payment fields](payments.md)
 have to match the checkout the action named.
 
 Once the browser has the value, a lost reply can't establish that the field stayed empty. The

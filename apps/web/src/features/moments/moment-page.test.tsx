@@ -71,7 +71,13 @@ function setupTest() {
       });
 
       act(() => {
-        streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ eventKind }) });
+        streams.opened[0]?.push({
+          kind: 'event',
+          event: buildMockWireEvent({
+            subject: { type: 'threads.message', id: 'subject-1' },
+            eventKind,
+          }),
+        });
       });
     },
     listInputs: (operation: string) =>

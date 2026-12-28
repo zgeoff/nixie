@@ -22,7 +22,7 @@ After you copy the recipe, run every command from its folder, which holds `compo
 
 2. In `compose.yaml`, set each `image` to the release's own, by version and digest. The release
    notes list both. `setup` and `nixie` take the `nixie` image, and `backup` takes `nixie-backup`.
-3. Make the root key, which opens everything nixie keeps:
+3. Make the root key that nixie needs to open the store.
 
    ```bash
    (umask 077 && openssl rand 32 > secrets/nixie-root-key)

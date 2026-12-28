@@ -40,7 +40,10 @@ function setupTest() {
   const pushErase = (): void => {
     streams.opened[0]?.push({
       kind: 'event',
-      event: buildMockWireEvent({ eventKind: 'events.erased' }),
+      event: buildMockWireEvent({
+        eventKind: 'events.erased',
+        subject: { type: 'wallet.item', id: 'subject-1' },
+      }),
     });
   };
 

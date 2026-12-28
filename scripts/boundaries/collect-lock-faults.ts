@@ -1,6 +1,5 @@
 // `bun install --frozen-lockfile` passes when bun.lock and the workspace folders disagree, so a
-// removed feature or the removed migration/ folder can leave the lockfile behind. Returns one line
-// per workspace that only one of them names.
+// deleted workspace can remain in the lockfile.
 export function collectLockFaults(
   lockFolders: readonly string[],
   packageFolders: readonly string[],

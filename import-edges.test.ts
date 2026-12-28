@@ -29,10 +29,9 @@ async function setupTest() {
     readFiles: async (group: string, part: number, parts: number) => {
       const listed = await $`git ls-files ${group}`.cwd(root).text();
 
-      // lint skips the v1 recorder, which runs only inside a v1 checkout
       const paths = listed
         .split('\n')
-        .filter((path) => /\.tsx?$/u.test(path) && !path.includes('/recorder/'))
+        .filter((path) => /\.tsx?$/u.test(path))
         .filter((_path, index) => index % parts === part - 1);
 
       return Promise.all(
@@ -50,7 +49,6 @@ test.each(
     { group: 'libs', parts: 1 },
     { group: 'adapters', parts: 2 },
     { group: 'apps', parts: 4 },
-    { group: 'migration', parts: 2 },
     { group: 'verify', parts: 1 },
     { group: 'deploy', parts: 1 },
     { group: 'testing', parts: 1 },
@@ -70,21 +68,6 @@ test.each(
 });
 
 test.each<{ from: string; specifier: string; names: string[] }>([
-  {
-    from: 'migration/v1-comparison/src/a.ts',
-    specifier: 'node:crypto',
-    names: ['cipher'],
-  },
-  {
-    from: 'migration/v1-comparison/src/a.ts',
-    specifier: '@heynixie/store-sqlite',
-    names: ['test-store'],
-  },
-  {
-    from: 'migration/v1-comparison/src/test-utils/other.ts',
-    specifier: 'bun:sqlite',
-    names: ['sqlite'],
-  },
   { from: 'modules/memory/src/a.ts', specifier: '@heynixie/rules', names: ['module'] },
   { from: 'modules/memory/src/a.ts', specifier: '@heynixie/network', names: ['module'] },
   {
@@ -204,20 +187,13 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     names: ['feature-distribution', 'module'],
   },
   { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/backup-job', names: ['distribution'] },
-  { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/v1-comparison', names: ['distribution'] },
   { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/web', names: ['distribution'] },
   { from: 'apps/nixie/web/a.ts', specifier: '@heynixie/web', names: [] },
   { from: 'apps/nixie/web/a.ts', specifier: './web-modules.ts', names: [] },
   { from: 'apps/nixie/web/a.ts', specifier: '@heynixie/rules', names: ['web-entry'] },
   { from: 'apps/nixie/web/a.ts', specifier: '../src/index.ts', names: ['web-entry'] },
   { from: 'apps/nixie/web/a.test.tsx', specifier: '../src/index.ts', names: [] },
-  {
-    from: 'migration/v1-comparison/src/a.ts',
-    specifier: '../../../apps/nixie/web/main.ts',
-    names: ['by-path'],
-  },
   { from: 'apps/web/src/a.ts', specifier: '@heynixie/nixie', names: ['client'] },
-  { from: 'migration/v1-comparison/src/a.ts', specifier: '@heynixie/web', names: ['migration'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/rules', names: ['verify'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/nixie', names: ['verify'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/google', names: ['verify'] },
@@ -255,11 +231,6 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     from: 'apps/nixie/src/a.ts',
     specifier: '../../../modules/rules/src/index.ts',
     names: ['by-path'],
-  },
-  {
-    from: 'apps/nixie/src/a.ts',
-    specifier: '../../../migration/v1-comparison/src/index.ts',
-    names: ['distribution', 'by-path'],
   },
   { from: 'adapters/coding-atc/src/a.ts', specifier: '@atcx/client/gateway', names: [] },
   { from: 'modules/coding/src/a.ts', specifier: '@atcx/client/gateway', names: ['atc-client'] },

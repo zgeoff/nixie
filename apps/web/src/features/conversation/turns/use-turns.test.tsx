@@ -554,7 +554,13 @@ test('it reads both pages after an erase followed by a new message', async () =>
     expect(reads()).toHaveLength(4);
   });
 
-  page.tell(buildMockWireEvent({ seq: 2, eventKind: 'events.erased' }));
+  page.tell(
+    buildMockWireEvent({
+      seq: 2,
+      eventKind: 'events.erased',
+      subject: { type: 'kernel.action', id: 'subject-1' },
+    }),
+  );
 
   page.tell(
     buildMockWireEvent({
@@ -668,7 +674,12 @@ test.each([
 
     const next = ctx.stub.hold('kernel.activity');
 
-    page.tell(buildMockWireEvent({ eventKind: 'events.erased' }));
+    page.tell(
+      buildMockWireEvent({
+        eventKind: 'events.erased',
+        subject: { type: 'kernel.action', id: 'subject-1' },
+      }),
+    );
 
     await waitFor(() => {
       expect(page.rendered.queryByText(row.line)).toBeNull();
@@ -801,7 +812,12 @@ test('it brings no forgotten words back when the forget comes while the records 
     expect(countReads()).toBeGreaterThan(before);
   });
 
-  page.tell(buildMockWireEvent({ eventKind: 'events.erased' }));
+  page.tell(
+    buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'kernel.action', id: 'subject-1' },
+    }),
+  );
 
   const line = await page.rendered.findByText('garden soil · 3.0s');
 

@@ -71,7 +71,7 @@ test("it gives the assistant the owner's skill with its version, its other files
   });
 });
 
-test('it names the skill as the source of a read of one of its files, so a forget of the skill reaches the text', async () => {
+test('it names the skill as the source when the assistant reads one of its files', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.attempt('skills.write', {

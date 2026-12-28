@@ -2,19 +2,21 @@ import { expect, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { buildOwner } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
+import { buildTestService } from '../test-utils/build-test-service.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan, startInstalledHost } from '../test-utils/start-installed-host.ts';
 import type { Actor, Feature } from '../types.ts';
 import { createInstallation, createInstallationAt } from './create-installation.ts';
-import type { Import } from './create-installation.ts';
+import type { Import, ImportInto } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
-import type { ImportSummary } from './read-installation.ts';
 import { readInstallation } from './read-installation.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
 import { seedStartedSend } from './test-utils/seed-started-send.ts';
@@ -43,6 +45,23 @@ async function setupTest() {
     roles: { owner: 'Owner', assistant: 'Assistant' },
   };
 
+  // A service whose owner keeps a table of its own, as the timers service does.
+  const pantry = buildTestService({
+    key: 'pantry',
+    owner: defineFeature<{ pantry_shelves: { shelf_id: string } }>()({
+      name: 'pantry',
+      subjects: {},
+      migrations: [
+        {
+          name: 'create-shelves',
+          up: async (db) => {
+            await sql`CREATE TABLE pantry_shelves (shelf_id TEXT PRIMARY KEY) STRICT`.execute(db);
+          },
+        },
+      ],
+    }).feature({ operations: {} }),
+  });
+
   const built: Readonly<Record<string, Actor>>[] = [];
 
   const creation = (imports: readonly Import<'owner' | 'assistant'>[]) => ({
@@ -60,20 +79,29 @@ async function setupTest() {
     built,
     create: (imports: readonly Import<'owner' | 'assistant'>[]) =>
       createInstallation(store, creation(imports)),
+
+    // The pantry service's shelves, which a read refuses while the table is missing.
+    readShelves: () =>
+      opened.withReadTransaction((tx) =>
+        buildOwner<{ pantry_shelves: { shelf_id: string } }>('pantry', [])
+          .toTables(tx)
+          .selectFrom('pantry_shelves')
+          .select('shelf_id')
+          .execute(),
+      ),
+    createWithPantry: () =>
+      createInstallation(store, {
+        ...opening,
+        build: () => ({
+          plan: buildTestPlan({ features: [orchard], services: [pantry.service] }),
+          imports: [],
+        }),
+      }),
     createBeside: (shed: Feature, imports: readonly Import<'owner' | 'assistant'>[]) =>
       createInstallation(store, {
         ...creation(imports),
         build: () => ({ plan: buildTestPlan({ features: [orchard, shed] }), imports }),
       }),
-    createImported: () =>
-      createInstallation(store, {
-        ...creation([]),
-        importedActors: [{ role: 'owner', id: 'actor-owner-5c1e', label: 'Owner' }],
-      }),
-    createWithSummary: (
-      imports: readonly Import<'owner' | 'assistant'>[],
-      summary: () => ImportSummary | null,
-    ) => createInstallation(store, { ...creation(imports), summary }),
     createKilledAfterStaging: () =>
       createInstallationAt(store, creation([]), {
         afterStaging: () => Promise.reject(new Error('the install process was killed')),
@@ -90,6 +118,17 @@ async function setupTest() {
         endUpgrade: null,
       }),
     start: () => startInstalledHost(store, { ...opening, features: [orchard] }),
+    seed: {
+      importSummary: () =>
+        opened.withWriteTransaction(async (tx) => {
+          await KERNEL_OWNER.toTables(tx)
+            .updateTable('kernel_installation')
+            .set({
+              summary: JSON.stringify({ sourceFingerprint: 'source-41', manifest: { rows: 3 } }),
+            })
+            .execute();
+        }),
+    },
     readInstallation: () => readInstallation(opened),
     readTreeNames: () =>
       opened.withReadTransaction(async (tx) => {
@@ -141,20 +180,6 @@ test('#createInstallation mints an actor for each role, builds the plan for them
       summary: null,
     },
     closes: ['closed'],
-  });
-});
-
-test('#createInstallation keeps the IDs of the imported actors and mints the rest', async () => {
-  const ctx = await setupTest();
-  const created = await ctx.createImported();
-
-  expect(created).toStrictEqual({
-    kind: 'created',
-    id: expect.any(String),
-    actors: {
-      owner: { id: 'actor-owner-5c1e', label: 'Owner' },
-      assistant: { id: expect.any(String), label: 'Assistant' },
-    },
   });
 });
 
@@ -326,46 +351,66 @@ test.each([
   },
 );
 
-test('#createInstallation keeps the summary it reads once every import has run', async () => {
+test('#createInstallation migrates each service owner before activation', async () => {
   const ctx = await setupTest();
+  const created = await ctx.createWithPantry();
 
-  const rows = { count: 0 };
-
-  await ctx.createWithSummary(
-    [
-      () => {
-        rows.count = 3;
-
-        return Promise.resolve();
-      },
-    ],
-    () => ({ sourceFingerprint: 'source-41', manifest: { rows: rows.count } }),
-  );
-
-  const installation = await ctx.readInstallation();
-
-  expect(installation?.summary).toStrictEqual({
-    sourceFingerprint: 'source-41',
-    manifest: { rows: 3 },
+  expect({ created: created.kind, shelves: await ctx.readShelves() }).toStrictEqual({
+    created: 'created',
+    shelves: [],
   });
 });
 
-test('#createInstallation refuses a summary that is not plain data, and leaves the store staged', async () => {
+test('#start sweeps a started send left on the staged store after activation', async () => {
   const ctx = await setupTest();
 
-  const created = await ctx.createWithSummary([], () => ({
-    sourceFingerprint: 'source-41',
-    manifest: { rows: Number.POSITIVE_INFINITY },
-  }));
+  await ctx.create([
+    (into) => into.write((tx) => seedStartedSend(tx, 'send-seeded-1', 'orchard.post')),
+  ]);
 
+  const started = await ctx.start();
+
+  invariant(started.kind === 'started');
+
+  await started.host.stop({ graceMs: 0 });
+
+  const state = await ctx.readSendState('send-seeded-1');
+
+  expect(state).toBe('unknown');
+});
+
+test('#openInstallation keeps the actors and summary of an existing migrated store', async () => {
+  const ctx = await setupTest();
+  const created = await ctx.create([]);
+
+  await ctx.seed.importSummary();
+
+  const opened = await ctx.open();
   const installation = await ctx.readInstallation();
 
-  expect({ created, state: installation?.state }).toStrictEqual({
-    created: {
-      kind: 'refused',
-      reason: 'installation',
-      detail: 'give the summary a sourceFingerprint string and a manifest object of plain JSON',
-    },
-    state: 'staged',
+  expect({
+    actors: opened.kind === 'opened' && opened.actors,
+    summary: installation?.summary,
+  }).toStrictEqual({
+    actors: created.kind === 'created' && created.actors,
+    summary: { sourceFingerprint: 'source-41', manifest: { rows: 3 } },
   });
+});
+
+test('#createInstallation refuses a staged write after activation', async () => {
+  const ctx = await setupTest();
+
+  const captured: { into?: ImportInto<'owner' | 'assistant'> } = {};
+
+  await ctx.create([
+    (into) => {
+      captured.into = into;
+
+      return Promise.resolve();
+    },
+  ]);
+
+  invariant(captured.into);
+
+  await expect(captured.into.write(() => Promise.resolve(null))).rejects.toThrow();
 });
