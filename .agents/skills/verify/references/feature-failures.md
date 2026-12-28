@@ -12,6 +12,7 @@ user's rules keep background work from. Each entry stays until it clears.
 
 ## How a user reaches it
 
+- Open "Activity" in the main navigation, and press "What keeps failing".
 - Press "See what fails" in the notice, or open `/failures`. The main navigation has no link to it.
 
 ## How to drive it
