@@ -269,6 +269,13 @@ test("it reads a card's file line through the files service, so the card names t
   expect(built.plan.readFileFacts).toBe(built.built.files.readFileFacts);
 });
 
+test('it asks the rules whether who asked for work is resolved, also with no callers to read, so such work can wait', () => {
+  const ctx = setupTest();
+  const built = ctx.build();
+
+  expect(built.plan.readIsWorkResolved).toBe(built.built.ruling.readIsWorkResolved);
+});
+
 test('it scrubs every result through the secrets service, so a known secret never stays in what nixie keeps', () => {
   const ctx = setupTest();
   const built = ctx.build();
