@@ -2268,15 +2268,22 @@ test('it drops the copy of a message whose answer was lost, once you had nixie f
 
   const actionID = await ctx.readPostID(you);
 
-  await you.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+  const forgotten = await you.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: actionID },
+  });
+
+  invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+
   await page.view.reload();
 
   await waitFor(async () => {
-    const kept: unknown = await page.view.evaluate(
-      "Object.keys(localStorage).filter((key) => key.startsWith('nixie.unsent.message.')).length",
-    );
+    const stored = await page.view.evaluate(`({
+      messages: Object.keys(localStorage).filter((key) => key.startsWith('nixie.unsent.message.')).length,
+      posted: localStorage.getItem('nixie.unsent.posted'),
+    })`);
 
-    expect(kept).toBe(0);
+    // a post that settles as sent also drops the copy, and leaves its answer under posted
+    expect(stored).toStrictEqual({ messages: 0, posted: null });
   });
 });
 
