@@ -1,7 +1,7 @@
 # Require ! before the title's colon when a line disappears from the base comparison.
 # Compare package names and exports, the config schema and compiled Kysely migrations.
-# Sort config lines individually to preserve the existing comparison. It can miss a swap
-# between settings that leaves the same lines in the schema.
+# Print schema metadata on one line, then each setting's name and definition together
+# in name order. A new setting adds a line. Swapping two definitions changes both lines.
 # Each migration line includes its owner, position, name and checksum. Appending passes.
 # Changing released SQL or parameters, even through a compiler update, changes the checksum.
 # Keep the command inline so it runs in both checkouts. Fail if either printer fails.
@@ -30,6 +30,7 @@ jobs:
     with:
       compare: >-
         set -o pipefail && git ls-files -z -- '*/package.json' | xargs -0 -r jq -S '{name, exports}'
-        | jq -S -s 'sort_by(.name)' && bun apps/nixie/src/config/print-config-schema.ts | LC_ALL=C
-        sort && bun apps/nixie/src/schema/print-revision-lines.ts | LC_ALL=C sort
+        | jq -S -s 'sort_by(.name)' && bun apps/nixie/src/config/print-config-schema.ts | jq -ecS
+        'del(.properties), (.properties | to_entries | sort_by(.key)[])' && bun
+        apps/nixie/src/schema/print-revision-lines.ts | LC_ALL=C sort
       against: base

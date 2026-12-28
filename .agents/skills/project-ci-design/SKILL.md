@@ -25,11 +25,12 @@ metadata:
   pull request, which answers only for its own change (principle 4).
 - Mark a breaking change with `!` before the colon in the pull request title. Keep the comparison
   inline in [breaking-change.yml](../../../.github/workflows/breaking-change.yml) so it runs on the
-  base even when the base lacks a script added in the pull request. Compare package names and
-  exports, sorted lines of the config schema and the distribution's Kysely migrations. Check changes
-  to individual settings yourself because swapping values can leave the same sorted lines. Append
-  migrations because the store checks the position, name and checksum of each released migration for
-  its owner.
+  base even when the base lacks a script added in the pull request.
+- Compare package names and exports. Print the config schema metadata separately from the settings.
+  Sort settings by name and keep each name on the same line as its full definition so adding a
+  setting passes and swapping definitions fails without `!`.
+- Compare the distribution's Kysely migrations. Append migrations because the store checks the
+  position, name and checksum of each released migration for its owner.
 - Keep `test-e2e`, `test-docker` and `test-browser` at `always` under `slow-tests` in `ci.yml`,
   because no pull request runs the e2e, docker or browser lane. Find each lane's files, command and
   limit in the `project-testing` skill.
