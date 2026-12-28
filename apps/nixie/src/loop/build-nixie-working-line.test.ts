@@ -169,7 +169,7 @@ test('it tells the small model what a tool that still runs was given', async () 
   ]);
 });
 
-test('it takes the line away when you forget something, and writes none until the next turn', async () => {
+test('it keeps the current working line when you forget an earlier message', async () => {
   const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
@@ -209,9 +209,7 @@ test('it takes the line away when you forget something, and writes none until th
 
   await ctx.forgetMessage(first);
 
-  await waitFor(() => {
-    expect(ctx.lines).toHaveLength(2);
-  });
+  expect(ctx.lines).toHaveLength(1);
 
   gate.resolve();
   ctx.advanceClock(20_000);

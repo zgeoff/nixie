@@ -68,7 +68,7 @@ async function setupTest(options: { readonly homeZone?: string } = {}) {
               text: input.text,
               ...(input.zone === undefined ? {} : { zone: input.zone }),
             },
-            copies: [],
+
             wake: false,
             from: { action: tx.action },
           });

@@ -130,7 +130,7 @@ export async function writeDelivery(
   await tx.append({
     kind: THREAD_KINDS.delivered,
     subject: message,
-    copies: delivery.copies,
+
     references:
       request.actionID === undefined
         ? []
@@ -274,7 +274,6 @@ async function writeWakeLimitReached(
     delivery: {
       key: `wake-limit:${from}:${request.threadID}:${stretch.from ?? 'none'}`,
       value: { from, to: request.threadID, times: stretch.times },
-      copies: [],
       wake: true,
     },
   });

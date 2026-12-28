@@ -218,7 +218,7 @@ export function buildStepThread<S extends Scope>(
     reserveReply: (wired) => step.within(wired, (tx) => tx.reserveReply()),
     say: (wired, reply) =>
       step.within(wired, async (tx) => {
-        const copies = await options.onReplied?.(tx, {
+        await options.onReplied?.(tx, {
           threadID,
           run,
           key: reply.key,
@@ -226,7 +226,7 @@ export function buildStepThread<S extends Scope>(
           isFinal: reply.isFinal,
         });
 
-        return tx.say({ text: reply.text, copies: copies ?? [] }, reply.reservation);
+        return tx.say({ text: reply.text }, reply.reservation);
       }),
     ...(onTurnEnded === undefined
       ? {}
@@ -282,7 +282,6 @@ export function buildStepThread<S extends Scope>(
         return { tool: toolName, result, shortID };
       },
       isInterrupted: () => step.interrupted.aborted,
-      forgotten: step.forgotten,
       readUnread: async () => {
         const unread = await step.unread();
 

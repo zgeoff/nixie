@@ -40,8 +40,8 @@ off the page in two places:
   changes, the feature calls `tx.withdrawQuestions` in the same commit. The cards close, and whoever
   asked hears why.
 
-A forget withdraws each card that names what it erases in `uses` or was drawn from its words, with
-no call from the feature. A question about a send that may have gone stays open.
+When the user forgets an action, the kernel withdraws its open questions. Forgetting an item the
+card mentions leaves the question open.
 
 The first answer to commit counts, and any later one hears what became of the action. The page
 answers several routine cards with one `kernel.answer` for each, so a stale card holds back no
@@ -62,10 +62,7 @@ takes back its claim. The card stays open, and no edits are kept. An action with
 exception: its claim commits first, so such a denial in its commit closes the card.
 
 The edits live in the event that holds the edited input, and the kernel adds them to a result as
-somebody reads it. No result keeps a copy, so a forget of the input takes the edits everywhere. The
-exception is a result that quotes another one, such as the answer's own or a late notice. That
-result and the answer's input are both recorded as copies of the action, so a forget of the action
-takes them too. A forget during `prepare` cuts the action off.
+somebody reads it. Earlier answers and late notices can keep their own copies of the edits.
 
 ## Telling the distribution
 

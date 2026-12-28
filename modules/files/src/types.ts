@@ -53,8 +53,7 @@ export interface FileAsker {
 }
 
 export interface SaveOptions {
-  // What forgetting the file follows. The first is what the file was made with.
-  readonly copies: readonly SubjectRef[];
+  readonly madeWith?: SubjectRef | undefined;
 
   // Every thread may open it, such as a picture of a library. A worker still reads it with readOwn.
   readonly isShared?: true;
@@ -108,9 +107,8 @@ export interface Files {
     fileID: string,
   ) => Promise<FileRead>;
 
-  // What the file was made with, which for an upload is the message that brought it. A copy of the file
-  // names it, because a forget takes one step along the copies. Null for a file made with nothing, and
-  // for one that is unknown or forgotten.
+  // What the file was made with, which for an upload is the message that brought it. Null for an unknown or
+  // forgotten file and for a file made with nothing.
   readonly readMadeWith: WiredReadPort<[fileID: string], SubjectRef | null>;
 }
 

@@ -43,7 +43,6 @@ export function buildRemoveGroup(kit: VaultKit) {
       await tx.append({
         kind: GROUP_KINDS.removed,
         subject: { type: GROUP_SUBJECT_TYPE, id: input.groupID },
-        copies: [],
         payload: { name: found.group.name },
       });
 

@@ -217,28 +217,25 @@ test.each([
 test.each([
   { subjectType: 'garden.cutting', copy: 'a copy of the bed' },
   { subjectType: 'garden.graft', copy: 'a quote of that copy' },
-])(
-  "it runs a worker that wakes on $copy's subject type again when a forget of the bed erases it",
-  async (row) => {
-    const ctx = setupTest();
+])('it leaves a worker for $copy alone when the bed is forgotten', async (row) => {
+  const ctx = setupTest();
 
-    const started = await ctx.start({
-      name: 'grafter',
-      everyMs: 60_000,
-      wakesOn: { subjectTypes: [row.subjectType] },
-      work: () => Promise.resolve(),
-    });
+  const started = await ctx.start({
+    name: 'grafter',
+    everyMs: 60_000,
+    wakesOn: { subjectTypes: [row.subjectType] },
+    work: () => Promise.resolve(),
+  });
 
-    const bed = await started.weedWithCutting();
+  const bed = await started.weedWithCutting();
 
-    await started.advance(10);
-    await started.forget(bed.id);
+  await started.advance(10);
+  await started.forget(bed.id);
 
-    await waitForQuiet();
+  await waitForQuiet();
 
-    expect(ctx.readRounds('grafter')).toStrictEqual([0, 0, 10]);
-  },
-);
+  expect(ctx.readRounds('grafter')).toStrictEqual([0, 0]);
+});
 
 test('it runs a worker that waits on a hold for everything again after any commit', async () => {
   const ctx = setupTest();

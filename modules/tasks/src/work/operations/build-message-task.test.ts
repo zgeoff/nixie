@@ -104,11 +104,7 @@ test('it leaves a record that names the task, the message and when the message c
         { label: 'Message', value: 'Use the long bed.' },
       ],
     },
-    sources: [
-      { type: 'threads.message', id: expect.any(String) },
-      { type: 'tasks.task', id: created.taskID },
-      { type: 'threads.thread', id: `tasks/${created.taskID}` },
-    ],
+    sources: [{ type: 'threads.message', id: expect.any(String) }],
     ruledAtMs: 3_600_000,
   });
 
@@ -116,7 +112,7 @@ test('it leaves a record that names the task, the message and when the message c
 });
 
 test.each(['threads.message', 'tasks.task'])(
-  'it takes the words of the record with a forget of its %s',
+  'it keeps the activity record after forgetting its %s',
   async (type) => {
     const ctx = await setupTest();
 
@@ -130,15 +126,21 @@ test.each(['threads.message', 'tasks.task'])(
 
     const before = await ctx.readActivity();
 
-    const sources = before.sources === 'untraced' ? [] : before.sources;
-    const subject = sources.find((source) => source.type === type);
+    if (type === 'tasks.task') {
+      await ctx.owner.act('tasks.forget', { taskID: created.taskID });
+    } else {
+      const sources = before.sources === 'untraced' ? [] : before.sources;
+      const subject = sources.find((source) => source.type === type);
 
-    invariant(subject !== undefined, 'the record names what the message drew on');
+      invariant(subject !== undefined, 'the record names the message');
 
-    await ctx.forget(subject);
+      const forgotten = await ctx.forget(subject);
+
+      expect(forgotten.kind).toBe('done');
+    }
 
     const after = await ctx.readActivity();
 
-    expect(after.summary).toBeNull();
+    expect(after.summary).toStrictEqual(before.summary);
   },
 );

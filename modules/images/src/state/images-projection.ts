@@ -21,7 +21,6 @@ export const IMAGES_PROJECTION: Projection<ImagesTables> = {
   ],
   reset: async (db) => {
     await db.deleteFrom('images_images').execute();
-    await db.deleteFrom('images_sources').execute();
     await db.deleteFrom('images_keys').execute();
   },
   apply: (db, event) => writeEvent(db, event, false),
@@ -51,14 +50,6 @@ async function writeEvent(db: ImagesDb, event: EventEnvelope, isForgotten: boole
         size: imported.clear.size,
         has_photo: imported.clear.hasPhoto ? 1 : 0,
       });
-
-      for (const source of imported.clear.sources) {
-        await db
-          .insertInto('images_sources')
-          .values({ image_id: event.subject.id, source_type: source.type, source_id: source.id })
-          .onConflict((conflict) => conflict.doNothing())
-          .execute();
-      }
     })
     .with({ kind: IMAGE_KINDS.named }, () => writeNamed(db, event, isForgotten))
     .with({ kind: IMAGE_KINDS.pinned }, () => writePin(db, event, 1))

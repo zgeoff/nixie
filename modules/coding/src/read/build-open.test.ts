@@ -181,7 +181,7 @@ test('it pages through your messages and what the session did as one history', a
   });
 });
 
-test('it leaves nothing of your messages once you forget the session', async () => {
+test('it keeps activity but removes the messages once you forget the session', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -216,7 +216,7 @@ test('it leaves nothing of your messages once you forget the session', async () 
     before: [{ session_id: codingID }],
     live: [],
     rebuilt: [],
-    holds: false,
+    holds: true,
     opened: { kind: 'refused', refusal: { kind: 'unknown-session' } },
   });
 });

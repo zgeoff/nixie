@@ -157,7 +157,7 @@ async function setupTest() {
         desk.messages.deliver(tx.wired, threadID, 'text', {
           key: JSON.stringify(value),
           value,
-          copies: [],
+
           wake: false,
           ...(from === undefined ? {} : { from: { thread: from } }),
         }),
@@ -168,7 +168,7 @@ async function setupTest() {
           await desk.messages.deliver(tx.wired, 'home', 'text', {
             key: text,
             value: { text },
-            copies: [],
+
             wake: false,
           });
         }
@@ -178,7 +178,7 @@ async function setupTest() {
         jobs.messages.deliver(tx.wired, 'home', 'memo', {
           key: words,
           value: { text: words },
-          copies: [],
+
           wake: false,
         }),
       ),

@@ -29,7 +29,6 @@ export async function writeReceived(
   await tx.append({
     kind: 'backups.received',
     subject: { type: BACKUP_SET_SUBJECT_TYPE, id: recorded.setID },
-    copies: [],
     payload: { set: answered.set, ...received },
   });
 

@@ -15,7 +15,7 @@ async function setupTest() {
 
       await step.commit(async (tx) => {
         await tx.take(unread);
-        await tx.hear({ text: 'Water the beans.', copies: [{ type: 'bench.job', id: 'slice-1' }] });
+        await tx.hear({ text: 'Water the beans.' });
         await tx.hear({ text: 'And the peas.' });
         await tx.say({ text: 'The beans and', isCutShort: true });
       });
@@ -130,7 +130,7 @@ test('it never counts heard words as typed', async () => {
   }).toStrictEqual({ heard: false, typed: true });
 });
 
-test('it erases heard words once the copy they were made from is forgotten', async () => {
+test('it keeps heard words once the copy they were made from is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.take();
@@ -140,7 +140,7 @@ test('it erases heard words once the copy they were made from is forgotten', asy
 
   expect(record.map((message) => message.value)).toStrictEqual([
     { text: 'Ring me.' },
-    null,
+    { text: 'Water the beans.' },
     { text: 'And the peas.' },
     { text: 'The beans and' },
   ]);

@@ -26,7 +26,7 @@ async function setupTest() {
       const built = await tx.append({
         kind: 'harbour.built',
         subject,
-        copies: [],
+
         payload: { site: input.site },
       });
 
@@ -137,7 +137,7 @@ async function setupTest() {
   };
 }
 
-test('it erases the contacts that rulings and cards copied once their source is forgotten', async () => {
+test('it keeps the contacts that rulings and cards copied once their source is forgotten', async () => {
   const ctx = await setupTest();
   const built = await ctx.you.act('harbour.build', { site: 'https://tide.example' });
 
@@ -156,10 +156,10 @@ test('it erases the contacts that rulings and cards copied once their source is 
   expect({
     before: before.includes('tide.example'),
     after: after.includes('tide.example'),
-  }).toStrictEqual({ before: true, after: false });
+  }).toStrictEqual({ before: true, after: true });
 });
 
-test('it erases the contacts that a stale answer copied from a second source', async () => {
+test('it keeps the contacts that a stale answer copied from a second source', async () => {
   const ctx = await setupTest();
   const first = await ctx.you.act('harbour.build', { site: 'https://tide.example' });
   const second = await ctx.you.act('harbour.build', { site: 'https://moved.example' });
@@ -198,10 +198,10 @@ test('it erases the contacts that a stale answer copied from a second source', a
     answered: answered.kind === 'done' && answered.value.kind,
     before: before.includes('moved.example'),
     after: after.includes('moved.example'),
-  }).toStrictEqual({ answered: 'stale', before: true, after: false });
+  }).toStrictEqual({ answered: 'stale', before: true, after: true });
 });
 
-test('it erases the contacts that a later card of a send and its approval copied from a second source', async () => {
+test('it keeps the contacts that a later card of a send and its approval copied from a second source', async () => {
   const ctx = await setupTest();
   const first = await ctx.you.act('harbour.build', { site: 'https://tide.example' });
   const second = await ctx.you.act('harbour.build', { site: 'https://moved.example' });
@@ -244,5 +244,5 @@ test('it erases the contacts that a later card of a send and its approval copied
   expect({
     before: before.split('moved.example').length > 3,
     after: after.includes('moved.example'),
-  }).toStrictEqual({ before: true, after: false });
+  }).toStrictEqual({ before: true, after: true });
 });

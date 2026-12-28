@@ -16,7 +16,6 @@ export async function writeKeyPair<
     kind: context.kind,
     subject: tx.newSubject(context.subjectType),
     clear: { secret: { ref, version: 1, change: 'created' } },
-    copies: [],
     payload: {
       signingKey: sealed.signingKey,
       label: sealed.label,

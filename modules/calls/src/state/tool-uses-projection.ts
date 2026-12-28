@@ -4,12 +4,9 @@ import { z } from 'zod';
 import { TOOL_USED } from '../constants.ts';
 import type { CallsTables } from '../types.ts';
 
-const copied = z.object({ type: z.string(), id: z.string() });
-
 const toolUsed = z.object({
   toolUseID: z.string(),
   kind: z.string(),
-  copies: z.array(copied),
 });
 
 // One row for each tool that a call used, for the last time it was asked for. It holds no words, so a
@@ -28,7 +25,6 @@ export const TOOL_USES_PROJECTION: Projection<CallsTables> = {
       event_id: event.eventID,
       seq: event.seq,
       kind: clear.kind,
-      copies: JSON.stringify(clear.copies),
     };
 
     await db

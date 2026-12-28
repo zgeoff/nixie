@@ -182,7 +182,7 @@ export function buildChores(options: ChoresOptions) {
     await kit.uses.threads.deliver(tx.wired, threadID, 'text', {
       key: 'brief',
       value: { text: read?.kind === 'present' ? BRIEF.parse(read.payload).brief : '' },
-      copies: [toChore(choreID)],
+
       wake: false,
     });
   };
@@ -257,7 +257,7 @@ export function buildChores(options: ChoresOptions) {
             kind: 'chores.created',
             subject: chore,
             clear: { isOngoing },
-            copies: [],
+
             payload: { brief: input.brief },
           });
 
@@ -275,7 +275,7 @@ export function buildChores(options: ChoresOptions) {
             when: input.when,
             cause: tx.action.cause,
             onlyUses: tx.action.onlyUses,
-            copies: [chore],
+            subjects: [chore],
             ...(input.actions === undefined ? {} : { operations: input.actions }),
             ...(input.windowMs === undefined ? {} : { windowMs: input.windowMs }),
             ...(input.untilMs === undefined ? {} : { untilMs: input.untilMs }),
@@ -298,7 +298,7 @@ export function buildChores(options: ChoresOptions) {
             key: input.choreID,
             when: input.when,
             cause: tx.action.cause,
-            copies: [toChore(input.choreID)],
+            subjects: [toChore(input.choreID)],
           });
 
           return set.kind === 'refused'

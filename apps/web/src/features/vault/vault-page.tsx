@@ -1,9 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { AddCardForm } from './add-card-form.tsx';
@@ -16,7 +14,6 @@ import { VaultGroups } from './vault-groups.tsx';
 export function VaultPage(): ReactNode {
   const nixie = useNixieClient();
   const vault = useQuery(buildOperationQuery(nixie, 'vault.read-entries', {}));
-  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
 
   return (
     <main className={pageStyles.page}>
@@ -25,7 +22,6 @@ export function VaultPage(): ReactNode {
         The passwords of the accounts nixie signs in to, and the payment cards it may use. nixie
         holds each one sealed, and only a fresh tap of your passkey shows it to you.
       </p>
-      {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
       {vault.isPending ? <p className={pageStyles.muted}>Loading the vault…</p> : null}
       {vault.isError ? (
         <p role="alert">
@@ -56,7 +52,7 @@ export function VaultPage(): ReactNode {
                     entry={entry}
                     groups={vault.data.groups}
                     key={entry.entryID}
-                    onForgotten={setMayLeaveQuotes}
+                    onForgotten={() => {}}
                     takesCards={vault.data.takesCards}
                   />
                 ))}

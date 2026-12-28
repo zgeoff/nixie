@@ -136,16 +136,21 @@ test('#readOpenQuestions gives the time a client first showed the card', async (
   expect(open).toStrictEqual([{ id: questionID, seenAtMs: 1_000_000 }]);
 });
 
-test('#readOpenQuestions leaves out a question that is no longer open', async () => {
+test('#readOpenQuestions keeps a question about a forgotten bed', async () => {
   const ctx = await setupTest();
   const north = await ctx.digBed();
 
   await ctx.askToPlant(north.id);
+
+  const [id] = await ctx.readOpenQuestionIDs();
+
+  invariant(id !== undefined, 'the plant request raised a question');
+
   await ctx.forgetBed(north.id);
 
   const open = await ctx.readFor(north.id);
 
-  expect(open).toStrictEqual([]);
+  expect(open).toStrictEqual([{ id, seenAtMs: null }]);
 });
 
 test('#readOpenQuestions leaves out a question once it is answered', async () => {

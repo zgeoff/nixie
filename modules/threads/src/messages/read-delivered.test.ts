@@ -35,7 +35,7 @@ async function setupTest() {
         const sent = await desk.messages.deliver(tx.wired, threadID, 'text', {
           key,
           value: { text: 'Sow the peas.' },
-          copies: [],
+
           wake,
         });
 

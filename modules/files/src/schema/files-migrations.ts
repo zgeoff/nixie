@@ -49,4 +49,11 @@ export const FILES_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE INDEX files_files_by_saved ON files_files (saved_seq)`.execute(db);
     },
   },
+  {
+    name: 'index-private-files',
+    up: async (db) => {
+      await sql`CREATE INDEX files_private_owner ON files_files (made_with_type, made_with_id)
+        WHERE is_listed = 0`.execute(db);
+    },
+  },
 ];

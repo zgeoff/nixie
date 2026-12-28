@@ -6,7 +6,7 @@ function setupTest() {
   return startTalkHost();
 }
 
-test('it forgets the record of a tool call and leaves the call that the assistant wrote', async () => {
+test('it forgets the record of a tool call and leaves the transcript of the call', async () => {
   const ctx = await setupTest();
 
   ctx.jobs.get('secret-bed-93').finish.resolve();
@@ -43,7 +43,7 @@ test('it forgets the record of a tool call and leaves the call that the assistan
   expect({
     kept: holders.map((record) => record.envelope.kind),
     isSentAgain: JSON.stringify(ctx.requests.at(-1)?.messages).includes('secret-bed-93'),
-  }).toStrictEqual({ kept: ['agent.tool-use-input'], isSentAgain: false });
+  }).toStrictEqual({ kept: ['agent.tool-use-input', 'agent.tool-use-ended'], isSentAgain: true });
 });
 
 test('it refuses your own client an action, which kernel.forget takes', async () => {

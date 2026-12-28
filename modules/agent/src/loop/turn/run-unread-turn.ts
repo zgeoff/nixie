@@ -4,7 +4,6 @@ import { isRunOver } from './is-run-over.ts';
 import { pickTurnGaps } from './pick-turn-gaps.ts';
 import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickUnread } from './pick-unread.ts';
-import { readCurrentWords } from './read-current-words.ts';
 import { readFittingFiles } from './read-fitting-files.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
@@ -12,8 +11,7 @@ import { writeInputs } from './write-inputs.ts';
 import { writeNews } from './write-news.ts';
 import { writeWakeTurn } from './write-wake-turn.ts';
 
-// Opens a turn with the thread's oldest unread messages, or else with the queued wakes. Reading a message
-// and keeping it as the turn's input are one commit.
+// Open the turn with the messages the step read or the queued wakes.
 export async function runUnreadTurn(run: StepRun): Promise<Moved> {
   const step = run.thread.step;
   const scopeID = run.thread.scopeID;
@@ -36,9 +34,7 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       return { kind: 'none' } as const;
     }
 
-    const messages = await readCurrentWords(tx, unread);
-
-    const plan = pickUnread(messages, {
+    const plan = pickUnread(unread, {
       nowMs: run.ctx.atMs,
       hasPendingWake: collectPendingWakes(run.allRecords).length > 0,
       leftBeforeSeq: pickTurnRoom(run.allRecords).leftBeforeSeq,
@@ -73,12 +69,7 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       (message) => message.text !== null && message.messageType !== EVENTS_TYPE,
     );
 
-    await writeNews(
-      tx,
-      run,
-      { turnID: id, messages: batch.messages, unread: messages },
-      definitions,
-    );
+    await writeNews(tx, run, { turnID: id, messages: batch.messages, unread }, definitions);
 
     const gaps = step.isLasting ? pickTurnGaps(run.allRecords, opening, tx.nowMs) : {};
 

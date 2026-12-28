@@ -3,7 +3,6 @@ import type { OpenedFile, OutputOf } from '@heynixie/contract';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import type { WebModule } from '../../system/modules/types.ts';
@@ -27,7 +26,7 @@ function setupTest() {
   const stub = buildStubNixie({
     'files.list': { files: [], next: null },
     'code.read-sent': { sent: [] },
-    'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
+    'kernel.forget': { erasedEvents: 1 },
   });
 
   const openFile = mock<(file: string) => Promise<OpenedFile>>(() =>
@@ -59,11 +58,6 @@ function setupTest() {
 
       return Promise.resolve(origin);
     },
-    describeForget: () =>
-      Promise.resolve({
-        lines: [{ sentence: 'nixie forgets the whole run.', items: [] }],
-        forget: { operation: 'code.forget', input: { run: 'run-1' } },
-      }),
     markFiles: async (files, read) => {
       const listed = await read('code.read-sent', { fileIDs: files.map((file) => file.file) });
 
@@ -257,7 +251,7 @@ test.each([
   expect(ctx.onKind).toHaveBeenCalledExactlyOnceWith(kind);
 });
 
-test("it shows each module's line once a file is forgotten, and not before", async () => {
+test('it explains what stays before you forget a file', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
 
@@ -267,7 +261,10 @@ test("it shows each module's line once a file is forgotten, and not before", asy
 
   await rendered.findByText('Forgetting it forgets the whole code run.');
   await user.click(rendered.getByRole('button', { name: 'Forget' }));
-  await rendered.findByText(/nixie forgets the whole run/u);
+
+  expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
+    'Other records and past conversations stay.',
+  );
 
   const early = rendered.queryByText('The garden keeps a copy for a week.');
 
@@ -687,70 +684,7 @@ test('it loads the older files on a press after they did not load', async () => 
   await expect(rendered.findByRole('listitem', { name: 'costs.csv' })).resolves.toBeInTheDocument();
 });
 
-test('it forgets the whole code run of a file, and every tile of the run goes at once', async () => {
-  const user = userEvent.setup();
-  const ctx = setupTest();
-  const madeWith = { type: 'code.run', id: 'run-2' };
-
-  ctx.updateValue('files.list', {
-    files: [ctx.buildFile('plan'), ctx.buildFile('costs'), ctx.buildFile('beds', { madeWith })],
-    next: null,
-  });
-
-  const rendered = ctx.renderPage();
-
-  await rendered.findByRole('listitem', { name: 'plan.csv' });
-
-  const [forget] = rendered.getAllByRole('button', { name: 'Forget' });
-
-  invariant(forget !== undefined, 'each file has a forget button');
-
-  await user.click(forget);
-  await rendered.findByText(/nixie forgets the whole run/u);
-
-  ctx.updateValue('files.list', { files: [ctx.buildFile('beds', { madeWith })], next: null });
-
-  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
-
-  await waitFor(() => {
-    expect(
-      rendered.getAllByRole('listitem').map((tile) => tile.getAttribute('aria-label')),
-    ).toStrictEqual(['beds.csv']);
-  });
-
-  expect(ctx.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([
-    { operation: 'code.forget', input: { run: 'run-1' }, clientActionID: expect.any(String) },
-  ]);
-});
-
-test('it says when a forget may have left a quote of the file behind', async () => {
-  const user = userEvent.setup();
-  const ctx = setupTest();
-
-  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
-
-  ctx.updateValue('code.forget', {
-    kind: 'forgotten',
-    files: 1,
-    erasedEvents: 3,
-    erasedResults: 1,
-    mayLeaveQuotes: true,
-  });
-
-  const rendered = ctx.renderPage();
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await user.click(forget);
-  await rendered.findByText(/nixie forgets the whole run/u);
-  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
-
-  const status = await rendered.findByRole('status');
-
-  expect(status).toHaveTextContent(DAMAGED_MAY_LEAVE_QUOTES_TEXT);
-});
-
-test('it takes every tile of a forgotten code run away at once, and reads the list once for the burst of erases', async () => {
+test('it takes only the selected tile away at once, and reads the list once for the burst of erases', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
   const madeWith = { type: 'code.run', id: 'run-2' };
@@ -774,7 +708,10 @@ test('it takes every tile of a forgotten code run away at once, and reads the li
   });
 
   await user.click(forget);
-  await rendered.findByText(/nixie forgets the whole run/u);
+
+  expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
+    'Other records and past conversations stay.',
+  );
 
   const before = ctx.countLists();
 
@@ -782,7 +719,7 @@ test('it takes every tile of a forgotten code run away at once, and reads the li
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   await waitFor(() => {
-    expect(ctx.listTiles(rendered)).toStrictEqual(['beds.csv']);
+    expect(ctx.listTiles(rendered)).toStrictEqual(['costs.csv', 'beds.csv']);
   });
 
   const readsBeforeBurst = ctx.countLists() - before;
@@ -874,16 +811,19 @@ test('it reads the list again when a forget ends while the list is on its way', 
   });
 
   await user.click(forget);
-  await rendered.findByText(/nixie forgets the whole run/u);
+
+  expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
+    'Other records and past conversations stay.',
+  );
 
   const before = ctx.countLists();
   const late = ctx.hold('files.list');
-  const answer = ctx.hold('code.forget');
+  const answer = ctx.hold('kernel.forget');
 
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   await waitFor(() => {
-    expect(ctx.calls.some((call) => call.operation === 'code.forget')).toBeTrue();
+    expect(ctx.calls.some((call) => call.operation === 'kernel.forget')).toBeTrue();
   });
 
   // The erases reach the page before the answer to the forget, so the read after them is on its way
@@ -928,7 +868,10 @@ test('it keeps a forgotten file away when the list cannot be read again', async 
   });
 
   await user.click(forget);
-  await rendered.findByText(/nixie forgets the whole run/u);
+
+  expect(rendered.getByRole('group', { name: 'Forget this file' })).toHaveTextContent(
+    'Other records and past conversations stay.',
+  );
 
   ctx.updateResult('files.list', {
     kind: 'failed',
@@ -953,7 +896,7 @@ test('it keeps a forgotten file away when the list cannot be read again', async 
   expect(ctx.listTiles(rendered)).toStrictEqual(['beds.csv']);
 });
 
-test('it takes the forgotten file alone away when no module forgets more with it', async () => {
+test('it takes only the forgotten file away', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
   const madeWith = { type: 'garden.order', id: 'order-1' };
@@ -965,9 +908,6 @@ test('it takes the forgotten file alone away when no module forgets more with it
 
   ctx.updateValue('kernel.forget', {
     erasedEvents: 1,
-    erasedResults: 0,
-    withdrawnQuestions: 0,
-    abandonedSends: 0,
   });
 
   const rendered = ctx.renderPage(undefined, [filesModule]);

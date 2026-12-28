@@ -5,9 +5,9 @@ import { describeForgetRefusal } from './describe-forget-refusal.ts';
 import { readForgetRefusal } from './read-forget-refusal.ts';
 
 const DESCRIPTION = [
-  'Forgets a subject for good: erases its events, every event that copies or quotes them, and the results of actions drawn from it.',
+  'Forgets one subject and its history.',
   'Use it when {{ owner.name }} asks nixie to forget something.',
-  'It returns how many events and action results it erased. When mayLeaveQuotes is true, a record was damaged, so something that quotes the subject may stay. A forget has no undo.',
+  'It returns how many events it erased. Other items and earlier conversations stay. You cannot undo this.',
 ].join(' ');
 
 const FORGET_IMPACT = {
@@ -36,7 +36,7 @@ export function buildForgetEntry(kit: KernelOpsKit): KernelOperationEntry {
       widensAccess: kit.context.forgetKinds.get(request.subject.type) === 'widens',
     }),
     describe: (request) => ({
-      sentence: `Forget the ${request.subject.type} ${request.subject.id} and everything copied from it.`,
+      sentence: `Forget the ${request.subject.type} ${request.subject.id} permanently.`,
       fields: [],
     }),
     apply: async (tx, request) => {

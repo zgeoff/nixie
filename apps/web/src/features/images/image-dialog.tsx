@@ -15,7 +15,7 @@ export interface ImageDialogProps {
   readonly imageID: string;
   readonly search: ImagesSearch;
   readonly onClose: () => void;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 // The dialog takes the room under the page's bar, so nothing in it covers the menu.

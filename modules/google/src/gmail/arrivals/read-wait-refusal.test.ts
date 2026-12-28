@@ -41,7 +41,7 @@ test('it sets a wait for the mail of an account and of a thread', async () => {
   expect([every.kind, joined.kind]).toStrictEqual(['done', 'done']);
 });
 
-test('it ends a wait once you forgot its account', async () => {
+test('it keeps an existing wait when you forget its account', async () => {
   const ctx = await setupTest();
 
   await ctx.actInHome('threads.wait', {
@@ -56,7 +56,7 @@ test('it ends a wait once you forgot its account', async () => {
   const after = await ctx.act('threads.list-waits');
 
   expect(before).toMatchObject({ value: [{ match: { accountID: ctx.accountID } }] });
-  expect(after).toMatchObject({ value: [] });
+  expect(after).toMatchObject({ value: [{ match: { accountID: ctx.accountID } }] });
 });
 
 test('it refuses a wait on an account that you forgot, though another is connected', async () => {

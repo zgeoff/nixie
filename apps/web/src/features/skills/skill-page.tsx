@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatSkillPlace } from './format-skill-place.ts';
 import { formatVersion } from './format-version.ts';
@@ -22,7 +21,7 @@ export interface SkillPageProps {
 
 // One skill: its files, its switch, what you can do with it, and its history.
 export function SkillPage(props: SkillPageProps): ReactNode {
-  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const [forgotten, setForgotten] = useState<true | null>(null);
 
   const opened = useVisitRead({
     operation: 'skills.open',
@@ -35,10 +34,7 @@ export function SkillPage(props: SkillPageProps): ReactNode {
   if (forgotten !== null) {
     return (
       <main className={pageStyles.page}>
-        <p role="status">
-          The skill is forgotten.
-          {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
-        </p>
+        <p role="status">The skill is forgotten.</p>
         <AfterForgetLines />
         <Link className={pageStyles.link} to="/skills">
           Back to the skills
@@ -59,8 +55,8 @@ export function SkillPage(props: SkillPageProps): ReactNode {
       ) : null}
       {opened.isError || opened.data === undefined || opened.data === null ? null : (
         <SkillView
-          onForgotten={(mayLeaveQuotes) => {
-            setForgotten({ mayLeaveQuotes });
+          onForgotten={() => {
+            setForgotten(true);
           }}
           skill={opened.data}
         />
@@ -76,7 +72,7 @@ function pickInput(skillID: string): { skillID: string } | { name: string } {
 
 interface SkillViewProps {
   readonly skill: OpenedSkill;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 function SkillView(props: SkillViewProps): ReactNode {

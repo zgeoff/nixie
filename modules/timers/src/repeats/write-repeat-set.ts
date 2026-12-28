@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { repeatEventKinds, repeatSubjectType } from '../constants.ts';
 import { formatLocalDate } from '../schedule/format-local-date.ts';
 import { toFilledSchedule } from '../schedule/to-filled-schedule.ts';
+import { buildTimerReferences } from '../timers/build-timer-references.ts';
 import { writeTimerCancel } from '../timers/write-timer-cancel.ts';
 import type { NextTime, RepeatDraft, TimersScope } from '../types.ts';
 import { buildZoneParts } from '../zone/build-zone-parts.ts';
@@ -38,14 +39,14 @@ export async function writeRepeatSet(
   await tx.append({
     kind: repeatEventKinds.set,
     subject: { type: repeatSubjectType, id: draft.key },
-    copies: draft.copies ?? [],
+    references: buildTimerReferences(draft.subjects ?? []),
     clear: { topic: draft.topic, afterMs },
     payload: { schedule: z.json().parse(schedule), payload: draft.payload },
   });
 
   return writeRepeatArmed(tx, {
     repeat: { key: draft.key, topic: draft.topic },
-    copies: draft.copies ?? [],
+    subjects: draft.subjects ?? [],
     schedule,
     zone,
     payload: draft.payload,

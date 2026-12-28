@@ -29,16 +29,8 @@ export const forgetInput = z
 
 export type ForgetInput = z.infer<typeof forgetInput>;
 
-// A record a forgotten message copied. Forgetting the message leaves the record itself untouched.
-// sender is the name the app gave the receiver that delivered the copy.
-const sourceSchema = z.object({ sender: z.string(), type: z.string(), id: z.string() });
-
 export const forgetOutput = z.object({
   kind: z.literal('forgotten'),
-  sources: z.array(sourceSchema),
-
-  // a damaged record hid what it links to, so something that quotes the message may stay
-  mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
 export type Forgotten = z.infer<typeof forgetOutput>;

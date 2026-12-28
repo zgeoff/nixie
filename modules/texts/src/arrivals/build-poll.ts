@@ -180,7 +180,6 @@ async function writeArrival(
       numberID: parts.number.numberID,
     },
     payload: { from: text.from, body: text.body },
-    copies: [],
   });
 
   if (text.receivedAtMs < tx.nowMs - WAKES_WITHIN_MS) {
@@ -197,7 +196,6 @@ async function writeArrival(
     message: {
       key: text.providerID,
       value: { textID: subject.id, from: text.from, body: text.body },
-      copies: [subject],
     },
   });
 }

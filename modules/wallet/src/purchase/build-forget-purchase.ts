@@ -7,12 +7,12 @@ import type { WalletKit } from '../types.ts';
 import { purchaseInput } from './purchase-input.ts';
 import { readPurchaseFields } from './read-purchase-fields.ts';
 
-const forgetOutput = z.object({ mayLeaveQuotes: z.literal(true).exactOptional() });
+const forgetOutput = z.object({});
 
 export function buildForgetPurchase(kit: WalletKit) {
   return kit.operation({
     description:
-      'Forgets what a purchase bought, with the page that nixie kept of it. The amounts, the shop and the date stay, so each total stays right. Nothing brings the item back.',
+      'Forgets what a purchase bought. Its private checkout page goes too. The amounts, the shop and the date stay, so each total stays right. Nothing brings the item back.',
     input: purchaseInput,
     content: [],
     output: forgetOutput,
@@ -33,9 +33,9 @@ export function buildForgetPurchase(kit: WalletKit) {
         return refuseWallet('unknown-purchase', 'No purchase has that ID.');
       }
 
-      const erased = await tx.forget({ type: ITEM_SUBJECT_TYPE, id: purchase.item_id });
+      await tx.forget({ type: ITEM_SUBJECT_TYPE, id: purchase.item_id });
 
-      return erased.mayLeaveQuotes === true ? done({ mayLeaveQuotes: true }) : done({});
+      return done({});
     },
   });
 }

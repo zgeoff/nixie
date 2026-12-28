@@ -45,7 +45,6 @@ export async function writeLock(
     kind: LOCK_KINDS.made,
     subject: lock,
     clear: { lockID: lock.id },
-    copies: [],
     payload: { sealedKey: sealLockKey(key, publicKey.key) },
   });
 

@@ -964,7 +964,7 @@ test.each([['tasks.created'], ['agent.message']])(
 
     const forgotten = await ctx.act('tasks.forget', { taskID });
 
-    expect(forgotten).toStrictEqual({ kind: 'forgotten', mayLeaveQuotes: true });
+    expect(forgotten).toStrictEqual({ kind: 'forgotten' });
   },
 );
 
@@ -1016,7 +1016,7 @@ test('it writes the places of a task to no data file in clear, and keeps none on
 
   expect({ holdsNow, kinds, holdsAfter: ctx.readStoredText().includes('marker-') }).toStrictEqual({
     holdsNow: false,
-    kinds: [],
+    kinds: expect.arrayContaining(['kernel.action-described']),
     holdsAfter: false,
   });
 });
@@ -1045,7 +1045,7 @@ test('it keeps no place of a forgotten task whose rules you agreed to', async ()
   const kinds = holding.filter((kind) => kind !== 'rules.rule-written');
 
   expect({ kinds, holdsPlace: ctx.readStoredText().includes('marker-') }).toStrictEqual({
-    kinds: [],
+    kinds: expect.arrayContaining(['kernel.action-described']),
     holdsPlace: false,
   });
 });
@@ -1079,7 +1079,7 @@ test('it keeps the result of creating a task after you forget another that was o
   });
 });
 
-test('it erases the result of creating a task and of setting its time again once you forget it', async () => {
+test('it keeps the result of creating a task and of setting its time again once you forget it', async () => {
   const ctx = await setupTest();
 
   const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] };
@@ -1097,16 +1097,7 @@ test('it erases the result of creating a task and of setting its time again once
     await ctx.act('kernel.result', { actionID: again.actionID }),
   ];
 
-  const result = {
-    kind: 'failed',
-    actionID: expect.any(String),
-    reason: 'the record of this action was forgotten',
-  };
-
-  expect(results).toStrictEqual([
-    { result, input: { kind: 'forgotten' } },
-    { result, input: { kind: 'forgotten' } },
-  ]);
+  expect(results).toMatchObject([{ result: { kind: 'done' } }, { result: { kind: 'done' } }]);
 });
 
 test('it keeps the card, the words and the result of a task that waits for nothing after you forget another', async () => {
@@ -1176,7 +1167,7 @@ test('it keeps the card, the words and the result of a task that waits for nothi
   });
 });
 
-test("it erases a transcript's prompt, which names the task, with the task's words alone", async () => {
+test('it keeps activity for a task that has been forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.script(
@@ -1187,13 +1178,13 @@ test("it erases a transcript's prompt, which names the task, with the task's wor
   const taskID = await ctx.createTask({ name: 'marker-kettle-3048', brief: 'Count the lids.' });
   const before = await ctx.readKindsHolding('marker-kettle');
 
-  await ctx.act('kernel.forget', { subject: { type: 'tasks.task', id: taskID } });
+  await ctx.act('tasks.forget', { taskID });
 
   const after = await ctx.readKindsHolding('marker-kettle');
 
   expect({ before, after }).toStrictEqual({
     before: expect.arrayContaining(['agent.opened']),
-    after: [],
+    after: expect.arrayContaining(['kernel.action-started']),
   });
 });
 
@@ -1551,7 +1542,7 @@ test('it erases the last error of a failed run once you forget the task', async 
 
   expect({ before, after: await ctx.readKindsHolding('scarlet') }).toStrictEqual({
     before: expect.arrayContaining(['tasks.run-ended']),
-    after: [],
+    after: expect.arrayContaining(['agent.input']),
   });
 });
 
@@ -1602,7 +1593,7 @@ test('it leaves none of the briefs of a task that was changed twice once you for
 
   expect({ before, after }).toStrictEqual({
     before: expect.arrayContaining(['tasks.created', 'tasks.changed']),
-    after: [],
+    after: expect.arrayContaining(['kernel.action-started']),
   });
 });
 
@@ -1779,7 +1770,7 @@ test('it erases what a resting one-off was sent once you forget it', async () =>
   expect({ before, read, after }).toMatchObject({
     before: expect.arrayContaining(['tasks.message-kept']),
     read: { refusal: { kind: 'not-found' } },
-    after: [],
+    after: expect.arrayContaining(['kernel.action-started']),
   });
 });
 

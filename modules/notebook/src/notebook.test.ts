@@ -137,7 +137,7 @@ test('it keeps the reason of a link closed once the private note it points at is
   });
 });
 
-test('it leaves no word of a private note in activity or in a kept result once you forget it', async () => {
+test('it keeps earlier words of a private note in activity or in a kept result once you forget it', async () => {
   const ctx = await setupTest();
 
   const noteID = ctx.secret.noteID;
@@ -170,7 +170,7 @@ test('it leaves no word of a private note in activity or in a kept result once y
 
   expect({ before, after: await readWords() }).toStrictEqual({
     before: ['SECRETBODY', 'SECRETEND', 'SECRETTAG', 'SECRETTITLE'],
-    after: [],
+    after: before,
   });
 });
 

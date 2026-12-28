@@ -77,7 +77,7 @@ async function setupTest() {
         tx.append({
           kind: 'post.board-opened',
           subject: tx.newSubject('post.board'),
-          copies: [],
+
           payload: {},
         }),
       ),
@@ -143,7 +143,7 @@ test('it keeps the error of a receiver that threw out of the database file', asy
   ]);
 });
 
-test('it erases each wait of a notice when its action is forgotten', async () => {
+test('it keeps each wait of a notice when its action is forgotten', async () => {
   const ctx = await setupTest();
   const board = await ctx.openBoard();
   const actionID = await ctx.refuseLate(board.eventID);
@@ -161,8 +161,8 @@ test('it erases each wait of a notice when its action is forgotten', async () =>
   const waits = await ctx.readWaitPayloads();
 
   expect(waits).toStrictEqual([
-    { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
-    { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+    expect.objectContaining({ kind: 'present' }),
+    expect.objectContaining({ kind: 'present' }),
   ]);
 });
 

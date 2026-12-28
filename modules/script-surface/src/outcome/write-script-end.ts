@@ -49,17 +49,12 @@ export async function writeScriptEnd(
     pictures: script.heard.flatMap((call) => (call.picture === undefined ? [] : [call.picture])),
   };
 
-  const copies = [
-    { type: SCRIPT_SUBJECT_TYPE, id: scriptID },
-    { type: 'kernel.action', id: row.action_id },
-  ];
-
   const references = collectOutcomeReferences(did);
 
   await tx.append({
     kind: SCRIPT_KINDS.reported,
     subject: outcome,
-    copies,
+
     references,
     clear: { scriptID, state: end.state, isTold },
 
@@ -77,8 +72,6 @@ export async function writeScriptEnd(
               key: outcome.id,
               value: { state: end.state, ...words, pictures },
 
-              // It repeats the outcome, so a forget of what the outcome came from takes it too.
-              copies: [outcome, ...copies, ...references.map((reference) => reference.target)],
               wake: true,
               givenBy: starterID,
             });
@@ -164,21 +157,8 @@ async function readUnheardCalls(
 
   const ended = await tx.readEndedActions({ type: SCRIPT_SUBJECT_TYPE, id: scriptID });
 
-  const unheard = collectUnheardCalls(
+  return collectUnheardCalls(
     ended,
     new Set(heard.flatMap((call) => (call.action_id === null ? [] : [call.action_id]))),
   );
-
-  const kept: UnheardCall[] = [];
-
-  // No later forget would reach an outcome that quotes what is forgotten by now.
-  for (const call of unheard) {
-    const isForgotten = await tx.readIsErased({ type: 'kernel.action', id: call.actionID });
-
-    if (!isForgotten) {
-      kept.push(call);
-    }
-  }
-
-  return kept;
 }

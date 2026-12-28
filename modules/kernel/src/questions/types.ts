@@ -87,9 +87,6 @@ export interface QuestionDraft {
 
   // The subjects the held action uses, as its impact named them.
   readonly uses?: readonly SubjectRef[];
-
-  // The subjects the description was drawn from, so a forget of one erases it here too.
-  readonly copies?: readonly SubjectRef[];
 }
 
 export interface ClaimRequest {
@@ -114,9 +111,6 @@ export type Claim =
 interface ClaimedQuestion {
   readonly kind: 'claimed';
   readonly row: QuestionRow;
-
-  // The subjects the approved card was drawn from, or none for an answer that approves no card.
-  readonly reads: readonly SubjectRef[];
 }
 
 // A subject in the cause of the actions asked about, or one that they use.

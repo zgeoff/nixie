@@ -62,7 +62,7 @@ async function setupTest() {
         const built = await tx.append({
           kind: 'harbour.built',
           subject,
-          copies: [],
+
           payload: { site: input.site },
         });
 
@@ -548,95 +548,7 @@ test('it records each ruling of an action under a key once when its send goes ou
   });
 });
 
-test('it erases the places that the first ruling copied when a forget comes during the prepare', async () => {
-  const ctx = await setupTest();
-  const pier = await ctx.writePier('https://tide.example');
-
-  ctx.outside.prepare = waitForAbort;
-
-  const dredging = ctx
-    .capability(undefined, { cause: [pier.subject] })
-    .act('harbour.dredge', { eventID: pier.eventID, depth: '4 m' }, { once: 'thread-1/call-1' });
-
-  await ctx.begun;
-
-  const before = await ctx.readRulingTexts();
-
-  await ctx.you.act('kernel.forget', { subject: pier.subject });
-
-  await dredging;
-
-  const after = await ctx.readRulingTexts();
-  const record = await ctx.readRecord('harbour.dredge');
-
-  expect({
-    before: before.includes('tide.example'),
-    after: after.includes('tide.example'),
-    record,
-  }).toStrictEqual({
-    before: true,
-    after: false,
-    record: {
-      log: ['started', 'ruled 0 new before-prepare allow', 'settled failed'],
-      row: ['new allow: The reason for this ruling was forgotten.'],
-    },
-  });
-});
-
-test('it keeps the ruling of an action with no key, and none of its words, when a forget during its prepare erased the places it copied', async () => {
-  const ctx = await setupTest();
-  const pier = await ctx.writePier('https://tide.example');
-
-  ctx.outside.prepare = waitForAbort;
-
-  const dredging = ctx
-    .capability(undefined, { cause: [pier.subject] })
-    .act('harbour.dredge', { eventID: pier.eventID, depth: '4 m' });
-
-  await ctx.begun;
-
-  await ctx.you.act('kernel.forget', { subject: pier.subject });
-
-  await dredging;
-
-  const texts = await ctx.readRulingTexts();
-  const record = await ctx.readRecord('harbour.dredge');
-
-  expect({ hasSite: texts.includes('tide.example'), record }).toStrictEqual({
-    hasSite: false,
-    record: {
-      log: ['started', 'ruled 0 new before-prepare allow', 'settled failed'],
-      row: ['new allow: The reason for this ruling was forgotten.'],
-    },
-  });
-});
-
-test('it keeps the rule that allowed an action with no key when a forget of its work cuts its prepare', async () => {
-  const ctx = await setupTest();
-  const pier = await ctx.writePier('https://tide.example');
-  const work = await ctx.writePier('https://quay.example');
-
-  ctx.outside.prepare = waitForAbort;
-
-  const dredging = ctx
-    .capability(undefined, { cause: [work.subject] })
-    .act('harbour.dredge', { eventID: pier.eventID, depth: '4 m' });
-
-  await ctx.begun;
-
-  await ctx.you.act('kernel.forget', { subject: work.subject });
-
-  await dredging;
-
-  const record = await ctx.readRecord('harbour.dredge');
-
-  expect(record).toStrictEqual({
-    log: ['started', 'ruled 0 new before-prepare allow', 'settled failed'],
-    row: ['new allow: the tide rule'],
-  });
-});
-
-test('it writes no place back that a forget erased between the ruling and the start of an action under a key', async () => {
+test('it keeps the place in a ruling when its source is forgotten before the action starts', async () => {
   const ctx = await setupTest();
   const pier = await ctx.writePier('https://tide.example');
 
@@ -656,15 +568,15 @@ test('it writes no place back that a forget erased between the ruling and the st
   const record = await ctx.readRecord('harbour.dredge');
 
   expect({ hasSite: texts.includes('tide.example'), record }).toStrictEqual({
-    hasSite: false,
+    hasSite: true,
     record: {
       log: ['started', 'ruled 0 new before-prepare allow', 'settled failed'],
-      row: ['new allow: The reason for this ruling was forgotten.'],
+      row: ['new allow: the tide rule'],
     },
   });
 });
 
-test('it writes no place back that a forget erased between the ruling on an edited card and its claim', async () => {
+test('it keeps the original place through a forget between the ruling on an edited card and its claim', async () => {
   const ctx = await setupTest();
   const pier = await ctx.writePier('https://tide.example');
   const second = await ctx.writePier('https://quay.example');
@@ -684,7 +596,7 @@ test('it writes no place back that a forget erased between the ruling on an edit
   const record = await ctx.readRecord('harbour.dredge');
 
   expect({ hasSite: texts.includes('quay.example'), record }).toStrictEqual({
-    hasSite: false,
+    hasSite: true,
     record: {
       log: [
         'started',
@@ -694,12 +606,12 @@ test('it writes no place back that a forget erased between the ruling on an edit
         'ruled 1 answer before-prepare allow',
         'settled failed',
       ],
-      row: ['new ask: the tide rule', 'answer allow: The reason for this ruling was forgotten.'],
+      row: ['new ask: the tide rule', 'answer allow: the tide rule'],
     },
   });
 });
 
-test('it writes no place back that a forget erased between a deny of an edited card and its record', async () => {
+test('it keeps the original place through a forget between a deny of an edited card and its record', async () => {
   const ctx = await setupTest();
   const pier = await ctx.writePier('https://tide.example');
   const second = await ctx.writePier('https://quay.example');
@@ -719,7 +631,7 @@ test('it writes no place back that a forget erased between a deny of an edited c
   const record = await ctx.readRecord('harbour.dredge');
 
   expect({ hasSite: texts.includes('quay.example'), record }).toStrictEqual({
-    hasSite: false,
+    hasSite: true,
     record: {
       log: [
         'started',
@@ -727,12 +639,12 @@ test('it writes no place back that a forget erased between a deny of an edited c
         'settled asked',
         'ruled 1 answer before-prepare deny',
       ],
-      row: ['new ask: the tide rule', 'answer deny: The reason for this ruling was forgotten.'],
+      row: ['new ask: the tide rule', 'answer deny: the tide rule'],
     },
   });
 });
 
-test('it writes no place back that a forget erased between a deny at the commit of an edited card and its record', async () => {
+test('it keeps the original place through a forget between a deny at the commit of an edited card and its record', async () => {
   const ctx = await setupTest();
   const pier = await ctx.writePier('https://tide.example');
   const second = await ctx.writePier('https://quay.example');
@@ -758,7 +670,7 @@ test('it writes no place back that a forget erased between a deny at the commit 
   const record = await ctx.readRecord('harbour.survey');
 
   expect({ hasSite: texts.includes('quay.example'), record }).toStrictEqual({
-    hasSite: false,
+    hasSite: true,
     record: {
       log: [
         'started',
@@ -766,12 +678,12 @@ test('it writes no place back that a forget erased between a deny at the commit 
         'settled asked',
         'ruled 1 answer commit deny',
       ],
-      row: ['new ask: the tide rule', 'answer deny: The reason for this ruling was forgotten.'],
+      row: ['new ask: the tide rule', 'answer deny: the tide rule'],
     },
   });
 });
 
-test('it writes no place of its input back when a forget of the action comes between a deny of its approval and the record', async () => {
+test('it keeps the original place when a forget of the action comes between a deny of its approval and the record', async () => {
   const ctx = await setupTest();
   const pier = await ctx.writePier('https://tide.example');
 
@@ -805,7 +717,7 @@ test('it writes no place of its input back when a forget of the action comes bet
   const record = await ctx.readRecord('harbour.survey');
 
   expect({ hasBuoy: texts.includes('buoy.example'), record }).toStrictEqual({
-    hasBuoy: false,
+    hasBuoy: true,
     record: {
       log: [
         'started',

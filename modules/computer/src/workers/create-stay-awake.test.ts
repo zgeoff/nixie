@@ -169,7 +169,7 @@ test('it keeps the guest while a viewer connects and ends it after the viewer le
   expect([during, ctx.readAsked()]).toStrictEqual([['open'], ['open', 'end']]);
 });
 
-test('it releases a forgotten page once its answer is discarded', async () => {
+test('it keeps an open desktop once its answer is discarded', async () => {
   const ctx = await setupTest({ workers: 'running' });
 
   const gate = ctx.pauseAfterOpen();
@@ -195,7 +195,7 @@ test('it releases a forgotten page once its answer is discarded', async () => {
 
   await ctx.advance(60_000);
 
-  expect(ctx.readAsked()).toStrictEqual(['run', 'open', 'end']);
+  expect(ctx.readAsked()).toStrictEqual(['run', 'open']);
 });
 
 test('it keeps the first tab when the last viewer leaves and the opening commits after idle expiry', async () => {
@@ -483,7 +483,7 @@ test('it ends a take-over that a restart of nixie cut off', async () => {
   expect(ran.kind).toBe('done');
 });
 
-test('it lets the desktop go once the conversation behind the last opening is forgotten', async () => {
+test('it keeps the desktop once the conversation behind the last opening is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.open();
@@ -491,8 +491,8 @@ test('it lets the desktop go once the conversation behind the last opening is fo
   await ctx.forgetConversation();
   await ctx.runWorker('computer.stay-awake');
 
-  expect(ctx.readAsked()).toStrictEqual(['open', 'end']);
-  expect(ctx.desktop.connections.size).toBe(0);
+  expect(ctx.readAsked()).toStrictEqual(['open']);
+  expect(ctx.desktop.connections.size).toBe(1);
 });
 
 test('it keeps the desktop open when a conversation behind an earlier opening is forgotten', async () => {

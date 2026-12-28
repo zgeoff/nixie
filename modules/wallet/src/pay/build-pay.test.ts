@@ -288,7 +288,7 @@ test('it keeps a page whose total changed, types nothing and keeps no purchase',
   });
 });
 
-test('it leaves nothing of what a refused payment was for once you forget the payment', async () => {
+test('it keeps the checkout record when only the refused action is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.checkouts.show({ viewID: 'vue_1', nowShows: '9.00 EUR', text: 'Pay 9.00 EUR' });
@@ -312,7 +312,7 @@ test('it leaves nothing of what a refused payment was for once you forget the pa
     after: { hasItem: words.includes('marrows'), files: ctx.countKeptFiles() },
   }).toStrictEqual({
     before: { hasItem: true, files: 1 },
-    after: { hasItem: false, files: 0 },
+    after: { hasItem: true, files: 1 },
   });
 });
 

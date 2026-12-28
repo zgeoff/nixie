@@ -216,7 +216,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       current.parts.garden.messages.deliver(tx.wired, threadID, 'nudge', {
         key: `nudge/${key}`,
         value: {},
-        copies: [],
+
         wake: true,
       }),
     );
@@ -365,7 +365,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
         current.parts.garden.messages.deliver(tx.wired, threadID, 'freshStart', {
           key: 'fresh',
           value: {},
-          copies: [],
+
           wake: false,
         }),
       );
@@ -377,7 +377,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
         current.parts.garden.messages.deliver(tx.wired, threadID, 'report', {
           key: words,
           value: { words },
-          copies: [],
+
           wake: false,
         }),
       );
@@ -432,7 +432,10 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
               outcome: 'done',
             },
             payload: { input: null, result: 'dry '.repeat(200) },
-            copies: [{ type: 'moments.moment', id: momentID }],
+            references: [{ type: 'moments.moment', id: momentID }].map((target) => ({
+              role: 'copies',
+              target,
+            })),
           });
         }
       });

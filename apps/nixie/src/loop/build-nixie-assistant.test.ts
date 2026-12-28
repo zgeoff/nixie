@@ -1010,7 +1010,7 @@ test('it tells the conversation once that the owner rejected a held call, across
   expect(told).toHaveLength(1);
 });
 
-test('it tells the conversation what the owner decided after a forget renews the transcript', async () => {
+test('it tells the conversation what the owner decided without clearing the transcript', async () => {
   const ctx = await setupTest([
     { text: 'I will water the ferns.' },
     { text: 'Good, the skill is saved.' },
@@ -1040,10 +1040,10 @@ test('it tells the conversation what the owner decided after a forget renews the
   expect({
     hasFerns: texts.some((text) => text.includes('Remind me to water the ferns.')),
     notices: texts.filter((text) => text.includes('Your human approved it at ')).length,
-  }).toStrictEqual({ hasFerns: false, notices: 1 });
+  }).toStrictEqual({ hasFerns: true, notices: 1 });
 });
 
-test('it tells the model to check again after a forget takes the calls of the turn in progress', async () => {
+test('it continues the turn without rebuilding after a forget', async () => {
   const gate = Promise.withResolvers<void>();
 
   const ctx = await setupTest([
@@ -1075,20 +1075,12 @@ test('it tells the model to check again after a forget takes the calls of the tu
     expect(ctx.requests).toHaveLength(4);
   });
 
-  expect(ctx.requests[3]?.messages).toStrictEqual([
-    {
-      role: 'user',
-      text: expect.stringContaining(
-        '\n- Your context was rebuilt after a forget, so your earlier tool calls and their results are gone. Check again before you rely on one. Earlier history is in the event log.\n',
-      ),
-    },
-    { role: 'user', text: expect.stringContaining('I will water the ferns.') },
-    { role: 'user', text: expect.stringContaining('What time is it?') },
-    { role: 'user', text: expect.stringContaining('Your human forgot message ') },
-  ]);
+  expect(JSON.stringify(ctx.requests[3]?.messages)).not.toContain(
+    'Your context was rebuilt after a forget',
+  );
 });
 
-test('it keeps the words of a forgotten action out of its row and what the model reads next', async () => {
+test('it keeps the words of a forgotten action out of its row and keeps the transcript', async () => {
   const ctx = await setupTest([
     {
       toolUses: [
@@ -1125,7 +1117,7 @@ test('it keeps the words of a forgotten action out of its row and what the model
     before: 'Write a note',
     after: null,
     rowID: written.id,
-    inRequest: false,
+    inRequest: true,
   });
 });
 
@@ -2666,7 +2658,7 @@ test('it keeps no result with the words of a subject that was forgotten, written
     isSameSubject: true,
     first: true,
     second: true,
-    hasMarker: false,
+    hasMarker: true,
   });
 });
 
@@ -2713,7 +2705,7 @@ test.each([
   expect(set).toMatchObject(row.expected);
 });
 
-test("it leaves a forgotten reminder's words out of the conversation's next request", async () => {
+test('it keeps earlier words about a forgotten reminder in the next request', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Nothing else is due.' }]);
   const reminderID = await ctx.setReminder('Call the plumber', ctx.readNowMs() + 60_000);
 
@@ -2735,7 +2727,7 @@ test("it leaves a forgotten reminder's words out of the conversation's next requ
   expect({
     asks: nextRequest.includes('Anything else?'),
     remindsOfPlumber: nextRequest.includes('Call the plumber'),
-  }).toStrictEqual({ asks: true, remindsOfPlumber: false });
+  }).toStrictEqual({ asks: true, remindsOfPlumber: true });
 });
 
 test('it shows you the program of a code run before you approve it, and keeps it from every search a task makes', async () => {

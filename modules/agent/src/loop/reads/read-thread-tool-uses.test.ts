@@ -231,7 +231,7 @@ test('it cuts a known secret out of the input and the result while both are whol
   ]);
 });
 
-test('it keeps the name and outcome of a call whose words were forgotten', async () => {
+test('it keeps the recorded tool use when its action goes', async () => {
   const ctx = await setupTest();
 
   ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Done.' });
@@ -248,7 +248,7 @@ test('it keeps the name and outcome of a call whose words were forgotten', async
 
   expect(
     after.calls.map((call) => [call.name, call.outcome, call.input, call.result]),
-  ).toStrictEqual([['garden_dig', 'done', null, null]]);
+  ).toStrictEqual([['garden_dig', 'done', '{"bed":"north"}', 'The north bed is dug.']]);
 });
 
 test('it reads no calls and no transcript of a thread whose transcript was erased', async () => {

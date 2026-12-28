@@ -9,7 +9,6 @@ import { buildDefinitionsDigest } from './build-definitions-digest.ts';
 import { pickDefinitions } from './pick-definitions.ts';
 import { pickStartingDefinitions } from './pick-starting-definitions.ts';
 import { collectOpenTurn } from './pick-step.ts';
-import { readCurrentBlocks } from './read-current-blocks.ts';
 import { readTurnContext } from './read-turn-context.ts';
 import { toStoredTool } from './to-stored-tool.ts';
 import type { Definitions, Moved, StepRun } from './types.ts';
@@ -43,20 +42,8 @@ export async function runOpening(
   const silentEnd = starting.tools.slice(-1);
 
   await run.ctx.write(async (tx) => {
-    const blocks = await readCurrentBlocks(tx, threadID, context);
-
-    if (blocks === null) {
-      return;
-    }
-
-    const status = blocks.filter((block) => block.isStatus === true);
-    const given = blocks.filter((block) => block.isStatus !== true);
-
-    // The prompt may name what the thread works for, such as by its name, so forgetting that erases the
-    // prompt too.
-    const named = run.thread.cause.filter(
-      (subject) => subject.id !== threadID && subject.id !== run.thread.scopeID,
-    );
+    const status = context.blocks.filter((block) => block.isStatus === true);
+    const given = context.blocks.filter((block) => block.isStatus !== true);
 
     const ended = await readNewestOpening(tx, threadID);
 
@@ -82,8 +69,8 @@ export async function runOpening(
           waiting: [...group.waiting],
         })),
       },
-      copies: [...named, ...status.flatMap((block) => block.sources)],
-      references: status.length === 0 ? [] : context.repeated,
+      references:
+        status.length === 0 ? [] : context.quotes.map((target) => ({ role: 'quotes', target })),
     });
 
     await run.runtime.hearOpened(tx.wired, {
@@ -95,8 +82,8 @@ export async function runOpening(
       await writeContext(tx, {
         threadID,
         turnID,
-        repeated: context.repeated,
         blocks: given,
+        quotes: context.quotes,
         zone: run.runtime.timeZone,
       });
     }

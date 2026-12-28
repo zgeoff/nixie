@@ -11,10 +11,7 @@ export interface TimerDraft {
   // IDs only. The service keeps it until the timer fires and hands it back in Due.
   readonly payload: JsonObject;
 
-  // The subjects that this timer serves. Each timer event names them as copies, so forgetting one
-  // erases the timer's events too. In a pause of all of nixie the timer comes only when the user let
-  // one of them through.
-  readonly copies?: readonly SubjectRef[];
+  readonly subjects?: readonly SubjectRef[];
 }
 
 export type TimerReferences = NonNullable<NewEvent['references']>;
@@ -33,7 +30,7 @@ export interface Timers {
   readonly cancel: WiredPort<[key: string], CancelTimer>;
 
   // A time that repeats. The same key with another schedule replaces it. With the same one it keeps
-  // the start date, a skip, a moved time and the next time, and takes the new payload and copies. The
+  // the start date, a skip, a moved time and the next time, and takes the new payload and subjects. The
   // caller checks the schedule first, so a user hears what is wrong with it.
   readonly repeat: WiredPort<[repeat: RepeatDraft], NextTime>;
 
@@ -85,7 +82,7 @@ export interface RepeatDraft {
   // same.
   readonly schedule: RepeatSchedule;
   readonly payload: JsonObject;
-  readonly copies?: readonly SubjectRef[];
+  readonly subjects?: readonly SubjectRef[];
 
   // Count missed times from this instant. A missing or future instant counts from now.
   readonly afterMs?: number;
@@ -121,7 +118,7 @@ export interface Due {
   readonly payload: JsonObject;
 
   // The subjects the timer serves, for whoever sets another from this one.
-  readonly copies: readonly SubjectRef[];
+  readonly subjects: readonly SubjectRef[];
 
   // How many earlier times of a repeat went by unheard, such as while nixie was off.
   readonly missed: number;
@@ -187,8 +184,8 @@ interface TimerTable {
   attempts: number;
   state: TimerState;
 
-  // JSON: the subjects it copies.
-  copies: string;
+  // JSON: the subjects it serves.
+  subjects: string;
 }
 
 interface RepeatTable {
@@ -215,8 +212,8 @@ interface RepeatTable {
   // The user's zone it was armed in, or null for a schedule in a zone of its own.
   zone: string | null;
 
-  // JSON: the subjects it copies.
-  copies: string;
+  // JSON: the subjects it serves.
+  subjects: string;
 }
 
 // The times that came late or passed.
@@ -251,7 +248,7 @@ export interface TimerRow {
   readonly nextTryAtMs: number;
   readonly attempts: number;
   readonly state: TimerState;
-  readonly copies: readonly SubjectRef[];
+  readonly subjects: readonly SubjectRef[];
 }
 
 // The outcome of one call to a handler, as the delivery saw it.

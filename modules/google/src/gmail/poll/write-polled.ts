@@ -109,7 +109,6 @@ async function writeArrival(
         from: facts.from,
         subject: facts.subject,
       },
-      copies: [{ type: MESSAGE_SUBJECT_TYPE, id: messageID }, account],
     },
   });
 

@@ -133,7 +133,7 @@ export function createTimerUse<S extends Scope>(options: TimerUseOptions<S>): Ti
             dueAtMs: due.dueAtMs,
             attempt: due.attempt,
             payload: due.payload,
-            copies: due.copies,
+            subjects: due.subjects,
             missed: due.missed,
           });
 

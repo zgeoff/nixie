@@ -10,11 +10,9 @@ import {
   PROVIDER_KEEPS_FORGOTTEN_TEXT,
   REPEATS_KEEP_FORGOTTEN_TEXT,
 } from '../../system/forget/constants.ts';
-import { ForgetLines } from '../../system/forget/forget-lines.tsx';
-import { useForgetPlan } from '../../system/forget/use-forget-plan.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { NOTEBOOK_READS, NOTE_SUBJECT_TYPE } from './constants.ts';
+import { NOTEBOOK_READS } from './constants.ts';
 import { formatForgetQuestion } from './format-forget-question.ts';
 import type { ReadNote } from './types.ts';
 
@@ -27,7 +25,7 @@ export interface NoteForgetConfirmationProps {
   // the newest version the page knows of now
   readonly newestVersion: number | null;
   readonly onClosed: () => void;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 // Forgets the whole note, at the version you were asked about, so nothing written since goes unseen.
@@ -36,7 +34,6 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
   const press = usePress('notebook.forget', asked?.newestVersion ?? null);
   const isCatchingUp = useCatchingUp('notebook.read');
   const queryClient = useQueryClient();
-  const plan = useForgetPlan({ type: NOTE_SUBJECT_TYPE, id: props.noteID }).data;
 
   const forget = useMutation({
     mutationFn: () =>
@@ -44,8 +41,8 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
         noteID: props.noteID,
         ...(asked === null ? {} : { version: asked.newestVersion }),
       }),
-    onSuccess: (result) => {
-      props.onForgotten(result.mayLeaveQuotes === true);
+    onSuccess: () => {
+      props.onForgotten();
 
       // each of them can hold its title or its text
       for (const operation of NOTEBOOK_READS) {
@@ -75,9 +72,8 @@ export function NoteForgetConfirmation(props: NoteForgetConfirmationProps): Reac
             {formatForgetQuestion(asked)} {REPEATS_KEEP_FORGOTTEN_TEXT}{' '}
             {PROVIDER_KEEPS_FORGOTTEN_TEXT} {BACKUPS_KEEP_FORGOTTEN_TEXT}
           </span>
-          <ForgetLines plan={plan} />
           <button
-            disabled={plan === undefined || isCatchingUp || forget.isPending}
+            disabled={isCatchingUp || forget.isPending}
             onClick={() => {
               forget.mutate();
             }}

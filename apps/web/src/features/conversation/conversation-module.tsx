@@ -8,7 +8,6 @@ import { buildPostInput } from './build-post-input.ts';
 import { ConversationProvider } from './conversation-provider.tsx';
 import { Conversation } from './conversation.tsx';
 import { describeConversationFile } from './describe-conversation-file.ts';
-import { describeMessageForget } from './describe-message-forget.ts';
 import { nameConversationSubject } from './name-conversation-subject.ts';
 import { readConversationSearch } from './read-conversation-search.ts';
 
@@ -28,7 +27,6 @@ export const conversationModule: WebModule<'conversation'> = {
   ],
   subjects: { types: ['threads.thread', MESSAGE_SUBJECT_TYPE], name: nameConversationSubject },
   forgets: (subject) => ({ operation: 'conversation.forget', input: { messageID: subject.id } }),
-  describeForget: describeMessageForget,
   describeFile: describeConversationFile,
   erasingOperations: ['conversation.forget'],
   timerTriggers: ['conversation.quiet'],

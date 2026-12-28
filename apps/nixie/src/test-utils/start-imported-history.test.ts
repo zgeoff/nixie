@@ -131,7 +131,7 @@ test('it keeps the v1 name of a picture when a v1 widget is written anew', async
   expect(written).toStrictEqual({ widgetID: 'tidewidget', revision: 3 });
 });
 
-test("it takes a v1 widget's copy of a picture with the picture that you forget", async () => {
+test("it keeps a v1 widget's copy of a picture with the picture that you forget", async () => {
   const ctx = await setupTest();
   const heron = await ctx.readImage('img_heron1');
 
@@ -142,16 +142,10 @@ test("it takes a v1 widget's copy of a picture with the picture that you forget"
     revision: 2,
   });
 
-  expect(published).toMatchObject({
-    kind: 'refused',
-    refusal: {
-      kind: 'bad-widget',
-      problems: expect.arrayContaining(['A picture of the widget is gone. Take it out of images.']),
-    },
-  });
+  expect(published).toMatchObject({ instanceIDs: expect.any(Array), screenIDs: expect.any(Array) });
 });
 
-test("it takes a v1 widget's copy of a photo with the message that you forget", async () => {
+test("it keeps a v1 widget's copy of a photo with the message that you forget", async () => {
   const ctx = await setupTest();
 
   await ctx.forgetMessage('SYNTH-alpha');
@@ -161,13 +155,7 @@ test("it takes a v1 widget's copy of a photo with the message that you forget", 
     revision: 2,
   });
 
-  expect(published).toMatchObject({
-    kind: 'refused',
-    refusal: {
-      kind: 'bad-widget',
-      problems: expect.arrayContaining(['A picture of the widget is gone. Take it out of images.']),
-    },
-  });
+  expect(published).toMatchObject({ instanceIDs: expect.any(Array), screenIDs: expect.any(Array) });
 });
 
 test('it reads an older revision of a v1 widget, with the text of its page', async () => {

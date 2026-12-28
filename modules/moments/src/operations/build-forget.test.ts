@@ -31,14 +31,14 @@ test('it erases a moment and every copy it holds, and leaves the conversation as
       .map((event) => event.texts),
   }).toMatchObject({
     before: expect.arrayContaining(['log: moments.moment-written', 'log: moments.moment-edited']),
-    after: [],
+    after: expect.arrayContaining(['log: kernel.action-started']),
     read: { kind: 'refused', refusal: { kind: 'not-found' } },
     words: [{ text: 'It is dry.' }],
     copies: [[]],
   });
 });
 
-test('it erases what the conversation was told of a moment that a task kept, and tells it of the forget', async () => {
+test('it keeps what the conversation was told of a moment that a task kept, and tells it of the forget', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('Draw the plan.', 'plan');
   const kept = await ctx.keep(message, message, { threadID: 'plan' });
@@ -47,7 +47,10 @@ test('it erases what the conversation was told of a moment that a task kept, and
 
   const told = await ctx.readTold();
 
-  expect(told).toStrictEqual([null, `Robin forgot moment ${kept.momentID}`]);
+  expect(told).toStrictEqual([
+    expect.stringContaining('Water'),
+    `Robin forgot moment ${kept.momentID}`,
+  ]);
 });
 
 test('it refuses a forget made from an older version', async () => {
@@ -82,7 +85,7 @@ test.each([
   ['a title that you gave', 'you', 'moments.edit', 'title'],
   ['a title that the thread gave', 'home', 'moments.edit', 'title'],
 ])(
-  'it erases %s from the record of the action that wrote it',
+  'it keeps %s in the record of the action that wrote it',
   async (_words, caller, operation, field) => {
     const ctx = await startMomentHost();
     const message = await ctx.post('How is the bean bed?');
@@ -99,7 +102,7 @@ test.each([
 
     expect({ before: traces.before, after: traces.after }).toStrictEqual({
       before: expect.arrayContaining(['log: kernel.action-started']),
-      after: [],
+      after: expect.arrayContaining(['log: kernel.action-started']),
     });
   },
 );

@@ -276,7 +276,6 @@ export async function startImagesHost(
         seenDescriptionVersion: card.description.version,
       }),
     refreshModels: () => running.host.runWorker('images.catalogues'),
-    followSources: () => running.host.runWorker('images.follow-sources'),
     restart: async () => {
       current.parts = createParts();
 

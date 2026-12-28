@@ -289,7 +289,7 @@ test('it makes a file only its owner reads, with nothing beside it', async () =>
   });
 });
 
-test('it writes a message you forgot once a turn read it as a gap with none of its words', async () => {
+test('it exports a forgotten message as a gap and keeps the separate transcript', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.start();
 
@@ -313,7 +313,7 @@ test('it writes a message you forgot once a turn read it as a gap with none of i
   await nixie.you.act('conversation.forget', { messageID: posted.value.messageID });
   await ctx.exportLog(nixie);
 
-  expect(ctx.readBytes().includes('under the blue pot')).toBe(false);
+  expect(ctx.readBytes().includes('under the blue pot')).toBe(true);
 
   const delivered = ctx.readRows().filter((row) => row['kind'] === 'threads.delivered');
 
@@ -514,7 +514,7 @@ test('it holds the name of an upload in no action or activity row, after you lis
   });
 });
 
-test('it holds the name of an upload nowhere once you forget the message that brought it', async () => {
+test('it keeps the upload name once you forget the message that brought it', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.start();
   const posted = await ctx.postPicture(nixie, 'north-bed.png');
@@ -524,5 +524,5 @@ test('it holds the name of an upload nowhere once you forget the message that br
 
   const naming = ctx.readRows().filter((row) => JSON.stringify(row).includes('north-bed'));
 
-  expect(naming).toStrictEqual([]);
+  expect(naming.map((row) => row['kind'])).toContain('files.saved');
 });

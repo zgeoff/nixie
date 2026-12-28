@@ -12,24 +12,23 @@ interface KeptPage {
 }
 
 // Keeps a page for whoever takes a stubborn form apart later, out of the list of files, and returns
-// the ID of its file. A forget of the entry takes it too.
+// the ID of its file. The vault removes old pages separately.
 export async function writePageKept(
   tx: Pick<VaultWriteTx, 'append' | 'newSubject' | 'wired'>,
   files: Pick<VaultPlan['files'], 'save'>,
   kept: KeptPage,
 ): Promise<string> {
   const subject = tx.newSubject(PAGE_SUBJECT_TYPE);
-  const copied = kept.entry === null ? [] : [kept.entry];
 
   const file = await files.save(tx.wired, kept.staged, {
-    copies: [subject, ...copied],
+    madeWith: subject,
     isListed: false,
   });
 
   await tx.append({
     kind: PAGE_KINDS.kept,
     subject,
-    copies: copied,
+
     clear: { fileID: file.id },
     payload: { fields: kept.fields.map((field) => ({ ...field })) },
   });

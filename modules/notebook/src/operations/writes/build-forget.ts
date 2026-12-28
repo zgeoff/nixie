@@ -15,9 +15,6 @@ import type { NotebookParts, NotebookScope } from '../../types.ts';
 
 const forgetOutput = z.strictObject({
   kind: z.literal('forgotten'),
-
-  // a damaged record hid what it links to, so something that quotes the note may stay
-  mayLeaveQuotes: z.literal(true).optional(),
 });
 
 const forgetRefusal = z.union([noteRefusals.notFound, noteRefusals.stale]);
@@ -95,7 +92,7 @@ export function buildForget(
         return refuse(refusal ?? { kind: 'not-found' });
       }
 
-      const erased = await tx.forget({ type: NOTE_SUBJECT_TYPE, id: note.row.noteID });
+      await tx.forget({ type: NOTE_SUBJECT_TYPE, id: note.row.noteID });
 
       if (parts.isOwner(tx.action.actor)) {
         await parts.writeForgottenNews(tx, { noteID: note.row.noteID, shortID: note.row.shortID });
@@ -103,7 +100,6 @@ export function buildForget(
 
       return done({
         kind: 'forgotten',
-        ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true as const } : {}),
       });
     },
   };

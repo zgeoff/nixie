@@ -40,7 +40,7 @@ export function createShed(options: ShedOptions = {}) {
   const files = kit.uses.files;
 
   const writeOrdered = async (wired: Parameters<typeof files.save>[0], sent: unknown) => {
-    const picture = await files.save(wired, parcel.parse(sent), { copies: [] });
+    const picture = await files.save(wired, parcel.parse(sent), {});
 
     return done({ picture: picture.id });
   };
@@ -78,7 +78,7 @@ export function createShed(options: ShedOptions = {}) {
 
           await tx.append({ kind: 'shed.sat', subject: sitting });
 
-          const picture = await files.save(tx.wired, staged, { copies: [sitting] });
+          const picture = await files.save(tx.wired, staged, { madeWith: sitting });
 
           return done({ picture: picture.id });
         },

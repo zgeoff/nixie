@@ -508,7 +508,7 @@ test('it says what a forget takes with it before you confirm', async () => {
   });
 
   expect(asked).toHaveTextContent(
-    /It stops first, and nothing starts it again\..*Its brief, everything it read and said, and its reports go/u,
+    'Stop and forget this task for good? Other records and past conversations stay.',
   );
 });
 

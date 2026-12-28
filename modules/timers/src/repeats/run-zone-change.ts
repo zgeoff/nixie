@@ -1,6 +1,6 @@
 import type { WorkerContext, WriteTx } from '@heynixie/kernel';
 import { pickRetryAtMs } from '../delivery/pick-retry-at-ms.ts';
-import { parseCopies } from '../timers/parse-copies.ts';
+import { parseSubjects } from '../timers/parse-subjects.ts';
 import { writeTimerCancel } from '../timers/write-timer-cancel.ts';
 import type { TimersScope } from '../types.ts';
 import { readRepeat, readRepeatContent } from './read-repeat.ts';
@@ -116,7 +116,7 @@ async function writeMovedZone(tx: WriteTx<TimersScope>, key: string, zone: strin
 
   await writeRepeatArmed(tx, {
     repeat,
-    copies: parseCopies(repeat.copies),
+    subjects: parseSubjects(repeat.subjects),
     ...(await readRepeatContent(tx, repeat)),
     zone,
 

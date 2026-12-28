@@ -233,10 +233,7 @@ test('it posts a message with 4 pictures and 1 recording, and opens its recordin
       kind: 'done',
       actionID: expect.any(String),
       value: { name: 'robin.mp3', mediaType: 'audio/mpeg', bytes: buildMP3Bytes(3).length },
-      sources: [
-        { type: 'files.file', id: recording },
-        { type: 'threads.message', id: expect.any(String) },
-      ],
+      sources: [{ type: 'files.file', id: recording }],
     },
   });
 });

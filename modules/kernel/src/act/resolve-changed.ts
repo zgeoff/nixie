@@ -11,8 +11,7 @@ import type { ActDeps } from './types.ts';
 
 type DoneResult = Extract<ActionResult, { readonly kind: 'done' }>;
 
-// A done result with the words of what the action changed. No record of a result keeps them, so a
-// forget of the input takes them too.
+// Read what the action changed from its stored input.
 export async function resolveChanged(
   deps: ActDeps,
   ktx: KernelReadTx | KernelWriteTx,

@@ -118,7 +118,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
       await tx.append({
         kind: SCREEN_KINDS.layoutRestored,
         subject: { type: SCREEN_TYPE, id: step.row.screen_id },
-        copies: [{ type: LAYOUT_TYPE, id: given.layoutID }],
+
         clear: { layoutID: given.layoutID, actionID: tx.action.id, regions },
         payload: restored.layout.grid,
       });

@@ -17,7 +17,6 @@ export type {
   AttachmentDraft,
   AttachmentInfo,
   AttachmentRead,
-  CopyTrace,
   DerivedAttachments,
   DerivedDraft,
   DerivedRead,
@@ -49,6 +48,5 @@ export type {
   StoppedProjection,
   SubjectRef,
   SubjectState,
-  TracedEvent,
   WhyErased,
 } from './types.ts';

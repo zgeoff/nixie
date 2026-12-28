@@ -1,11 +1,10 @@
-import type { JsonObject, ReadTx } from '@heynixie/kernel';
+import type { JsonObject } from '@heynixie/kernel';
 import type { ThreadMessage } from '../../types.ts';
 import { EVENTS_TYPE, LOOP_KINDS } from '../constants.ts';
 import type { NewsItem } from '../render/render-news.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import { toFilesClear } from '../state/to-files-clear.ts';
 import type { KeptFiles, RenewalReason } from '../state/types.ts';
-import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectEarlierMessageIDs } from './collect-earlier-message-ids.ts';
 import { collectReplayedNews } from './collect-replayed-news.ts';
@@ -18,15 +17,11 @@ import { pickRecentMessages } from './pick-recent-messages.ts';
 import type { HistoryEnd } from './pick-recent-messages.ts';
 import { collectLostRecords, collectOpenTurn } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
-import { readCurrentWords } from './read-current-words.ts';
 import { readKeptFiles } from './read-kept-files.ts';
 import { toNewsWords } from './to-news-words.ts';
 import { toPastedPayload } from './to-pasted-payload.ts';
 import type { Moved, StepRun } from './types.ts';
 
-// Opens a new transcript with the thread's recent messages as the thread holds them now, so a
-// forgotten message is gone and every other one is back. The renewal copies each message it holds,
-// so forgetting one erases it, and the next request renews again.
 export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Moved> {
   const reason = asked === 'forget' ? await readLossReason(run) : asked;
   const anchor = pickHistoryAnchor(run.records);
@@ -54,17 +49,14 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
   const oldKey = pickCacheKey(run.records, run.thread.threadID);
 
   await run.ctx.write(async (tx) => {
-    const current = await readCurrentWords(tx, recent);
-
-    const kept = current.filter((message) => message.text !== null);
+    const kept = recent.filter((message) => message.text !== null);
     const sources = kept.map((message) => ({ type: message.source.type, id: message.source.id }));
 
     const items = kept.map((message) =>
       toHistoryItem(message, files.get(message.messageID) ?? {}, () => tx.newID()),
     );
 
-    const news = await readCurrentNews(tx, replayed);
-
+    const news = replayed;
     const newsSources = news.flatMap((item) => (item.source === undefined ? [] : [item.source]));
 
     await run.runtime.guests.giveUp(tx.wired, oldKey);
@@ -75,7 +67,6 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
         messages: items,
         ...(news.length === 0 ? {} : { news: news.map((item) => toNewsWords(item)) }),
       },
-      copies: [...sources, ...newsSources],
       references: [...sources, ...newsSources].map((target) => ({ role: 'quotes', target })),
     });
   });
@@ -158,24 +149,4 @@ function toHistoryItem(message: ThreadMessage, kept: KeptFiles, newID: () => str
     ...marked,
     ...(hasBlocks ? { blockID: toBlockID(newID()) } : {}),
   };
-}
-
-// The items whose message still has its words. Ask in the transaction that copies them, since a forget
-// erases only copies already kept.
-async function readCurrentNews(
-  tx: ReadTx<LoopScope>,
-  items: readonly NewsItem[],
-): Promise<readonly NewsItem[]> {
-  const current: NewsItem[] = [];
-
-  for (const item of items) {
-    const source = item.source;
-    const isErased = source === undefined ? false : await tx.readIsErased(source);
-
-    if (!isErased) {
-      current.push(item);
-    }
-  }
-
-  return current;
 }

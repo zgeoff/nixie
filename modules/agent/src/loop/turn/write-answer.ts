@@ -11,18 +11,16 @@ import { collectAnswerText } from './collect-answer-text.ts';
 import { pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
-import { probeRequestLost } from './probe-request-lost.ts';
 import type { AnswerEvent } from './run-model-request.ts';
 import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
 import { toJsonObject } from './to-json-object.ts';
 import type { AnsweredRequest, StepRun } from './types.ts';
-import { writeForgottenAnswer } from './write-forgotten-answer.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
 // The answer, its reply and the turn's end commit together, so a kill can neither lose the reply nor
 // deliver it twice. After a rollback the request's end is recorded with its usage, so a repeat counts it
-// no more. A repeat that no longer fits is dropped, and so is an answer about something forgotten.
+// no more. A repeat that no longer fits is dropped.
 export async function writeAnswer(
   run: StepRun,
   turnID: string,
@@ -58,14 +56,6 @@ export async function writeAnswer(
       isFree: false,
     } as const;
 
-    const isLost = await probeRequestLost(tx, run, answer.sentIDs);
-
-    if (isLost) {
-      await writeForgottenAnswer(tx, run, ended);
-
-      return false;
-    }
-
     const reservation = answer.reservation;
 
     invariant(reservation !== null, 'only a turn request can write an answer');
@@ -92,13 +82,11 @@ export async function writeAnswer(
             }),
       },
       payload: { message: toJsonObject(buildMessageWithoutInputs(event)) },
-      copies: reply === null ? [] : [reply],
     });
 
     for (const [toolUseID, input] of inputs) {
       await appendLoopEvent(tx, threadID, LOOP_KINDS.toolUseInput, {
         clear: { turnID, toolUseID },
-        copies: [],
         payload: { input },
       });
     }
@@ -110,7 +98,6 @@ export async function writeAnswer(
     if (isFinal) {
       await appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
         clear: { turnID, outcome: 'finished' },
-        copies: [],
         payload: {},
       });
 
@@ -180,9 +167,7 @@ async function readIsStale(
 
   const records = pickCurrentTranscript(stored);
 
-  const isLost = await probeRequestLost(tx, run, answer.sentIDs);
-
-  return isLost || run.thread.step.isInterrupted() || pickUnkeptAnswer(answer, records) === null;
+  return run.thread.step.isInterrupted() || pickUnkeptAnswer(answer, records) === null;
 }
 
 // Every token the request read, and the answer's, which the next request reads too.
@@ -220,7 +205,6 @@ async function writeUnkeptAnswer(run: StepRun, unkept: UnkeptAnswer): Promise<vo
           ? {}
           : { usage: { ...unkept.answer.event.usage } }),
       },
-      copies: [],
       payload: {
         detail: `the answer was not kept: ${unkept.error instanceof Error ? unkept.error.message : String(unkept.error)}`,
       },

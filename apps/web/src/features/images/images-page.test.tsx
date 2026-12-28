@@ -328,7 +328,7 @@ test('it forgets an image on a second press, and then shows it as forgotten', as
 
   ctx.updateValue('images.list', { images: [ctx.buildListed('pond', 'Pond')], next: null });
   ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
-  ctx.updateValue('images.forget', { imageID: 'pond', mayLeaveQuotes: true });
+  ctx.updateValue('images.forget', { imageID: 'pond' });
 
   const rendered = ctx.show('/images?all=true&image=pond');
 
@@ -366,7 +366,7 @@ test('it forgets an image on a second press, and then shows it as forgotten', as
     after: [{ imageID: 'pond' }],
   });
 
-  expect(rendered.getByText(/a message that quotes it may stay/u)).toBeInTheDocument();
+  expect(rendered.queryByText(/a message that quotes it may stay/u)).toBeNull();
 });
 
 test('it shows nothing it read before of an image that you open again, until it has read it again', async () => {
@@ -403,7 +403,7 @@ test('it takes a forgotten image and its tile off the page before it has read ei
   });
 
   ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
-  ctx.updateValue('images.forget', { imageID: 'pond', mayLeaveQuotes: true });
+  ctx.updateValue('images.forget', { imageID: 'pond' });
 
   const rendered = ctx.show('/images?all=true&image=pond');
 

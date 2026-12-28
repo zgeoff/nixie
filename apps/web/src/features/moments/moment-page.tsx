@@ -7,7 +7,6 @@ import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -31,7 +30,7 @@ const firstPage: string | null = null;
 export function MomentPage(props: MomentPageProps): ReactNode {
   const nixie = useNixieClient();
   const momentID = props.momentID;
-  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const [forgotten, setForgotten] = useState<true | null>(null);
 
   const read = useInfiniteQuery({
     queryKey: [...buildOperationKey('moments.read'), { momentID, include: 'all' }, 'pages'],
@@ -49,10 +48,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
   if (forgotten !== null) {
     return (
       <main className={pageStyles.page}>
-        <p role="status">
-          The moment is forgotten.
-          {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
-        </p>
+        <p role="status">The moment is forgotten.</p>
         <AfterForgetLines />
         <Link className={pageStyles.link} to="/moments">
           Back to the moments
@@ -68,9 +64,10 @@ export function MomentPage(props: MomentPageProps): ReactNode {
 
   const forget = (
     <MomentForgetControl
+      version={moment?.version ?? 1}
       momentID={momentID}
-      onForgotten={(mayLeaveQuotes) => {
-        setForgotten({ mayLeaveQuotes });
+      onForgotten={() => {
+        setForgotten(true);
       }}
     />
   );

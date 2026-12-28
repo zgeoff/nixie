@@ -40,6 +40,7 @@ import type {
   Policy,
   ReadFileFacts,
   ScrubPayload,
+  Service,
 } from '../types.ts';
 import { createCommitWakes } from '../wake/create-commit-wakes.ts';
 import type { CommitWakes } from '../wake/types.ts';
@@ -63,6 +64,7 @@ export interface KernelOpening {
   readonly failures: FailureRecorder;
   readonly outbox: Outbox;
   readonly onAnswered: KernelContext['onAnswered'];
+  readonly readPrivateFiles: Service['readPrivateFiles'];
   readonly readFileFacts: ReadFileFacts | null;
   readonly operations: ReadonlyMap<string, InstalledOperation>;
   readonly inputChecks: KernelContext['inputChecks'];
@@ -147,6 +149,8 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     inputChecks: opening.inputChecks,
     outbox: opening.outbox,
     onAnswered: opening.onAnswered,
+    readPrivateFiles: (ktx, item) =>
+      opening.readPrivateFiles?.(opening.wired.wireRead(ktx.tx), item) ?? Promise.resolve([]),
     readFileFacts: (ktx, file) => {
       const read = opening.readFileFacts;
 
@@ -268,7 +272,6 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
       effects: entry.operation.effects ?? [name],
       outside: entry.outside,
       kernelImpact: entry.impact,
-      ...(entry.readQuoted === undefined ? {} : { readQuoted: entry.readQuoted }),
       storesResult: entry.storesResult !== false,
       ...(entry.isLook === true ? { isLook: true } : {}),
       broughtBy: null,

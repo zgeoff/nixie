@@ -93,7 +93,7 @@ async function setupTest() {
         kit.uses.triggers.fire(wired, 'frogs', {
           atMs: Date.UTC(2031, 1, 3),
           isMatch: () => true,
-          message: { key, value: { count: 3 }, copies: [] },
+          message: { key, value: { count: 3 } },
           ...(isLast === undefined ? {} : { isLast }),
         }),
       mayStop: kit.uses.triggers.mayStop,
@@ -210,7 +210,7 @@ async function setupTest() {
         current.parts.chores.messages.deliver(tx.wired, threadID, 'text', {
           key: words,
           value: { text: words },
-          copies: [],
+
           wake: true,
         }),
       ),
@@ -1072,15 +1072,13 @@ test('it marks a wait broken, and tells its waiter, when the table took its row 
   });
 });
 
-test('it tells the waiter of a forget while the source is away and only once on return', async () => {
+test('it leaves the wait alone when a linked chore is forgotten during a restart', async () => {
   const ctx = await setupTest();
 
   const choreID = await ctx.create({
     brief: 'File it.',
     when: { on: 'letters.arrived', match: {} },
   });
-
-  const waitID = await ctx.readWaitID(choreID);
 
   await ctx.restart({ hasLetters: false });
   await ctx.act('chores.forget', { choreID });
@@ -1091,11 +1089,11 @@ test('it tells the waiter of a forget while the source is away and only once on 
   await ctx.restart({ hasLetters: true });
   await ctx.runWaits();
 
-  expect(before).toStrictEqual([{ key: choreID, waitID, reason: 'forgotten' }]);
+  expect(before).toStrictEqual([]);
   expect(ctx.broken).toStrictEqual(before);
 });
 
-test('it tells the waiter once when a forget ends the wait', async () => {
+test('it leaves the wait alone when a linked chore is forgotten', async () => {
   const ctx = await setupTest();
 
   const choreID = await ctx.create({
@@ -1103,13 +1101,11 @@ test('it tells the waiter once when a forget ends the wait', async () => {
     when: { on: 'pond.frogs', match: { pond: 'east' } },
   });
 
-  const waitID = await ctx.readWaitID(choreID);
-
   await ctx.act('chores.forget', { choreID });
   await ctx.runWaits();
   await ctx.runWaits();
 
-  expect(ctx.broken).toStrictEqual([{ key: choreID, waitID, reason: 'forgotten' }]);
+  expect(ctx.broken).toStrictEqual([]);
 });
 
 test('it skips the warning when another wait has taken the forgotten one’s place', async () => {
@@ -1130,7 +1126,7 @@ test('it skips the warning when another wait has taken the forgotten one’s pla
   expect(ctx.broken).toStrictEqual([]);
 });
 
-test('it tells the source of a stopped wait whose match was forgotten', async () => {
+test('it tells the source of a stopped wait whose match mentions a forgotten item', async () => {
   const ctx = await setupTest();
 
   const choreID = await ctx.create({
@@ -1143,7 +1139,7 @@ test('it tells the source of a stopped wait whose match was forgotten', async ()
   await ctx.act('chores.forget', { choreID });
   await ctx.act('chores.stop', { choreID });
 
-  expect(ctx.stopped).toStrictEqual([{ waitID, on: 'pond.frogs', match: undefined }]);
+  expect(ctx.stopped).toStrictEqual([{ waitID, on: 'pond.frogs', match: { pond: 'east' } }]);
 });
 
 test('#mayStop lets only the user change a wait whose waiter says nothing', async () => {
@@ -1323,7 +1319,7 @@ test('it hears nothing for a wait whose cause was stopped', async () => {
   });
 });
 
-test('it never fires a wait whose match was forgotten, and reads it as none', async () => {
+test('it leaves a waiting match in place when a linked item is forgotten', async () => {
   const ctx = await setupTest();
 
   const choreID = await ctx.create({
@@ -1341,8 +1337,8 @@ test('it never fires a wait whose match was forgotten, and reads it as none', as
   const wait = await ctx.readWait(choreID);
 
   expect({ runs: chores.map((chore) => chore.runs), wait }).toStrictEqual({
-    runs: [0],
-    wait: null,
+    runs: [1],
+    wait: expect.objectContaining({ canFire: true }),
   });
 });
 
@@ -1572,7 +1568,7 @@ test('it drops the news a window held of a stopped wait once its thread ends, an
   });
 });
 
-test('it wakes nothing for news held by the window whose words were forgotten', async () => {
+test('it wakes for news held by the window whose words were forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.create({
@@ -1596,8 +1592,14 @@ test('it wakes nothing for news held by the window whose words were forgotten', 
   const heard = await ctx.readHeard();
 
   expect({ runs: chores.map((chore) => chore.runs), heard }).toStrictEqual({
-    runs: [1],
-    heard: [['Read them.', 'letters.arrived {"sender":"robin","subject":"beans"}']],
+    runs: [2],
+    heard: [
+      [
+        'Read them.',
+        'letters.arrived {"sender":"robin","subject":"beans"}',
+        'letters.arrived {"sender":"wren","subject":"peas"}',
+      ],
+    ],
   });
 });
 

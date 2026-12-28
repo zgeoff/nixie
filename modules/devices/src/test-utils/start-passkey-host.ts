@@ -202,16 +202,6 @@ export async function startPasskeyHost(
         hasLock: await device.hasLock(wired, sessionID),
       })),
 
-    // What the last passkey added names as copied, so a forget of it takes the label too.
-    readLastAddedCopies: async () => {
-      const opened = await testHost.readOpenedLog();
-
-      const added = opened.findLast((event) => event.envelope.kind === 'devices.passkey-added');
-
-      return added?.envelope.references
-        .filter((reference) => reference.role === 'copies')
-        .map((reference) => reference.target);
-    },
     countEvents: async (kind: string): Promise<number> => {
       const rows = await testHost.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx)

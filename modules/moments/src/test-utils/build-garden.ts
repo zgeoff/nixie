@@ -61,7 +61,7 @@ export function buildGarden() {
           await messages.deliver(tx.wired, input.threadID, 'text', {
             key: tx.action.id,
             value: { text: input.words },
-            copies: [],
+
             wake: false,
             from: { action: tx.action },
           });

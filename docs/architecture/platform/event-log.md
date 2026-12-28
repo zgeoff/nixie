@@ -1,8 +1,7 @@
 # The event log
 
-The user can forget a message even when nixie has already used it to answer a question. The server
-needs to find the copies without depending on the message still being readable. It keeps the links
-between records separate from the words those records contain.
+When the user forgets a message, nixie erases its content. The user can still read the reply and any
+other record that repeated the message.
 
 ```mermaid
 flowchart LR
@@ -11,7 +10,7 @@ flowchart LR
     Event --> Payload[Sealed payload]
     Envelope --> View[Projection]
     Payload -->|Authorised read| Reader[Reader]
-    Forget[Forget] -->|Follow links| Envelope
+    Forget[Forget] -->|Select by subject| Envelope
     Forget -->|Remove key and content| Payload
     Forget -->|Remove from view| View
 ```
@@ -33,21 +32,15 @@ the error. Otherwise the server could commit a view of work that never made it i
 
 ## Erasing
 
-A copy contains words from another subject. A quote can repeat those words through several layers,
-such as a tool result in a model request. The log follows a copy one step and quotes to their end. A
-copy of a copy therefore has to name the original if it should disappear with the original. The
-trace can cross an event whose payload is gone. It follows the whole subject onward only when all
-its events have gone, because a surviving event might be the source.
-
-An [action](../policy/actions.md) that wrote the forgotten item loses its record because the input
-can hold the words. An action that opened the item loses its result, its card and the outcome of its
-send, but keeps its input. Reading a feature's own table creates no record of opening a payload.
-Keeping text there would defeat the trace.
+Give each event the subject that owns its contents. When the user forgets an item, the kernel
+selects its events by subject type and ID. The file service finds its private attachments by owner.
+The kernel removes the keys and payloads, and each projection removes the item's data from its view.
+Other actions keep their inputs, results and approval cards. See
+[the decision on forgetting](../../decisions/0072-forget-is-narrow.md).
 
 Expiry removes an old result, its quotes and the outcome of its send. Dropping words to make room,
 as with a [web page](../connections/web-pages.md), leaves the item and its short ID in place.
-Neither counts as a user forget. A later forget can still follow the links and change the reason for
-the erasure.
+Neither counts as a user forget. A later forget can change the reason for the erasure.
 
 Forgetting a rule can remove a prohibition, so the rules feature marks that act as widening access.
 Some subjects, such as sessions, have a separate way to end them. The kernel knows those
@@ -102,9 +95,8 @@ can bring forgotten content back.
 ## Imported history
 
 Imported events can have gaps in their sequence numbers. An event that arrived erased stays erased
-through a rebuild. When the user forgets an imported copy, the kernel follows its links back to the
-original records and leaves sibling copies alone. Forgetting the original reaches all its imported
-copies.
+through a rebuild. The user can forget an imported copy and keep the original, or the other way
+round.
 
 ## Exporting the log
 

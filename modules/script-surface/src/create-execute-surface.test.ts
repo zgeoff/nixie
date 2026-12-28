@@ -369,7 +369,7 @@ async function setupTest() {
       current.parts.bench.messages.deliver(tx.wired, 'home', 'text', {
         key: tx.newID(),
         value: { text: 'go' },
-        copies: [],
+
         wake: true,
       }),
     );
@@ -1045,7 +1045,7 @@ test('it calls what a connected server brings, and keeps that answer once the to
   expect(message.value).toMatchObject({ result: ['hello', 'unreachable'] });
 });
 
-test('it stops at once when an answer that it heard is forgotten', async () => {
+test('it continues a waiting script after the original page is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.run([
@@ -1058,20 +1058,18 @@ test('it stops at once when an answer that it heard is forgotten', async () => {
 
   await ctx.act('yard.forget', { page: 'diary' });
 
-  const message = await ctx.waitForMessage();
   const questions = await ctx.act('kernel.questions', { state: 'open' });
 
-  expect({ value: message.value, questions }).toStrictEqual({
-    value: expect.objectContaining({
-      state: 'stopped',
-      why: expect.stringContaining('something it relied on was forgotten'),
-      actions: [],
-    }),
-    questions: expect.objectContaining({ value: [] }),
-  });
+  expect(questions).toMatchObject({ value: [expect.anything()] });
+
+  await ctx.answer('approve');
+
+  const message = await ctx.waitForMessage();
+
+  expect(message.value).toMatchObject({ state: 'returned' });
 });
 
-test('it gives no word of a page in the result of an ended script once the page is forgotten', async () => {
+test('it keeps the page in the result of an ended script once the page is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.run([
@@ -1093,20 +1091,8 @@ test('it gives no word of a page in the result of an ended script once the page 
 
   const after = await ctx.act('scripts.result', { scriptID: script?.script_id });
 
-  expect({
-    isShown: JSON.stringify(before).includes('the page diary'),
-    after,
-  }).toStrictEqual({
-    isShown: true,
-    after: expect.objectContaining({
-      value: {
-        state: 'returned',
-        why: 'what it said was forgotten',
-        actions: [],
-        pictures: [],
-      },
-    }),
-  });
+  expect(JSON.stringify(before)).toContain('the page diary');
+  expect(JSON.stringify(after)).toContain('the page diary');
 });
 
 test('it gives the program the refusal of an operation', async () => {
@@ -1486,7 +1472,7 @@ test('it tells of an action that ran when you stop the script before it hears', 
   });
 });
 
-test('it tells of no unheard action that was forgotten before the script stopped', async () => {
+test('it reports the outcome of an action forgotten before the script stopped', async () => {
   const ctx = await setupTest();
 
   await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
@@ -1528,7 +1514,7 @@ test('it tells of no unheard action that was forgotten before the script stopped
   expect(message.value).toStrictEqual({
     state: 'stopped',
     why: 'it was stopped',
-    actions: [],
+    actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
     pictures: [],
   });
 });
@@ -1656,7 +1642,7 @@ test('it waits for a call that the program never waited for', async () => {
   });
 });
 
-test('it keeps no code of a script once the action that asked for it is forgotten', async () => {
+test('it keeps the code of a script once the action that asked for it is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
@@ -1675,12 +1661,12 @@ test('it keeps no code of a script once the action that asked for it is forgotte
   const questions = await ctx.act('kernel.questions', { state: 'open' });
 
   expect({ started: started.map((one) => one.kind), questions }).toStrictEqual({
-    started: ['erased'],
-    questions: expect.objectContaining({ value: [] }),
+    started: ['present'],
+    questions: expect.objectContaining({ value: [expect.anything()] }),
   });
 });
 
-test('it keeps nothing of an ended script once the action that asked for it is forgotten', async () => {
+test('it keeps the result of an ended script once the action that asked for it is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.run(["await nixie.yard.plant({ seed: 'oak' }); return 'a red tulip'"]);
@@ -1698,20 +1684,11 @@ test('it keeps nothing of an ended script once the action that asked for it is f
   const result = await ctx.act('scripts.result', { scriptID: script?.script_id });
   const told = await ctx.readPayloads('threads.delivered');
 
-  expect({ result, isTold: JSON.stringify(told).includes('tulip') }).toStrictEqual({
-    result: expect.objectContaining({
-      value: {
-        state: 'returned',
-        why: 'what it said was forgotten',
-        actions: [],
-        pictures: [],
-      },
-    }),
-    isTold: false,
-  });
+  expect(result).toMatchObject({ kind: 'done', value: { state: 'returned' } });
+  expect(JSON.stringify(told)).toContain('tulip');
 });
 
-test('it keeps no word of what a call returned once the source of the call is forgotten', async () => {
+test('it keeps the words of what a call returned once the source of the call is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.run([
@@ -1735,11 +1712,11 @@ test('it keeps no word of what a call returned once the source of the call is fo
       'log: scripts.reported',
       'log: threads.delivered',
     ]),
-    after: [],
+    after: expect.arrayContaining(['log: scripts.heard', 'log: scripts.reported']),
   });
 });
 
-test('it keeps no word of a script once the action that asked for it is forgotten', async () => {
+test('it keeps the words of a script once the action that asked for it is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.run(["await nixie.yard.plant({ seed: 'oak' }); return 'a red tulip'"]);
@@ -1761,7 +1738,7 @@ test('it keeps no word of a script once the action that asked for it is forgotte
       'log: scripts.reported',
       'log: threads.delivered',
     ]),
-    after: [],
+    after: expect.arrayContaining(['log: scripts.started', 'log: scripts.reported']),
   });
 });
 

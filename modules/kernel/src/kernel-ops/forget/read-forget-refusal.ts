@@ -32,7 +32,7 @@ export async function readForgetRefusal(
   return isKnown ? null : { kind: 'refused', refusal: { code: 'unknown-subject', subject } };
 }
 
-// A subject with no event of its own can still have copies in other events, or work in its cause.
+// A subject with no event of its own can still name the cause of work.
 async function readIsKnown(
   ktx: KernelReadTx,
   context: Pick<KernelContext, 'log'>,

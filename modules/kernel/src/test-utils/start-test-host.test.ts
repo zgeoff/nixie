@@ -90,7 +90,7 @@ async function setupTest() {
           await tx.append({
             kind: 'garden.bed-watered',
             subject: { type: 'garden.bed', id: bed.bed_id },
-            copies: [],
+
             payload: { atMs: context.atMs },
           });
         }

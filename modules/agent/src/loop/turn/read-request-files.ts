@@ -1,5 +1,5 @@
 import type { ThreadFileInfo, ThreadFiles } from '../../types.ts';
-import { LOOP_KINDS, PICTURE_TYPES } from '../constants.ts';
+import { LOOP_KINDS } from '../constants.ts';
 import { toPicturePlace } from '../render/to-picture-place.ts';
 import type { FileFact, ReadPicture, RequestFiles } from '../render/types.ts';
 import type { KeptFile, KeptFiles, LoopRecord } from '../state/types.ts';
@@ -14,17 +14,9 @@ import type { UnreadFile } from './read-file-info.ts';
 import { readFittedPicture } from './read-fitted-picture.ts';
 import type { Opened, OpenedPayloads, StepRun } from './types.ts';
 
-interface ShownFile {
-  readonly recordID: string;
-  readonly fileID: string;
-}
-
 export interface RequestFilesRead {
   readonly files: RequestFiles;
   readonly notices: PicturePlan['notices'];
-
-  // Each file whose picture or name a record of the request shows.
-  readonly shown: readonly ShownFile[];
 }
 
 // The files of the records whose words were opened for the request: what a marker says of each, and the
@@ -36,10 +28,7 @@ export async function readRequestFiles(
   const files = run.runtime.files;
 
   const named = run.records.flatMap((record) =>
-    collectNamedFiles(record, payloads.get(record.eventID)).map((file) => ({
-      recordID: record.eventID,
-      file,
-    })),
+    collectNamedFiles(record, payloads.get(record.eventID)),
   );
 
   if (files === null || named.length === 0) {
@@ -52,14 +41,6 @@ export async function readRequestFiles(
   const facts = await readFileFacts(run, files, named);
 
   const pictures = new Map<string, ReadPicture>();
-
-  const shown = named.flatMap((entry): readonly ShownFile[] => {
-    const fileID = entry.file.fileID;
-
-    return isNamed(entry.file) && facts.get(fileID)?.gone === null
-      ? [{ recordID: entry.recordID, fileID }]
-      : [];
-  });
 
   for (const record of run.records) {
     const kept = plan.carried.has(record.eventID) ? pickKeptFiles(record) : {};
@@ -75,17 +56,12 @@ export async function readRequestFiles(
           : { kind: 'unshown', reason: read.kind };
 
       pictures.set(place.key, picture);
-
-      if (read.kind === 'picture') {
-        shown.push({ recordID: record.eventID, fileID });
-      }
     }
   }
 
   return {
     files: { facts, pictures, seesPictures: limit !== null },
     notices: plan.notices,
-    shown,
   };
 }
 
@@ -114,12 +90,12 @@ function pickKeptFiles(record: LoopRecord): KeptFiles {
 function readFileFacts(
   run: StepRun,
   files: ThreadFiles,
-  named: readonly { readonly file: KeptFile }[],
+  named: readonly KeptFile[],
 ): Promise<ReadonlyMap<string, FileFact>> {
   return run.ctx.read(async (tx) => {
     const facts = new Map<string, FileFact>();
 
-    for (const fileID of new Set(named.map((entry) => entry.file.fileID))) {
+    for (const fileID of new Set(named.map((entry) => entry.fileID))) {
       const info = await readFileInfo(run, files, fileID, tx.wired);
 
       const shortID = await run.runtime.readShortID(
@@ -136,12 +112,6 @@ function readFileFacts(
 
 function pickNamed(info: ThreadFileInfo | UnreadFile): Omit<FileFact, 'shortID'> {
   return 'kind' in info ? { name: null, gone: info.kind } : { name: info.name, gone: null };
-}
-
-// A picture's marker shows its number and its short ID alone. A file that couldn't be read when its record
-// was kept has no type there, and its marker shows its name once it can be read.
-function isNamed(file: KeptFile): boolean {
-  return file.mediaType === undefined || !PICTURE_TYPES.has(file.mediaType);
 }
 
 interface PicturePlace {

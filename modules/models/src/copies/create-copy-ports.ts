@@ -52,7 +52,6 @@ export function createCopyPorts(kit: FeatureKit<ModelsScope>, copies: RequestCop
           keep(wired, {
             requestID,
             threadID: sent.threadID,
-            sources: sent.sources,
             key,
             bytes: body.byteLength,
           }),

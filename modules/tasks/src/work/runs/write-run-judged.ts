@@ -1,7 +1,7 @@
 import type { TurnFailure, TurnOutcome } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { RUN_SUBJECT_TYPE } from '../../constants.ts';
 import { readEventWords } from '../../state/read-event-words.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { readOwnAsks } from '../asks/read-own-asks.ts';
@@ -110,7 +110,7 @@ async function writeEndReason(
   await parts.messages.deliver(tx.wired, parts.options.threadID, 'ended', {
     key: `ended/${task.task_id}`,
     value: { name, reason },
-    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+
     wake: true,
     from: { thread: run.thread_id },
   });
@@ -179,7 +179,7 @@ async function writeFailure(
   await parts.messages.deliver(tx.wired, parts.options.threadID, 'failed', {
     key: `failed/${run.run_id}`,
     value,
-    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+
     wake: report === 'wake',
     from: { thread: run.thread_id },
   });

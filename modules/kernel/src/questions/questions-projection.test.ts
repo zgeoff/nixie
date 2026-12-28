@@ -228,7 +228,7 @@ test('it lists a closed question with the words it was raised with, and the same
   expect({ live, replayed }).toStrictEqual({ live: raised, replayed: raised });
 });
 
-test('it keeps the credits of a closed question whose action is forgotten, and drops its words', async () => {
+test('it keeps the credits of a closed question whose action is forgotten, and keeps its words', async () => {
   const ctx = await setupTest();
 
   ctx.rule.reason = {
@@ -249,12 +249,13 @@ test('it keeps the credits of a closed question whose action is forgotten, and d
       reason: {
         kind: 'ruling',
         reason: {
-          text: 'The reason was erased with the action.',
+          text: 'the rule compost asks before pump.sow',
+          detail: { pattern: 'compost' },
           credits: [{ item: { type: 'rules.rule', id: 'rule-7' }, version: 3 }],
         },
         sendID: null,
       },
-      description: { kind: 'failed' },
+      description: expect.objectContaining({ kind: 'drawn' }),
     },
   ]);
 });

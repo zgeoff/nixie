@@ -39,8 +39,7 @@ export interface AskerParts<Profile> {
 export interface Asker {
   readonly ask: (feature: string, ask: Ask) => Promise<Answered>;
 
-  // Cuts each ask that was out while something was forgotten, and ends each one that an earlier run of
-  // nixie left open.
+  // Ends the asks an earlier process left open.
   readonly runUpkeep: (context: WorkerContext<LoopScope>) => Promise<void>;
 }
 
@@ -76,8 +75,8 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
   };
 
   // Runs an ask whose place has come, for a minute at most.
-  const runPlaced = async (feature: string, ask: Ask, sinceSeq: number): Promise<Answered> => {
-    const live = createLiveAsk(sinceSeq, ask.signal);
+  const runPlaced = async (feature: string, ask: Ask): Promise<Answered> => {
+    const live = createLiveAsk(ask.signal);
 
     const over = new AbortController();
 
@@ -161,10 +160,6 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
     try {
       const row = await write((tx) => writeStart(tx, placed));
 
-      if (row === null) {
-        return buildNone('forgotten');
-      }
-
       const stream = opened.provider.stream(
         {
           cacheKey: toAskKey(row.request_id),
@@ -186,12 +181,11 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
 
       const isOpen = opening.isOver;
 
-      // Before the end is recorded, so no forget fits between that commit and the answer.
       if (isOpen) {
         await toSettledResult(guests.close());
       }
 
-      const answered = await writeEnd(row, picked, live);
+      const answered = await writeEnd(row, picked);
 
       if (!isOpen) {
         void removeLateGuest(opening.guest, row.request_id);
@@ -207,13 +201,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
   const writeStart = async (
     tx: WriteTx<LoopScope>,
     placed: PlacedAsk<Profile>,
-  ): Promise<AskRow | null> => {
-    const lastForgetSeq = await tx.readLastForgetSeq();
-
-    if (lastForgetSeq !== placed.live.sinceSeq) {
-      return null;
-    }
-
+  ): Promise<AskRow> => {
     const requestID = tx.newID();
 
     const named = {
@@ -229,7 +217,6 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       kind: ASK_KINDS.started,
       subject: { type: AGENT_ASK_TYPE, id: requestID },
       clear: { ...named, requestID },
-      copies: [],
       payload: {},
     });
 
@@ -265,23 +252,8 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
     }
   };
 
-  // Looks for a forget once more in the commit that ends the ask, so an answer is given only when
-  // nothing was forgotten since the ask began.
-  const writeEnd = async (row: AskRow, picked: PickedAskEnd, live: LiveAsk): Promise<Answered> => {
-    const isKept = await write(async (tx) => {
-      const lastForgetSeq = await tx.readLastForgetSeq();
-
-      const isForgotten = picked.text !== null && lastForgetSeq !== live.sinceSeq;
-      const forgotten = { outcome: 'forgotten' } as const;
-
-      await writeAskEnd(tx, { ...picked, ...(isForgotten ? forgotten : {}), ask: row }, parts);
-
-      return !isForgotten;
-    });
-
-    if (!isKept) {
-      return buildNone('forgotten');
-    }
+  const writeEnd = async (row: AskRow, picked: PickedAskEnd): Promise<Answered> => {
+    await write((tx) => writeAskEnd(tx, { ...picked, ask: row }, parts));
 
     return picked.outcome === 'answered'
       ? { kind: 'answered', text: picked.text }
@@ -319,7 +291,6 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
 
   return {
     ask: async (feature, ask) => {
-      const sinceSeq = await context.read((tx) => tx.readLastForgetSeq());
       const release = await slots.take(ask.signal);
 
       if (release === null) {
@@ -327,20 +298,12 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       }
 
       try {
-        return await runPlaced(feature, ask, sinceSeq);
+        return await runPlaced(feature, ask);
       } finally {
         release();
       }
     },
     runUpkeep: async (worker) => {
-      const lastForgetSeq = await worker.read((tx) => tx.readLastForgetSeq());
-
-      for (const live of liveAsks) {
-        if (live.sinceSeq !== lastForgetSeq) {
-          live.cut('forgotten');
-        }
-      }
-
       await worker.write(async (tx) => {
         const rows = await tx.db.selectFrom('agent_asks').selectAll().execute();
 

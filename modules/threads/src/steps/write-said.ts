@@ -50,7 +50,7 @@ async function appendSaid(
     kind: THREAD_KINDS.said,
     subject: message,
     clear: { threadID: saying.threadID, sender: saying.sender },
-    copies: saying.said.copies ?? [],
+
     payload: {
       value: { text: saying.said.text },
       ...(saying.said.isCutShort === true ? { isCutShort: true } : {}),

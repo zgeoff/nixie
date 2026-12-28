@@ -28,8 +28,6 @@ const CHANGES = {
   },
 } as const;
 
-// A link is no edit, so it names no version and makes none. Its event copies the item, so a forget
-// of the item takes the link.
 export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
   const facts = CHANGES[change];
 
@@ -95,7 +93,6 @@ export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
         kind: facts.kind,
         subject: { type: MOMENT_TYPE, id: named.momentID },
         clear: { itemType: named.itemID.type, itemID: named.itemID.id },
-        copies: [named.itemID],
       });
 
       await tx.withdrawQuestions({ type: MOMENT_TYPE, id: named.momentID });

@@ -10,12 +10,10 @@ import { pickDefinitions } from './pick-definitions.ts';
 import { pickRequestRecords } from './pick-request-records.ts';
 import { MODEL_WORDED_KINDS, readPayloads } from './read-payloads.ts';
 import { readRequestFiles } from './read-request-files.ts';
-import type { OpenedPayloads, SentIDs, StepRun } from './types.ts';
+import type { OpenedPayloads, StepRun } from './types.ts';
 
 export interface BuiltRequest {
   readonly request: ModelRequest;
-
-  readonly sentIDs: SentIDs;
 }
 
 // The thread's next request, or null when the transcript's opening would not open, since nothing else
@@ -40,8 +38,6 @@ export async function readModelRequest(run: StepRun): Promise<BuiltRequest | nul
 
   // A file's name takes room, so the names decide with the words which recent messages fit.
   const sent: RequestLayout = read === null ? layout : { ...layout, files: read.files };
-  const sentRecordIDs = collectSentRecordIDs(run.records, payloads, sent);
-  const shown = (read?.shown ?? []).filter((file) => sentRecordIDs.has(file.recordID));
 
   return {
     request: buildModelRequest(run.records, payloads, {
@@ -51,26 +47,7 @@ export async function readModelRequest(run: StepRun): Promise<BuiltRequest | nul
       zone: opened.zone,
       ...(read === null ? {} : { notices: read.notices }),
     }),
-    sentIDs: {
-      records: sentRecordIDs,
-      files: shown.map((file) => file.fileID),
-    },
   };
-}
-
-// A record that had lost its words before the step read it sent none.
-function collectSentRecordIDs(
-  records: readonly LoopRecord[],
-  payloads: OpenedPayloads,
-  layout: RequestLayout,
-): ReadonlySet<string> {
-  const picked = pickRequestRecords(records);
-  const shown = picked.shown.filter((record) => !record.erased);
-
-  return new Set([
-    ...shown.map((record) => record.eventID),
-    ...collectRecent(picked.recent, payloads, layout).eventIDs,
-  ]);
 }
 
 const RECENT_PAGE = 50;

@@ -103,9 +103,6 @@ export function createPendingSignIns(plan: SignInsPlan): PendingSignIns {
         stateDigest: buildStateDigest(asked.state),
       },
       payload,
-
-      // A forget of the action takes the sign-in with it.
-      copies: [{ type: 'kernel.action', id: asked.pending.actionID }],
     });
 
     return { signIn: subject.id, expiresAtMs };
@@ -139,6 +136,12 @@ export function createPendingSignIns(plan: SignInsPlan): PendingSignIns {
       const pending = toPendingSignIn(opened);
 
       if (pending === null || row.may_have_left === 1 || plan.findHooks(row.holder) === undefined) {
+        return { kind: 'refused', reason: 'not-found' };
+      }
+
+      const isForgotten = await tx.readIsErased({ type: 'kernel.action', id: pending.actionID });
+
+      if (isForgotten) {
         return { kind: 'refused', reason: 'not-found' };
       }
 

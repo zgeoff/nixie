@@ -53,7 +53,6 @@ export async function writePage(
   await tx.append({
     kind: COMPUTER_KINDS.viewed,
     subject: view,
-    copies: [],
     clear: {
       kind: 'page',
       guest: opened.guest,
@@ -69,7 +68,7 @@ export async function writePage(
 
   for (const file of new Set([staged.files.text, staged.files.picture, shown])) {
     if (file !== null) {
-      await files.save(tx.wired, file, { copies: [view], isListed: false });
+      await files.save(tx.wired, file, { madeWith: view, isListed: false });
     }
   }
 

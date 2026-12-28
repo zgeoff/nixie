@@ -86,7 +86,7 @@ async function setupTest() {
     apply: (_tx, input) => Promise.resolve(done({ text: input.text })),
   });
 
-  const counts = z.object({ erasedEvents: z.int(), erasedResults: z.int() });
+  const counts = z.object({ erasedEvents: z.int() });
 
   const erase = kit.operation({
     description: 'Forgets an action.',
@@ -99,7 +99,6 @@ async function setupTest() {
 
       return done({
         erasedEvents: forgotten.erasedEvents,
-        erasedResults: forgotten.erasedResults,
       });
     },
   });
@@ -148,7 +147,7 @@ async function setupTest() {
         await tx.append({
           kind: 'garden.kept',
           subject: tx.newSubject('garden.bed'),
-          copies: [],
+
           payload: {
             text: forgotten.status === 'rejected' ? String(forgotten.reason) : forgotten.status,
           },
@@ -204,7 +203,10 @@ async function setupTest() {
         tx.append({
           kind: 'garden.kept',
           subject: tx.newSubject('garden.bed'),
-          copies: [{ type: 'kernel.action', id: actionID }],
+          references: [{ type: 'kernel.action', id: actionID }].map((target) => ({
+            role: 'copies',
+            target,
+          })),
           payload: { text },
         }),
       ),
@@ -235,35 +237,32 @@ test.each([
     noted: { type: 'garden.bed', id: 'bed-1' },
     erasing: { type: 'threads.thread', id: 'thread-1' },
   },
-])(
-  'it forgets an action whose cause $why, with each copy and what was drawn from them',
-  async (row) => {
-    const ctx = await setupTest();
-    const noted = await ctx.inCause([row.noted]).act('garden.note', { text: 'tulips by the gate' });
+])('it forgets an action whose cause $why, and keeps independent copies', async (row) => {
+  const ctx = await setupTest();
+  const noted = await ctx.inCause([row.noted]).act('garden.note', { text: 'tulips by the gate' });
 
-    const actionID = ctx.pickActionID(noted);
+  const actionID = ctx.pickActionID(noted);
 
-    const copy = await ctx.keepCopy(actionID, 'As noted: tulips by the gate');
+  const copy = await ctx.keepCopy(actionID, 'As noted: tulips by the gate');
 
-    await ctx.capability().act('garden.recall', { eventID: copy.eventID });
+  await ctx.capability().act('garden.recall', { eventID: copy.eventID });
 
-    const traces = await forgetAndReadTraces(ctx.testHost, {
-      words: 'tulips by the gate',
-      forget: () => ctx.inCause([row.erasing]).act('garden.erase', { actionID }),
-    });
+  const traces = await forgetAndReadTraces(ctx.testHost, {
+    words: 'tulips by the gate',
+    forget: () => ctx.inCause([row.erasing]).act('garden.erase', { actionID }),
+  });
 
-    expect(traces).toStrictEqual({
-      before: [
-        'log: kernel.action-started',
-        'log: kernel.action-described',
-        'log: kernel.action-settled',
-        'log: garden.kept',
-        'log: kernel.action-settled',
-      ],
-      after: [],
-    });
-  },
-);
+  expect(traces).toStrictEqual({
+    before: [
+      'log: kernel.action-started',
+      'log: kernel.action-described',
+      'log: kernel.action-settled',
+      'log: garden.kept',
+      'log: kernel.action-settled',
+    ],
+    after: ['log: garden.kept', 'log: kernel.action-settled'],
+  });
+});
 
 test("it forgets another feature's action of the same thread", async () => {
   const ctx = await setupTest();

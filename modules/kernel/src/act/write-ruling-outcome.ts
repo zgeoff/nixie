@@ -117,7 +117,6 @@ async function writeQuestion(
     actionID: outcome.actionID,
     installed: outcome.installed,
     description: drawn.description,
-    reads: drawn.reads,
     changesData: false,
   });
 
@@ -130,7 +129,6 @@ async function writeQuestion(
     uses,
   });
 
-  // What the card shows came from what its drawing read, so those subjects are its sources.
   return writeSettledAs(ktx, {
     actionID: outcome.actionID,
     result: {
@@ -142,7 +140,6 @@ async function writeQuestion(
     },
     reads: [],
     stored: { kind: 'whole' },
-    sources: drawn.reads,
     reach: outcome.reach,
   });
 }

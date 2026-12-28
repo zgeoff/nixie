@@ -1774,7 +1774,7 @@ test('it keeps a file you forgot after the backup forgotten through a restore on
 
   const forgetting = await ctx.startFilesHost(filesDir);
 
-  await forgetting.you.act('conversation.forget', { messageID: kept.messageID });
+  await forgetting.you.act('kernel.forget', { subject: { type: 'files.file', id: kept.fileID } });
   await forgetting.stop({ graceMs: 0 });
 
   await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {

@@ -74,9 +74,6 @@ export interface LoopTables {
     kind: string;
     clear_json: string;
     erased: number;
-
-    // The subjects whose words the event copies or quotes, as an array of references.
-    references_json: string;
   };
   readonly agent_asks: AskRow;
 }

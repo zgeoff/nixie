@@ -279,26 +279,17 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       return writeAbandoned(ktx, stopped, 'stop');
     },
 
-    abandonForForget: async (ktx, forgotten, readers) => {
-      const named = new Set<string>(forgotten);
-      const reading = new Set<string>(readers);
-
-      // Why a send waits can quote its action, so the list drops it even for a send that goes on.
-      ktx.afterCommit(() => {
-        for (const actionID of [...named, ...reading]) {
-          context.failures.clearSend(toTagged<ActionID>(actionID));
-        }
-      });
-
-      const rows = await readSends(ktx, ['queued', 'waiting-answer', 'unknown', 'working']);
-
-      // An action that only read what is forgotten keeps its record, so what may have gone is still
-      // settled.
-      const ended = rows.filter(
-        (row) => named.has(row.action_id) || (row.state === 'queued' && reading.has(row.action_id)),
-      );
+    abandonForForget: async (ktx, actionID) => {
+      const ended = await ktx.db
+        .selectFrom('kernel_sends')
+        .selectAll()
+        .where('action_id', '=', actionID)
+        .where('state', 'in', ['queued', 'waiting-answer', 'unknown', 'working'])
+        .execute();
 
       ktx.afterCommit(() => {
+        context.failures.clearSend(actionID);
+
         for (const row of ended) {
           deps.probes.get(row.send_id)?.abort(new Error('the action was forgotten'));
         }
@@ -346,8 +337,6 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         return;
       }
 
-      // What the user filled in is sealed, and copies the action, so a forget of the
-      // action erases it.
       await ktx.append({
         kind: 'kernel.send-answered',
         subject: { type: 'kernel.send', id: sendID },
@@ -360,9 +349,6 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
           ? {}
           : {
               payload: { given: answer.given },
-              references: [
-                { role: 'copies', target: { type: 'kernel.action', id: row.action_id } },
-              ],
             }),
       });
 

@@ -120,7 +120,7 @@ async function writeSkippedTold(
   await parts.messages.deliver(tx.wired, parts.options.threadID, 'skipped', {
     key: `skipped/${task.task_id}`,
     value: { name: await readTaskName(tx, task) },
-    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+
     wake: true,
     about: pickToldThreadID(task, null),
   });

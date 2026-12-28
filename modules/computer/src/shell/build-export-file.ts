@@ -52,7 +52,7 @@ export function buildExportFile(plan: ActPlan) {
       await writeOpened(tx, { ...written.by, isNewDisk: value.isNewDisk });
 
       await plan.files.save(tx.wired, value.file, {
-        copies: [{ type: 'kernel.action', id: written.by.actionID }],
+        madeWith: { type: 'kernel.action', id: written.by.actionID },
       });
 
       return { fileID: value.file.staged, bytes: value.bytes };

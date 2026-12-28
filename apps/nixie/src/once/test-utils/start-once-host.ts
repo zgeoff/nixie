@@ -251,7 +251,7 @@ function buildPostFeature(plan: OnceHostPlan) {
       await tx.append({
         kind: 'post.note-written',
         subject: note,
-        copies: [],
+
         payload: { text: input.text },
       });
 
@@ -295,7 +295,7 @@ function buildPostFeature(plan: OnceHostPlan) {
       await tx.append({
         kind: 'post.note-written',
         subject: { type: 'post.note', id: input.noteID },
-        copies: [],
+
         payload: { text: input.text },
       });
 

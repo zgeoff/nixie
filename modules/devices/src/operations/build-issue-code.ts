@@ -91,7 +91,6 @@ async function writeReplacedCode(
   await tx.append({
     kind: 'devices.code-replaced',
     subject: { type: CODE_SUBJECT_TYPE, id: code.code_id },
-    copies: [],
     payload: { codeDigest: digestCode(tx, fresh) },
   });
 

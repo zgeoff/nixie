@@ -3,6 +3,7 @@ import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createTimerParts } from '../create-timer-parts.ts';
 import { buildGardenFeature, recordDelivery } from '../test-utils/build-garden-feature.ts';
+import { buildTimerReferences } from '../timers/build-timer-references.ts';
 
 async function setupTest() {
   const bed = { type: 'garden.delivery', id: 'bed-1' } as const;
@@ -35,7 +36,7 @@ async function setupTest() {
       await tx.append({
         kind: 'garden.delivered',
         subject,
-        copies: [],
+        references: buildTimerReferences([]),
         payload: { key: subject.id, attempt: 0, dueAtMs: 0, payload: {} },
       });
     }
@@ -45,8 +46,8 @@ async function setupTest() {
   await host.write(scheduled.feature, async (tx) => {
     const timer = { topic: 'garden', dueAtMs, payload: {} };
 
-    await scheduled.timers.at(tx.wired, { ...timer, key: 'garden/bed', copies: [bed] });
-    await scheduled.timers.at(tx.wired, { ...timer, key: 'garden/both', copies: [shed, bed] });
+    await scheduled.timers.at(tx.wired, { ...timer, key: 'garden/bed', subjects: [bed] });
+    await scheduled.timers.at(tx.wired, { ...timer, key: 'garden/both', subjects: [shed, bed] });
     await scheduled.timers.at(tx.wired, { ...timer, key: 'garden/path' });
   });
 

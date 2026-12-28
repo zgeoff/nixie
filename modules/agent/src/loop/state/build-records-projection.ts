@@ -1,4 +1,4 @@
-import type { EventEnvelope, FeatureKit, Projection, SubjectRef } from '@heynixie/kernel';
+import type { EventEnvelope, FeatureKit, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopScope } from '../types.ts';
@@ -44,14 +44,7 @@ async function writeRecord(
       kind: event.kind,
       clear_json: JSON.stringify(event.clear),
       erased: erasedFlag,
-      references_json: JSON.stringify(collectQuoted(event)),
     })
     .onConflict((conflict) => conflict.column('event_id').doUpdateSet({ erased: erasedFlag }))
     .execute();
-}
-
-function collectQuoted(event: EventEnvelope): SubjectRef[] {
-  return event.references
-    .filter((reference) => reference.role === 'copies' || reference.role === 'quotes')
-    .map((reference) => ({ type: reference.target.type, id: reference.target.id }));
 }

@@ -21,7 +21,7 @@ export async function writeHeardWords(
     kind: THREAD_KINDS.heard,
     subject: message,
     clear: { threadID: hearing.threadID, sender: hearing.sender },
-    copies: hearing.heard.copies ?? [],
+
     payload: { value: { text: hearing.heard.text } },
   });
 

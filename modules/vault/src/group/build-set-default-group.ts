@@ -42,7 +42,6 @@ export function buildSetDefaultGroup(kit: VaultKit) {
       await tx.append({
         kind: GROUP_KINDS.defaultSet,
         subject: { type: GROUP_SUBJECT_TYPE, id: group.groupID },
-        copies: [],
         payload: { name: group.name },
       });
 

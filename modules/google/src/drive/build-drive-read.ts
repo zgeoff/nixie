@@ -178,7 +178,7 @@ export function buildDriveRead(deps: DriveReadDeps) {
       const saved =
         content.kind === 'picture'
           ? await deps.files.save(tx.wired, content.staged, {
-              copies: [{ type: FILE_SUBJECT_TYPE, id }],
+              madeWith: { type: FILE_SUBJECT_TYPE, id },
             })
           : null;
 

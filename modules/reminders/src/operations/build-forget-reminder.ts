@@ -10,15 +10,10 @@ import { NOT_FOUND, buildRefusalSchema } from './reminder-refusal.ts';
 
 const forgetReminderOutput = z.object({
   kind: z.literal('forgotten'),
-
-  // a damaged record hid what it links to, so something that quotes the reminder may stay
-  mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
 const forgetRefusal = buildRefusalSchema(['not-found']);
 
-// Erases every event about the reminder, with each copy that names it, such as the messages it
-// delivered and its timer's events, so a pending timer goes with it.
 export function buildForgetReminder(
   ports: ReminderPorts,
 ): Operation<
@@ -28,11 +23,10 @@ export function buildForgetReminder(
   z.infer<typeof forgetRefusal>
 > {
   return {
-    description:
-      'Forgets a reminder: erases its words, its history and the messages it delivered. Nothing ' +
-      'can bring it back.',
+    description: 'Forgets a reminder and stops its schedule. Messages already delivered stay.',
     input: reminderIDInput,
     content: [],
+    sources: () => [],
     output: forgetReminderOutput,
     refusal: forgetRefusal,
     describeRefusal: (refusal) => refusal.sentence,
@@ -51,11 +45,11 @@ export function buildForgetReminder(
         return refuse(NOT_FOUND);
       }
 
-      const erased = await tx.forget({ type: REMINDER_SUBJECT_TYPE, id: row.reminder_id });
+      await ports.timers.cancel(tx.wired, input.reminderID);
+      await tx.forget({ type: REMINDER_SUBJECT_TYPE, id: row.reminder_id });
 
       return done({
         kind: 'forgotten',
-        ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
       } as const);
     },
   };

@@ -6,6 +6,12 @@ import { sql } from 'kysely';
 export const IMAGES_MIGRATIONS: readonly Migration[] = [
   { name: 'create-images', up: createImagesTables },
   { name: 'cache-image-catalogues', up: createCatalogues },
+  {
+    name: 'drop-image-sources',
+    up: async (db) => {
+      await db.schema.dropTable('images_sources').execute();
+    },
+  },
 ];
 
 async function createImagesTables(db: Kysely<unknown>): Promise<void> {

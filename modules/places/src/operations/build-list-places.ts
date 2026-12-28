@@ -95,7 +95,6 @@ export function buildListPlaces(
     impact: () => READS_PLACES,
     describe: () => ({ sentence: 'List places', fields: [] }),
 
-    // A forget of one place takes only the results that showed it.
     sources: (output, reads) => {
       const shown = new Set(output.places.map((place) => place.placeID));
 

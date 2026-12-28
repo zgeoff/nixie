@@ -20,9 +20,6 @@ function setupTest(overrides: Parameters<typeof buildMockOpenedSkill>[0] = {}) {
     'skills.restore': { name: 'kites', retired: false },
     'kernel.forget': {
       erasedEvents: 1,
-      erasedResults: 0,
-      withdrawnQuestions: 0,
-      abandonedSends: 0,
     },
   });
 

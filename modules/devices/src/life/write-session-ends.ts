@@ -41,7 +41,6 @@ export async function writeSessionEnds(
     await tx.append({
       kind: 'devices.revoked',
       subject: { type: SESSION_SUBJECT_TYPE, id: session.session_id },
-      copies: [],
       payload: { revokedBy: ending.by, actionDigest: null, how: ending.how },
     });
 
@@ -113,7 +112,6 @@ async function writeCodeEnds(tx: WriteTx<DeviceScope>, sessionID: string): Promi
     await tx.append({
       kind: 'devices.code-ended',
       subject: { type: CODE_SUBJECT_TYPE, id: code.code_id },
-      copies: [],
       payload: {},
     });
   }

@@ -74,11 +74,6 @@ export interface Step<S extends Scope = AnyScope> {
   // interrupt, so leave each message that came since for the next step, which hears its own. It also
   // aborts once the step returns, so a runner that kept the step hears it.
   readonly interrupted: AbortSignal;
-
-  // Aborts at the first forget after this place in the log, at once when one has already come. It
-  // tells that something went, not what. Take the place from readLastForgetSeq, in the read that
-  // gave the words.
-  readonly forgotten: (sinceSeq: number) => AbortSignal;
 }
 
 interface StepActOptions extends Pick<

@@ -11,7 +11,6 @@ test('it builds a recent match that carries its value and its type', () => {
     atMs: 0,
     type: 'garden.note',
     value: { about: 'the peas' },
-    copies: [],
     [typeKey]: note,
   });
 });

@@ -38,6 +38,9 @@ An attachment gives a thread access to a file. When the assistant asks to see a 
 outside the thread's reach looks missing. A feature that needs to read a file for background work
 has a separate way to read files it saved itself.
 
+When a feature saves a file for an item, it passes the owner as `madeWith`. Forgetting the owner
+also removes its unlisted files. The user can still open files saved separately on the Files page.
+
 The server can shrink a picture on upload. It can fit the saved picture to a particular
 [model](../assistant/models.md) again, or show a crop in more detail. A small picture in a request
 says little about what the user can still open. For a

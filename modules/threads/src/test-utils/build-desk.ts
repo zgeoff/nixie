@@ -296,7 +296,7 @@ export function buildDesk(options: DeskOptions) {
               ...pick(input, ['pasted']),
               ...(session === undefined ? {} : { session: session.id }),
             },
-            copies: [],
+
             wake: true,
             from: { action: tx.action },
           });

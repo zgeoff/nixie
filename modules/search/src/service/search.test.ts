@@ -60,7 +60,7 @@ async function setupTest() {
         await tx.append({
           kind: 'garden.planted',
           subject: bed,
-          copies: [],
+
           payload: { note, labels },
         });
 
@@ -137,7 +137,7 @@ test("it hands a declaration the event's clear fields beside its payload", async
         kind: 'garden.planted',
         subject: bed,
         clear: { kind },
-        copies: [],
+
         payload: { note },
       });
 
@@ -186,7 +186,7 @@ test('it keeps "before" apart from "after" in a use that keeps function words, w
       await tx.append({
         kind: 'garden.planted',
         subject: bed,
-        copies: [],
+
         payload: { note, labels: [] },
       });
 
@@ -274,7 +274,7 @@ test('it refuses a feature whose code reads past what the service may use', asyn
     await tx.append({
       kind: 'garden.planted',
       subject: tx.newSubject('garden.bed'),
-      copies: [],
+
       payload: { note: 'Tomatoes by the fence', labels: [] },
     });
   });

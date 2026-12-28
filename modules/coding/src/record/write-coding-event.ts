@@ -24,7 +24,6 @@ export async function writeCodingEvent<Kind extends CodingKind>(
     kind: event.kind,
     subject: { type: SESSION_SUBJECT_TYPE, id: event.sessionID },
     clear: { ...event.clear },
-    copies: [],
     ...(event.payload === undefined ? {} : { payload: { ...event.payload } }),
   });
 

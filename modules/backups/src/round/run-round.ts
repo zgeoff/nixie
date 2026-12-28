@@ -114,7 +114,6 @@ async function writeStaged(tx: WriteTx<BackupsScope>, staged: StagedFacts): Prom
   await tx.append({
     kind: 'backups.staged',
     subject: askedSetID === null ? tx.newSubject(BACKUP_SET_SUBJECT_TYPE) : toSubject(askedSetID),
-    copies: [],
     payload: { set: staged.set, logSeq: staged.logSeq, why: staged.why },
   });
 }
@@ -166,7 +165,6 @@ async function writeWithdrawn(context: Context, recorded: NumberedSet): Promise<
     await tx.append({
       kind: 'backups.withdrawn',
       subject: toSubject(recorded.setID),
-      copies: [],
       payload: { set: recorded.set },
     });
 

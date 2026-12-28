@@ -32,7 +32,7 @@ export async function writeTaskWait(
     when: asked.when,
     cause: asked.cause,
     onlyUses: pickHeldUses(parts, task.definition),
-    copies: [subject],
+    subjects: [subject],
     ...pickWaitOperations(names, readTriggerNames(parts), parts.options.time),
   });
 

@@ -211,7 +211,6 @@ export function buildSendOperation<Input>(
         kind: MAIL_KINDS.queued,
         subject,
         clear: { accountID: mail.accountID },
-        copies: [{ type: ACCOUNT_SUBJECT_TYPE, id: mail.accountID }],
       });
 
       const replyWakeMs = readReplyWakeMs(input);
@@ -224,7 +223,6 @@ export function buildSendOperation<Input>(
               name: 'mail-arrived',
               match: { accountID: mail.accountID, answersID: subject.id },
               windowMs: options.wakeWindowMs,
-              copies: [subject],
             });
 
       const waitID = wait?.kind === 'set' ? wait.waitID : null;
@@ -316,8 +314,6 @@ export function buildSendOperation<Input>(
           ? deps.triggers.stopWaitForAsker(tx.wired, subject.id)
           : deps.triggers.limitWaitForAsker(tx.wired, subject.id, untilMs));
 
-        const account = { type: ACCOUNT_SUBJECT_TYPE, id: intent.accountID } as const;
-
         const gone =
           threadGoogleID === null || !mayHaveGone
             ? null
@@ -331,7 +327,6 @@ export function buildSendOperation<Input>(
                   }),
                 },
                 payload: { googleID: sent?.googleID ?? null, threadGoogleID },
-                copies: [account],
               } as const);
 
         if (gone !== null) {
@@ -372,7 +367,6 @@ export function buildSendOperation<Input>(
             kind: MAIL_KINDS.queued,
             subject: found,
             clear: { accountID: intent.accountID },
-            copies: [account],
           });
 
           await tx.append({ ...gone, subject: found });

@@ -16,7 +16,6 @@ export async function writeTimerCancel(
   await tx.append({
     kind: timerEventKinds.cancelled,
     subject: { type: timerSubjectType, id: key } as const,
-    copies: existing.copies,
     payload: { key, setEventID: existing.setEventID } satisfies TimerCancelledPayload,
   });
 

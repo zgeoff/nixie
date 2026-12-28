@@ -20,7 +20,6 @@ export async function writeScreen(
   await tx.append({
     kind: COMPUTER_KINDS.viewed,
     subject: view,
-    copies: [],
     clear: {
       kind: 'screen',
       guest: read.guest,
@@ -33,7 +32,7 @@ export async function writeScreen(
   });
 
   if (read.picture !== null) {
-    await plan.files.save(tx.wired, read.picture, { copies: [view], isListed: false });
+    await plan.files.save(tx.wired, read.picture, { madeWith: view, isListed: false });
   }
 
   return {

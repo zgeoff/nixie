@@ -27,7 +27,6 @@ export function buildKernelReads(opened: OpenedKernel): KernelReads {
         from,
       );
 
-      // The input holds the action's words, so a forget of it reaches the result of its reader.
       if (asked !== null) {
         wired.readFacts(caller)?.reads?.push({ type: 'kernel.action', id: asked.actionID });
       }

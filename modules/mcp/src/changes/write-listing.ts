@@ -41,7 +41,6 @@ export async function writeListing(
       kind: MCP_KINDS.healthChanged,
       subject,
       payload: { isUnhealthy: false, reason: null },
-      copies: [],
     });
   }
 
@@ -71,7 +70,6 @@ export async function writeListing(
       gone: [...pickGone(server, listing)],
       unchanged: collectUnchanged(server, listing).map((tool) => pick(tool, ['name', 'seq'])),
     },
-    copies: [],
   });
 
   // Otherwise the log would hold every listing for good, and each start would read them all.
@@ -86,7 +84,7 @@ export async function writeListing(
     return;
   }
 
-  const delivery = { key: listed.eventID, copies: [subject], wake: false } as const;
+  const delivery = { key: listed.eventID, wake: false } as const;
 
   await news.messages.deliver(tx.wired, news.threadID, 'tools-listed', {
     ...delivery,

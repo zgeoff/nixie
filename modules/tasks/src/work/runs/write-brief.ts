@@ -25,7 +25,6 @@ export async function writeBrief(
 
   const delivery = {
     key: 'brief',
-    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
     wake: brief.wakes,
   };
 

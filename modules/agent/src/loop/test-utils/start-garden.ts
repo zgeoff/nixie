@@ -306,7 +306,7 @@ export async function startGarden(options: GardenOptions = {}) {
       const delivered = await parts.messages.deliver(tx.wired, threadID, 'text', {
         key,
         value: { text: words },
-        copies: [],
+
         wake,
         ...(isFromOwner
           ? { from: { action: { id: key, actor: { id: 'owner', label: 'you' }, cause: [] } } }
@@ -438,7 +438,7 @@ export async function startGarden(options: GardenOptions = {}) {
         parts.messages.deliver(wired, 'bed', 'chore', {
           key: `chore-${words}`,
           value: { text: words },
-          copies: [],
+
           wake: true,
         }),
       ),
@@ -553,6 +553,7 @@ export async function startGarden(options: GardenOptions = {}) {
     readOpenTurnID: () => parts.running.readOpenTurnID('bed'),
     readRetry: () => parts.running.readRetry('bed'),
     readModelWait: (threadID = 'bed') => parts.running.readModelWait(threadID),
+    readOpenedLog: () => testHost.readOpenedLog(),
     readLog: () =>
       testHost.read(parts.feature, async (tx) => {
         const rows = await tx.db.selectFrom('garden_log').select('line').orderBy('seq').execute();
@@ -570,7 +571,7 @@ export async function startGarden(options: GardenOptions = {}) {
       testHost.write(parts.running.owner, (tx) =>
         tx.append({
           ...record,
-          copies: record.copies ?? [],
+          references: (record.copies ?? []).map((target) => ({ role: 'copies', target })),
           subject: { type: AGENT_THREAD_TYPE, id: 'bed' },
         }),
       ),

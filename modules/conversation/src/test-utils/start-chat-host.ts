@@ -81,7 +81,7 @@ export async function startChatHost() {
         first.kit.uses.messages.deliver(tx.wired, CONVERSATION_THREAD_ID, 'reading', {
           key: noteID,
           value: { text },
-          copies: [{ type: 'garden.note', id: noteID }],
+
           wake: false,
         }),
       ),

@@ -101,24 +101,6 @@ export type ForgetCall<Feature extends string = string> = {
   };
 }[OperationOf<Feature>];
 
-export interface ForgetLine {
-  // such as: 1 note links to it, and stays:
-  readonly sentence: string;
-  readonly items: readonly string[];
-}
-
-export interface ForgetDescription<Feature extends string = string> {
-  readonly lines: readonly ForgetLine[];
-
-  // The action to run in place of a plain forget, when what you forget was made together with more,
-  // such as the code run that made a file. The page takes it from the module that owns the subject, or
-  // else from the one that owns what the subject was made with.
-  readonly forget?: ForgetCall<Feature>;
-
-  // What the subject was made with, from the module that owns the subject.
-  readonly madeWith?: SubjectRef;
-}
-
 // A file as the page that lists them shows it.
 export interface ListedFile {
   readonly file: string;
@@ -255,13 +237,6 @@ export interface WebModule<Feature extends string> {
   // This module's own forget of a subject whose type its subjects name. Left out, the page runs
   // kernel.forget.
   readonly forgets?: (subject: SubjectRef) => ForgetCall<Feature>;
-
-  // What this module's feature keeps that quotes, links to or holds the subject, of any type. null
-  // for nothing.
-  readonly describeForget?: (
-    subject: SubjectRef,
-    read: ReadAct,
-  ) => Promise<ForgetDescription<Feature> | null>;
 
   // What this module can say of where a file came from. null for nothing.
   readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;

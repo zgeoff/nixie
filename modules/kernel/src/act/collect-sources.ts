@@ -6,9 +6,7 @@ export interface Touched {
   readonly writes: readonly SubjectRef[];
 }
 
-// A source must be a subject the action read or appended to, so a forget can follow it back. A kernel
-// read whose result the log doesn't keep names what its rows came from, so whoever copies them
-// can follow those sources too.
+// Activity lists each subject the operation read or wrote, unless it names a subset.
 export function collectSources(
   installed: Pick<InstalledOperation, 'operation' | 'storesResult'>,
   output: unknown,

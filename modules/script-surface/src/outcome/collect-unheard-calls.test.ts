@@ -25,9 +25,7 @@ test.each([
       new Set(),
     );
 
-    expect(calls).toStrictEqual([
-      { operation: 'shed.post', kind, ...why, actionID: 'action-1', sources: [] },
-    ]);
+    expect(calls).toStrictEqual([{ operation: 'shed.post', kind, ...why, actionID: 'action-1' }]);
   },
 );
 

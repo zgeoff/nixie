@@ -51,7 +51,7 @@ export async function writePackage(
   const file = await parts.files.save(
     tx.wired,
     { staged: got.staged },
-    { copies: [added], isListed: false },
+    { madeWith: added, isListed: false },
   );
 
   await tx.append({
@@ -59,7 +59,6 @@ export async function writePackage(
     subject: added,
 
     // what the registry says of it, and nothing of yours
-    copies: [],
     clear: {
       fileID: file.id,
       digest: buildPackageDigest(text),

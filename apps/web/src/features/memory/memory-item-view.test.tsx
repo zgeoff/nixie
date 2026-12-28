@@ -36,7 +36,7 @@ test('it lets you open no change of an item while the page catches up', async ()
   expect(off).toStrictEqual(['Pin', 'Retire', 'Forget', 'Save']);
 });
 
-test('it says a message that quotes the forgotten item may stay when a record of it was damaged', async () => {
+test('it confirms the selected item was forgotten', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -47,7 +47,7 @@ test('it says a message that quotes the forgotten item may stay when a record of
       missing: [],
       after: null,
     },
-    'memory.forget': { kind: 'forgotten', itemIDs: ['item-1'], mayLeaveQuotes: true },
+    'memory.forget': { kind: 'forgotten', itemIDs: ['item-1'] },
   });
 
   const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
@@ -68,9 +68,7 @@ test('it says a message that quotes the forgotten item may stay when a record of
 
   const status = await rendered.findByRole('status');
 
-  expect(status).toHaveTextContent(
-    'The item is forgotten. One of its records was damaged, so a message that quotes it may stay.',
-  );
+  expect(status).toHaveTextContent('The item is forgotten.');
 });
 
 test("it shows each module's line once an item is forgotten, and not before", async () => {

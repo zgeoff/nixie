@@ -4,7 +4,7 @@ import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import type { Delivered, Threads } from '@heynixie/threads';
 import { z } from 'zod';
-import { CODE_KINDS, KEEPS_RUN, RUN_SUBJECT_TYPE, SEND_SUBJECT_TYPE } from '../constants.ts';
+import { CODE_KINDS, KEEPS_RUN, SEND_SUBJECT_TYPE } from '../constants.ts';
 import { sendFileInput } from '../inputs/send-file-input.ts';
 import { describeUnreadable } from '../run/describe-unreadable.ts';
 import type { CodeScope } from '../types.ts';
@@ -45,9 +45,6 @@ type ReadSent =
     >)
   | z.infer<typeof codeRefused>;
 
-// Hands the user a message that holds a file the caller may open, once its bytes read whole. A
-// file a code run wrote is sent as a copy of that run, so forgetting the run erases the message; any
-// other file is the message's own source.
 export function buildSendFile(
   plan: SendFilePlan,
 ): Operation<
@@ -110,21 +107,10 @@ export function buildSendFile(
         return refuse(prepared);
       }
 
-      const output = await tx.db
-        .selectFrom('code_outputs')
-        .select('run_id')
-        .where('file_id', '=', input.fileID)
-        .executeTakeFirst();
-
-      const source =
-        output === undefined
-          ? { type: FILE_SUBJECT_TYPE, id: input.fileID }
-          : { type: RUN_SUBJECT_TYPE, id: output.run_id };
-
       const delivered = await plan.deliver(tx.wired, plan.threadID, 'sent', {
         key: `file-sent/${tx.newID()}`,
         value: { text: input.caption ?? '', fileIDs: [input.fileID] },
-        copies: [source],
+
         wake: false,
         from: { action: tx.action },
       });
@@ -136,12 +122,10 @@ export function buildSendFile(
         } as const);
       }
 
-      // It copies what the message copies, so a forget of the code run or the file takes the mark on
-      // the Files page too.
       await tx.append({
         kind: CODE_KINDS.fileSent,
         subject: tx.newSubject(SEND_SUBJECT_TYPE),
-        copies: [source],
+
         clear: { file: input.fileID },
         payload: {},
       });

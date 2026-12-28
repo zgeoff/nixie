@@ -13,9 +13,7 @@ import { findDraftIssue } from './log/find-draft-issue.ts';
 import { findKeyRingIssue } from './log/find-key-ring-issue.ts';
 import { findTransactionMemory, stopTransactionMemory } from './log/find-transaction-memory.ts';
 import { probeHeld } from './log/probe-held.ts';
-import { readCopies } from './log/read-copies.ts';
 import {
-  isClearIntact,
   openPayload,
   readAttachmentOf,
   readEnvelope,
@@ -30,10 +28,9 @@ import { readIsErased } from './log/read-is-erased.ts';
 import { readLastForgetSeq } from './log/read-last-forget-seq.ts';
 import { readLogRows } from './log/read-log-rows.ts';
 import { readPresent } from './log/read-present.ts';
+import { readQuotes } from './log/read-quotes.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { removeKeylessContent } from './log/remove-keyless-content.ts';
-import { traceCopies } from './log/trace-copies.ts';
-import { traceQuotes } from './log/trace-quotes.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
 import { writeLastForgetSeq } from './log/write-last-forget-seq.ts';
 import { applyToProjections } from './projections/apply-to-projections.ts';
@@ -223,7 +220,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
         const found = await readLogRows(inner, matched);
 
         const rows = [...found.values()];
-        const hasUnclear = rows.some((row) => !isClearIntact(row));
         const pass = why === 'expiry' ? buildStrictPass(internals) : createForgetPass(internals);
 
         for (const eventID of matched) {
@@ -253,7 +249,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
         return {
           erasedEventIDs: matched,
           erasedSubjectTypes: [...new Set(rows.map((row) => row.subject_type))],
-          ...(hasUnclear ? { mayLeaveQuotes: true } : {}),
         };
       });
     },
@@ -273,10 +268,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
       return log.erase(tx, { subject, eventIDs: intact }, { ...by, why: 'dropped' });
     },
-
-    traceCopies: (tx, subject) => traceCopies(tx, subject),
-
-    traceQuotes: (tx, subject) => traceQuotes(tx, { events: [], subjects: [subject] }),
 
     probeHeld: (tx, subject) => probeHeld(tx, subject),
 
@@ -375,9 +366,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
     readPresent: (tx, subject) => readPresent(tx, subject),
 
-    readCopies: (tx, subject) => readCopies(tx, subject, 'copies'),
-
-    readQuotes: (tx, subject) => readCopies(tx, subject, 'quotes'),
+    readQuotes: (tx, subject) => readQuotes(tx, subject),
 
     eraseQuotes: async (tx, subject, by) => {
       const erased: string[] = [];
@@ -390,7 +379,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
       const followed = new Set([`${subject.type}/${subject.id}`]);
 
       for (let quoted = pending.shift(); quoted !== undefined; quoted = pending.shift()) {
-        for (const eventID of await readCopies(tx, quoted, 'quotes')) {
+        for (const eventID of await readQuotes(tx, quoted)) {
           const isIntact = await probeIntact(tx, keyRing, eventID);
 
           if (!isIntact) {

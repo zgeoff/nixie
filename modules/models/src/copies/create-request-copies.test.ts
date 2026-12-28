@@ -88,7 +88,7 @@ async function setupTest(
         await tx.append({
           kind: 'garden.noted',
           subject: { type: 'garden.note', id },
-          copies: [],
+
           payload: { text: 'The gate code is 4417.' },
         });
       }),
@@ -98,7 +98,7 @@ async function setupTest(
       }),
 
     // Sends a request of the bed that quotes the note.
-    send: (requestID: string, body: string, noteID = 'gate') => {
+    send: (requestID: string, body: string) => {
       invariant(parts.models.copies !== null);
 
       return parts.models.copies.keepCopy(
@@ -108,7 +108,6 @@ async function setupTest(
           requestID,
           url: 'https://orchard.test/v1',
           body: new TextEncoder().encode(body),
-          sources: [{ type: 'garden.note', id: noteID }],
         },
         { read: testHost.host.readPorts, write: testHost.host.writePorts },
       );
@@ -154,25 +153,25 @@ async function setupTest(
   };
 }
 
-test('it removes the copy that quotes a message once the message is forgotten', async () => {
+test('it keeps the copy that quotes a message once the message is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.write('gate');
   await ctx.write('path');
   await ctx.keep('always');
-  await ctx.send('first', 'The gate code is 4417.', 'gate');
-  await ctx.send('second', 'The path is wet.', 'path');
+  await ctx.send('first', 'The gate code is 4417.');
+  await ctx.send('second', 'The path is wet.');
   await ctx.forget('gate');
 
   await waitForQuiet();
 
   expect({ held: [...ctx.outside.held.keys()], body: await ctx.readBody('first') }).toStrictEqual({
-    held: ['second'],
-    body: 'missing',
+    held: ['first', 'second'],
+    body: 'The gate code is 4417.',
   });
 });
 
-test('it leaves the words of a forgotten message in no event, no row and no copy', async () => {
+test('it erases the original and keeps the saved request', async () => {
   const ctx = await setupTest();
 
   await ctx.write('gate');
@@ -185,10 +184,13 @@ test('it leaves the words of a forgotten message in no event, no row and no copy
     readFiles: ctx.readBodies,
   });
 
-  expect(traces).toStrictEqual({ before: ['log: garden.noted', 'file: first'], after: [] });
+  expect(traces).toStrictEqual({
+    before: ['log: garden.noted', 'file: first'],
+    after: ['file: first'],
+  });
 });
 
-test('it leaves no file when a message is forgotten as the copy that quotes it is written', async () => {
+test('it keeps the request when a message is forgotten as the copy that quotes it is written', async () => {
   const ctx = await setupTest();
 
   await ctx.write('gate');
@@ -205,8 +207,8 @@ test('it leaves no file when a message is forgotten as the copy that quotes it i
   await waitForQuiet();
 
   expect({ held: ctx.outside.held.size, list: await ctx.list() }).toStrictEqual({
-    held: 0,
-    list: [],
+    held: 1,
+    list: [expect.objectContaining({ requestID: 'first' })],
   });
 });
 

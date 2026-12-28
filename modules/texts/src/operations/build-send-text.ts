@@ -211,7 +211,6 @@ async function writeSentText(
     subject,
     clear: { providerID, sentAtMs: tx.nowMs },
     payload: { to: intent.to, body: intent.body },
-    copies: [],
   });
 
   return done({ textID: subject.id });

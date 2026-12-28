@@ -21,6 +21,8 @@ export async function readErasable(
       db
         .selectFrom('events_log')
         .select(['event_id', 'seq'])
+        .where('subject_type', '=', target.subject.type)
+        .where('subject_id', '=', target.subject.id)
         .where('event_id', 'in', chunk)
         .where(isErasable)
         .where('kind', '<>', ERASED_KIND)
@@ -49,21 +51,8 @@ export async function readErasable(
     .select('event_id')
     .where(isErasable)
     .where('kind', '<>', ERASED_KIND)
-    .where((eb) =>
-      eb.or([
-        eb.and([eb('subject_type', '=', subject.type), eb('subject_id', '=', subject.id)]),
-        eb(
-          'event_id',
-          'in',
-          eb
-            .selectFrom('events_references')
-            .select('event_id')
-            .where('role', '=', 'copies')
-            .where('target_type', '=', subject.type)
-            .where('target_id', '=', subject.id),
-        ),
-      ]),
-    )
+    .where('subject_type', '=', subject.type)
+    .where('subject_id', '=', subject.id)
     .orderBy('seq')
     .execute();
 

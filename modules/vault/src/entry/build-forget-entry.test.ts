@@ -6,7 +6,7 @@ function setupTest() {
   return startEntryHost();
 }
 
-test('it erases the words and the password, keeps the ID and the group, and signs out of the sites', async () => {
+test('it erases the entry and its password, keeps the ID and the group, and signs out of the sites', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addPassword();
   const forgotten = await ctx.you.act('vault.forget', { entryID });
@@ -32,12 +32,12 @@ test('it erases the words and the password, keeps the ID and the group, and sign
       refs: [],
       isForgotten: true,
     },
-    left: [],
+    left: ['Tide shop', 'marlow@post.example'],
     cleared: [['https://tide.example']],
   });
 });
 
-test('it erases the page of a failed fill with the entry', async () => {
+test('it leaves a failed fill page to its own retention policy', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addPassword();
 
@@ -56,7 +56,7 @@ test('it erases the page of a failed fill with the entry', async () => {
 
   const after = await ctx.countKeptPages();
 
-  expect({ before, after }).toStrictEqual({ before: 1, after: 0 });
+  expect({ before, after }).toStrictEqual({ before: 1, after: 1 });
 });
 
 test('it forgets a locked entry with no tap, and tells the rules that a lock ends', async () => {

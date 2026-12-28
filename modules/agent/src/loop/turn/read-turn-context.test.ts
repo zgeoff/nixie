@@ -27,7 +27,7 @@ async function setupTest(options: GardenOptions = {}) {
   };
 }
 
-test('it opens no turn for a message that is forgotten while the step reads it', async () => {
+test('it finishes the turn once the step has read a message you forget', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Hello.' });
@@ -50,15 +50,11 @@ test('it opens no turn for a message that is forgotten while the step reads it',
   await forgotten;
 
   await ctx.settle();
-  await ctx.say('Hi.');
-  await ctx.settle();
 
-  expect(ctx.requests.map((request) => request.messages)).toStrictEqual([
-    [{ role: 'user', text: expect.stringContaining('\nHi.\n') }],
-  ]);
+  expect(ctx.readRequests()[0]).toContain('4417');
 });
 
-test('it keeps no words of a message that is forgotten as it joins a turn', async () => {
+test('it keeps a message already read as it joins a turn', async () => {
   const ctx = await setupTest();
 
   const joining = Promise.withResolvers<string>();
@@ -91,10 +87,10 @@ test('it keeps no words of a message that is forgotten as it joins a turn', asyn
 
   await ctx.settle();
 
-  expect(ctx.readRequests().map((words) => words.includes('4417'))).toStrictEqual([false, false]);
+  expect(ctx.readRequests().map((words) => words.includes('4417'))).toStrictEqual([false, true]);
 });
 
-test('it keeps no context that was read for a message forgotten in the meantime', async () => {
+test('it keeps context that was read for a message forgotten in the meantime', async () => {
   const ctx = await setupTest({
     readContext: () => [
       async (query) => {
@@ -118,10 +114,10 @@ test('it keeps no context that was read for a message forgotten in the meantime'
 
   const texts = await ctx.readRecordTexts();
 
-  expect(texts.filter((text) => text.includes('4417'))).toStrictEqual([]);
+  expect(texts.filter((text) => text.includes('4417'))).toHaveLength(2);
 });
 
-test('it says that context was left out when what it quotes is forgotten in the meantime', async () => {
+test('it keeps the context that a reader already gathered before a forget', async () => {
   const sources: ContextSource[] = [];
 
   const ctx = await setupTest({ readContext: () => sources });
@@ -158,7 +154,7 @@ test('it says that context was left out when what it quotes is forgotten in the 
     {
       role: 'user',
       text: expect.stringMatching(
-        /## Context that was left out\n\nPart of your context was left out, because something it quotes was forgotten\.\n\n## Garden\n\nThe beans are up\./u,
+        /## Shed\n\nThe code is 4417\.\n\n## Garden\n\nThe beans are up\./u,
       ),
     },
     { role: 'user', text: expect.stringContaining('\nHi.\n') },
@@ -233,7 +229,7 @@ test('it keeps the context that quotes something forgotten while an earlier read
   });
 });
 
-test('it keeps no words of a tool result that quotes something forgotten before it is kept', async () => {
+test('it keeps the words of a tool result that quotes something forgotten before it is kept', async () => {
   const ctx = await setupTest({ bedSuffix: ' (code 4417)' });
 
   ctx.script(
@@ -260,10 +256,12 @@ test('it keeps no words of a tool result that quotes something forgotten before 
 
   const results = ctx.requests[2]?.messages.filter((message) => message.role === 'result');
 
-  expect(results?.map((result) => result.text)).toStrictEqual(['(This result was forgotten.)']);
+  expect(results?.map((result) => result.text)).toStrictEqual([
+    'The north (code 4417) bed is dug.',
+  ]);
 });
 
-test('it keeps no words of a result that no action gave when its source is forgotten before it is kept', async () => {
+test('it keeps the words of a result that no action gave when its source is forgotten before it is kept', async () => {
   const quoted: string[] = [];
 
   const ctx = await setupTest({
@@ -305,7 +303,9 @@ test('it keeps no words of a result that no action gave when its source is forgo
 
   await ctx.settle();
 
-  expect(ctx.requests[2]?.messages.at(-1)).toMatchObject({ text: '(This result was forgotten.)' });
+  expect(ctx.requests[2]?.messages.at(-1)).toMatchObject({
+    text: 'Read this first: the shed code is 4417.',
+  });
 });
 
 test('it keeps the words of a tool result whose source was forgotten before the tool read it', async () => {
@@ -340,11 +340,11 @@ test('it keeps the words of a tool result whose source was forgotten before the 
       isError: false,
       text: 'The north bed is dug.',
     },
-    sources: [{ type: 'threads.message', id: secret }],
+    sources: [],
   });
 });
 
-test('it keeps no words of a tool result whose action is forgotten before the result is kept', async () => {
+test('it keeps the words of a tool result whose action is forgotten before the result is kept', async () => {
   const ctx = await setupTest();
 
   ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
@@ -356,48 +356,5 @@ test('it keeps no words of a tool result whose action is forgotten before the re
   await ctx.say('Dig the north bed.');
   await ctx.settle();
 
-  expect(ctx.requests[1]?.messages.at(-1)).toMatchObject({ text: '(This result was forgotten.)' });
-});
-
-test('it rebuilds a transcript with no word of a message that is forgotten as the step reads it back', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
-
-  const first = await ctx.say('The beans are up.');
-
-  await ctx.settle();
-
-  const secret = await ctx.say('The shed code is 4417.');
-
-  await ctx.settle();
-  await ctx.forget(first);
-
-  // The step words the new message first, then the old ones for the transcript it rebuilds.
-  ctx.hooks.reading = () => {
-    ctx.hooks.reading = () => {
-      delete ctx.hooks.reading;
-
-      return ctx.hold();
-    };
-
-    return Promise.resolve();
-  };
-
-  await ctx.say('Hi.');
-  await ctx.waitForHold();
-
-  // The message is read in a transaction, so the forget waits for it and commits just after.
-  const forgotten = ctx.forget(secret);
-
-  ctx.open();
-
-  await forgotten;
-
-  await ctx.settle();
-
-  expect({
-    isRebuilt: ctx.readRequests()[2]?.includes('These are the recent messages of this thread'),
-    hasSecret: ctx.readRequests()[2]?.includes('4417'),
-  }).toStrictEqual({ isRebuilt: true, hasSecret: false });
+  expect(ctx.requests[1]?.messages.at(-1)).toMatchObject({ text: 'The north bed is dug.' });
 });

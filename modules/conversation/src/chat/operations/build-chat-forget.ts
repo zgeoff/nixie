@@ -14,8 +14,8 @@ import { writeMessageForgotten } from './write-message-forgotten.ts';
 
 const DESCRIPTION = [
   'Forgets one message of this conversation, or the record and the result of one tool call of yours.',
-  'It erases the words for good, and what was copied from them.',
-  'Use it when {{ owner.name }} asks you to forget something that was said or read here, or when a message or a tool result holds something that should not be kept, such as a password.',
+  'It erases the selected record. Other records, including past model requests and transcripts, can still repeat those words.',
+  'Use it when {{ owner.name }} asks you to forget something that was said or read here,.',
   "It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.",
 ].join(' ');
 
@@ -55,7 +55,7 @@ export function buildChatForget(
     describe: (input, tx) =>
       match(pickForgetTarget(input))
         .with({ kind: 'message' }, async (target) => ({
-          sentence: 'Forget a message and the records it copied',
+          sentence: 'Forget this message',
           fields: [
             {
               label: 'Message',
@@ -89,7 +89,7 @@ export function buildChatForget(
         .with({ kind: 'call' }, async (call) => {
           await tx.forget({ type: 'kernel.action', id: call.actionID });
 
-          return done<Forgotten>({ kind: 'forgotten', sources: [] });
+          return done<Forgotten>({ kind: 'forgotten' });
         })
         .exhaustive();
     },

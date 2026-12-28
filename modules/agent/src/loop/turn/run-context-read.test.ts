@@ -123,7 +123,7 @@ async function setupTest() {
   };
 }
 
-test('it erases a block that quotes what a late result changed, once the result is forgotten', async () => {
+test('it keeps a block that quotes what a late result changed, once the result is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Hello.' }, { text: 'It is set.' }, { text: 'Still here.' });
@@ -152,10 +152,10 @@ test('it erases a block that quotes what a late result changed, once the result 
     wasSent,
     after,
     isSent: ctx.hasSent(-1, 'on Sunday too'),
-  }).toStrictEqual({ before: 1, wasSent: true, after: 0, isSent: false });
+  }).toStrictEqual({ before: 1, wasSent: true, after: 1, isSent: true });
 });
 
-test('it erases such a block when the result is forgotten after a restart', async () => {
+test('it keeps such a block when the result is forgotten after a restart', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Hello.' }, { text: 'It is set.' });
@@ -178,11 +178,11 @@ test('it erases such a block when the result is forgotten after a restart', asyn
 
   expect({ before, after }).toStrictEqual({
     before: 1,
-    after: 0,
+    after: 1,
   });
 });
 
-test('it erases such a block when the result is forgotten after a summary, which keeps the block word for word', async () => {
+test('it keeps such a block when the result is forgotten after a summary, which keeps the block word for word', async () => {
   const ctx = await setupTest();
 
   ctx.script(
@@ -221,10 +221,10 @@ test('it erases such a block when the result is forgotten after a summary, which
     wasSent,
     after,
     isSent: ctx.hasSent(-1, 'on Sunday too'),
-  }).toStrictEqual({ isCompacted: true, before: 1, wasSent: true, after: 0, isSent: false });
+  }).toStrictEqual({ isCompacted: true, before: 1, wasSent: true, after: 1, isSent: true });
 });
 
-test('it keeps no block that quotes a late change when the result is forgotten as the source answers', async () => {
+test('it keeps a block that quotes a late change when the result is forgotten as the source answers', async () => {
   const ctx = await setupTest();
 
   const asked = Promise.withResolvers<void>();
@@ -259,5 +259,5 @@ test('it keeps no block that quotes a late change when the result is forgotten a
     after,
     isSent: JSON.stringify(ctx.requests).includes('on Sunday too'),
     ends: ctx.turnEnds.map((end) => end.outcome),
-  }).toStrictEqual({ after: 0, isSent: false, ends: ['finished', 'finished'] });
+  }).toStrictEqual({ after: 1, isSent: true, ends: ['finished', 'finished'] });
 });

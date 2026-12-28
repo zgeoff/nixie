@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startCodingHost } from '../test-utils/start-coding-host.ts';
 
-test('it leaves nothing of the words of a session that you forget', async () => {
+test('it removes the session from the list and keeps previous messages and actions', async () => {
   const ctx = await startCodingHost();
 
   await ctx.connect();
@@ -27,7 +27,10 @@ test('it leaves nothing of the words of a session that you forget', async () => 
       'Fix the gate',
       'Use a brass one.',
     ].filter((words) => logged.includes(words)),
-  }).toStrictEqual({ listed: { sessions: [] }, left: [] });
+  }).toStrictEqual({
+    listed: { sessions: [] },
+    left: ['The hinge is missing.', 'Make the gate close.', 'Fix the gate', 'Use a brass one.'],
+  });
 });
 
 test('it refuses to forget a session that nixie still follows', async () => {
@@ -41,7 +44,7 @@ test('it refuses to forget a session that nixie still follows', async () => {
   expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'still-followed' } });
 });
 
-test('it leaves nothing of what a read and a search gave once you forget the session', async () => {
+test('it keeps what a read and a search gave once you forget the session', async () => {
   const ctx = await startCodingHost();
 
   await ctx.connect();
@@ -59,5 +62,5 @@ test('it leaves nothing of what a read and a search gave once you forget the ses
 
   expect(
     ['The latch is cast iron.', 'Fix the gate'].filter((words) => logged.includes(words)),
-  ).toStrictEqual([]);
+  ).toStrictEqual(['The latch is cast iron.', 'Fix the gate']);
 });

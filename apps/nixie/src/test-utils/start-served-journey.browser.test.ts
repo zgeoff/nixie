@@ -637,7 +637,7 @@ test('it shows the password of a locked account after one tap of the passkey tha
   expect(taps).toBe(1);
 });
 
-test('it says that older backups keep the text when you ask to forget a message, before you confirm', async () => {
+test('it tells you that other records stay before you forget a message', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -655,7 +655,7 @@ test('it says that older backups keep the text when you ask to forget a message,
   const asked = await page.waitForText('Forget for good');
 
   expect(asked).toInclude(
-    "Forget this message for good? nixie erases its text. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.",
+    'Forget this message for good? nixie erases its text. Other records and past conversations stay.',
   );
 });
 
@@ -1227,7 +1227,7 @@ test.each([
   expect(asked).toInclude(row.question);
 });
 
-test('it says that a code run goes with the file it sent, then forgets the run, its files and the message', async () => {
+test('it forgets the selected file and keeps the message that delivered it', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeCodeModel([
@@ -1273,7 +1273,7 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   await page.waitForText('A code run wrote it');
   await page.clickButton('Forget');
 
-  const asked = await page.waitForText('The program and the captions stay');
+  const asked = await page.waitForText('Other records and past conversations stay.');
 
   await page.waitForSelector('[aria-label="Forget this file"] button:enabled');
   await page.clickButton('Forget for good');
@@ -1285,18 +1285,14 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   const conversation = await page.waitForText('I sent you the plan.');
 
   expect(asked).toInclude(
-    "Forget this file for good? nixie erases its name and its bytes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.",
-  );
-
-  expect(asked).toInclude(
-    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
+    'Forget this file for good? nixie erases its name and its bytes. Other records and past conversations stay.',
   );
 
   expect(listed).not.toInclude('plan.csv');
-  expect(conversation).not.toInclude('The sowing plan');
+  expect(conversation).toInclude('The sowing plan');
 });
 
-test('it forgets a whole code run from the conversation, with its file and its long output', async () => {
+test('it forgets an action from the conversation and keeps the program’s files', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeCodeModel([
@@ -1349,7 +1345,7 @@ test('it forgets a whole code run from the conversation, with its file and its l
     `document.querySelector('section[aria-label=Result]').parentElement.querySelector(':scope > button').click()`,
   );
 
-  const asked = await page.waitForText('The program and the captions stay');
+  const asked = await page.waitForText('Other records and past conversations stay.');
 
   await page.waitForSelector('[aria-label="Forget this action"] button:enabled');
   await page.clickButton('Forget for good');
@@ -1358,12 +1354,9 @@ test('it forgets a whole code run from the conversation, with its file and its l
   const file = await you.act('files.open', { file: ran.files[0].fileID });
   const copy = await you.act('files.open', { file: ran.stdout.fileID });
 
-  expect(asked).toMatch(
-    /nixie forgets the whole code run: its output and all 1 of its files\.\s+plan\.csv/u,
-  );
-
+  expect(asked).toInclude('Forget this action for good?');
   expect(shown).not.toInclude('exitCode');
-  expect({ file: file.kind, copy: copy.kind }).toStrictEqual({ file: 'refused', copy: 'refused' });
+  expect({ file: file.kind, copy: copy.kind }).toStrictEqual({ file: 'done', copy: 'done' });
 });
 
 test('it loads the older files as you scroll, marks the one it sent you, and downloads one from a blob', async () => {
@@ -1416,8 +1409,6 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
 
   const first = await page.waitForText('row-30.csv');
 
-  // A tile grows once it can say what a forget takes, and then offers the forget. A tile that grows
-  // right after the scroll pushes the end of the list out of view before the browser sees it.
   await page.waitForSelector('main ul[aria-label="Files"]:not(:has(button:disabled))');
   await page.view.evaluate("document.querySelector('main').scrollIntoView({ block: 'end' })");
   await page.waitForText('row-32.csv');

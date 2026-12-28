@@ -1,4 +1,4 @@
-import type { SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { WiredRead, WiredTx } from '@heynixie/kernel';
 import type { PastedSpan } from '../messages/types.ts';
 import type { Message } from '../types.ts';
 
@@ -84,13 +84,6 @@ export interface RecordedMessage extends Message {
 export type ForgottenMessage =
   | {
       readonly kind: 'forgotten';
-      readonly sender: string;
-
-      // What the message copies, which a forget of the message leaves in place.
-      readonly copies: readonly SubjectRef[];
-
-      // A damaged record hid what it links to, so something that quotes the message may stay.
-      readonly mayLeaveQuotes?: true;
     }
   | { readonly kind: 'already-forgotten' }
   | { readonly kind: 'not-found' };

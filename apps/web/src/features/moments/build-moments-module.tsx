@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
 import { MOMENT_SUBJECT_TYPE } from './constants.ts';
-import { describeMomentForget } from './describe-moment-forget.ts';
 import { MomentPage } from './moment-page.tsx';
 import { MomentsPage } from './moments-page.tsx';
 import { nameMomentSubject } from './name-moment-subject.ts';
@@ -41,8 +40,6 @@ export function buildMomentsModule(options: MomentsModuleOptions): WebModule<'mo
       operation: 'moments.forget',
       input: { momentID: subject.id, version: 1 },
     }),
-    describeForget: (subject, read) =>
-      describeMomentForget(subject, read, options.memory?.type ?? null),
     erasingOperations: ['moments.forget'],
     useTimelineNotes: useMomentNotices,
   };

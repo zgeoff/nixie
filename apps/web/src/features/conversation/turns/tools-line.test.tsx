@@ -129,9 +129,6 @@ test('it forgets what a tool was given and what came back, and says what stays',
 
   ctx.stub.updateValue('kernel.forget', {
     erasedEvents: 1,
-    erasedResults: 1,
-    withdrawnQuestions: 0,
-    abandonedSends: 0,
   });
 
   const rendered = ctx.render();
@@ -148,9 +145,7 @@ test('it forgets what a tool was given and what came back, and says what stays',
 
   const question = await rendered.findByRole('group', { name: 'Forget this action' });
 
-  expect(question).toHaveTextContent(
-    'What nixie wrote to make this call stays in its own record. Other text that repeats it stays',
-  );
+  expect(question).toHaveTextContent('Other records and past conversations stay.');
 
   const confirm = within(question).getByRole('button', { name: 'Forget for good' });
 

@@ -1,5 +1,5 @@
 import type { SubjectRef } from '@heynixie/kernel';
-import { INSTANCE_KINDS, INSTANCE_TYPE, WIDGET_TYPE } from '../constants.ts';
+import { INSTANCE_KINDS, INSTANCE_TYPE } from '../constants.ts';
 import type { InstanceWords } from '../events/constants.ts';
 import type { ScreensWrite } from '../types.ts';
 
@@ -19,7 +19,7 @@ export async function writeInstance(tx: ScreensWrite, write: InstanceWrite): Pro
   await tx.append({
     kind: INSTANCE_KINDS.changed,
     subject,
-    copies: [{ type: WIDGET_TYPE, id: write.widgetID }],
+
     clear: { widgetID: write.widgetID },
     payload: { name: write.name, inputs: write.inputs },
   });

@@ -370,7 +370,7 @@ test('it marks every word a recall gives the assistant as text from outside, who
   ]);
 });
 
-test('it leaves no gist of a forgotten fact in an earlier answer that listed its topic', async () => {
+test('it keeps the gist of a forgotten fact in an earlier answer that listed its topic', async () => {
   const ctx = await setupTest([]);
 
   await ctx.rememberAsYou('Ola lives next door', ctx.thread);
@@ -404,7 +404,7 @@ test('it leaves no gist of a forgotten fact in an earlier answer that listed its
       name: 'memory_recall',
       text: expect.stringContaining('ola has the spare key'),
     }),
-    holdsGist: [true, false],
+    holdsGist: [true, true],
   });
 });
 
@@ -453,7 +453,7 @@ test('it shows the assistant each note that links to a fact, and leaves the priv
   });
 });
 
-test('it leaves no title of a forgotten note in an earlier answer that recalled the fact it links to', async () => {
+test('it keeps the title of a forgotten note in an earlier answer that recalled the fact it links to', async () => {
   const ctx = await setupTest([]);
   const key = await ctx.rememberAsYou('Ola has the spare key', ctx.thread);
   const note = await ctx.linkNote('Sam says Mia has it', 'disputes', key.itemID, false);
@@ -484,7 +484,7 @@ test('it leaves no title of a forgotten note in an earlier answer that recalled 
 
   expect({ forgotten: forgotten.kind, holdsTitle }).toStrictEqual({
     forgotten: 'done',
-    holdsTitle: [false, true, false],
+    holdsTitle: [false, true, true],
   });
 });
 
@@ -538,7 +538,7 @@ test('it shows each moment that links to a fact to a caller that may read moment
   });
 });
 
-test('it leaves nothing of a forgotten moment in a recall, or in an earlier answer that showed it', async () => {
+test('it removes a moment from recall and keeps the earlier answer', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
   const message = await ctx.post('The spare key is with Ola.');
 
@@ -575,7 +575,7 @@ test('it leaves nothing of a forgotten moment in a recall, or in an earlier answ
       .slice(2)
       .map((request) => JSON.stringify(request).includes('Where it went')),
     linkedMoments: recalled.map((item) => item.linkedMoments),
-  }).toStrictEqual({ holdsTitle: [true, false], linkedMoments: [undefined] });
+  }).toStrictEqual({ holdsTitle: [true, true], linkedMoments: [undefined] });
 });
 
 test('it refuses a task a note about the assistant itself, and lets the conversation and a call write one', async () => {

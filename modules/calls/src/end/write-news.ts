@@ -32,7 +32,7 @@ export async function writeNews(
       hasSummary: news.hasSummary ?? false,
       reason: news.reason ?? null,
     },
-    copies: [{ type: CALL_SUBJECT_TYPE, id: call.call_id }],
+
     wake: news.wake,
   });
 }

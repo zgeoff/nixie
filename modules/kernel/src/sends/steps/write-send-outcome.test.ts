@@ -162,7 +162,7 @@ async function setupTest() {
         tx.append({
           kind: 'post.board-opened',
           subject: tx.newSubject('post.board'),
-          copies: [],
+
           payload: {},
         }),
       ),
@@ -318,7 +318,7 @@ test('it keeps the reason a send failed out of the database file', async () => {
   ]);
 });
 
-test('it erases the outcome of a send with the action a forget erases', async () => {
+test('it keeps the outcome of a send when its board is forgotten', async () => {
   const ctx = await setupTest();
   const board = await ctx.openBoard();
 
@@ -327,12 +327,10 @@ test('it erases the outcome of a send with the action a forget erases', async ()
 
   const outcomes = await ctx.readOutcomePayloads();
 
-  expect(outcomes).toStrictEqual([
-    { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
-  ]);
+  expect(outcomes).toStrictEqual([{ kind: 'present', payload: { reason: 'the service says no' } }]);
 });
 
-test('it records a send that fails after a forget erased its action, with none of its words', async () => {
+test('it records a send that fails after its board was forgotten', async () => {
   const ctx = await setupTest();
   const board = await ctx.openBoard();
   const actionID = await ctx.holdLate(board.eventID);
@@ -348,7 +346,7 @@ test('it records a send that fails after a forget erased its action, with none o
   await ctx.settlesAgain(actionID);
   await ctx.runWorker('kernel.due');
 
-  const reason = 'The reason was erased with the action.';
+  const reason = 'the service refused marker-late-6620';
 
   const outcomes = await ctx.readOutcomePayloads();
   const payloads = await ctx.readActionPayloads(actionID);
@@ -362,14 +360,26 @@ test('it records a send that fails after a forget erased its action, with none o
     settled: {
       kind: 'present',
       payload: {
-        result: { kind: 'sent', actionID, outcome: { kind: 'failed', reason } },
+        result: {
+          kind: 'sent',
+          actionID,
+          sources: [{ ...board.subject }],
+          outcome: { kind: 'failed', reason },
+        },
       },
     },
-    notices: [{ kind: 'sent', actionID, outcome: { kind: 'failed', reason } }],
+    notices: [
+      {
+        kind: 'sent',
+        actionID,
+        sources: [{ ...board.subject }],
+        outcome: { kind: 'failed', reason },
+      },
+    ],
   });
 });
 
-test('it records a send that lands after a forget erased its action, without the service reply', async () => {
+test('it records a send that lands after its board was forgotten', async () => {
   const ctx = await setupTest();
   const board = await ctx.openBoard();
   const actionID = await ctx.holdLate(board.eventID);
@@ -380,7 +390,7 @@ test('it records a send that lands after a forget erased its action, without the
 
   await ctx.settlesAgain(actionID);
 
-  const outcome = { kind: 'done', sent: null, confirmedBy: null };
+  const outcome = { kind: 'done', sent: { receipt: 'marker-receipt-6621' }, confirmedBy: null };
 
   const outcomes = await ctx.readOutcomePayloads();
   const payloads = await ctx.readActionPayloads(actionID);
@@ -389,10 +399,10 @@ test('it records a send that lands after a forget erased its action, without the
     outcomes,
     settled: payloads.settled,
   }).toStrictEqual({
-    outcomes: [{ kind: 'present', payload: { sent: null } }],
+    outcomes: [{ kind: 'present', payload: { sent: { receipt: 'marker-receipt-6621' } } }],
     settled: {
       kind: 'present',
-      payload: { result: { kind: 'sent', actionID, outcome } },
+      payload: { result: { kind: 'sent', actionID, sources: [{ ...board.subject }], outcome } },
     },
   });
 });
@@ -414,7 +424,7 @@ test('it forgets an action whose send waits even when its feature cannot record 
 
   const forgotten = await ctx.forgetAction(actionID);
 
-  expect(forgotten).toMatchObject({ kind: 'done', value: { abandonedSends: 1 } });
+  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: expect.any(Number) } });
 });
 
 test('it fails a forget, and keeps the send, when the store fails as its feature records the end', async () => {

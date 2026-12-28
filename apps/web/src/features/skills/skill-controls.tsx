@@ -18,7 +18,7 @@ import { useSkillReads } from './use-skill-reads.ts';
 export interface SkillControlsProps {
   // the newest version of the skill
   readonly skill: WrittenSkill;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 // Retire the skill in force, bring back a retired one, or forget it.
@@ -121,8 +121,8 @@ export function SkillControls(props: SkillControlsProps): ReactNode {
           onClosed={() => {
             setForgetting(false);
           }}
-          onForgotten={(mayLeaveQuotes) => {
-            props.onForgotten(mayLeaveQuotes);
+          onForgotten={() => {
+            props.onForgotten();
             void readAgain();
           }}
           question={`Forget the skill ${skill.name} for good? nixie erases every version of it.${comesBack}`}

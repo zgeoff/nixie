@@ -88,7 +88,7 @@ async function writeTelling(
     await parts.threads.deliver(tx.wired, hearer.threadID, 'happened', {
       key: row.event_id,
       value,
-      copies: [subject],
+
       wake: rounds !== null && rounds.count <= limit,
     });
   }

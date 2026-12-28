@@ -107,7 +107,6 @@ export function buildConnectMailbox(
       await tx.append({
         kind: MAILBOX_KINDS.connected,
         subject,
-        copies: [],
         clear: {
           secretRef: kept.ref,
           actionID: tx.action.id,

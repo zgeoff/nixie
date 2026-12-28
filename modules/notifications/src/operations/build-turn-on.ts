@@ -21,6 +21,7 @@ export function buildTurnOn(
   return {
     description: 'Turns notifications on for this browser.',
     input: turnOnInput,
+    secret: { input: ['endpoint', 'keys'] },
     output: z.null(),
     refusal: turnOnRefusal,
     describeRefusal: () => 'Only a browser that is signed in can turn notifications on.',

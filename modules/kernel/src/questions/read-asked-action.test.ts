@@ -116,10 +116,15 @@ test('it gives null once the action was forgotten', async () => {
 
   const action = await ctx.read(asked.questionID);
 
+  const again = await ctx.you.act('kernel.forget', {
+    subject: { type: 'kernel.action', id: asked.actionID },
+  });
+
   expect(action).toBeNull();
+  expect(again).toMatchObject({ kind: 'done', value: { erasedEvents: 0 } });
 });
 
-test('it counts the action as read, so a forget of it erases the result that quotes it', async () => {
+test('it keeps the result that quoted a forgotten action', async () => {
   const ctx = await setupTest();
   const asked = await ctx.askToPlant('beans');
   const peeked = await ctx.you.act('garden.peek', { questionID: asked.questionID });
@@ -137,11 +142,7 @@ test('it counts the action as read, so a forget of it erases the result that quo
       actionID: expect.any(String),
       value: {
         input: { kind: 'present', value: { questionID: asked.questionID } },
-        result: {
-          kind: 'failed',
-          actionID: peeked.actionID,
-          reason: 'the record of this action was forgotten',
-        },
+        result: peeked,
       },
       sources: [],
     },

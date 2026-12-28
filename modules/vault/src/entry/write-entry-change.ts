@@ -16,7 +16,6 @@ export async function writeEntryChange(
   await tx.append({
     kind: ENTRY_KINDS.changed,
     subject: { type: ENTRY_SUBJECT_TYPE, id: entry.entryID },
-    copies: [],
     clear: {
       groupID: now.groupID,
       isPending: now.isPending,

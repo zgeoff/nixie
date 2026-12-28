@@ -205,7 +205,7 @@ async function setupTest() {
         tx.append({
           kind: 'garden.watered',
           subject: tx.newSubject('garden.bed'),
-          copies: [],
+
           payload: {},
         }),
       ),

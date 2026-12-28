@@ -464,13 +464,7 @@ export interface Sends {
     signal?: AbortSignal,
   ) => Promise<Outcome<unknown> | null>;
   readonly abandonForCause: (ktx: KernelWriteTx, cause: SubjectRef) => Promise<number>;
-  readonly abandonForForget: (
-    ktx: KernelWriteTx,
-    forgotten: readonly ActionID[],
-
-    // Those that only read what was forgotten.
-    readers: readonly ActionID[],
-  ) => Promise<number>;
+  readonly abandonForForget: (ktx: KernelWriteTx, actionID: ActionID) => Promise<number>;
 
   // Looks for due sends soon, and at whether a send that a caller waits for is held, once a hold
   // begins or ends.

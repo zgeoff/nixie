@@ -483,7 +483,7 @@ test.each([
   expect(ctx.readSent()).toStrictEqual([]);
 });
 
-test('it sends no answer once you forgot the mail that it answers', async () => {
+test('it leaves a reply waiting for approval after you forget the original mail', async () => {
   const ctx = await setupTest();
   const messageID = await ctx.takeIn({ from: 'Sam Plum <sam@example.org>' });
 
@@ -495,7 +495,7 @@ test('it sends no answer once you forgot the mail that it answers', async () => 
 
   const cards = await ctx.readCards();
 
-  expect(cards).toStrictEqual([]);
+  expect(cards).toHaveLength(1);
   expect(ctx.readSent()).toStrictEqual([]);
 });
 

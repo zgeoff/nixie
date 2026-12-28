@@ -16,29 +16,10 @@ import type { EditedText } from './describe-edit.ts';
 import { describeSkillRefusal } from './describe-skill-refusal.ts';
 import { pickReplaced, pickSkillWrite } from './pick-skill-write.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
-import { readNamed } from './read-named.ts';
 import { toChangeImpact } from './to-change-impact.ts';
 import { writeSkill } from './write-skill.ts';
 
-type EditStep =
-  | Extract<SkillWriteStep, { kind: 'write' }>
-  | { readonly kind: 'refused'; readonly refusal: EditRefusal };
-
 export function buildEditSkill(kit: SkillsKit, parts: SkillsParts) {
-  const readStep = async (
-    tx: ReadTx<SkillsScope>,
-    input: EditInput,
-    asker: SkillAsker,
-  ): Promise<EditStep> => {
-    const step = await readEditChoice(tx, parts, input, asker);
-
-    if (step.kind === 'refused') {
-      await readNamed(tx, parts, input.name);
-    }
-
-    return step;
-  };
-
   return kit.operation({
     toolName: 'skills_edit',
     description:
@@ -56,7 +37,7 @@ export function buildEditSkill(kit: SkillsKit, parts: SkillsParts) {
       }
 
       const asker = await parts.readAsker(tx);
-      const step = await readStep(tx, input, asker);
+      const step = await readEditChoice(tx, parts, input, asker);
 
       return step.kind === 'refused' ? step : undefined;
     },
@@ -73,7 +54,7 @@ export function buildEditSkill(kit: SkillsKit, parts: SkillsParts) {
     },
     apply: async (tx, input) => {
       const asker = await parts.readAsker(tx);
-      const step = await readStep(tx, input, asker);
+      const step = await readEditChoice(tx, parts, input, asker);
 
       if (step.kind === 'refused') {
         return step;
@@ -85,6 +66,10 @@ export function buildEditSkill(kit: SkillsKit, parts: SkillsParts) {
     },
   });
 }
+
+type EditStep =
+  | Extract<SkillWriteStep, { kind: 'write' }>
+  | { readonly kind: 'refused'; readonly refusal: EditRefusal };
 
 async function readEditChoice(
   tx: ReadTx<SkillsScope>,

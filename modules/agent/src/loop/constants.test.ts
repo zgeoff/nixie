@@ -68,7 +68,7 @@ async function setupTest() {
         tx.append({
           kind: 'shed.noted',
           subject: tx.newSubject('shed.note'),
-          copies: [],
+
           payload: { text: 'oil the hinges' },
         }),
       ),
@@ -98,12 +98,16 @@ test('it holds what the kernel says of an action that a crash cut', async () => 
   expect(ctx.readReason(repeat)).toBe(CUT_ACTION_TEXT);
 });
 
-test('it holds what the kernel says of a result that was forgotten', async () => {
+test('it holds what the kernel says of a forgotten action', async () => {
   const ctx = await setupTest();
   const note = await ctx.writeNote();
+  const read = await ctx.you.act('shed.read', { eventID: note.eventID }, { once: 'bed/call-1' });
 
-  await ctx.you.act('shed.read', { eventID: note.eventID }, { once: 'bed/call-1' });
-  await ctx.forgetNote(note.subject.id);
+  if (!('actionID' in read)) {
+    throw new Error('missing action');
+  }
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: read.actionID } });
 
   const repeat = await ctx.you.act('shed.read', { eventID: note.eventID }, { once: 'bed/call-1' });
 

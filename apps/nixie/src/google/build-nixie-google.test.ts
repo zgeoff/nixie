@@ -444,7 +444,7 @@ test('it names Google in the health of nixie', async () => {
   expect(health).toContain('google');
 });
 
-test('it keeps a mail trigger while the account is off and tells the conversation when it is forgotten', async () => {
+test('it keeps a mail trigger while the account is off and leaves it alone when the account is forgotten', async () => {
   const ctx = await setupTest();
   const connected = await ctx.connect();
 
@@ -482,37 +482,10 @@ test('it keeps a mail trigger while the account is off and tells the conversatio
 
   ctx.advance(60_000);
 
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(1);
-  });
-
   const after = await ctx.readTask(taskID);
 
-  const heard = JSON.stringify(ctx.requests[0]?.messages);
-
-  expect(after.triggerID).toBeNull();
-  expect(after.when).toBeNull();
-  expect(after.problem).toInclude('This trigger can no longer start the task');
-  expect(heard).toInclude('Seed check');
-  expect(heard).toInclude('This trigger can no longer start the task');
-  expect(heard).not.toInclude('orchard.example');
-  expect(heard).not.toInclude(accountID);
-  expect(heard).not.toInclude('wren@example.org');
-  expect(heard.match(/This trigger can no longer start the task/gu)).toHaveLength(1);
-
-  ctx.advance(84 * 60_000);
-  ctx.script({ text: 'Dry.' });
-
-  await ctx.post('How is the soil?');
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
-  });
-
-  const later = JSON.stringify(ctx.requests[1]?.messages);
-
-  expect(later).toInclude('How is the soil?');
-  expect(later.match(/This trigger can no longer start the task/gu)).toHaveLength(1);
+  expect(after.triggerID).toBe(before.triggerID);
+  expect(ctx.requests).toHaveLength(0);
 });
 
 test.each(['task', 'account'])(
@@ -563,7 +536,7 @@ test.each(['task', 'account'])(
   },
 );
 
-test('it wakes the conversation on matching mail and removes its words after you forget the account', async () => {
+test('it wakes the conversation on matching mail and keeps delivered words after you forget the account', async () => {
   const ctx = await setupTest();
   const connected = await ctx.connect();
 
@@ -622,8 +595,8 @@ test('it wakes the conversation on matching mail and removes its words after you
   const after = JSON.stringify(ctx.requests[3]);
 
   expect(forgotten.kind).toBe('done');
-  expect(after).not.toInclude('Your marrows');
-  expect(after).not.toInclude('orchard.example');
+  expect(after).toInclude('Your marrows');
+  expect(after).toInclude('orchard.example');
 });
 
 test('it tells the conversation of an account whose sign-in ended, and each run of a task once', async () => {

@@ -6,7 +6,6 @@ import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -38,7 +37,7 @@ export function RulePage(props: RulePageProps): ReactNode {
   const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state: 'any' }));
   const [opened, setOpened] = useState<OpenedDraft | null>(null);
   const [isUnsaved, setUnsaved] = useState(false);
-  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const [forgotten, setForgotten] = useState<true | null>(null);
   const rules = listed.data ?? [];
   const rule = rules.find((candidate) => candidate.rule === props.rule);
 
@@ -58,10 +57,7 @@ export function RulePage(props: RulePageProps): ReactNode {
     return (
       <main className={pageStyles.page}>
         <RulesLink />
-        <p role="status">
-          The rule is forgotten.
-          {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : ''}
-        </p>
+        <p role="status">The rule is forgotten.</p>
         <AfterForgetLines />
       </main>
     );
@@ -80,8 +76,8 @@ export function RulePage(props: RulePageProps): ReactNode {
       {rule === undefined ? null : (
         <RuleView
           nowMs={nixie.now()}
-          onForgotten={(mayLeaveQuotes) => {
-            setForgotten({ mayLeaveQuotes });
+          onForgotten={() => {
+            setForgotten(true);
           }}
           rule={rule}
         />
@@ -111,7 +107,7 @@ function RulesLink(): ReactNode {
 interface RuleViewProps {
   readonly rule: ListedRule;
   readonly nowMs: number;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 const code = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' });

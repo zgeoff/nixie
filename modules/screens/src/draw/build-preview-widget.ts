@@ -3,7 +3,7 @@ import type { PrepareContext } from '@heynixie/kernel';
 import { buildValueProblems } from '@heynixie/screen-page';
 import type { Scene } from '@heynixie/screen-page';
 import { z } from 'zod';
-import { REVISION_IMPACT, WIDGET_LIMITS } from '../constants.ts';
+import { REVISION_IMPACT, WIDGET_LIMITS, WIDGET_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import { inputsField } from '../instances/inputs-field.ts';
 import { refusals } from '../operations/constants.ts';
@@ -20,7 +20,6 @@ import { targetInput } from '../widgets/target-input.ts';
 import { toTargetSubject } from '../widgets/to-target-subject.ts';
 import { previewOutput } from './constants.ts';
 import { readPageFiles } from './read-page-files.ts';
-import { readWidgetCopies } from './read-widget-copies.ts';
 import { stagePreview } from './stage-preview.ts';
 import type { StagedPreview } from './stage-preview.ts';
 import { writePreview } from './write-preview.ts';
@@ -199,9 +198,7 @@ async function stageWidget(
     errors: problems.map((message) => ({ region: null, atMs: nowMs, message })),
     openRegions: new Set(),
     nowMs,
-    copies: await context.read((tx) =>
-      readWidgetCopies(tx, { files: parts.files, library: parts.options.library }, revision),
-    ),
+    madeWith: { type: WIDGET_TYPE, id: revision.widgetID },
     library: null,
   });
 }

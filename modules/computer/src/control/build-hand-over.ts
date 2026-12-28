@@ -1,6 +1,6 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
-import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
+import { findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
 import { COMPUTER_KINDS } from '../constants.ts';
 import { readAsk } from '../state/read-ask.ts';
@@ -70,7 +70,7 @@ export function buildHandOver(
       await tx.append({
         kind: COMPUTER_KINDS.asked,
         subject: await requireDesktop(tx),
-        copies: [{ type: THREAD_SUBJECT_TYPE, id: threadID }],
+
         clear: { thread: threadID, lapsesAtMs },
         payload: { reason: asked.reason },
       });

@@ -4,7 +4,7 @@ import { MOST_RESULT_CHARS } from '../constants.ts';
 import type { ToolRequest, ToolText } from '../types.ts';
 import { parseToolInput } from './parse-tool-input.ts';
 import type { Given } from './types.ts';
-import type { KeptUse, ToolUsed } from './write-tool-use.ts';
+import type { ToolUsed } from './write-tool-use.ts';
 
 interface RequestOptions {
   readonly tools: ToolSurface;
@@ -12,7 +12,7 @@ interface RequestOptions {
   readonly given: Given;
 
   // Keeps what a request came to, before the service reads it.
-  readonly keep: (request: ToolRequest, used: Omit<ToolUsed, 'named'>) => Promise<KeptUse>;
+  readonly keep: (used: ToolUsed) => Promise<void>;
 
   // Calls an action off, once the call is over.
   readonly signal: AbortSignal;
@@ -44,34 +44,27 @@ export async function runToolRequests(
       return null;
     }
 
-    const forgetSeq = options.given.forgetSeq;
-
     const came = await runToolRequest(request, options, {
       sources: [...options.given.sources, ...sources],
       items: [...options.given.items, ...items],
     });
 
-    const kept = await options.keep(request, {
+    await options.keep({
       toolUseID: request.id,
       text: came.text,
       outcome: came.outcome,
-      forgetSeq,
     });
 
-    if (kept.kind === 'forgotten') {
-      texts.push({ id: request.id, text: 'What this tool gave was forgotten since.' });
-    } else {
-      const shown = came.outcome;
+    const shown = came.outcome;
 
-      texts.push({ id: request.id, text: came.text });
-      sources.push(...(shown === null || shown.sources === 'untraced' ? [] : shown.sources));
+    texts.push({ id: request.id, text: came.text });
+    sources.push(...(shown === null || shown.sources === 'untraced' ? [] : shown.sources));
 
-      if (shown?.actionID !== undefined) {
-        sources.push({ type: 'kernel.action', id: shown.actionID });
-      }
-
-      items.push(...(shown?.shownItems ?? []));
+    if (shown?.actionID !== undefined) {
+      sources.push({ type: 'kernel.action', id: shown.actionID });
     }
+
+    items.push(...(shown?.shownItems ?? []));
   }
 
   return { texts, sources, items };

@@ -34,7 +34,7 @@ async function setupTest() {
         tx.append({
           kind: 'garden.noted',
           subject: { type: 'garden.note', id },
-          copies: [],
+
           payload: {},
           ...parts,
         }),
@@ -45,7 +45,7 @@ async function setupTest() {
           await tx.append({
             kind: 'garden.noted',
             subject: { type: 'garden.note', id: `note-${index}` },
-            copies: [],
+
             payload: { index },
           });
         }

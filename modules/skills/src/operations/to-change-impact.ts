@@ -15,8 +15,7 @@ export interface ChangedSkill {
 }
 
 // A newer proposal for a skill closes the older one's card. It uses the name, because a change to the
-// user's skill of that name can end a change to the assistant's, and each skill that has the name, so a
-// forget of one closes the card.
+// user's skill of that name can end a change to the assistant's, and each skill that has the name.
 export function toChangeImpact(
   tx: Pick<ReadTx<SkillsScope>, 'fingerprint'>,
   changed: ChangedSkill,

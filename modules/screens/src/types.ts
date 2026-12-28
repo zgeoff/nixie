@@ -131,9 +131,6 @@ export interface StagedLibraryPicture {
 
 interface KeepOptions {
   readonly hasPhoto: boolean;
-
-  // what the picture shows, so forgetting one of them takes the picture too
-  readonly copies: readonly SubjectRef[];
 }
 
 // The pictures of the images feature, as far as a screen copies them and a preview joins them.
@@ -153,10 +150,6 @@ export interface PictureLibrary {
 
   // Whether the file is a photo of yours, or a copy of one, for whoever asks in the transaction.
   readonly isPhoto: (tx: FileAskerTx, fileID: string) => Promise<boolean>;
-
-  // The picture of the library that holds the file, and what that picture was imported from. Empty
-  // when none holds it.
-  readonly readLineage: WiredReadPort<[fileID: string], readonly SubjectRef[]>;
 }
 
 export interface ScreensLimits {

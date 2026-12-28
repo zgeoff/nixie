@@ -320,7 +320,7 @@ test.each([
   {
     history: 'with a message forgotten before a compaction',
     recentTokens: 20_000,
-    messageCount: 6,
+    messageCount: 8,
     writeHistory: async (seed: Seeder) => {
       await seed.turns(1, 1);
       await seed.forgottenTurn('t-a');

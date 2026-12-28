@@ -5,7 +5,6 @@ import invariant from 'tiny-invariant';
 import { IMAGE_SUBJECT_TYPE } from './constants.ts';
 import { buildDraw } from './draw/build-draw.ts';
 import { makeStage } from './library/make-stage.ts';
-import { readLineage } from './library/read-lineage.ts';
 import { writeKept } from './library/write-kept.ts';
 import { buildChangeSettings } from './operations/build-change-settings.ts';
 import { buildConnect } from './operations/build-connect.ts';
@@ -32,7 +31,6 @@ import type {
   StagedPicture,
 } from './types.ts';
 import { buildCatalogueWorker } from './workers/build-catalogue-worker.ts';
-import { buildSourcesWorker } from './workers/build-sources-worker.ts';
 
 // Draws pictures and keeps them in one library that every thread shares. Each call builds its own kit, so
 // every host installs a fresh images feature.
@@ -90,7 +88,7 @@ export function createImages(options: ImagesOptions) {
       kit.projection(IMAGES_PROJECTION),
       kit.projection(CATALOGUES_PROJECTION),
     ],
-    workers: [kit.worker(buildSourcesWorker()), kit.worker(buildCatalogueWorker(parts))],
+    workers: [kit.worker(buildCatalogueWorker(parts))],
   });
 
   const save = kit.port(
@@ -111,7 +109,6 @@ export function createImages(options: ImagesOptions) {
       stage: makeStage(kit.uses.files),
       save,
       isPhoto,
-      readLineage: kit.readPort(readLineage),
     },
   };
 }

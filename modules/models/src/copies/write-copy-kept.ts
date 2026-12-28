@@ -9,7 +9,7 @@ export interface StoredCopy extends CopyFacts {
   readonly bytes: number;
 }
 
-// Names the bytes as a copy, unless something it quotes was forgotten or the user deleted the copies
+// Names the bytes as a copy, unless the user deleted the copies
 // while they were written. Returns whether it did, because nothing else removes the bytes then.
 export async function writeCopyKept(tx: WriteTx<ModelsScope>, copy: StoredCopy): Promise<boolean> {
   const row = await tx.db
@@ -22,22 +22,11 @@ export async function writeCopyKept(tx: WriteTx<ModelsScope>, copy: StoredCopy):
     return false;
   }
 
-  for (const source of copy.sources) {
-    const isErased = await tx.readIsErased(source);
-
-    if (isErased) {
-      await writeCopyEvent(tx, { kind: COPY_KINDS.dropped, requestID: copy.requestID });
-
-      return false;
-    }
-  }
-
   await writeCopyEvent(tx, {
     kind: COPY_KINDS.kept,
     requestID: copy.requestID,
     clear: { threadID: copy.threadID, bytes: copy.bytes },
     payload: { key: copy.key.toBase64() },
-    sources: copy.sources,
   });
 
   return true;

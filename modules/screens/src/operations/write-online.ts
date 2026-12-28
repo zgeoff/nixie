@@ -31,7 +31,6 @@ export async function writeOnline(
         screen,
         isOnline: change.isOnline,
       },
-      copies: [],
     },
   });
 }

@@ -13,7 +13,7 @@ export async function writePreview(
     preview.staged === null
       ? null
       : await parts.files.save(tx.wired, preview.staged, {
-          copies: preview.copies,
+          madeWith: preview.madeWith,
           isListed: false,
         });
 

@@ -5,7 +5,6 @@ import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
 import { CodingPage } from './coding-page.tsx';
 import { CODING_READS, CODING_SUBJECT_TYPE } from './constants.ts';
-import { describeSessionForget } from './describe-session-forget.ts';
 import { nameSessionSubject } from './name-session-subject.ts';
 import { SessionPage } from './session-page.tsx';
 
@@ -29,7 +28,6 @@ export const codingModule: WebModule<'coding'> = {
   erasingOperations: ['coding.forget'],
   subjects: { types: [CODING_SUBJECT_TYPE], name: nameSessionSubject },
   forgets: (subject) => ({ operation: 'coding.forget', input: { codingID: subject.id } }),
-  describeForget: describeSessionForget,
 };
 
 function SessionRoute(): ReactNode {

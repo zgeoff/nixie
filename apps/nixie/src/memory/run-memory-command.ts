@@ -22,7 +22,6 @@ const RESET_WARNING = [
 
 const forgottenSchema = z.object({
   itemIDs: z.array(z.string()),
-  mayLeaveQuotes: z.boolean().optional(),
 });
 
 // Reads or changes one fact of the running nixie and prints what came of it as JSON, or forgets every
@@ -179,7 +178,6 @@ type ForgottenOldest = z.output<typeof forgottenOldestSchema>;
 // stop leaves the rest, which the next reset forgets.
 async function resolveForgetAll(command: MemoryCommand): Promise<HostOutcome> {
   const itemIDs: string[] = [];
-  let mayLeaveQuotes = false;
   let left: ForgottenOldest['left'] | null = null;
 
   const stop = new AbortController();
@@ -193,7 +191,6 @@ async function resolveForgetAll(command: MemoryCommand): Promise<HostOutcome> {
     if (stop.signal.aborted) {
       return describeStoppedReset(refuseCommand('stopped', 'you stopped it'), {
         itemIDs,
-        mayLeaveQuotes,
         left: left?.items ?? 0,
       });
     }
@@ -204,18 +201,17 @@ async function resolveForgetAll(command: MemoryCommand): Promise<HostOutcome> {
     });
 
     if (outcome.kind === 'refused') {
-      return describeStoppedReset(outcome, { itemIDs, mayLeaveQuotes, left: left?.items ?? 0 });
+      return describeStoppedReset(outcome, { itemIDs, left: left?.items ?? 0 });
     }
 
     const forgotten: ForgottenOldest = forgottenOldestSchema.parse(outcome.value);
 
     itemIDs.push(...forgotten.itemIDs);
 
-    mayLeaveQuotes ||= forgotten.mayLeaveQuotes === true;
     left = forgotten.left;
   } while (left.items > 0);
 
-  return { kind: 'done', value: { itemIDs, mayLeaveQuotes } };
+  return { kind: 'done', value: { itemIDs } };
 }
 
 async function abortOnStop(stopRequested: Promise<void>, stop: AbortController): Promise<void> {
@@ -226,13 +222,10 @@ async function abortOnStop(stopRequested: Promise<void>, stop: AbortController):
 
 interface ResetProgress {
   readonly itemIDs: readonly string[];
-  readonly mayLeaveQuotes: boolean;
 
   // how many facts it had still to forget
   readonly left: number;
 }
-
-const MAY_LEAVE_QUOTES = ' One of its records was damaged, so a message that quotes it may stay.';
 
 function describeStoppedReset(
   refused: Extract<HostOutcome, { kind: 'refused' }>,
@@ -251,7 +244,7 @@ function describeStoppedReset(
     ? stopped
     : {
         ...stopped,
-        line: `${stopped.line.replace(/\.$/u, '')}. nixie forgot ${formatFacts(progress.itemIDs.length)} before this, and at most ${progress.left} are left. Run nixie reset --only memories --yes again to forget the rest.${progress.mayLeaveQuotes ? MAY_LEAVE_QUOTES : ''}`,
+        line: `${stopped.line.replace(/\.$/u, '')}. nixie forgot ${formatFacts(progress.itemIDs.length)} before this, and at most ${progress.left} are left. Run nixie reset --only memories --yes again to forget the rest.`,
       };
 }
 
@@ -260,9 +253,7 @@ function formatFacts(count: number): string {
 }
 
 function formatForgotten(forgotten: z.output<typeof forgottenSchema>): string {
-  const quotes = forgotten.mayLeaveQuotes === true ? MAY_LEAVE_QUOTES : '';
-
-  return `nixie forgot ${formatFacts(forgotten.itemIDs.length)}. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.${quotes}`;
+  return `nixie forgot ${formatFacts(forgotten.itemIDs.length)}. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.`;
 }
 
 function formatOutcome(args: MemoryCommand['args'], outcome: HostOutcome): string {

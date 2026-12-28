@@ -31,11 +31,10 @@ runtime can format. Newest means the last to arrive, so a message that was writt
 another zone and arrives late moves the zone back until the next message with a zone. Opening a page
 doesn't change the zone.
 
-The zones sit in a table of their own. An action that opened the message to read its zone would name
-the message as a source, and a forget of the message would then erase the result of every action
-that read a local time. A forget removes the message's row. When that message supplied the zone, an
-older one or the setting supplies it again. A schedule that follows the user keeps, in the clear,
-the name of the zone it was armed in, and a forget of the message leaves that name there.
+The zones sit in a table of their own. A forget removes the message's row. When that message
+supplied the zone, an older one or the setting supplies it again. A schedule that follows the user
+keeps, in the clear, the name of the zone it was armed in, and a forget of the message leaves that
+name there.
 
 The distribution hands one reader of the zone to every part that needs the user's zone now. An
 offset in the text or a zone that a schedule names takes precedence over it. A step of a thread
@@ -96,12 +95,8 @@ or can no longer be opened counts as a different one, so setting it again replac
 
 ## Subjects and pauses
 
-A time names the subjects it serves, such as the task it wakes. Each name settles what a forget and
-a pause do to the time:
-
-- A forget of the subject erases the time, because the time's events count as copies of it.
-- In a pause of all of nixie, the time may come once the user lets the subject through, such as a
-  task that the user resumed alone.
+A time names the subjects it serves, such as the task it wakes. In a pause of all of nixie, the time
+may come once the user lets the subject through, such as a task that the user resumed alone.
 
 A time that names nothing waits out the whole pause, and outlives a forget of what it was for. A
 time that waited comes or passes by the rules for late times once the pause lets it through.
@@ -110,9 +105,9 @@ A hold on one of the subjects alone doesn't stop the time. The feature gets it a
 one feature drops the time of a paused task while another delivers a reminder into a paused
 conversation.
 
-A wait on a time, or on a quiet conversation, hands its own subjects to the timer behind it, so a
-forget takes the wait and its timer together. A wait on a time goes by when the time was due, so it
-hears a time that was due before the wait's end however late that time comes.
+A wait passes its subjects to the timer. When the user forgets the wait, the trigger stops its
+timer. A wait on a time goes by when the time was due, so it hears a time that was due before the
+wait's end however late that time comes.
 
 ## Quiet times
 

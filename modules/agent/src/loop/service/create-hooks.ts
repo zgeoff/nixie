@@ -1,4 +1,4 @@
-import type { ServiceContext, SubjectRef, WiredTx } from '@heynixie/kernel';
+import type { ServiceContext, WiredTx } from '@heynixie/kernel';
 import type { PricedRequest } from '../../types.ts';
 import type { BuiltLoop } from '../build-loop-feature.ts';
 import type { HookTransactions, OpenedTranscript } from '../types.ts';
@@ -9,7 +9,6 @@ interface SentRequestFacts {
   readonly feature: string;
   readonly threadID: string;
   readonly requestID: string;
-  readonly sources: readonly SubjectRef[];
 }
 
 export interface AgentHooks {

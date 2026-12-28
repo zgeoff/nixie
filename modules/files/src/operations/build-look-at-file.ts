@@ -58,7 +58,6 @@ export function buildLookAtFile(openRules: OpenRules): LookOperation {
       fields: [{ label: 'Picture', file: { type: FILE_SUBJECT_TYPE, id: input.fileID } }],
     }),
     apply: async (tx, input) => {
-      // Reading the record makes the file a source of the result, which a forget of the file then takes.
       const saved = await readOpenFile(tx, openRules, input.fileID, {
         kind: 'action',
         action: tx.action,

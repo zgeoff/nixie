@@ -319,6 +319,8 @@ async function runStart<
     failures: start.failures,
     outbox: plan.outbox,
     onAnswered: plan.onAnswered ?? null,
+    readPrivateFiles: start.services.find((service) => service.readPrivateFiles !== undefined)
+      ?.readPrivateFiles,
     readFileFacts: plan.readFileFacts ?? null,
     operations: conversion ? collectSendFree(refusal.operations) : refusal.operations,
     inputChecks: start.services.flatMap((service) =>
@@ -389,7 +391,7 @@ async function runStart<
 
       invariant(isListed, () => `the ${owner} service lists ${asked.work} in its works`);
 
-      return openWorkNetwork({ ...opened, write: opened.context.write, sources: [] }, asked);
+      return openWorkNetwork({ ...opened, write: opened.context.write }, asked);
     },
     readDoneContacts: (asked) =>
       opened.context.read(async (ktx) => {

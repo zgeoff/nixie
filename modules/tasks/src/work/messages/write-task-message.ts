@@ -1,5 +1,5 @@
-import type { ApplyTx, ReadTx, SubjectRef } from '@heynixie/kernel';
-import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
+import type { ApplyTx, ReadTx } from '@heynixie/kernel';
+import { findAskingThread } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { readWakeLimit } from '../../settings/read-wake-limit.ts';
@@ -70,7 +70,7 @@ async function writeKept(
   const kept = await tx.append({
     kind: TASK_KINDS.messageKept,
     subject: { type: TASK_SUBJECT_TYPE, id: task.task_id },
-    copies: toTaskRefs(message.from),
+
     clear: {
       from: message.from?.task_id ?? null,
       by: message.from === null ? pickSenderKind(threadID === null) : 'task',
@@ -89,10 +89,6 @@ async function writeKept(
     woke: false,
     note: 'This task starts fresh each time, and it is not working now. Its next start reads the message.',
   };
-}
-
-function toTaskRefs(task: TaskItem | null): readonly SubjectRef[] {
-  return task === null ? [] : [{ type: TASK_SUBJECT_TYPE, id: task.task_id }];
 }
 
 function pickSenderKind(isFromUser: boolean): 'thread' | 'user' {
@@ -123,14 +119,6 @@ async function writeDelivered(
   const delivery = {
     key: tx.action.id,
 
-    // A quiet message can be the only record of which thread received it before a stop.
-    copies: [
-      ...toTaskRefs(message.from),
-      ...toTaskRefs(task),
-      ...(message.from === null && threadID !== null && task !== null
-        ? [{ type: THREAD_SUBJECT_TYPE, id: receiver.threadID }]
-        : []),
-    ],
     wake: isWaking,
     from: threadID === null ? { action: tx.action } : { thread: threadID },
   };

@@ -27,7 +27,6 @@ export async function writePasskeyEnds(
     await tx.append({
       kind: 'devices.passkey-ended',
       subject: { type: PASSKEY_SUBJECT_TYPE, id: passkey.passkey_id },
-      copies: [],
       payload: { how: ending.how, by: ending.by },
     });
 

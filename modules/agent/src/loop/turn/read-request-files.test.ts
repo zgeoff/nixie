@@ -230,12 +230,10 @@ test('it sends a model that sees no pictures the markers alone', async () => {
   });
 });
 
-test('it keeps no answer about a picture that was forgotten while the request was out', async () => {
+test('it keeps the answer when a picture is forgotten after the request left', async () => {
   const ctx = await setupTest();
 
   const held = ctx.scriptHeld({ text: 'A secret fern.' });
-
-  ctx.script({ text: 'It is gone.' });
 
   await ctx.show('Look', 'a');
 
@@ -247,17 +245,15 @@ test('it keeps no answer about a picture that was forgotten while the request wa
   await ctx.settle();
 
   expect({ log: await ctx.readLog(), shown: ctx.readShown(1) }).toStrictEqual({
-    log: ['said: It is gone.', 'turn finished'],
+    log: ['said: A secret fern.', 'turn finished'],
     shown: [],
   });
 });
 
-test("it keeps no answer that could repeat a forgotten file's name", async () => {
+test("it keeps an answer that repeats a forgotten file's name", async () => {
   const ctx = await setupTest();
 
   const held = ctx.scriptHeld({ text: 'The orchid plan.' });
-
-  ctx.script({ text: 'It is gone.' });
 
   ctx.hooks.files.set('plan', {
     name: 'orchid-plan.pdf',
@@ -279,7 +275,7 @@ test("it keeps no answer that could repeat a forgotten file's name", async () =>
   expect({
     log: await ctx.readLog(),
     named: ctx.requests.map((request) => JSON.stringify(request.messages).includes('orchid-plan')),
-  }).toStrictEqual({ log: ['said: It is gone.', 'turn finished'], named: [true, false] });
+  }).toStrictEqual({ log: ['said: The orchid plan.', 'turn finished'], named: [true] });
 });
 
 test('it says how many pictures a request held when the model refuses it', async () => {
@@ -350,7 +346,7 @@ test('it answers a message whose file no read can open now', async () => {
   });
 });
 
-test('it keeps no answer that could repeat the forgotten name of a file that no read could open at first', async () => {
+test('it keeps the answer about a file that only the second request could open', async () => {
   const ctx = await setupTest();
 
   const plan: FakeFile = {
@@ -370,8 +366,6 @@ test('it keeps no answer that could repeat the forgotten name of a file that no 
 
   const held = ctx.scriptHeld({ text: 'The orchid plan.' });
 
-  ctx.script({ text: 'It is gone.' });
-
   await ctx.say('And now?');
 
   await held.entered;
@@ -383,7 +377,7 @@ test('it keeps no answer that could repeat the forgotten name of a file that no 
 
   const log = await ctx.readLog();
 
-  expect(log.slice(2)).toStrictEqual(['said: It is gone.', 'turn finished']);
+  expect(log.slice(2)).toStrictEqual(['said: The orchid plan.', 'turn finished']);
 });
 
 test('it marks a file that a feature shows in a message and that is no picture', async () => {

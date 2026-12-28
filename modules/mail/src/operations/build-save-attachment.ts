@@ -29,7 +29,7 @@ type Prepared =
   | { readonly kind: 'staged'; readonly staged: StagedFile }
   | { readonly kind: 'unknown-mail' | 'no-attachment' | 'not-kept' };
 
-// Gives the calling thread a file of its own with the bytes of an attachment, which goes with the mail.
+// Gives the calling thread a file of its own with the bytes of an attachment, which stays after the mail goes.
 export function buildSaveAttachment(
   files: Pick<Files, 'readOwn' | 'stage' | 'save'>,
 ): Operation<
@@ -89,7 +89,7 @@ export function buildSaveAttachment(
       }
 
       const saved = await files.save(tx.wired, prepared.staged, {
-        copies: [{ type: MAIL_SUBJECT_TYPE, id: mail.row.mail_id }],
+        madeWith: { type: MAIL_SUBJECT_TYPE, id: mail.row.mail_id },
       });
 
       return done({

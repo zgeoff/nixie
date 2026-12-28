@@ -80,7 +80,6 @@ export function buildEditReminder(
       await tx.append({
         kind: 'reminders.edited',
         subject: reminder,
-        copies: [],
         payload: toStoredContent(found.after),
       });
 

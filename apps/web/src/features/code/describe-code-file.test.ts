@@ -29,33 +29,16 @@ function setupTest() {
   return { ...stub, read, plan: buildFile('plan') };
 }
 
-test('it says that a code run wrote the file, and how much a forget of the file takes', async () => {
+test('it says that a code run wrote the file without listing its siblings', async () => {
   const ctx = setupTest();
 
-  const origin = await describeCodeFile(ctx.plan, ctx.read);
+  const origin = await describeCodeFile(ctx.plan);
 
   expect(origin).toStrictEqual({
     label: 'A code run wrote it',
-    forgetNote: 'Forgetting a file forgets the whole code run: its output and all 2 of its files.',
   });
 
-  expect(ctx.calls).toStrictEqual([
-    {
-      operation: 'files.list',
-      input: { madeWith: { type: 'code.run', id: 'run-1' }, limit: 100 },
-    },
-  ]);
-});
-
-test('it still says that the whole code run goes when the files of the run do not load', async () => {
-  const ctx = setupTest();
-
-  const origin = await describeCodeFile(ctx.plan, () => Promise.reject(new Error('no answer')));
-
-  expect(origin).toStrictEqual({
-    label: 'A code run wrote it',
-    forgetNote: 'Forgetting a file forgets the whole code run: its output and all of its files.',
-  });
+  expect(ctx.calls).toStrictEqual([]);
 });
 
 test.each([
@@ -64,7 +47,7 @@ test.each([
 ])('it says nothing of a file made with %s', async (_case, madeWith) => {
   const ctx = setupTest();
 
-  const origin = await describeCodeFile({ ...ctx.plan, madeWith }, ctx.read);
+  const origin = await describeCodeFile({ ...ctx.plan, madeWith });
 
   expect(origin).toBeNull();
   expect(ctx.calls).toStrictEqual([]);

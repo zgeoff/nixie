@@ -54,7 +54,6 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
     network: { fetch: refuse, connect: refuse },
     stopped: never,
     interrupted: never,
-    forgotten: () => never,
   };
 
   const built = buildStepThread(

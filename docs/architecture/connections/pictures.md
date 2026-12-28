@@ -38,8 +38,5 @@ evidence.
 The library decodes and re-encodes a picture before keeping it. That strips metadata such as the
 location in a photo. It doesn't hide anything visible in the pixels.
 
-An imported picture can outlive the message that brought its [file](../platform/files.md) into nixie
-unless the library follows the link back to that message. Forgetting the source file takes the
-picture with it directly. When the user forgets the message or the work that produced the file, a
-worker finds pictures whose sources have gone. It forgets one at a time so a restart can finish the
-rest.
+The user can forget the source [file](../platform/files.md), message or code run and keep an
+imported picture. When the user forgets the picture, nixie removes the library's private file.

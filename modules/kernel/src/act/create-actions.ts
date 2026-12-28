@@ -16,7 +16,6 @@ import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { ActionID, ActionResult, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
-import { collectTouched } from './collect-sources.ts';
 import { createOnceFlights } from './create-once-flights.ts';
 import type { OnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
@@ -51,7 +50,7 @@ export interface KernelActions extends Actions {
   readonly findAction: (request: FindRequest, signal: AbortSignal) => Promise<ActionResult | null>;
 }
 
-const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null, reads: [] };
+const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null };
 
 export function createActions(deps: ActDeps): KernelActions {
   const flights = createOnceFlights();
@@ -79,7 +78,7 @@ export function createActions(deps: ActDeps): KernelActions {
       if (installed === undefined) {
         const description = await readKeptWords(deps, ktx, actionID);
 
-        return { description, contacts: null, reads: [] };
+        return { description, contacts: null };
       }
 
       const parsed = parseActInput(installed.operation, input);
@@ -108,7 +107,6 @@ export function createActions(deps: ActDeps): KernelActions {
       return {
         description: drawn.description,
         contacts: read.impact.contacts,
-        reads: collectTouched({ reads: [...drawn.reads, ...read.cardContacts.reads], writes: [] }),
       };
     },
     readRaised: async (ktx, eventID) => {
@@ -333,7 +331,6 @@ async function checkPolicy(
     phase: 'commit',
     ruling: judged.ruling,
     contacts: judged.impact.contacts,
-    copies: judged.cardContacts.reads,
     routine: false,
     ...(request.found === undefined ? {} : { destination: request.found.destination }),
   });

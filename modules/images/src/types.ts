@@ -177,9 +177,6 @@ export type StagedPicture =
 export interface KeepOptions {
   // Whether the picture shows a photo of the user's, so a draw from it asks first.
   readonly hasPhoto: boolean;
-
-  // What forgetting the picture follows, such as the files it was made from.
-  readonly copies: readonly SubjectRef[];
 }
 
 export interface KeptPicture {
@@ -223,7 +220,6 @@ export type ImagesTables = SettingsTables<'images', 'settings'> & {
   readonly images_images: ImageRow;
 
   // each file that a kept picture came from
-  readonly images_sources: { image_id: string; source_type: string; source_id: string };
   readonly images_keys: { provider: string; subject_id: string; ref: string };
 };
 

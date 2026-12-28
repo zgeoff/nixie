@@ -146,7 +146,7 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
       const saved =
         content.kind === 'picture'
           ? await deps.files.save(tx.wired, content.staged, {
-              copies: [{ type: MESSAGE_SUBJECT_TYPE, id: ids.messageID }],
+              madeWith: { type: MESSAGE_SUBJECT_TYPE, id: ids.messageID },
             })
           : null;
 

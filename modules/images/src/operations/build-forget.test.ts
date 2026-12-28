@@ -49,7 +49,7 @@ test('it lets the assistant forget what it drew, and only you what came from a f
   ]);
 });
 
-test('it withdraws a card that shows the picture', async () => {
+test('it leaves a pending card alone', async () => {
   const ctx = await startImagesHost({ policy: rulePhotosAsk });
   const photo = await ctx.writePicture('photo');
   const imported = await ctx.import(photo.fileID);
@@ -62,5 +62,5 @@ test('it withdraws a card that shows the picture', async () => {
 
   const after = await ctx.readCards();
 
-  expect([before.length, after.length]).toStrictEqual([1, 0]);
+  expect([before.length, after.length]).toStrictEqual([1, 1]);
 });

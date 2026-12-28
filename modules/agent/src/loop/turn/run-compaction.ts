@@ -5,14 +5,12 @@ import { formatMessageTime } from '../time/format-message-time.ts';
 import type { EventParts } from './append-loop-event.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './collect-answer-text.ts';
-import { probeRequestLost } from './probe-request-lost.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
 import { runTooLargeEnd } from './run-too-large-end.ts';
 import type { Moved, StepRun } from './types.ts';
-import { writeForgottenAnswer } from './write-forgotten-answer.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
 export interface AskedSummary {
@@ -60,7 +58,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
   const sent = await runModelRequest(
     run,
     turnID,
-    { request, sentIDs: built.sentIDs },
+    { request },
     { purpose: 'compaction', cutBy: null },
   );
 
@@ -95,16 +93,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
     isFree: false,
   };
 
-  const isKept = await run.ctx.write(async (tx) => {
-    const isLost = await probeRequestLost(tx, run, built.sentIDs);
-
-    // A summary could repeat what was forgotten, so none is kept, and the next step asks again.
-    if (isLost) {
-      await writeForgottenAnswer(tx, run, ended);
-
-      return false;
-    }
-
+  await run.ctx.write(async (tx) => {
     const kind = isSummary ? LOOP_KINDS.compacted : LOOP_KINDS.requestEnded;
 
     const parts = isSummary
@@ -117,11 +106,9 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
 
     await appendLoopEvent(tx, run.thread.threadID, kind, parts);
     await writeRequestVerdict(tx, run, ended);
-
-    return isSummary;
   });
 
-  if (isKept) {
+  if (isSummary) {
     await run.runtime.guests.close();
   }
 
@@ -146,7 +133,6 @@ function buildCompacted(ended: RequestEnded, summary: string, at: CompactedAt): 
       cause: 'threshold',
       ...(at.contextTokens === null ? {} : { tokensBefore: at.contextTokens }),
     },
-    copies: [],
     payload: { summary },
   };
 }
@@ -160,7 +146,6 @@ function buildNoSummary(ended: RequestEnded): EventParts {
       outcome: 'failed',
       error: 'unknown',
     },
-    copies: [],
     payload: { detail: 'the compaction answer held no summary' },
   };
 }

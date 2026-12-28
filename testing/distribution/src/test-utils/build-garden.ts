@@ -88,7 +88,7 @@ export function buildGarden(given: Given, options: GardenOptions = {}) {
       await kit.uses.messages.deliver(tx.wired, given.threadID, 'note', {
         key: tx.newID(),
         value: input,
-        copies: [],
+
         wake: true,
       });
 

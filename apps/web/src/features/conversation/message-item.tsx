@@ -5,7 +5,6 @@ import { css } from '../../styled-system/css';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
@@ -48,7 +47,7 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
   const fileView = modules.find((module) => module.FileView !== undefined)?.FileView;
 
   // set by a forget on this page, and kept past it, when the message has lost its words
-  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const [forgotten, setForgotten] = useState<true | null>(null);
 
   if (message.state === 'fresh-start') {
     return <FreshStartLine atMs={message.atMs} messageID={message.messageID} />;
@@ -88,8 +87,8 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
               <MessageForgetControl
                 messageID={present.messageID}
                 noun={isModels ? 'reply' : 'message'}
-                onForgotten={(mayLeaveQuotes) => {
-                  setForgotten({ mayLeaveQuotes });
+                onForgotten={() => {
+                  setForgotten(true);
 
                   props.onForgotten(present.messageID);
                 }}
@@ -124,11 +123,6 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
           );
         })
         .exhaustive()}
-      {forgotten?.mayLeaveQuotes === true ? (
-        <p className={muted} role="status">
-          {DAMAGED_MAY_LEAVE_QUOTES_TEXT}
-        </p>
-      ) : null}
       {forgotten === null ? null : <AfterForgetLines />}
     </li>
   );

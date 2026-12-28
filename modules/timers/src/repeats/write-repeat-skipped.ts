@@ -1,5 +1,5 @@
 import type { WriteTx } from '@heynixie/kernel';
-import { parseCopies } from '../timers/parse-copies.ts';
+import { parseSubjects } from '../timers/parse-subjects.ts';
 import { writeTimerCancel } from '../timers/write-timer-cancel.ts';
 import type { SkipResult, TimersScope } from '../types.ts';
 import { readRepeat, readRepeatContent } from './read-repeat.ts';
@@ -28,7 +28,7 @@ export async function writeRepeatSkipped(
 
   const next = await writeRepeatArmed(tx, {
     repeat,
-    copies: parseCopies(repeat.copies),
+    subjects: parseSubjects(repeat.subjects),
     ...content,
     zone,
     afterMs: slotMs,

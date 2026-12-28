@@ -98,11 +98,9 @@ export async function writeNews(
         ...(news.restoredCopyID === null ? {} : { restoredCopyID: news.restoredCopyID }),
       },
       payload: { tools, items: items.map((item) => toNewsWords(item)) },
-      copies: sources.map((event) => event.source),
       references: sources.map((event) => ({ role: 'quotes', target: event.source })),
     });
 
-  // A forget of an event erases the record that quotes it, so the restore gets a record of its own.
   const isRestoreNew = news.restoredCopyID !== (told?.restoredCopyID ?? null);
   const ownCount = isRestoreNew && events.length > 0 ? 1 : 0;
 

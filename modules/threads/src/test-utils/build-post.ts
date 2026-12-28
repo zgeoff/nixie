@@ -83,12 +83,6 @@ export function buildPost() {
       due: timers.use<PostScope>({ onDue: () => Promise.resolve() }),
       triggers: threads.triggers.offer<PostScope, typeof OFFERS>({
         offers: OFFERS,
-        readCopies: (_tx, asked) => {
-          const box = asked.name === 'arrived' ? asked.match.box : undefined;
-          const copies = box === undefined ? [] : [toBox(box)];
-
-          return Promise.resolve(copies);
-        },
         readRecent: async (tx, asked) => {
           if (asked.name !== 'arrived') {
             return [];
@@ -108,7 +102,6 @@ export function buildPost() {
               atMs: letter.takenAtMs,
               name: 'arrived',
               value: { sender: letter.sender, subject: letter.subject },
-              copies: [letter.ref],
             }));
         },
         onWaitSet: async (tx, wait) => {
@@ -136,7 +129,7 @@ export function buildPost() {
     await tx.append({
       kind: 'post.kept',
       subject,
-      copies: [toBox(letter.box)],
+      references: [toBox(letter.box)].map((target) => ({ role: 'copies', target })),
       clear: { box: letter.box, takenAtMs: letter.takenAtMs },
       payload: { sender: letter.sender, subject: letter.subject },
     });
@@ -149,7 +142,6 @@ export function buildPost() {
       message: {
         key: subject.id,
         value: { sender: letter.sender, subject: letter.subject },
-        copies: [subject, toBox(letter.box)],
       },
     });
   };
@@ -230,7 +222,7 @@ export function buildPost() {
       kit.uses.triggers.fire(wired, 'rang', {
         atMs,
         isMatch: () => true,
-        message: { key: `rang/${String(times)}`, value: { times }, copies: [] },
+        message: { key: `rang/${String(times)}`, value: { times } },
       }),
     mayStop: kit.uses.triggers.mayStop,
     forgetBox: (tx: WriteTx<PostScope>, box: string) => tx.forget(toBox(box)),
@@ -242,10 +234,6 @@ export function buildPost() {
       }
     },
   };
-}
-
-function toBox(box: string) {
-  return { type: 'post.box', id: box } as const satisfies SubjectRef;
 }
 
 interface KeptLetter extends PostedLetter {
@@ -284,4 +272,8 @@ function isLetterMatch(match: z.infer<typeof MATCH>, letter: PostedLetter): bool
     (match.box === undefined || match.box === letter.box) &&
     (match.sender === undefined || match.sender === letter.sender)
   );
+}
+
+function toBox(box: string) {
+  return { type: 'post.box', id: box } as const satisfies SubjectRef;
 }

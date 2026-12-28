@@ -26,7 +26,6 @@ export async function runToolUse(run: StepRun, turnID: string, ref: ToolUseRef):
   if (read === null) {
     await writeLoopEvent(run, LOOP_KINDS.toolUseEnded, {
       clear: { turnID, toolUseID: ref.id, outcome: 'invalid' },
-      copies: [],
       payload: { text: 'The call could not be opened, so it did not run.', isError: true },
     });
 
@@ -37,7 +36,6 @@ export async function runToolUse(run: StepRun, turnID: string, ref: ToolUseRef):
 
   await writeLoopEvent(run, LOOP_KINDS.toolUseStarted, {
     clear: { turnID, toolUseID: ref.id, name: ref.name },
-    copies: [],
     payload: {},
   });
 
@@ -57,7 +55,6 @@ async function runSilentEnd(run: StepRun, turnID: string, ref: ToolUseRef): Prom
       outcome: hasOwnerMessage ? 'invalid' : 'done',
       ...(hasOwnerMessage ? {} : { endsTurn: true }),
     },
-    copies: [],
     payload: hasOwnerMessage
       ? {
           text: `This turn holds a message from ${run.runtime.ownerName}, so reply to it.`,

@@ -119,8 +119,7 @@ send the same thing twice. The caller hears that part of the work may have happe
 
 nixie keeps its own copy of each answer, in the words the program heard, though the kernel keeps
 most results. An operation can go while a script waits, and an upgrade can word a result in another
-way, and either would change the program's path. The copy quotes the action, so a forget of the
-action takes the copy too.
+way, and either would change the program's path.
 
 ## What a script may do
 
@@ -213,9 +212,6 @@ outside. The model reads the whole result as text from outside.
 
 ## Forgetting
 
-The code copies the action that started the script, so a forget of that action takes the code, and
-the script ends. A forget of an answer that a script heard ends it as well, because no replay could
-reach the same place without it. The outcome goes with the action that started the script, with each
-action it lists and with each source of the answers the script heard. A forget of the message that
-asked for a script leaves the script, as it leaves any other action, because
+When the user forgets an action, the script keeps its code, earlier answers and report. A forget of
+the message that asked for a script leaves the script, as it leaves any other action, because
 [a forget is narrow](../../decisions/0072-forget-is-narrow.md).

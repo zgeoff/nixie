@@ -77,6 +77,7 @@ test('it keeps no row of a forgotten widget, live or after a rebuild', async () 
   const ctx = await setupTest();
 
   await ctx.appendInstance(INSTANCE_KINDS.changed, { widgetID: 'tide' }, 4000);
+  await ctx.erase({ subject: { type: INSTANCE_TYPE, id: 'jetty' } });
   await ctx.erase({ subject: { type: WIDGET_TYPE, id: 'tide' } });
 
   const rows = await ctx.readLiveAndRebuilt();

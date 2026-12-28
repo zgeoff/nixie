@@ -50,7 +50,6 @@ export async function writeSeen<const Type extends ItemType>(
     subject,
     clear: { accountID: item.accountID, digest, version: item.version },
     payload: { googleID: item.googleID, facts: item.facts },
-    copies: [{ type: 'google.account', id: item.accountID }],
   });
 
   return subject.id;

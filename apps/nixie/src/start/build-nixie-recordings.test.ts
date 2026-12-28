@@ -176,9 +176,7 @@ async function setupTest() {
         },
       );
 
-      const saved = await nixie.host.writePorts((wired) =>
-        shed.files.save(wired, staged, { copies: [] }),
-      );
+      const saved = await nixie.host.writePorts((wired) => shed.files.save(wired, staged, {}));
 
       return saved.id;
     },

@@ -76,8 +76,8 @@ export interface Wait {
 
 // A wait as the feature that offers its trigger hears of it once it is set.
 export interface NewlySetWait extends Wait {
-  // What it serves, such as a task. Whatever the feature keeps for the wait copies them too.
-  readonly copies: readonly SubjectRef[];
+  // What it serves, such as a task. The timer checks their holds.
+  readonly subjects: readonly SubjectRef[];
 }
 
 // A wait that ended, as the feature that offers its trigger sees it. match is undefined once what the
@@ -104,16 +104,11 @@ export type AskedRecent<Offers extends TriggerMap> = AskedWait<Offers> & {
   readonly onlyUses: readonly UseLimit[];
 };
 
-// One thing a new wait just missed, by the trigger's name without the feature's. Read its words with
-// readPayload or readPayloads, so that forgetting them erases them from the action's result too.
 export type RecentOf<Offers extends TriggerMap> = {
   readonly [Name in keyof Offers & string]: {
     readonly atMs: number;
     readonly name: Name;
     readonly value: MessageOf<Offers[Name]>;
-
-    // For whoever passes the words on, such as in a message.
-    readonly copies: readonly SubjectRef[];
   };
 }[keyof Offers & string];
 
@@ -136,11 +131,6 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
   readRecent?(tx: ReadTx<S>, asked: AskedRecent<Offers>): Promise<readonly RecentOf<Offers>[]>;
 
-  // What the match is about, such as an account or a mail thread. Forgetting any of them ends the
-  // wait.
-  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
-  readCopies?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<readonly SubjectRef[]>;
-
   // What a wait asks for, in words the user reads, such as "every Monday at 09:00". zone is the
   // user's IANA zone. Left out, or null, the feature has no words for it.
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
@@ -154,9 +144,6 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // When a wait may next fire, where the feature knows that ahead, or null.
   readonly readNextAtMs?: (tx: ReadTx<S>, wait: Wait) => Promise<number | null>;
 
-  // Nothing hears under the wait any more: it was stopped or forgotten, heard its last firing, or
-  // ended 7 days ago, until which it still hears late news. Runs in the stopper's commit, as the
-  // feature.
   readonly onWaitStopped?: (tx: WriteTx<S>, wait: StoppedWait) => Promise<void>;
 }
 
@@ -185,9 +172,6 @@ export interface Firing<Match = unknown, V = unknown> {
     readonly key: string;
     readonly value: V;
 
-    // Forgetting any of them erases what the message says.
-    readonly copies: readonly SubjectRef[];
-
     // When it was due, where that is not when it came.
     readonly dueAtMs?: number;
   };
@@ -210,9 +194,6 @@ export interface AskerWait<Name extends string = string> {
   readonly name: Name;
   readonly match: JsonValue;
   readonly windowMs?: number;
-
-  // Forgetting any of them ends the wait.
-  readonly copies?: readonly SubjectRef[];
 }
 
 // no-asker: no thread asked, or the one that did has ended for good.
@@ -313,8 +294,8 @@ export interface NewWait {
   // The only things of a type that a firing it hears may use, as tx.action.onlyUses gives them.
   readonly onlyUses?: readonly UseLimit[];
 
-  // Forgetting any of them erases what the wait asks for, and the wait stops firing.
-  readonly copies?: readonly SubjectRef[];
+  // The subjects whose holds apply to a timer set for the wait.
+  readonly subjects?: readonly SubjectRef[];
 
   // At most one wake in this time. A firing sooner is delivered at once, and wakes the thread once
   // the window passes.
@@ -330,7 +311,6 @@ export interface Recent {
   // The stored name of the message type that value is of.
   readonly type: string;
   readonly value: JsonValue;
-  readonly copies: readonly SubjectRef[];
 
   // The type itself, which words the value.
   readonly [typeKey]: AnyMessageType;
@@ -409,7 +389,7 @@ export interface WaitDraft extends OwnedKey {
   readonly when: When;
   readonly grant: WaitGrant;
   readonly cause: readonly SubjectRef[];
-  readonly copies: readonly SubjectRef[];
+  readonly subjects: readonly SubjectRef[];
   readonly windowMs: number | undefined;
   readonly untilMs: number | undefined;
 }

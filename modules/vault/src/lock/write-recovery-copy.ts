@@ -20,7 +20,6 @@ export async function writeRecoveryCopy(tx: LocksWriteTx, copy: string): Promise
     kind: LOCK_KINDS.recoveryCopySet,
     subject: tx.newSubject(LOCK_SUBJECT_TYPE),
     clear: { version },
-    copies: [],
     payload: { copy },
   });
 

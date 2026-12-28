@@ -687,7 +687,7 @@ test('it brings a pinned memory into the model request after a restart, and leav
     requests: model.requests.length,
   }).toStrictEqual({
     pinnedAfterRestart: true,
-    pinnedAfterForget: false,
+    pinnedAfterForget: true,
     recalled: [],
     requests: 4,
   });

@@ -10,7 +10,7 @@ export interface NoteForgetControlProps {
 
   // null for a note whose title the page doesn't show
   readonly note: ReadNote | null;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 export function NoteForgetControl(props: NoteForgetControlProps): ReactNode {

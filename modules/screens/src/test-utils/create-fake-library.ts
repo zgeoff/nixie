@@ -1,10 +1,8 @@
 import { field } from '@heynixie/kernel';
-import type { SubjectRef } from '@heynixie/kernel';
 import type { PictureLibrary } from '../types.ts';
 
 interface SavedPicture {
   readonly hasPhoto: boolean;
-  readonly copies: readonly SubjectRef[];
 }
 
 export interface FakeLibrary extends PictureLibrary {
@@ -41,7 +39,6 @@ export function createFakeLibrary(): FakeLibrary {
       }),
     save: writeSaved,
     isPhoto: () => Promise.resolve(library.areAllPhotos),
-    readLineage: (_wired, fileID) => Promise.resolve([{ type: subjectType, id: `with-${fileID}` }]),
   };
 
   return library;

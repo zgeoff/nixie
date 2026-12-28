@@ -17,7 +17,6 @@ import { writeSuggestionEnd } from './write-suggestion-end.ts';
 const endedSchema = z.object({ code: z.literal('ended') });
 
 // A suggested rule on a card, whose body you can change before you approve it. Only the round acts it.
-// Each step reads the suggestion too, so a forget of an approval it counts erases the action's words.
 export function buildSuggestRule(
   deps: Pick<SuggestionDeps, 'readUseNames' | 'readZone' | 'writeRule'>,
 ): Operation<

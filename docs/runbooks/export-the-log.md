@@ -67,10 +67,5 @@ nixie can't change what it has already written to the file. The file can keep wh
 nixie is writing it, and keeps everything you forget later. Delete the file when you no longer need
 it, with each copy you made.
 
-A forget is best effort ([decision 0072](../decisions/0072-forget-is-narrow.md)). It leaves text
-that the model wrote about what you forgot, and the export holds that text. In two rare cases, the
-answer to an approval can also keep a copy of the forgotten words:
-
-- the forget lands after an action you approved has run, and before nixie saves the answer;
-- you edit the card before you approve it, and the edited action fails a check whose message quotes
-  the item.
+When you [forget an item](../decisions/0072-forget-is-narrow.md), other records can still hold its
+words. Check transcripts, saved results and earlier exports before you share a file.

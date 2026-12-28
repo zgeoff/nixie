@@ -14,7 +14,7 @@ export type ReadZone = (wired: WiredRead) => Promise<string>;
 
 export interface Arming {
   readonly repeat: Pick<RepeatRow, 'key' | 'topic'>;
-  readonly copies: readonly SubjectRef[];
+  readonly subjects: readonly SubjectRef[];
   readonly schedule: RepeatSchedule;
 
   // The IANA zone it reads in: the caller has resolved owner.
@@ -61,14 +61,13 @@ export async function writeRepeatArmed(
       topic: repeat.topic,
       dueAtMs: next.scheduledFor,
       payload: arming.payload,
-      copies: arming.copies,
+      subjects: arming.subjects,
     });
   }
 
   await tx.append({
     kind: repeatEventKinds.armed,
     subject: { type: repeatSubjectType, id: repeat.key },
-    copies: arming.copies,
     clear: {
       afterMs: arming.afterMs,
       handledKey: arming.handledKey,

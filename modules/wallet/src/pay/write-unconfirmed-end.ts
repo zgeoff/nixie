@@ -28,7 +28,7 @@ export async function writeUnconfirmedEnd(
         shop: intent.shop,
         ownerName: plan.ownerName,
       },
-      copies: [],
+
       wake: true,
     });
   }

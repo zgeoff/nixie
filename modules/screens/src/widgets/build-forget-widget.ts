@@ -62,7 +62,7 @@ export function buildForgetWidget(kit: ScreensKit, parts: ScreensParts) {
 
   return kit.operation({
     description:
-      "Forgets a retired widget for good, with every revision, its files, its instances and what their pages sent. It can't be undone, so to put a widget out of the way, use screens_retire.",
+      "Forgets a retired widget for good, with every revision, its files and its instances. Past messages stay. It can't be undone, so to put a widget out of the way, use screens_retire.",
     input,
     content: ['name'],
     output: outputSchema,
@@ -91,6 +91,10 @@ export function buildForgetWidget(kit: ScreensKit, parts: ScreensParts) {
 
       if (step.kind === 'refused') {
         return step;
+      }
+
+      for (const id of given.instanceIDs) {
+        await tx.forget({ type: INSTANCE_TYPE, id });
       }
 
       await tx.forget({ type: WIDGET_TYPE, id: given.widgetID });

@@ -160,7 +160,7 @@ test('it loses the pictures of a call that is forgotten', async () => {
 
   const saved = await ctx.host.readKindPayloads('files.saved');
 
-  expect(saved.map((payload) => payload.kind)).toStrictEqual(['erased']);
+  expect(saved.map((payload) => payload.kind)).toStrictEqual(['present']);
 });
 
 test('it calls a tool of a server that speaks the older form, after a handshake of its own', async () => {

@@ -340,7 +340,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Forgets a code run: erases what it printed, every file it wrote and each message that sent one. Nothing can bring it back.
+    // Forgets the record of a code run and what it printed. Files it wrote and messages that sent them stay.
     // effects: code.forget
     readonly 'code.forget': {
       readonly input: {
@@ -349,10 +349,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly kind: 'forgotten';
-        readonly files: number;
         readonly erasedEvents: number;
-        readonly erasedResults: number;
-        readonly mayLeaveQuotes?: true;
       };
       readonly refusal: {
         readonly kind: 'not-found';
@@ -535,7 +532,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Erases all that nixie holds of a coding session that ended or was let go. What the coding service keeps stays there.
+    // Erases an ended coding session. Messages, previous results and the coding service’s own records stay.
     // effects: coding.forget
     readonly 'coding.forget': {
       readonly input: {
@@ -981,7 +978,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets one message of this conversation, or the record and the result of one tool call of yours. It erases the words for good, and what was copied from them. Use it when {{ owner.name }} asks you to forget something that was said or read here, or when a message or a tool result holds something that should not be kept, such as a password. It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.
+    // Forgets one message of this conversation, or the record and the result of one tool call of yours. It erases the selected record. Other records, including past model requests and transcripts, can still repeat those words. Use it when {{ owner.name }} asks you to forget something that was said or read here,. It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.
     // effects: conversation.forget
     readonly 'conversation.forget': {
       readonly input: {
@@ -993,12 +990,6 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly kind: 'forgotten';
-        readonly sources: readonly {
-          readonly sender: string;
-          readonly type: string;
-          readonly id: string;
-        }[];
-        readonly mayLeaveQuotes?: true;
       };
       readonly refusal:
         | {
@@ -1427,7 +1418,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Forgets a Google account: ends nixie's sign-in at Google, and erases the account and what nixie saved of its mail, events and files.
+    // Forgets a Google account: ends nixie's sign-in at Google, and erases the account. Previously saved items and messages stay.
     // effects: google.forget-account
     readonly 'google.forget-account': {
       readonly input: {
@@ -1625,7 +1616,6 @@ declare module '@heynixie/contract' {
       readonly output: {
         // field: id of images.image
         readonly imageID: string;
-        readonly mayLeaveQuotes?: true;
       };
       readonly refusal:
         | {
@@ -2919,7 +2909,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Forgets a subject for good: erases its events, every event that copies or quotes them, and the results of actions drawn from it. Use it when {{ owner.name }} asks nixie to forget something. It returns how many events and action results it erased. When mayLeaveQuotes is true, a record was damaged, so something that quotes the subject may stay. A forget has no undo.
+    // Forgets one subject and its history. Use it when {{ owner.name }} asks nixie to forget something. It returns how many events it erased. Other items and earlier conversations stay. You cannot undo this.
     // effects: kernel.forget
     readonly 'kernel.forget': {
       readonly input: {
@@ -2930,10 +2920,6 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly erasedEvents: number;
-        readonly erasedResults: number;
-        readonly withdrawnQuestions: number;
-        readonly abandonedSends: number;
-        readonly mayLeaveQuotes?: true;
       };
       readonly refusal:
         | {
@@ -3514,7 +3500,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Erases one mail of the assistant's mailbox for good: its people, its words and its files, with each message that told of it. The mail service keeps its own copy.
+    // Erases one mail of the assistant's mailbox for good: its people, words and private attachments. Files and messages already saved stay. The mail service keeps its own copy.
     // effects: mail.forget
     readonly 'mail.forget': {
       readonly input: {
@@ -4202,7 +4188,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of the items named changed since the page showed it, nothing is forgotten. Supply startedAtMs to forget one item at a time and count those left.
+    // Forgets memory items: erases every version of them and returns their IDs. Other records and conversations stay. It cannot be undone. When any of the items named changed since the page showed it, nothing is forgotten. Supply startedAtMs to forget one item at a time and count those left.
     // effects: memory.forget
     readonly 'memory.forget': {
       readonly input:
@@ -4227,7 +4213,6 @@ declare module '@heynixie/contract' {
           // field: time
           readonly startedAtMs: number;
         };
-        readonly mayLeaveQuotes?: true;
       };
       readonly refusal: {
         readonly kind:
@@ -5449,9 +5434,7 @@ declare module '@heynixie/contract' {
         readonly momentID: string;
         readonly version: number;
       };
-      readonly output: {
-        readonly mayLeaveQuotes?: true;
-      };
+      readonly output: Readonly<Record<string, never>>;
       readonly refusal:
         | {
             readonly kind:
@@ -5825,7 +5808,6 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly kind: 'forgotten';
-        readonly mayLeaveQuotes?: true;
       };
       readonly refusal:
         | {
@@ -6576,7 +6558,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets a reminder: erases its words, its history and the messages it delivered. Nothing can bring it back.
+    // Forgets a reminder and stops its schedule. Messages already delivered stay.
     // effects: reminders.forget
     readonly 'reminders.forget': {
       readonly input: {
@@ -6585,7 +6567,6 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly kind: 'forgotten';
-        readonly mayLeaveQuotes?: true;
       };
       readonly refusal: {
         readonly kind: 'not-found';
@@ -8007,7 +7988,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Forgets a retired widget for good, with every revision, its files, its instances and what their pages sent. It can't be undone, so to put a widget out of the way, use screens_retire.
+    // Forgets a retired widget for good, with every revision, its files and its instances. Past messages stay. It can't be undone, so to put a widget out of the way, use screens_retire.
     // effects: screens.forget-widget
     readonly 'screens.forget-widget': {
       readonly input: {
@@ -9441,7 +9422,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Forgets a task: erases its name, brief, replies, reports and transcripts, and stops it. Nothing can bring it back.
+    // Stops and forgets a task. Earlier conversations and work it produced stay.
     // effects: tasks.forget
     readonly 'tasks.forget': {
       readonly input: {
@@ -9450,7 +9431,6 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly kind: 'forgotten';
-        readonly mayLeaveQuotes?: true;
       };
       readonly refusal: {
         readonly kind: 'not-found';
@@ -10387,16 +10367,14 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets an entry: its password or its card, its label, username and sites, and the pages kept of it. The browser signs out of its sites. Nothing brings the entry back.
+    // Forgets an entry: its password or its card, its label, username and sites. Saved pages expire separately. The browser signs out of its sites. Nothing brings the entry back.
     // effects: vault.forget, vault.end-locked
     readonly 'vault.forget': {
       readonly input: {
         // field: id of vault.entry
         readonly entryID: string;
       };
-      readonly output: {
-        readonly mayLeaveQuotes?: true;
-      };
+      readonly output: Readonly<Record<string, never>>;
       readonly refusal: {
         readonly kind:
           | 'bad-rules'
@@ -10838,16 +10816,14 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets what a purchase bought, with the page that nixie kept of it. The amounts, the shop and the date stay, so each total stays right. Nothing brings the item back.
+    // Forgets what a purchase bought. Its private checkout page goes too. The amounts, the shop and the date stay, so each total stays right. Nothing brings the item back.
     // effects: wallet.forget
     readonly 'wallet.forget': {
       readonly input: {
         // field: id of wallet.purchase
         readonly purchaseID: string;
       };
-      readonly output: {
-        readonly mayLeaveQuotes?: true;
-      };
+      readonly output: Readonly<Record<string, never>>;
       readonly refusal: {
         readonly kind:
           | 'bad-amount'

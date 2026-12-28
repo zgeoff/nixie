@@ -177,7 +177,7 @@ test.each([
   [
     'message',
     {
-      sentence: 'Forget a message and the records it copied',
+      sentence: 'Forget this message',
       fields: [{ label: 'Message', value: 'gone, or already forgotten' }],
     },
   ],
@@ -197,7 +197,7 @@ test.each([
     },
   ],
 ] as const)(
-  'it keeps no words of a %s you forget, and still says that you forgot it',
+  'it retains the activity for a %s you forget and records the forget',
   async (item, summary) => {
     const ctx = await setupTest();
     const [operation, input] = await ctx.seed[item]();
@@ -207,7 +207,11 @@ test.each([
 
     expect({ forgotten: forgotten.kind, held, summaries }).toStrictEqual({
       forgotten: 'done',
-      held: { found: [], notes: [], kept: [] },
+      held: {
+        found: [expect.anything()],
+        notes: [],
+        kept: expect.arrayContaining([expect.stringMatching(/marigold/iu)]),
+      },
       summaries: [summary],
     });
   },
@@ -234,7 +238,7 @@ test.each([
   [
     'message',
     {
-      sentence: 'Forget a message and the records it copied',
+      sentence: 'Forget this message',
       fields: [{ label: 'Message', value: 'gone, or already forgotten' }],
     },
   ],
@@ -254,7 +258,7 @@ test.each([
     },
   ],
 ] as const)(
-  'it keeps no words of a %s once you approve its forget, and still says that it was forgotten',
+  'it retains the activity for a %s after you approve forgetting it',
   async (item, summary) => {
     const ctx = await setupTest();
     const [operation, input] = await ctx.seed[item]();
@@ -269,7 +273,11 @@ test.each([
         kind: 'done',
         value: { kind: 'answered', result: expect.objectContaining({ kind: 'done' }) },
       }),
-      held: { found: [], notes: [], kept: [] },
+      held: {
+        found: [expect.anything()],
+        notes: [],
+        kept: expect.arrayContaining([expect.stringMatching(/marigold/iu)]),
+      },
       summaries: [summary],
     });
   },

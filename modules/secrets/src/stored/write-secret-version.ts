@@ -51,7 +51,6 @@ export async function writeSecretVersion<
     kind: context.kind,
     subject: tx.newSubject(context.subjectType),
     clear: { secret: { ...version } },
-    copies: [],
     payload: {
       value: sealed.value,
       label: sealed.label,
@@ -80,7 +79,6 @@ export async function writeSealedVersion<
     kind: context.kind,
     subject: tx.newSubject(context.subjectType),
     clear: { secret: { ...version } },
-    copies: [],
     payload: {
       label: kept.label,
       ...(kept.sealed === null ? {} : { sealed: { ...kept.sealed } }),

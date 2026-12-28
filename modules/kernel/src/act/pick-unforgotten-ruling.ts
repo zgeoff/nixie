@@ -13,6 +13,6 @@ export function pickUnforgottenRuling(ruled: FirstRuling, isForgotten: boolean):
 
   return {
     ruling: { ...ruled.ruling, reason: { text: FORGOTTEN_RULING_TEXT, credits } },
-    cardContacts: { fields: [], contacts: [], reads: [] },
+    cardContacts: { fields: [], contacts: [] },
   };
 }

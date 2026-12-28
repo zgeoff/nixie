@@ -1,4 +1,3 @@
-import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
@@ -20,14 +19,11 @@ import { FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { describeError } from './describe-error.ts';
 import { drawDescription } from './draw-description.ts';
-import { hasForgottenRead } from './has-forgotten-read.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
-import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { readUseIssue } from './read-use-issue.ts';
-import { readWrittenSubjects } from './read-written-subjects.ts';
 import { resolveChanged } from './resolve-changed.ts';
 import type { ActDeps, ActionAsker, CardContacts, WaitMarks } from './types.ts';
 import { writeDescribed } from './write-described.ts';
@@ -73,26 +69,21 @@ interface Waiting {
   readonly sources: readonly SubjectRef[];
 }
 
-// A refusal, or a result read from a subject a forget erased while the action ran.
-type Unkept =
-  | { readonly kind: 'refused'; readonly refusal: unknown }
-  | { readonly kind: 'forgotten' };
-
 // Carries an unkept result out of the savepoint, so the savepoint rolls back what apply wrote.
 class UnkeptApplyError extends Error {
-  readonly unkept: Unkept;
+  readonly refusal: unknown;
 
-  constructor(unkept: Unkept) {
-    super(`apply ended ${unkept.kind}`);
+  constructor(refusal: unknown) {
+    super('apply refused');
 
     this.name = 'UnkeptApplyError';
-    this.unkept = unkept;
+    this.refusal = refusal;
   }
 }
 
 // Runs apply in a savepoint, so a throw, a refusal, or an output its schema refuses rolls back every
 // write it made and every send it collected. A send it made commits with the action and runs after
-// commit. A forget while the action ran of what its cause holds or it read keeps nothing.
+// commit.
 export async function applyAction(
   deps: ActDeps,
   ktx: KernelWriteTx,
@@ -112,9 +103,6 @@ export async function applyAction(
       request.reads,
     );
   }
-
-  // A forget this apply runs leaves the action to finish.
-  request.run.actionID = request.actionID;
 
   const sends = deps.parts().sends;
 
@@ -145,7 +133,7 @@ export async function applyAction(
           actionID: request.actionID,
           installed: request.installed,
           description: drawn.description,
-          reads: drawn.reads,
+
           changesData: request.impact.changesData,
         });
 
@@ -156,7 +144,6 @@ export async function applyAction(
 
   const intents: unknown[] = [];
   let applied: Done | Waiting;
-  let written: readonly SubjectRef[] = [];
 
   markWaitStage(request.marks, 'apply');
 
@@ -174,13 +161,8 @@ export async function applyAction(
           },
         );
 
-        // Before a refusal, whose text may come from what the forget erased.
-        if (hasForgottenRead(reads, request.run.erased)) {
-          throw new UnkeptApplyError({ kind: 'forgotten' });
-        }
-
         if (outcome.kind === 'refused') {
-          throw new UnkeptApplyError({ kind: 'refused', refusal: outcome.refusal });
+          throw new UnkeptApplyError(outcome.refusal);
         }
 
         // The list of writes misses a forget and a stop, which the log records as events.
@@ -208,10 +190,15 @@ export async function applyAction(
           );
         }
 
-        written = await readWrittenSubjects(deps, inner, {
-          headSeq,
-          touched: collectTouched({ reads: [], writes }),
-        });
+        // If this operation forgot an item, save the receipt as it looks now. Otherwise
+        // the receipt itself can put a fresh copy of the deleted text in activity.
+        if (
+          drawn !== null &&
+          request.impact.changesData &&
+          (await deps.context.log.readLastForgetSeq(inner)) > headSeq
+        ) {
+          drawn = await drawDescription(deps, inner, request);
+        }
 
         return outcome;
       },
@@ -222,33 +209,25 @@ export async function applyAction(
 
     await keepWords();
 
-    const unkept = error instanceof UnkeptApplyError ? error.unkept : null;
-
-    if (unkept?.kind === 'refused') {
+    if (error instanceof UnkeptApplyError) {
       return await writeSettled(
         ktx,
         request.actionID,
         {
           kind: 'refused',
           actionID: request.actionID,
-          refusal: unkept.refusal,
-          ...pickRefusalSentence(request.installed, unkept.refusal),
+          refusal: error.refusal,
+          ...pickRefusalSentence(request.installed, error.refusal),
         },
         reads,
       );
     }
 
-    const reason = unkept === null ? describeError(error) : FORGOTTEN_REASON;
+    const reason = describeError(error);
 
     return await writeFailed(ktx, { actionID: request.actionID, reason, reads });
   } finally {
     markWaitStage(request.marks, null);
-  }
-
-  const hasErasedWords = await readHasErased(deps, ktx, drawn?.reads ?? []);
-
-  if (hasErasedWords) {
-    drawn = await drawDescription(deps, ktx.tx, request);
   }
 
   await keepWords();
@@ -261,7 +240,6 @@ export async function applyAction(
     actionID: request.actionID,
     result,
     reads,
-    writes: written,
     stored: pickStoredForm(request.installed, result),
     ...(result.kind === 'sending' ? { reach: request.asker.reach } : {}),
   });
@@ -404,24 +382,6 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
       return { kind: 'sending', sendID };
     },
   };
-}
-
-async function readHasErased(
-  deps: ActDeps,
-  ktx: KernelWriteTx,
-  subjects: readonly SubjectRef[],
-): Promise<boolean> {
-  for (const subject of subjects) {
-    const isErased = await (subject.type === 'kernel.action'
-      ? readIsActionForgotten(deps.context.log, ktx, toTagged<ActionID>(subject.id))
-      : deps.context.log.readIsErased(ktx.tx, subject));
-
-    if (isErased) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 function buildAppliedResult(

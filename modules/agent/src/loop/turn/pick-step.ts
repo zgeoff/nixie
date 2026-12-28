@@ -307,9 +307,7 @@ function pickOverflow(turn: readonly LoopRecord[]): 'rebuild' | 'final' | null {
   return isRebuiltForSize && sent.length === 1 ? 'final' : 'rebuild';
 }
 
-// Forget is narrow: it erases only the records that copy what was forgotten. When one of them sits
-// in the transcript the next request would send, that request renews instead, with the newest
-// summary and the thread's messages as they stand. An import asks for the same with a clear.
+// Expiry can leave a gap in a stored transcript. Imports can also request a rebuild.
 function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null {
   const window = collectWindow(records);
 

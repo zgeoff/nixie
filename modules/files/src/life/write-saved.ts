@@ -7,7 +7,7 @@ export interface Saving {
   readonly fileID: string;
   readonly held: HeldFile;
   readonly feature: string;
-  readonly copies: readonly SubjectRef[];
+  readonly madeWith: SubjectRef | undefined;
   readonly threadIDs: readonly string[];
   readonly isShared?: true | undefined;
   readonly isListed?: false | undefined;
@@ -35,7 +35,8 @@ export async function writeSaved(
   await tx.append({
     kind: FILE_KINDS.saved,
     subject: { type: FILE_SUBJECT_TYPE, id: saving.fileID },
-    copies: saving.copies,
+    references:
+      saving.madeWith === undefined ? [] : [{ role: 'made-with', target: saving.madeWith }],
     clear: {
       feature: saving.feature,
       mediaType: held.mediaType,

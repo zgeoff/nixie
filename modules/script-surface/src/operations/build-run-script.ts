@@ -53,7 +53,7 @@ export function buildRunScript(
       await tx.append({
         kind: SCRIPT_KINDS.started,
         subject: script,
-        copies: [{ type: 'kernel.action', id: tx.action.id }],
+
         clear: { actionID: tx.action.id, starterID, startedAtMs: tx.nowMs, cause },
         payload: { code: input.code },
       });
@@ -64,7 +64,7 @@ export function buildRunScript(
       await ports.messages.deliver(tx.wired, script.id, 'start', {
         key: 'start',
         value: {},
-        copies: [],
+
         wake: true,
       });
 

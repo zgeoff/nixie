@@ -20,8 +20,8 @@ export type Answered =
 
 // no-model: the role has no model, its model waits for the user, or the rules refuse its place.
 // failed: no answer came, or a blank one. cut-short: it reached maxTokens. secret: it held a secret
-// that nixie knows. forgotten: something was forgotten while it was out. stopped: its signal ended it.
-export type NoAnswer = 'no-model' | 'failed' | 'cut-short' | 'secret' | 'forgotten' | 'stopped';
+// that nixie knows. stopped: its signal ended it.
+export type NoAnswer = 'no-model' | 'failed' | 'cut-short' | 'secret' | 'stopped';
 
 // What an ask gives the feature that uses it. Never call ask inside a transaction, because the store
 // would wait for the model.

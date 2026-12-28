@@ -302,8 +302,7 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   // Wakes a thread that sat idle, whose turn may then end with nothing said.
   readonly idleWake?: IdleWake;
 
-  // Returns the feature's own copies of the words, so forgetting one erases the thread's copy too.
-  readonly onReplied?: (tx: WriteTx<S>, reply: ModelReply) => Promise<readonly SubjectRef[]>;
+  readonly onReplied?: (tx: WriteTx<S>, reply: ModelReply) => Promise<void>;
   readonly onTurnEnded?: (tx: WriteTx<S>, end: ModelTurnEnd) => Promise<void>;
 
   // limit ends the turn before another request.

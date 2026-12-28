@@ -160,6 +160,12 @@ export interface Service<Key extends string = string, Owner extends Feature = Fe
   // check.
   readonly checkInput?: (input: InputToCheck) => Promise<readonly InvalidInput[]>;
 
+  // The file store lists only the private files that belong to this item.
+  readonly readPrivateFiles?: (
+    wired: WiredRead,
+    item: SubjectRef,
+  ) => Promise<readonly SubjectRef[]>;
+
   // Puts the service's own check in front of the distribution's policy, such as whether the device
   // that asks is still signed in. The host applies it, so turning the service on turns the check on.
   // The guard of the first service in the plan is asked first.

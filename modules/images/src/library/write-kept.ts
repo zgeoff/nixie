@@ -10,7 +10,7 @@ interface WrittenPicture {
   readonly fileID: string;
 }
 
-// Puts a staged picture in the library, with every event and the file copying what it came from.
+// Puts a staged picture in the library, with a private file of its own.
 export async function writeKept(
   files: Pick<Files, 'save'>,
   tx: WriteTx<ImagesScope>,
@@ -20,7 +20,7 @@ export async function writeKept(
   const image = tx.newSubject(IMAGE_SUBJECT_TYPE);
 
   await files.save(tx.wired, staged, {
-    copies: [image, ...options.copies],
+    madeWith: image,
     isShared: true,
     isListed: false,
   });
@@ -28,10 +28,9 @@ export async function writeKept(
   await tx.append({
     kind: IMAGE_KINDS.imported,
     subject: image,
-    copies: options.copies,
+
     clear: {
       file: staged.staged,
-      sources: options.copies.map((ref) => ({ type: ref.type, id: ref.id })),
       size: formatImageSize(staged.size),
       hasPhoto: options.hasPhoto,
     },

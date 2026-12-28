@@ -9,7 +9,6 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileFilter } from './file-filter.tsx';
@@ -53,7 +52,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
   const kind = props.kind;
 
   // the last forget on this page, whose file has left the list
-  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const [forgotten, setForgotten] = useState<true | null>(null);
 
   const listed = useInfiniteQuery({
     queryKey: [...listKey, kind ?? 'all'],
@@ -75,10 +74,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
 
   // Takes the tiles away at once, whatever becomes of the next read of the list, which the live updates
   // start.
-  const dropForgotten = async (
-    file: OutputOf<'files.list'>['files'][number],
-    takesAllMadeWith: boolean,
-  ): Promise<void> => {
+  const dropForgotten = async (file: OutputOf<'files.list'>['files'][number]): Promise<void> => {
     const isReading = queryClient.isFetching({ queryKey: listKey }) > 0;
 
     // A read in flight may hold the list from before the forget, and puts back what it found when it
@@ -90,7 +86,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
       (list) =>
         list && {
           ...list,
-          pages: list.pages.map((part) => omitForgottenFiles(part, file, takesAllMadeWith)),
+          pages: list.pages.map((part) => omitForgottenFiles(part, file)),
         },
     );
 
@@ -109,9 +105,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
     <main className={page}>
       <h1 className={pageStyles.heading}>Files</h1>
       <FileFilter kind={kind} onKind={props.onKind} />
-      {forgotten?.mayLeaveQuotes === true ? (
-        <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p>
-      ) : null}
+
       {forgotten === null ? null : <AfterForgetLines />}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the files…</p> : null}
       {isListFailed ? (
@@ -137,9 +131,9 @@ export function FilesPage(props: FilesPageProps): ReactNode {
             file={file}
             key={file.file}
             mark={marks.get(file.file) ?? null}
-            onForgotten={(mayLeaveQuotes, takesAllMadeWith) => {
-              setForgotten({ mayLeaveQuotes });
-              void dropForgotten(file, takesAllMadeWith);
+            onForgotten={() => {
+              setForgotten(true);
+              void dropForgotten(file);
             }}
           />
         ))}

@@ -140,14 +140,14 @@ export function buildLetters(options: LettersOptions) {
               await tx.append({
                 kind: 'letters.kept',
                 subject,
-                copies: [],
+
                 payload: { ...letter },
               });
 
               await kit.uses.triggers.fire(tx.wired, 'arrived', {
                 atMs: tx.nowMs,
                 isMatch: (match) => match.sender === undefined || match.sender === letter.sender,
-                message: { key: subject.id, value: { ...letter }, copies: [subject] },
+                message: { key: subject.id, value: { ...letter } },
               });
             }
 

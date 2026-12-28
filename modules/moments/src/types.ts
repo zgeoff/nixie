@@ -132,6 +132,7 @@ export interface MomentOwnTables {
 
   // The tool uses copied into each moment, the ones that its edges left behind too.
   moments_tool_uses: {
+    subject_id: string | null;
     event_id: string;
     moment_id: string;
     seq: number;

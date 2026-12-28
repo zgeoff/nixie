@@ -356,7 +356,7 @@ test.each([
   },
 );
 
-test('it says after a reset that a damaged record may have left a quote', async () => {
+test('it explains which records a memory reset leaves', async () => {
   const ctx = setupTest();
 
   const ran = await ctx.runLine('reset', ['--only', 'memories', '--yes'], () =>
@@ -368,7 +368,6 @@ test('it says after a reset that a damaged record may have left a quote', async 
           kind: 'forgotten',
           itemIDs: ['item-1'],
           left: { items: 0, startedAtMs: 5 },
-          mayLeaveQuotes: true,
         },
       },
     }),
@@ -377,7 +376,7 @@ test('it says after a reset that a damaged record may have left a quote', async 
   expect(ran).toStrictEqual({
     code: 0,
     lines: [
-      "nixie forgot 1 fact. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it. One of its records was damaged, so a message that quotes it may stay.",
+      "nixie forgot 1 fact. Backups you've already made keep them until you delete them. Copies in messages, replies, notes and summaries stay. The model provider keeps anything nixie already sent it.",
     ],
   });
 });
@@ -421,7 +420,7 @@ test('it says how many facts went and how many are left when a reset stops halfw
   });
 });
 
-test('it stops a reset after the fact it is on when you ask it to stop, and keeps the warning of a damaged one', async () => {
+test('it stops a reset after the fact it is on when you ask it to stop', async () => {
   const ctx = setupTest();
   const inputs: unknown[] = [];
   const stop = Promise.withResolvers<void>();
@@ -441,7 +440,6 @@ test('it stops a reset after the fact it is on when you ask it to stop, and keep
             kind: 'forgotten',
             itemIDs: [`item-${inputs.length}`],
             left: { items: 2 - inputs.length, startedAtMs: 5 },
-            mayLeaveQuotes: true,
           },
         },
       });
@@ -453,7 +451,7 @@ test('it stops a reset after the fact it is on when you ask it to stop, and keep
     ran: {
       code: 1,
       lines: [
-        'refused stopped: you stopped it. nixie forgot 1 fact before this, and at most 1 are left. Run nixie reset --only memories --yes again to forget the rest. One of its records was damaged, so a message that quotes it may stay.',
+        'refused stopped: you stopped it. nixie forgot 1 fact before this, and at most 1 are left. Run nixie reset --only memories --yes again to forget the rest.',
       ],
     },
     inputs: [{ all: true, startedAtMs: null }],

@@ -124,7 +124,7 @@ async function setupTest() {
             target: { type: 'kernel.action', id },
           })),
           clear: { shelf: 'north' },
-          copies: [],
+
           payload: { text: 'the count said 3' },
         }),
       ),
@@ -134,7 +134,10 @@ async function setupTest() {
         tx.append({
           kind: 'shed.log-written',
           subject: tx.newSubject('shed.log'),
-          copies: [{ type: 'kernel.action', id: actionID }],
+          references: [{ type: 'kernel.action', id: actionID }].map((target) => ({
+            role: 'copies',
+            target,
+          })),
           clear: { shelf: 'north' },
           payload: { text: 'the count said 3' },
         }),
@@ -373,7 +376,7 @@ test.each([
   },
 );
 
-test('it leaves a copy that a feature kept of an expired result, until a forget of the action', async () => {
+test('it leaves a copy that a feature kept of an expired result, even after forgetting the action', async () => {
   const ctx = await setupTest();
   const actionID = await ctx.count('north');
 
@@ -398,7 +401,7 @@ test('it leaves a copy that a feature kept of an expired result, until a forget 
         'the result of this action expired: it is old enough that it was removed, which is no error',
     },
     expired: [{ kind: 'present', payload: { text: 'the count said 3' } }],
-    forgotten: [{ kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' }],
+    forgotten: expired,
   });
 });
 

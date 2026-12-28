@@ -738,9 +738,6 @@ test('it drops the words of a tool that you forget in the conversation, with no 
 
   ctx.stub.updateValue('kernel.forget', {
     erasedEvents: 2,
-    erasedResults: 1,
-    withdrawnQuestions: 0,
-    abandonedSends: 0,
   });
 
   const page = renderConversation(ctx.stub);

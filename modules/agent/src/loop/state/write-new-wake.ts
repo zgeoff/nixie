@@ -39,7 +39,6 @@ export async function writeNewWake(tx: WriteTx<LoopScope>, item: WakeItem): Prom
 
   await appendLoopEvent(tx, item.threadID, LOOP_KINDS.wake, {
     clear: { key: item.key },
-    copies: [],
     payload: { text: item.text },
   });
 

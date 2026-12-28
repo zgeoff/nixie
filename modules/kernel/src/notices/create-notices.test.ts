@@ -65,7 +65,7 @@ async function setupTest() {
     await tx.append({
       kind: 'mail.notice-received',
       subject: tx.newSubject('mail.letter'),
-      copies: [],
+
       payload: { actionID: notice.actionID },
     });
 

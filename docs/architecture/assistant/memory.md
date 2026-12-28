@@ -1,8 +1,7 @@
 # What the assistant remembers
 
 The assistant can keep a fact in memory, preserve a stretch of conversation as a moment or write a
-note to work on later. These have different relationships to their sources. Forgetting a message can
-remove a quotation while leaving a conclusion the assistant wrote in its own words.
+note to work on later. When the user forgets the original message, all three stay.
 
 ```mermaid
 flowchart LR
@@ -14,9 +13,8 @@ flowchart LR
     Note[Note] -->|Link| Message
 ```
 
-The [event log](../platform/event-log.md) tracks which records copy words from others.
-[Search](../platform/search.md) can find an item without the model carrying its full text in the
-[conversation](conversation.md).
+The [event log](../platform/event-log.md) erases records by subject. [Search](../platform/search.md)
+can find an item without the model carrying its full text in the [conversation](conversation.md).
 
 ## What enters the transcript
 
@@ -27,12 +25,11 @@ so the model can change what it read without overwriting a
 [later edit](../platform/settings-and-versions.md).
 
 The index groups items by topic path. When space runs short, nixie folds large subtopics first,
-keeping a count and the gist of recent items. An item missing from the index can still exist. Even a
-short gist can quote a forgotten fact, so the index names each item whose words it shows.
+keeping a count and the gist of recent items. An item missing from the index can still exist.
 
 The assistant can cite where it learned something. If the user forgets that source, the citation can
-show that it is gone while the memory item remains. Forgetting the item itself reaches copies of its
-words in model context.
+show that it is gone while the memory item remains. Earlier model requests can still contain the
+item after the user forgets it.
 
 ## The edges of a moment
 
@@ -40,9 +37,9 @@ The assistant can keep a stretch between messages or tool calls. nixie resolves 
 positions in the log before keeping the stretch. More messages arriving during the save cannot move
 the end past what the assistant selected.
 
-A moment can keep the words of a tool result past the result's ordinary expiry. The copy names the
-action so that forgetting the action still takes those words. A tool call in progress can lack an
-action to follow. In that case the moment keeps just its name.
+A moment keeps its own copy of a tool result. It stays after the result expires or the user forgets
+the action. Forgetting the moment erases that copy too. A tool call in progress can lack an action
+to follow. In that case the moment keeps just its name.
 
 ## Notes and their links
 

@@ -18,7 +18,7 @@ export function buildCopiesWorker(
 
     // A forget runs in a pause, and copies grow old in one too.
     runsWhileHeld: true,
-    wakesOn: { kinds: [COPY_KINDS.kept, COPY_KINDS.dropped], forgets: true },
+    wakesOn: { kinds: [COPY_KINDS.kept, COPY_KINDS.dropped] },
     work: async (context) => {
       await runCopiesUpkeep(copies, context);
 

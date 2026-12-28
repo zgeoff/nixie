@@ -1,6 +1,5 @@
 import type { WebModule } from '../../system/modules/types.ts';
 import { BackupNotice } from './backup-notice.tsx';
-import { describeBackupsLeft } from './describe-backups-left.ts';
 import { ForgetBackupLine } from './forget-backup-line.tsx';
 
 export const backupsModule: WebModule<'backups'> = {
@@ -14,9 +13,4 @@ export const backupsModule: WebModule<'backups'> = {
   ],
   Notice: BackupNotice,
   AfterForget: ForgetBackupLine,
-  describeForget: async (_subject, read) => {
-    const backups = await read('backups.read', {});
-
-    return describeBackupsLeft(backups);
-  },
 };

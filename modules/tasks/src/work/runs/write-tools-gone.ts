@@ -34,7 +34,7 @@ export async function writeToolsGone(
   await parts.messages.deliver(tx.wired, opened.threadID, 'toolGone', {
     key: `gone/${opened.runID}`,
     value: { actions: gone.map((action) => renderGoneAction(action)) },
-    copies: [],
+
     wake: false,
   });
 }

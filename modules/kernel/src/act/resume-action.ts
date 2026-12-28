@@ -17,7 +17,6 @@ import { buildInputDigest } from './build-input-digest.ts';
 import { buildPolicyFacts } from './build-policy-facts.ts';
 import { FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
-import { hasForgottenRead } from './has-forgotten-read.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
@@ -55,10 +54,7 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
     return { kind: 'invalid', issues: input.issues };
   }
 
-  const run = deps.context.grants.startRun([
-    ...view.cause,
-    { type: 'kernel.action', id: request.actionID },
-  ]);
+  const run = deps.context.grants.startRun(request.actionID);
 
   try {
     const result = await runApproval(deps, request, { view, installed, input, run });
@@ -72,7 +68,7 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
 
     return addEdits(result, edits, deps.context.scrubText);
   } finally {
-    deps.context.grants.endRun(run);
+    run.end();
   }
 }
 
@@ -240,10 +236,7 @@ async function writeRefusedAnswer(
     // The input was read before the action began to run, so only the log tells of every forget of it.
     const isActionForgotten = await readIsActionForgotten(deps.context.log, ktx, request.actionID);
 
-    const isForgotten =
-      isActionForgotten || hasForgottenRead(refused.cardContacts.reads, refused.run.erased);
-
-    const ruled = pickUnforgottenRuling(refused, isForgotten);
+    const ruled = pickUnforgottenRuling(refused, isActionForgotten);
 
     await writeRuled(ktx, {
       actionID: request.actionID,
@@ -252,7 +245,6 @@ async function writeRefusedAnswer(
       phase: refused.phase,
       ruling: ruled.ruling,
       contacts: ruled.cardContacts.contacts,
-      copies: ruled.cardContacts.reads,
       routine: false,
     });
   });
@@ -347,7 +339,6 @@ async function writeClaim(
     plain: approved.plain,
     inputDigest: approved.inputDigest,
     edits: request.edits,
-    reads: claimed.reads,
   });
 
   await writeAnsweredAsk(deps, ktx, marks, {
@@ -357,8 +348,7 @@ async function writeClaim(
     given: { choice: 'approve', asked: isEdited ? null : approved.facts },
   });
 
-  const isForgotten = hasForgottenRead(approved.ruled.cardContacts.reads, approved.run.erased);
-  const ruled = pickUnforgottenRuling(approved.ruled, isForgotten);
+  const ruled = approved.ruled;
 
   await writeRuled(ktx, {
     actionID: request.actionID,
@@ -367,7 +357,6 @@ async function writeClaim(
     phase: 'before-prepare',
     ruling: ruled.ruling,
     contacts: ruled.cardContacts.contacts,
-    copies: ruled.cardContacts.reads,
     routine: false,
   });
 
@@ -526,7 +515,6 @@ async function writeApproved(
     phase: 'commit',
     ruling: judged.ruling,
     contacts: judged.cardContacts.contacts,
-    copies: judged.cardContacts.reads,
     routine: false,
   });
 

@@ -31,7 +31,7 @@ export function createTellWatching(plan: TellWatchingPlan): Worker<ComputerScope
           plan.deliver(tx.wired, threadID, 'watched', {
             key: `watched/${tx.newID()}`,
             value: { ownerName: toSentenceStart(plan.ownerName), isWatched },
-            copies: [],
+
             wake: true,
           }),
         ),

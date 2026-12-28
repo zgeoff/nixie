@@ -4,9 +4,6 @@ import { defineFeature } from '../feature-kit/define-feature.ts';
 import { forgetAndReadTraces } from './forget-and-read-traces.ts';
 import { startTestHost } from './start-test-host.ts';
 
-// What an event says and which subjects it says it copied.
-type Copied = Pick<Extract<AppendedEvent, { payload: object }>, 'copies' | 'payload'>;
-
 async function setupTest() {
   const kit = defineFeature()({
     name: 'garden',
@@ -38,11 +35,11 @@ async function setupTest() {
         tx.append({
           kind: 'garden.noted',
           subject: { type: 'garden.note', id: 'gate' },
-          copies: [],
+
           payload: { text },
         }),
       ),
-    writeCopy: (parts: Omit<AppendedEvent, 'kind' | 'subject' | 'copies' | 'payload'> & Copied) =>
+    writeCopy: (parts: Omit<AppendedEvent, 'kind' | 'subject'>) =>
       testHost.write(garden, (tx) =>
         tx.append({
           kind: 'garden.copied',
@@ -55,13 +52,13 @@ async function setupTest() {
   };
 }
 
-test('it finds the words nowhere after the forget when the copy names its source', async () => {
+test('it finds a separate copy even when it names the forgotten source', async () => {
   const ctx = await setupTest();
 
   await ctx.writeGateNote('The gate code is 4417.');
 
   await ctx.writeCopy({
-    copies: [{ type: 'garden.note', id: 'gate' }],
+    references: [{ role: 'copies', target: { type: 'garden.note', id: 'gate' } }],
     payload: { text: 'On the sign: The gate code is 4417.' },
   });
 
@@ -70,14 +67,17 @@ test('it finds the words nowhere after the forget when the copy names its source
     forget: ctx.forgetGateNote,
   });
 
-  expect(traces).toStrictEqual({ before: ['log: garden.noted', 'log: garden.copied'], after: [] });
+  expect(traces).toStrictEqual({
+    before: ['log: garden.noted', 'log: garden.copied'],
+    after: ['log: garden.copied'],
+  });
 });
 
 test('it finds the words that a copy naming no source leaves in a sealed payload', async () => {
   const ctx = await setupTest();
 
   await ctx.writeGateNote('The gate code is 4417.');
-  await ctx.writeCopy({ copies: [], payload: { text: 'On the sign: The gate code is 4417.' } });
+  await ctx.writeCopy({ payload: { text: 'On the sign: The gate code is 4417.' } });
 
   const traces = await forgetAndReadTraces(ctx.testHost, {
     words: 'gate code is 4417',
@@ -96,7 +96,7 @@ test('it finds the words that a copy leaves unsealed in the log and the store', 
   await ctx.writeGateNote('The gate code is 4417.');
 
   await ctx.writeCopy({
-    copies: [{ type: 'garden.note', id: 'gate' }],
+    references: [{ role: 'copies', target: { type: 'garden.note', id: 'gate' } }],
     clear: { title: 'The gate code is 4417.' },
     payload: {},
   });

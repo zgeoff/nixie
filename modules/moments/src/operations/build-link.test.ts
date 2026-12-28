@@ -68,7 +68,7 @@ test('it refuses a second link, a link that is not there, and an item that is no
   ]);
 });
 
-test('it loses the link once the item is forgotten, live and after a rebuild', async () => {
+test('it keeps the link once the item is forgotten, live and after a rebuild', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('How is the bean bed?');
   const kept = await ctx.keep(message, message);
@@ -83,7 +83,8 @@ test('it loses the link once the item is forgotten, live and after a rebuild', a
 
   const rebuilt = await ctx.read(kept.momentID);
 
-  expect([live.items, rebuilt.items]).toStrictEqual([[], []]);
+  expect(live.items).toMatchObject([{ subject: plant, shortID: null }]);
+  expect(rebuilt.items).toStrictEqual(live.items);
 });
 
 test('it closes the card of a held link once you made the same link', async () => {

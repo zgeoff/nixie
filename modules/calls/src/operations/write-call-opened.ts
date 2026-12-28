@@ -46,9 +46,7 @@ export async function writeCallOpened(
   };
 
   const event =
-    call.reason === undefined
-      ? opened
-      : { ...opened, payload: { reason: call.reason }, copies: [] };
+    call.reason === undefined ? opened : { ...opened, payload: { reason: call.reason } };
 
   await tx.append(event);
 

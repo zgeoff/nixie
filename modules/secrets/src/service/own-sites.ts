@@ -87,7 +87,6 @@ export async function writeOwnSites(
     kind: SITES_KINDS.changed,
     subject: tx.newSubject('secrets.secret'),
     clear: { ref },
-    copies: [],
     payload,
   });
 

@@ -194,7 +194,7 @@ async function endLapsedAsk(plan: StayAwakePlan, context: WorkerContext): Promis
       plan.deliver(tx.wired, threadID, 'askLapsed', {
         key: `ask-lapsed/${ended.eventID}`,
         value: { minutes },
-        copies: [],
+
         wake: true,
       }),
     );

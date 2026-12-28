@@ -75,11 +75,7 @@ export function createTasks(options: CreateTasksOptions) {
 
       await writeRunOpened(tx, parts, task, { threadID, startedBy: null });
     },
-    onReplied: async (tx, reply) => {
-      await writeReplied(tx, reply);
-
-      return [{ type: TASK_SUBJECT_TYPE, id: toTaskID(reply.threadID) }];
-    },
+    onReplied: writeReplied,
     onTurnEnded: (tx, end) => writeTurnEnded(tx, parts, end),
     onRequestEnded: (tx, end) => writeRequestMetered(tx, options.findPrice, end),
   });
@@ -87,7 +83,7 @@ export function createTasks(options: CreateTasksOptions) {
   const kit = defineFeature<TasksTables>()({
     name: 'tasks',
     subjects: {
-      task: { shortIDPrefix: 'tsk', forget: 'plain' },
+      task: { shortIDPrefix: 'tsk', forget: 'never' },
       run: { shortIDPrefix: 'trn', forget: 'plain' },
       settings: { shortIDPrefix: 'tse', forget: 'plain' },
     },
@@ -246,7 +242,6 @@ async function writeReplied(tx: WriteTx<TasksScope>, reply: ModelReply): Promise
     kind: TASK_KINDS.replied,
     subject: { type: TASK_SUBJECT_TYPE, id: toTaskID(reply.threadID) },
     clear: { runID: reply.run.id },
-    copies: [],
     payload: { text: reply.text },
   });
 }

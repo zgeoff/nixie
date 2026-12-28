@@ -1,10 +1,7 @@
-export type AskCut = 'forgotten' | 'stopped' | 'silent';
+export type AskCut = 'stopped' | 'silent';
 
 // One ask under way.
 export interface LiveAsk {
-  // The log's last forget as the ask began.
-  readonly sinceSeq: number;
-
   // Aborts once the ask is cut.
   readonly signal: AbortSignal;
 
@@ -18,7 +15,7 @@ export interface LiveAsk {
 }
 
 // Holds what may cut an ask short, which starts with the signal of the work that asks.
-export function createLiveAsk(sinceSeq: number, asker: AbortSignal): LiveAsk {
+export function createLiveAsk(asker: AbortSignal): LiveAsk {
   const over = new AbortController();
 
   const state: { by: AskCut | null } = { by: null };
@@ -40,7 +37,6 @@ export function createLiveAsk(sinceSeq: number, asker: AbortSignal): LiveAsk {
   }
 
   return {
-    sinceSeq,
     signal: over.signal,
     cut,
     readCut: () => state.by,

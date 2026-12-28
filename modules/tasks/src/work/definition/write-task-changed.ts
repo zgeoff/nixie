@@ -81,7 +81,6 @@ async function writeNewBrief(
 
   const delivery = {
     key: `brief/${task.definition_event_id}`,
-    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
     wake: false,
   };
 

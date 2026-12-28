@@ -1,4 +1,4 @@
-import type { EndedAction, SubjectRef } from '@heynixie/kernel';
+import type { EndedAction } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 
 // An action of a script that ended before the script heard of it.
@@ -9,7 +9,6 @@ export interface UnheardCall {
   readonly kind: string;
   readonly why?: string;
   readonly actionID: string;
-  readonly sources: readonly SubjectRef[];
 }
 
 // The actions that ended and that no replay heard of. One that a stop revoked never ran, so it is left
@@ -37,7 +36,6 @@ function toUnheardCall(action: EndedAction): UnheardCall {
     kind,
     ...(isUnsure ? { why: UNSURE } : {}),
     actionID: action.id,
-    sources: [],
   };
 }
 

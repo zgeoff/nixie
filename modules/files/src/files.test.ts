@@ -104,6 +104,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
         'shed.look',
         'files.open',
         'files.upload',
+        'kernel.forget',
         'kernel.questions',
         'kernel.answer',
       ],
@@ -176,7 +177,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       });
 
       const saved = await running.host.host.writePorts((wired) =>
-        current.parts.shed.files.save(wired, staged, { copies: [] }),
+        current.parts.shed.files.save(wired, staged, {}),
       );
 
       return saved.id;
@@ -187,15 +188,15 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       const staged = await current.parts.shed.files.stage(file);
 
       return running.host.host.writePorts((wired) =>
-        current.parts.shed.files.save(wired, staged, { copies: [] }),
+        current.parts.shed.files.save(wired, staged, {}),
       );
     },
     stagePicture: () =>
       current.parts.shed.files.stage({ name: 'bean.png', mediaType: 'image/png', bytes: PNG }),
     writeSavedTwice: (staged: StagedFile) =>
       running.host.host.writePorts(async (wired: WiredTx) => {
-        await current.parts.shed.files.save(wired, staged, { copies: [] });
-        await current.parts.shed.files.save(wired, staged, { copies: [] });
+        await current.parts.shed.files.save(wired, staged, {});
+        await current.parts.shed.files.save(wired, staged, {});
       }),
     readQuestion: async (actionID: string) => {
       const listed = await capabilityOf(user, []).act('kernel.questions', { state: 'open' });
@@ -778,7 +779,7 @@ test('it saves a picture that a send got, for the thread that asked', async () =
   expect(looked).toMatchObject({ kind: 'done', value: { name: 'peas.png' } });
 });
 
-test('it erases the file and the result that showed it when its source is forgotten', async () => {
+test('it keeps the file and the result that showed it when its source is forgotten', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('home');
   const forgot = await ctx.forgetFirstSitting();
@@ -787,15 +788,12 @@ test('it erases the file and the result that showed it when its source is forgot
 
   const opened = await ctx.actAs(ctx.user, [], 'files.open', { file: fileID });
 
-  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
-
-  expect({ held: ctx.outside.held.size, erasedResults: forgot.erasedResults }).toStrictEqual({
-    held: 0,
-    erasedResults: 1,
-  });
+  expect(opened.kind).toBe('done');
+  expect(ctx.outside.held.size).toBe(1);
+  expect(forgot.erasedEvents).toBe(1);
 });
 
-test('it withdraws the question whose card shows a file that was forgotten', async () => {
+test('it keeps a question about a file when its source is forgotten', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('home');
 
@@ -804,13 +802,13 @@ test('it withdraws the question whose card shows a file that was forgotten', asy
   const asked = await ctx.inThread('home', 'shed.look', { file: fileID });
   const forgot = await ctx.forgetFirstSitting();
 
-  expect({ asked: asked.kind, withdrawn: forgot.withdrawnQuestions }).toStrictEqual({
+  expect({ asked: asked.kind, erased: forgot.erasedEvents }).toStrictEqual({
     asked: 'asked',
-    withdrawn: 1,
+    erased: 1,
   });
 });
 
-test('it gives no bytes of a file that was forgotten while they came', async () => {
+test('it finishes reading a file if its source goes during the read', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('home');
 
@@ -822,11 +820,7 @@ test('it gives no bytes of a file that was forgotten while they came', async () 
 
   const looked = await ctx.inThread('home', 'shed.look', { file: fileID });
 
-  expect(looked).toStrictEqual({
-    kind: 'failed',
-    actionID: expect.any(String),
-    reason: 'A forget came during this action, so nixie kept nothing from it.',
-  });
+  expect(looked.kind).toBe('done');
 });
 
 test.each([
@@ -941,8 +935,9 @@ test.each([
 
     ctx[use]();
 
-    await ctx.paint('home');
-    await ctx.forgetFirstSitting();
+    const file = await ctx.paint('home');
+
+    await ctx.actAs(ctx.user, [], 'kernel.forget', { subject: { type: 'files.file', id: file } });
 
     const reached = ctx.cutAt(moment);
 
@@ -967,9 +962,9 @@ test.each(['remove', 'removed'] as const)(
   'it removes forgotten bytes after the storage failed at %s and nixie restarted',
   async (moment) => {
     const ctx = await setupTest();
+    const file = await ctx.paint('home');
 
-    await ctx.paint('home');
-    await ctx.forgetFirstSitting();
+    await ctx.actAs(ctx.user, [], 'kernel.forget', { subject: { type: 'files.file', id: file } });
 
     ctx.outside.at = (at) =>
       at === moment ? Promise.reject(new Error('the storage is gone')) : Promise.resolve();

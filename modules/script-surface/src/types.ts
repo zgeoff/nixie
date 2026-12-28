@@ -1,5 +1,5 @@
 import type { ModelWords, ReadTriggers } from '@heynixie/agent';
-import type { Clock, Log, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { Clock, Log, Scope, WiredRead } from '@heynixie/kernel';
 import type { Answer, JsonValue, ScriptProcess } from '@heynixie/script-replay';
 
 export interface ScriptsTables {
@@ -38,9 +38,6 @@ export interface ScriptsTables {
     kind: string;
     action_id: string | null;
     event_id: string;
-
-    // The subjects that the answer copies words from, as JSON.
-    sources: string;
   };
 }
 
@@ -94,7 +91,6 @@ export interface HeardCall {
 
   // Null for an answer that no action gave.
   readonly actionID: string | null;
-  readonly sources: readonly SubjectRef[];
 
   // The picture that it asked nixie to show the model.
   readonly picture?: ShownPicture;

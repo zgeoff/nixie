@@ -11,7 +11,7 @@ import { isMailMatch } from './arrivals/is-mail-match.ts';
 import type { MailMatch } from './arrivals/mail-match.ts';
 import { MAIL_OFFERS, mailArrived } from './arrivals/mail-offers.ts';
 import { readIsYours } from './arrivals/read-is-yours.ts';
-import { MAILBOX_SUBJECT_TYPE, MAIL_SUBJECT_TYPE } from './constants.ts';
+import { MAILBOX_SUBJECT_TYPE } from './constants.ts';
 import { buildConnectMailbox } from './operations/build-connect-mailbox.ts';
 import { buildDisconnectMailbox } from './operations/build-disconnect-mailbox.ts';
 import { buildForgetMail } from './operations/build-forget-mail.ts';
@@ -27,7 +27,6 @@ import { mailsProjection } from './state/mails-projection.ts';
 import { RECEIVED_STATES, readMailRows } from './state/read-mail-rows.ts';
 import { readHasMailbox, readMailbox } from './state/read-mailbox.ts';
 import { readMails } from './state/read-mails.ts';
-import { readNewestInThread } from './state/read-newest-in-thread.ts';
 import { toMailID } from './state/to-mail-id.ts';
 import { toThreadID } from './state/to-thread-id.ts';
 import type { AddressKeeper, MailOptions, MailRow, MailScope, MailTables } from './types.ts';
@@ -67,15 +66,6 @@ export function createMail(options: MailOptions) {
         checkWait: (tx) => readWaitRefusal(tx),
         readMatchWords: (_tx, asked) => Promise.resolve(formatMailMatch(asked.match)),
 
-        // Forgetting the newest mail of the thread ends the wait.
-        readCopies: async (tx, asked) => {
-          const threadID = asked.match.threadID;
-
-          const newest =
-            threadID === undefined ? undefined : await readNewestInThread(tx, threadID);
-
-          return newest === undefined ? [] : [{ type: MAIL_SUBJECT_TYPE, id: newest.mail_id }];
-        },
         readRecent: async (tx, asked) => {
           const mailbox = await readMailbox(tx);
 
@@ -200,7 +190,6 @@ async function readRecent(
             from: options.scrubText(matched.from).slice(0, MOST_SHOWN_CHARS),
             subject: matched.subject.slice(0, MOST_SHOWN_CHARS),
           },
-          copies: [{ type: MAIL_SUBJECT_TYPE, id: mail.row.mail_id }],
         });
       }
     }

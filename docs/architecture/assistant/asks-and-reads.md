@@ -2,8 +2,8 @@
 
 A feature can ask a model one question without giving it a turn. For example, while the user watches
 the assistant work, nixie can read the turn's tool calls and ask for a short line about the work.
-The [agent](agent.md) checks again for secrets and forgotten words because the answer can reach
-someone outside the thread.
+The [agent](agent.md) checks again for secrets because the answer can reach someone outside the
+thread.
 
 ```mermaid
 flowchart LR
@@ -16,8 +16,8 @@ flowchart LR
   ask -->|the pricing hook| distribution
 ```
 
-A transcript is what the model reads as the history of a thread. A new one opens after a summary, a
-fresh start or a forget.
+A transcript is what the model reads as the history of a thread. A new one opens after a summary or
+a fresh start.
 
 The distribution chooses which [features](../server/features.md) can read the work. A feature that
 keeps [request copies](request-copies.md) needs the bytes of a request before it leaves.
@@ -34,10 +34,7 @@ known secret, nixie drops it and gives the caller the reason. The question loses
 before it leaves. A caller that shortens text for its question must scrub that text first, because
 half a secret matches nothing.
 
-The agent doesn't know what a question quotes, so any forget ends every ask that is out. An ask
-notes the log's last forget before it waits for its place, and compares it again in the transaction
-that records its end. A forget in the last instant therefore still drops the answer. Moving that
-second check out of the transaction would leave a gap that a forget fits in.
+When the user forgets an item, a model that already received it can finish its answer.
 
 The log records the start and end of an ask without its words. The sandbox it used goes in the
 transaction that records the end, so a crash leaves both or neither. A sandbox that is still being
@@ -61,12 +58,9 @@ These rules hold for each read that returns words:
 
 - A read scrubs known secrets while a text is whole, before anything pages or shortens it. A cut
   could otherwise split a secret into two halves that nothing recognises.
-- A forgotten call keeps its name and outcome, loses its input and its result, and is found by no
-  search.
+- When the user forgets an action, a separate transcript can still hold the tool call and its
+  result.
 - A thread whose transcript was erased has no calls and no turns.
-
-An open turn comes with its place in the log. A reader compares that place with the log's last
-forget, so it knows after a restart too whether something was forgotten in this turn.
 
 A feature can find the transcript behind an action. For example, nixie ties the model's short
 references to web pages to a transcript so a reference from an earlier transcript cannot open a
@@ -88,8 +82,7 @@ it.
 
 The request hook receives a thread's request before the bytes leave, outside every transaction,
 because it may write a large body somewhere slow. The agent hands it transactions of the host's own
-for what it must record. The agent can't tell what an ask quotes, so a forget couldn't find a copy
-of the ask. The agent therefore leaves asks out of the request hook.
+for what it must record. The agent leaves asks out of the request hook.
 
 A feature can supply the instruction that asks for a summary. Its words take the place of the
 agent's own, and the agent still frames them as a message from nixie, so the model never takes them

@@ -1,9 +1,7 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { collectTouched } from '../act/collect-sources.ts';
 import { describeError } from '../act/describe-error.ts';
 import { isUnreadableRecord } from '../act/is-unreadable-record.ts';
-import { readIsActionForgotten } from '../act/read-is-action-forgotten.ts';
 import type { StoredInput } from '../act/types.ts';
 import type { JsonObject, SubjectRef } from '../core-tier/types.ts';
 import { runHeldAnswers } from '../holds/run-held-answers.ts';
@@ -14,7 +12,6 @@ import type {
   KernelWriteTx,
   Questions,
 } from '../kernel-parts.ts';
-import { readSendRow } from '../sends/steps/read-send-row.ts';
 import type {
   Description,
   Issue,
@@ -29,7 +26,6 @@ import { claimQuestion, readCurrentCard, readQuestionRow } from './claim-questio
 import { closeQuestion } from './close-question.ts';
 import { buildQuestion, buildStoredDescription } from './decisions/build-question.ts';
 import { isCausedBy } from './decisions/is-caused-by.ts';
-import { isWithdrawnBy } from './decisions/is-withdrawn-by.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 import { readCanRetry } from './read-can-retry.ts';
@@ -59,7 +55,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
           'the action path claims only an approval of a held action',
         );
 
-        return { kind: 'claimed', row: claimed.row, reads: claimed.reads };
+        return { kind: 'claimed', row: claimed.row };
       }
 
       if (claimed.kind === 'closed') {
@@ -74,8 +70,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     answer: (answerer, answer, checkAgain) =>
       answerQuestion({ context, parts }, answerer, answer, { kind: 'now', checkAgain }),
     runHeld: (write, closing) => runHeldAnswers(context, parts, write, closing),
-    withdraw: (ktx, by, erasedEventIDs) =>
-      withdrawQuestions(ktx, { context, parts }, by, erasedEventIDs),
+    withdraw: (ktx, by) => withdrawQuestions(ktx, parts, by),
     withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
     withdrawAsked: (ktx, shortID, asker) => withdrawAsked(ktx, parts, shortID, asker),
     markSeen: (ktx, questionID) => writeSeen(ktx, questionID),
@@ -110,10 +105,6 @@ async function raiseQuestion(
   const envelope = await ktx.append({
     kind: 'kernel.question-raised',
     subject: { type: 'kernel.question', id: questionID },
-    references: collectTouched({
-      reads: [{ type: 'kernel.action', id: draft.actionID }, ...(draft.copies ?? [])],
-      writes: [],
-    }).map((target) => ({ role: 'copies', target })),
     clear: {
       actionID: draft.actionID,
       reason: draft.reason.kind,
@@ -185,58 +176,39 @@ function buildUndescribed(issues: readonly Issue[]): Description {
   return { sentence: issues.map((issue) => issue.message).join('; '), fields: [] };
 }
 
-interface WithdrawDeps {
-  readonly context: KernelContext;
-  readonly parts: KernelParts;
-}
-
 async function withdrawQuestions(
   ktx: KernelWriteTx,
-  deps: WithdrawDeps,
-  by: WithdrawnBy,
-  erasedEventIDs: readonly string[],
+  parts: KernelParts,
+  by: Extract<WithdrawnBy, { kind: 'forget' | 'stop' }>,
 ): Promise<number> {
-  const rows = await ktx.db
-    .selectFrom('kernel_questions')
-    .selectAll()
-    .where('state', '=', 'open')
-    .execute();
+  const open = ktx.db.selectFrom('kernel_questions').selectAll().where('state', '=', 'open');
 
-  const erased = new Set(erasedEventIDs);
+  const matching =
+    by.kind === 'forget'
+      ? open.where('action_id', '=', by.subject.id)
+      : open.where('reason', '!=', 'unknown-send');
+
+  const rows = await matching.execute();
 
   let withdrawn = 0;
 
   for (const row of rows) {
-    const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
+    if (by.kind === 'stop') {
+      const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
-    const action = await deps.parts().actions.readActionFacts(ktx, actionID);
+      const action = await parts().actions.readActionFacts(ktx, actionID);
 
-    const candidate = {
-      actionID: row.action_id,
-      questionID: row.question_id,
-      reason: row.reason,
-      cause: action?.cause ?? [],
-      uses: row.uses === null ? [] : QUESTION_SCHEMAS.uses.parse(JSON.parse(row.uses)),
-      isActionForgotten: await readIsActionForgotten(deps.context.log, ktx, actionID),
-      raisedEventErased: erased.has(row.raised_event_id),
-      isSendOver: await readIsSendOver(ktx, row.send_id),
-    };
-
-    if (isWithdrawnBy(by, candidate)) {
-      await closeQuestion(ktx, deps.parts, row, { kind: 'withdrawn', by });
-
-      withdrawn += 1;
+      if (action === null || !isCausedBy(action.cause, by.cause)) {
+        continue;
+      }
     }
+
+    await closeQuestion(ktx, parts, row, { kind: 'withdrawn', by });
+
+    withdrawn += 1;
   }
 
   return withdrawn;
-}
-
-// A forget ends a send before it withdraws the question about it.
-async function readIsSendOver(ktx: KernelWriteTx, sendID: string | null): Promise<boolean> {
-  const send = sendID === null ? undefined : await readSendRow(ktx, sendID);
-
-  return send !== undefined && send.outcome_event_id !== null;
 }
 
 const CHOICES_THAT_START: ReadonlySet<string> = new Set(['approve', 'retry', 'later']);

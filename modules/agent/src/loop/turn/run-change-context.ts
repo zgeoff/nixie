@@ -1,15 +1,11 @@
-import type { WriteTx } from '@heynixie/kernel';
 import type { Changed } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
-import type { LoopScope } from '../types.ts';
 import type { Step } from './pick-step.ts';
 import { pickWords } from './pick-words.ts';
 import { readChangeBlocks } from './read-change-blocks.ts';
-import { readHasErased } from './read-current-blocks.ts';
-import { readHasForgotten } from './read-has-forgotten.ts';
 import { toLaterBlock } from './to-later-block.ts';
-import type { Moved, ReadBlock, StepRun } from './types.ts';
+import type { Moved, StepRun } from './types.ts';
 import { writeContext } from './write-context.ts';
 
 type ChangeContext = Extract<Step, { readonly kind: 'change-context' }>;
@@ -30,21 +26,17 @@ export async function runChangeContext(run: StepRun, change: ChangeContext): Pro
   }
 
   await run.ctx.write(async (tx) => {
-    // What a source gave may repeat a change that was forgotten meanwhile.
-    const hasErased = await readHasErased(tx, threadID, ended);
-
-    const current = hasErased ? [] : await readUnforgotten(tx, blocks);
-
     await writeContext(tx, {
       threadID,
       turnID: change.turnID,
       zone: run.runtime.timeZone,
       afterRequestID: change.requestID,
-      repeated: ended.flatMap((record) => collectRepeated(record)),
-      blocks: current
-        .map((read) => read.block)
-        .filter((block) => block.isStatus !== true)
-        .map((block) => toLaterBlock(block)),
+      quotes: ended.flatMap((record) =>
+        record.kind === 'tool-use-ended' && record.actionID !== undefined
+          ? [{ type: 'kernel.action', id: record.actionID }]
+          : [],
+      ),
+      blocks: blocks.filter((block) => block.isStatus !== true).map((block) => toLaterBlock(block)),
     });
   });
 
@@ -73,35 +65,4 @@ async function readChanged(
   return ended.flatMap(
     (record) => pickWords(LOOP_KINDS.toolUseEnded, opened.get(record.eventID))?.changed ?? [],
   );
-}
-
-async function readUnforgotten(
-  tx: WriteTx<LoopScope>,
-  blocks: readonly ReadBlock[],
-): Promise<readonly ReadBlock[]> {
-  const current: ReadBlock[] = [];
-
-  for (const read of blocks) {
-    const hasForgotten = await readHasForgotten(tx, read.block.sources, read.startSeq);
-
-    if (!hasForgotten) {
-      current.push(read);
-    }
-  }
-
-  return current;
-}
-
-// What the words of a change came from, which a source may quote back.
-function collectRepeated(record: LoopRecord) {
-  if (record.kind !== 'tool-use-ended') {
-    return [];
-  }
-
-  return [
-    ...record.sources.map((target) => ({ role: 'copies', target })),
-    ...(record.actionID === undefined
-      ? []
-      : [{ role: 'quotes', target: { type: 'kernel.action', id: record.actionID } }]),
-  ];
 }

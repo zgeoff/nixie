@@ -66,7 +66,7 @@ export function createTime(options: CreateTimeOptions) {
       key: timerKey,
       dueAtMs: at,
       payload: { waitID: wait.waitID, name: 'at' },
-      copies: wait.copies,
+      subjects: wait.subjects,
     });
   };
 
@@ -82,7 +82,7 @@ export function createTime(options: CreateTimeOptions) {
       key: timerKey,
       schedule,
       payload: { waitID: wait.waitID, name: 'repeats' },
-      copies: wait.copies,
+      subjects: wait.subjects,
     });
   };
 
@@ -165,7 +165,6 @@ export function createTime(options: CreateTimeOptions) {
           isLate: tx.nowMs - due.dueAtMs > LATE_MS,
           missed: due.missed,
         },
-        copies: [],
         dueAtMs: due.dueAtMs,
       },
     });

@@ -360,7 +360,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
         await bench.messages.deliver(tx.wired, runID, 'text', {
           key: runID,
           value: { text: 'Go on.' },
-          copies: [],
+
           wake: true,
         });
       });

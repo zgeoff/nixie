@@ -5,7 +5,7 @@ import { CONTEXT_WAIT_MS } from '../constants.ts';
 import { buildContextQuery } from './build-context-query.ts';
 import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
-import type { ReadBlock, StepRun } from './types.ts';
+import type { StepRun } from './types.ts';
 import { waitForAbort } from './wait-for-abort.ts';
 
 // What the context sources give for what the thread's actions changed, or null once an interrupt cut the
@@ -15,14 +15,12 @@ export async function readChangeBlocks(
   run: StepRun,
   turnID: string,
   changed: readonly Changed[],
-): Promise<readonly ReadBlock[] | null> {
-  const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
-
+): Promise<readonly ContextBlock[] | null> {
   const blocks = await runUntilInterrupted(run, turnID, (interrupted) =>
     Promise.race([readInTime(run, changed, interrupted), readNothingOnAbort(interrupted)]),
   );
 
-  return blocks === null ? null : blocks.map((block) => ({ block, startSeq }));
+  return blocks;
 }
 
 async function readInTime(

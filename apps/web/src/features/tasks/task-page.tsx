@@ -10,7 +10,6 @@ import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -43,7 +42,7 @@ export interface TaskPageProps {
 
 // One task: how it stands, what it was given, its runs and its thread, with everything you may do to it.
 export function TaskPage(props: TaskPageProps): ReactNode {
-  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const [forgotten, setForgotten] = useState<true | null>(null);
 
   const task = useVisitRead({
     operation: 'tasks.read',
@@ -56,10 +55,7 @@ export function TaskPage(props: TaskPageProps): ReactNode {
   if (forgotten !== null) {
     return (
       <main className={pageStyles.page}>
-        <p role="status">
-          The task is forgotten.
-          {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
-        </p>
+        <p role="status">The task is forgotten.</p>
         <AfterForgetLines />
         <Link className={pageStyles.link} to="/tasks">
           Back to the tasks
@@ -87,8 +83,8 @@ export function TaskPage(props: TaskPageProps): ReactNode {
       {task.data === undefined ? null : (
         <TaskView
           askedThreadID={props.threadID}
-          onForgotten={(mayLeaveQuotes) => {
-            setForgotten({ mayLeaveQuotes });
+          onForgotten={() => {
+            setForgotten(true);
           }}
           task={task.data}
           isReadFailed={task.isError && !isGone}
@@ -104,7 +100,7 @@ interface TaskViewProps {
   // null once nixie doesn't know it, when only a form that you changed stays
   readonly task: WholeTask | null;
   readonly askedThreadID: string | null;
-  readonly onForgotten: (mayLeaveQuotes: boolean) => void;
+  readonly onForgotten: () => void;
 }
 
 function TaskView(props: TaskViewProps): ReactNode {
@@ -170,7 +166,7 @@ function TaskView(props: TaskViewProps): ReactNode {
             setForgetOpen(false);
           }}
           onForgotten={props.onForgotten}
-          question="Forget this task for good?"
+          question="Stop and forget this task for good?"
           shownBy="tasks.read"
           subject={{ type: TASK_SUBJECT_TYPE, id: task.taskID }}
         />

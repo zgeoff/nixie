@@ -3,7 +3,7 @@ import { isSubjectID } from '../authoring/field.ts';
 import type { WriteTransaction } from '../core-tier/types.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
 import type { AnyScope, WriteTx } from '../types.ts';
-import { buildFeatureReadTx, collectCopied, refuseForeignSource } from './build-feature-read-tx.ts';
+import { buildFeatureReadTx, refuseForeignSource } from './build-feature-read-tx.ts';
 import { mintShortID } from './mint-short-id.ts';
 import { refuseForeignAction } from './refuse-foreign-action.ts';
 
@@ -23,30 +23,19 @@ export function buildFeatureWriteTx(
         return scope.log.derived.put(tx, draft);
       },
     },
-    append: async (appended) => {
-      const { copies = [], ...event } = appended;
-
+    append: async (event) => {
       refuseForeign(scope.feature, 'event kind', event.kind);
       refuseForeign(scope.feature, 'subject type', event.subject.type);
 
       const shortID = await mintShortID(tx, scope, event.subject);
 
-      const references = [
-        ...copies.map((subject) => ({
-          role: 'copies',
-          target: { type: subject.type, id: subject.id },
-        })),
-        ...(event.references ?? []),
-      ];
-
-      scope.writes?.push(event.subject, ...collectCopied(references));
+      scope.writes?.push(event.subject);
       const eventID = scope.ids.uuid();
 
       scope.markAppended(eventID, event.kind);
 
       return scope.log.append(tx, {
         ...event,
-        references,
         payload: event.payload ?? {},
         eventID,
         atMs: scope.nowMs,

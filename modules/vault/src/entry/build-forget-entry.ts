@@ -18,9 +18,9 @@ export function buildForgetEntry(
 ) {
   return kit.operation({
     description:
-      'Forgets an entry: its password or its card, its label, username and sites, and the pages kept of it. The browser signs out of its sites. Nothing brings the entry back.',
+      'Forgets an entry: its password or its card, its label, username and sites. Saved pages expire separately. The browser signs out of its sites. Nothing brings the entry back.',
     input: vaultInputs.entry,
-    output: z.object({ mayLeaveQuotes: z.literal(true).exactOptional() }),
+    output: z.object({}),
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
     effects: ['vault.forget', 'vault.end-locked'],
@@ -59,9 +59,9 @@ export function buildForgetEntry(
         await plan.clearSite(tx.wired, entry.sites);
       }
 
-      const erased = await writeEntryEnd(tx, plan, entry);
+      await writeEntryEnd(tx, plan, entry);
 
-      return erased.mayLeaveQuotes === true ? done({ mayLeaveQuotes: true }) : done({});
+      return done({});
     },
   });
 }

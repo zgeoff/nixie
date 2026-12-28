@@ -29,7 +29,6 @@ export async function writeLinkNumbers(
       clear: { transcriptID, firstNumber, urlKeys: newLinks.map(([, key]) => key) },
 
       // A forget of what showed a link ends the transcript, and the addresses go with it.
-      copies: [],
       payload: { urls: newLinks.map(([href]) => href) },
     });
 

@@ -1,5 +1,5 @@
 import { expectTypeOf, test } from 'bun:test';
-import type { ForgetDescription, WebModule } from './types.ts';
+import type { ForgetCall, WebModule } from './types.ts';
 
 test('it takes only the operations of its own feature as those that erase or run a program', () => {
   interface NamesCode {
@@ -44,6 +44,6 @@ test("it describes a forget with its own feature's action alone", () => {
     };
   }
 
-  expectTypeOf<ForgetsRun>().toExtend<ForgetDescription<'code'>>();
-  expectTypeOf<ForgetsRun>().not.toExtend<ForgetDescription<'files'>>();
+  expectTypeOf<ForgetsRun['forget']>().toExtend<ForgetCall<'code'>>();
+  expectTypeOf<ForgetsRun['forget']>().not.toExtend<ForgetCall<'files'>>();
 });

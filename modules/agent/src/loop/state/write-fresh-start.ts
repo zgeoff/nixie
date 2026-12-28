@@ -8,7 +8,6 @@ import type { LoopScope } from '../types.ts';
 export async function writeFreshStart(tx: WriteTx<LoopScope>, threadID: string): Promise<void> {
   await appendLoopEvent(tx, threadID, LOOP_KINDS.cleared, {
     clear: { reason: 'fresh' },
-    copies: [],
     payload: {},
   });
 }

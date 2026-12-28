@@ -10,7 +10,6 @@ function setupTest() {
       kind: reason === null ? 'done' : 'refused',
       answer: reason === null ? { ok: true, value: null } : { ok: false, kind: 'refused', reason },
       actionID: null,
-      sources: [],
     }),
   };
 }

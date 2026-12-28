@@ -57,7 +57,7 @@ export function buildAnswer(
         await parts.messages.deliver(tx.wired, call.thread_id, 'opening', {
           key: `${call.call_id}/opening`,
           value: {},
-          copies: [],
+
           wake: true,
         });
 

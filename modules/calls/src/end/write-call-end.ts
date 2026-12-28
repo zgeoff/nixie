@@ -64,7 +64,7 @@ export async function writeCallEnd(
     await parts.messages.deliver(tx.wired, call.thread_id, 'closing', {
       key: `${callID}/closing`,
       value: {},
-      copies: [],
+
       wake: true,
     });
   }

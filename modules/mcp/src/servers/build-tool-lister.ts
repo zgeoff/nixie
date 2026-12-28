@@ -95,7 +95,6 @@ export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
         tx.append({
           kind: MCP_KINDS.healthChanged,
           subject: { type: SERVER_SUBJECT_TYPE, id: server.id },
-          copies: [],
           payload: { isUnhealthy: true, reason: toReason(error) },
         }),
       );

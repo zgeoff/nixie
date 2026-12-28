@@ -312,45 +312,11 @@ test.each([
   expect(rendered.getByRole('button', { name: 'Forget' }).hasAttribute('disabled')).toBe(row.isOff);
 });
 
-test('it offers no forget of a message when a feature could not say what goes', async () => {
-  const user = userEvent.setup();
-
-  const rendered = render(
-    <MessageItem
-      actors={{ youID: 'actor-you', labels: new Map() }}
-      message={{
-        messageID: 'msg-1',
-        atMs: 1_800_000_000_000,
-        author: { kind: 'sender', sender: 'assistant' },
-        state: 'present',
-        text: 'The bed plan.',
-      }}
-      onForgotten={() => {}}
-    />,
-    {
-      nixie: buildStubNixie({}).nixie,
-      modules: [
-        { name: 'shed', describeForget: () => Promise.reject(new Error('the shed is locked')) },
-      ],
-    },
-  );
-
-  await user.click(rendered.getByRole('button', { name: 'Forget' }));
-
-  const alert = await rendered.findByRole('alert');
-
-  expect(alert).toHaveTextContent(
-    'The forget could not read what it removes. Reload the page to try again.',
-  );
-
-  expect(rendered.queryByRole('button', { name: 'Forget for good' })).toBeNull();
-});
-
-test('it says a message that quotes a forgotten one may stay when a record of it was damaged', async () => {
+test('it forgets only the selected message', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'conversation.forget': { kind: 'forgotten', sources: [], mayLeaveQuotes: true },
+    'conversation.forget': { kind: 'forgotten' },
     'conversation.read': [],
     'files.list': { files: [], next: null },
   });
@@ -373,18 +339,16 @@ test('it says a message that quotes a forgotten one may stay when a record of it
   await user.click(rendered.getByRole('button', { name: 'Forget' }));
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
-  const status = await rendered.findByRole('status');
-
-  expect(status).toHaveTextContent(
-    'One of its records was damaged, so a message that quotes it may stay.',
-  );
+  expect(stub.calls.filter((call) => call.clientActionID !== undefined)).toMatchObject([
+    { operation: 'conversation.forget', input: { messageID: 'msg-1' } },
+  ]);
 });
 
 test("it shows each module's line once a message is forgotten, and not before", async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'conversation.forget': { kind: 'forgotten', sources: [] },
+    'conversation.forget': { kind: 'forgotten' },
     'conversation.read': [],
     'files.list': { files: [], next: null },
   });

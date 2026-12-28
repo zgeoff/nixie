@@ -24,7 +24,7 @@ export function buildChatStartFresh(kit: ChatKit, chat: ChatThread) {
       await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'startedFresh', {
         key: `started-fresh/${tx.newID()}`,
         value: {},
-        copies: [],
+
         wake: false,
       });
 

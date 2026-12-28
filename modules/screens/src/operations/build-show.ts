@@ -101,7 +101,6 @@ export function buildShow(kit: ScreensKit, parts: ScreensParts) {
         subject: screen,
 
         // a picture is in an event of its own, which copies its original
-        copies: [],
         clear: {
           lastsMs: given.minutes === undefined ? null : given.minutes * MINUTE_MS,
           isWaiting,

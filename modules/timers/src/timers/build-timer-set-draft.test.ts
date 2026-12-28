@@ -12,7 +12,7 @@ test('it builds a set event about the timer key that carries the topic, due time
   expect(draft).toStrictEqual({
     kind: 'timers.set',
     subject: { type: 'timers.timer', id: 'garden/7f1c' },
-    copies: [],
+    references: [],
     payload: {
       key: 'garden/7f1c',
       topic: 'garden',
@@ -28,10 +28,12 @@ test('it names the subject the timer serves as a copy', () => {
     topic: 'garden',
     dueAtMs: 1_800_000_000_000,
     payload: {},
-    copies: [{ type: 'garden.bed', id: '7f1c' }],
+    subjects: [{ type: 'garden.bed', id: '7f1c' }],
   });
 
-  expect(draft.copies).toStrictEqual([{ type: 'garden.bed', id: '7f1c' }]);
+  expect(draft.references).toStrictEqual([
+    { role: 'serves', target: { type: 'garden.bed', id: '7f1c' } },
+  ]);
 });
 
 test('it accepts a topic of hyphenated words', () => {

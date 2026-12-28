@@ -169,7 +169,7 @@ to the architecture at the time of the decision. For current behaviour, use the
 - [Encrypt offsite backups on the host](decisions/0013-host-encrypted-backups.md)
 - [Store backup publish numbers in snapshot tags](decisions/0017-publish-numbers-are-snapshot-tags.md)
 - [The distribution is the feature switch](decisions/0057-every-optional-feature-has-a-switch.md)
-- [Forget is narrow; retire is the everyday act](decisions/0072-forget-is-narrow.md)
+- [Forget removes only the selected item](decisions/0072-forget-is-narrow.md)
 - [Search is shared, and each feature owns its derived attachments](decisions/0073-search-sits-beside-events.md)
 - [Short IDs are global, minted by the kernel](decisions/0074-short-ids-are-global.md)
 - [v2 is unaware of v1; a one-time import carries history and converts definitions](decisions/0075-v2-is-unaware-of-v1.md)

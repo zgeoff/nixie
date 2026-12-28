@@ -7,9 +7,7 @@ import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
-import { hasForgottenRead } from './has-forgotten-read.ts';
 import { judgeAction } from './judge-action.ts';
-import { pickUnforgottenRuling } from './pick-unforgotten-ruling.ts';
 import { readImpact } from './read-impact.ts';
 import type { ReadImpact } from './read-impact.ts';
 import { readOnceReplay } from './read-once-replay.ts';
@@ -134,13 +132,10 @@ export async function writeStarted(
 ): Promise<EventEnvelope> {
   const once = action.request.once;
   const input = buildStoredInput(action.installed, action.plain);
-  const readQuoted = action.installed.readQuoted;
-  const quoted = readQuoted === undefined ? [] : await readQuoted(ktx, action.value);
 
   const started = await ktx.append({
     kind: ACTION_STARTED,
     subject: { type: 'kernel.action', id: actionID },
-    references: quoted.map((target) => ({ role: 'copies', target })),
     clear: {
       operation: action.installed.name,
       actorID: action.request.actor.id,
@@ -165,8 +160,7 @@ export async function writeStarted(
   });
 
   if (action.ruled !== null) {
-    const isForgotten = hasForgottenRead(action.ruled.cardContacts.reads, action.run.erased);
-    const ruled = pickUnforgottenRuling(action.ruled, isForgotten);
+    const ruled = action.ruled;
 
     await writeRuled(ktx, {
       actionID,
@@ -175,7 +169,6 @@ export async function writeStarted(
       phase: 'before-prepare',
       ruling: ruled.ruling,
       contacts: ruled.cardContacts.contacts,
-      copies: ruled.cardContacts.reads,
       routine: action.routine,
     });
   }
@@ -397,7 +390,6 @@ async function writeAtCommit(
     phase: 'commit',
     ruling: judged.ruling,
     contacts: judged.cardContacts.contacts,
-    copies: judged.cardContacts.reads,
     routine: action.routine,
   });
 

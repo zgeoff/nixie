@@ -1,4 +1,4 @@
-import type { ReadTransaction, SubjectRef } from '../core-tier/types.ts';
+import type { ReadTransaction } from '../core-tier/types.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
@@ -10,9 +10,6 @@ import type { ActDeps, CardContacts } from './types.ts';
 export interface DrawnQuestion {
   readonly description: Question['description'];
   readonly expiresAtMs: number | null;
-
-  // The subjects the drawing read, so a forget of one erases the card that shows it.
-  readonly reads: readonly SubjectRef[];
 }
 
 export interface DrawRequest {
@@ -33,7 +30,6 @@ export async function drawDescription(
   const installed = request.installed;
   const value = request.value;
   const contacts = request.cardContacts;
-  const reads: SubjectRef[] = contacts.fields.length === 0 ? [] : [...contacts.reads];
 
   const ftx = buildFeatureReadTx(
     tx,
@@ -43,7 +39,7 @@ export async function drawDescription(
         feature: installed.feature,
         actorID: 'kernel',
         nowMs: deps.context.clock.now(),
-        reads,
+        reads: null,
         writes: null,
       },
     ),
@@ -58,18 +54,10 @@ export async function drawDescription(
 
     // Last, so each field keeps the place an edit names it by.
     const description = { ...own, fields: [...own.fields, ...contacts.fields] };
-
-    // A card that shows a file copies what the file is, so a forget of the file erases the card.
-    for (const field of description.fields) {
-      if ('file' in field) {
-        reads.push({ type: field.file.type, id: field.file.id });
-      }
-    }
-
     const plain = parsePlainData({ description, contacts: contacts.contacts });
 
     if (plain.kind === 'invalid') {
-      return { description: { kind: 'failed' }, expiresAtMs, reads };
+      return { description: { kind: 'failed' }, expiresAtMs };
     }
 
     const version = buildJSONDigest(
@@ -78,9 +66,9 @@ export async function drawDescription(
       deps.env.fingerprint,
     );
 
-    return { description: { kind: 'drawn', value: description, version }, expiresAtMs, reads };
+    return { description: { kind: 'drawn', value: description, version }, expiresAtMs };
   } catch {
-    return { description: { kind: 'failed' }, expiresAtMs, reads };
+    return { description: { kind: 'failed' }, expiresAtMs };
   }
 }
 

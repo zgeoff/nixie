@@ -524,7 +524,6 @@ interface RecentExchanges {
   readonly messages: readonly ModelMessage[];
 
   // The records that the messages show.
-  readonly eventIDs: readonly string[];
 
   // Whether a message would have passed the budget, so no older record can show.
   readonly isCut: boolean;
@@ -538,7 +537,6 @@ export function collectRecent(
   plan: RequestLayout,
 ): RecentExchanges {
   const recent: ModelMessage[] = [];
-  const eventIDs: string[] = [];
   const budgetTokens = plan.settings.recentTokens;
   let usedTokens = 0;
 
@@ -552,16 +550,15 @@ export function collectRecent(
     const tokens = Math.ceil(pickMessageText(message).length / 4);
 
     if (usedTokens + tokens > budgetTokens) {
-      return { messages: recent, eventIDs, isCut: true };
+      return { messages: recent, isCut: true };
     }
 
     usedTokens += tokens;
 
     recent.unshift(message);
-    eventIDs.push(record.eventID);
   }
 
-  return { messages: recent, eventIDs, isCut: false };
+  return { messages: recent, isCut: false };
 }
 
 function buildRecentMessage(

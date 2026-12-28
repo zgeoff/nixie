@@ -2,7 +2,7 @@ import type { Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import { repeatEventKinds } from '../constants.ts';
-import { formatCopies } from '../timers/format-copies.ts';
+import { formatSubjects } from '../timers/format-subjects.ts';
 import type { TimersTables } from '../types.ts';
 import { parseRepeatClear } from './parse-repeat-clear.ts';
 import type { RepeatClear } from './parse-repeat-clear.ts';
@@ -69,7 +69,7 @@ async function applySet(db: RepeatDb, event: ProjectedEvent, set: SetClear): Pro
     timer_key: null,
     is_postponed: 0 as const,
     zone: null,
-    copies: formatCopies(event.references),
+    subjects: formatSubjects(event.references),
   };
 
   await db

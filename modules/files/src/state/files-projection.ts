@@ -47,7 +47,10 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
       })
       .with(FILE_KINDS.saved, async () => {
         const clear = parseSavedClear(event.clear);
-        const madeWith = event.references.find((reference) => reference.role === 'copies')?.target;
+
+        const madeWith = event.references.find(
+          (reference) => reference.role === 'made-with' || reference.role === 'copies',
+        )?.target;
 
         await db
           .updateTable('files_files')

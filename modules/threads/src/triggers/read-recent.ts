@@ -43,7 +43,6 @@ export async function readRecent(
       atMs: one.atMs,
       type,
       value: z.json().parse(offer.trigger.message.value.parse(one.value)),
-      copies: one.copies,
       [typeKey]: offer.trigger.message,
     }));
 }

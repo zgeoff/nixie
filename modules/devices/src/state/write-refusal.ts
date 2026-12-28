@@ -19,7 +19,6 @@ export async function writeRefusal(
     kind: 'devices.token-refused',
     subject:
       sessionID === null ? UNKNOWN_TOKEN_SUBJECT : { type: SESSION_SUBJECT_TYPE, id: sessionID },
-    copies: [],
     payload: {},
   });
 }

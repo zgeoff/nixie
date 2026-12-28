@@ -34,13 +34,12 @@ export async function writeRepeatPostponed(
     topic: repeat.topic,
     dueAtMs: postponement.untilMs,
     payload: content.payload,
-    copies: timer.copies,
+    subjects: timer.subjects,
   });
 
   await tx.append({
     kind: repeatEventKinds.armed,
     subject: { type: repeatSubjectType, id: repeat.key },
-    copies: timer.copies,
     clear: {
       afterMs: repeat.after_ms,
       handledKey: repeat.handled_key,

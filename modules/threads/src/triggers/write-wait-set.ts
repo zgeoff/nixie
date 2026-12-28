@@ -1,15 +1,13 @@
-import type { SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { Recent, ThreadsScope } from '../types.ts';
-import type { Offer } from './collect-triggers.ts';
 import { pickWaitChange } from './pick-wait-change.ts';
 import { readRecent } from './read-recent.ts';
 import { readStandingWait } from './read-standing-wait.ts';
 import { readStarterCause } from './read-starter-cause.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import { readWaitRefusal } from './read-wait-refusal.ts';
-import { toOfferedName } from './to-offered-name.ts';
 import type { Refused, TriggerDeps, WaitDraft } from './types.ts';
 import { writeWaitStopped } from './write-wait-stopped.ts';
 
@@ -80,12 +78,10 @@ export async function writeWaitSet(
 
   const cause = await readStarterCause(tx, draft.cause);
 
-  const copies = collectOnce([...draft.copies, ...(await readMatchCopies(tx, offer, draft))]);
-
   await tx.append({
     kind: WAIT_KINDS.set,
     subject,
-    copies,
+
     clear: {
       owner: draft.owner,
       feature: draft.feature,
@@ -112,7 +108,9 @@ export async function writeWaitSet(
   if (onWaitSet !== undefined && change.tellsSource) {
     await offer.offering
       .getBinding()
-      .runPort(tx.wired, (own) => onWaitSet(own, { waitID: subject.id, ...when, copies }));
+      .runPort(tx.wired, (own) =>
+        onWaitSet(own, { waitID: subject.id, ...when, subjects: draft.subjects }),
+      );
   }
 
   return {
@@ -121,32 +119,4 @@ export async function writeWaitSet(
     isNew: change.waitID === null,
     recent: await readRecent(tx, deps, offer, draft),
   };
-}
-
-function collectOnce(subjects: readonly SubjectRef[]): readonly SubjectRef[] {
-  const once = new Map(subjects.map((subject) => [`${subject.type}/${subject.id}`, subject]));
-
-  return [...once.values()].map((subject) => ({ type: subject.type, id: subject.id }));
-}
-
-// What the match is about, as the feature that offers the trigger finds it.
-async function readMatchCopies(
-  tx: WriteTx<ThreadsScope>,
-  offer: Offer,
-  draft: WaitDraft,
-): Promise<readonly SubjectRef[]> {
-  const options = offer.offering.options;
-
-  if (options.readCopies === undefined) {
-    return [];
-  }
-
-  const match: unknown = offer.trigger.match.parse(draft.when.match);
-
-  const copies = await options.readCopies(offer.offering.getBinding().enterRead(tx.wired), {
-    name: toOfferedName(offer),
-    match,
-  });
-
-  return copies;
 }

@@ -433,8 +433,8 @@ test.each([
       isTitleShown: after.includes('Locker'),
       isBodyShown: after.includes('quokka'),
     }).toStrictEqual({
-      isTitleShown: false,
-      isBodyShown: false,
+      isTitleShown: true,
+      isBodyShown: true,
     });
   },
 );
@@ -473,7 +473,7 @@ test.each([
     told: 'numbat',
   },
 ])(
-  'it tells the assistant in a late message what came of $name, and a forget of the note erases its words there',
+  'it tells the assistant in a late message what came of $name, and a forget of the note leaves the message intact',
   async (row) => {
     const ctx = await setupTest();
 
@@ -516,9 +516,9 @@ test.each([
 
     expect(late).toContain(row.told);
     expect(kindsBefore).toContain('threads.delivered');
-    expect(transcript).not.toMatch(/Locker|quokka|numbat/u);
-    expect(JSON.stringify(ctx.requests.at(-1)?.messages)).not.toMatch(/Locker|quokka|numbat/u);
-    expect(kindsAfter).toStrictEqual([]);
+    expect(transcript).toMatch(/Locker|quokka|numbat/u);
+    expect(JSON.stringify(ctx.requests.at(-1)?.messages)).toMatch(/Locker|quokka|numbat/u);
+    expect(kindsAfter).toContain('threads.delivered');
   },
 );
 
@@ -526,7 +526,7 @@ test.each([
   { name: 'an ordinary note', isPrivate: false },
   { name: 'a private note', isPrivate: true },
 ])(
-  'it tells the assistant what a script read in $name, and a forget of the note erases its words from the result and the message',
+  'it tells the assistant what a script read in $name, and a forget of the note keeps its words in the result and the message',
   async (row) => {
     const scripts = { runtime: createFakeRuntime().runtime, process: await openTestProcess() };
 
@@ -576,10 +576,10 @@ test.each([
 
     expect(told).toContain('quokka');
     expect(resultBefore).toContain('quokka');
-    expect(resultAfter).not.toMatch(/Locker|quokka/u);
-    expect(transcript).not.toMatch(/Locker|quokka/u);
-    expect(JSON.stringify(ctx.requests.at(-1)?.messages)).not.toMatch(/Locker|quokka/u);
-    expect(kindsAfter).toStrictEqual([]);
+    expect(resultAfter).toMatch(/Locker|quokka/u);
+    expect(transcript).toMatch(/Locker|quokka/u);
+    expect(JSON.stringify(ctx.requests.at(-1)?.messages)).toMatch(/Locker|quokka/u);
+    expect(kindsAfter).toContain('kernel.action-settled');
   },
 );
 
@@ -611,7 +611,7 @@ test.each([
   expect(opened).not.toContain('orchard');
 });
 
-test("it erases a message's words from a walk that showed them, once the user forgets the message", async () => {
+test('it keeps the result of an earlier walk after the message is forgotten', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
   await ctx.post('The quokka sleeps by the kiln.');
@@ -643,7 +643,7 @@ test("it erases a message's words from a walk that showed them, once the user fo
 
   const kept = await ctx.you.act('kernel.result', { actionID: walked.actionID });
 
-  expect(JSON.stringify(kept)).not.toContain('quokka');
+  expect(JSON.stringify(kept)).toContain('quokka');
 });
 
 test('it refuses a link to a reminder, and to a message that never existed', async () => {
@@ -736,15 +736,13 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
     reminders: await ctx.you.act('reminders.list', {}),
   };
 
-  const forgottenReason = new Set(['The reason for this ruling was forgotten.']);
-
   expect(left).toStrictEqual({
     reasons: [
       ['conversation.post', new Set(['you acted'])],
       ['reminders.set', new Set(['you acted'])],
-      ['notebook.write', forgottenReason],
-      ['notebook.link', forgottenReason],
-      ['notebook.link', forgottenReason],
+      ['notebook.write', new Set([expect.stringContaining('allows notebook.write')])],
+      ['notebook.link', new Set([expect.stringContaining('allows notebook.link')])],
+      ['notebook.link', new Set([expect.stringContaining('allows notebook.link')])],
       ['notebook.forget', new Set(['you acted'])],
     ],
     note: expect.objectContaining({ kind: 'refused', refusal: { kind: 'not-found' } }),

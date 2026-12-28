@@ -31,9 +31,6 @@ function setupTest() {
     'moments.forget': {},
     'kernel.forget': {
       erasedEvents: 1,
-      erasedResults: 0,
-      withdrawnQuestions: 0,
-      abandonedSends: 0,
     },
   });
 
@@ -914,7 +911,7 @@ test('it says why nixie refuses the edges you marked, and keeps them marked', as
   });
 });
 
-test('it forgets one message only after you confirm, and says which moments lose it', async () => {
+test('it forgets one message only after you confirm, and refreshes the moment', async () => {
   const ctx = setupTest();
   const rendered = ctx.open();
 
@@ -925,9 +922,6 @@ test('it forgets one message only after you confirm, and says which moments lose
   await ctx.user.click(within(row).getByRole('button', { name: 'Forget' }));
 
   const asked = rendered.getByRole('group', { name: 'Forget this message' });
-
-  await within(asked).findByText(/^It is part of 1 moment/u);
-
   const before = ctx.listInputs('kernel.forget');
 
   await ctx.user.click(within(asked).getByRole('button', { name: 'Forget for good' }));
@@ -956,8 +950,6 @@ test('it shows what a forget of the moment takes, forgets the version it showed,
 
   const asked = rendered.getByRole('group', { name: 'Forget this moment' });
 
-  await within(asked).findByText('The title: How the garden gets watered');
-
   await ctx.user.click(within(asked).getByRole('button', { name: 'Forget for good' }));
 
   await expect(rendered.findByRole('status')).resolves.toHaveTextContent(
@@ -974,17 +966,13 @@ test('it shows what a forget of the moment takes, forgets the version it showed,
   expect(ctx.listInputs('moments.forget')).toStrictEqual([{ momentID: 'moment-1', version: 6 }]);
 });
 
-test('it asks for the moment as it was kept, and never for any version, when nixie cannot say what goes', async () => {
+test('it uses the version on the page without loading the moment again', async () => {
   const ctx = setupTest();
   const rendered = ctx.open();
 
   const forget = await rendered.findByRole('button', { name: 'Forget this moment' });
 
-  const gate = ctx.stub.hold('moments.read');
-
   await ctx.user.click(forget);
-
-  gate.reject(new Error('unreachable'));
 
   const confirm = await rendered.findByRole('button', { name: 'Forget for good' });
 
@@ -1018,8 +1006,6 @@ test('it forgets nothing when the moment changed after you read what goes', asyn
   await ctx.user.click(forget);
 
   const asked = rendered.getByRole('group', { name: 'Forget this moment' });
-
-  await within(asked).findByText(/^The title: /u);
 
   await ctx.user.click(within(asked).getByRole('button', { name: 'Forget for good' }));
 

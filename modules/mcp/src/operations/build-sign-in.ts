@@ -118,7 +118,6 @@ export function buildSignIn(
         kind: MCP_KINDS.signInBegan,
         subject: { type: SERVER_SUBJECT_TYPE, id: ready.server.id },
         payload: { signIn: begun.signIn, actionID: tx.action.id },
-        copies: [],
       });
 
       return done({ authorizeURL: begun.authorizeURL, expiresAtMs: begun.expiresAtMs });

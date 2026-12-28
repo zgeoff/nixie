@@ -48,7 +48,6 @@ export interface BuiltLoop {
     look: Worker<LoopScope>['work'],
   ) => Worker<LoopScope> | null;
 
-  // The worker that looks after the asks, at the start and after each forget.
   readonly buildAskWorker: (work: Worker<LoopScope>['work']) => Worker<LoopScope>;
   readonly startFresh: WiredPort<[threadID: string], void>;
   readonly readTurnState: WiredReadPort<[threadID: string], TurnState | null>;
@@ -99,9 +98,7 @@ export function buildLoopFeature(
         name: 'end-asks',
         everyMs: LOOK_EVERY_MS,
 
-        // A forget runs in a pause too, and an ask that went out before it is still out.
         runsWhileHeld: true,
-        wakesOn: { forgets: true },
         work,
       }),
     startFresh: kit.port(writeFreshStart),
@@ -121,6 +118,12 @@ function defineLoopKit(guest: GuestUse | null) {
       { name: 'add-record-references', up: addRecordReferences },
       { name: 'create-asks', up: createAsksTable },
       { name: 'add-erased-index', up: addErasedIndex },
+      {
+        name: 'drop-record-references',
+        up: async (db) => {
+          await db.schema.alterTable('agent_records').dropColumn('references_json').execute();
+        },
+      },
     ],
     uses: guest === null ? {} : { guest },
   });

@@ -1,6 +1,5 @@
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { collectTouched } from '../act/collect-sources.ts';
 import type { StoredInput } from '../act/types.ts';
 import type { DrawnCard, KernelParts, KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
 import { toStoredContacts } from '../places/to-stored-contacts.ts';
@@ -51,7 +50,7 @@ export async function claimQuestion(
     .with({ kind: 'later' }, async (later) => {
       await writeLater(ktx, parts, row, { untilMs: later.untilMs, note: claim.answer.note });
 
-      return { kind: 'claimed', step: later, row, reads: [] };
+      return { kind: 'claimed', step: later, row };
     })
     .with(
       { kind: 'approve-action' },
@@ -63,7 +62,7 @@ export async function claimQuestion(
 
         await writeClaimedAnswer(ktx, parts, claim, { row, approved });
 
-        return { kind: 'claimed', step: route, row, reads: approved?.reads ?? [] };
+        return { kind: 'claimed', step: route, row };
       },
     )
     .exhaustive();
@@ -88,10 +87,6 @@ export async function writeClaimedAnswer(
   await ktx.append({
     kind: 'kernel.question-answered',
     subject: { type: 'kernel.question', id: row.question_id },
-    references: collectTouched({
-      reads: [{ type: 'kernel.action', id: row.action_id }, ...(approved?.reads ?? [])],
-      writes: [],
-    }).map((target) => ({ role: 'copies', target })),
     clear: {
       choice: claim.answer.choice,
       byActorID: claim.answerer.actor.id,
@@ -100,8 +95,6 @@ export async function writeClaimedAnswer(
       ...(claim.heldAtMs === null ? {} : { givenAtMs: claim.heldAtMs }),
     },
 
-    // The note is the user's own words, so it stays sealed, and a forget of the action
-    // erases it.
     payload: {
       ...(approved === null ? {} : { contacts: toStoredContacts(approved.contacts ?? []) }),
       ...((claim.answer.edits ?? []).length > 0 ? { inputJSON: JSON.stringify(claim.input) } : {}),
@@ -171,7 +164,7 @@ export async function readAnswerFacts(
   };
 }
 
-const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null, reads: [] };
+const UNDRAWN: DrawnCard = { description: { kind: 'failed' }, contacts: null };
 
 export async function readCurrentCard(
   ktx: KernelReadTx,
@@ -187,7 +180,6 @@ export async function readCurrentCard(
       : {
           description: { kind: 'drawn', value: raised, version: row.description_version },
           contacts: null,
-          reads: [],
         };
   }
 

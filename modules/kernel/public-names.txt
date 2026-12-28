@@ -233,11 +233,7 @@
 @heynixie/kernel FeatureNetwork.connect
 @heynixie/kernel FeatureNetwork.fetch
 @heynixie/kernel ForgetResult
-@heynixie/kernel ForgetResult.abandonedSends
 @heynixie/kernel ForgetResult.erasedEvents
-@heynixie/kernel ForgetResult.erasedResults
-@heynixie/kernel ForgetResult.mayLeaveQuotes
-@heynixie/kernel ForgetResult.withdrawnQuestions
 @heynixie/kernel GrantOptions
 @heynixie/kernel GrantOptions.onlyUses
 @heynixie/kernel GrantOptions.run
@@ -917,6 +913,7 @@
 @heynixie/kernel Service.key
 @heynixie/kernel Service.listRowNames
 @heynixie/kernel Service.owner
+@heynixie/kernel Service.readPrivateFiles
 @heynixie/kernel Service.start
 @heynixie/kernel Service.start.onRestored
 @heynixie/kernel Service.start.ready
@@ -1040,9 +1037,7 @@
 @heynixie/kernel WriteTx
 @heynixie/kernel WriteTx.afterCommit
 @heynixie/kernel WriteTx.append
-@heynixie/kernel WriteTx.append.copies
 @heynixie/kernel WriteTx.append.kind
-@heynixie/kernel WriteTx.append.payload
 @heynixie/kernel WriteTx.append.subject
 @heynixie/kernel WriteTx.append.subject.id
 @heynixie/kernel WriteTx.append.subject.type

@@ -12,9 +12,6 @@ const forgetInput = z.strictObject({ imageID: imageIDField });
 
 const forgetOutput = z.object({
   imageID,
-
-  // a damaged record hid what it links to, so something that quotes the picture may stay
-  mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
 const forgetRefusal = z.discriminatedUnion('kind', [
@@ -57,11 +54,10 @@ export function buildForget(
         return refuse({ kind: 'imported', imageID: input.imageID });
       }
 
-      const erased = await tx.forget({ type: IMAGE_SUBJECT_TYPE, id: input.imageID });
+      await tx.forget({ type: IMAGE_SUBJECT_TYPE, id: input.imageID });
 
       return done({
         imageID: input.imageID,
-        ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
       } as const);
     },
   };

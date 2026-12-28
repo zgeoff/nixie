@@ -1,6 +1,5 @@
 import { match } from 'ts-pattern';
 import type { ActDeps } from '../act/types.ts';
-import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelContext } from '../kernel-parts.ts';
 import { buildFeatureNetwork } from '../network/build-feature-network.ts';
 import { createNetworkPass } from '../network/create-network-pass.ts';
@@ -20,9 +19,6 @@ import type { ReachRuling } from './write-reach-rulings.ts';
 export interface WorkNetworkDeps extends Pick<ActDeps, 'context' | 'env'> {
   // How a ruling is written, for a worker whose commits stop with it.
   readonly write: KernelContext['write'];
-
-  // What the work read its places from, for the record of a ruling to follow into a forget.
-  readonly sources: readonly SubjectRef[];
 }
 
 interface AnswerAge {
@@ -155,7 +151,7 @@ export async function openWorkNetwork(
   };
 
   const record = (found: readonly FoundPlace[]): Promise<void> =>
-    writeReachRulings(context, deps.write, by, collectRulings(found, deps.sources));
+    writeReachRulings(context, deps.write, by, collectRulings(found));
 
   const recordAfterwards = async (found: readonly FoundPlace[]): Promise<void> => {
     try {
@@ -305,14 +301,10 @@ function listAllowed(standings: readonly Standing[]): readonly ContactPlace[] {
   return standings.filter((entry) => entry.judged.isAllowed).map((entry) => entry.place);
 }
 
-function collectRulings(
-  found: readonly FoundPlace[],
-  sources: readonly SubjectRef[],
-): readonly ReachRuling[] {
+function collectRulings(found: readonly FoundPlace[]): readonly ReachRuling[] {
   return found.flatMap((pair) => {
     const entry = pair.entry;
     const judged = pair.judged;
-    const covers = entry.coveredBy === null ? [] : [{ type: 'kernel.action', id: entry.coveredBy }];
 
     return judged.ruling === null
       ? []
@@ -322,7 +314,6 @@ function collectRulings(
             ruling: judged.ruling,
             reason: judged.reason,
             credits: judged.credits,
-            copies: [...sources, ...covers],
           },
         ];
   });

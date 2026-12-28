@@ -106,8 +106,6 @@ export interface ThreadsTables {
     action_id: string | null;
     at_ms: number;
 
-    // JSON: the subjects it copies.
-    copies: string;
     is_forgotten: 0 | 1;
   };
 

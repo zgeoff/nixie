@@ -1,5 +1,4 @@
 import type { WriteTx } from '@heynixie/kernel';
-import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
 import { COMPUTER_KINDS, DESKTOP_SUBJECT_TYPE } from '../constants.ts';
 import type { ComputerScope } from '../types.ts';
 import { readControl } from './read-control.ts';
@@ -28,10 +27,7 @@ export async function writeOpened(
   await tx.append({
     kind: COMPUTER_KINDS.opened,
     subject: desktop,
-    copies: [
-      { type: 'kernel.action', id: note.actionID },
-      ...(note.threadID === null ? [] : [{ type: THREAD_SUBJECT_TYPE, id: note.threadID }]),
-    ],
+
     clear: { action: note.actionID, isNewDisk: note.isNewDisk },
   });
 

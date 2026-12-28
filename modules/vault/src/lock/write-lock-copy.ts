@@ -18,7 +18,6 @@ export async function writeLockCopy(tx: LocksWriteTx, copy: LockCopy): Promise<v
     kind: LOCK_KINDS.copyAdded,
     subject: tx.newSubject(LOCK_SUBJECT_TYPE),
     clear: { passkeyID: copy.passkeyID },
-    copies: [],
     payload: { copy: copy.copy },
   });
 }

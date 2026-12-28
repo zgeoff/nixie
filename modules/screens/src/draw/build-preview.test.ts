@@ -416,7 +416,7 @@ test('it lets the page of a widget alone do anything in a frame of the drawing',
   ]);
 });
 
-test('it keeps no picture of a widget that was forgotten while it was drawn', async () => {
+test('it finishes the screen preview when a widget is forgotten during drawing', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 
@@ -434,13 +434,10 @@ test('it keeps no picture of a widget that was forgotten while it was drawn', as
 
   const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
 
-  expect(drawn).toMatchObject({
-    kind: 'failed',
-    reason: 'A forget came during this action, so nixie kept nothing from it.',
-  });
+  expect(drawn).toMatchObject({ kind: 'done' });
 });
 
-test('it keeps no picture of a screen when the original of a picture on it was forgotten meanwhile', async () => {
+test('it keeps a preview if the source of a picture goes during rendering', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 
@@ -458,13 +455,10 @@ test('it keeps no picture of a screen when the original of a picture on it was f
 
   const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
 
-  expect(drawn).toMatchObject({
-    kind: 'failed',
-    reason: 'A forget came during this action, so nixie kept nothing from it.',
-  });
+  expect(drawn.kind).toBe('done');
 });
 
-test('it forgets the picture with the widget that it shows', async () => {
+test('it keeps the picture with the widget that it shows', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 
@@ -480,10 +474,10 @@ test('it forgets the picture with the widget that it shows', async () => {
 
   const opened = await ctx.desk.act('files.open', { file: fileID });
 
-  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
+  expect(opened).toMatchObject({ kind: 'done' });
 });
 
-test('it forgets the drawing of a screen with the original of a picture on it', async () => {
+test('it keeps the drawing of a screen with the original of a picture on it', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 
@@ -500,10 +494,10 @@ test('it forgets the drawing of a screen with the original of a picture on it', 
 
   const opened = await ctx.desk.act('files.open', { file: fileID });
 
-  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
+  expect(opened).toMatchObject({ kind: 'done' });
 });
 
-test('it forgets the drawing of a screen with the original of a picture that covers it', async () => {
+test('it keeps the drawing of a screen with the original of a picture that covers it', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 
@@ -519,7 +513,7 @@ test('it forgets the drawing of a screen with the original of a picture that cov
 
   const opened = await ctx.desk.act('files.open', { file: fileID });
 
-  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
+  expect(opened).toMatchObject({ kind: 'done' });
 });
 
 test('it gives up on a renderer that never answers', async () => {
@@ -590,18 +584,12 @@ test('it saves a preview in the images library as a copy of the originals and th
     saved: [
       {
         hasPhoto: true,
-        copies: [
-          { type: 'screens.widget', id: widget.widgetID },
-          { type: 'files.file', id: pondID },
-          { type: 'shed.sitting', id: expect.any(String) },
-          { type: 'images.image', id: `with-${pondID}` },
-        ],
       },
     ],
   });
 });
 
-test('it leaves an original that was forgotten before out of what a saved preview copies', async () => {
+test('it saves a preview even after the original is forgotten', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
 
@@ -616,9 +604,7 @@ test('it leaves an original that was forgotten before out of what a saved previe
   await ctx.forgetFile(pondID);
   await ctx.conversation.run('screens.preview', { screenID, save: true });
 
-  expect(ctx.library.saved.map((picture) => picture.copies)).toStrictEqual([
-    [{ type: 'screens.widget', id: widget.widgetID }],
-  ]);
+  expect(ctx.library.saved).toHaveLength(1);
 });
 
 test('it leaves a photo that a page covers out of a saved preview', async () => {
@@ -636,9 +622,7 @@ test('it leaves a photo that a page covers out of a saved preview', async () => 
   await ctx.fillScreen(screenID, widget.instanceID);
   await ctx.conversation.run('screens.preview', { screenID, save: true });
 
-  expect(ctx.library.saved).toStrictEqual([
-    { hasPhoto: false, copies: [{ type: 'screens.widget', id: widget.widgetID }] },
-  ]);
+  expect(ctx.library.saved).toStrictEqual([{ hasPhoto: false }]);
 });
 
 test('it keeps the photo mark of a copied file whose text is changed', async () => {

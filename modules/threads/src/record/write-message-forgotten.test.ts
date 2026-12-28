@@ -237,7 +237,7 @@ test('it pages on from a cursor taken before its own message was forgotten', asy
   ]);
 });
 
-test('it finds a message by neither words nor meaning once a subject it copies is forgotten', async () => {
+test('it lists the delivered message under others after its source is forgotten', async () => {
   const ctx = await setupTest();
   const id = await ctx.startJob('move', 'find a flat near the park');
 
@@ -250,7 +250,7 @@ test('it finds a message by neither words nor meaning once a subject it copies i
     await ctx.readTexts({ include: ['others'] }, id),
   ];
 
-  expect(read).toStrictEqual([[], [], [['others', null]]]);
+  expect(read).toStrictEqual([[], [], [['others', 'find a flat near the park']]]);
 });
 
 test('it ranks the messages that match about best first, with a cursor that survives a forget', async () => {
@@ -432,7 +432,7 @@ test.each([
   },
 );
 
-test('it finds no message whose source was forgotten, as the activity search finds no action drawn on it', async () => {
+test('it still finds the message and the action after their source is forgotten', async () => {
   const ctx = await setupTest();
   const id = await ctx.startJob('move', 'find a flat near the park');
 
@@ -442,5 +442,8 @@ test('it finds no message whose source was forgotten, as the activity search fin
   const activity = await ctx.readActivity('park');
   const record = await ctx.readTexts({ query: 'park', include: ['others'] }, id);
 
-  expect({ activity, record }).toStrictEqual({ activity: [], record: [] });
+  expect({ activity, record }).toStrictEqual({
+    activity: ['jobs.note'],
+    record: [expect.anything()],
+  });
 });

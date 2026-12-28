@@ -47,7 +47,7 @@ test('it presses a button without asking on a site that a rule knows, and asks o
   expect(ctx.listAsked()).toStrictEqual(['open', 'open', 'click']);
 });
 
-test('it presses nothing on a site that a rule knows once the conversation was forgotten', async () => {
+test('it can still press a control on a site that a rule knows once the conversation was forgotten', async () => {
   const ctx = await setupTest({ policy: askOffHost('tide.example') });
   const viewID = await ctx.open('https://tide.example/');
 
@@ -57,12 +57,8 @@ test('it presses nothing on a site that a rule knows once the conversation was f
 
   const clicked = await ctx.elsewhere.act('computer.browser-click', { viewID, control: 'E1' });
 
-  expect(clicked).toMatchObject({
-    kind: 'sent',
-    outcome: { kind: 'failed', reason: expect.stringContaining('no page is open') },
-  });
-
-  expect(ctx.listAsked()).toStrictEqual(['open']);
+  expect(clicked.kind).toBe('done');
+  expect(ctx.listAsked()).toStrictEqual(['open', 'click']);
 });
 
 test('it presses a button once you approve', async () => {

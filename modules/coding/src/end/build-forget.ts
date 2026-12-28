@@ -15,7 +15,7 @@ import { pickOpenRefusal } from './pick-open-refusal.ts';
 const forgetInput = z.strictObject({ codingID: codingIDField });
 const forgetOutput = z.object({ codingID: field.id(SESSION_SUBJECT_TYPE) });
 
-// Erases a session's name, brief, notes and answers, with each message that told a thread of them.
+// Erases a session's name, brief, notes and answers.
 export function buildForget(): Operation<
   CodingScope,
   z.output<typeof forgetInput>,
@@ -24,7 +24,7 @@ export function buildForget(): Operation<
 > {
   return {
     description:
-      'Erases all that nixie holds of a coding session that ended or was let go. What the coding service keeps stays there.',
+      'Erases an ended coding session. Messages, previous results and the coding service’s own records stay.',
     input: forgetInput,
     output: forgetOutput,
     refusal: codingRefusal,

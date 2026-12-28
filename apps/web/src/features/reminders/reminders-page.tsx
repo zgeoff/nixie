@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { readWholeReminderList } from './read-whole-reminder-list.ts';
@@ -16,7 +15,7 @@ export function RemindersPage(): ReactNode {
   const nixie = useNixieClient();
 
   // the last forget on this page, whose reminder has left the list
-  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
+  const [forgotten, setForgotten] = useState<true | null>(null);
 
   const listed = useQuery({
     queryKey: [...buildOperationKey('reminders.list'), 'whole'],
@@ -28,9 +27,7 @@ export function RemindersPage(): ReactNode {
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Reminders</h1>
-      {forgotten?.mayLeaveQuotes === true ? (
-        <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p>
-      ) : null}
+
       {forgotten === null ? null : <AfterForgetLines />}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the reminders…</p> : null}
       {listed.isError ? (
@@ -54,8 +51,8 @@ export function RemindersPage(): ReactNode {
         {reminders.map((reminder) => (
           <ReminderRow
             key={reminder.reminderID}
-            onForgotten={(mayLeaveQuotes) => {
-              setForgotten({ mayLeaveQuotes });
+            onForgotten={() => {
+              setForgotten(true);
             }}
             reminder={reminder}
           />

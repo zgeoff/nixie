@@ -59,7 +59,7 @@ async function setupTest() {
       await tx.append({
         kind: 'garden.bed-planted',
         subject: bed,
-        copies: [],
+
         payload: { name: input.name },
       });
 
@@ -104,7 +104,7 @@ async function setupTest() {
       await tx.append({
         kind: 'garden.bed-planted',
         subject: bed,
-        copies: [],
+
         payload: { name: input.name.tag },
       });
 
@@ -448,7 +448,7 @@ test('#kernel.answer records the edited input on the answer and keeps the held i
   });
 });
 
-test('#kernel.answer leaves no copy of the action in its question once the action is forgotten', async () => {
+test('#kernel.answer keeps the question record after the action is forgotten', async () => {
   const ctx = await setupTest();
   const asked = await ctx.ask('north');
   const version = await ctx.readVersion(asked.questionID);
@@ -466,8 +466,8 @@ test('#kernel.answer leaves no copy of the action in its question once the actio
   const answered = await ctx.readKindPayloads('kernel.question-answered');
 
   expect([...raised, ...answered].map((payload) => payload.kind)).toStrictEqual([
-    'erased',
-    'erased',
+    'present',
+    'present',
   ]);
 });
 

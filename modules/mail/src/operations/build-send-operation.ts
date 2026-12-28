@@ -257,7 +257,6 @@ export function buildSendOperation<Input extends SharedInput>(
       await tx.append({
         kind: MAIL_KINDS.queued,
         subject: mail,
-        copies: [],
         clear: {
           threadID,
           mailboxID: mailbox.mailboxID,
@@ -284,7 +283,6 @@ export function buildSendOperation<Input extends SharedInput>(
               key: mail.id,
               name: 'arrived',
               match: { threadID },
-              copies: [mail],
 
               // A window can't outlast its wait.
               windowMs: Math.min(options.settings.wakeWindowMs, replyWakeMs),

@@ -125,7 +125,7 @@ test('it tells the assistant every reason that a result has no words', () => {
   );
 });
 
-test('it shows a forgotten result with no words, and finds it in no search', async () => {
+test('it keeps previous results in the transcript and in search', async () => {
   const ctx = await setupTest();
 
   await ctx.dig('north bean', 'south bean');
@@ -142,21 +142,20 @@ test('it shows a forgotten result with no words, and finds it in no search', asy
     listed: listed.results.map((result) => result.text),
     found: found.results.map((result) => result.text),
   }).toStrictEqual({
-    listed: [null, expect.toInclude('north bean')],
-    found: [expect.toInclude('north bean')],
+    listed: [expect.toInclude('south bean'), expect.toInclude('north bean')],
+    found: [expect.toInclude('south bean'), expect.toInclude('north bean')],
   });
 });
 
-test('it names the action of each result it shows as a source, so a forget of the action takes what was read', async () => {
+test('it names the transcript that supplied the result', async () => {
   const ctx = await setupTest();
 
   await ctx.dig('north bean');
 
-  const page = await ctx.readPage({});
   const read = await ctx.readResults({});
 
   expect(read).toMatchObject({
-    sources: expect.toIncludeAllMembers([{ type: 'kernel.action', id: page.results[0]?.actionID }]),
+    sources: expect.toIncludeAllMembers([{ type: 'agent.thread', id: 'bed' }]),
   });
 });
 

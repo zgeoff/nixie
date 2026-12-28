@@ -11,7 +11,6 @@ import type { MailRefusal } from './refuse-mail.ts';
 
 const forgetInput = z.strictObject({ mailID: mailIDInput });
 
-// Erases the words of the mail, its files, each message that named it and each result that opened it.
 export function buildForgetMail(): Operation<
   MailScope,
   z.output<typeof forgetInput>,
@@ -20,7 +19,7 @@ export function buildForgetMail(): Operation<
 > {
   return {
     description:
-      "Erases one mail of the assistant's mailbox for good: its people, its words and its files, with each message that told of it. The mail service keeps its own copy.",
+      "Erases one mail of the assistant's mailbox for good: its people, words and private attachments. Files and messages already saved stay. The mail service keeps its own copy.",
     input: forgetInput,
     output: z.null(),
     refusal: mailRefusal,

@@ -225,7 +225,7 @@ test('it asks nobody about an edit from a version that is no longer current', as
   });
 });
 
-test('it closes the card of a held edit once a source it cites is forgotten', async () => {
+test('it leaves an edit open after a cited source is forgotten', async () => {
   const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
   const letter = await ctx.writeLetter();
 
@@ -248,7 +248,10 @@ test('it closes the card of a held edit once a source it cites is forgotten', as
 
   const open = await ctx.owner.act('kernel.questions', { state: 'open' });
 
-  expect({ held: held.kind, open: readDone(open) }).toStrictEqual({ held: 'asked', open: [] });
+  expect({ held: held.kind, open: readDone(open) }).toStrictEqual({
+    held: 'asked',
+    open: [expect.anything()],
+  });
 });
 
 test('it names the edited item as the source of the result', async () => {

@@ -20,7 +20,7 @@ function setupTest() {
   };
 }
 
-test('it leaves out every file made with the forgotten one when the forget took them all', () => {
+test('it leaves out only the forgotten file when two share a maker', () => {
   const ctx = setupTest();
   const plan = ctx.buildFile('plan', { type: 'code.run', id: 'run-1' });
   const costs = ctx.buildFile('costs', { type: 'code.run', id: 'run-1' });
@@ -28,16 +28,16 @@ test('it leaves out every file made with the forgotten one when the forget took 
 
   // the same ID under another type is another thing
   const seeds = ctx.buildFile('seeds', { type: 'garden.order', id: 'run-1' });
-  const left = omitForgottenFiles({ files: [plan, costs, beds, seeds], next: 41 }, plan, true);
+  const left = omitForgottenFiles({ files: [plan, costs, beds, seeds], next: 41 }, plan);
 
-  expect(left).toStrictEqual({ files: [beds, seeds], next: 41 });
+  expect(left).toStrictEqual({ files: [costs, beds, seeds], next: 41 });
 });
 
 test('it leaves out the forgotten file alone when the forget took no more', () => {
   const ctx = setupTest();
   const plan = ctx.buildFile('plan', { type: 'garden.order', id: 'order-1' });
   const costs = ctx.buildFile('costs', { type: 'garden.order', id: 'order-1' });
-  const left = omitForgottenFiles({ files: [plan, costs], next: null }, plan, false);
+  const left = omitForgottenFiles({ files: [plan, costs], next: null }, plan);
 
   expect(left).toStrictEqual({ files: [costs], next: null });
 });
@@ -46,7 +46,7 @@ test('it keeps the other files that nothing else was made with', () => {
   const ctx = setupTest();
   const plan = ctx.buildFile('plan', null);
   const costs = ctx.buildFile('costs', null);
-  const left = omitForgottenFiles({ files: [plan, costs], next: null }, plan, true);
+  const left = omitForgottenFiles({ files: [plan, costs], next: null }, plan);
 
   expect(left).toStrictEqual({ files: [costs], next: null });
 });

@@ -40,7 +40,6 @@ export async function writeNewEntry(
   const added = await tx.append({
     kind: ENTRY_KINDS.added,
     subject,
-    copies: [],
     clear: {
       kind: entry.kind,
       groupID: entry.groupID,
@@ -64,7 +63,6 @@ export async function writeNewEntry(
   await tx.append({
     kind: ENTRY_KINDS.changed,
     subject,
-    copies: [],
     clear: {
       groupID: entry.groupID,
       isPending: entry.isPending,

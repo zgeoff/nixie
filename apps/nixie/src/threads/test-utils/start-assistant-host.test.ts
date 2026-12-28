@@ -172,9 +172,9 @@ test('it forgets a message, and tells the model which one by its short ID', asyn
     news: request.includes(`Your human forgot message ${String(shortID)}`),
     texts: await ctx.readTexts(),
   }).toStrictEqual({
-    forgotten: { kind: 'forgotten', sources: [] },
+    forgotten: { kind: 'forgotten' },
     turns: 1,
-    isGone: true,
+    isGone: false,
     news: true,
     texts: [null, 'Noted.', 'Hi.', 'Hello.'],
   });
@@ -689,11 +689,13 @@ test('it brings the conversation a result that waited for the user, with a file 
   );
 });
 
-test('it cuts a request that carries a picture as soon as the user forgets the file', async () => {
+test('it finishes the request after you forget a picture the model received', async () => {
   const ctx = await setupTest();
   const file = await ctx.upload('beans.png');
 
-  ctx.script({ text: 'Broad beans.', gate: new Promise(() => {}) }, { text: 'It is gone.' });
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Broad beans.', gate: gate.promise });
 
   await ctx.post({ text: 'What is this?', files: [file] });
 
@@ -703,10 +705,12 @@ test('it cuts a request that carries a picture as soon as the user forgets the f
 
   await ctx.act('kernel.forget', { subject: { type: 'files.file', id: file } });
 
+  gate.resolve();
+
   await waitFor(async () => {
     const texts = await ctx.readTexts();
 
-    expect(texts).toContain('It is gone.');
+    expect(texts).toContain('Broad beans.');
   });
 
   expect({
@@ -714,7 +718,7 @@ test('it cuts a request that carries a picture as soon as the user forgets the f
     carried: ctx.requests.map((request) =>
       JSON.stringify(request.messages).includes('iVBORw0KGgo'),
     ),
-  }).toStrictEqual({ texts: ['What is this?', 'It is gone.'], carried: [true, false] });
+  }).toStrictEqual({ texts: ['What is this?', 'Broad beans.'], carried: [true] });
 });
 
 test('it answers a photo that comes with no words', async () => {
@@ -966,44 +970,45 @@ test('it takes the result of a tool out of the transcript a year on', async () =
 test.each([
   { end: 'a year on', forgets: [], waitMs: 366 * 86_400_000, holds: ['yard.fetched'] },
   { end: 'once what it shows is forgotten', forgets: ['ferns'], waitMs: 0, holds: [] },
-])(
-  'it takes a late result out of the transcript $end, from a copy that a rebuild made too',
-  async (row) => {
-    const ctx = await setupTest({ asks: ['yard.fetch'] });
+])('it checks whether a late result remains in the transcript $end', async (row) => {
+  const ctx = await setupTest({ asks: ['yard.fetch'] });
 
-    ctx.columns.set('conversation', ['yard.fetch']);
+  ctx.columns.set('conversation', ['yard.fetch']);
 
-    ctx.script(
-      { toolUses: [{ name: 'yard_fetch', input: { page: 'ferns' } }] },
-      { text: 'Asked.' },
-      { text: 'Fetched.' },
-      { text: 'Noted.' },
-      { text: 'Still here.' },
-    );
+  ctx.script(
+    { toolUses: [{ name: 'yard_fetch', input: { page: 'ferns' } }] },
+    { text: 'Asked.' },
+    { text: 'Fetched.' },
+    { text: 'Noted.' },
+    { text: 'Still here.' },
+  );
 
-    const messageID = await ctx.post({ text: 'Fetch the page.' });
+  const messageID = await ctx.post({ text: 'Fetch the page.' });
 
-    await ctx.answer('approve');
-    await ctx.act('conversation.forget', { messageID });
-    await ctx.post({ text: 'Next.' });
+  await ctx.answer('approve');
+  await ctx.act('conversation.forget', { messageID });
+  await ctx.post({ text: 'Next.' });
 
-    const before = JSON.stringify(ctx.requests.at(-1)?.messages);
+  const before = JSON.stringify(ctx.requests.at(-1)?.messages);
 
-    await Promise.all(row.forgets.map((page) => ctx.act('yard.forget', { page })));
-    await ctx.pass(row.waitMs);
-    await ctx.post({ text: 'Hello again.' });
+  await Promise.all(row.forgets.map((page) => ctx.act('yard.forget', { page })));
+  await ctx.pass(row.waitMs);
+  await ctx.post({ text: 'Hello again.' });
 
-    const after = JSON.stringify(ctx.requests.at(-1)?.messages);
+  const after = JSON.stringify(ctx.requests.at(-1)?.messages);
 
-    const holds = await ctx.readKindsHolding('the page ferns');
+  const holds = await ctx.readKindsHolding('the page ferns');
 
-    expect({
-      before: before.includes('the page ferns'),
-      after: after.includes('the page ferns'),
-      holds,
-    }).toStrictEqual({ before: true, after: false, holds: [...row.holds] });
-  },
-);
+  expect({
+    before: before.includes('the page ferns'),
+    after: after.includes('the page ferns'),
+    holds,
+  }).toStrictEqual({
+    before: true,
+    after: row.waitMs === 0,
+    holds: row.waitMs === 0 ? expect.arrayContaining(['agent.input']) : [...row.holds],
+  });
+});
 
 test('it wakes the conversation for what its model waits for, and offers the model the same three tools a task has', async () => {
   const ctx = await setupTest();
@@ -1520,7 +1525,10 @@ test.each<{ when: string; asks: string[]; replies: string[]; answers: 'approve'[
 
     const after = await ctx.readKindsHolding('marigolds by the north wall');
 
-    expect({ before, after }).toStrictEqual({ before: ['agent.context'], after: [] });
+    expect({ before, after }).toStrictEqual({
+      before: ['agent.context'],
+      after: ['agent.context'],
+    });
   },
 );
 
@@ -1595,8 +1603,8 @@ test('it erases what a source gave for two approved actions once what one of the
       ],
     ],
     before: ['agent.context'],
-    after: [],
-    hasMarigolds: false,
+    after: ['agent.context'],
+    hasMarigolds: true,
     hasBeans: true,
   });
 });

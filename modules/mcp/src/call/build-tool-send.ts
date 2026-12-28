@@ -474,7 +474,7 @@ async function writeReply(
     const saved = await files.save(
       wired,
       { staged },
-      { copies: [{ type: 'kernel.action', id: actionID }] },
+      { madeWith: { type: 'kernel.action', id: actionID } },
     );
 
     pictures.push(saved.id);

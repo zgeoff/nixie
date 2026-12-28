@@ -220,7 +220,7 @@ test('it turns an account off and on with the sign-in it has, and tells of each 
   ]);
 });
 
-test('it forgets an account with every trace of its address, and tells Google', async () => {
+test('it forgets an account but keeps deliveries and earlier activity, and tells Google', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin);
 
@@ -239,9 +239,19 @@ test('it forgets an account with every trace of its address, and tells Google', 
 
   const revoked = ctx.listSent(GOOGLE.revokeURL);
 
-  expect(traces.after).toStrictEqual([]);
+  expect(traces.after).toStrictEqual([
+    'log: kernel.action-settled',
+    'log: threads.delivered',
+    'log: kernel.action-described',
+  ]);
+
   expect(listed).toStrictEqual({ accounts: [], forgotten: [{ googleAnswer: 'confirmed' }] });
-  expect(news).toStrictEqual(['Wren removed a Google account from nixie.']);
+
+  expect(news).toStrictEqual([
+    expect.stringContaining('turned a Google account off'),
+    'Wren removed a Google account from nixie.',
+  ]);
+
   expect(revoked).toHaveLength(1);
 });
 
@@ -327,7 +337,7 @@ test('it keeps the accounts over a crash', async () => {
   expect(listed.accounts).toMatchObject([{ accountID, state: 'working' }]);
 });
 
-test('it keeps account history across sign-in until you forget the account', async () => {
+test('it keeps account history across sign-in and after you forget the account', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin);
 
@@ -367,6 +377,6 @@ test('it keeps account history across sign-in until you forget the account', asy
     ]),
     reconnected: { list: 'present', activity: 'present' },
     forgotten: 'done',
-    removed: { list: 'erased', activity: 'erased' },
+    removed: { list: 'present', activity: 'present' },
   });
 });
