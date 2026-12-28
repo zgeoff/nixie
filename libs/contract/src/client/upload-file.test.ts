@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { readErrorStatus } from '../errors/read-error-status.ts';
 import { uploadFile } from './upload-file.ts';
 
 interface SentUpload {
@@ -66,6 +67,14 @@ test.each([{ status: 403 }, { status: 422 }])(
     expect(uploaded).toStrictEqual({ kind: 'refused', result: { kind: 'too-long' } });
   },
 );
+
+test.each([413, 431])('it preserves HTTP %i when the upload request fails', async (status) => {
+  const ctx = setupTest(() => new Response(null, { status }));
+
+  const result = await ctx.upload(new File(['seed'], 'notes.txt')).catch(readErrorStatus);
+
+  expect(result).toBe(status);
+});
 
 test.each([
   [401, 'UNAUTHORIZED'],

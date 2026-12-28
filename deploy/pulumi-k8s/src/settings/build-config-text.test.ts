@@ -24,6 +24,15 @@ test('it writes each setting, and the path of each secret file, as nixie reads t
   });
 });
 
+test('it refuses a top-level key in both settings and secretFiles without repeating its value', () => {
+  const settings = { impd_token_path: '/custom/token' };
+
+  expect(() => buildConfigText(settings, ['impd_token_path'])).toThrowWithMessage(
+    Error,
+    "secretFiles can't take impd_token_path: settings already has impd_token_path, so leave one of them out",
+  );
+});
+
 test('it writes the path of a secret file into the entry that its key names', () => {
   const text = buildConfigText(
     {

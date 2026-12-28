@@ -17,6 +17,12 @@ export function buildConfigText(settings: Settings, secretFileKeys: readonly str
     const target = parseSecretFileKey(key);
 
     if (target === null) {
+      if (Object.hasOwn(settings, key)) {
+        throw new Error(
+          `secretFiles can't take ${key}: settings already has ${key}, so leave one of them out`,
+        );
+      }
+
       paths.push([key, path]);
     } else {
       filled[target.list] = buildFilledList(filled[target.list], { ...target, key, path });
