@@ -1407,6 +1407,28 @@ test('it asks again after 30 seconds, then 2, 8 and 30 minutes, about work of wh
   });
 });
 
+test('it waits for the sending feature to return before forgetting the action', async () => {
+  const ctx = setupTest();
+
+  const host = await startWireHost(ctx.buildLine());
+  const sent = await host.send('west 3');
+
+  invariant('actionID' in sent, sent.kind);
+
+  await host.restart([]);
+
+  const absent = await host.forget(sent.actionID);
+
+  await host.restart();
+
+  const restored = await host.forget(sent.actionID);
+
+  expect([absent, restored]).toMatchObject([
+    { kind: 'refused', refusal: { code: 'never-forgotten', endedBy: 'wire' } },
+    { kind: 'done' },
+  ]);
+});
+
 test('it records a late answer of a forgotten wire, without its words', async () => {
   const ctx = setupTest();
   const line = ctx.buildLine();

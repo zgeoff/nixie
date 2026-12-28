@@ -109,8 +109,13 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
         .map((send) => pick(send, ['outcome', 'mayHaveGone', 'tooLate']));
     },
     forget: async (actionID: ActionID) => {
-      await you().act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
+      const result = await you().act('kernel.forget', {
+        subject: { type: 'kernel.action', id: actionID },
+      });
+
       await waitForQuiet();
+
+      return result;
     },
     stopJob: async (job: string) => {
       await running.host.write(buildTestWire(line), (tx) =>

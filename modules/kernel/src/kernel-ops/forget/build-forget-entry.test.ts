@@ -191,7 +191,7 @@ test('#kernel.forget refuses a subject that only the cause of an action names', 
 });
 
 test.each(['never', 'plain', 'widens'] as const)(
-  'it requires the absent owner before forgetting its %s subject or action',
+  'it refuses a missing feature’s %s item but lets the kernel forget its own action',
   async (forget) => {
     const ctx = await setupTest({ forget });
     const planted = await ctx.plant('herbs');
@@ -207,7 +207,7 @@ test.each(['never', 'plain', 'widens'] as const)(
 
     const refused = { kind: 'refused', refusal: { code: 'never-forgotten', endedBy: 'garden' } };
 
-    expect([forgotten, action]).toMatchObject([refused, refused]);
+    expect([forgotten, action]).toMatchObject([refused, { kind: 'done' }]);
   },
 );
 

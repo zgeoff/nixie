@@ -1,5 +1,6 @@
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type { KernelContext, KernelReadTx } from '../../kernel-parts.ts';
+import { isSendAway } from '../../sends/is-send-away.ts';
 import type { ForgetRefusal } from '../../types.ts';
 
 interface RefusedForget {
@@ -31,21 +32,19 @@ export async function readForgetRefusal(
     return { kind: 'refused', refusal: { code: 'unknown-subject', subject } };
   }
 
-  // An absent feature cannot cancel its schedules, revoke a sign-in or find private records.
-  // An action can also own private files saved by the feature that ran it.
+  // The kernel owns the action itself. A send can also have private files.
+  // A tool server may have disconnected while the feature that ran it is still here.
   if (subject.type === 'kernel.action') {
-    const action = await ktx.db
-      .selectFrom('kernel_actions')
-      .select('operation')
+    const send = await ktx.db
+      .selectFrom('kernel_sends')
+      .select(['operation', 'brought_by'])
       .where('action_id', '=', subject.id)
       .executeTakeFirst();
 
-    if (action !== undefined && context.operations.get(action.operation) === undefined) {
-      const feature = action.operation.split('.')[0] ?? action.operation;
+    if (send !== undefined && isSendAway(context.operations, send)) {
+      const feature = send.brought_by ?? send.operation.slice(0, send.operation.indexOf('.'));
 
-      if (!context.operations.hasFeature(feature)) {
-        return { kind: 'refused', refusal: { code: 'never-forgotten', subject, endedBy: feature } };
-      }
+      return { kind: 'refused', refusal: { code: 'never-forgotten', subject, endedBy: feature } };
     }
   } else if (!context.operations.hasFeature(owner)) {
     return { kind: 'refused', refusal: { code: 'never-forgotten', subject, endedBy: owner } };

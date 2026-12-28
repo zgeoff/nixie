@@ -146,6 +146,21 @@ test('it says that nothing changed when an older server is silent through the ha
   expect(pruned).not.toHaveProperty('value.result.outcome.mayHaveGone');
 });
 
+test('it forgets a tool call after the user disconnects the server', async () => {
+  const ctx = await setupTest({ tools: [buildTool()] });
+  const call = await ctx.you().actByName('orchard.prune', { tree: 'plum' });
+
+  invariant('actionID' in call, call.kind);
+
+  await ctx.you().act('mcp.disconnect', { server: 'orchard' });
+
+  const forgotten = await ctx.you().act('kernel.forget', {
+    subject: { type: 'kernel.action', id: call.actionID },
+  });
+
+  expect(forgotten.kind).toBe('done');
+});
+
 test('it keeps the saved pictures when the user forgets a call', async () => {
   const ctx = await setupTest({ tools: [buildPaintingTool()] });
   const painted = await ctx.you().actByName('orchard.paint', {});
