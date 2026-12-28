@@ -745,7 +745,9 @@ test('it tells the task that started a one-off once the wait of the one-off laps
   }).toStrictEqual({
     before: 2,
     after: 3,
-    heard: expect.stringContaining('No letter so far.'),
+    heard: expect.stringContaining(
+      'The task "Tiles", which you started, finished and said nothing.',
+    ),
   });
 });
 

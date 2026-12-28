@@ -5,7 +5,7 @@ import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { readRun } from '../state/read-run.ts';
 
-// Keeps that what the run said before is no report, with an empty reply in its place, and gives the
+// Keeps that what the run said so far is no report, with an empty reply in its place, and gives the
 // run as it then stands. It holds for a later judging too, also one that no turn comes before.
 export async function writeReplyCleared(
   tx: WriteTx<TasksScope>,

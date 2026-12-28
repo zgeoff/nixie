@@ -681,7 +681,7 @@ test('it goes on in the run when one of its waits fires, and ends once the other
   }).toStrictEqual({
     fired: 'waiting',
     requests: 3,
-    after: { state: 'done', report: 'Nothing at seven.' },
+    after: { state: 'done', report: null },
   });
 });
 

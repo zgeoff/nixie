@@ -9,7 +9,7 @@ import { parseRepliedPayload } from '../state/parse-replied-payload.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 
-// Makes the run's last reply the task's report, for the task that started it or else the conversation,
+// Makes the reply of the run's last turn the task's report, for the task that started it or else the conversation,
 // as the task's setting says. Gives false for a run that ends with nothing to say.
 export async function writeReport(
   tx: WriteTx<TasksScope>,
@@ -20,7 +20,7 @@ export async function writeReport(
   const replyID = run.reply_event_id;
   const words = replyID === null ? null : await readEventWords(tx, replyID, parseRepliedPayload);
 
-  // An empty one stands where a silent end set the run's earlier words aside.
+  // An empty one stands where the run's progress was set aside.
   if (replyID === null || words === null || words.text === '') {
     return false;
   }

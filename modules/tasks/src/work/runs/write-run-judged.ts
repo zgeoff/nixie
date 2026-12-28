@@ -12,6 +12,7 @@ import { parseEndingPayload } from '../state/parse-ending-payload.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { pickRunEnd } from './pick-run-end.ts';
+import { writeReplyCleared } from './write-reply-cleared.ts';
 import { writeReport } from './write-report.ts';
 import { writeRunEnded } from './write-run-ended.ts';
 
@@ -58,7 +59,11 @@ export async function writeRunJudged(
   });
 
   await match(picked)
-    .with('goes-on', () => Promise.resolve())
+    .with('goes-on', async () => {
+      // Only the turn that ends the run gives its report. What this one said is progress, also when
+      // no turn follows to end the run.
+      await writeReplyCleared(tx, run);
+    })
     .with('done', async () => {
       const isReported = await writeReport(tx, parts, task, run);
 

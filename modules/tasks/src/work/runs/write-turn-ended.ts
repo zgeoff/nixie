@@ -25,7 +25,7 @@ export async function writeTurnEnded(
 
   invariant(task !== null, 'a run goes with its task');
 
-  // A silent end makes whatever the run said before it progress.
+  // A run that was already waiting across an upgrade can still hold what it said before it waited.
   const judged = end.isSilent ? await writeReplyCleared(tx, run) : run;
 
   await writeRunJudged(tx, parts, task, {

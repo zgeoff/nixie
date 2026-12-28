@@ -367,7 +367,7 @@ test('it counts no turn for a summary of the transcript that your stop cuts, and
   });
 });
 
-test('it ends a one-off once the wait it set itself lapses, and reports what it last said', async () => {
+test('it ends a one-off once the wait it set itself lapses, and reports nothing it said before', async () => {
   const ctx = await setupTest();
 
   ctx.script(
@@ -406,9 +406,9 @@ test('it ends a one-off once the wait it set itself lapses, and reports what it 
     heard: ctx.readConversationInput(),
   }).toStrictEqual({
     waiting: { state: 'waiting', report: null },
-    after: { state: 'done', report: 'No letter so far.', waitsFor: [] },
+    after: { state: 'done', report: null, waitsFor: [] },
     runs: [expect.objectContaining({ outcome: 'done', turns: 2 })],
-    heard: expect.stringContaining('No letter so far.'),
+    heard: expect.stringContaining('The task "Tiles" finished and said nothing.'),
   });
 });
 
@@ -489,7 +489,7 @@ test('it keeps a one-off with a schedule for its next start once the wait of one
     nextAtMs: task.nextAtMs,
     runs: listed.runs,
   }).toStrictEqual({
-    report: 'No letter so far.',
+    report: null,
     state: 'waiting',
     nextAtMs: Date.parse('2027-03-03T19:00:00Z'),
     runs: [expect.objectContaining({ outcome: 'done' })],

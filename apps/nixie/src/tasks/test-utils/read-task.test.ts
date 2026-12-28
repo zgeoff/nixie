@@ -992,8 +992,8 @@ test('it ends a one-off only once both of its waits are over, as soon as you sto
   }).toStrictEqual({
     waits: 1,
     lapsed: 'waiting',
-    stopped: { state: 'done', report: 'No letter so far.' },
-    heard: expect.stringContaining('No letter so far.'),
+    stopped: { state: 'done', report: null },
+    heard: expect.stringContaining('The task "Tiles" finished and said nothing.'),
   });
 });
 
@@ -1032,10 +1032,10 @@ test('it holds the end of a one-off whose wait lapsed until you resume the task,
 
   const resumed = await readTask(ctx, taskID);
 
-  expect({ paused: paused.report, resumed: resumed.report, state: resumed.state }).toStrictEqual({
-    paused: null,
-    resumed: 'No letter so far.',
-    state: 'done',
+  expect({ paused: paused.state, resumed: resumed.state, report: resumed.report }).toStrictEqual({
+    paused: 'paused',
+    resumed: 'done',
+    report: null,
   });
 });
 
@@ -1130,7 +1130,7 @@ test('it keeps a one-off that wrote three letters open until each was answered o
   }).toStrictEqual({
     first: { state: 'waiting', waitsFor: ['trigger'] },
     second: { state: 'waiting', waitsFor: ['trigger'] },
-    after: { state: 'done', report: 'Robin and wren wrote back.' },
+    after: { state: 'done', report: null },
   });
 });
 
