@@ -258,7 +258,9 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       send.post(nixie.client, buildWrittenMessage(message), message.clientActionID),
     );
 
-    settlePost(message, { value, isEarlier: false });
+    if (message.about !== null || looked.has(message.clientActionID)) {
+      settlePost(message, { value, isEarlier: false });
+    }
   };
 
   // Gives a message a new ID, because nixie answered under the old one or this session never made it.
@@ -559,9 +561,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     subscribe: (onChange) => {
       listeners.add(onChange);
 
-      return () => {
-        listeners.delete(onChange);
-      };
+      return () => void listeners.delete(onChange);
     },
     add,
     send,

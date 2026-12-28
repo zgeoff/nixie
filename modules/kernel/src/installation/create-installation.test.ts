@@ -95,6 +95,9 @@ async function setupTest() {
     calls,
     closes,
     built,
+    plan: buildTestPlan({ features: [orchard] }),
+    store,
+    opening,
     create: (initialize?: Setup) => createInstallation(store, creation(initialize)),
     createWithPendingSend: (sendID: string) => {
       // Replay rebuilds the sends table. Seed after replay and before the startup sweep.
@@ -215,6 +218,83 @@ test('#createInstallation mints an actor for each role, builds the plan for them
     },
     closes: ['closed'],
   });
+});
+
+test('#createInstallation without starter actions refuses a missing capability row', async () => {
+  const ctx = await setupTest();
+
+  const capabilities = ctx.plan.capabilities;
+  const rows = capabilities.rows.filter((name) => name !== 'orchard.plant');
+
+  const created = await createInstallation(ctx.store, {
+    ...ctx.opening,
+    build: () => ({ plan: { ...ctx.plan, capabilities: { ...capabilities, rows } } }),
+  });
+
+  expect(created).toStrictEqual({
+    kind: 'refused',
+    reason: 'capabilities',
+    detail: 'the capabilities table has no row for orchard.plant',
+  });
+
+  const installation = await ctx.readInstallation();
+
+  expect(installation?.state).toBe('staged');
+});
+
+test('#createInstallation without starter actions refuses an undeclared wake type', async () => {
+  const ctx = await setupTest();
+
+  const kit = defineFeature()({ name: 'shed', subjects: {}, migrations: [] });
+
+  const shed = kit.feature({
+    operations: {},
+    workers: [
+      kit.worker({
+        name: 'sweeper',
+        everyMs: 60_000,
+        wakesOn: { subjectTypes: ['shed.floor'] },
+        work: () => Promise.resolve(),
+      }),
+    ],
+  });
+
+  const created = await createInstallation(ctx.store, {
+    ...ctx.opening,
+    build: () => ({ plan: buildTestPlan({ features: [shed] }) }),
+  });
+
+  expect(created).toStrictEqual({
+    kind: 'refused',
+    reason: 'installation',
+    detail:
+      'the worker shed/sweeper wakes on the subject type shed.floor, which no installed feature or service declares',
+  });
+
+  const installation = await ctx.readInstallation();
+
+  expect(installation?.state).toBe('staged');
+});
+
+test('#createInstallation without starter actions refuses a missing policy', async () => {
+  const ctx = await setupTest();
+
+  const plan = Object.assign(ctx.plan, { policy: null });
+
+  const created = await createInstallation(ctx.store, {
+    ...ctx.opening,
+    build: () => ({ plan }),
+  });
+
+  expect(created).toStrictEqual({
+    kind: 'refused',
+    reason: 'installation',
+    detail: 'start needs a policy',
+  });
+
+  const installation = await ctx.readInstallation();
+
+  expect(installation?.state).toBe('staged');
 });
 
 test('#createInstallation refuses a store that is already installed', async () => {

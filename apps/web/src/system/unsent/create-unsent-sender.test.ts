@@ -15,6 +15,14 @@ function setupTest() {
   const timer = buildStubTimer();
   const signedOut: string[] = [];
 
+  const conversation = buildMessageSend('conversation.post', (message) => ({
+    text: message.text,
+    ...(message.files.length === 0 ? {} : { files: message.files }),
+    writtenAtMs: message.writtenAtMs,
+  }));
+
+  const response: { gate?: Promise<void> } = {};
+
   const stub = buildStubNixie({
     'conversation.post': { messageID: 'message-1' },
     'tasks.post': { kind: 'sent', messageID: 'message-2', woke: false, note: null },
@@ -33,11 +41,16 @@ function setupTest() {
       },
       sessionID,
       sends: [
-        buildMessageSend('conversation.post', (message) => ({
-          text: message.text,
-          ...(message.files.length === 0 ? {} : { files: message.files }),
-          writtenAtMs: message.writtenAtMs,
-        })),
+        {
+          ...conversation,
+          post: async (...args) => {
+            const value = await conversation.post(...args);
+
+            await response.gate;
+
+            return value;
+          },
+        },
         buildMessageSend('tasks.post', (message) => ({
           to: message.about?.id ?? '',
           text: message.text,
@@ -62,6 +75,7 @@ function setupTest() {
   };
 
   return {
+    response,
     device,
     timer,
     stub,
@@ -1303,6 +1317,41 @@ test('it never shows a message again that you discarded in another tab while it 
       [['And the moss.', 'sent']],
     ]);
   });
+});
+
+test('it checks a post forgotten before its answer arrived', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = Promise.withResolvers<void>();
+
+  ctx.response.gate = gate.promise;
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Plant mint.' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(1);
+  });
+
+  const id = page.findID('Plant mint.');
+
+  ctx.stub.settlePress(id, {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the record of this action was forgotten',
+  });
+
+  page.lookAgain();
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(page.list().some((entry) => entry.state !== 'sent')).toBeFalse();
+  });
+
+  expect({
+    shown: page.readStates(),
+    finds: ctx.stub.finds,
+    stored: ctx.device.texts.size,
+  }).toStrictEqual({ shown: [], finds: [id], stored: 0 });
 });
 
 test('it drops a message you had nixie forget while an older answer about it was on its way', async () => {

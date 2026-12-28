@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { UnsentEntry } from '../../system/unsent/types.ts';
 import { useUnsentMessages } from '../../system/unsent/use-unsent-messages.ts';
 import { EMPTY_DRAFT } from './composer/constants.ts';
@@ -39,7 +40,12 @@ export function useOutbox(): Outbox {
   useEffect(
     () =>
       feed.subscribe((event) => {
-        if (event.kind === 'opened') {
+        if (
+          event.kind === 'opened' ||
+          (event.kind === 'preview' &&
+            event.preview.threadID === CONVERSATION_THREAD_ID &&
+            event.preview.kind === 'turn-ended')
+        ) {
           const gone = latest.current.filter(
             (entry) => entry.state === 'sending' || entry.state === 'sent',
           );
