@@ -1,5 +1,6 @@
 import type { InputOf, OperationName } from '@heynixie/contract';
 import { useEffect, useRef, useState } from 'react';
+import { P, match } from 'ts-pattern';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { runTappedPress } from './run-tapped-press.ts';
@@ -7,11 +8,13 @@ import type { Press, PressEnd } from './types.ts';
 
 const keptMs = 120_000;
 
+type PressInput<Name extends OperationName> =
+  | InputOf<Name>
+  | ((clientActionID: string) => InputOf<Name>);
+
 interface SecretPress<Name extends OperationName> extends Press<Name> {
   readonly reset: () => void;
-  readonly run: (
-    input: InputOf<Name> | ((clientActionID: string) => InputOf<Name>),
-  ) => Promise<PressEnd<Name>>;
+  readonly run: (input: PressInput<Name>) => Promise<PressEnd<Name>>;
 }
 
 // The form tells us when it changes. Keep only the ID, never a copy of the fields.
@@ -50,8 +53,9 @@ export function useSecretPress<Name extends OperationName>(
     const retryID = sinceEndMs >= 0 && sinceEndMs < keptMs ? kept?.id : undefined;
     let id: string | undefined;
     let fields: InputOf<Name>;
+    const buildsInput = isInputBuilder<Name>(input);
 
-    if (typeof input === 'function') {
+    if (buildsInput) {
       id = retryID ?? crypto.randomUUID();
       fields = input(id);
     } else {
@@ -73,7 +77,7 @@ export function useSecretPress<Name extends OperationName>(
 
     try {
       const ended = await runTappedPress(nixie, name, fields, {
-        clientActionID: typeof input === 'function' ? null : (id ?? null),
+        clientActionID: buildsInput ? null : (id ?? null),
         onWait: () => {
           setState('waiting-for-tap');
         },
@@ -126,14 +130,39 @@ export function useSecretPress<Name extends OperationName>(
   return { name, run, state, openSheet, reset };
 }
 
+function isInputBuilder<Name extends OperationName>(
+  input: PressInput<Name>,
+): input is (clientActionID: string) => InputOf<Name> {
+  return typeof input === 'function';
+}
+
 // No answer came, no tap allowed it, or nixie stopped before the action began.
 function isStillOpen(ended: PressEnd<OperationName>): boolean {
-  return (
-    ended.kind === 'no-answer' ||
-    ended.kind === 'tap-cancelled' ||
-    ended.kind === 'no-passkey' ||
-    ended.kind === 'tap-refused' ||
-    ended.kind === 'lock-closed' ||
-    (ended.kind === 'stopped' && !ended.hasBegun)
-  );
+  return match(ended)
+    .with(
+      { kind: P.union('no-answer', 'tap-cancelled', 'no-passkey', 'tap-refused', 'lock-closed') },
+      () => true,
+    )
+    .with({ kind: 'stopped' }, (stopped) => !stopped.hasBegun)
+    .with(
+      {
+        kind: P.union(
+          'done',
+          'sending',
+          'sent',
+          'asked',
+          'denied',
+          'invalid',
+          'refused',
+          'rejected',
+          'withdrawn',
+          'expired',
+          'unreachable',
+          'revoked',
+          'failed',
+        ),
+      },
+      () => false,
+    )
+    .exhaustive();
 }
