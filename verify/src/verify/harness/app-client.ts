@@ -32,6 +32,9 @@ export interface AppClient {
 
   // sends the user's message to the conversation, and returns its ID
   readonly writeMessage: (text: string) => Promise<string>;
+
+  // writes the first persona, and leaves alone one that the store holds
+  readonly writeFirstPersona: (text: string) => Promise<void>;
 }
 
 // Every call the harness makes to nixie's API is in this file, so a change of the API changes this
@@ -144,6 +147,17 @@ export async function createAppClient(
       const posted = await withSession((client) => client.act('conversation.post', { text }));
 
       return requireDone(posted).messageID;
+    },
+    writeFirstPersona: async (text) => {
+      const written = await withSession((client) =>
+        client.act('instructions.edit', { prompt: 'persona', version: null, body: text }),
+      );
+
+      if (written.kind === 'refused' && written.refusal.kind === 'stale') {
+        return;
+      }
+
+      requireDone(written);
     },
   };
 }

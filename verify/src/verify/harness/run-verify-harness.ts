@@ -69,6 +69,7 @@ export async function runVerifyHarness(): Promise<void> {
     controlPort: 0,
     toolServerPort: 0,
     realModelURL: null,
+    realModelPersona: null,
     commit: 'worktree',
 
     // the store names the containers that the stop removes
