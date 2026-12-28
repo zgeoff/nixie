@@ -10,6 +10,7 @@ import { pageStyles } from '../../../system/shell/page-styles.ts';
 import type { UnsentEntry } from '../../../system/unsent/types.ts';
 import { UnsentItem } from '../../../system/unsent/unsent-item.tsx';
 import { useUnsentMessages } from '../../../system/unsent/use-unsent-messages.ts';
+import { conversationLayout } from '../conversation-layout.ts';
 import { ConversationScroller } from '../conversation-scroller.tsx';
 import { MessageItem } from '../message-item.tsx';
 import { pickPostedMessageID } from '../pick-posted-message-id.ts';
@@ -29,13 +30,6 @@ export interface ThreadPageProps {
   // the message that a link opens the thread at
   readonly linkedMessageID?: string | undefined;
 }
-
-const layout = css({
-  display: 'flex',
-  flexDirection: 'column',
-  inset: '0',
-  position: 'absolute',
-});
 
 const column = css({
   marginInline: 'auto',
@@ -81,7 +75,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   useReadOnceSent(entries, history.readAgain);
 
   return (
-    <main className={layout}>
+    <main className={conversationLayout}>
       <div className={column}>
         <Link className={pageStyles.link} to="/threads">
           Threads

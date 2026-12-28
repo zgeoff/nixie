@@ -39,6 +39,12 @@ const popup = cva({
     borderWidth: '1px',
     boxShadow: 'lg',
     insetInlineEnd: '4',
+
+    // on a phone it leaves the bottom of the window to the page, where the message box of a thread is
+    maxHeight: {
+      base: 'calc(50dvh - token(spacing.3))',
+      md: 'min(75dvh, calc(100dvh - token(sizes.appBar) - token(spacing.6)))',
+    },
     maxWidth: 'md',
     overflowY: 'auto',
     overscrollBehavior: 'contain',
@@ -46,18 +52,10 @@ const popup = cva({
   },
   variants: {
     isOwnPage: {
-      true: {
-        maxHeight: 'min(75dvh, calc(100dvh - token(sizes.appBar) - token(spacing.6)))',
-        position: 'absolute',
-        top: '3',
-      },
+      true: { position: 'absolute', top: '3' },
 
       // On a phone it leaves the top half to the page below, where the buttons of a call are.
       false: {
-        maxHeight: {
-          base: 'calc(50dvh - token(spacing.3))',
-          md: 'min(75dvh, calc(100dvh - token(sizes.appBar) - token(spacing.6)))',
-        },
         position: { base: 'fixed', md: 'absolute' },
         top: { base: '50dvh', md: '3' },
       },
@@ -149,7 +147,7 @@ export function QuestionPopup(props: QuestionPopupProps): ReactNode {
 
   return (
     <div className={anchor({ isFullWindow: props.isFullWindow === true })}>
-      <aside aria-label="Approval" className={popup({ isOwnPage })}>
+      <aside aria-label="Approval" className={popup({ isOwnPage })} data-question-popup="">
         <div className={bar}>
           <Link className={pageStyles.link} to="/approvals">
             {othersCount === 0 ? 'Approvals' : `Approvals (${String(othersCount)} more)`}

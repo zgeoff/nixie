@@ -3,12 +3,44 @@ import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { buildMandateTurns } from './build-mandate-turns.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { startWebJourney } from './start-web-journey.ts';
 import type { WebJourneyPlan } from './start-web-journey.ts';
 
-function setupTest(plan: WebJourneyPlan) {
-  return startWebJourney(plan);
+async function setupTest(plan: WebJourneyPlan) {
+  const journey = await startWebJourney(plan);
+
+  return {
+    ...journey,
+
+    updateWindowSize: async (width: number, height: number) => {
+      await journey.view.cdp('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+    },
+
+    // Whether a press on each corner of an element would reach it, once a card is scrolled to its button.
+    readClear: (): Promise<unknown> =>
+      journey.view.evaluate(`(() => {
+        const isClear = (selector) => {
+          const element = document.querySelector(selector);
+          element.scrollIntoView({ block: 'nearest' });
+          const box = element.getBoundingClientRect();
+          return [box.left + 4, box.right - 4].every((x) =>
+            [box.top + 4, box.bottom - 4].every((y) =>
+              element.contains(document.elementFromPoint(x, y))));
+        };
+        return {
+          approve: isClear('aside[aria-label=Approval] button[name=approve]'),
+          messageBox: isClear('textarea[aria-label=Message]'),
+          send: isClear('form:has(textarea[aria-label=Message]) button[type=submit]'),
+        };
+      })()`),
+  };
 }
 
 test('it asks you as the rule that you saved says, writes the note once you approve, and shows both in the activity', async () => {
@@ -57,6 +89,68 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   );
 
   expect(activity).toInclude('Add this rule: Ask before notebook.write.');
+});
+
+// 1280 by 720 is a small laptop, and the other two are a phone on its side and a phone upright. The six
+// rules make a card tall enough to reach the message box at each size.
+test.each([
+  [1280, 720],
+  [800, 360],
+  [375, 667],
+])(
+  'it leaves the message box and Send of a thread clear of the approval that pops up at %i by %i',
+  async (width, height) => {
+    const ctx = await setupTest({
+      conversation: buildMandateTurns(
+        [
+          'notebook.write',
+          'notebook.edit',
+          'notebook.link',
+          'notebook.retire',
+          'memory.remember',
+          'reminders.set',
+        ],
+        '2026-12-16T20:00:00Z',
+      ),
+    });
+
+    await ctx.updateWindowSize(width, height);
+    await ctx.openPage('Threads');
+    await ctx.waitForSelector('textarea[aria-label="First message"]');
+    await ctx.view.click('textarea[aria-label="First message"]');
+    await ctx.view.type('May you write notes today?');
+    await ctx.clickButton('Start thread');
+    await ctx.waitForSelector('textarea[aria-label=Message]');
+    await ctx.waitForSelector('aside[aria-label=Approval] button[name=approve]:enabled');
+
+    const clear = await ctx.readClear();
+
+    expect(clear).toStrictEqual({ messageBox: true, send: true, approve: true });
+  },
+);
+
+test('it leaves the message box and Send of the conversation clear of the approval that pops up', async () => {
+  const ctx = await setupTest({
+    conversation: buildMandateTurns(
+      [
+        'notebook.write',
+        'notebook.edit',
+        'notebook.link',
+        'notebook.retire',
+        'memory.remember',
+        'reminders.set',
+      ],
+      '2026-12-16T20:00:00Z',
+    ),
+  });
+
+  await ctx.updateWindowSize(1280, 720);
+  await ctx.send('May you write notes today?');
+  await ctx.waitForSelector('aside[aria-label=Approval] button[name=approve]:enabled');
+
+  const clear = await ctx.readClear();
+
+  expect(clear).toStrictEqual({ messageBox: true, send: true, approve: true });
 });
 
 test('it sets the reminder that you ask for, and brings it to the conversation when it comes due', async () => {

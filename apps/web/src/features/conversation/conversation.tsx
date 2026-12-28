@@ -18,6 +18,7 @@ import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import { Composer } from './composer/composer.tsx';
 import { ConversationControls } from './controls/conversation-controls.tsx';
 import { useInterrupt } from './controls/use-interrupt.ts';
+import { conversationLayout } from './conversation-layout.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
@@ -38,13 +39,6 @@ import { useTurns } from './turns/use-turns.ts';
 import { useConversation } from './use-conversation.ts';
 import { useSharedOutbox } from './use-shared-outbox.ts';
 import { useTurnRecords } from './use-turn-records.ts';
-
-const layout = css({
-  display: 'flex',
-  flexDirection: 'column',
-  inset: '0',
-  position: 'absolute',
-});
 
 const composerBar = css({
   borderTopWidth: '1px',
@@ -160,7 +154,7 @@ export function Conversation(props: ConversationProps): ReactNode {
   // The composer and the unsent messages stay while the conversation loads or fails to, so a
   // slow or lost connection never hides words the owner has not sent.
   return (
-    <main className={layout}>
+    <main className={conversationLayout}>
       <StartFreshControl
         hasTurn={hasTurn}
         messages={conversation.messages}
