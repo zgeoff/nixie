@@ -101,8 +101,9 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 
 ## Runbooks
 
-- [Back up and restore a store](runbooks/backup-and-restore.md) and replace older backups after you
-  forget something.
+- [Back up and restore a store](runbooks/backup-and-restore.md). Restoring an older backup can bring
+  back items you forgot. You choose
+  [which older copies to delete](runbooks/backup-and-restore.md#after-a-forget).
 - [Export the log](runbooks/export-the-log.md) to one readable file and check what it holds.
 - [Recreate the imported test stores](runbooks/recreate-imported-test-stores.md) from synthetic
   fixtures at the commit pinned in the runbook.

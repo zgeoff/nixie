@@ -221,8 +221,8 @@ In each command, write the name of a new volume for `<restore_volume>`.
 
    Expect: a `warning:` line with what the restore loses or brings back, then a line about the files
    it adds when the backup holds `files`, then `refused unconfirmed:`. Items you forgot after the
-   backup can come back even on the same host.
-   [Delete older copies yourself](../runbooks/backup-and-restore.md#after-a-forget).
+   backup can come back even on the same host. You choose
+   [which older copies to delete](../runbooks/backup-and-restore.md#after-a-forget).
 
 4. When you accept every warning, restore it, and start nixie:
 

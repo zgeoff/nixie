@@ -307,7 +307,8 @@ backup. Delete the rest once you no longer need it.
 ## After a forget
 
 When you forget an item, nixie removes its keys from the live store. A conversation or tool result
-that repeated the words keeps its own copy. nixie leaves backups and exports alone.
+that repeated the words keeps its own copy. nixie leaves backups and exports alone. If you don't
+want an older copy to bring the item back, delete that copy:
 
 1. Make a new backup, as [Back up](#back-up) says, and [test a restore](#test-a-restore) from it.
 2. Check what you still need from older copies. You can't undo deleting the last copy.

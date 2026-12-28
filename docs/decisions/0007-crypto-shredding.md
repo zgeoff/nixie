@@ -37,7 +37,7 @@ forget the record because only you may destroy it.
 
 | Option                                       | Why not                                                                                                       |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Delete the memory row                        | A restore from an older backup brings the row back, even over a live store.                                   |
+| Delete the memory row                        | The log keeps the item's words and their keys, so a rebuild brings the item back.                             |
 | Use one key per item                         | The original design allowed erasing evidence separately, which would require resealing the current text.      |
 | Delete the backups made before a forget      | nixie can't reach a folder that you copied by hand, so a copy could remain after nixie reports the text gone. |
 | Say that a forget erases the text everywhere | You can recover the item from an older backup, which still holds its old data and keys.                       |

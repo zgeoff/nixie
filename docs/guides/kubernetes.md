@@ -330,8 +330,8 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
    ```
 
    Expect warnings followed by `refused unconfirmed:` and exit code 2. Stop on any other error.
-   Items you forgot after the backup can come back even on the same cluster.
-   [Delete older copies yourself](../runbooks/backup-and-restore.md#after-a-forget).
+   Items you forgot after the backup can come back even on the same cluster. You choose
+   [which older copies to delete](../runbooks/backup-and-restore.md#after-a-forget).
 
    To cancel a rollback or a backup restore on the original cluster before confirmation, go to
    step 6. Leave the current component version, image and settings unchanged.
