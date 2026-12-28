@@ -1,4 +1,4 @@
-import type { Actor, MemoryProjection, SubjectRef } from '@heynixie/kernel';
+import type { Actor, MemoryProjection, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 
 export interface PermittedTool {
   readonly operation: string;
@@ -30,6 +30,10 @@ export interface AgentsOptions {
 
   // What reaches the shared memory, which an agent with shared memory off can't use.
   readonly memoryOperations: readonly string[];
+
+  // The words of each of the user's rules that holds the named actor back by naming it, and so holds
+  // an added agent back too. The card for a new agent shows them. Left out, it shows none.
+  readonly readInheritedRules?: WiredReadPort<[actorID: string], readonly string[]>;
 
   // Makes a request for a new agent by anyone but the user wait for their yes, though the policy
   // allows it. questionLimitMs is how long that question waits when a rule would have let the

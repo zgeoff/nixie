@@ -177,6 +177,37 @@ test.each([
   },
 );
 
+test("it shows your rules for the assistant on a new agent's card, as they bind it too", async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({
+    name: 'no-reminders',
+    ruling: 'deny',
+    effects: ['reminders.set'],
+    actors: [nixie.actors.assistant.id],
+  });
+
+  await nixie.host
+    .capability(nixie.actors.assistant, ['agents.create'])
+    .act('agents.create', { name: 'Slate' });
+
+  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+  const [question] = questions.value;
+
+  invariant(question?.description.kind === 'drawn', 'the card has its description');
+
+  expect(question.description.value.fields).toStrictEqual([
+    { label: 'Shared memory', value: 'Off' },
+    { label: 'Tools', value: 'None' },
+    { label: 'Also bound by', value: 'Deny reminders.set.' },
+  ]);
+});
+
 test('it makes the agent once you approve what a rule of yours would have allowed', async () => {
   const ctx = await setupTest();
 
@@ -542,6 +573,7 @@ test('it refuses a new name for the first agent, so every list reads its one nam
     edited: expect.objectContaining({
       kind: 'refused',
       refusal: { kind: 'original-agent', fields: ['name'] },
+      sentence: "The first agent's name can't be set here. Leave it out.",
     }),
     listed: [first],
     actor: { ...nixie.actors.assistant, role: 'assistant' },

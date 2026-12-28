@@ -38,7 +38,9 @@ export function buildClone(
 
       return {
         sentence: `Clone ${source?.body?.name ?? 'an agent'} as ${input.name}`,
-        fields: describeAgentFields(toDraft(input, source?.body ?? null)),
+
+        // Only the user clones, so this card asks nothing of them and lists no rules.
+        fields: describeAgentFields(toDraft(input, source?.body ?? null), []),
         approveLabel: 'Clone',
       };
     },

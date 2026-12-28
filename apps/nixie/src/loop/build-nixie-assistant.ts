@@ -101,10 +101,7 @@ export interface NixieReach {
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<
-    ReturnType<typeof createRules>,
-    'collectWiderPlaces' | 'offerGrant' | 'parseGrantPlaces' | 'takeBackGrant' | 'trimGrant'
-  >;
+  readonly ruling: ReturnType<typeof createRules>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // The way to the coding service that you connect.
@@ -399,6 +396,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     collectOperations,
     memory: remembering.feature,
     lapseDays: (parts.ruleSettings ?? RULE_SETTINGS).lapseDays.action,
+    readLimitsNaming: needs.ruling.readLimitsNaming,
   });
 
   const listTriggers = () => {

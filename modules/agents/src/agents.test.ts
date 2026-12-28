@@ -299,7 +299,7 @@ test('it edits only what is given, under the same actor, at a new version', asyn
 
   const before = await ctx.readAgent(created.agentID);
 
-  invariant(before.kind === 'active' && before.identity.lifetime, 'the new agent is active');
+  invariant(before.kind === 'active' && before.identity.lifetime, 'the new agent has a lifetime');
 
   const edited = await ctx.owner.act('agents.edit', {
     agentID: created.agentID,
@@ -372,12 +372,7 @@ test('it sets none of the original agent in the registry, so its name stays that
     }),
     listed: {
       agents: [
-        {
-          agentID: expect.any(String),
-          name: 'the assistant',
-          state: 'active',
-          isOriginal: true,
-        },
+        { agentID: expect.any(String), name: 'the assistant', state: 'active', isOriginal: true },
       ],
     },
   });

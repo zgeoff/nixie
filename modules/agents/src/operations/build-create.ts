@@ -36,11 +36,18 @@ export function buildCreate(
 
       return plan.kind === 'refused' ? refuse(plan.refusal) : undefined;
     },
-    describe: (input) => ({
-      sentence: `Create an agent named ${input.name}`,
-      fields: describeAgentFields(toDraft(input)),
-      approveLabel: 'Create',
-    }),
+    describe: async (input, tx) => {
+      const inherited = await parts.options.readInheritedRules?.(
+        tx.wired,
+        parts.options.originalActor.id,
+      );
+
+      return {
+        sentence: `Create an agent named ${input.name}`,
+        fields: describeAgentFields(toDraft(input), inherited ?? []),
+        approveLabel: 'Create',
+      };
+    },
     apply: async (tx, input) => {
       const plan = await readNewAgent(tx, parts, { draft: toDraft(input), action: tx.action });
 

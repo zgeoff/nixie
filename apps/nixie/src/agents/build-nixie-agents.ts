@@ -1,6 +1,6 @@
 import type { AgentSurface } from '@heynixie/agent';
 import { agents } from '@heynixie/agents';
-import type { Feature } from '@heynixie/kernel';
+import type { Feature, WiredReadPort } from '@heynixie/kernel';
 import { AGENT_KEPT_OPERATIONS, CONVERSATION_FEATURE, NIXIE_TRIGGERS } from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 import { pickAssistantTools } from './pick-assistant-tools.ts';
@@ -21,6 +21,9 @@ interface NixieAgentsNeeds {
 
   // How many days the question about an action waits.
   readonly lapseDays: number;
+
+  // The words of each rule that holds an actor back by naming it.
+  readonly readLimitsNaming: WiredReadPort<[actorID: string], readonly string[]>;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -50,6 +53,9 @@ export function buildNixieAgents(
     },
     keptOperations: AGENT_KEPT_OPERATIONS,
     memoryOperations: Object.keys(needs.memory.operations),
+
+    // The rules that bind the assistant bind each added agent too, so its card shows them.
+    readInheritedRules: needs.readLimitsNaming,
 
     // In nixie a new agent always needs your yes, a rule of yours included.
     creationApproval: { questionLimitMs: needs.lapseDays * DAY_MS },

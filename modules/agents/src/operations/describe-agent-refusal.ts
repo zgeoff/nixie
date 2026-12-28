@@ -22,11 +22,11 @@ export function describeAgentRefusal(refusal: AgentRefusal, ownerName: string): 
     .with({ kind: 'missing' }, () => 'No agent has that ID.')
     .with({ kind: 'retired' }, () => 'The agent is retired.')
     .with({ kind: 'unreadable' }, () => "The agent's settings can't be read.")
-    .with(
-      { kind: 'original-agent' },
-      (original) =>
-        `The first agent's ${original.fields.join(', ')} can't be set here. Leave them out.`,
-    )
+    .with({ kind: 'original-agent' }, (original) => {
+      const them = original.fields.length === 1 ? 'it' : 'them';
+
+      return `The first agent's ${original.fields.join(', ')} can't be set here. Leave ${them} out.`;
+    })
     .with({ kind: 'keeps-original' }, () => "The first agent can't be retired or forgotten.")
     .with({ kind: 'not-retired' }, () => "The agent isn't retired.")
     .with(
