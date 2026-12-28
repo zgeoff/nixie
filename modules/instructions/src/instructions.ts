@@ -97,7 +97,7 @@ export function instructions(options: InstructionsOptions) {
     },
 
     // The persona alone, for a small request in the assistant's voice. Empty when there is none. It
-    // reads in its caller's transaction, so a forget of the persona reaches what the caller makes.
+    // reads in its caller's transaction, so activity lists the persona among what an action read.
     readPersona: kit.readPort(async (tx): Promise<string> => {
       const held = await readHeldPrompt(tx, parts, PERSONA_NAME);
 

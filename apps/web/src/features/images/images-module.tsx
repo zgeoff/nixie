@@ -8,8 +8,8 @@ import { nameImageSubject } from './name-image-subject.ts';
 import { readImagesSearch } from './read-images-search.ts';
 import type { ImagesSearch } from './types.ts';
 
-// The page of the images that the assistant drew or brought in. An image goes with the photo or the
-// file it came from, so each erase reads the images again.
+// The page of the images that the assistant drew or brought in. An image stays when the photo or the
+// file it came from is forgotten. Each erase of an image or a file reads the images again.
 export const imagesModule: WebModule<'images'> = {
   name: 'images',
   nav: [{ label: 'Images', to: '/images' }],

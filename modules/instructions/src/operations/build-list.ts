@@ -13,7 +13,7 @@ import type { InstructionsParts, InstructionsScope } from './types.ts';
 
 const inputSchema = z.strictObject({});
 
-// It holds no text, so it names no prompt as a source and a forget leaves it alone.
+// It holds no text, so it names no prompt as a source.
 export function buildList(
   parts: InstructionsParts,
 ): Operation<InstructionsScope, Record<string, never>, ListOutput> {
