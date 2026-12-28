@@ -422,6 +422,19 @@ test('it passes split events through and charges the last delta once', async () 
 });
 
 test.each([
+  {
+    start: {},
+    updates: [{ output_tokens: 8000 }, { output_tokens: 'x' }, { output_tokens: 8 }],
+    output: 8000,
+  },
+  { start: {}, updates: [{ input_tokens: 'x' }, { input_tokens: 99, output_tokens: 8 }] },
+  {
+    start: { cache_creation: { ephemeral_1h_input_tokens: 8 } },
+    updates: [
+      { cache_creation: [] },
+      { cache_creation: { ephemeral_1h_input_tokens: 7 }, output_tokens: 8 },
+    ],
+  },
   { start: {}, updates: [{ output_tokens: 16 }, { output_tokens: 1 }] },
   { start: {}, updates: [{ output_tokens: 16 }, { output_tokens: 1 }, { output_tokens: 18 }] },
   { start: {}, updates: [{ input_tokens: 99, output_tokens: 1 }] },
@@ -465,7 +478,7 @@ test.each([
   expect(reply).toBe(text);
 
   expect(ctx.read()).toMatchObject({
-    providers: { anthropic: { day: { micros: body.length + 4096 + 50 } } },
+    providers: { anthropic: { day: { micros: body.length + 4096 + (row.output ?? 20) * 2.5 } } },
   });
 });
 
@@ -1349,6 +1362,21 @@ test.each([
 });
 
 test.each([
+  {
+    start: { input_tokens: 97_000, cache_creation: { ephemeral_1h_input_tokens: 2000 } },
+    update: { input_tokens: 99_000, cache_creation: { ephemeral_1h_input_tokens: 0 } },
+    micros: 10_104,
+  },
+  {
+    start: { input_tokens: 97_000, cache_creation: { ephemeral_1h_input_tokens: 2000 } },
+    update: { cache_read_input_tokens: 3000, cache_creation: { ephemeral_1h_input_tokens: 0 } },
+    micros: 10_114,
+  },
+  {
+    start: { input_tokens: 97_000, cache_creation: { ephemeral_1h_input_tokens: 2000 } },
+    update: { input_tokens: 101_000, cache_creation: { ephemeral_1h_input_tokens: 0 } },
+    micros: 51_520,
+  },
   {
     start: { input_tokens: 98_000, cache_creation_input_tokens: 3000 },
     update: { input_tokens: 12 },
