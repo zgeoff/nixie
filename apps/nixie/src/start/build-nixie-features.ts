@@ -156,6 +156,8 @@ export function buildNixieFeatures(
 
   const files = buildNixieFiles(actors, parts.fileStorage ?? null, secretsService.scrubBytes, {
     isListening: (wired) => recordings.isListening(wired),
+    pickSharedThread: (wired, threadID): Promise<string | null> =>
+      assistant.pickTaskThreadID(wired, threadID),
   });
 
   // The threads service reads the zone from your messages.

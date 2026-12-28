@@ -499,6 +499,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     isOwner,
     isCodeFile: coding.isCodeFile,
     readTaskGrant: tasked.readTaskGrant,
+    pickTaskThreadID: tasked.pickTaskThreadID,
     threads: threading,
     agent: running,
     readShortID: hostReads.readShortID,

@@ -1,7 +1,7 @@
 import { toThreadID } from '../../to-thread-id.ts';
 
-// The thread under the task's own ID, for the thread of one run of a one-off, or null for any other
-// thread. No run of a one-off uses it, so it holds only what an import gave the task.
+// A one-off run and an ongoing task reopened by undo both have a suffix.
+// Only the task record tells which kind of task owns the thread.
 export function pickTaskThreadID(threadID: string): string | null {
   const [area, taskID, onceID] = threadID.split('/');
 

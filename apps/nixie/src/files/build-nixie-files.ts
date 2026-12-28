@@ -2,13 +2,13 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { files } from '@heynixie/files';
 import type { FileStorage, FilesOptions, FilesService } from '@heynixie/files';
 import type { WiredReadPort } from '@heynixie/kernel';
-import { pickTaskThreadID } from '@heynixie/tasks';
 import type { Actors } from '../start/types.ts';
 import { PICTURE_UPLOADS, RECORDING_UPLOADS } from './constants.ts';
 
 export interface NixieFilesNeeds {
   // Whether something can listen to a recording now, so nixie takes one.
   readonly isListening: WiredReadPort<[], boolean>;
+  readonly pickSharedThread: WiredReadPort<[threadID: string], string | null>;
 }
 
 // The files service of the standard distribution: you open any file, the conversation opens every file
@@ -24,7 +24,7 @@ export function buildNixieFiles(
     storage,
     userID: actors.owner.id,
     threadType: 'threads.thread',
-    pickSharedThread: pickTaskThreadID,
+    pickSharedThread: needs.pickSharedThread,
     opensUploads: (threadID) => threadID === CONVERSATION_THREAD_ID,
     scrubBytes,
     uploads: [PICTURE_UPLOADS, { ...RECORDING_UPLOADS, isOn: needs.isListening }],

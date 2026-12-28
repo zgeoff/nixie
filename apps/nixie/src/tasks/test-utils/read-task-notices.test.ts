@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { collectTaskInputs } from './collect-task-inputs.ts';
 import { readTaskNotices } from './read-task-notices.ts';
 import { readTask } from './read-task.ts';
@@ -216,6 +218,46 @@ test('it brings back an ongoing task that the assistant stopped, on a new thread
     threads: 2,
     brief: expect.stringContaining('Count peas.'),
     rest: 2,
+  });
+});
+
+test('it leaves files on the original thread when undo reopens an ongoing task', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Draw the garden.',
+    ongoing: true,
+    when: ctx.daily,
+    actions: ['shed_paint'],
+  });
+
+  const original = `tasks/${taskID}`;
+
+  const painted = await ctx.act('shed.paint', { subject: 'peas' }, [
+    { type: 'threads.thread', id: original },
+  ]);
+
+  const picture = z.object({ picture: z.string() }).parse(painted).picture;
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.haveAssistantCall('tasks_stop', { taskID: shortID });
+
+  const [notice] = await readTaskNotices(ctx);
+
+  await ctx.act('tasks.undo', { changeID: notice?.changeID });
+
+  const [, reopened] = await ctx.listTaskThreadIDs();
+
+  invariant(reopened);
+
+  expect({
+    original: await ctx.readThreadFile(original, picture),
+    reopened: await ctx.readThreadFile(reopened, picture),
+  }).toStrictEqual({
+    original: expect.objectContaining({ id: picture, name: 'peas.png' }),
+    reopened: null,
   });
 });
 
