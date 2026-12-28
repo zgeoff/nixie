@@ -32,9 +32,13 @@ The server records the event, its key, its subject and the changes to stored vie
 Otherwise an edit could appear to succeed and then disappear when the server rebuilt the notebook
 from the log.
 
-The assistant uses short IDs in tool calls. The typed client passes operation inputs through
-unchanged. When an operation takes a stored ID, callers get it from the corresponding list or read
-result. For example, `tasks.read` takes the `taskID` that `tasks.list` returns for that task.
+The assistant uses short IDs in tool calls and in [scripts](../assistant/scripts.md). The server
+turns them into stored IDs before an operation runs, and turns the IDs in the result back. It does
+this for each call a script makes, separately from the tool call that started the script.
+
+The typed client doesn't translate IDs. It passes operation inputs through unchanged, so when an
+operation takes a stored ID, a client gets it from the corresponding list or read result. For
+example, `tasks.read` takes the `taskID` that `tasks.list` returns for that task.
 
 ## Erasing
 

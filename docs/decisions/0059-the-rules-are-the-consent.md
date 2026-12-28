@@ -25,7 +25,9 @@ The standard distribution configures how nixie handles consent.
   changing the automatic lock each take a tap of their own.
 - A deny you write after your answer stops later attempts.
 - Only you can undo a change to a task definition.
-- A rule change has no Undo action.
+- Rule changes have no general undo. To reverse one, edit, retire or restore the rule. In the web
+  client, "Undo" on an approved card takes back only the rules that the card wrote. A rule that you
+  changed since can stay.
 
 nixie keeps your secrets from outsiders itself. When a secret would reach a place its binding
 doesn't name, nixie refuses or fails and tells you why, and never hands that check to you as a
