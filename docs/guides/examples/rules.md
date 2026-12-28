@@ -56,7 +56,7 @@ To keep nixie away from a site for good, add it as "Blocked" on the "Places" pag
 
 ## Let the assistant forget notes
 
-Nobody can undo a forget, so nixie asks before the assistant forgets a note. With this rule, the
+nixie can't undo a forget, so nixie asks before the assistant forgets a note. With this rule, the
 assistant can forget a note in the notebook without asking.
 
 | Field           | Value             |
