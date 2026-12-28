@@ -13,7 +13,7 @@ import type { OfferedRules } from './to-offered-rules.ts';
 export async function writeOffer(
   tx: WriteTx<TasksScope>,
   parts: Pick<TaskParts, 'options'>,
-  task: TaskItem,
+  task: TaskItem & { readonly isWider?: boolean },
 
   // that of the action which made the offer due
   cause: readonly SubjectRef[],
@@ -24,8 +24,7 @@ export async function writeOffer(
     return null;
   }
 
-  const grant = await readOpenGrant(tx, parts, task);
-
+  const grant = { ...(await readOpenGrant(tx, parts, task)), isWider: task.isWider === true };
   const subject = { type: TASK_SUBJECT_TYPE, id: task.task_id };
 
   // A task outlives the one that started or changed it, so a pause or a forget of that one must not

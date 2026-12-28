@@ -1,8 +1,14 @@
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
+import { z } from 'zod';
 import { pickGrantable } from '../propose/pick-grantable.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { collectWiderPlaces } from './collect-wider-places.ts';
-import { GRANT_OFFERED_KIND, GRANT_OFFER_CLOSED_KIND } from './constants.ts';
+import {
+  GRANT_OFFERED_KIND,
+  GRANT_OFFER_CLOSED_KIND,
+  GRANT_OPERATION,
+  restoredGrantSchema,
+} from './constants.ts';
 import type { Grants, GrantsDeps } from './create-grants.ts';
 import { toOfferSubject } from './to-offer-subject.ts';
 import type { Grant, GrantProposal, RestoredFields } from './types.ts';
@@ -43,19 +49,30 @@ export function createGrantOffers(
   const writeOffer = async (
     tx: WriteTx<RulesScope>,
     subject: SubjectRef,
-    current: Grant,
+    current: Grant & { readonly isWider?: boolean },
     offer: Offer,
   ) => {
-    const replacesOffer = await writeOffersClosed(tx, subject);
+    const previous = await writeOffersClosed(tx, subject, current.isWider !== true);
 
-    const restored = replacesOffer ? undefined : offer.restored;
+    const restored = previous === null ? offer.restored : undefined;
+    const restriction = previous?.restored;
+    let grant: Grant = current;
 
-    const grant =
-      restored === undefined
-        ? current
-        : readRestoredGrant(current, restored, deps.consent, (operation) =>
-            deps.readEffects(tx.wired, operation),
-          );
+    if (restored !== undefined) {
+      grant = readRestoredGrant(current, restored, deps.consent, (operation) =>
+        deps.readEffects(tx.wired, operation),
+      );
+    } else if (restriction !== undefined) {
+      grant = {
+        ...current,
+        operations: current.operations.filter((operation) =>
+          restriction.operations.includes(tx.fingerprint(operation)),
+        ),
+        places: current.places.filter((place) =>
+          restriction.places.includes(tx.fingerprint(place)),
+        ),
+      };
+    }
 
     if (!grant.runsAgain || grant.operations.length === 0) {
       return null;
@@ -74,7 +91,7 @@ export function createGrantOffers(
         subjectType: subject.type,
         subjectID: subject.id,
         cause: offer.cause.map((one) => ({ type: one.type, id: one.id })),
-        ...(restored === undefined
+        ...(restored === undefined && restriction === undefined
           ? {}
           : {
               restored: {
@@ -94,15 +111,19 @@ export function createGrantOffers(
       await writeOffer(tx, subject, grant, { cause: [subject], restored });
     },
     writeOffersClosed: async (tx, subject) => {
-      await writeOffersClosed(tx, subject);
+      await writeOffersClosed(tx, subject, false);
     },
   };
 }
 
-async function writeOffersClosed(tx: WriteTx<RulesScope>, subject: SubjectRef): Promise<boolean> {
+async function writeOffersClosed(
+  tx: WriteTx<RulesScope>,
+  subject: SubjectRef,
+  keepRestriction: boolean,
+) {
   const due = await tx.db
     .selectFrom('rules_grant_offers')
-    .select('offer_id')
+    .select(['offer_id', 'cause'])
     .where('subject_type', '=', subject.type)
     .where('subject_id', '=', subject.id)
     .execute();
@@ -115,9 +136,39 @@ async function writeOffersClosed(tx: WriteTx<RulesScope>, subject: SubjectRef): 
     });
   }
 
-  const withdrawn = await tx.withdrawQuestions(toOfferSubject(subject));
+  const card = toOfferSubject(subject);
+  const previous = keepRestriction ? await readPreviousOffer(tx, card, due[0]) : null;
 
-  return due.length > 0 || withdrawn > 0;
+  await tx.withdrawQuestions(card);
+
+  return previous;
+}
+
+const offerSchema = z.object({ restored: restoredGrantSchema.optional() });
+
+async function readPreviousOffer(
+  tx: WriteTx<RulesScope>,
+  card: SubjectRef,
+  due: { readonly cause: string } | undefined,
+) {
+  if (due !== undefined) {
+    return offerSchema.parse(JSON.parse(due.cause));
+  }
+
+  const questions = await tx.readOpenQuestions({ uses: card });
+
+  const question = questions.find((one) => one.operation === GRANT_OPERATION);
+
+  if (question === undefined) {
+    return null;
+  }
+
+  const description = question.description;
+  const basis = description.kind === 'drawn' ? description.value.basis : undefined;
+
+  return basis === undefined
+    ? { restored: { operations: [], places: [] } }
+    : offerSchema.parse(JSON.parse(basis));
 }
 
 function readRestoredGrant(

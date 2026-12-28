@@ -144,6 +144,7 @@ export function buildGrantRules(
         ],
         approveLabel: `Let the ${toSubjectNoun(input.subject.type)} run without asking`,
         basis: JSON.stringify({
+          restored: input.restored,
           operations: plan.current.operations,
           places: plan.current.places,
           settings: grant.settings,
