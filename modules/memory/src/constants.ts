@@ -10,10 +10,6 @@ export const MESSAGE_SOURCE_TYPE = 'threads.message';
 
 // A cited action, which the assistant reads as the result of its tool.
 export const ACTION_SOURCE_TYPE = 'kernel.action';
-
-// The role of the reference from a version to each subject it cites. Citing copies no text, so
-// forgetting the cited subject leaves the item and shows the source as forgotten.
-export const CITES_ROLE = 'cites';
 export const PINNED_FLAG = 'pinned';
 
 // The namespace of the items memory showed in context; the loop passes back shown items of every

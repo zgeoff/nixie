@@ -7,8 +7,6 @@ export function buildMomentClear(body: MomentBody) {
     clear: {
       [MOMENTS_CLEAR_KEY]: {
         threadID: body.threadID,
-        firstSeq: body.firstSeq,
-        lastSeq: body.lastSeq,
         reflectionCount: body.reflections.length,
       },
     },

@@ -267,7 +267,7 @@ test('it charges nothing once another card of the same name took the place of th
   expect(ctx.countCharges()).toBe(0);
 });
 
-test('it keeps a page whose total changed, types nothing and keeps no purchase', async () => {
+test('it saves no checkout page or purchase when the total changes before typing', async () => {
   const ctx = await setupTest();
 
   ctx.checkouts.show({ viewID: 'vue_1', nowShows: '9.00 EUR', text: 'Pay 9.00 EUR' });
@@ -283,12 +283,12 @@ test('it keeps a page whose total changed, types nothing and keeps no purchase',
   }).toMatchObject({
     result: { kind: 'refused', refusal: { kind: 'total-changed' } },
     typed: [],
-    kept: ['<p>Pay 9.00 EUR</p>'],
+    kept: [],
     purchases: [],
   });
 });
 
-test('it keeps the checkout record when only the refused action is forgotten', async () => {
+test('it keeps the refused input only in the payment action', async () => {
   const ctx = await setupTest();
 
   ctx.checkouts.show({ viewID: 'vue_1', nowShows: '9.00 EUR', text: 'Pay 9.00 EUR' });
@@ -311,8 +311,8 @@ test('it keeps the checkout record when only the refused action is forgotten', a
     before: { hasItem: before.words.includes('marrows'), files: before.files },
     after: { hasItem: words.includes('marrows'), files: ctx.countKeptFiles() },
   }).toStrictEqual({
-    before: { hasItem: true, files: 1 },
-    after: { hasItem: true, files: 1 },
+    before: { hasItem: true, files: 0 },
+    after: { hasItem: false, files: 0 },
   });
 });
 

@@ -61,7 +61,7 @@ test('it says that the send is under way through each new try, then that it went
   const ctx = setupTest();
 
   ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sending', [
-    { sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] },
+    { sendID: 'send-1', outcome: 'pending', state: 'queued' },
   ]);
 
   const rendered = renderWithRouter(
@@ -105,7 +105,7 @@ test('it says that the send is under way through each new try, then that it went
       outcome: { kind: 'done', sent: null, confirmedBy: null },
     },
     'sent',
-    [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+    [{ sendID: 'send-1', outcome: 'done' }],
   );
 
   ctx.pushEvent('kernel.action-settled');
@@ -117,7 +117,7 @@ test('it says that the send is under way through each new try, then that it went
 
 test('it says that a pause holds the send, and that nixie is sending it once the pause ends', async () => {
   const ctx = setupTest();
-  const sends = [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }] as const;
+  const sends = [{ sendID: 'send-1', outcome: 'pending', state: 'queued' }] as const;
 
   ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sending', sends);
 
@@ -171,7 +171,7 @@ test('it shows an end that came while the live connection was cut', async () => 
   const ctx = setupTest();
 
   ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sending', [
-    { sendID: 'send-1', outcome: 'pending', state: 'attempting', sources: [] },
+    { sendID: 'send-1', outcome: 'pending', state: 'attempting' },
   ]);
 
   const rendered = renderWithRouter(
@@ -202,7 +202,7 @@ test('it shows an end that came while the live connection was cut', async () => 
   ctx.updateAction(
     { kind: 'sent', actionID: 'action-1', outcome: { kind: 'unknown', attempts: 1 } },
     'sent',
-    [{ sendID: 'send-1', outcome: 'unknown', sources: [] }],
+    [{ sendID: 'send-1', outcome: 'unknown' }],
   );
 
   await waitFor(() => {
@@ -230,7 +230,7 @@ test('it says that a send went through, though its result is gone', async () => 
       reason: 'the result of this action expired',
     },
     'sent',
-    [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+    [{ sendID: 'send-1', outcome: 'done' }],
   );
 
   const rendered = renderWithRouter(
@@ -257,7 +257,7 @@ test('it says that a send went through, though its result is gone', async () => 
 
 test('it takes the reason of a failed send off the card once you forget the action', async () => {
   const ctx = setupTest();
-  const sends = [{ sendID: 'send-1', outcome: 'failed', sources: [] }] as const;
+  const sends = [{ sendID: 'send-1', outcome: 'failed' }] as const;
 
   ctx.updateAction(
     {
@@ -325,7 +325,7 @@ test('it leaves the reason of a followed send off a card whose words were forgot
       outcome: { kind: 'failed', reason: 'the seed shop has no beans' },
     },
     'sent',
-    [{ sendID: 'send-1', outcome: 'failed', sources: [] }],
+    [{ sendID: 'send-1', outcome: 'failed' }],
   );
 
   const rendered = renderWithRouter(
@@ -385,7 +385,7 @@ test.each([
       outcome: { kind: 'failed', reason: 'the seed shop has no beans' },
     },
     'sent',
-    [{ sendID: 'send-1', outcome: 'failed', sources: [] }],
+    [{ sendID: 'send-1', outcome: 'failed' }],
   );
 
   const rendered = renderWithRouter(
@@ -415,7 +415,7 @@ test('it says how a send ended whose approval waited for a pause', async () => {
   ctx.updateAction(
     { kind: 'sent', actionID: 'action-1', outcome: { kind: 'abandoned', by: 'stop' } },
     'sent',
-    [{ sendID: 'send-1', outcome: 'abandoned', sources: [] }],
+    [{ sendID: 'send-1', outcome: 'abandoned' }],
   );
 
   const rendered = renderWithRouter(
@@ -503,7 +503,7 @@ test('it reads nothing for an action that ran at once', async () => {
 
 test('it says that a pause holds a send whose next try nixie plans during the pause', async () => {
   const ctx = setupTest();
-  const sends = [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }] as const;
+  const sends = [{ sendID: 'send-1', outcome: 'pending', state: 'queued' }] as const;
 
   ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sending', sends);
 
@@ -571,7 +571,7 @@ test('it says how a send ended when the reply to your approval was lost', async 
       outcome: { kind: 'done', sent: null, confirmedBy: null },
     },
     'sent',
-    [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+    [{ sendID: 'send-1', outcome: 'done' }],
   );
 
   const rendered = renderWithRouter(
@@ -591,7 +591,7 @@ test('it says how a send ended when the reply to your approval was lost', async 
 
 test('it takes the reason off a card that you approved after another browser did, once you forget the action', async () => {
   const ctx = setupTest();
-  const sends = [{ sendID: 'send-1', outcome: 'failed', sources: [] }] as const;
+  const sends = [{ sendID: 'send-1', outcome: 'failed' }] as const;
 
   ctx.updateAction(
     {
@@ -653,7 +653,7 @@ test('it says that the send went from the record, when the result does not load 
   const ctx = setupTest();
 
   ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sending', [
-    { sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] },
+    { sendID: 'send-1', outcome: 'pending', state: 'queued' },
   ]);
 
   const rendered = renderWithRouter(
@@ -680,7 +680,7 @@ test('it says that the send went from the record, when the result does not load 
   });
 
   ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sent', [
-    { sendID: 'send-1', outcome: 'done', sources: [] },
+    { sendID: 'send-1', outcome: 'done' },
   ]);
 
   ctx.stub.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
@@ -699,7 +699,7 @@ test('it says from the record that an unknown send went, when the result does no
   ctx.updateAction(
     { kind: 'sent', actionID: 'action-1', outcome: { kind: 'unknown', attempts: 1 } },
     'sent',
-    [{ sendID: 'send-1', outcome: 'unknown', sources: [] }],
+    [{ sendID: 'send-1', outcome: 'unknown' }],
   );
 
   const rendered = renderWithRouter(
@@ -726,7 +726,7 @@ test('it says from the record that an unknown send went, when the result does no
   });
 
   ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sent', [
-    { sendID: 'send-1', outcome: 'done', sources: [] },
+    { sendID: 'send-1', outcome: 'done' },
   ]);
 
   ctx.stub.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
@@ -749,7 +749,7 @@ test('it reads nothing on other events once the send ended', async () => {
       outcome: { kind: 'done', sent: null, confirmedBy: null },
     },
     'sent',
-    [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+    [{ sendID: 'send-1', outcome: 'done' }],
   );
 
   const rendered = renderWithRouter(

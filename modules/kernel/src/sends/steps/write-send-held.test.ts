@@ -460,7 +460,7 @@ test('it closes the question whether the mail went out, and says that it may hav
   }).toStrictEqual({
     asked: ['unknown-send'],
     questions: [],
-    sends: [{ sendID: mailed.sendID, outcome: 'abandoned', mayHaveGone: true, sources: [] }],
+    sends: [{ sendID: mailed.sendID, outcome: 'abandoned', mayHaveGone: true }],
   });
 });
 

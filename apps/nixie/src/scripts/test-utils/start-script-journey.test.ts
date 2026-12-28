@@ -257,11 +257,9 @@ test('it calls off a parcel that a script queued when you stop the turn, through
     const sends = await ctx.readQueuedSends();
     const questions = await ctx.listQuestions();
 
-    expect({ sent: ctx.office.sent, sends, questions }).toMatchObject({
-      sent: [expect.any(String)],
-      sends: [expect.any(String)],
-      questions: [{}],
-    });
+    expect(ctx.office.sent).toHaveLength(1);
+    expect(sends).toHaveLength(1);
+    expect(questions).toHaveLength(1);
 
     return sends;
   });

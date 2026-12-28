@@ -40,12 +40,6 @@ export function buildForgetRun(): Operation<
         return refuse({ kind: 'not-found' } as const);
       }
 
-      const isForgotten = await tx.readIsErased({ type: RUN_SUBJECT_TYPE, id: input.run });
-
-      if (isForgotten) {
-        return refuse({ kind: 'not-found' } as const);
-      }
-
       const erased = await tx.forget({ type: RUN_SUBJECT_TYPE, id: input.run });
 
       return done({

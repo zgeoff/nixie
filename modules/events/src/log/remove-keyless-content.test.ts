@@ -45,36 +45,6 @@ async function setupTest() {
   };
 }
 
-test('it reports every subject type in a single recovery of lost keys', async () => {
-  const ctx = await setupTest();
-
-  await ctx.store.withWriteTransaction((tx) =>
-    ctx.log.append(tx, {
-      eventID: 'e-3',
-      atMs: 1,
-      actorID: 'actor-a',
-      kind: 'notes.written',
-      subject: { type: 'notes.folder', id: 'folder-1' },
-      payload: { text: 'notes in the folder' },
-    }),
-  );
-
-  await seedLostKey(ctx.store, 'e-1');
-  await seedLostKey(ctx.store, 'e-3');
-
-  await ctx.store.withWriteTransaction((tx) =>
-    ctx.log.eraseKeyless(tx, { actorID: 'actor-a', atMs: 2 }),
-  );
-
-  const last = await ctx.store.withReadTransaction(async (tx) => ({
-    note: await ctx.log.readLastForgetSeq(tx, ['notes.note']),
-    folder: await ctx.log.readLastForgetSeq(tx, ['notes.folder']),
-    label: await ctx.log.readLastForgetSeq(tx, ['notes.label']),
-  }));
-
-  expect(last).toStrictEqual({ note: 4, folder: 4, label: 0 });
-});
-
 test('it folds the same rows after a record key is gone, and counts as a forget', async () => {
   const ctx = await setupTest();
 

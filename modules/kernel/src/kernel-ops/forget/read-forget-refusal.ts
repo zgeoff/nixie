@@ -7,11 +7,9 @@ interface RefusedForget {
   readonly refusal: ForgetRefusal;
 }
 
-// Why the user can't forget the subject, or null when they can. Every record of the kernel's own but
-// an action holds no words that don't go with their action.
 export async function readForgetRefusal(
   ktx: KernelReadTx,
-  context: Pick<KernelContext, 'forgetKinds' | 'log'>,
+  context: Pick<KernelContext, 'forgetKinds' | 'log' | 'operations'>,
   named: SubjectRef,
 ): Promise<RefusedForget | null> {
   const subject = { type: named.type, id: named.id };
@@ -29,5 +27,29 @@ export async function readForgetRefusal(
 
   const isKnown = await context.log.probeHeld(ktx.tx, subject);
 
-  return isKnown ? null : { kind: 'refused', refusal: { code: 'unknown-subject', subject } };
+  if (!isKnown) {
+    return { kind: 'refused', refusal: { code: 'unknown-subject', subject } };
+  }
+
+  // An absent feature cannot cancel its schedules, revoke a sign-in or find private records.
+  // An action can also own private files saved by the feature that ran it.
+  if (subject.type === 'kernel.action') {
+    const action = await ktx.db
+      .selectFrom('kernel_actions')
+      .select('operation')
+      .where('action_id', '=', subject.id)
+      .executeTakeFirst();
+
+    if (action !== undefined && context.operations.get(action.operation) === undefined) {
+      const feature = action.operation.split('.')[0] ?? action.operation;
+
+      if (!context.operations.hasFeature(feature)) {
+        return { kind: 'refused', refusal: { code: 'never-forgotten', subject, endedBy: feature } };
+      }
+    }
+  } else if (!context.operations.hasFeature(owner)) {
+    return { kind: 'refused', refusal: { code: 'never-forgotten', subject, endedBy: owner } };
+  }
+
+  return null;
 }

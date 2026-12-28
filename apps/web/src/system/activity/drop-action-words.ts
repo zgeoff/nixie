@@ -4,7 +4,7 @@ import { HELD_ACTIONS_KEY } from './constants.ts';
 import type { ActionRecord } from './types.ts';
 
 // Keep every other action visible while the page reads the erased one again.
-// A read already in flight may still bring back the old words.
+// Cancel pending reads before they can restore old words.
 export async function dropActionWords(
   queryClient: QueryClient,
   actionID: string,

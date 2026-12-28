@@ -17,6 +17,7 @@ each file that the model sends, as the [files map](feature-files.md) says.
 - activity: the code run's row on the "Activity" page opens to show the program, then what it
   printed.
 - forget: forget a file on the [Files page](feature-files.md). You can still open its code run.
+  Press "Forget run" and confirm. Check that the other files from the run stay.
 - forgotten-input: forget a file that a program read. Check that you can still read the output and
   open the files it wrote.
 - skill: a program reads the files of each skill that the call names, under `/skills/`. nixie

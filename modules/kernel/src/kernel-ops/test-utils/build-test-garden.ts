@@ -12,7 +12,7 @@ export interface GardenView {
   basis?: string;
 
   // What a forget of a bed means, or 'plain' when left out.
-  readonly forget?: 'never' | 'widens';
+  readonly forget?: 'never' | 'plain' | 'widens';
 
   // The actor each impact of a plant was given, in order.
   impactActors?: string[];

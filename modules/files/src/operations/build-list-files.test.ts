@@ -97,24 +97,20 @@ test.each([
   expect(listed.files.map((file) => file.name)).toStrictEqual([...row.names]);
 });
 
-test('it lists one file by its ID, and the files made with one thing', async () => {
+test('it lists one file by its ID', async () => {
   const host = await startFilesHost();
 
   const run = { type: 'shed.sitting', id: 'sitting-1' };
   const other = { type: 'shed.sitting', id: 'sitting-2' };
 
   const plan = await host.writeFile('home', { name: 'plan.csv' }, { madeWith: run });
-  const costs = await host.writeFile('home', { name: 'costs.csv' }, { madeWith: run });
 
+  await host.writeFile('home', { name: 'costs.csv' }, { madeWith: run });
   await host.writeFile('home', { name: 'other.csv' }, { madeWith: other });
 
   const one = await host.readList({ file: plan });
-  const made = await host.readList({ madeWith: run });
 
-  expect([one, made].map((page) => page.files.map((file) => file.file))).toStrictEqual([
-    [plan],
-    [costs, plan],
-  ]);
+  expect(one.files.map((file) => file.file)).toStrictEqual([plan]);
 });
 
 test('it leaves out a working part and a forgotten file', async () => {
@@ -132,17 +128,16 @@ test('it leaves out a working part and a forgotten file', async () => {
   expect(listed.files.map((file) => file.file)).toStrictEqual([shown]);
 });
 
-test('it leaves out what you uploaded, unless you ask for the file or for what its message brought', async () => {
+test('it leaves out what you uploaded, unless you ask for the file', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 4, height: 3 }, 'png');
   const sent = await host.sendUpload('task', 'fence.png', picture);
   const listed = await host.readList();
   const one = await host.readList({ file: sent.file });
-  const brought = await host.readList({ madeWith: { type: 'shed.sitting', id: sent.message } });
 
   expect(
-    [listed, one, brought].map((page) => page.files.map((file) => [file.file, file.name])),
-  ).toStrictEqual([[], [[sent.file, 'fence.png']], [[sent.file, 'fence.png']]]);
+    [listed, one].map((page) => page.files.map((file) => [file.file, file.name])),
+  ).toStrictEqual([[], [[sent.file, 'fence.png']]]);
 });
 
 test('it leaves out a file whose record is damaged, and goes on after a page with none left', async () => {
@@ -163,7 +158,7 @@ test('it leaves out a file whose record is damaged, and goes on after a page wit
   }).toStrictEqual({ first: [], hasMore: true, second: [whole], end: null });
 });
 
-test('it lists a file whose record is damaged with no name when you ask for it, or for what it was made with', async () => {
+test('it lists a file whose record is damaged with no name when you ask for it', async () => {
   const host = await startFilesHost();
 
   const run = { type: 'shed.sitting', id: 'sitting-1' };
@@ -173,11 +168,8 @@ test('it lists a file whose record is damaged with no name when you ask for it, 
   await host.seedDamagedFile(broken);
 
   const one = await host.readList({ file: broken });
-  const made = await host.readList({ madeWith: run });
 
-  expect([one, made].map((page) => page.files.map((file) => [file.file, file.name]))).toStrictEqual(
-    [[[broken, null]], [[broken, null]]],
-  );
+  expect(one.files.map((file) => [file.file, file.name])).toStrictEqual([[broken, null]]);
 });
 
 test('it names the first thread that a file with no thread of its own was opened to', async () => {

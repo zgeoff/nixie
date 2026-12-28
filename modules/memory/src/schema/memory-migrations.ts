@@ -169,4 +169,10 @@ export const MEMORY_MIGRATIONS: readonly Migration[] = [
         .execute();
     },
   },
+  {
+    name: 'drop-citation-index',
+    up: async (db) => {
+      await db.schema.dropTable('memory_citations').execute();
+    },
+  },
 ];

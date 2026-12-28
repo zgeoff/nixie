@@ -181,7 +181,7 @@ export async function startScriptJourney(
       invariant(read.kind === 'done', `the activity read ended ${read.kind}`);
 
       const script = read.value.records
-        .flatMap((record) => (record.sources === 'untraced' ? [] : record.sources))
+        .flatMap((record) => record.sources)
         .find((source) => source.type === 'scripts.script');
 
       return act('scripts.result', { scriptID: script?.id });

@@ -12,8 +12,6 @@ const listInput = z.object({
   // one file alone, such as to ask what it was made with
   file: field.id(FILE_SUBJECT_TYPE).optional(),
 
-  // the files made with this one thing, such as everything a code run wrote
-  madeWith: z.object({ type: z.string(), id: z.string() }).optional(),
   limit: z.int().min(1).max(100),
 
   // the next of the page before
@@ -43,7 +41,7 @@ export function buildListFiles(): ListOperation {
       'Lists the files that features saved, the last saved first, each with its name, type and ' +
       'size, when it was saved and what it was made with. Pass the next of a page as after for the ' +
       'page that follows. It leaves out uploads and files whose record is damaged, unless you pass ' +
-      'file or madeWith. A damaged one then has no name.',
+      'file. A damaged one then has no name.',
     input: listInput,
     output: listOutput,
     impact: () => READS_FILES,

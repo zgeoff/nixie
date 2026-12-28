@@ -86,11 +86,7 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
   const outgoing = actions.flatMap((record) => {
     const fields = record.summary?.fields ?? [];
     const text = fields.find((field) => field.label === 'Message')?.value;
-
-    const message =
-      record.sources === 'untraced'
-        ? undefined
-        : record.sources.find((source) => source.type === 'threads.message');
+    const message = record.sources.find((source) => source.type === 'threads.message');
 
     if (
       record.result !== 'done' ||

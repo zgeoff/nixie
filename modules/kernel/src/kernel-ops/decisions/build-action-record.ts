@@ -82,7 +82,6 @@ export function buildActionRecord(facts: ActionRecordFacts): ActionRecord {
       ...pickSendOutcome(send.state),
       ...(send.mayHaveGone ? { mayHaveGone: true } : {}),
       ...(send.tooLate ? { tooLate: true } : {}),
-      sources: [],
     })),
   };
 }

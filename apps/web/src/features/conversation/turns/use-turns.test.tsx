@@ -142,7 +142,7 @@ test('it names only the approvals and sends cancelled by this stop outside the v
         : [
             buildMockActionRecord({
               operation: 'mail.send',
-              sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+              sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued' }],
             }),
           ],
     nextAfterSeq: 2,

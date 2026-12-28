@@ -578,7 +578,6 @@
 @heynixie/kernel OperationsOf['kernel.activity'].records.sends.outcome.sent
 @heynixie/kernel OperationsOf['kernel.activity'].records.sends.outcome.tooLate
 @heynixie/kernel OperationsOf['kernel.activity'].records.sends.sendID
-@heynixie/kernel OperationsOf['kernel.activity'].records.sends.sources
 @heynixie/kernel OperationsOf['kernel.activity'].records.sends.state
 @heynixie/kernel OperationsOf['kernel.activity'].records.sends.tooLate
 @heynixie/kernel OperationsOf['kernel.activity'].records.shortID

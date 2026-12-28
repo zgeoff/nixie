@@ -1,4 +1,4 @@
-import type { ReadTx, SubjectRef } from '@heynixie/kernel';
+import type { ReadTx } from '@heynixie/kernel';
 import { FILES_SERVICE, PICTURE_TYPES } from '../constants.ts';
 import type { FilesScope, ListedFile } from '../types.ts';
 import { findSavedPayload } from './find-saved-payload.ts';
@@ -7,7 +7,6 @@ export interface FilePageRequest {
   readonly kind?: 'image' | 'other' | undefined;
   readonly feature?: string | undefined;
   readonly file?: string | undefined;
-  readonly madeWith?: SubjectRef | undefined;
   readonly limit: number;
   readonly after?: number | undefined;
 }
@@ -20,13 +19,13 @@ export interface FilePage {
 }
 
 // One page of the saved files, the last saved first. Your uploads and damaged files show only when
-// the request names a file or what made it. A damaged file is dropped after the page is cut, so a
+// the request names a file. A damaged file is dropped after the page is cut, so a
 // page can hold fewer files than the limit and still have a next one.
 export async function readFilePage(
   tx: ReadTx<FilesScope>,
   request: FilePageRequest,
 ): Promise<FilePage> {
-  const isNamed = request.file !== undefined || request.madeWith !== undefined;
+  const isNamed = request.file !== undefined;
 
   let query = tx.db
     .selectFrom('files_files')
@@ -50,12 +49,6 @@ export async function readFilePage(
 
   if (request.file !== undefined) {
     query = query.where('file_id', '=', request.file);
-  }
-
-  if (request.madeWith !== undefined) {
-    query = query
-      .where('made_with_type', '=', request.madeWith.type)
-      .where('made_with_id', '=', request.madeWith.id);
   }
 
   if (request.after !== undefined) {

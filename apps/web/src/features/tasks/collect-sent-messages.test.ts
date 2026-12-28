@@ -71,7 +71,7 @@ test.each([
   { title: 'that the task refused', overrides: { result: 'refused' as const } },
   { title: 'that you rejected', overrides: { result: 'rejected' as const } },
   { title: 'whose words were forgotten', overrides: { summary: null } },
-  { title: 'that names no task', overrides: { sources: 'untraced' as const } },
+  { title: 'that names no task', overrides: { sources: [] } },
   { title: 'that you sent on a page', overrides: { cause: [] } },
   {
     title: 'that another subject with the ID of the conversation caused',

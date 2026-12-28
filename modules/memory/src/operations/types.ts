@@ -15,7 +15,6 @@ export interface MemoryParts extends Pick<
   | 'probeOwnMessage'
   | 'probeOwnTurn'
   | 'readOwnNotesGrant'
-  | 'scrubText'
 > {
   readonly items: MemoryItems;
   readonly labels: MemoryLabels;

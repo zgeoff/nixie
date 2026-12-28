@@ -65,7 +65,7 @@ export interface ActionRecord {
     readonly atMs: number;
   }[];
   readonly reads: readonly SubjectRef[];
-  readonly sources: readonly SubjectRef[] | 'untraced';
+  readonly sources: readonly SubjectRef[];
 
   // preparing for an action under way that nothing has settled.
   readonly result: ActionResult['kind'] | 'preparing';
@@ -85,6 +85,5 @@ export interface ActionRecord {
 
     // The time to send it had passed.
     readonly tooLate?: true;
-    readonly sources: readonly SubjectRef[];
   }[];
 }

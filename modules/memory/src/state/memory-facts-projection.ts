@@ -2,7 +2,7 @@ import { ERASED_KIND } from '@heynixie/events';
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import { parseVersionsClear } from '@heynixie/versions';
 import type { Transaction } from 'kysely';
-import { CITES_ROLE, EDITED_KIND, MEMORY_ITEM_TYPE, WRITTEN_KIND } from '../constants.ts';
+import { EDITED_KIND, MEMORY_ITEM_TYPE, WRITTEN_KIND } from '../constants.ts';
 import type { MemoryOwnTables, MemoryTables } from '../types.ts';
 import { parseMemoryClear } from './parse-memory-clear.ts';
 import type { ParsedClear } from './parse-memory-clear.ts';
@@ -19,17 +19,16 @@ const MEMORY_ITEM_KINDS = [
 ];
 
 // Reads only the envelope, never a payload or the clock, so a rebuild gives the same rows. Each
-// version's clear facts and what it cites, and each change that was made here. An imported change
+// version's clear facts, and each change that was made here. An imported change
 // already happened elsewhere, so it is no news and gives no notice.
 export const memoryFactsProjection: Projection<MemoryTables> = {
   name: 'facts',
-  version: 6,
+  version: 7,
   kinds: [...MEMORY_ITEM_KINDS, ERASED_KIND],
   reset: async (db) => {
     const own = toOwnTables(db);
 
     await own.deleteFrom('memory_facts').execute();
-    await own.deleteFrom('memory_citations').execute();
     await own.deleteFrom('memory_changes').execute();
   },
   apply: async (db, event) => {
@@ -105,23 +104,6 @@ async function writeVersionFacts(
     })
     .onConflict((conflict) => conflict.columns(['item_id', 'version']).doNothing())
     .execute();
-
-  const cited = event.references.filter((reference) => reference.role === CITES_ROLE);
-
-  if (cited.length > 0) {
-    await db
-      .insertInto('memory_citations')
-      .values(
-        cited.map((reference) => ({
-          item_id: event.subject.id,
-          version: clear.version,
-          source_type: reference.target.type,
-          source_id: reference.target.id,
-        })),
-      )
-      .onConflict((conflict) => conflict.doNothing())
-      .execute();
-  }
 }
 
 // An erased change leaves no notice and no news. An erased version leaves no facts, so nothing about
@@ -135,12 +117,10 @@ async function forgetMemoryEvent(
   if (envelope.kind === WRITTEN_KIND || envelope.kind === EDITED_KIND) {
     const clear = parseVersionsClear(envelope.kind, envelope.clear);
 
-    for (const table of ['memory_facts', 'memory_citations'] as const) {
-      await db
-        .deleteFrom(table)
-        .where('item_id', '=', envelope.subject.id)
-        .where('version', '=', clear.version)
-        .execute();
-    }
+    await db
+      .deleteFrom('memory_facts')
+      .where('item_id', '=', envelope.subject.id)
+      .where('version', '=', clear.version)
+      .execute();
   }
 }

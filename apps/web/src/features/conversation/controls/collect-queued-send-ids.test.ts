@@ -6,14 +6,14 @@ test('it collects the queued sends, and leaves the ones that began or ended', ()
   const sendIDs = collectQueuedSendIDs([
     buildMockActionRecord({
       sends: [
-        { sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] },
-        { sendID: 'send-2', outcome: 'pending', state: 'attempting', sources: [] },
+        { sendID: 'send-1', outcome: 'pending', state: 'queued' },
+        { sendID: 'send-2', outcome: 'pending', state: 'attempting' },
       ],
     }),
     buildMockActionRecord({
       sends: [
-        { sendID: 'send-3', outcome: 'done', sources: [] },
-        { sendID: 'send-4', outcome: 'pending', state: 'queued', sources: [] },
+        { sendID: 'send-3', outcome: 'done' },
+        { sendID: 'send-4', outcome: 'pending', state: 'queued' },
       ],
     }),
   ]);

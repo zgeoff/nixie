@@ -70,13 +70,6 @@ export interface ChangesTable {
   readonly is_news: 0 | 1;
 }
 
-interface CitationsTable {
-  readonly item_id: string;
-  readonly version: number;
-  readonly source_type: string;
-  readonly source_id: string;
-}
-
 // How often a fact came up, and when it last did by any way but its ID.
 export interface UsageTable {
   readonly item_id: string;
@@ -110,7 +103,6 @@ export interface MemoryOwnTables {
   readonly memory_scores: ScoresTable;
   readonly memory_facts: FactsTable;
   readonly memory_changes: ChangesTable;
-  readonly memory_citations: CitationsTable;
   readonly memory_usage: UsageTable;
   readonly memory_held: HeldTable;
 }

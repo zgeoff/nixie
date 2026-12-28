@@ -121,6 +121,13 @@ export interface Origin {
   readonly hash?: string;
 }
 
+export interface SourceControlProps {
+  readonly subject: SubjectRef;
+  readonly shownBy: OperationName;
+  readonly result?: unknown;
+  readonly onForgotten?: (id: string) => void;
+}
+
 // A thread as a message from it shows it.
 export interface SourceThread {
   readonly threadID: string;
@@ -232,6 +239,9 @@ export interface WebModule<Feature extends string> {
   // This module's own forget of a subject whose type its subjects name. Left out, the page runs
   // kernel.forget.
   readonly forgets?: (subject: SubjectRef) => ForgetCall<Feature>;
+
+  // A separate control for the source of a file or a tool result.
+  readonly SourceControl?: ComponentType<SourceControlProps>;
 
   // What this module can say of where a file came from. null for nothing.
   readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<Origin | null>;

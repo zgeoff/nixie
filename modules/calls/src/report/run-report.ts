@@ -122,7 +122,7 @@ async function readUnheard(
   const unheard: string[] = [];
 
   for (const message of messages) {
-    const isErased = await tx.readIsErased({ type: 'threads.message', id: message.id }, 0);
+    const isErased = await tx.readIsErased({ type: 'threads.message', id: message.id });
 
     if (!isErased && !CALL_MESSAGE_TYPES.brief.is(message)) {
       const line = await readLineWords(parts, tx.wired, message, threadID);

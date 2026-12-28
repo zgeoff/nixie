@@ -1180,7 +1180,7 @@ test('it refuses to forget a session, and names devices as what ends it', async 
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { code: 'never-forgotten', subject, endedBy: 'devices' },
-    sentence: `nixie can't forget devices.session ${tablet.sessionID}, because it must be ended. The devices feature ends it.`,
+    sentence: `Use the devices feature to remove devices.session ${tablet.sessionID}. If you left it out, install it again first.`,
   });
 });
 

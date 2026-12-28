@@ -250,7 +250,7 @@ test('it holds the stop until the actions it cancels load, and loads them again 
     buildMockActionRecord({
       operation: 'mail.send',
       cause: [ctx.conversation],
-      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued' }],
     }),
   ]);
 
@@ -269,13 +269,13 @@ test('it holds the conversation, stops its own sends that it listed, and ends ea
       id: 'action-1',
       operation: 'mail.send',
       cause: [ctx.conversation],
-      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued' }],
     }),
     buildMockActionRecord({
       id: 'action-2',
       operation: 'calendar.create',
       cause: [{ type: 'threads.thread', id: 'task-1' }],
-      sends: [{ sendID: 'send-2', outcome: 'pending', state: 'queued', sources: [] }],
+      sends: [{ sendID: 'send-2', outcome: 'pending', state: 'queued' }],
     }),
   ]);
 
@@ -602,7 +602,7 @@ test('it asks again when a send joined the queue while the confirmation was open
     buildMockActionRecord({
       operation: 'mail.send',
       cause: [ctx.conversation],
-      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
+      sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued' }],
     }),
   ]);
 

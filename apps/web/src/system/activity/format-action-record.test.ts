@@ -17,7 +17,7 @@ test('it shows who ran an action, its operation and how it ended', () => {
       'actor-owner',
       new Map([['actor-assistant', 'nixie']]),
     ),
-  ).toStrictEqual({ who: 'nixie', what: 'garden.water → done', rulings: [], marks: [] });
+  ).toStrictEqual({ who: 'nixie', what: 'garden.water → done', rulings: [] });
 });
 
 test('it shows each ruling with the items it credits', () => {
@@ -50,7 +50,6 @@ test('it shows each ruling with the items it credits', () => {
         credits: [{ type: 'rules.rule', id: 'rule-1' }],
       },
     ],
-    marks: [],
   });
 });
 
@@ -74,7 +73,6 @@ test('it says which earlier question a rejection came from, and that this call a
     who: 'nixie',
     what: 'garden.water → rejected, as you declined this same action earlier in this run (qst_7k2m)',
     rulings: [{ verdict: 'would ask you', text: 'watering the lawn asks first', credits: [] }],
-    marks: [],
   });
 });
 
@@ -87,7 +85,7 @@ test.each([
 ] as const)('it reads sends that ended %p as %p', (outcomes, expected) => {
   const record = buildMockActionRecord({
     result: 'sent',
-    sends: outcomes.map((outcome, index) => ({ sendID: `send-${index}`, outcome, sources: [] })),
+    sends: outcomes.map((outcome, index) => ({ sendID: `send-${index}`, outcome })),
   });
 
   expect(formatActionRecord(record, 'actor-owner', new Map()).what).toBe(
@@ -98,7 +96,7 @@ test.each([
 test('it reads a send that was too late to start as not sent', () => {
   const record = buildMockActionRecord({
     result: 'sent',
-    sends: [{ sendID: 'send-1', outcome: 'failed', tooLate: true, sources: [] }],
+    sends: [{ sendID: 'send-1', outcome: 'failed', tooLate: true }],
   });
 
   expect(formatActionRecord(record, 'actor-owner', new Map()).what).toBe(
@@ -111,7 +109,7 @@ test.each(['abandoned', 'failed'] as const)(
   (outcome) => {
     const record = buildMockActionRecord({
       result: 'sent',
-      sends: [{ sendID: 'send-1', outcome, mayHaveGone: true, sources: [] }],
+      sends: [{ sendID: 'send-1', outcome, mayHaveGone: true }],
     });
 
     expect(formatActionRecord(record, 'actor-owner', new Map()).what).toBe(
@@ -119,14 +117,6 @@ test.each(['abandoned', 'failed'] as const)(
     );
   },
 );
-
-test('it marks an action whose sources nixie could not trace', () => {
-  const record = buildMockActionRecord({ sources: 'untraced' });
-
-  expect(formatActionRecord(record, 'actor-owner', new Map()).marks).toStrictEqual([
-    'sources untraced',
-  ]);
-});
 
 test('it shows a ruling once when a later check rules the same way, and again when one differs', () => {
   const record = buildMockActionRecord({

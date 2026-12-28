@@ -15,7 +15,7 @@ export function describeForgetRefusal(refusal: ForgetRefusal): string {
     .with(
       { code: 'never-forgotten' },
       (ended) =>
-        `nixie can't forget ${type} ${id}, because it must be ended. The ${ended.endedBy} feature ends it.`,
+        `Use the ${ended.endedBy} feature to remove ${type} ${id}. If you left it out, install it again first.`,
     )
     .exhaustive();
 }

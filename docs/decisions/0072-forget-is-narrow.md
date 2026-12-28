@@ -14,6 +14,9 @@ An item includes its versions, private files, search entries and embeddings. The
 item's own work. Forgetting a reminder cancels its schedule. A message it delivered yesterday stays
 in the conversation.
 
+If you leave a feature out, reinstall it before you forget an item it owns. Only that feature knows
+how to finish its work, such as revoking a sign-in.
+
 Other records keep their own contents. The assistant can still read the same words in a transcript,
 a tool result or a saved request. A queued send can still deliver them. You may still have copies in
 manual backups and exports. nixie refreshes managed backups after a forget. You control the store

@@ -4,8 +4,6 @@ import { MOMENTS_CLEAR_KEY } from '../constants.ts';
 
 const stretchFacts = z.object({
   threadID: z.string(),
-  firstSeq: z.int(),
-  lastSeq: z.int(),
   reflectionCount: z.int(),
 });
 

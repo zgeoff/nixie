@@ -269,7 +269,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
 
     probeHeld: (tx, subject) => probeHeld(tx, subject),
 
-    readLastForgetSeq: (tx, types) => readLastForgetSeq(tx, types),
+    readLastForgetSeq,
     readIsWhole: (tx, owner, names) => {
       const missing = names.find(
         (name) => !projections.some((held) => held.owner === owner && held.name === name),
@@ -349,7 +349,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
       return readDamageAsValue(() => readAttachmentOf(tx, keyRing, attachmentID));
     },
 
-    readIsErased: (tx, subject, afterSeq) => readIsErased(tx, subject, afterSeq),
+    readIsErased,
 
     readHeadSeq: async (tx) => {
       const row = await EVENTS_OWNER.toTables(tx)

@@ -23,7 +23,7 @@ test.each([
     name: 'a send under way',
     record: buildMockActionRecord({
       result: 'sending',
-      sends: [{ sendID: 'send-1', outcome: 'pending', sources: [] }],
+      sends: [{ sendID: 'send-1', outcome: 'pending' }],
     }),
     expected: false,
   },
@@ -31,7 +31,7 @@ test.each([
     name: 'a send with an unknown end',
     record: buildMockActionRecord({
       result: 'sent',
-      sends: [{ sendID: 'send-1', outcome: 'unknown', sources: [] }],
+      sends: [{ sendID: 'send-1', outcome: 'unknown' }],
     }),
     expected: false,
   },
@@ -39,7 +39,7 @@ test.each([
     name: 'a send that failed',
     record: buildMockActionRecord({
       result: 'sent',
-      sends: [{ sendID: 'send-1', outcome: 'failed', sources: [] }],
+      sends: [{ sendID: 'send-1', outcome: 'failed' }],
     }),
     expected: true,
   },

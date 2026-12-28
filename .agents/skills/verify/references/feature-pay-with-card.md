@@ -18,7 +18,7 @@ lists what nixie bought.
   field.
 - page: "Wallet" shows a month's total for each card and each shop, then the purchases. "Never
   charged" on an unconfirmed purchase takes it out of the totals.
-- forget: on a payment in the conversation, the user forgets what it bought. The amounts stay.
+- forget: forget an item in Wallet and check that the amounts stay.
 - cancel: the assistant marks a repeating purchase as cancelled.
 
 ## How a user reaches it
@@ -91,9 +91,8 @@ ID in what the model received. Then queue
 `--tool-calls '{"calls":[{"name":"wallet_cancel","input":{"purchaseID":"<purchase>"}}]}'`, and check
 `cancelled_at_ms` in `wallet_purchases`.
 
-To forget, stay on the conversation after a payment. Open the turn's line of tools, then the tool
-that starts with "Pay 8.00 EUR". Press "Forget" below its result, then "Forget for good". "Wallet"
-then lists the purchase as "Something you forgot", with its amounts.
+Open "Wallet" and find the purchase you made. Press "Forget item" on its row and confirm with
+"Forget for good". Check that you still see the shop and amounts without the item.
 
 For an error of the shop, use `https://tide-shop.example/checkout?way=declined`. The shop takes no
 money and asks for a card again, so the payment ends as unconfirmed. Press "Never charged" on the

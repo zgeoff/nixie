@@ -299,7 +299,7 @@ export interface EventLog {
   ) => Promise<EraseResult>;
 
   // The seq of the log's record of the last forget, or 0 when nothing was ever forgotten.
-  readLastForgetSeq: (tx: ReadTransaction, types?: readonly string[]) => Promise<number>;
+  readLastForgetSeq: (tx: ReadTransaction) => Promise<number>;
 
   // Whether each named table projection of the owner holds every event of its kinds. false from the
   // write in which one skipped an event, until a start rebuilds it whole. Throws for a name that the
@@ -327,9 +327,8 @@ export interface EventLog {
   ) => Promise<ReadonlyMap<string, PayloadRead>>;
   readAttachment: (tx: ReadTransaction, attachmentID: string) => Promise<AttachmentRead>;
 
-  // True when the subject has events, every one is erased, and not all were dropped. With afterSeq,
-  // true only when one of them was erased after that seq, so it still had words then.
-  readIsErased: (tx: ReadTransaction, subject: SubjectRef, afterSeq?: number) => Promise<boolean>;
+  // True when the subject has events, every one is erased, and not all were dropped.
+  readIsErased: (tx: ReadTransaction, subject: SubjectRef) => Promise<boolean>;
 
   // The seq of the newest event, erased events and the log's own records included, or 0 when the
   // log is empty.

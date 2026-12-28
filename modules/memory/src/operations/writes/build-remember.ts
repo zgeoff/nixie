@@ -22,9 +22,7 @@ import { readSourceFields } from './read-source-fields.ts';
 
 const NAME = 'memory.remember';
 
-// Each cited subject gets a cites reference, which copies no text, so forgetting it leaves the
-// item and shows the source as forgotten. A pin set here goes in the write itself, so it gives no
-// notice of its own, and undoing the remember retires the item.
+// A pin set here goes in the write itself, so it gives no separate notice.
 export function buildRemember(
   parts: MemoryParts,
 ): Operation<

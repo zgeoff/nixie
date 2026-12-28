@@ -190,17 +190,26 @@ test('#kernel.forget refuses a subject that only the cause of an action names', 
   });
 });
 
-test('it forgets a subject that must be ended once its feature is left out, so nobody keeps it for good', async () => {
-  const ctx = await setupTest({ forget: 'never' });
-  const planted = await ctx.plant('herbs');
-  const without = await ctx.restartWithNoGarden();
+test.each(['never', 'plain', 'widens'] as const)(
+  'it requires the absent owner before forgetting its %s subject or action',
+  async (forget) => {
+    const ctx = await setupTest({ forget });
+    const planted = await ctx.plant('herbs');
+    const without = await ctx.restartWithNoGarden();
 
-  const forgotten = await without.act('kernel.forget', {
-    subject: { type: 'garden.bed', id: planted.value.bedID },
-  });
+    const forgotten = await without.act('kernel.forget', {
+      subject: { type: 'garden.bed', id: planted.value.bedID },
+    });
 
-  expect(forgotten.kind).toBe('done');
-});
+    const action = await without.act('kernel.forget', {
+      subject: { type: 'kernel.action', id: planted.actionID },
+    });
+
+    const refused = { kind: 'refused', refusal: { code: 'never-forgotten', endedBy: 'garden' } };
+
+    expect([forgotten, action]).toMatchObject([refused, refused]);
+  },
+);
 
 test('it refuses at run time what became unremovable after the ask, with the same sentence', async () => {
   const ctx = await setupTest();
@@ -231,7 +240,7 @@ test('it refuses at run time what became unremovable after the ask, with the sam
     seenDescriptionVersion: question.description.version,
   });
 
-  const sentence = `nixie can't forget garden.bed ${subject.id}, because it must be ended. The garden feature ends it.`;
+  const sentence = `Use the garden feature to remove garden.bed ${subject.id}. If you left it out, install it again first.`;
   const atRun = answered.kind === 'done' ? answered.value : null;
 
   const refused = {

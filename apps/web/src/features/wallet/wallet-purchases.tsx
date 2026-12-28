@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -14,7 +14,7 @@ export type WalletPurchasesProps = Pick<WalletModuleOptions, 'linkPayer'>;
 export function WalletPurchases(props: WalletPurchasesProps): ReactNode {
   const nixie = useNixieClient();
   const [visitID] = useState(() => crypto.randomUUID());
-  const read = useQuery(buildPurchasesQuery(nixie, visitID));
+  const read = useInfiniteQuery(buildPurchasesQuery(nixie, visitID));
 
   if (read.isError) {
     return (
@@ -32,22 +32,42 @@ export function WalletPurchases(props: WalletPurchasesProps): ReactNode {
     return <p className={pageStyles.muted}>Loading the purchases…</p>;
   }
 
-  if (read.data.purchases.length === 0) {
+  const purchases = read.data.pages.flatMap((page) => page.purchases);
+
+  if (purchases.length === 0) {
     return <p>nixie has made no purchase yet.</p>;
   }
 
-  const details = new Map(read.data.page?.details.map((detail) => [detail.purchaseID, detail]));
+  const details = new Map(
+    read.data.pages
+      .flatMap((page) => page.page?.details ?? [])
+      .map((detail) => [detail.purchaseID, detail]),
+  );
 
   return (
-    <ul aria-label="Purchases" className={pageStyles.list}>
-      {read.data.purchases.map((purchase) => (
-        <PurchaseRow
-          detail={details.get(purchase.purchaseID) ?? null}
-          key={purchase.purchaseID}
-          linkPayer={props.linkPayer}
-          purchase={purchase}
-        />
-      ))}
-    </ul>
+    <>
+      <ul aria-label="Purchases" className={pageStyles.list}>
+        {purchases.map((purchase) => (
+          <PurchaseRow
+            detail={details.get(purchase.purchaseID) ?? null}
+            key={purchase.purchaseID}
+            linkPayer={props.linkPayer}
+            purchase={purchase}
+          />
+        ))}
+      </ul>
+      {read.hasNextPage ? (
+        <button
+          className={pageStyles.button}
+          type="button"
+          disabled={read.isFetching}
+          onClick={() => {
+            void read.fetchNextPage();
+          }}
+        >
+          Older purchases
+        </button>
+      ) : null}
+    </>
   );
 }
