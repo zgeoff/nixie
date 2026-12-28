@@ -1,8 +1,4 @@
-import { readInstalledStore } from './read-installed-store.ts';
 import { writeStoreCopy } from './write-store-copy.ts';
-
-// Prepare the default install while test files load, before the first test's budget starts.
-await readInstalledStore();
 
 export interface InstalledStore {
   readonly dataPath: string;
