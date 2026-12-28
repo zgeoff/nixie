@@ -11,6 +11,7 @@ import { createLiveFeeds } from '@heynixie/http-surface';
 import { field } from '@heynixie/kernel';
 import type { WiredReadPort } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
+import { screenMessage } from '@heynixie/screen-page';
 import { openNodeFolder } from '@heynixie/store-sqlite';
 import {
   openInlineStore,
@@ -18,6 +19,7 @@ import {
   throwHookFailure,
 } from '@heynixie/store-sqlite/test-utils';
 import { createTestLockClient } from '@heynixie/vault/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { makeStopHost } from '../loop/test-utils/make-stop-host.ts';
@@ -31,14 +33,14 @@ import { copyImportedJourneyStore } from './copy-imported-journey-store.ts';
 import { createTestStack } from './create-test-stack.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 
-export async function startImportedHistory() {
+export async function startImportedHistory(variant: 'combined' | 'journey' = 'combined') {
   const stack = createTestStack();
 
   const folder = await mkdtemp(join(tmpdir(), 'imported-history-'));
 
   stack.defer(() => rm(folder, { recursive: true, force: true }));
 
-  const store = await copyImportedJourneyStore(folder, 'combined');
+  const store = await copyImportedJourneyStore(folder, variant);
 
   const filesDir = join(folder, 'files');
 
@@ -111,6 +113,20 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
     invariant(after.kind === 'done', `the read ended ${after.kind}`);
 
     return after.value.find((one) => one.messageID === messageID)?.state;
+  };
+
+  const readFileBytes = async (shortID: string) => {
+    const subject = await nixie.host.shortIDs.resolve(shortID);
+
+    invariant(subject !== null, `no imported file ${shortID}`);
+
+    const opened = await nixie.you.actByName('files.open', { file: subject.id });
+
+    invariant(opened.kind === 'done', `the open ended ${opened.kind}`);
+
+    const read = await nixie.files.readOpened(subject.id);
+
+    return read.kind === 'read' ? read.bytes : read.kind;
   };
 
   return {
@@ -222,19 +238,11 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
       return files.reader.readInfo(threadID, subject.id);
     },
 
-    // Reads an opened file by its original short ID, as the web route does.
+    readFileBytes,
     readFileText: async (shortID: string) => {
-      const subject = await nixie.host.shortIDs.resolve(shortID);
+      const bytes = await readFileBytes(shortID);
 
-      invariant(subject !== null, `no imported file ${shortID}`);
-
-      const opened = await nixie.you.actByName('files.open', { file: subject.id });
-
-      invariant(opened.kind === 'done', `the open ended ${opened.kind}`);
-
-      const read = await nixie.files.readOpened(subject.id);
-
-      return read.kind === 'read' ? new TextDecoder().decode(read.bytes) : read.kind;
+      return bytes instanceof Uint8Array ? new TextDecoder().decode(bytes) : bytes;
     },
     readMoment: async (shortID: string) => {
       const subject = await nixie.host.shortIDs.resolve(shortID);
@@ -286,6 +294,73 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
       const forgotten = await nixie.you.act('conversation.forget', { messageID });
 
       invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+    },
+
+    openWidget: async (instanceID: string) => {
+      const session = await signInDevice(nixie, 'Desk');
+
+      const sessionID = session.sessionID;
+      const browser = nixie.youOn(sessionID);
+
+      const viewed = await browser.actByName('screens.view', {});
+
+      invariant(viewed.kind === 'done', `the view ended ${viewed.kind}`);
+
+      const screenID = z.object({ screenID: z.string() }).parse(viewed.value).screenID;
+
+      const layout = await browser.actByName('screens.set-layout', {
+        screenID,
+        columns: ['1fr'],
+        rows: ['1fr'],
+        regions: [{ region: 'main', column: 1, row: 1 }],
+      });
+
+      invariant(layout.kind === 'done', `the layout ended ${layout.kind}`);
+
+      const placed = await browser.actByName('screens.place', {
+        screenID,
+        region: 'main',
+        instanceID,
+      });
+
+      invariant(placed.kind === 'done', `the placement ended ${placed.kind}`);
+
+      let path: string | undefined;
+
+      const handlers = nixie.screens.view.open(
+        { screenID },
+        {
+          sessionID,
+          send: (data) => {
+            const message = screenMessage.parse(JSON.parse(String(data)));
+
+            if (message.kind === 'scene') {
+              path = message.scene.layout?.regions[0]?.page?.path;
+            }
+
+            return true;
+          },
+          readWaitingBytes: () => 0,
+          close: () => {},
+        },
+      );
+
+      stack.defer(() => {
+        handlers.closed();
+      });
+
+      const address = await waitFor(() => {
+        invariant(path !== undefined && path !== '', 'the widget has no page');
+
+        return path;
+      });
+
+      const folder = address.slice(0, address.indexOf('/'));
+
+      return {
+        page: await nixie.screens.page.answer(address, { origin }),
+        read: (file: string) => nixie.screens.page.answer(`${folder}/${file}`, { origin }),
+      };
     },
 
     readPublishedRevision: async (widgetID: string) => {

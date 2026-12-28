@@ -82,7 +82,7 @@ test('it shows imported memory, public notes and conversation before the model r
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
-  const origin = await ctx.readOrigin(imported.dataPath);
+  const activatedImport = await ctx.readOrigin(imported.dataPath);
   const served = await ctx.start(imported, 0);
   const laptop = await served.enrol('Laptop');
 
@@ -98,7 +98,7 @@ test('it shows imported memory, public notes and conversation before the model r
   const reads = JSON.stringify([recalled, notes, conversation]);
 
   expect({
-    origin: origin.kind,
+    activatedImport,
     memory: readRecalled(recalled)
       .items.map((item) => [item.text, item.state, item.isPinned])
       .toSorted((left, right) => (String(left) < String(right) ? -1 : 1)),
@@ -111,7 +111,7 @@ test('it shows imported memory, public notes and conversation before the model r
     hasKeptMessage: reads.includes(reachable.messages.kept),
     sentinels: reachable.sentinels.filter((sentinel) => reads.includes(sentinel)),
   }).toStrictEqual({
-    origin: 'imported',
+    activatedImport: true,
     memory: [
       [reachable.memory.retired, 'retired', false],
       [reachable.memory.active, 'active', false],
@@ -129,7 +129,7 @@ test('it keeps you signed in with the same user ID after an imported store resta
 
   const ownerID = '5846ae12-9b9a-4e11-a626-16ef25970908';
 
-  const origin = await ctx.readOrigin(imported.dataPath);
+  const activatedImport = await ctx.readOrigin(imported.dataPath);
   const first = await ctx.start(imported, 0);
   const laptop = await first.enrol('Laptop');
   const before = await first.client(laptop.token).session.current({});
@@ -142,8 +142,8 @@ test('it keeps you signed in with the same user ID after an imported store resta
 
   invariant(rules.kind === 'done');
 
-  expect({ origin: origin.kind, before, after }).toStrictEqual({
-    origin: 'imported',
+  expect({ activatedImport, before, after }).toStrictEqual({
+    activatedImport: true,
     before: {
       sessionID: laptop.sessionID,
       sessionKind: 'app',

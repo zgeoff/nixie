@@ -133,5 +133,3 @@ export const guestAsk = z.discriminatedUnion('kind', [
 ]);
 
 export type GuestAsk = z.infer<typeof guestAsk>;
-
-export type AskKind = GuestAsk['kind'];

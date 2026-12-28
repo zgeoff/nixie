@@ -15,23 +15,24 @@ test('it keeps the pending offer after forgetting and rebuilding', async () => {
       buildGrantOffersMigration(),
     ]),
     projection: buildGrantOffersProjection(),
-    readRows: (db) => db.selectFrom('rules_grant_offers').select('offer_id').execute(),
+    readRows: (db) => db.selectFrom('rules_grant_offers').select(['offer_id', 'cause']).execute(),
   });
 
   const subject = { type: 'rules.grant-offer', id: 'item-1' };
+  const restored = { operations: ['operation-fingerprint'], places: ['place-fingerprint'] };
 
   await ctx.append(
     {
       kind: 'rules.grant-offered',
       subject,
-      clear: { subjectType: 'tasks.task', subjectID: 'task-1', cause: [] },
+      clear: { subjectType: 'tasks.task', subjectID: 'task-1', cause: [], restored },
     },
     1000,
   );
 
   await ctx.erase({ subject });
 
-  const kept = [{ offer_id: subject.id }] as const;
+  const kept = [{ offer_id: subject.id, cause: JSON.stringify({ cause: [], restored }) }] as const;
 
   const rows = await ctx.readLiveAndRebuilt();
 

@@ -1,8 +1,7 @@
 export const SANDBOXES_SERVICE = 'sandboxes';
 
-// The worker that asks the sandbox host whether it still answers, and its name in a failure.
+// The worker that asks the sandbox host whether it still answers.
 export const HOST_WORKER_NAME = 'host';
-export const SANDBOX_HOST_WORKER = `${SANDBOXES_SERVICE}.${HOST_WORKER_NAME}`;
 export const SANDBOX_SUBJECT_TYPE = 'sandboxes.sandbox';
 
 // The records of a sandbox's life. began is its create, and gone its destroy.

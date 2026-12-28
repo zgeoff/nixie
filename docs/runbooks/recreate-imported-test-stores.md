@@ -1,13 +1,14 @@
 # Recreate the imported test stores
 
 The test stores live in
-[the imported fixtures folder](../../apps/nixie/src/test-utils/fixtures/imported/).
+[the imported fixtures folder](../../apps/nixie/src/test-utils/fixtures/imported/). All 3 stores use
+32 zero bytes as the test root key.
 
-At commit `d1cedbd358a99ae9d4e0e94eacd32cab72e14921`, the retired importer wrote these two SQLite
-stores from the synthetic journey fixtures. Both use 32 zero bytes as the test root key. `empty`
-keeps the original actor IDs and starter rules. `journey` holds invented garden records and two
-stand-in accounts so a task can distinguish them. Check `reachable.json` for what the test can read
-and which erased texts must stay absent.
+At commit `d1cedbd358a99ae9d4e0e94eacd32cab72e14921`, the retired importer wrote the `empty` and
+`journey` SQLite stores from the synthetic journey fixtures. `empty` keeps the original actor IDs
+and starter rules. `journey` holds invented garden records and two stand-in accounts so a task can
+distinguish them. Check `reachable.json` for what the test can read and which erased texts must stay
+absent.
 
 The same importer wrote `combined` and the sealed files in `files/` from synthetic test records. Its
 passkey belongs to the test authenticator at `nixie.example`. The authenticator builds its signing
@@ -82,9 +83,9 @@ WHERE subject_type = 'files.file' AND feature = 'images' AND media_type = 'image
 ```
 
 5. Check that both meter files share one code run and the second query finds one photo. In
-   `start-imported-history.test.ts`, compare the code run ID and the photo's short ID with those in
-   the test that forgets the code run. Update either ID that changed.
+   `start-imported-history.test.ts`, set `runID` to the shared `run_id` and `photoFile` to the
+   photo's `short_id`.
 6. In the imported fixtures folder, replace `combined.db.gz` and replace `files/` with the generated
-   `v2-files/` folder. The store names the files by their generated IDs.
+   `v2-files/` folder. Keep the generated file names so the store can find the files.
 7. From the current repo root, run
    `bun run test apps/nixie/src/test-utils/start-imported-history.test.ts`.

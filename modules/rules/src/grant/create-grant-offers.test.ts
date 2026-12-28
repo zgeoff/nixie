@@ -26,7 +26,17 @@ async function setupTest() {
   });
 
   const stopBed = kit.port((tx, id: string) => tx.stopCause({ type: 'garden.bed', id }));
-  const garden = kit.feature({ operations: { 'garden.sow': work, 'garden.dig': work } });
+
+  const garden = kit.feature({
+    operations: {
+      'garden.sow': work,
+      'garden.dig': work,
+      'garden.weed': work,
+      'garden.plant': { ...work, effects: ['garden.plant', 'garden.dig'] },
+      'garden.browse': { ...work, effects: ['garden.browse', 'web.open'] },
+    },
+  });
+
   const web = buildTestFetch({ moves: new Map(), contacted: [] });
   const subject = { type: 'tasks.task', id: 'tidy' };
 
@@ -125,6 +135,10 @@ async function setupTest() {
     stopBed: (id: string) => testHost.host.writePorts((wired) => stopBed(wired, id)),
     trim: (grant: Grant) =>
       testHost.host.writePorts((wired) => rules.trimGrant(wired, subject, grant)),
+    settle: (grant: Grant, kept: Grant) =>
+      testHost.host.writePorts((wired) =>
+        rules.trimGrant(wired, subject, grant, [[Number.MAX_SAFE_INTEGER, kept]]),
+      ),
     writeRule: async (body: RuleBody) => {
       const written = await owner.act('rules.change', { kind: 'write', body });
 
@@ -161,6 +175,44 @@ async function setupTest() {
     },
   };
 }
+
+test.each([
+  { operation: 'garden.plant', effects: ['garden.plant', 'garden.dig'] },
+  { operation: 'garden.browse', effects: ['garden.browse'] },
+])('it restores only the approved tool and grantable effects for $operation', async (row) => {
+  const ctx = await setupTest();
+
+  const approved = { ...ctx.first, operations: ['garden.sow', row.operation] };
+
+  const current = {
+    ...approved,
+    operations: [...approved.operations, 'garden.dig', 'garden.weed'],
+    had: ctx.first,
+  };
+
+  await ctx.offer({ ...approved, operations: [...approved.operations, 'garden.weed'] });
+  await ctx.answer('approve');
+  await ctx.trim(approved);
+  await ctx.offer(current);
+  await ctx.answer('reject');
+  await ctx.settle(current, ctx.first);
+
+  const [card] = await ctx.runCards();
+
+  invariant(card?.description.kind === 'drawn', 'a card is open');
+
+  await ctx.answerSeen(card, 'approve');
+
+  const rules = await ctx.readRules();
+
+  expect({
+    added: card.description.value.fields.filter((field) => field.label === 'Added tools'),
+    effects: rules.map((body) => body?.effects),
+  }).toStrictEqual({
+    added: [{ label: 'Added tools', value: row.operation }],
+    effects: [[...row.effects], ['garden.sow']],
+  });
+});
 
 test('it opens no card, then or later, when a rule of yours refuses it', async () => {
   const ctx = await setupTest();

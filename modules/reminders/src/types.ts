@@ -23,7 +23,14 @@ export interface ReminderOptions {
 export interface ReminderPorts extends Pick<ReminderOptions, 'readZone' | 'minGapMinutes'> {
   readonly timers: Pick<
     FeatureTimers,
-    'at' | 'repeat' | 'cancel' | 'skip' | 'postpone' | 'checkPostpone' | 'readNext'
+    | 'at'
+    | 'repeat'
+    | 'cancel'
+    | 'skip'
+    | 'postpone'
+    | 'checkPostpone'
+    | 'readNext'
+    | 'isSameSchedule'
   >;
 }
 
