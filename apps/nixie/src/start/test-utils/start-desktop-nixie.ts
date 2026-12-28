@@ -4,7 +4,7 @@ import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import invariant from 'tiny-invariant';
 import type { NixieHost } from '../open-nixie-host.ts';
 import { startTestNixie } from './start-test-nixie.ts';
-import type { TestNixiePlan } from './start-test-nixie.ts';
+import type { TestNixiePlan } from './types.ts';
 
 // A desktop in memory needs no listening ports. Its guest releases the sandbox while the store is open.
 export async function startDesktopNixie(

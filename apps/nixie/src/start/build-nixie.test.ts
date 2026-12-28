@@ -11,8 +11,8 @@ import { buildNixie } from './build-nixie.ts';
 import { LONG_QUESTION_OPERATIONS, TASK_SETTING_TOOLS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
+import { buildTestNixie } from './test-utils/build-test-nixie.ts';
 import { listNixieTaskTools } from './test-utils/list-nixie-task-tools.ts';
-import { buildTestNixie } from './test-utils/start-test-nixie.ts';
 
 function setupTest() {
   return {

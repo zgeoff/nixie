@@ -17,7 +17,7 @@ import { startNixieHost, startWiredHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 import { signInDevice } from './test-utils/sign-in-device.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
-import type { AddToNixie } from './test-utils/start-test-nixie.ts';
+import type { AddToNixie } from './test-utils/types.ts';
 
 function setupTest() {
   const stack = new AsyncDisposableStack();

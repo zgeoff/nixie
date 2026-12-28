@@ -3,8 +3,8 @@ import { systemClock } from '@zgeoff/std';
 import { pickNixieTaskTools } from '../../loop/pick-nixie-task-tools.ts';
 import { systemIDs } from '../system-ids.ts';
 import { buildMockActors } from './build-mock-actors.ts';
-import { wireTestNixie } from './start-test-nixie.ts';
-import type { AddToNixie } from './start-test-nixie.ts';
+import type { AddToNixie } from './types.ts';
+import { wireTestNixie } from './wire-test-nixie.ts';
 
 // The tools that a task may be given in the standard distribution with no optional part, such as a code
 // runner, and with what the test adds. They come from the code that gives them to the tasks feature.
