@@ -21,12 +21,9 @@ import { createJourneyResponder } from './create-journey-responder.ts';
 import { createTestStack } from './create-test-stack.ts';
 import { readJourneyReachable } from './read-journey-reachable.ts';
 import { readJourneyStoreOrigin } from './read-journey-store-origin.ts';
-import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { readModelToolResult } from './read-model-tool-result.ts';
 import { startServedJourney } from './start-served-journey.ts';
-import type { ServedJourney, ServedJourneyOptions } from './start-served-journey.ts';
 import type { InstalledStore } from './write-installed-store.ts';
-import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 
 async function setupTest() {
@@ -43,8 +40,6 @@ async function setupTest() {
     copyImport: (variant: JourneyVariant) => copyImportedJourneyStore(folder, variant),
     readReachable: readJourneyReachable,
     readOrigin: readJourneyStoreOrigin,
-    writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, stack),
-    readTexts: readModelRequestTexts,
     readConversation: async (you: NixieHost['you']) => {
       const read = await you.act('conversation.read', {});
 
@@ -69,8 +64,8 @@ async function setupTest() {
 
       return { you: started.nixie.you, stop };
     },
-    start: async (store: InstalledStore, port: number, options: ServedJourneyOptions = {}) => {
-      const served = await startServedJourney(store, port, { clock, ...options });
+    start: async (store: InstalledStore, port: number) => {
+      const served = await startServedJourney(store, port, { clock });
 
       stack.defer(async () => {
         await served.stop();
@@ -545,26 +540,21 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
 
-  const model = await ctx.writeModel(
+  const model = createJourneyResponder(
     Array.from({ length: 8 }, (): JourneyTurn => () => ({
       blocks: [{ type: 'text', text: 'Noted.' }],
       stopReason: 'end_turn',
     })),
   );
 
-  const first = await ctx.start(imported, 0, { model });
-  const laptop = await first.enrol('Laptop');
+  const startedAtMs = Date.UTC(2026, 11, 16, 13);
 
-  const readTexts = async (served: ServedJourney) => {
-    const read = await served.client(laptop.token).act('conversation.read', {});
+  ctx.clock.advance(startedAtMs - ctx.clock.now());
 
-    return read.kind === 'done'
-      ? read.value.map((message) => (message.state === 'present' ? message.text : null))
-      : [];
-  };
+  const first = await ctx.startDirect(imported, model);
 
   const beforeRestart = await waitFor(async () => {
-    const texts = await readTexts(first);
+    const texts = await ctx.readConversation(first.you);
 
     expect(texts.at(-1)).toBe('Noted.');
 
@@ -573,14 +563,14 @@ test('it asks no questions and delivers each overdue reminder once across a rest
 
   await first.stop();
 
-  const second = await ctx.start(imported, first.port, { model });
+  const second = await ctx.startDirect(imported, model);
 
-  const you = second.client(laptop.token);
+  const you = second.you;
 
   await you.act('conversation.post', { text: 'Thanks.' });
 
   const afterRestart = await waitFor(async () => {
-    const texts = await readTexts(second);
+    const texts = await ctx.readConversation(you);
 
     expect(texts.slice(-2)).toStrictEqual(['Thanks.', 'Noted.']);
 
@@ -591,36 +581,153 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   const tasks = await you.act('tasks.list', {});
   const reminders = await you.act('reminders.list', {});
 
+  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+  invariant(tasks.kind === 'done', `the tasks list ended ${tasks.kind}`);
+  invariant(reminders.kind === 'done', `the reminders list ended ${reminders.kind}`);
+
   expect({
-    questions: questions.kind === 'done' ? questions.value : questions.kind,
-    taskNames:
-      tasks.kind === 'done'
-        ? tasks.value.tasks.map((task) => task.name ?? '').toSorted()
-        : tasks.kind,
-    reminders:
-      reminders.kind === 'done'
-        ? reminders.value.reminders.map((reminder) => [reminder.name, reminder.state])
-        : reminders.kind,
+    questions: questions.value,
+    tasks: tasks.value,
+    reminders: reminders.value,
     beforeRestart,
     afterRestart,
   }).toStrictEqual({
     questions: [],
-    taskNames: [reachable.tasks.held, reachable.tasks.open, reachable.job.name],
-    reminders: [
-      ['Chimney', 'scheduled'],
-      ['Plumber', 'delivered'],
-      ['Kiln', 'delivered'],
-      ['Bins', 'delivered'],
-      ['Starter', 'delivered'],
-    ],
+    tasks: {
+      tasks: [
+        {
+          taskID: expect.any(String),
+          name: reachable.tasks.held,
+          about: 'Read the mail from the nursery.',
+          state: 'waiting',
+          isOngoing: false,
+          isAsking: false,
+          isPausedByNixie: false,
+          startsOn: 'time.at',
+          startsWhen: 'once on Wed 1 Dec 2027 at 09:00 (UTC)',
+          triggerID: expect.any(String),
+          nextAtMs: Date.UTC(2027, 11, 1, 9),
+          tools: ['gmail_read'],
+          openActions: 0,
+          problem: null,
+          report: null,
+          run: null,
+          startedBy: null,
+          createdAtMs: expect.any(Number),
+          lastActiveAtMs: expect.any(Number),
+          endedAtMs: null,
+          waitsFor: [],
+          waitedForBy: [],
+        },
+        {
+          taskID: expect.any(String),
+          name: reachable.job.name,
+          about: 'Check the seed tray and note which seeds sprouted.',
+          state: 'waiting',
+          isOngoing: false,
+          isAsking: false,
+          isPausedByNixie: false,
+          startsOn: 'time.repeats',
+          startsWhen: 'A time comes again and again.',
+          triggerID: expect.any(String),
+          nextAtMs: Date.UTC(2026, 11, 19, 9),
+          tools: ['time_now'],
+          openActions: 0,
+          problem: null,
+          report: null,
+          run: null,
+          startedBy: null,
+          createdAtMs: expect.any(Number),
+          lastActiveAtMs: expect.any(Number),
+          endedAtMs: null,
+          waitsFor: [],
+          waitedForBy: [],
+        },
+        {
+          taskID: expect.any(String),
+          name: reachable.tasks.open,
+          about: 'Keep the count of the seed jars.',
+          state: 'waiting',
+          isOngoing: true,
+          isAsking: false,
+          isPausedByNixie: false,
+          startsOn: null,
+          startsWhen: null,
+          triggerID: null,
+          nextAtMs: null,
+          tools: ['time_now'],
+          openActions: 0,
+          problem: null,
+          report: null,
+          run: null,
+          startedBy: null,
+          createdAtMs: expect.any(Number),
+          lastActiveAtMs: expect.any(Number),
+          endedAtMs: null,
+          waitsFor: [],
+          waitedForBy: [],
+        },
+      ],
+      otherWork: [],
+    },
+    reminders: {
+      reminders: [
+        {
+          reminderID: expect.any(String),
+          name: 'Chimney',
+          note: 'Book the chimney sweep.',
+          timing: 'once on Tue 16 Mar 2027 at 00:00 (UTC)',
+          state: 'scheduled',
+          nextAtMs: Date.UTC(2027, 2, 16),
+          cameAtMs: [],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Plumber',
+          note: 'Call the plumber about the boiler.',
+          timing: 'once on Wed 16 Dec 2026 at 02:00 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Kiln',
+          note: 'Unload the kiln.',
+          timing: 'once on Wed 16 Dec 2026 at 01:00 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Bins',
+          note: 'Put the bins out.',
+          timing: 'once on Wed 16 Dec 2026 at 00:04 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
+        },
+        {
+          reminderID: expect.any(String),
+          name: 'Starter',
+          note: 'Feed the sourdough starter.',
+          timing: 'once on Wed 16 Dec 2026 at 00:01 (UTC)',
+          state: 'delivered',
+          nextAtMs: null,
+          cameAtMs: [Date.UTC(2026, 11, 16, 0, 1)],
+        },
+      ],
+      next: null,
+    },
     beforeRestart: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
       null,
       'Understood, I will not keep that.',
-      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
-      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
+      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 h 56 min late.',
+      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 h late.',
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 11 h late.',
       'Noted.',
     ],
     afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],
