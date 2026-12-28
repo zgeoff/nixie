@@ -1,8 +1,8 @@
 # Mail and texts
 
 The assistant can find a message even if its arrival woke nobody. nixie keeps a local mailbox and a
-local history of texts to the connected number. A trigger decides which arrivals deserve the
-attention of the conversation or a task.
+local history of texts to the connected number. A task can wait for a particular reply. When a
+message arrives, nixie checks which waits it matches before waking the conversation or a task.
 
 ```mermaid
 flowchart LR
@@ -15,21 +15,28 @@ flowchart LR
     Send --> Host
 ```
 
-The assistant's mailbox is separate from the user's [connected Google accounts](connections.md). The
-[thread](../assistant/threads.md) that receives a wake can do other work between replies. A mail
-thread groups related messages by their references, regardless of which task reads them.
+The assistant's mailbox is separate from the user's [connected Google accounts](connections.md). A
+[thread in nixie](../assistant/threads.md) holds work for the assistant. An email thread groups
+messages by which ones they reply to. Two tasks can read the same exchange without sharing their
+work.
 
 ## What counts as new
 
-A mail host can lose the place it gave nixie in the inbox and list old mail again. A text arriving
-during a poll can push another text onto a second page of results. For both services, nixie ignores
-messages from before the connection began and counts each provider ID once. For texts, even an ID
-whose words the user forgot still counts as received. Otherwise the next poll could bring the words
-back.
+nixie checks for new messages by asking each service periodically. The mail service can lose its
+place in the inbox and list old mail again. A new text can push a message from one page of results
+to the next while nixie reads them.
 
-Mail attachments can take time to prepare. The server checks that the same mailbox is still
-connected before it commits the incoming mail, its triggers and the new position in the inbox
-together. A poll that finishes after a change of mailbox can't advance the replacement's position.
+For both services, nixie ignores messages from before the connection began and counts each provider
+ID once. A message the user forgot still counts as received. Otherwise the next check could bring
+the words back.
+
+Suppose the user switches mailboxes while nixie downloads an attachment. If the server saved its
+place in the new inbox using the old mailbox's answer, it could skip mail. It checks that the same
+mailbox is still connected before it saves the mail, the news for waiting threads and its place in
+the inbox together.
+
+Forgetting an email removes its private attachments. If the user saved an attachment separately,
+that [file](../platform/files.md) stays available even after the email is gone.
 
 ## A reply before the send finishes
 

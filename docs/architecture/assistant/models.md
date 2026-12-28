@@ -34,10 +34,10 @@ though the user is still waiting for the same answer.
 
 ## What counts as spending
 
-nixie records a model request's cost in the transaction that records its end. A restart cannot count
-the same completion twice. A request the provider refused for free counts as zero. A request cut
-short by a restart can lack usage, and a model can lack a price. nixie counts those unknown charges
-separately so the user can tell when the dollar total is incomplete.
+nixie records what a request cost when it records how the request ended. Saving the two together
+keeps a restart from counting the same reply twice. A request the provider refused for free counts
+as zero. A request cut short by a restart can lack usage, and a model can lack a price. nixie counts
+those unknown charges separately so the user can tell when the dollar total is incomplete.
 
 A plan can cover a request that has a list price. The user can compare the work on two models at
 those prices even when the provider bills a fixed fee. nixie keeps the price apart from the user's
@@ -45,9 +45,9 @@ words, so forgetting a conversation leaves the totals intact.
 
 ## Charges for tools
 
-A paid tool gives a charge a key. Retrying with the same key cannot add the charge twice. If the
-service definitely billed nothing, the tool can take the charge back. nixie corrects the periods
-that included the original charge, even when the answer comes the next day.
+nixie recognises a second report of the same tool charge, so a retry can't add it to the total
+twice. If the service definitely billed nothing, the tool can take the charge back. nixie corrects
+the periods that included the original charge, even when the answer comes the next day.
 
 The totals use the user's [time zone](times.md). A second currency changes how a page shows the
 dollar totals. If the daily exchange rate is unavailable, the page can keep using the last rate

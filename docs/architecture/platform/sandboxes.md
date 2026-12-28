@@ -1,106 +1,73 @@
 # Sandboxes
 
-Code that a model wrote, and pages from outside, never run in nixie's own process. They run in a
-sandbox: a small machine on a sandbox host, which nixie asks to make, wake, put to sleep and
-destroy. A feature declares a kind of sandbox, with its image and its limits, and the sandboxes
-service owns each sandbox's life. The service notes a sandbox in the store before it asks the host
-to make it, so a crash at any moment leaves no sandbox that nixie doesn't know of.
+The assistant can run a program or read an unfamiliar web page without running that code inside the
+server. The server asks a separate host for an isolated machine called a sandbox. Some work needs a
+fresh machine each time. Other work, such as using the
+[assistant's desktop](../connections/computer.md), needs to pick up where it left off.
 
 ```mermaid
-stateDiagram-v2
-  [*] --> noted: an open finds none
-  noted --> awake: the host made it
-  awake --> asleep: the last one closed it
-  asleep --> awake: an open
-  asleep --> moving: a new image
-  moving --> asleep: its files are in a new sandbox
-  awake --> [*]: removed
-  asleep --> [*]: removed
+flowchart LR
+    Server -->|One use| Fresh[Disposable sandbox]
+    Fresh -->|Work ends| Destroy[Destroy]
+    Server -->|Open desktop| Awake[Persistent sandbox]
+    Awake -->|Last use ends| Asleep[Asleep]
+    Asleep -->|Open again| Awake
+    Asleep -->|Upgrade| Replacement[Replacement with saved files]
+    Replacement -->|Open| Awake
 ```
 
-A disposable sandbox lives for one use and is destroyed when it closes. A persistent one belongs to
-a key, keeps its files, and sleeps between uses. The diagram shows a persistent one. A runtime is
-the adapter that speaks to one sort of host. A carry-over is the feature's own code that copies the
-files that matter from an old sandbox to a new one.
+The [sandbox host guide](../../guides/sandbox-host.md) covers setup. The
+[network](sandbox-network.md) limits what programs inside a sandbox can reach, even while the
+sandbox is awake.
 
-[Features](../server/features.md) says how a feature uses a service, and
-[a sandbox's network](sandbox-network.md) says what a sandbox reaches and who may open it.
+## What survives between uses
 
-## One sandbox for a key
+A disposable sandbox lives for one use, such as reading a
+[model provider's reply](../assistant/agent.md#where-the-providers-reply-goes). If the host fails to
+destroy it, nixie keeps counting it against the limit on simultaneous uses. Otherwise a host that
+couldn't remove old machines could run out of memory making new ones.
 
-Everyone who opens a key shares its one sandbox. It sleeps once the last of them has closed it. A
-kind can name an idle time, which delays that sleep, so a page opened by one action is still there
-for the next. A feature that keeps something in a sandbox which must go with a forget removes the
-key in the write that handles the forget.
+Several actions can share a persistent sandbox. A page the assistant opens can still be there when
+the user starts watching the desktop. The machine stays awake until everyone has finished, sometimes
+with an idle period so the next action can continue right away. Putting it to sleep keeps its files.
+Once a machine has been idle long enough, nixie can discard it if the feature has no files to
+preserve.
 
-After a restart, the clean-up destroys each disposable sandbox that the last nixie left and puts
-each persistent one to sleep. A persistent sandbox of a kind with no carry-over holds nothing that
-matters, so it is destroyed once it has gone unused for long enough.
+## After a crash
 
-A disposable kind can limit how many are open at once. A sandbox whose destroy failed keeps its
-place until a later try destroys it, because it still takes the host's memory.
+The server records a sandbox in the [store](storage.md) before asking the host to create it. If the
+host creates the machine but the server never hears back, the next server still knows to look for
+it. It works from its own records because the same host can serve other installations.
 
-## Whether the host is there
+On restart, the server destroys abandoned disposable machines and puts unused persistent ones to
+sleep. A command that has stopped answering can't block destruction forever. When the host reports
+that it killed a program for using too much memory, the server can record that cause even if the
+program never had a chance to explain.
 
-The service knows from memory whether its host answers, and nobody waits to learn it. It asks the
-host at a steady pace, in a pause too, because work that waits for the host never makes a call that
-would show it is back. A silent host is asked sooner, at waits that double up to a limit.
+## When the host stops answering
 
-Only silence counts against the host. A runtime reports a host it can't reach with a
-`HostSilentError`, and a create that is slow or refused proves that the host answers. A call that
-reaches its time limit is followed by a ping, and the host counts as silent only when that fails
-too. So one bad image or one full disk never stops every turn.
+A full disk can prevent the host from making a desktop while it can still do other work. The server
+distinguishes a refusal from silence. If a request times out, it checks whether the host still
+answers before making the conversation wait.
 
-While the host is silent, a turn of the conversation waits, and goes on by itself once the host
-answers. An open is still tried, because the host may be back before the next ping. The exception is
-a host that has never answered, where an open fails at once with the reason.
-
-nixie starts while its host is down. A kind that needs a network the host can't enforce stops the
-start. When the host answers only later, that kind alone stays closed until nixie restarts.
-
-## Time limits
-
-Each call to the host has a time limit, and so does each command of a carry-over. The service sets
-no limit on a feature's own command in a sandbox, so the feature sets one. The limit for taking an
-image is far longer, because the host may have to pull it. A carry-over as a whole has no limit,
-because a large disk takes minutes.
-
-A destroy that has begun never waits behind another call for the same sandbox. The runtime ends that
-call, or a wake that hangs would keep its sandbox alive for good.
-
-## Images
-
-The service has the host take each kind's image at the start, and keeps trying after a refusal. A
-refused image closes no other kind and never stops the start. An image with no digest does stop it,
-because its name could later mean other code.
+The server can start while the host is down. Until the first successful contact, an attempt to open
+a sandbox fails immediately. The server keeps checking even while nixie is paused, so it can notice
+a recovery without waiting for new work. A conversation waiting for the host can continue when the
+host answers again.
 
 ## Moving to a new image
 
-When a release brings a new image, or a kind's limits or network change, the service moves each
-persistent sandbox that has a carry-over, with nobody waiting for it. A move starts once the host
-holds the image and the old sandbox sleeps. A copy taken while somebody has the sandbox open would
-lose what they write after it. Until the move starts, an open shares the old sandbox.
+An image is the starting software for a sandbox. The server requires a digest that identifies the
+exact image, because a name could refer to different software tomorrow. If the host can't obtain one
+image, the server retries without preventing other kinds of sandbox from working.
 
-The new sandbox takes the key only after the whole copy, in one write that also marks the old one
-for destruction. A crash on either side of that write leaves one sandbox with all the files. The
-write refuses when the old sandbox is no longer the key's own, so a key removed during a move never
-comes back.
+An upgrade can change the image, resource limits or network a sandbox needs. When files have to
+survive the move, the server waits until the host has the new image and the old machine is asleep.
+Copying a live desktop could miss writes that happened after the copy started. Until the move
+starts, work can still use the old machine. During the move a caller can wait or get an immediate
+refusal.
 
-An open during a move waits for it, or is refused at once when its caller asks for that. An open
-never starts a move. A failed move leaves the old sandbox in use, and the service tries again only
-after somebody has used it and it sleeps, or at the next start. An open refused during a move
-doesn't count as use, so a page that keeps asking can't keep a failing copy running.
-
-A removed key ends the command that its move is running and refuses the next one. The service waits
-a limited time for the copy to let go of both sandboxes, then destroys them.
-
-## What the user and the log are told
-
-The service's health check answers from memory. It fails while the host is silent, while the host
-refuses an image, while a kind stays closed, and while the last open of a persistent sandbox failed.
-Its reason names the image or the kind and leaves out the error, which may quote what ran.
-
-The kernel of a sandbox kills a program that takes too much memory, and the program's own failure
-seldom says so. The service reads the count of such kills before each sleep and destroy, and logs a
-line when it has risen. It waits only briefly for the count, so a hung guest never holds up its own
-destruction.
+Once the copy finishes, the server records the replacement and retires the old machine in a single
+change. Even if the server crashes, it can tell which copy to use. A failed copy leaves the old
+machine in use. The server can try again after another use or on restart. If the user requested
+removal during the copy, the replacement can't bring the discarded machine back.

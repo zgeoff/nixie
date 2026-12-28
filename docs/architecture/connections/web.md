@@ -2,17 +2,17 @@
 
 The user can answer a question on one device while another sleeps. When the second device wakes up,
 it needs to know which answers the server still accepts and which words the user has since
-forgotten. The browser follows changes to learn when to read again. It gets the current answer from
-the same operation it used to open the page.
+forgotten. The server sends a signal when something changes. The browser then asks for the current
+view, so an old signal can't bring back an earlier answer.
 
 ```mermaid
 flowchart LR
     Log[Event log] -->|Recorded changes| Feed[Live feed]
     Work[Work in progress] -->|Previews| Feed
     Feed -->|Change or reconnect| Page[Page]
-    Page -->|Read again| Operation[Operation]
-    Operation -->|Current view| Page
-    Feed -->|Preview| Line[Working line]
+    Page -->|Read again| Server[Server]
+    Server -->|Current view| Page
+    Feed -->|Preview| Line[What the assistant is doing]
 ```
 
 The [event log](../platform/event-log.md) orders the changes. The
@@ -22,26 +22,28 @@ the server checks the answer even when the page has just caught up.
 
 ## A gap in the feed
 
-The server starts listening for changes and for the session to end or lock before it opens the feed.
-It checks the session again after setting up the read. Otherwise a sign-out between the first check
-and the start of the watch could leave a browser listening after it lost access.
+If the user signs out while a browser is opening a feed, the browser could miss the sign-out. The
+server starts watching for the session to end or lock, then checks that the browser still has access
+before sending anything.
 
-A fresh feed starts at the head of the log. On reconnect the browser can ask for events after the
-last one it received. A preview, such as what the assistant is doing now, has no place in that
-sequence. The server can send a current preview when the feed opens, but it can't replay the ones
-the browser missed.
+A new feed starts with changes that happen from then on. On reconnect the browser can ask for events
+after the last one it received. A preview, such as what the assistant is doing now, has no place in
+that sequence. The server can send a current preview when the feed opens, but it can't replay the
+ones the browser missed.
 
 If a proxy buffers the response, updates can arrive late even while the stream stays open. The
 browser can fall back to repeated reads. It groups changes that arrive together to avoid reading the
-same page for each one. A reader that holds erased words can drop them immediately, before the next
-read finishes.
+same page for each one. A page can hide forgotten words before the next update arrives.
 
 ## A message without a reply
 
-If the browser loses the response to a post, even the presence of the same words in the conversation
-can't settle whether the user sent them twice. The tab keeps the [action key](../policy/actions.md)
-with the unsent message and looks for the result before trying again. It keeps messages about the
-same thing in order while it waits to retry. A message that needs the user's help can wait
+Suppose the user presses Send just as the train enters a tunnel. The message might already be in the
+conversation. Looking for the same words wouldn't settle it because the user could have written them
+twice.
+
+The tab keeps a unique [key](../policy/actions.md) with the message. When the connection returns, it
+can use that key to ask what happened to this particular attempt before trying again. The browser
+keeps related messages in order as it retries. A message that needs the user's help can wait
 separately.
 
 ## A screen in a shared room
@@ -49,17 +51,18 @@ separately.
 A [wall screen](../../guides/wall-screen.md) has its own session. Anyone nearby can tap it, so a tap
 carries information from the display and supplies no proof that the user approved anything.
 
-The assistant keeps the files of a widget together as a project. Edits build on the newest
+A widget is a small page the assistant makes for the screen, such as a bus timetable. The assistant
+keeps its files together as a project. Edits build on the newest
 [revision](../platform/settings-and-versions.md), but the screen keeps showing the published one.
 This lets the assistant preview a draft or put an earlier revision back on the wall without losing
 later edits.
 
-Two instances of the same widget can show different things. A timetable might use a different stop
-on each screen. Before publishing, the server checks the inputs of every active instance against the
-chosen revision. If even one stop no longer fits, the server changes none of the screens.
+Two screens can use the same timetable for different stops. Before publishing a change, the server
+checks that the revision still accepts the settings on every screen using it. If even one stop no
+longer fits, the server changes none of the screens.
 
-The screen can show a page the assistant wrote. The frame requests its files without a session.
-Instead the server issues a random ticket for the particular page or picture on that screen. On each
-request the server checks that the session is still open and the screen still shows the item. A page
-can refer to the files of its widget revision and its declared pictures and packages. Switching the
-display can therefore withdraw access to a file even when the tablet still knows its address.
+The widget doesn't get the screen's sign-in. The server issues a ticket for a particular page or
+picture on that screen. On each request the server checks that the session is still open and the
+screen still shows the item. A page can refer to the files of its widget revision and its declared
+pictures and packages. Switching the display can therefore withdraw access to a file even when the
+tablet still knows its address.

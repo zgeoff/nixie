@@ -9,7 +9,6 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 ### The server
 
 - [How nixie fits together](architecture/overview.md)
-- [Code layout](architecture/code-layout.md)
 - [Features and operations](architecture/server/features.md)
 - [Starting and stopping](architecture/server/starting.md)
 
@@ -18,14 +17,14 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 - [The conversation and its transcript](architecture/assistant/conversation.md)
 - [How the assistant takes a turn](architecture/assistant/agent.md)
 - [Which tools the model can use](architecture/assistant/tools.md)
-- [Asks and reads](architecture/assistant/asks-and-reads.md)
+- [Questions outside a turn](architecture/assistant/asks-and-reads.md)
 - [Model choices and spending](architecture/assistant/models.md)
 - [Request copies](architecture/assistant/request-copies.md)
 - [Threads, triggers and timers](architecture/assistant/threads.md)
 - [Tasks and their work](architecture/assistant/tasks.md)
 - [Scripts](architecture/assistant/scripts.md)
 - [What the assistant remembers](architecture/assistant/memory.md)
-- [Times and the user's zone](architecture/assistant/times.md)
+- [Schedules and the user's time zone](architecture/assistant/times.md)
 
 ### Actions and permissions
 
@@ -60,7 +59,6 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 - [Backups and forgetting](architecture/platform/backups.md)
 - [Sandboxes](architecture/platform/sandboxes.md)
 - [A sandbox's network](architecture/platform/sandbox-network.md)
-- [The transcript comparison](architecture/platform/transcript-comparison.md)
 
 ## Guides
 
@@ -103,16 +101,20 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 
 ## Runbooks
 
-- [Add a feature to the standard distribution](runbooks/add-a-feature.md).
 - [Back up and restore a store](runbooks/backup-and-restore.md) and replace older backups after you
   forget something.
 - [Export the log](runbooks/export-the-log.md) to one readable file and check what it holds.
-- [Run the imp isolation tests](runbooks/imp-isolation-tests.md) with real imps in CI or on your own
-  impd.
 - [Recreate the imported test stores](runbooks/recreate-imported-test-stores.md) from the synthetic
   fixtures in the last build with the importer.
-- [Record v1 for the transcript comparison](runbooks/record-v1-for-the-comparison.md) and check what
-  v1 sends the model.
+
+### For contributors
+
+- Find packages and their boundaries in the [code layout](architecture/code-layout.md).
+- [Add a feature to the standard distribution](runbooks/add-a-feature.md).
+- [Run the imp isolation tests](runbooks/imp-isolation-tests.md) with real imps in CI or on your own
+  impd.
+- [Compare model requests with v1](runbooks/record-v1-for-the-comparison.md) and update the
+  recording.
 
 ## Decisions
 

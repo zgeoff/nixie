@@ -1,20 +1,49 @@
-# Record v1 for the transcript comparison
+# Compare model requests with v1
 
-Record v1 again when you change the script of the
-[transcript comparison](../architecture/platform/transcript-comparison.md), or when v1 changes what
-it sends the model. The comparison checks v2 against this recording, so an old one hides v1's
-change. You need a clean checkout of v1 that you can write to. Run each command from the root of
-your v2 checkout.
+Run `bun run comparison` at the repo root to check what nixie sends the model during a scripted
+conversation. The test compares those requests against a recording from v1. It uses invented
+messages and fixed model replies so a change in the model's answers can't hide a change in what it
+saw.
 
-## Record
+## Read a difference
+
+Compare the prompts, available tools and messages for the step that failed. A tool available for
+only part of a step counts differently from one available throughout. A changed message can show up
+twice, once with each version's words.
+
+Check the recording in `migration/v1-comparison/src/recording/`. Read `v1-transcript.txt` for the
+conversation and `v1-requests.json` for the requests. The comparison ignores differences in release
+and model names on status lines, the tool prefix the old harness supplied and certain random IDs. It
+can't tell whether an obscured ID refers to the right record.
+
+## Resolve a failure
+
+Check the failure against `migration/v1-comparison/src/comparison/expected-differences.json`. Match
+the exact text by its digest and check which steps differ.
+
+- For an unlisted difference, check whether the change was intentional. Fix unexpected behaviour.
+  Add the reported digest, steps and reason only for a difference the project maintainer accepts.
+- For a listed difference with no match, remove the part if both versions now agree. If the text
+  changed, check the revised wording before replacing the digest.
+- If you find a completed step from `doneSteps` in an entry, check why the difference remains.
+  Correct the behaviour or remove an obsolete entry.
+
+Run `bun run comparison` again. Expect the test to pass. If you change the scripted conversation
+itself, update both drivers, the recording and any accepted differences together.
+
+## Record v1 again
+
+Run the following commands from the root of the current checkout. Use a separate writable worktree
+for v1. Find the recorded commit on the last line of
+`migration/v1-comparison/src/recording/v1-transcript.txt`.
 
 1. If you're changing the script, change both drivers:
    `migration/v1-comparison/recorder/v1-recorder.ts` for v1, and
    `migration/v1-comparison/src/test-utils/run-v2-conversation.ts` for v2.
-2. Check out v1 in a worktree of its own, and install its dependencies:
+2. Replace `<recorded_commit>` with that commit. Check it out and install its dependencies.
 
    ```bash
-   git worktree add --detach <v1_checkout> origin/main
+   git worktree add --detach <v1_checkout> <recorded_commit>
    bun install --cwd <v1_checkout> --ignore-scripts
    ```
 
@@ -38,12 +67,7 @@ your v2 checkout.
    bunx --no-install oxfmt migration/v1-comparison/src/recording/v1-requests.json
    ```
 
-5. Run `bun run comparison`. For each difference it reports, follow
-   [Run it](../architecture/platform/transcript-comparison.md#run-it) to update the expected
-   differences.
-
-   Expect: the comparison passes.
-
+5. Run `bun run comparison` and [resolve any differences](#resolve-a-failure).
 6. Remove the worktree:
 
    ```bash

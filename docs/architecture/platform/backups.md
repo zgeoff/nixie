@@ -1,8 +1,9 @@
 # Backups and forgetting
 
-A backup taken before the user forgot something can undo the forget. nixie can keep old copies of
-the encrypted data only if it replaces the keys that open them. The server makes the copies and a
-separate backup job publishes them, so a forget can happen while a copy is on its way out.
+If the user forgets a note today, restoring yesterday's backup could bring the note back. To prevent
+that, nixie keeps the keys separate from the data. It can pair yesterday's encrypted data with
+today's keys, which can no longer open the forgotten note. The server makes local copies and a
+separate backup job sends them to storage.
 
 ```mermaid
 flowchart LR
@@ -15,21 +16,23 @@ flowchart LR
     Server -->|Withdraw old copies| Set
 ```
 
-The [event log](event-log.md) explains which keys disappear on a forget. The
+A [forget](event-log.md#erasing) removes the selected item's keys. A conversation that repeated the
+note keeps its own keys, so it remains readable after a restore too. The
 [backup and restore runbook](../../runbooks/backup-and-restore.md) covers repository settings,
 checks and the copies the user has to replace by hand.
 
 ## A forget during publication
 
-The server can withdraw a whole range of local copies at once. It records the last number it
-withdrew, so a job that already opened a folder can still learn that the keys in it are stale. If
-the job can't read that number, it can't assume that the copy is safe.
+A forget can happen while the backup job is still sending a copy. The server numbers its copies so
+it can withdraw a whole range at once. It records the last number it withdrew, so a job that already
+opened a folder can still learn that the keys in it are stale. If the job can't read that number, it
+can't assume that the copy is safe.
 
-The job takes an exclusive lock on the shared folder. Two publishers could otherwise each see the
-other's key snapshot as one to delete. The job checks the copy, publishes keys before data and
-checks again for withdrawal before removing older snapshots. A withdrawn copy loses its own
-snapshots and gets no receipt. The server can make a fresh copy without waiting for the next
-scheduled backup.
+Only one backup job at a time can publish from the shared folder. Two jobs could otherwise each
+delete the other's copy of the keys. The job checks the copy, publishes keys before data and checks
+again for withdrawal before removing older snapshots. If the server withdrew the copy, the job
+removes the snapshots it just made and sends no receipt for that copy. The server can make a fresh
+copy without waiting for the next scheduled backup.
 
 ## Why the repositories differ
 
@@ -39,7 +42,7 @@ from a later one. The folder has to stay separate from the staged backups or the
 would get a copy of the keys too.
 
 Once the job has published replacement keys, it has to remove the older keys even if publishing data
-fails. An old key can still open forgotten words. A storage service that keeps deleted versions
+fails. An old key can still open the forgotten item. A storage service that keeps deleted versions
 defeats that guarantee. The user's root key stays outside both repositories.
 
 ## Work that outlived the copy

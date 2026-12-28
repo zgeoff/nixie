@@ -17,9 +17,11 @@ flowchart LR
     Secrets -->|Reference| Feature[Feature]
 ```
 
-A [device session](../policy/devices.md) identifies the browser to nixie. The outside service makes
-its own decision about access. The [secrets service](../policy/secrets.md) keeps the resulting token
-for the feature that asked.
+A [device session](../policy/devices.md) identifies the browser to nixie. The provider, such as
+Google, decides what the user can grant. After the user agrees, the browser brings back a
+short-lived code. The server exchanges it for a token that allows future requests. The
+[secrets service](../policy/secrets.md) keeps that token so the assistant can use the account
+without seeing the token itself.
 
 ## Which browser can finish
 
@@ -27,10 +29,9 @@ If the action waited for approval, the browser that approved it can finish the s
 the browser that asked can finish it. The server ties a random value called state to that session
 and the pending request. Forgetting the action takes the pending request with it.
 
-The return address accepts a redirect without a session because it changes nothing. It puts the
-provider's answer in a URL fragment, which the browser leaves out of the next page request. The page
-clears the fragment from the address and submits the answer under the browser's session. If the
-browser locked in the meantime, the user can unlock it and finish.
+The user might return to a locked browser. The return page can receive the code without connecting
+the account. The user can then unlock the browser and finish. Someone who copies the return address
+into another browser still lacks the session tied to the request.
 
 ## Which service gets the code
 
@@ -38,9 +39,9 @@ Several [tool servers](../../guides/tool-servers.md) can share a return address.
 the original request by state and checks the issuer against that provider before exchanging the
 code. A missing issuer works only for a provider configured to omit it.
 
-The server records that the code might have left before sending it. A failure known to have happened
-before sending permits another attempt. A lost answer after sending can't give the same code another
-use.
+A sign-in code is good for one exchange. The server records that the exchange is starting before it
+sends the code. If it knows the code never left, it can try again. If it loses the reply, it has to
+allow for the provider having used the code already.
 
 ## When the account already exists
 

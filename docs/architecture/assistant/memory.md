@@ -1,7 +1,8 @@
 # What the assistant remembers
 
-The assistant can keep a fact in memory, preserve a stretch of conversation as a moment or write a
-note to work on later. When the user forgets the original message, all three stay.
+The assistant can keep a fact in memory, mark a stretch of conversation as a moment or write a note
+to work on later. A fact or note keeps its own words. A moment points back to the original messages,
+so forgetting a message leaves a gap in the moment.
 
 ```mermaid
 flowchart LR
@@ -13,23 +14,25 @@ flowchart LR
     Note[Note] -->|Link| Message
 ```
 
-The [event log](../platform/event-log.md) erases records by subject. [Search](../platform/search.md)
-can find an item without the model carrying its full text in the [conversation](conversation.md).
+The [event log](../platform/event-log.md#erasing) erases the item the user selects.
+[Search](../platform/search.md) can find an item without the model carrying its full text in the
+[conversation](conversation.md).
 
 ## What enters the transcript
 
-A thread with memory can get the pinned items and a topic index when its transcript opens. As the
-turn continues, nixie can tell the model which pins changed since it last heard about them. The
-model can also get items that match the work at hand. The subject and version travel with the words
-so the model can change what it read without overwriting a
-[later edit](../platform/settings-and-versions.md).
+The assistant can start a [thread](threads.md) with the full text of pinned memories and an index of
+topics. If a pin changes during the work, nixie can tell the model what changed. It can also bring
+in memories that match the work at hand. The model knows which version of an item it read, so it can
+update that item without overwriting a [later edit](../platform/settings-and-versions.md).
 
-The index groups items by topic path. When space runs short, nixie folds large subtopics first,
-keeping a count and the gist of recent items. An item missing from the index can still exist.
+The index groups items under topics and subtopics. When space runs short, nixie shortens large
+subtopics first, keeping a count and the gist of recent items. An item missing from the index can
+still exist.
 
 The assistant can cite where it learned something. If the user forgets that source, the citation can
-show that it is gone while the memory item remains. Earlier model requests can still contain the
-item after the user forgets it.
+show that it is gone while the memory item remains. Forgetting the memory item itself removes it
+from memory and its index. The model can still read the words in an earlier
+[transcript](conversation.md).
 
 ## The edges of a moment
 
@@ -37,9 +40,13 @@ The assistant can keep a stretch between messages or tool calls. nixie resolves 
 positions in the log before keeping the stretch. More messages arriving during the save cannot move
 the end past what the assistant selected.
 
-A moment keeps its own copy of a tool result. It stays after the result expires or the user forgets
-the action. Forgetting the moment erases that copy too. A tool call in progress can lack an action
-to follow. In that case the moment keeps just its name.
+The user's note on a moment and the assistant's reflections stay even if they quote a forgotten
+message. A moment also keeps its own copy of a tool result. The copy survives if the result expires
+or the user forgets the action. When a tool call is still in progress and has no action to follow,
+the moment keeps just its name.
+
+Forgetting the moment removes its title, note, reflections and copies of tool results. The
+conversation it came from stays.
 
 ## Notes and their links
 

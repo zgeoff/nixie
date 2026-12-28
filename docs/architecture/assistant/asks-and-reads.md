@@ -1,89 +1,49 @@
-# Asks and reads
+# Questions outside a turn
 
-A feature can ask a model one question without giving it a turn. For example, while the user watches
-the assistant work, nixie can read the turn's tool calls and ask for a short line about the work.
-The [agent](agent.md) checks again for secrets because the answer can reach someone outside the
-thread.
+While the assistant works, the user can see a short line describing what it is doing. To write that
+line, nixie can read the tools the assistant has called and ask a model to describe the work. The
+model gets one question, no tools and no turn of its own. A failure to write the line leaves the
+assistant free to carry on.
 
 ```mermaid
 flowchart LR
-  feature[a feature's work] -->|a question| ask[an ask]
-  ask -->|a request with no tools| model
-  ask -->|start and end, no words| log[(event log)]
-  loop[the agent's loop] -->|the transcript| log
-  log -->|calls, turns, transcript| reader[a reading feature]
-  loop -->|hooks| distribution
-  ask -->|the pricing hook| distribution
+    Turn[Assistant turn] -->|Tool calls| Log[Event log]
+    Log -->|Relevant work| Question[One question]
+    Question --> Model
+    Model -->|Complete answer| Check[Check for secrets]
+    Check -->|Safe to show| Line[Activity line]
+    Model -->|Usage| Spending
 ```
 
-A transcript is what the model reads as the history of a thread. A new one opens after a summary or
-a fresh start.
+During a [turn](agent.md), the assistant can use several replies to decide what to do next. For a
+single question, nixie chooses a [model](models.md) according to the job. The activity line uses the
+small model. A summary of a [voice call](../connections/calls.md) uses the conversation model. The
+user's [rules](../policy/rules.md) still govern where the question can go.
 
-The distribution chooses which [features](../server/features.md) can read the work. A feature that
-keeps [request copies](request-copies.md) needs the bytes of a request before it leaves.
+## What survives a summary
 
-## Asks
+The model works from a [transcript](conversation.md) that can start over. The
+[event log](../platform/event-log.md) can still hold the earlier calls. The assistant can search
+results from its own thread across that boundary. It can't choose another thread to search.
 
-An ask is one request with no tools, no thread and no retry. The caller picks a role, and the
-distribution decides which [model](models.md) answers for it. The activity line uses the model for
-small requests. A call summary uses the conversation model. The rules check the model's location as
-they do for any request, so the caller declares no place of its own.
+Permission to see an old result doesn't reopen everything the result referred to. For example, a
+short reference to a [web page](../connections/web-pages.md) works only in the transcript that
+created it. The transcript can still hold the tool call and its result after the user
+[forgets the action](../../decisions/0072-forget-is-narrow.md).
 
-The caller gets text only when the model finishes. If the answer is cut short, blank or contains a
-known secret, nixie drops it and gives the caller the reason. The question loses every known secret
-before it leaves. A caller that shortens text for its question must scrub that text first, because
-half a secret matches nothing.
+## What the model can still answer
 
-When the user forgets an item, a model that already received it can finish its answer.
+nixie records when a separate question began and ended. It leaves the words of the question out of
+that record and keeps no [request copy](request-copies.md). If the user forgets a message the model
+already received, the model can still finish its answer. The answer can repeat words from the
+message.
 
-The log records the start and end of an ask without its words. The sandbox it used goes in the
-transaction that records the end, so a crash leaves both or neither. A sandbox that is still being
-made when the ask ends goes in a later transaction. After a crash, the next start ends each ask that
-was left open. An ask that left counts its usage even when its answer was dropped, because the
-provider charges for it all the same.
+## When there's no answer
 
-A few asks run at once and the rest wait in order. The time limit starts when an ask gets its place,
-so a long wait never uses up the time to answer. An ask inside a transaction would hold up every
-other write until the model answers, so a feature never asks there.
+nixie removes secrets it recognises before shortening text for a question. Cutting first could leave
+half a secret that the check would miss. A blank or incomplete reply, or one in which nixie detects
+a secret, never reaches the caller. nixie doesn't retry the question.
 
-## Reads of a thread
-
-A feature can read the calls a model made even before a summary or a fresh start, because the log
-still holds those calls. The reader can start at a tool result and find the call by its position in
-the log. It can also check what each turn did in a period without opening any words. The assistant's
-own tool pages and searches the results of the thread that asks. It takes no thread, so an assistant
-can't name another thread's results.
-
-These rules hold for each read that returns words:
-
-- A read scrubs known secrets while a text is whole, before anything pages or shortens it. A cut
-  could otherwise split a secret into two halves that nothing recognises.
-- When the user forgets an action, a separate transcript can still hold the tool call and its
-  result.
-- A thread whose transcript was erased has no calls and no turns.
-
-A feature can find the transcript behind an action. For example, nixie ties the model's short
-references to web pages to a transcript so a reference from an earlier transcript cannot open a
-page.
-
-## Hooks
-
-The distribution can give the agent hooks. A hook that throws never stops the work it hears of, and
-the agent logs the failure.
-
-The pricing hook hears once about each completed request, including a summary, a failure or an ask.
-It runs in the transaction that records the end, so a crash never leaves a price without its
-request. When a feature ends a thread while a request is out, no later step would record its end, so
-the agent records it in the transaction that ends the thread, with no usage. When the hook throws,
-its own writes are undone and the request stays recorded without a price.
-
-The transcript hook hears when a transcript opens or is erased, also in the transaction that records
-it.
-
-The request hook receives a thread's request before the bytes leave, outside every transaction,
-because it may write a large body somewhere slow. The agent hands it transactions of the host's own
-for what it must record. The agent leaves asks out of the request hook.
-
-A feature can supply the instruction that asks for a summary. Its words take the place of the
-agent's own, and the agent still frames them as a message from nixie, so the model never takes them
-for something the user said.
+The provider can still charge for a discarded reply. nixie records the usage the provider reports,
+even if the activity line stays blank. A restart ends outstanding questions, so the provider may
+have done work that nixie can't price.
