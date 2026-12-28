@@ -31,7 +31,7 @@ test.each([
     'moments_find',
     { query: 'Tea' },
     'moments',
-    [{ title: 'Tea' }, 'momentID', 'old', 'new', 'new'],
+    [{ title: 'Tea' }, 'momentID', 'best', 'next', 'best'],
   ],
   ['calls_list', {}, 'calls', [{ startedBy: 'user' }, 'callID', 'new', 'old', 'new']],
   ['notebook_versions', { noteID: 'note' }, 'versions', [{ actorID: 'you' }, 'version', 3, 2, 3]],
@@ -60,8 +60,48 @@ test.each([
   ['tasks_notices', {}, 'notices', [{ name: 'Tea' }, 'changeID', 'new', 'old', 'new']],
   ['tasks_runs', {}, 'runs', [{ taskID: 'tea' }, 'runID', 'new', 'old', 'new']],
   ['texts_list', {}, 'texts', [{ from: 'Tea' }, 'textID', 'new', 'old', 'new']],
-  ['fields_list', {}, 'fields', [{ name: 'Tea' }, 'fieldID', 'old', 'new', 'new']],
-] as const)('it takes the newest match from %s with input %j', (from, input, key, values) => {
+  ['actions_list', {}, 'records', [{ tool: 'tea' }, 'actionID', 'old', 'new', 'new']],
+  [
+    'actions_list',
+    { newestFirst: true },
+    'records',
+    [{ tool: 'tea' }, 'actionID', 'new', 'old', 'new'],
+  ],
+  [
+    'drive_search',
+    { folderID: 'folder' },
+    'files',
+    [{ name: 'Tea' }, 'fileID', 'new', 'old', 'new'],
+  ],
+  ['drive_search', { query: 'tea' }, 'files', [{ name: 'Tea' }, 'fileID', 'best', 'next', 'best']],
+  ['log_read', { about: 'tea' }, 'entries', [{ who: 'user' }, 'messageID', 'best', 'next', 'best']],
+  [
+    'memory_list',
+    { state: 'forgotten' },
+    'items',
+    [{ kind: 'forgotten' }, 'itemID', 'new', 'old', 'new'],
+  ],
+  ['memory_recall', {}, 'items', [{ topic: 'tea' }, 'itemID', 'new', 'old', 'new']],
+  [
+    'memory_recall',
+    { query: 'tea' },
+    'items',
+    [{ topic: 'tea' }, 'itemID', 'best', 'next', 'best'],
+  ],
+  [
+    'notebook_find',
+    { query: 'tea' },
+    'notes',
+    [{ title: 'Tea' }, 'noteID', 'best', 'next', 'best'],
+  ],
+  ['places_list', {}, 'places', [{ name: 'Tea' }, 'placeID', 'old', 'new', 'new']],
+  ['proposals_list', {}, 'proposals', [{ tool: 'tea' }, 'shortID', 'old', 'new', 'new']],
+  ['rules_list', {}, 'mandates', [{ title: 'Tea' }, 'mandate', 'new', 'old', 'new']],
+  ['rules_list', {}, 'rules', [{ name: 'Tea' }, 'rule', 'new', 'old', 'new']],
+  ['screens_list_widgets', {}, 'widgets', [{ name: 'Tea' }, 'widgetID', 'new', 'old', 'new']],
+  ['triggers_list', {}, 'triggers', [{ on: 'tea' }, 'triggerID', 'old', 'new', 'new']],
+  ['web_search', { query: 'tea' }, 'hits', [{ title: 'Tea' }, 'linkID', 'best', 'next', 'best']],
+] as const)('it takes the right match from %s with input %j', (from, input, key, values) => {
   const [where, field, first, last, expected] = values;
 
   const result = JSON.stringify({
@@ -81,6 +121,131 @@ test.each([
     name: 'open',
     input: { value: expected },
   });
+});
+
+test.each([
+  ['fields_list', {}],
+  ['screens_list', {}],
+  ['memory_list', { state: 'ending' }],
+  ['memory_recall', { itemIDs: ['mem_2', 'mem_1'] }],
+  ['memory_recall', { topic: 'tea' }],
+])(
+  'it rejects two different matches from %s with input %j, whose order says nothing',
+  (from, input) => {
+    const body = buildScriptedBody([
+      { name: from, input, result: '{"items":[{"name":"Tea","id":"1"},{"name":"Tea","id":"2"}]}' },
+    ]);
+
+    const [reply] = buildCallReplies({
+      calls: [{ name: 'open', input: { id: { from, where: { name: 'Tea' }, field: 'id' } } }],
+    });
+
+    expect(() => getReplyContent(reply, body)).toThrow(`${from} holds more than one id`);
+  },
+);
+
+test('it takes a value that every match of an unordered list shares', () => {
+  const body = buildScriptedBody([
+    {
+      name: 'fields_list',
+      input: {},
+      result:
+        '{"fields":[{"name":"Tea","farmID":"frm_1"},{"name":"Tea","farmID":"frm_1"},{"name":"Oats","farmID":"frm_2"}]}',
+    },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'open',
+        input: { farmID: { from: 'fields_list', where: { name: 'Tea' }, field: 'farmID' } },
+      },
+    ],
+  });
+
+  expect(getReplyContent(reply, body)).toStrictEqual({ name: 'open', input: { farmID: 'frm_1' } });
+});
+
+test('it rejects different matches from two lists of one result', () => {
+  const body = buildScriptedBody([
+    {
+      name: 'wallet_read',
+      input: {},
+      result:
+        '{"purchases":[{"shop":"Tea","purchaseID":"new"}],"repeating":[{"shop":"Tea","purchaseID":"old"}]}',
+    },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'wallet_cancel',
+        input: {
+          purchaseID: { from: 'wallet_read', where: { shop: 'Tea' }, field: 'purchaseID' },
+        },
+      },
+    ],
+  });
+
+  expect(() => getReplyContent(reply, body)).toThrow('wallet_read holds more than one purchaseID');
+});
+
+test('it takes the ID of an opened note over the IDs of the notes it links to', () => {
+  const body = buildScriptedBody([
+    {
+      name: 'notebook_read',
+      input: { noteID: 'nte_1' },
+      result: '{"noteID":"nte_1","linksTo":[{"noteID":"nte_2"},{"noteID":"nte_3"}]}',
+    },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [
+      { name: 'notebook_edit', input: { noteID: { from: 'notebook_read', field: 'noteID' } } },
+    ],
+  });
+
+  expect(getReplyContent(reply, body)).toStrictEqual({
+    name: 'notebook_edit',
+    input: { noteID: 'nte_1' },
+  });
+});
+
+test.each([
+  ['actions_list', { newestFirst: true }, [{ nextBeforeSeq: 7 }, { beforeSeq: 7 }, 'first']],
+  ['actions_list', {}, [{ nextAfterSeq: 7 }, { afterSeq: 7 }, 'second']],
+  ['calls_list', {}, [{ hasMore: true }, { before: 'first' }, 'first']],
+  [
+    'gmail_search',
+    { query: 'tea' },
+    [{ accountID: 'acc_1', next: 'p2' }, { accountID: 'acc_1', after: 'p2' }, 'first'],
+  ],
+  ['log_read', { about: 'tea' }, [{ next: '7_7' }, { after: '7_7' }, 'first']],
+  ['memory_recall', {}, [{ after: '7' }, { after: '7' }, 'first']],
+  ['places_list', {}, [{ nextAfter: 'plc_7' }, { after: 'plc_7' }, 'second']],
+  ['tasks_runs', {}, [{ cursor: '7' }, { cursor: '7' }, 'first']],
+  ['wallet_read', {}, [{ next: 'pur_7' }, { before: 'pur_7' }, 'first']],
+] as const)('it takes the right match from two pages of %s with input %j', (from, input, page) => {
+  const [ending, cursor, expected] = page;
+
+  const body = buildScriptedBody([
+    {
+      name: from,
+      input,
+      result: JSON.stringify({ rows: [{ name: 'Tea', callID: 'first' }], ...ending }),
+    },
+    {
+      name: from,
+      input: { ...input, ...cursor },
+      result: '{"rows":[{"name":"Tea","callID":"second"}]}',
+    },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [{ name: 'open', input: { value: { from, where: { name: 'Tea' }, field: 'callID' } } }],
+  });
+
+  expect(getReplyContent(reply, body)).toStrictEqual({ name: 'open', input: { value: expected } });
 });
 
 test.each([
