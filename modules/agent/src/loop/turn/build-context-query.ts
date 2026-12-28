@@ -1,5 +1,5 @@
 import type { ContextQuery } from '../../types.ts';
-import { collectGivenSources } from './collect-given-sources.ts';
+import { collectGivenItems } from './collect-given-items.ts';
 import { findFreshStart } from './find-fresh-start.ts';
 import type { StepRun } from './types.ts';
 
@@ -16,7 +16,7 @@ export function buildContextQuery(run: StepRun, asked: Asked, signal: AbortSigna
     text: asked.text,
     changed: asked.changed,
     epoch: (start ?? findFreshStart(run.records))?.eventID ?? 'start',
-    ...collectGivenSources(run.records),
+    givenItems: collectGivenItems(run.records),
     contextWindow: run.runtime.model?.contextWindow ?? 0,
     model: run.runtime.model?.model ?? null,
     opening: asked.opening,

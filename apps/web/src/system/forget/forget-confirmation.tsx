@@ -1,13 +1,17 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { ActionFailureError } from '../act/action-failure-error.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
 import { describePressError } from '../errors/describe-press-error.ts';
+import { buildFileInfoKey } from '../files/build-file-info-key.ts';
+import { dropFileBytes } from '../files/drop-file-bytes.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import type { ForgetCall, SubjectRef } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
+import { FILE_SUBJECT_TYPE } from '../subjects/constants.ts';
 import type { OperationName } from '../types.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from './constants.ts';
 
@@ -27,9 +31,12 @@ export interface ForgetConfirmationProps {
   readonly onClosed: () => void;
 
   readonly onForgotten: () => void;
+  readonly onRefused?: (refusal: unknown) => void;
 }
 
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
+  const queryClient = useQueryClient();
+
   const owner = useWebModules().find(
     (module) => module.subjects?.types.includes(props.subject.type) === true,
   );
@@ -45,7 +52,17 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
 
   const forget = useMutation({
     mutationFn: (chosen: ForgetCall) => runOperation(press, chosen.input),
+    onError: (error) => {
+      if (error instanceof ActionFailureError && error.result.kind === 'refused') {
+        props.onRefused?.(error.result.refusal);
+      }
+    },
     onSuccess: () => {
+      if (props.subject.type === FILE_SUBJECT_TYPE) {
+        dropFileBytes(queryClient, props.subject.id);
+        void queryClient.resetQueries({ queryKey: buildFileInfoKey(props.subject.id) });
+      }
+
       props.onClosed();
       props.onForgotten();
     },

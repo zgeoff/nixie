@@ -90,6 +90,16 @@ export function buildGardenFeature() {
 
   return {
     feature,
+    seedDelivery: (tx: GardenTx, key: string) =>
+      recordDelivery(tx, {
+        key,
+        topic: 'garden',
+        dueAtMs: tx.nowMs,
+        attempt: 1,
+        missed: 0,
+        subjects: [],
+        payload: {},
+      }),
     handler: (answer: GardenAnswer): DueHandler => kit.port(answer),
     readDeliveries: (tx: Pick<GardenTx, 'db'>) =>
       tx.db

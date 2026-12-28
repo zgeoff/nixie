@@ -179,7 +179,7 @@ export function createFilesService(options: FilesOptions): FilesService {
     name: FILES_SERVICE,
     subjects: {
       file: { shortIDPrefix: 'fle', forget: 'plain' },
-      bytes: { shortIDPrefix: 'fby', forget: 'plain' },
+      bytes: { shortIDPrefix: 'fby', forget: 'never' },
     },
     migrations: FILES_MIGRATIONS,
   });

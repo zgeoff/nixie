@@ -61,6 +61,7 @@ const CREATE = z.object({
 });
 
 const CHORE = z.object({ choreID: z.string() });
+const FORGOTTEN = z.object({ erasedEvents: z.int() });
 const WHY = z.object({ reason: z.string() });
 const CREATED = z.object({ isOngoing: z.boolean() });
 const BEGAN = z.object({ choreID: z.string(), threadID: z.string() });
@@ -322,13 +323,13 @@ export function buildChores(options: ChoresOptions) {
       'chores.forget': kit.operation({
         description: 'Forgets a chore.',
         input: CHORE,
-        output: CHORE,
+        output: FORGOTTEN,
         impact: () => IMPACT,
         describe: () => ({ sentence: 'Forget a chore', fields: [] }),
         apply: async (tx, input) => {
-          await tx.forget(toChore(input.choreID));
+          const forgotten = await tx.forget(toChore(input.choreID));
 
-          return done({ choreID: input.choreID });
+          return done(forgotten);
         },
       }),
     },

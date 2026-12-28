@@ -78,7 +78,7 @@ async function readForgetRefusal(
   return found.kind === 'refused' && found.refusal.kind !== 'damaged' ? found.refusal : null;
 }
 
-// The message holds no word of the moment and copies nothing, so it outlives the forget.
+// The conversation keeps the notice without the moment’s words.
 async function tellConversation(
   tx: ApplyTx<MomentScope, never>,
   parts: MomentParts,

@@ -50,6 +50,14 @@ export function defineScreensKit(
   // Old screen previews named the first widget or image they drew. Only a
   // widget revision can establish that the widget owns one of those files.
   const readWidgetFile = kit.readPort(async (tx, widgetID: string, fileID: string) => {
+    const complete = await tx.readIsWhole(['widgets']);
+
+    if (!complete) {
+      throw new Error(
+        'nixie could not check older widget files. Restart nixie to rebuild the widget list and try again.',
+      );
+    }
+
     const file = await tx.db
       .selectFrom('screens_widget_files')
       .select('file_id')

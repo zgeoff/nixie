@@ -1,6 +1,8 @@
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { FORGOTTEN_REASON } from '../act/constants.ts';
 import { readIsActionForgotten } from '../act/read-is-action-forgotten.ts';
+import { writeSettled } from '../act/write-settled.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { Closing } from '../questions/close-question.ts';
 import { closeQuestion } from '../questions/close-question.ts';
@@ -27,6 +29,8 @@ export async function writeRestored(
   deps: SendsDeps,
   copy: StoreCopy,
 ): Promise<void> {
+  await closeErasedActions(ktx, deps);
+
   const heldAnswers = await ktx.db
     .selectFrom('kernel_held_answers')
     .selectAll()
@@ -81,6 +85,37 @@ export async function writeRestored(
   }
 
   await withdrawForgottenQuestions(ktx, deps);
+}
+
+// A newer key ring can erase the action without bringing along its final settlement.
+// Replay needs a terminal state, but no readable result or new notice.
+async function closeErasedActions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
+  const unfinished = await ktx.db
+    .selectFrom('kernel_actions')
+    .select('action_id')
+    .where('state', 'in', ['preparing', 'asked', 'sending'])
+    .orderBy('started_seq')
+    .execute();
+
+  for (const row of unfinished) {
+    const actionID = toTagged<ActionID>(row.action_id);
+    const subject = { type: 'kernel.action', id: actionID };
+
+    const erased = await deps.context.log.readIsErased(ktx.tx, subject);
+
+    if (erased) {
+      await writeSettled(ktx, actionID, { kind: 'failed', actionID, reason: FORGOTTEN_REASON }, []);
+
+      await deps.context.log.erase(
+        ktx.tx,
+        { subject },
+        {
+          actorID: deps.context.yourActorID,
+          atMs: ktx.nowMs,
+        },
+      );
+    }
+  }
 }
 
 // Returns whether a forget made since the copy ended the send.
@@ -143,6 +178,7 @@ async function withdrawForgottenQuestions(ktx: KernelWriteTx, deps: SendsDeps): 
       await closeQuestion(ktx, deps.parts, question, {
         kind: 'withdrawn',
         by: { kind: 'forget', subject },
+        actionAlreadyErased: await deps.context.log.readIsErased(ktx.tx, subject),
       });
     }
   }

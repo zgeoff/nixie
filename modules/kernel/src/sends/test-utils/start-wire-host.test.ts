@@ -2056,3 +2056,113 @@ test.each([
     resumed: { sends: [end], questions: [], attempts: 1, looks: 1 },
   });
 });
+
+test('it fails an unreadable queued wire without claiming the user forgot it', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const host = await startWireHost(line);
+
+  await host.pause();
+  await host.send('west');
+  await host.damageIntent();
+  await host.resume();
+
+  const sends = await host.readSends();
+
+  expect({ sends, attempts: line.attempts }).toMatchObject({
+    sends: [{ outcome: 'failed' }],
+    attempts: [],
+  });
+});
+
+test.each([
+  'an attempt',
+  'an answer to a question before an attempt',
+  'the end of an attempt that is out',
+  'a look at work that goes on',
+  'your answer whether it went',
+] as const)('it restores an erased action without waiting for %s', async (state) => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const begun = await ctx.seed[state](line);
+
+  invariant(begun.sent.kind === 'sending', begun.sent.kind);
+
+  const id = begun.sent.actionID;
+
+  await begun.host.eraseCopiedAction(id);
+  await begun.host.restore();
+
+  const restored = await begun.host.readCopiedAction(id);
+  const questions = await begun.host.readQuestions();
+
+  await begun.host.restartRebuilt();
+
+  const rebuilt = await begun.host.readCopiedAction(id);
+
+  expect(restored).toStrictEqual({
+    state: state === 'your answer whether it went' ? 'sent' : 'failed',
+    result: 'erased',
+    erased: true,
+  });
+
+  expect(rebuilt).toStrictEqual(restored);
+  expect(questions).toStrictEqual([]);
+});
+
+test('it restores an erased approval request without reviving its result', async () => {
+  const ctx = setupTest();
+
+  const host = await startWireHost(ctx.buildLine(), {
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.operation === 'wire.send' ? 'ask' : 'allow',
+        reason: { text: 'check first', credits: [] },
+      }),
+  });
+
+  const asked = await host.send('north');
+
+  invariant(asked.kind === 'asked', asked.kind);
+
+  await host.eraseCopiedAction(asked.actionID);
+  await host.restore();
+
+  const restored = await host.readCopiedAction(asked.actionID);
+  const questions = await host.readQuestions();
+
+  await host.restartRebuilt();
+
+  const rebuilt = await host.readCopiedAction(asked.actionID);
+
+  expect(restored).toStrictEqual({ state: 'failed', result: 'erased', erased: true });
+  expect(rebuilt).toStrictEqual(restored);
+  expect(questions).toStrictEqual([]);
+});
+
+test('it closes a forgotten queued send and never sends it on resume', async () => {
+  const ctx = setupTest();
+  const line = ctx.buildLine();
+
+  const host = await startWireHost(line);
+
+  await host.pause();
+
+  const queued = await host.send('west');
+
+  invariant(queued.kind === 'sending', queued.kind);
+
+  await host.eraseCopiedAction(queued.actionID);
+  await host.restore();
+  await host.resume();
+  await host.restartRebuilt();
+
+  const restored = await host.readCopiedAction(queued.actionID);
+  const sends = await host.readSends();
+
+  expect(restored).toStrictEqual({ state: 'failed', result: 'erased', erased: true });
+  expect(sends).toMatchObject([{ outcome: 'abandoned' }]);
+  expect(line.attempts).toHaveLength(0);
+});

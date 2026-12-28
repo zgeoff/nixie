@@ -458,6 +458,44 @@ test('it keeps a preview if the source of a picture goes during rendering', asyn
   expect(drawn.kind).toBe('done');
 });
 
+test.each(['files', 'screens'] as const)(
+  'it waits for the %s projection before forgetting private widget files',
+  async (owner) => {
+    const ctx = await setupTest();
+    const widget = await ctx.addWidget();
+
+    const subject = { type: 'screens.widget', id: widget.widgetID };
+
+    const preview = await ctx.writeOldPreview(subject);
+
+    await ctx.restart();
+    await ctx.conversation.run('screens.retire', { instanceID: widget.instanceID });
+    await ctx.conversation.run('screens.retire', { widgetID: widget.widgetID });
+    await ctx.markIncomplete(owner);
+
+    const input = { widgetID: widget.widgetID, name: 'Tides', instanceIDs: [widget.instanceID] };
+
+    const blocked = await ctx.desk.act('screens.forget-widget', input);
+    const before = await ctx.read((tx) => tx.readSubjectState(subject));
+
+    expect({ result: blocked.kind, before }).toStrictEqual({ result: 'failed', before: 'present' });
+
+    await ctx.restart();
+
+    const removed = await ctx.desk.act('screens.forget-widget', input);
+
+    const after = await ctx.read(async (tx) => ({
+      widget: await tx.readSubjectState(subject),
+      preview: await tx.readSubjectState(preview),
+    }));
+
+    expect({ result: removed.kind, after }).toStrictEqual({
+      result: 'done',
+      after: { widget: 'erased', preview: 'present' },
+    });
+  },
+);
+
 test('it keeps an older screen preview when its first reference names a covering picture', async () => {
   const ctx = await setupTest();
   const picture = await ctx.paint();

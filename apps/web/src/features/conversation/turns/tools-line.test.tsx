@@ -159,7 +159,11 @@ test('it forgets what a tool was given and what came back, and says what stays',
   });
 
   ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'failed', actionID: 'action-1', reason: 'the result was forgotten' },
+    result: {
+      kind: 'failed',
+      actionID: 'action-1',
+      reason: 'the record of this action was forgotten',
+    },
     input: { kind: 'forgotten' },
   });
 

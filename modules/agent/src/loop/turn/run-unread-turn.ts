@@ -58,11 +58,6 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
 
     await step.take(tx.wired, batch.messages);
 
-    // Each was forgotten since the look, so a later message opens the turn.
-    if (batch.messages.every((message) => message.text === null)) {
-      return { kind: 'emptied' } as const;
-    }
-
     const id = tx.newID();
 
     const opening = batch.messages.find(
@@ -86,10 +81,6 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
 
   if (opened.kind === 'none') {
     return writeWakeTurn(run);
-  }
-
-  if (opened.kind === 'emptied') {
-    return 'continue';
   }
 
   sendUpdate(run.runtime, {

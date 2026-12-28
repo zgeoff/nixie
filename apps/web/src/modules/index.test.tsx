@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
+import { ForgottenRuns } from '../features/code/forgotten-runs.tsx';
 import { Conversation } from '../features/conversation/conversation.tsx';
 import { OutboxProvider } from '../features/conversation/outbox-provider.tsx';
 import { buildMockMessage } from '../features/conversation/test-utils/build-mock-message.ts';
@@ -21,6 +22,7 @@ import { ActionContents } from '../system/activity/action-contents.tsx';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
 import { burstQuietMs } from '../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../system/live/live-provider.tsx';
+import { collectWatchedOperations } from '../system/modules/collect-watched-operations.ts';
 import type { CardOutcome } from '../system/questions/pick-question-cards.ts';
 import { QuestionCard } from '../system/questions/question-card.tsx';
 import { QuestionsPage } from '../system/questions/questions-page.tsx';
@@ -38,6 +40,7 @@ import {
   buildMomentsModule,
   buildNotebookModule,
   codeModule,
+  computerModule,
   conversationModule,
   filesModule,
   instructionsModule,
@@ -47,6 +50,17 @@ import {
   rulesModule,
   tasksModule,
 } from './index.ts';
+
+test.each([
+  { subject: 'computer.desktop', reads: ['computer.read'] },
+  { subject: 'agent.thread', reads: ['agent.turns'] },
+  { subject: 'threads.message', reads: [] },
+  { subject: 'kernel.action', reads: [] },
+])('it refreshes $reads for an erasure of $subject', (row) => {
+  const watches = [...(computerModule.watches ?? []), ...(conversationModule.watches ?? [])];
+
+  expect(collectWatchedOperations(watches, 'events.erased', row.subject)).toStrictEqual(row.reads);
+});
 
 test('it forgets a task message in a moment even when the conversation is installed', async () => {
   const user = userEvent.setup();
@@ -621,7 +635,68 @@ test.each([
   ]);
 });
 
-test('it lets you forget a run with no listed files from the tool result', async () => {
+test('it keeps a tool result open when another tab forgets the run', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.result': {
+      input: { kind: 'present', value: {} },
+      result: {
+        kind: 'done',
+        actionID: 'action-1',
+        value: { kind: 'ran', run: 'run-1', stdout: 'Nine pots.' },
+        sources: [{ type: 'code.run', id: 'run-1' }],
+      },
+    },
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <ForgottenRuns>
+        <ActionContents actionID="action-1" shows="input-and-result" />
+      </ForgottenRuns>
+    </LiveProvider>,
+    {
+      modules: [codeModule],
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+    },
+  );
+
+  await rendered.findByRole('button', { name: 'Forget run' });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'code.run', id: 'run-1' },
+    }),
+  });
+
+  await rendered.findByText('Run forgotten.');
+
+  expect(rendered.getByText(/Nine pots/u)).toBeVisible();
+  expect(rendered.queryByRole('button', { name: 'Forget run' })).toBeNull();
+});
+
+test.each([
+  {
+    title: 'when you forget it',
+    result: {
+      kind: 'done' as const,
+      actionID: 'forget-1',
+      value: { kind: 'forgotten', erasedEvents: 1 },
+    },
+  },
+  {
+    title: 'when the run is already gone',
+    result: {
+      kind: 'refused' as const,
+      actionID: 'forget-1',
+      refusal: { kind: 'not-found' },
+      sentence: 'There is no such run.',
+    },
+  },
+])('it stops offering to forget a run from the tool result $title', async (row) => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -637,8 +712,9 @@ test('it lets you forget a run with no listed files from the tool result', async
         ],
       },
     },
-    'code.forget': { kind: 'forgotten', erasedEvents: 1 },
   });
+
+  stub.updateResult('code.forget', row.result);
 
   const actionID = 'action-1';
 

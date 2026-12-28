@@ -15,7 +15,7 @@ export async function readSendIntent(
   const read = await log.readPayload(tx, row.committed_event_id);
 
   if (read.kind !== 'present') {
-    return { kind: 'erased' };
+    return read.kind === 'erased' ? { kind: 'erased' } : { kind: 'unreadable' };
   }
 
   const payload = parseOrNull(() => parseSendPayload('kernel.send-queued', read.payload));

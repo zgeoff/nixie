@@ -106,7 +106,7 @@ test('it forgets an action, and drops its words with no live updates', async () 
     result: {
       kind: 'failed',
       actionID: 'action-1',
-      reason: 'the result of this action was forgotten',
+      reason: 'the record of this action was forgotten',
     },
     input: { kind: 'forgotten' },
   });
@@ -205,4 +205,37 @@ test('it says that an asked action has not finished when nixie cannot say whethe
   const result = await rendered.findByRole('region', { name: 'Result' });
 
   expect(result.textContent).toBe('ResultThis has not finished.');
+});
+
+test.each([
+  {
+    cause: 'an older store erased only its result',
+    reason: 'the record of this action was forgotten',
+    shown: 'The record of this action was forgotten.',
+  },
+  {
+    cause: 'its result expired',
+    reason:
+      'the result of this action expired: it is old enough that it was removed, which is no error',
+    shown:
+      'The result of this action expired: it is old enough that it was removed, which is no error.',
+  },
+])('it keeps the action input when $cause', async (row) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'failed', actionID: 'action-1', reason: row.reason },
+    input: { kind: 'present', value: { program: 'a = 9' } },
+  });
+
+  const rendered = render(
+    <ActionContents actionID="action-1" offersForget shows="input-and-result" />,
+    { nixie: ctx.stub.nixie },
+  );
+
+  const result = await rendered.findByRole('region', { name: 'Result' });
+
+  expect(result).toHaveTextContent(row.shown);
+  expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('a = 9');
+  expect(rendered.getByRole('button', { name: 'Forget' })).toBeVisible();
 });

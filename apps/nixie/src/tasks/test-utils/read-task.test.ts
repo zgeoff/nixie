@@ -362,6 +362,38 @@ test('it takes your yes for a task that another one started while the starter is
   });
 });
 
+test('it names the forgotten wait in the conversation and on the task', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
+  const task = await ctx.act('tasks.read', { taskID });
+
+  const triggerID = z.object({ triggerID: z.string() }).parse(task).triggerID;
+
+  ctx.script({ text: 'Noted.', when: ctx.isForConversation });
+
+  await ctx.act('kernel.forget', { subject: { type: 'threads.wait', id: triggerID } });
+
+  const updated = await readTask(ctx, taskID);
+
+  const reason =
+    'the wait itself was forgotten. This trigger can no longer start the task. Set a new trigger or stop the task.';
+
+  expect({
+    heard: ctx.readConversationInput(),
+    problem: updated.problem,
+  }).toStrictEqual({
+    heard: expect.stringContaining(reason),
+    problem: expect.stringContaining(reason),
+  });
+});
+
 test('it tells the conversation when the task can no longer start on its own', async () => {
   const ctx = await setupTest();
 

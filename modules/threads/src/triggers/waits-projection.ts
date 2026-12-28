@@ -5,8 +5,8 @@ import { WAIT_KINDS } from '../constants.ts';
 import type { ThreadsTables } from '../types.ts';
 import { parseWaitClear } from './parse-wait-clear.ts';
 
-// Every row comes from an event's clear fields. A forget of what a wait asks for keeps the wait, and
-// it never fires again.
+// Forgetting a wait leaves its clear fields for cleanup and prevents it from firing.
+// Forgetting an item named in the match leaves the wait and its match intact.
 export const WAITS_PROJECTION: Projection<ThreadsTables> = {
   name: 'waits',
   version: 5,

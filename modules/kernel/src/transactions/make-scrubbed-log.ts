@@ -2,7 +2,7 @@ import type { EventLog } from '../core-tier/types.ts';
 import type { ScrubPayload } from '../types.ts';
 
 // The log, with each payload scrubbed before it is kept. The clear part, the subject and the
-// references stay as given, because projections and forgets find their way by them.
+// references stay as given, so projections and result expiry can read them.
 export function makeScrubbedLog(log: EventLog, scrubPayload: ScrubPayload): EventLog {
   return {
     ...log,

@@ -1394,7 +1394,7 @@ test('it renews again after a later clear', () => {
   });
 });
 
-test('it renews for a forget when a message the next request would send was erased', () => {
+test('it renews when the transcript input itself was erased', () => {
   const ctx = setupTest();
   const records = ctx.build(ctx.turnEnded('t-0'), ctx.input());
 
@@ -1407,7 +1407,7 @@ test('it renews for a forget when a message the next request would send was eras
   });
 });
 
-test("it renews for a forget when an earlier turn's answer in the transcript was erased", () => {
+test("it renews when an earlier turn's answer in the transcript was erased", () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -1446,7 +1446,7 @@ test('it sends the request when the only erased record sits before the newest su
   });
 });
 
-test('it renews again when a forget erased the renewal itself', () => {
+test('it renews again when the renewal record itself was erased', () => {
   const ctx = setupTest();
 
   const records = ctx.build(

@@ -14,8 +14,6 @@ export interface KeyedEnd {
   readonly turnID: string;
   readonly ref: ToolUseRef;
   readonly used: KeyedUse;
-
-  // the log's newest seq just before the use began
 }
 
 // Keeps what a use under a key came to.

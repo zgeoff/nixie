@@ -129,7 +129,6 @@ export function buildPost() {
     await tx.append({
       kind: 'post.kept',
       subject,
-      references: [toBox(letter.box)].map((target) => ({ role: 'copies', target })),
       clear: { box: letter.box, takenAtMs: letter.takenAtMs },
       payload: { sender: letter.sender, subject: letter.subject },
     });
@@ -193,11 +192,15 @@ export function buildPost() {
       kit.projection({
         name: 'letters',
         version: 1,
-        kinds: ['post.kept'],
+        kinds: ['post.kept', 'post.box-created'],
         reset: async (db) => {
           await db.deleteFrom('post_letters').execute();
         },
         apply: async (db, event) => {
+          if (event.kind === 'post.box-created') {
+            return;
+          }
+
           const kept = KEPT.parse(event.clear);
 
           await db
@@ -225,6 +228,8 @@ export function buildPost() {
         message: { key: `rang/${String(times)}`, value: { times } },
       }),
     mayStop: kit.uses.triggers.mayStop,
+    createBox: (tx: WriteTx<PostScope>, box: string) =>
+      tx.append({ kind: 'post.box-created', subject: toBox(box) }),
     forgetBox: (tx: WriteTx<PostScope>, box: string) => tx.forget(toBox(box)),
     forgetLetters: async (tx: WriteTx<PostScope>) => {
       const kept = await tx.db.selectFrom('post_letters').select('letter_id').execute();
@@ -236,12 +241,8 @@ export function buildPost() {
   };
 }
 
-interface KeptLetter extends PostedLetter {
-  readonly ref: SubjectRef;
-}
-
 // The letters taken in since then that nobody forgot, newest first.
-async function readLetters(tx: ReadTx<PostScope>, sinceMs: number): Promise<KeptLetter[]> {
+async function readLetters(tx: ReadTx<PostScope>, sinceMs: number): Promise<PostedLetter[]> {
   const rows = await tx.db
     .selectFrom('post_letters')
     .selectAll()
@@ -249,7 +250,7 @@ async function readLetters(tx: ReadTx<PostScope>, sinceMs: number): Promise<Kept
     .orderBy('taken_at_ms', 'desc')
     .execute();
 
-  const letters: KeptLetter[] = [];
+  const letters: PostedLetter[] = [];
 
   for (const row of rows) {
     const read = await tx.readPayload(row.event_id);
@@ -259,7 +260,6 @@ async function readLetters(tx: ReadTx<PostScope>, sinceMs: number): Promise<Kept
         ...LETTER.parse(read.payload),
         box: row.box,
         takenAtMs: row.taken_at_ms,
-        ref: { type: 'post.letter', id: row.letter_id },
       });
     }
   }

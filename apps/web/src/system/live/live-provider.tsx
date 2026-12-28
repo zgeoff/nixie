@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { createReadDropper } from '../act/create-read-dropper.ts';
 import { readAgain } from '../act/read-again.ts';
+import { buildFileInfoKey } from '../files/build-file-info-key.ts';
+import { dropFileBytes } from '../files/drop-file-bytes.ts';
 import { useBrowserLock } from '../lock/use-browser-lock.ts';
 import { buildFileMarksKey } from '../modules/build-file-marks-key.ts';
 import { buildOfferStandingKey } from '../modules/build-offer-standing-key.ts';
@@ -15,6 +17,7 @@ import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-t
 import type { LiveWatch } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { buildSubjectNameKey } from '../subjects/build-subject-name-key.ts';
+import { FILE_SUBJECT_TYPE } from '../subjects/constants.ts';
 import type { OperationName, WireEvent } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { CatchUpContext } from './catch-up-context.ts';
@@ -37,6 +40,11 @@ export interface LiveProviderProps {
 // action writes an event, so activity changes with any. A pause holds sends and its end lets them go,
 // which their results say.
 const systemWatches: readonly LiveWatch[] = [
+  {
+    eventKindPrefix: ERASED_EVENT_KIND,
+    subjectPrefixes: [FILE_SUBJECT_TYPE],
+    operations: ['files.open'],
+  },
   { eventKindPrefix: 'kernel.question-', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held-answer-dropped', operations: ['kernel.questions'] },
   { eventKindPrefix: 'kernel.held', operations: ['kernel.status', 'kernel.result'] },
@@ -94,8 +102,11 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         return Promise.resolve(true);
       }
 
-      // A burst can erase several actions. Each affected result was reset as its event arrived.
-      if (operation === 'kernel.result' && event?.eventKind === ERASED_EVENT_KIND) {
+      // A burst can erase several actions or files. Each affected read was reset as its event arrived.
+      if (
+        (operation === 'kernel.result' || operation === 'files.open') &&
+        event?.eventKind === ERASED_EVENT_KIND
+      ) {
         return readAgain(queryClient, buildOperationKey(operation), {
           predicate: (query) => query.state.data === undefined,
         });
@@ -147,10 +158,22 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
             ...sharedReads,
           }) > 0,
         dropOld: () => {
+          if (operation === 'files.open') {
+            dropper.dropOldReads(['file']);
+            void queryClient.resetQueries({ queryKey: ['file'] });
+            dropWords(queryClient, buildOperationKey(operation));
+          }
+
           dropOld(operation);
         },
         dropErased: (event) => {
-          if (operation === 'kernel.result') {
+          if (operation === 'files.open') {
+            dropFileBytes(queryClient, event.subject.id);
+
+            dropper.dropOldReads(buildFileInfoKey(event.subject.id));
+
+            dropWords(queryClient, buildFileInfoKey(event.subject.id));
+          } else if (operation === 'kernel.result') {
             dropWords(queryClient, [
               ...buildOperationKey(operation),
               { actionID: event.subject.id },

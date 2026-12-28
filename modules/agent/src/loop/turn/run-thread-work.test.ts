@@ -64,7 +64,6 @@ test('it gives a context source the shown items it gave on the transcript, after
       {
         title: 'Pinned',
         text: 'Robin likes tea.',
-        sources: [{ type: 'memory.item', id: 'k3f9' }],
         shownItems: ['memory:k3f9@1'],
       },
     ]);
@@ -87,7 +86,7 @@ test('it rebuilds the transcript for a request refused for its size and answers 
   const ctx = await setupTest({
     tools: [buildNoteTool()],
     readContext: () => [
-      () => Promise.resolve([{ title: 'Memory', text: 'Robin shops on Saturdays.', sources: [] }]),
+      () => Promise.resolve([{ title: 'Memory', text: 'Robin shops on Saturdays.' }]),
     ],
   });
 
@@ -675,9 +674,7 @@ test('it hands the feature what an interrupted request used, which model it went
 
 test('it ends a request that a restart cut, tells the feature when it began, and answers once', async () => {
   const ctx = await setupTest({
-    readContext: () => [
-      () => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.', sources: [] }]),
-    ],
+    readContext: () => [() => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.' }])],
   });
 
   const cut = ctx.scriptHeld({ text: 'Half an answer' });
@@ -893,9 +890,7 @@ test('it offers each thread the tools its surface gives it, and the silent end',
 test("it opens a woken turn with the wake's words alone, and reads no context", async () => {
   const ctx = await setupTest({
     idleWake: { afterMs: 5000, renderText: (nowMs) => formatClockText(nowMs, 'UTC') },
-    readContext: () => [
-      () => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.', sources: [] }]),
-    ],
+    readContext: () => [() => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.' }])],
   });
 
   ctx.script({ text: 'Hello.' }, { text: 'Morning.' });
@@ -2672,9 +2667,7 @@ test('it cuts the wait once for the owner under a lasting overload, and waits ou
 
 test('it sends the same bytes for what it kept, across a restart and a change of your zone', async () => {
   const ctx = await setupTest({
-    readContext: () => [
-      () => Promise.resolve([{ title: 'Garden', text: 'The beans are up.', sources: [] }]),
-    ],
+    readContext: () => [() => Promise.resolve([{ title: 'Garden', text: 'The beans are up.' }])],
   });
 
   ctx.script(

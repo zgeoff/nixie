@@ -19,9 +19,9 @@ export async function readOutcome(
     const read =
       row.reported_event_id === null ? null : await tx.readPayload(row.reported_event_id);
 
-    return read?.kind === 'present'
+    return read?.kind === 'present' && Object.keys(read.payload).length > 0
       ? { state: row.state, ...reportedPayload.parse(read.payload) }
-      : { state: row.state, why: 'what it said was forgotten', actions: [], pictures: [] };
+      : { state: row.state, why: 'the script result is unavailable', actions: [], pictures: [] };
   }
 
   const did = { actions: collectActions(script.heard), pictures: [] };

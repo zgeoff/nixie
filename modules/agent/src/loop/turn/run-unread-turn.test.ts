@@ -195,7 +195,54 @@ test('it goes on to the messages that wake nobody when they had no room beside t
   ]);
 });
 
-test('it fills the place of a message that was forgotten as the full turn waited', async () => {
+test('it opens the turn with both messages when the first is forgotten between reading and taking them', async () => {
+  const ctx = await setupTest();
+
+  const reading = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'Both.' });
+
+  await ctx.pause();
+
+  const first = await ctx.say('Row 1.');
+
+  await ctx.say('Row 2.');
+
+  ctx.hooks.reading = () => {
+    delete ctx.hooks.reading;
+    reading.resolve();
+
+    return queued.promise;
+  };
+
+  await ctx.resume();
+
+  await reading.promise;
+
+  const forget = ctx.forget(first);
+
+  queued.resolve();
+
+  await forget;
+
+  await ctx.settle();
+
+  const log = await ctx.readOpenedLog();
+
+  const order = log.flatMap((event) => {
+    const kind = event.envelope.kind;
+
+    return kind === 'events.erased' || kind === 'agent.input' ? [kind] : [];
+  });
+
+  expect({ order, brought: ctx.readBrought() }).toStrictEqual({
+    order: ['events.erased', 'agent.input', 'agent.input'],
+    brought: [{ first: 1, last: 2, count: 2 }],
+  });
+});
+
+test('it keeps a full turn intact when the user forgets a message while the turn waits', async () => {
   const ctx = await setupTest();
 
   ctx.script({ fail: { error: 'overloaded', detail: 'the provider is busy' } }, { text: 'One.' });
@@ -212,6 +259,8 @@ test('it fills the place of a message that was forgotten as the full turn waited
   ctx.clock.advance(300_000);
 
   await ctx.settle();
+
+  expect(JSON.stringify(ctx.requests[1]?.messages)).toContain('Hi.');
 
   expect(ctx.readBrought()).toStrictEqual([
     { first: 1, last: 63, count: 63 },

@@ -89,8 +89,7 @@ export interface GardenRecord {
   readonly clear: JsonObject;
   readonly payload: JsonObject;
 
-  // Left out, it copies nothing.
-  readonly copies?: readonly SubjectRef[];
+  readonly quotes?: readonly SubjectRef[];
 }
 
 // Code that runs at a point of a step, such as one that crashes the host there.

@@ -42,8 +42,12 @@ export async function writeForget(
     return { erasedEvents: 0 };
   }
 
+  let erasedEvents = erased.erasedEventIDs.length;
+
   for (const attachment of attachments) {
-    await deps.context.log.erase(ktx.tx, { subject: attachment }, request);
+    const removed = await deps.context.log.erase(ktx.tx, { subject: attachment }, request);
+
+    erasedEvents += removed.erasedEventIDs.length;
   }
 
   ktx.afterCommit(() => {
@@ -54,5 +58,5 @@ export async function writeForget(
     }
   });
 
-  return { erasedEvents: erased.erasedEventIDs.length };
+  return { erasedEvents };
 }

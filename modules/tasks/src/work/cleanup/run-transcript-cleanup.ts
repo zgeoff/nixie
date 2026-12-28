@@ -1,4 +1,4 @@
-import type { WorkerContext } from '@heynixie/kernel';
+import type { WorkerContext, WriteTx } from '@heynixie/kernel';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
@@ -12,8 +12,11 @@ const CLEANUP_BATCH = 20;
 export async function runTranscriptCleanup(
   context: WorkerContext<TasksScope>,
   parts: Pick<TaskParts, 'work'>,
+  writeRecovered: (tx: WriteTx<TasksScope>, limit: number) => Promise<void>,
 ): Promise<void> {
   await context.write(async (tx) => {
+    await writeRecovered(tx, CLEANUP_BATCH);
+
     const queued = await tx.db
       .selectFrom('tasks_transcript_cleanup')
       .select(['thread_id', 'run_id'])

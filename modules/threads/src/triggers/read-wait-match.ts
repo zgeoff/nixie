@@ -3,7 +3,7 @@ import type { ThreadsScope } from '../types.ts';
 import { parseWaitSetPayload } from './parse-wait-set-payload.ts';
 import type { WaitRow } from './types.ts';
 
-// What the wait asks for, or undefined once a forget erased it.
+// What the wait asks for, or undefined when the wait itself was forgotten or can't be read.
 export async function readWaitMatch(
   tx: ReadTx<ThreadsScope>,
   row: Pick<WaitRow, 'event_id' | 'is_forgotten'>,

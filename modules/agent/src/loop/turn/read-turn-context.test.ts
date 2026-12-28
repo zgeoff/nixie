@@ -259,8 +259,6 @@ test('it keeps the words of a tool result that quotes something forgotten before
 });
 
 test('it keeps the words of a result that no action gave when its source is forgotten before it is kept', async () => {
-  const quoted: string[] = [];
-
   const ctx = await setupTest({
     tools: [
       {
@@ -272,7 +270,7 @@ test('it keeps the words of a result that no action gave when its source is forg
             kind: 'gated',
             text: 'Read this first: the shed code is 4417.',
             isError: true,
-            sources: quoted.map((id) => ({ type: 'threads.message', id })),
+            sources: [],
           };
         },
       },
@@ -289,9 +287,6 @@ test('it keeps the words of a result that no action gave when its source is forg
 
   await ctx.settle();
   await ctx.startFresh();
-
-  quoted.push(secret);
-
   await ctx.say('Write a note.');
   await ctx.waitForHold();
   await ctx.forget(secret);

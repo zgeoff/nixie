@@ -21,7 +21,7 @@ export const computerModule: WebModule<'computer'> = {
     // a forget takes the words of an ask to take over with no event of its own
     {
       eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['computer.', 'kernel.'],
+      subjectPrefixes: ['computer.desktop'],
       operations: ['computer.read'],
     },
   ],

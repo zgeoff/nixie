@@ -32,6 +32,7 @@ export function createReminders(options: ReminderOptions) {
 
   const ring = (tx: WriteTx<RemindersScope>, due: DueTime): Promise<void> =>
     writeDueReminder(tx, due, {
+      cancel: kit.uses.due.cancel,
       deliver: kit.uses.messages.deliver,
       threadID: options.threadID,
       readZone: options.readZone,

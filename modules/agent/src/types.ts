@@ -245,7 +245,6 @@ export interface Changed {
   readonly text: string;
 }
 
-// Reads what it quotes afresh each time: words it kept from before could be ones the user forgot since.
 export type ContextSource = (
   query: ContextQuery,
   signal: AbortSignal,
@@ -263,8 +262,7 @@ export interface GateQuery {
   // The name of the operation's own tool, whichever surface the model used.
   readonly toolName: string;
 
-  // The shown items of every result the thread's next request still carries, so a gate knows what the
-  // model holds apart from what a result copied words from.
+  // The shown items of every result the thread's next request still carries.
   readonly seenItems: readonly string[];
 }
 
@@ -273,7 +271,6 @@ export type GateDecision =
   | {
       readonly kind: 'stop';
       readonly text: string;
-      readonly sources: readonly SubjectRef[];
 
       // The items the text shows the model, as a tool result's. Required, so a gate
       // that delivers instructions can't leave the next use blocked until the model reads them.
@@ -320,6 +317,7 @@ export interface ToolOutcome {
   readonly text: string;
   readonly isError: boolean;
 
+  // A result can quote another result through a message or script outcome that expires with it.
   readonly sources: readonly SubjectRef[];
 
   // The action the text is the result of, so the copy expires with it. Left out when nothing acted.

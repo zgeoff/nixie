@@ -42,7 +42,7 @@ export function createTimerParts(options: TimerPartsOptions) {
     name: 'timers',
     subjects: {
       timer: { shortIDPrefix: 'tmr', forget: 'plain' },
-      repeat: { shortIDPrefix: 'rpt', forget: 'plain' },
+      repeat: { shortIDPrefix: 'rpt', forget: 'never' },
     },
     migrations: TIMERS_MIGRATIONS,
   });

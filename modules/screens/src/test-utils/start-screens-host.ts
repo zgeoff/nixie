@@ -441,6 +441,12 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       return file;
     },
 
+    markIncomplete: (owner: 'screens' | 'files') =>
+      seedStaleProjections(running.host.store, {
+        owner,
+        name: owner === 'screens' ? 'widgets' : 'files',
+      }),
+
     // Forgets just the named file.
     forgetFile: (fileID: string) =>
       desk.run('kernel.forget', { subject: { type: 'files.file', id: fileID } }),

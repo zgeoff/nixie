@@ -7,6 +7,7 @@ import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import type { SourceControlProps } from '../../system/modules/types.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
+import { FORGOTTEN_RUN_KEY } from './constants.ts';
 
 export function ForgetRun(props: SourceControlProps): ReactNode {
   const [state, setState] = useState<'closed' | 'asking'>('closed');
@@ -15,7 +16,7 @@ export function ForgetRun(props: SourceControlProps): ReactNode {
   const client = useQueryClient();
 
   // The retained result can reopen in this session after the run itself is gone.
-  const queryKey = ['forgotten-run', run];
+  const queryKey = [FORGOTTEN_RUN_KEY, run];
   const forgotten = useQuery<boolean>({ queryKey, enabled: false, gcTime: Infinity });
 
   // A later action can cite the run too. Only its own result identifies it as the run to forget.
@@ -45,6 +46,11 @@ export function ForgetRun(props: SourceControlProps): ReactNode {
         shownBy={props.shownBy}
         onClosed={() => {
           setState('closed');
+        }}
+        onRefused={(refusal) => {
+          if (pickField(refusal, 'kind') === 'not-found') {
+            client.setQueryData(queryKey, true);
+          }
         }}
         onForgotten={() => {
           client.setQueryData(queryKey, true);

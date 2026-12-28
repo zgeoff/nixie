@@ -94,7 +94,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       provider: { shortIDPrefix: 'prv', forget: 'never' },
       'sign-in': { shortIDPrefix: 'msi', forget: 'never' },
 
-      // A copy goes with what it quotes, and never takes that with it.
+      // The request store removes its own copies when their retention period ends.
       copy: { shortIDPrefix: 'cpy', forget: 'never' },
     },
     migrations: MODELS_MIGRATIONS,

@@ -7,7 +7,7 @@ export function renderWaitBreak(reason: WaitBreak): string {
     .with(
       'forgotten',
       () =>
-        'something it depended on was forgotten. This trigger can no longer start the task. Set a new trigger or stop the task.',
+        'the wait itself was forgotten. This trigger can no longer start the task. Set a new trigger or stop the task.',
     )
     .with(
       'match',

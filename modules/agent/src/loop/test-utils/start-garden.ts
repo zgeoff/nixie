@@ -571,7 +571,7 @@ export async function startGarden(options: GardenOptions = {}) {
       testHost.write(parts.running.owner, (tx) =>
         tx.append({
           ...record,
-          references: (record.copies ?? []).map((target) => ({ role: 'copies', target })),
+          references: (record.quotes ?? []).map((target) => ({ role: 'quotes', target })),
           subject: { type: AGENT_THREAD_TYPE, id: 'bed' },
         }),
       ),

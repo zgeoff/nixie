@@ -12,7 +12,7 @@ function setupTest() {
   });
 }
 
-test('it stops a covered call, and names the skills it shows as sources and shown items', async () => {
+test('it stops a covered call and gives the shown item for each skill it shows', async () => {
   const gate = setupTest();
 
   const decision = await gate(
@@ -23,10 +23,6 @@ test('it stops a covered call, and names the skills it shows as sources and show
   expect(decision).toStrictEqual({
     kind: 'stop',
     text: expect.stringContaining('The skills garden and orchard cover it.'),
-    sources: [
-      { type: 'skills.skill', id: 'garden' },
-      { type: 'skills.skill', id: 'orchard' },
-    ],
     shownItems: ['skills:garden@2', 'skills:orchard@1'],
   });
 });
@@ -47,7 +43,6 @@ test('it shows only the covering skills of which the model holds no version', as
   expect(decision).toStrictEqual({
     kind: 'stop',
     text: expect.stringContaining('The skill orchard covers it.'),
-    sources: [{ type: 'skills.skill', id: 'orchard' }],
     shownItems: ['skills:orchard@1'],
   });
 });

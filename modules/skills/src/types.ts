@@ -220,6 +220,5 @@ export type GateDecision =
   | {
       readonly kind: 'stop';
       readonly text: string;
-      readonly sources: readonly SubjectRef[];
       readonly shownItems: readonly string[];
     };

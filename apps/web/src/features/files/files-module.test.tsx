@@ -6,18 +6,19 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { buildFileInfoKey } from '../../system/files/build-file-info-key.ts';
 import { collectWatchedOperations } from '../../system/modules/collect-watched-operations.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { filesModule } from './files-module.tsx';
 
-test('it reads the facts of each file a message holds again when nixie erases an event', () => {
-  const watched = collectWatchedOperations(filesModule.watches ?? [], 'events.erased');
-  const [scope, operation] = buildFileInfoKey('fle_3k9a');
+test.each([
+  { subject: 'files.file', operations: ['files.list'] },
+  { subject: 'files.bytes', operations: [] },
+  { subject: 'threads.message', operations: [] },
+])('it refreshes $operations when nixie erases $subject', (row) => {
+  const watched = collectWatchedOperations(filesModule.watches ?? [], 'events.erased', row.subject);
 
-  expect(watched.map((name) => buildOperationKey(name))).toContainEqual([scope, operation]);
+  expect(watched).toStrictEqual(row.operations);
 });
 
 test.each([

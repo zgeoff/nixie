@@ -9,7 +9,6 @@ import {
   createShed,
   encodeTestPicture,
 } from '@heynixie/files/test-utils';
-import { field } from '@heynixie/kernel';
 import type { ActionID, Actor, Clock, SubjectRef } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -100,9 +99,10 @@ async function setupTest(image: string | null = 'code-test') {
 
   const running = { host: testHost };
 
-  await testHost.host.writePorts((wired) =>
-    first.bench.work.open(wired, { id: 'conversation', cause: [] }),
-  );
+  const openThread = (id: string) =>
+    testHost.host.writePorts((wired) => first.bench.work.open(wired, { id, cause: [] }));
+
+  await openThread('conversation');
 
   const reach = ['code.run', 'code.send-file', 'shed.paint'] as const;
 
@@ -144,6 +144,7 @@ async function setupTest(image: string | null = 'code-test') {
     },
     failures,
     outside,
+    openThread,
 
     // What the user's own view of the conversation shows.
     readShown: async () => {
@@ -247,20 +248,22 @@ async function setupTest(image: string | null = 'code-test') {
 
       await first.service.web.writeUpload(file, { name: 'fence.png', bytes: photo });
 
-      const givenFile = field.file();
-      const schema = z.toJSONSchema(z.object({ file: givenFile }));
+      const threadID = `tasks/${taskID}`;
 
-      await testHost.host.writePorts((wired) =>
-        first.service.give(wired, {
-          schema,
-          value: { file },
-          threadID: `tasks/${taskID}`,
-          message: { type: 'threads.message', id: 'message-1' },
-          from: { kind: 'action', action: { actor: user, cause: [] } },
+      await openThread(threadID);
+
+      const delivered = await testHost.host.writePorts((wired) =>
+        first.bench.messages.deliver(wired, threadID, 'text', {
+          key: file,
+          value: { text: 'Check the fence.', fileIDs: [file] },
+          wake: false,
+          from: { action: { id: made.actionID, actor: user, cause: [] } },
         }),
       );
 
-      return file;
+      invariant(delivered.kind === 'accepted', `the photo delivery ended ${delivered.kind}`);
+
+      return { photo: file, messageID: delivered.messageID };
     },
 
     // Reads part of a picture as a request of the conversation does.
@@ -609,13 +612,17 @@ test('it sends a file that no code run wrote as the source of its own message', 
 
 test('it keeps the message in which it sent a photo, with the photo, once the user forgets the message that brought it', async () => {
   const ctx = await setupTest();
-  const photo = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToTask('fence');
+
+  const photo = uploaded.photo;
 
   await ctx.conversation.act('code.send-file', { fileID: photo });
-  await ctx.forget({ type: 'threads.message', id: 'message-1' });
 
+  const forgotten = await ctx.forget({ type: 'threads.message', id: uploaded.messageID });
   const shown = await ctx.readShown();
   const opened = await ctx.user.actByName('files.open', { file: photo });
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
 
   expect({ states: shown.map((message) => message.state), opened: opened.kind }).toStrictEqual({
     states: ['present'],
@@ -625,8 +632,9 @@ test('it keeps the message in which it sent a photo, with the photo, once the us
 
 test('it looks at one corner of a photo that you sent to a task, and sends it to you, from the conversation', async () => {
   const ctx = await setupTest();
-  const photo = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToTask('fence');
 
+  const photo = uploaded.photo;
   const region = { left: 0, top: 0, width: 0.5, height: 0.25 };
 
   const looked = await ctx.looker.actByName('files.look', { fileID: photo, region });
@@ -644,7 +652,10 @@ test('it looks at one corner of a photo that you sent to a task, and sends it to
 
 test('it lets a task send you a file in a nixie with no code image', async () => {
   const ctx = await setupTest(null);
-  const photo = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToTask('fence');
+
+  const photo = uploaded.photo;
+
   const sent = await ctx.task('fence').act('code.send-file', { fileID: photo });
   const marked = await ctx.user.actByName('code.read-sent', { fileIDs: [photo] });
   const shown = await ctx.readShown();
@@ -658,7 +669,10 @@ test('it lets a task send you a file in a nixie with no code image', async () =>
 
 test('it refuses to send a photo that you sent to another task', async () => {
   const ctx = await setupTest();
-  const photo = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToTask('fence');
+
+  const photo = uploaded.photo;
+
   const sent = await ctx.task('seeds').act('code.send-file', { fileID: photo });
 
   expect(sent.kind).toBe('invalid');
@@ -954,8 +968,7 @@ test('it destroys its sandbox and runs nothing when its thread stops during the 
 test('it finishes the program when only its thread history is forgotten', async () => {
   const ctx = await setupTest();
 
-  // A thread has a record by the time its code runs, and here its first run leaves one.
-  await ctx.task('seed-order').act('code.run', { language: 'bash', program: 'echo 0' });
+  await ctx.openThread('tasks/seed-order');
 
   const runLines = ctx.fake.exec;
   const programs: string[] = [];
@@ -974,7 +987,7 @@ test('it finishes the program when only its thread history is forgotten', async 
     expect(ctx.fake.gate.waiting).toHaveLength(1);
   });
 
-  await ctx.forget({ type: 'threads.thread', id: 'tasks/seed-order' });
+  const forgotten = await ctx.forget({ type: 'threads.thread', id: 'tasks/seed-order' });
 
   ctx.fake.gate.waiting[0]?.resolve();
 
@@ -992,6 +1005,7 @@ test('it finishes the program when only its thread history is forgotten', async 
     .task('seed-order')
     .act('code.run', { language: 'bash', program: 'echo 2' });
 
+  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
   expect(result.kind).toBe('done');
   expect(forgottenPrograms).toContainEqual(expect.stringContaining('bash /opt/nixie/main.sh'));
   expect(again.kind).toBe('done');
@@ -1232,7 +1246,10 @@ test('it shows the first four pictures by path, past the tables beside them, and
 test('it knows a file that a code run wrote, after a forget too, from one that you uploaded', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek');
-  const photo = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToTask('fence');
+
+  const photo = uploaded.photo;
+
   const before = await ctx.isCodeFile(written.file);
 
   await ctx.user.actByName('code.forget', { run: written.run });
@@ -1450,20 +1467,22 @@ test('it keeps the stream of a later code run, and the file it wrote, once the u
 
 test('it removes a kept stream that outlasts the message whose file it read once you forget its code run', async () => {
   const ctx = await setupTest();
-  const photo = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToTask('fence');
+
+  const photo = uploaded.photo;
 
   const ran = await ctx.task('fence').act('code.run', {
     language: 'bash',
-    program: 'fill 40000',
+    program: 'fill 40000\nwrite out/copy.txt copy',
     files: [{ path: 'fence.png', fileID: photo }],
   });
 
   invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
 
   const stream = ctx.readKeptStream(ran.value);
+  const [copy] = ctx.readRanFiles(ran.value);
 
-  await ctx.forget({ type: 'threads.message', id: 'message-1' });
-
+  const message = await ctx.forget({ type: 'threads.message', id: uploaded.messageID });
   const outlasts = await ctx.user.actByName('files.open', { file: stream });
 
   const forgotten = await ctx.user.actByName('code.forget', {
@@ -1471,13 +1490,18 @@ test('it removes a kept stream that outlasts the message whose file it read once
   });
 
   const removed = await ctx.user.actByName('files.open', { file: stream });
+  const kept = await ctx.user.actByName('files.open', { file: copy });
 
-  expect([outlasts.kind, forgotten.kind, removed.kind]).toStrictEqual(['done', 'done', 'refused']);
+  expect(message).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
+  expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten', erasedEvents: 2 } });
+  expect([outlasts.kind, removed.kind, kept.kind]).toStrictEqual(['done', 'refused', 'done']);
 });
 
 test('it keeps the stream of a code run once the user forgets the file it read, then the message that brought the file', async () => {
   const ctx = await setupTest();
-  const photo = await ctx.sendPhotoToTask('fence');
+  const uploaded = await ctx.sendPhotoToTask('fence');
+
+  const photo = uploaded.photo;
 
   const ran = await ctx.task('fence').act('code.run', {
     language: 'bash',
@@ -1490,12 +1514,13 @@ test('it keeps the stream of a code run once the user forgets the file it read, 
   const stream = ctx.readKeptStream(ran.value);
   const [copy = ''] = ctx.readRanFiles(ran.value);
 
-  await ctx.forget({ type: 'files.file', id: photo });
-  await ctx.forget({ type: 'threads.message', id: 'message-1' });
-
+  const file = await ctx.forget({ type: 'files.file', id: photo });
+  const message = await ctx.forget({ type: 'threads.message', id: uploaded.messageID });
   const openedStream = await ctx.user.actByName('files.open', { file: stream });
   const openedCopy = await ctx.user.actByName('files.open', { file: copy });
 
+  expect(file).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
+  expect(message).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
   expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['done', 'done']);
 });
 

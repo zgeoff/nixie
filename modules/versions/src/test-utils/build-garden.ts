@@ -24,7 +24,7 @@ const bedID = z.string().min(1);
 const base = z.number().int();
 const subjectType = z.templateLiteral([z.string(), '.', z.string()]);
 const target = z.object({ type: subjectType, id: z.string() });
-const references = z.array(z.object({ role: z.enum(['about', 'copies']), target }));
+const references = z.array(z.object({ role: z.literal('about'), target }));
 const flagName = z.enum(['watered', 'shaded']);
 
 const bedChangeSchema = z.discriminatedUnion('kind', [

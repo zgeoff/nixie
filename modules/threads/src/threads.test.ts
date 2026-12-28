@@ -23,6 +23,7 @@ import type {
 } from './test-utils/index.ts';
 import { threads } from './threads.ts';
 import type {
+  Delivery,
   Message,
   MessageTypes,
   NewRun,
@@ -30,6 +31,7 @@ import type {
   Shown,
   Step,
   StepTx,
+  Text,
   ThreadState,
   ThreadsTables,
 } from './types.ts';
@@ -207,7 +209,7 @@ async function setupTest(
   const inDesk = <T>(work: (tx: WriteTx<DeskScope>) => Promise<T>): Promise<T> =>
     running.host.write(current.parts.desk.feature, work);
 
-  const tell = (threadID: string, words: string, more: object = {}) =>
+  const tell = (threadID: string, words: string, more: Partial<Delivery<Text>> = {}) =>
     inDesk((tx) =>
       current.parts.desk.messages.deliver(tx.wired, threadID, 'text', {
         key: words,
@@ -584,13 +586,19 @@ test('it answers unknown for no thread, and ended for one that is over', async (
   expect(answers).toStrictEqual([{ kind: 'unknown' }, { kind: 'ended' }]);
 });
 
-test('it delivers a message even after its source is forgotten', async () => {
+test('it delivers a queued message after the seed it names is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.openDesk('home');
-  await ctx.act('yard.fetch', { page: 'peas' });
-  await ctx.tell('home', 'about peas', { copies: [{ type: 'yard.page', id: 'peas' }] });
-  await ctx.act('yard.forget', { page: 'peas' });
+
+  const planted = await ctx.act('yard.plant', { seed: 'peas' });
+
+  await ctx.tell('home', z.object({ value: z.string() }).parse(planted).value);
+
+  const forgotten = await ctx.act('kernel.forget', { subject: { type: 'yard.seed', id: 'peas' } });
+
+  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
+
   await ctx.runDesk();
 
   const before = ctx.script.heard.length;
@@ -602,7 +610,7 @@ test('it delivers a message even after its source is forgotten', async () => {
 
   expect({ before, transcript }).toStrictEqual({
     before: 1,
-    transcript: ['heard: about peas', 'ok', 'heard: hello', 'ok'],
+    transcript: ['heard: planted peas', 'ok', 'heard: hello', 'ok'],
   });
 });
 
@@ -2124,14 +2132,14 @@ test('it keeps no words of a delivery key in the clear once the message is forgo
   const ctx = await setupTest();
 
   await ctx.openDesk('home');
-  await ctx.act('yard.fetch', { page: 'peas' });
 
-  await ctx.tell('home', 'about peas', {
-    key: 'draft words',
-    copies: [{ type: 'yard.page', id: 'peas' }],
-  });
+  const sent = await ctx.tell('home', 'about peas', { key: 'draft words' });
 
-  await ctx.act('yard.forget', { page: 'peas' });
+  const messageID = z.object({ messageID: z.string() }).parse(sent).messageID;
+
+  const forgotten = await ctx.forgetMessage(messageID);
+
+  expect(forgotten).toStrictEqual({ kind: 'forgotten' });
 
   const rows = await ctx.readMessageRows('home');
 
@@ -2140,7 +2148,7 @@ test('it keeps no words of a delivery key in the clear once the message is forgo
       hasWords: row.sender_key.includes('draft words'),
       is_forgotten: row.is_forgotten,
     })),
-  ).toStrictEqual([{ hasWords: false, is_forgotten: 0 }]);
+  ).toStrictEqual([{ hasWords: false, is_forgotten: 1 }]);
 });
 
 test('it refuses a step a page of its past that starts at another thread', async () => {

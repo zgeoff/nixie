@@ -80,8 +80,8 @@ export interface NewlySetWait extends Wait {
   readonly subjects: readonly SubjectRef[];
 }
 
-// A wait that ended, as the feature that offers its trigger sees it. match is undefined once what the
-// wait asked for was forgotten.
+// A wait that ended, as the feature that offers its trigger sees it. match is undefined if the
+// wait itself was forgotten.
 export interface StoppedWait extends Omit<Wait, 'match'> {
   readonly match: JsonValue | undefined;
 }
@@ -248,7 +248,7 @@ export interface Fired {
 
 // Why a wait can't fire: what it asks for no longer fits the trigger, the feature that offers it has
 // gone for longer than sourceGoneMs, a thread refused what it fired, or its last firing came while
-// the waiter might not hear the trigger. A forgotten match ends the wait for good.
+// the waiter might not hear the trigger. Forgetting the wait itself ends it for good.
 export type WaitBreak = 'match' | 'source-gone' | 'refused' | 'missed' | 'forgotten';
 
 export interface BrokenWait {
@@ -367,7 +367,7 @@ export interface Waits {
   // match no longer fits it, or when the feature that offers it has no words for the match.
   readonly describe: (wired: WiredRead, when: When) => Promise<string | null>;
 
-  // null for no wait under the key, one past its end, or one whose match was forgotten.
+  // null for no wait under the key, one past its end, or one that was itself forgotten.
   readonly read: (wired: WiredRead, key: string) => Promise<WaitView | null>;
 }
 

@@ -545,7 +545,10 @@ test('it runs a script that reads and acts, and gives its result in the same tur
       actionID: expect.any(String),
       isError: false,
       text: expect.stringContaining('"became":"done","times":2'),
-      sources: [expect.anything(), expect.anything()],
+      sources: [
+        { type: 'scripts.script', id: expect.any(String) },
+        { type: 'scripts.outcome', id: expect.any(String) },
+      ],
     },
   });
 });
@@ -1053,7 +1056,19 @@ test('it continues a waiting script after the original page is forgotten', async
 
   const message = await ctx.waitForMessage();
 
-  expect(message.value).toMatchObject({ state: 'returned' });
+  expect(message).toStrictEqual({
+    threadID: 'home',
+    type: 'scripts.ended',
+    value: {
+      state: 'returned',
+      result: 'the page diary',
+      actions: [
+        { operation: 'yard.fetch', became: 'done', times: 1 },
+        { operation: 'yard.plant', became: 'done', times: 1 },
+      ],
+      pictures: [],
+    },
+  });
 });
 
 test('it keeps the page in the result of an ended script once the page is forgotten', async () => {
@@ -1080,6 +1095,21 @@ test('it keeps the page in the result of an ended script once the page is forgot
 
   expect(JSON.stringify(before)).toContain('the page diary');
   expect(JSON.stringify(after)).toContain('the page diary');
+});
+
+test('it names the script outcome as a source when a later operation reads its result', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run(["return nixie.yard.plant({ seed: 'peas' })"]);
+  await ctx.waitForOutcome();
+
+  const [script] = await ctx.readScripts();
+  const result = await ctx.act('scripts.result', { scriptID: script?.script_id });
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    sources: expect.toIncludeAllMembers([{ type: 'scripts.outcome', id: script?.outcome_id }]),
+  });
 });
 
 test('it gives the program the refusal of an operation', async () => {
@@ -1183,7 +1213,7 @@ test('it gives the instructions of what the script names, and does nothing until
     asked.push(operation);
 
     return operation === 'yard.plant'
-      ? { kind: 'stop', text: 'Plant in spring.', sources: [], shownItems: ['skills:plant@1'] }
+      ? { kind: 'stop', text: 'Plant in spring.', shownItems: ['skills:plant@1'] }
       : { kind: 'run' };
   };
 
@@ -1217,7 +1247,7 @@ test.each([
 
     ctx.gate.decide = (operation) =>
       operation === row.operation
-        ? { kind: 'stop', text: 'Read how scripts work.', sources: [], shownItems: [] }
+        ? { kind: 'stop', text: 'Read how scripts work.', shownItems: [] }
         : { kind: 'run' };
 
     await ctx.run(['return 1']);
@@ -1629,6 +1659,34 @@ test('it waits for a call that the program never waited for', async () => {
   });
 });
 
+test('it reports an unavailable result when a waiting script loses its code', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
+  await ctx.waitForOutcome();
+
+  ctx.turns.uses = [];
+
+  const [script] = await ctx.readScripts();
+
+  const scriptID = script?.script_id;
+
+  const forgotten = await ctx.act('kernel.forget', {
+    subject: { type: 'scripts.script', id: scriptID },
+  });
+
+  await ctx.settle();
+
+  const result = await ctx.act('scripts.result', { scriptID });
+
+  expect(forgotten.kind).toBe('done');
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: { state: 'stopped', why: 'the script result is unavailable', actions: [], pictures: [] },
+  });
+});
+
 test('it keeps the code of a script once the action that asked for it is forgotten', async () => {
   const ctx = await setupTest();
 
@@ -1699,7 +1757,11 @@ test('it keeps the words of what a call returned once the source of the call is 
       'log: scripts.reported',
       'log: threads.delivered',
     ]),
-    after: expect.arrayContaining(['log: scripts.heard', 'log: scripts.reported']),
+    after: expect.arrayContaining([
+      'log: scripts.heard',
+      'log: scripts.reported',
+      'log: threads.delivered',
+    ]),
   });
 });
 
@@ -1725,7 +1787,11 @@ test('it keeps the words of a script once the action that asked for it is forgot
       'log: scripts.reported',
       'log: threads.delivered',
     ]),
-    after: expect.arrayContaining(['log: scripts.started', 'log: scripts.reported']),
+    after: expect.arrayContaining([
+      'log: scripts.started',
+      'log: scripts.reported',
+      'log: threads.delivered',
+    ]),
   });
 });
 

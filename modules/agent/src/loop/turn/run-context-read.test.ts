@@ -13,7 +13,7 @@ test('it continues with the other context when a reader stalls', async () => {
 
         return held.promise;
       },
-      () => Promise.resolve([{ title: 'Weather', text: 'A dry week ahead.', sources: [] }]),
+      () => Promise.resolve([{ title: 'Weather', text: 'A dry week ahead.' }]),
     ],
   });
 
@@ -101,7 +101,6 @@ async function setupTest() {
     return query.changed.map((change) => ({
       title: 'Set before',
       text: `You set "${change.text}" on Sunday too.`,
-      sources: [],
     }));
   };
 

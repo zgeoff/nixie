@@ -8,7 +8,7 @@ export function buildGatedOutcome(
     kind: 'gated',
     text: decision.text,
     isError: true,
-    sources: decision.sources,
+    sources: [],
     ...(decision.shownItems.length === 0 ? {} : { shownItems: decision.shownItems }),
   };
 }

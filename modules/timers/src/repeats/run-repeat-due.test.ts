@@ -135,6 +135,14 @@ async function setupTest(startAt: string) {
     },
     pause: () => running.host.capability().actByName('kernel.pause', {}),
     resume: () => running.host.capability().actByName('kernel.resume', {}),
+    forgetRepeat: () =>
+      running.host.capability().actByName('kernel.forget', {
+        subject: { type: 'timers.repeat', id: key },
+      }),
+    writeDelivery: (id: string) =>
+      running.host.write(current.parts.garden.feature, (tx) =>
+        current.parts.garden.seedDelivery(tx, id),
+      ),
     forgetBed: () =>
       running.host
         .capability()
@@ -673,6 +681,32 @@ test('it tries the same time again when its feature fails, and goes on after it'
   });
 });
 
+test('it refuses to forget a repeat and delivers its next time under the repeat key after restart', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat();
+
+  const result = await ctx.forgetRepeat();
+
+  await ctx.restart();
+  await ctx.runAt('2027-06-01T07:00Z');
+
+  expect({ result, keys: ctx.keys, next: await ctx.readNext(1) }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      sentence: expect.any(String),
+      refusal: {
+        code: 'never-forgotten',
+        subject: { type: 'timers.repeat', id: 'garden/water' },
+        endedBy: 'timers',
+      },
+    },
+    keys: ['garden/water'],
+    next: ['2027-06-02T07:00'],
+  });
+});
+
 test('it stops when it is cancelled', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
@@ -688,9 +722,20 @@ test('it stops when it is cancelled', async () => {
 test('it continues when an independent item is forgotten', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
+  await ctx.writeDelivery('bed-1');
   await ctx.repeat();
-  await ctx.forgetBed();
+
+  const forgotten = await ctx.forgetBed();
+
   await ctx.runAt('2027-06-01T07:00Z');
+
+  expect(forgotten).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: { erasedEvents: 1 },
+    sources: [],
+    changed: expect.any(String),
+  });
 
   expect({ fired: await ctx.readFired(), next: await ctx.readNext(1) }).toStrictEqual({
     fired: ['2027-06-01T07:00'],

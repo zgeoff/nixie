@@ -73,13 +73,13 @@ function setupTest() {
     openFile,
 
     // Tells the page of so many erases.
-    pushErases: (count: number) => {
+    pushErases: (count: number, id = 'subject-1') => {
       for (let index = 0; index < count; index += 1) {
         streams.opened[0]?.push({
           kind: 'event',
           event: buildMockWireEvent({
             eventKind: 'events.erased',
-            subject: { type: 'files.file', id: 'subject-1' },
+            subject: { type: 'files.file', id },
           }),
         });
       }
@@ -309,6 +309,42 @@ test('it loads a thumbnail once the tile is seen, and opens the full size on a p
   }).toStrictEqual({ unseen: { reads: 0, open: null }, small: [['bed']], full: [['bed']] });
 });
 
+test('it releases the thumbnail and full picture of an erased file before the list reloads', async () => {
+  const ctx = setupTest();
+  const revoke = spyOn(URL, 'revokeObjectURL');
+
+  onTestFinished(() => {
+    revoke.mockRestore();
+  });
+
+  ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['x'], 'bed.png') });
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('bed', { name: 'bed.png', mediaType: 'image/png' })],
+    next: null,
+  });
+
+  const rendered = ctx.renderPage();
+
+  const open = await ctx.showPicture(rendered);
+
+  await userEvent.click(open);
+  await rendered.findByRole('dialog', { name: 'bed.png' });
+
+  const urls = [...rendered.baseElement.querySelectorAll('img')].map((image) => image.src);
+
+  ctx.pushErases(1, 'bed');
+
+  await waitFor(() => {
+    expect(revoke).toHaveBeenCalledTimes(2);
+  });
+
+  expect({
+    images: rendered.baseElement.querySelectorAll('img').length,
+    revoked: revoke.mock.calls.map(([url]) => url).toSorted(),
+  }).toStrictEqual({ images: 0, revoked: urls.toSorted() });
+});
+
 test('it offers nothing to open for an image that has no thumbnail', async () => {
   const ctx = setupTest();
 
@@ -492,6 +528,42 @@ test('it keeps the button for older files on a page that lists none, and says no
   ).resolves.toBeInTheDocument();
 
   expect(rendered.queryByText(/No files yet/u)).toBeNull();
+});
+
+test('it discards a download that finishes after the file was erased', async () => {
+  const ctx = setupTest();
+  const click = spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+
+  onTestFinished(() => {
+    click.mockRestore();
+  });
+
+  const pending = Promise.withResolvers<OpenedFile>();
+
+  ctx.openFile.mockReturnValue(pending.promise);
+  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
+
+  const rendered = ctx.renderPage();
+
+  const button = await rendered.findByRole('button', { name: 'Download plan.csv' });
+
+  await userEvent.click(button);
+
+  await waitFor(() => {
+    expect(button).toBeDisabled();
+  });
+
+  ctx.pushErases(1, 'plan');
+
+  await waitFor(() => {
+    expect(button).toBeEnabled();
+  });
+
+  pending.resolve({ kind: 'opened', file: new File(['pea,3'], 'plan.csv') });
+
+  await pending.promise;
+
+  expect(click).not.toHaveBeenCalled();
 });
 
 test('it downloads a file under its name through a link that holds a blob', async () => {

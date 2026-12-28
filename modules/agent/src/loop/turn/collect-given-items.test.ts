@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { LoopRecord } from '../state/types.ts';
-import { collectGivenSources } from './collect-given-sources.ts';
+import { collectGivenItems } from './collect-given-items.ts';
 
 type RecordSpec = LoopRecord extends infer Item
   ? Item extends LoopRecord
@@ -55,9 +55,7 @@ test('it gives every shown item the transcript still carries, so a source sends 
     ctx.context('t-2', 'trigger', 3),
   );
 
-  expect(collectGivenSources(records)).toStrictEqual({
-    givenItems: ['memory:pin@1', 'memory:trigger@3'],
-  });
+  expect(collectGivenItems(records)).toStrictEqual(['memory:pin@1', 'memory:trigger@3']);
 });
 
 test('it gives each version of an edited item that the transcript carries, so a source sends the new version once', () => {
@@ -71,7 +69,7 @@ test('it gives each version of an edited item that the transcript carries, so a 
     ctx.context('t-2', 'pin', 2),
   );
 
-  expect(collectGivenSources(records).givenItems).toStrictEqual(['memory:pin@1', 'memory:pin@2']);
+  expect(collectGivenItems(records)).toStrictEqual(['memory:pin@1', 'memory:pin@2']);
 });
 
 test("it keeps the compacting turn's context and drops what came before the summary", () => {
@@ -87,7 +85,7 @@ test("it keeps the compacting turn's context and drops what came before the summ
     ctx.context('t-2', 'after', 1),
   );
 
-  expect(collectGivenSources(records).givenItems).toStrictEqual(['memory:pin@1', 'memory:after@1']);
+  expect(collectGivenItems(records)).toStrictEqual(['memory:pin@1', 'memory:after@1']);
 });
 
 test('it keeps only the context that came after a renewal', () => {
@@ -103,10 +101,10 @@ test('it keeps only the context that came after a renewal', () => {
     ctx.context('t-2', 'after', 1),
   );
 
-  expect(collectGivenSources(records).givenItems).toStrictEqual(['memory:after@1']);
+  expect(collectGivenItems(records)).toStrictEqual(['memory:after@1']);
 });
 
-test('it drops the shown items of a context record a forget erased', () => {
+test('it drops the shown items of an erased context record', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
@@ -117,7 +115,5 @@ test('it drops the shown items of a context record a forget erased', () => {
 
   Object.assign(records[1] ?? {}, { erased: true });
 
-  expect(collectGivenSources(records)).toStrictEqual({
-    givenItems: ['memory:kept@1'],
-  });
+  expect(collectGivenItems(records)).toStrictEqual(['memory:kept@1']);
 });

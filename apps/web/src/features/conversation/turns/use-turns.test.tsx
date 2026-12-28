@@ -812,7 +812,11 @@ test('it drops the words of a tool that you forget in the conversation, with no 
   ctx.stub.hold('kernel.activity');
 
   ctx.stub.updateValue('kernel.result', {
-    result: { kind: 'failed', actionID: 'action-1', reason: 'the result was forgotten' },
+    result: {
+      kind: 'failed',
+      actionID: 'action-1',
+      reason: 'the record of this action was forgotten',
+    },
     input: { kind: 'forgotten' },
   });
 

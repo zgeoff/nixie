@@ -1,9 +1,10 @@
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { TestHost, TestHostOptions } from '../../test-utils/start-test-host.ts';
+import { testKernelContexts } from '../../test-utils/test-kernel-contexts.ts';
 import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 import type { ActionID, Feature, OperationsOf } from '../../types.ts';
 import { buildTestWire } from './build-test-wire.ts';
@@ -198,6 +199,52 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
       await waitForQuiet();
     },
 
+    damageIntent: async () => {
+      const log = await running.host.readOpenedLog();
+
+      const queued = log.find((event) => event.envelope.kind === 'kernel.send-queued');
+
+      invariant(queued);
+
+      await seedDamagedPayload(running.host.store, queued.envelope.eventID);
+    },
+
+    // The new keys remove the action from the older copy, without its later shutdown events.
+    eraseCopiedAction: async (id: ActionID) => {
+      const context = testKernelContexts.get(running.host);
+
+      invariant(context);
+
+      await context.write((ktx) =>
+        context.log.erase(
+          ktx.tx,
+          { subject: { type: 'kernel.action', id } },
+          { actorID: context.yourActorID, atMs: ktx.nowMs },
+        ),
+      );
+    },
+    readCopiedAction: (id: ActionID) => {
+      const context = testKernelContexts.get(running.host);
+
+      invariant(context);
+
+      return context.read(async (ktx) => {
+        const row = await ktx.db
+          .selectFrom('kernel_actions')
+          .select(['state', 'settled_event_id'])
+          .where('action_id', '=', id)
+          .executeTakeFirstOrThrow();
+
+        const result =
+          row.settled_event_id === null
+            ? null
+            : await context.log.readPayload(ktx.tx, row.settled_event_id);
+
+        const erased = await context.log.readIsErased(ktx.tx, { type: 'kernel.action', id });
+
+        return { state: row.state, result: result?.kind, erased };
+      });
+    },
     markRestored: () => running.host.writeRestored({ copyID: 'copy-1', takenAtMs: 0 }),
 
     // Marks the store as a copy that was put back, as a start does before any work, and starts on it.

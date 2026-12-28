@@ -10,6 +10,14 @@ export async function readPrivateFiles(
   item: SubjectRef,
   legacyOwners: ReadonlyMap<string, ReadLegacyOwner>,
 ): Promise<readonly SubjectRef[]> {
+  const complete = await tx.readIsWhole(['files']);
+
+  if (!complete) {
+    throw new Error(
+      'nixie could not check private files. Restart nixie to rebuild the file list and try again.',
+    );
+  }
+
   const rows = await tx.db
     .selectFrom('files_files')
     .select(['file_id', 'feature', 'has_legacy_reference'])

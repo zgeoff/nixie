@@ -407,7 +407,7 @@ test('it drops what a row held once you close it, and reads it again when you op
   });
 });
 
-test('it says that an open row was forgotten as soon as it is', async () => {
+test('it shows the erased input and result when the owner forgets the open action', async () => {
   const ctx = setupTest();
 
   const rendered = renderWithRouter(
@@ -426,7 +426,7 @@ test('it says that an open row was forgotten as soon as it is', async () => {
     result: {
       kind: 'failed',
       actionID: 'action-1',
-      reason: 'the result of this action was forgotten',
+      reason: 'the record of this action was forgotten',
     },
     input: { kind: 'forgotten' },
   });
@@ -440,7 +440,7 @@ test('it says that an open row was forgotten as soon as it is', async () => {
   await rendered.findByText('This was forgotten.');
 
   expect(rendered.getByRole('region', { name: 'Result' })).toHaveTextContent(
-    'ResultThe result of this action was forgotten.',
+    'ResultThe record of this action was forgotten.',
   );
 });
 

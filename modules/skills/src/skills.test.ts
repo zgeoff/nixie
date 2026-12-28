@@ -585,7 +585,6 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
     afterFile: {
       kind: 'stop',
       text: expect.stringContaining('notebook_write did not run. The skill garden covers it.'),
-      sources: [{ type: 'skills.skill', id: expect.any(String) }],
       shownItems: [expect.stringMatching(/^skills:.+@1$/u)],
     },
     shownItems: [expect.stringMatching(/^skills:.+@1$/u)],
