@@ -22,3 +22,6 @@ export const THREAD_KINDS = {
   waitSet: 'conversation.wait-set',
   waitReleased: 'conversation.wait-released',
 } as const;
+
+// What blind work calls the user, whose configured name it never reads.
+export const BLIND_OWNER_NAME = 'your human';

@@ -1179,6 +1179,60 @@ test('it names a sender as its distribution does, and words a ruling and a file 
   });
 });
 
+test('it names neither you, your device nor another thread to a reader that may not know you', async () => {
+  const ctx = await setupTest();
+
+  const surface = openSurfaces(
+    ctx.surfaceHost,
+    {
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
+      ownerName: 'Robin',
+      startsLoaded: 'all',
+    },
+    [createToolSurface()],
+  );
+
+  const posted = threads.messages.type({
+    value: z.object({ text: z.string(), session: z.string(), zone: z.string() }),
+    hasWords: true,
+    pickShownAs: () => 'owner',
+  });
+
+  const typed = buildMessage({
+    declaredBy: posted,
+    value: { text: 'Dig here.', session: 'Shed tablet', zone: 'Asia/Tokyo' },
+    from: { kind: 'user', actorID: 'user', actionID: 'action-1' },
+  });
+
+  const sent = threads.messages.type({ value: z.object({ text: z.string() }), hasWords: true });
+
+  const late = buildMessage({
+    declaredBy: sent,
+    value: { text: 'The beans are up.' },
+    from: { kind: 'thread', threadID: 'north' },
+    pastLimit: { count: 1, wokenBy: typed, canReplyWake: true },
+  });
+
+  const reader = { threadID: 'south', findListing: () => null, standInName: 'your human' };
+
+  const worded = await ctx.surfaceHost.read((wired) =>
+    Promise.all([
+      surface.wordMessage(wired, typed, reader),
+      surface.wordMessage(wired, late, reader),
+    ]),
+  );
+
+  expect({
+    typed: worded[0].text,
+    device: [worded[0].session, worded[0].zone],
+    late: worded[1].text,
+  }).toStrictEqual({
+    typed: 'Dig here.',
+    device: [undefined, undefined],
+    late: '1 message from another thread arrived after the exchange reached its limit, so it did not wake you. You woke for a message from your human, so a reply from you will wake another thread.\n\nThe beans are up.',
+  });
+});
+
 test('it says at once that a read failed to a reader who asks once, and still holds the message for the thread', async () => {
   const ctx = await setupTest();
 

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { IDLE_WAKE_SENTENCE } from './constants.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 import type { AssistantTestHostOptions } from './test-utils/start-assistant-test-host.ts';
@@ -58,6 +59,19 @@ async function setupTest(options: AssistantTestHostOptions = {}) {
     scripted,
     usedModels: testHost.usedModels,
     isCheckRequest,
+
+    // Which of your name, your device and the cities of your clocks the requests hold.
+    listFactsOfYou: (requests: readonly ModelRequest[]) =>
+      ['Marlow', 'Potting shed laptop', 'Lisbon', 'Tokyo'].filter((fact) =>
+        JSON.stringify(requests).includes(fact),
+      ),
+
+    // What you do on one signed-in device.
+    signIn: async (deviceName: string) => {
+      const device = await signInDevice(nixie, deviceName);
+
+      return nixie.youOn(device.sessionID);
+    },
 
     // Has the assistant open a comparison whose first answer never comes, so it runs until stopped.
     startHeldCheck: async () => {
@@ -880,4 +894,144 @@ test('it lists for the main chat the check it started, and nothing the check the
     didListStart: listed.has('conversation.create'),
     didListCheckWork: listed.has('instructions.edit'),
   }).toStrictEqual({ didListStart: true, didListCheckWork: false });
+});
+
+test('it tells a blind review that the assistant starts neither your name nor where you are', async () => {
+  const ctx = await setupTest({ ownerName: 'Marlow', homeZone: 'Europe/Lisbon' });
+  const laptop = await ctx.signIn('Potting shed laptop');
+
+  ctx.scripted.push(
+    {
+      when: (request) => !ctx.isCheckRequest(request),
+      toolUses: [
+        {
+          name: 'threads_create',
+          input: { message: 'Price the sailings with a bike.', blind: true },
+        },
+      ],
+    },
+    { when: ctx.isCheckRequest, text: 'The fares hold up.' },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'I asked for a second look.' },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'The second look agrees.' },
+  );
+
+  await laptop.act('conversation.post', { text: 'Check the fares.' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+  });
+
+  const review = ctx.scripted.requests.filter((request) => ctx.isCheckRequest(request));
+  const chat = ctx.scripted.requests.filter((request) => !ctx.isCheckRequest(request));
+
+  expect({
+    requests: review.length,
+    review: ctx.listFactsOfYou(review),
+    chat: ctx.listFactsOfYou(chat),
+  }).toStrictEqual({
+    requests: 1,
+    review: [],
+    chat: ['Marlow', 'Potting shed laptop', 'Lisbon'],
+  });
+});
+
+test('it tells a blind review that reports to you and hears from you nothing of who wrote, on what or where', async () => {
+  const ctx = await setupTest({ ownerName: 'Marlow', homeZone: 'Europe/Lisbon' });
+  const laptop = await ctx.signIn('Potting shed laptop');
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.scripted.push(
+    { when: ctx.isCheckRequest, text: 'The fares hold up.', gate: gate.promise },
+    { when: ctx.isCheckRequest, text: 'The return holds up too.' },
+  );
+
+  const created = await laptop.act('conversation.create', {
+    message: 'Price the sailings with a bike.',
+    blind: true,
+    report: { threadID: 'conversation' },
+    zone: 'Asia/Tokyo',
+  });
+
+  invariant(created.kind === 'done', `the create ended ${created.kind}`);
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(1);
+  });
+
+  await laptop.act('conversation.send', {
+    threadID: created.value.threadID,
+    message: 'Price the return too.',
+    zone: 'Asia/Tokyo',
+  });
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+  });
+
+  const review = JSON.stringify(ctx.scripted.requests);
+
+  expect({
+    facts: ctx.listFactsOfYou(ctx.scripted.requests),
+    hasReport: review.includes('Your human alone receives your final reply.'),
+    hasLater: review.includes('Price the return too.'),
+  }).toStrictEqual({ facts: [], hasReport: true, hasLater: true });
+});
+
+test('it tells a blind follow-up nothing of who wrote before, or of who forgot a message', async () => {
+  const ctx = await setupTest({ ownerName: 'Marlow', homeZone: 'Europe/Lisbon' });
+  const laptop = await ctx.signIn('Potting shed laptop');
+
+  ctx.scripted.push({ text: 'The fares hold up.' });
+
+  const created = await laptop.act('conversation.create', {
+    message: 'Price the sailings with a bike.',
+    blind: true,
+    zone: 'Asia/Tokyo',
+  });
+
+  invariant(created.kind === 'done', `the create ended ${created.kind}`);
+
+  const threadID = created.value.threadID;
+
+  await waitFor(async () => {
+    const state = await ctx.readState(threadID);
+
+    expect(state).toBe('finished');
+  });
+
+  ctx.scripted.push({ text: 'It does.' });
+
+  const sent = await laptop.act('conversation.send', {
+    threadID,
+    message: 'Does the return hold up?',
+    zone: 'Asia/Tokyo',
+  });
+
+  invariant(sent.kind === 'done', `the send ended ${sent.kind}`);
+
+  await waitFor(async () => {
+    const texts = await ctx.readTexts(threadID);
+
+    expect(texts).toContain('It does.');
+  });
+
+  ctx.scripted.push({ text: 'Both do.' });
+
+  await laptop.act('conversation.forget', { messageID: sent.value.messageID });
+  await laptop.act('conversation.send', { threadID, message: 'Do both?', zone: 'Asia/Tokyo' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+  });
+
+  const review = JSON.stringify(ctx.scripted.requests);
+
+  expect({
+    facts: ctx.listFactsOfYou(ctx.scripted.requests),
+    hasHistory: review.includes('your human: Price the sailings with a bike.'),
+    hasForget: review.includes('Your human forgot message'),
+  }).toStrictEqual({ facts: [], hasHistory: true, hasForget: true });
 });

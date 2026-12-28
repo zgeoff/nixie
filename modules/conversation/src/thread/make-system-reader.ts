@@ -2,6 +2,7 @@ import type { ModelThreads } from '@heynixie/agent';
 import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { ChatScope, CreateConversationOptions } from '../chat/types.ts';
+import { BLIND_OWNER_NAME } from './constants.ts';
 import { readConversationInbox } from './read-conversation-inbox.ts';
 import { readPredecessorHistory } from './read-predecessor-history.ts';
 import { renderWorkFacts } from './render-work-facts.ts';
@@ -27,12 +28,13 @@ export function makeSystemReader(
       ? await renderBlindSystem(tx.wired)
       : await options.renderSystem(tx.wired, inbox);
 
-    const facts = renderWorkFacts(inbox, options.ownerName);
+    const ownerName = inbox.isBlind ? BLIND_OWNER_NAME : options.ownerName;
+    const facts = renderWorkFacts(inbox, ownerName);
 
     const history = await readPredecessorHistory(
       tx,
       { chat: readRunner() },
-      { inboxID: threadID, ownerName: options.ownerName },
+      { inboxID: threadID, ownerName },
     );
 
     return [session, facts, history].filter((part) => part !== '').join('\n\n');

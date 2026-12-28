@@ -37,6 +37,10 @@ export interface MessageReader {
   // Nothing asks for the words again, so a read that fails says so at once, where a thread's own
   // reader tries again.
   readonly triesOnce?: true;
+
+  // What to call the user, for a thread that may not know who they are. The words then name no device
+  // of theirs and no other thread. Left out, they say it all.
+  readonly standInName?: string;
 }
 
 // What to call a thread in a sentence.

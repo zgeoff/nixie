@@ -295,6 +295,11 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   // part changed. Left out, the thread hears of no such change.
   readonly readPersona?: (tx: ReadTx<S>, threadID: string) => Promise<string>;
 
+  // What to call the user on a thread that may not know who they are, or null for one that may. Such a
+  // thread reads times in UTC, and hears of no device and no other thread by name. Tool descriptions
+  // keep the user's name, so offer it none that holds it. Left out, every thread may know.
+  readonly readStandInName?: (tx: ReadTx<S>, threadID: string) => Promise<string | null>;
+
   // The instruction for a summary of the requested length.
   readonly renderCompaction?: (
     tx: ReadTx<S>,

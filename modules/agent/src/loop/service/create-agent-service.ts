@@ -235,14 +235,31 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         const threadID = step.thread.id;
         const feature = running.binding.feature;
 
-        const started = await read(async (wired) => ({
-          sources: await options.readContext(wired, feature, threadID),
-          zone: await words.readZone(wired),
-        }));
+        const started = await read(async (wired) => {
+          const tx = running.binding.enterRead(wired);
+
+          const standIn = await running.options.readStandInName?.(tx, threadID);
+
+          const standInName = standIn ?? null;
+
+          return {
+            sources: await options.readContext(wired, feature, threadID),
+            zone: standInName === null ? await words.readZone(wired) : 'UTC',
+            standInName,
+          };
+        });
 
         const guests = createGuestHolder(guest);
         const zone = started.zone;
-        const reader: MessageReader = { threadID, findListing: context.findListing, zone };
+        const standInName = started.standInName;
+
+        const reader: MessageReader = {
+          threadID,
+          findListing: context.findListing,
+          zone,
+          ...(standInName === null ? {} : { standInName }),
+        };
+
         const probeIdleWake = running.options.probeIdleWake;
 
         const built = buildStepThread(step, running.options, {
@@ -435,7 +452,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           onUpdate: options.onUpdate ?? (() => {}),
           settings,
           timeZone: zone,
-          ownerName: options.ownerName,
+          ownerName: standInName ?? options.ownerName,
           active,
         };
 

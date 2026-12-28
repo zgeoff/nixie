@@ -84,6 +84,9 @@ export interface AssistantTestHostOptions {
 
   // The IANA zone the host reads local times in, until a message carries one. Left out, it is UTC.
   readonly homeZone?: string;
+
+  // The name the model knows the user by. Left out, it is the product's default.
+  readonly ownerName?: string;
 }
 
 // Copies an installed store into a fresh temp folder and starts the standard distribution on it with
@@ -150,6 +153,7 @@ export async function startAssistantTestHost(
 
   const planOptions = {
     homeZone: options.homeZone ?? 'UTC',
+    ...(options.ownerName === undefined ? {} : { ownerName: options.ownerName }),
     ...(options.wakeAfterMs === undefined ? {} : { wakeAfterMs: options.wakeAfterMs }),
     ...(options.remindersMinGapMinutes === undefined
       ? {}

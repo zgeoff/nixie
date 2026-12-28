@@ -176,6 +176,33 @@ test('it names no other chat to a blind review, in its brief or after it', async
   }).toStrictEqual({ requests: 2, hasBrief: true, namesChat: false });
 });
 
+test('it never names you to a blind review that reports to you, or to its follow-up', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'Fine by me.' }, { text: 'Still fine.' });
+
+  const created = await ctx.you().act('conversation.create', {
+    message: 'Judge this.',
+    blind: true,
+    report: { threadID: 'conversation' },
+  });
+
+  await ctx.settle();
+
+  invariant(created.kind === 'done', 'you started the review');
+
+  await ctx.send(created.value.threadID, 'Judge that too.');
+  await ctx.settle();
+
+  const given = ctx.requests.map((request) => JSON.stringify(request));
+
+  expect({
+    requests: given.length,
+    hasEarlier: given.at(-1)?.includes('your human: Judge this.'),
+    namesYou: given.some((request) => request.includes('Robin')),
+  }).toStrictEqual({ requests: 2, hasEarlier: true, namesYou: false });
+});
+
 test('it gives a follow-up no look into the checks that the check before it started', async () => {
   const ctx = await setupTest();
   const nested = await ctx.startNested();

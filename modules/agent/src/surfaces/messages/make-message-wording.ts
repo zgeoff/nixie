@@ -24,8 +24,10 @@ const UNWORDED_TEXT = 'nixie could not show this message.';
 // Words each message of a thread as its model reads it: IDs as short IDs, times in the zone, text from
 // outside or by a model fenced, with the files it holds beside the words. Only the user's own words,
 // and those a feature sends in their place, such as a task's brief, read as the user's.
-export function makeMessageWording(parts: SurfaceParts): OpenedSurfaces['wordMessage'] {
+export function makeMessageWording(allParts: SurfaceParts): OpenedSurfaces['wordMessage'] {
   return (wired, message, reader) => {
+    const parts = pickReaderParts(allParts, reader.standInName);
+
     const base = {
       messageID: message.id,
       atMs: message.atMs,
@@ -63,6 +65,21 @@ export function makeMessageWording(parts: SurfaceParts): OpenedSurfaces['wordMes
   };
 }
 
+// What a thread that may not know the user reads by: the name that stands in for theirs, and no other
+// thread's name.
+function pickReaderParts(parts: SurfaceParts, standInName: string | undefined): SurfaceParts {
+  return standInName === undefined
+    ? parts
+    : {
+        ...parts,
+        options: {
+          ...parts.options,
+          ownerName: standInName,
+          readThreadNames: () => Promise.resolve({ other: 'another thread' }),
+        },
+      };
+}
+
 type AuthoredWords = Pick<ThreadMessage, 'from' | 'isSpoken' | 'isCutShort'> &
   Partial<MessageWords> &
   Pick<MessageWords, 'text'>;
@@ -93,6 +110,7 @@ async function resolveAuthored(
     threadID: reader.threadID,
     ...(reader.isForUser === undefined ? {} : { isForUser: reader.isForUser }),
     ...(reader.triesOnce === undefined ? {} : { triesOnce: reader.triesOnce }),
+    ...(reader.standInName === undefined ? {} : { standInName: reader.standInName }),
     findListing: reader.findListing,
   });
 }
@@ -101,7 +119,7 @@ function isFromOwner(message: Message): boolean {
   return message.from.kind === 'user' || message.from.kind === 'heard';
 }
 
-type SaidReader = PlacedReader & Pick<MessageReader, 'findListing'>;
+type SaidReader = PlacedReader & Pick<MessageReader, 'findListing' | 'standInName'>;
 
 async function resolveSaid(
   parts: SurfaceParts,
@@ -114,7 +132,7 @@ async function resolveSaid(
     return {
       from: 'owner',
       ...typed,
-      ...pickDevice(message.value),
+      ...(reader.standInName === undefined ? pickDevice(message.value) : {}),
       ...(message.from.kind === 'heard' ? { isSpoken: true } : {}),
     };
   }
