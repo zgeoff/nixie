@@ -322,6 +322,96 @@ test('it excepts the task from a fixed ask rule that names the actor its runs ac
   expect(proposed.changes.map((change) => change.rule)).toStrictEqual([ask]);
 });
 
+test.each<[string, Partial<RuleBody>]>([
+  ['a recipient', { impact: { destinations: [{ kind: 'address', in: ['lee@post.example'] }] } }],
+  ['an argument', { checks: [{ arg: 'title', op: 'eq', value: 'Seeds' }] }],
+  ['impact', { impact: { undoable: true } }],
+  ['a thing used', { uses: [{ type: 'garden.bed', in: ['peas'] }] }],
+])('it leaves an ask rule whose only exception reads %s', (_title, block) => {
+  const ask = buildMockStoredRule({ name: 'ask', ruling: 'ask', except: [block] });
+  const allow = buildMockStoredRule({ name: 'allow', ruling: 'allow' });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [ask, allow],
+      subject: { type: 'tasks.task', id: 'weekly-mail' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+      reaches: [[{ kind: 'address', in: ['kit@post.example'] }]],
+      atMs: 0,
+    }),
+  ).toStrictEqual({
+    changes: [],
+    mayStillAsk: [{ operation: 'mail.send', reason: 'ask-rule' }],
+    refused: [],
+  });
+});
+
+test.each(['weekly-mail', 'daily-mail'])(
+  'it keeps the earlier grant for %s when adding a new tool',
+  (id) => {
+    const earlier: NonNullable<RuleBody['except']>[number] = {
+      effects: ['mail.read'],
+      cause: ['tasks.run'],
+      subjects: [{ type: 'tasks.task', id }],
+      impact: { destinations: 'none', widensAccess: false },
+    };
+
+    const ask = buildMockStoredRule({ name: 'ask', ruling: 'ask', except: [earlier] });
+    const subject = { type: 'tasks.task', id: 'weekly-mail' };
+
+    const proposed = collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [ask],
+      subject,
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'mail.file', effects: ['mail.file'] }],
+      reaches: ['none'],
+      atMs: 0,
+    });
+
+    expect(proposed.changes[0]?.body.except).toStrictEqual([
+      earlier,
+      { ...earlier, subjects: [subject], effects: ['mail.file'] },
+    ]);
+
+    expect(proposed.mayStillAsk).toStrictEqual([]);
+  },
+);
+
+test.each<[string, Partial<RuleBody>]>([
+  ['expires', { expiresAtMs: 10 }],
+  ['covers only invitations', { effects: ['garden.invite'] }],
+  ['excepts one effect', { except: [{ effects: ['garden.plant'] }] }],
+  [
+    'excepts a recipient',
+    { except: [{ impact: { destinations: [{ kind: 'address', in: ['lee@post.example'] }] } }] },
+  ],
+])('it warns of a possible refusal when a deny %s', (_title, fields) => {
+  const deny = buildMockStoredRule({ name: 'deny', ruling: 'deny', ...fields });
+  const allow = buildMockStoredRule({ name: 'allow', ruling: 'allow' });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [deny, allow],
+      subject: { type: 'tasks.task', id: 'plant' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'garden.start', effects: ['garden.plant', 'garden.invite'] }],
+      reaches: ['none'],
+      atMs: 0,
+    }),
+  ).toStrictEqual({
+    changes: [],
+    mayStillAsk: [{ operation: 'garden.start', reason: 'deny-rule' }],
+    refused: [],
+  });
+});
+
 test('it lists an operation a fixed deny refuses in every run', () => {
   const deny = buildMockStoredRule({ name: 'no-mail', ruling: 'deny', effects: ['mail.send'] });
 

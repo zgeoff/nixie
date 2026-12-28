@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { SettingFacts } from '../definition/types.ts';
 import type { Holdings } from './pick-held-by-both.ts';
+import { pickHeldByBoth } from './pick-held-by-both.ts';
 import { pickStartedAsked } from './pick-started-asked.ts';
 
 function setupTest() {
@@ -13,6 +14,7 @@ function setupTest() {
       'manual.open',
       'names.list',
       'tasks.create',
+      'tasks.stop',
     ].map((operation) => ({
       name: operation.replace('.', '_'),
       operation,
@@ -54,6 +56,43 @@ function setupTest() {
       ),
   };
 }
+
+test('it refuses to pass on tasks.stop after the starter loses its explicit list', () => {
+  const ctx = setupTest();
+
+  const began: Holdings = {
+    ...ctx.holds,
+    actions: [
+      { name: 'tasks.create', source: 'nixie' },
+      { name: 'tasks.stop', source: 'nixie' },
+    ],
+  };
+
+  const held = pickHeldByBoth(began, { ...began, actions: null }, () => []);
+  const picked = ctx.pick({ actions: ['tasks_stop'] }, held);
+
+  expect(picked).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'wider-than-starter', actions: ['tasks_stop'] },
+  });
+});
+
+test.each([
+  ['host', 'host a.example'],
+  ['host a.example', 'host'],
+])('it lets a child use the shared host after a change from %s to %s', (before, after) => {
+  const ctx = setupTest();
+
+  const held = pickHeldByBoth(
+    { ...ctx.holds, places: [before] },
+    { ...ctx.holds, places: [after] },
+    (asked, had) => asked.filter((place) => !had.includes('host') && !had.includes(place)),
+  );
+
+  const picked = ctx.pick({ places: ['host a.example'] }, held);
+
+  expect(picked).toMatchObject({ kind: 'asked', asked: { places: ['host a.example'] } });
+});
 
 test('it hands on the tools, places and context of the starter where the call names none, but no skill and no tool that starts tasks', () => {
   const ctx = setupTest();

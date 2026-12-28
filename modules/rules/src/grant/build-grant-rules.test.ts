@@ -324,7 +324,10 @@ test("it shows every change in full, an exception on the user's own rule include
         value:
           'Add the rule "tools of this task": Allow garden.sow when it doesn\'t let nixie do more, it reaches no place outside nixie, its cause is a tasks.run and its cause is this task.',
       },
-      { label: 'Asks you first', value: 'Before it reaches any place outside nixie' },
+      {
+        label: 'Outside this grant',
+        value: 'Your other rules decide whether nixie asks before reaching a place outside nixie',
+      },
     ],
     approveLabel: 'Let the task run without asking',
   });
@@ -814,7 +817,11 @@ test('it lets the runs of a subject that is no task work after one yes, until th
             value:
               'Add the rule "tools of this bed": Allow garden.sow when it doesn\'t let nixie do more, it reaches no place outside nixie, its cause is a garden.visit and its cause is this bed.',
           },
-          { label: 'Asks you first', value: 'Before it reaches any place outside nixie' },
+          {
+            label: 'Outside this grant',
+            value:
+              'Your other rules decide whether nixie asks before reaching a place outside nixie',
+          },
         ],
         approveLabel: 'Let the bed run without asking',
       },
@@ -933,9 +940,9 @@ test("it lists the task's places on the card, with a rule for its sites and one 
         'Add the rule "tools of this task at its other places": Allow garden.write-to or web.open when it doesn\'t let nixie do more, every place it reaches is address sam@shop.example, its cause is a tasks.run and its cause is this task.',
     },
     {
-      label: 'Asks you first',
+      label: 'Outside this grant',
       value:
-        "Before it reaches any place outside nixie that isn't listed here. To reach a listed address or room, it may contact any site on the way without asking.",
+        "Your other rules decide whether nixie asks before reaching a place outside nixie that isn't listed here. To reach a listed address or room, it may contact any site on the way without asking.",
     },
   ]);
 });
@@ -1008,7 +1015,7 @@ test('it opens one card by itself for a task that starts later, however often it
       mayStillAsk: [],
       refused: [],
       refusedPlaces: [],
-      elsewhere: 'any call that reaches a place outside nixie',
+      elsewhere: 'Other rules decide whether nixie asks before reaching a place outside nixie',
     },
     before: [],
     cards: [['rules.grant', 'system/rules']],

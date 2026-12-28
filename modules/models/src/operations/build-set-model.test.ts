@@ -143,6 +143,7 @@ test('it goes by the list, and sends the usual effort, once a release lists a mo
   }).toMatchObject({
     model: {
       contextWindow: 400_000,
+      choice: { provider: 'orchard', model: 'thistle-2', effort: 'medium' },
       profile: { provider: 'orchard', model: 'thistle-2', effort: 'medium' },
     },
     price: 1,

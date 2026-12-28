@@ -36,8 +36,7 @@ export interface GrantChange {
   readonly blocks: number;
 }
 
-// Why an operation may still ask: it asks every time, no standing rule may cover it, or an ask or a deny
-// rule left as it is reads its arguments, its places or a condition.
+// The first reason a grant may leave a call subject to a question or a refusal.
 export type AskReason = 'always-asks' | 'never-standing' | 'ask-rule' | 'deny-rule';
 
 export interface AskingOperation {
@@ -76,7 +75,7 @@ export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
   const excepted = live.flatMap((rule): readonly GrantChange[] => {
     const body = rule.body;
 
-    if (body.ruling !== 'ask' || !isFixedRule(body)) {
+    if (body.ruling !== 'ask' || !isFixedAsk(body, input)) {
       return [];
     }
 
@@ -129,8 +128,11 @@ export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
     mayStillAsk: probes.flatMap((probe) => {
       const reading = live.filter(
         (rule) =>
-          !isFixedRule(rule.body) &&
+          (rule.body.ruling === 'deny'
+            ? !isCertainDeny(rule.body, probe.action)
+            : rule.body.ruling === 'ask' && !isFixedAsk(rule.body, input)) &&
           !isPlacesDeny(rule.body) &&
+          (rule.body.expiresAtMs === undefined || rule.body.expiresAtMs > input.atMs) &&
           isMetBy(toFixedFields(rule.body), probe.action) &&
           !isExcepted(rule.body, probe.action),
       );
@@ -149,14 +151,7 @@ export function collectGrantChanges(input: GrantChangeInput): GrantChanges {
         : [{ operation: probe.operation.operation, reason: first[0] }];
     }),
     refused: probes
-      .filter((probe) =>
-        live.some(
-          (rule) =>
-            rule.body.ruling === 'deny' &&
-            isFixedRule(rule.body) &&
-            isMetBy(rule.body, probe.action),
-        ),
-      )
+      .filter((probe) => live.some((rule) => isCertainDeny(rule.body, probe.action)))
       .map((probe) => probe.operation.operation),
   };
 }
@@ -194,10 +189,19 @@ function pickGrantable(
   return effects.length === 0 && operation.effects.length > 0 ? null : { ...operation, effects };
 }
 
-// A rule whose match reads only effects, causes, subjects and actors, so whether it meets a run's
-// action never depends on that action's arguments, places, impact, what it uses or a condition.
-function isFixedRule(body: RuleBody): boolean {
-  return body.condition === undefined && isFixedFields(body);
+function isFixedAsk(body: RuleBody, input: GrantChangeInput): boolean {
+  return (
+    body.condition === undefined &&
+    isFixedFields(body) &&
+    (body.except ?? []).every((block) => {
+      const subject = block.subjects?.[0];
+
+      return (
+        isFixedFields(block) ||
+        (subject?.type === input.subject.type && isGrantBlock(block, { ...input, subject }))
+      );
+    })
+  );
 }
 
 function isFixedFields(fields: MatchFields): boolean {
@@ -208,7 +212,10 @@ function isFixedFields(fields: MatchFields): boolean {
 function isGrantBlock(block: MatchFields, input: GrantChangeInput): boolean {
   const written = buildGrantFields(input, [], block.impact?.destinations ?? 'none');
 
-  return isDeepStrictEqual({ ...block, effects: written.effects }, written);
+  return (
+    block.effects !== undefined &&
+    isDeepStrictEqual({ ...block, effects: written.effects }, written)
+  );
 }
 
 function buildGrantFields(
@@ -234,7 +241,8 @@ function toEffects(operation: GrantedOperation): string[] {
 function isCoveringAllow(body: RuleBody, action: RuledAction): boolean {
   return (
     body.ruling === 'allow' &&
-    isFixedRule(body) &&
+    body.condition === undefined &&
+    isFixedFields(body) &&
     body.except === undefined &&
     body.expiresAtMs === undefined &&
     isMetBy(body, action)
@@ -277,6 +285,19 @@ function isListing(body: RuleBody, action: RuledAction): boolean {
   const { impact: _impact, ...rest } = body;
 
   return isMetBy(rest, action);
+}
+
+// A call can select just one of the effects its operation declares.
+function isCertainDeny(body: RuleBody, action: RuledAction): boolean {
+  return (
+    body.ruling === 'deny' &&
+    body.expiresAtMs === undefined &&
+    body.condition === undefined &&
+    isFixedFields(body) &&
+    (body.except ?? []).every((block) => isFixedFields(block)) &&
+    isMetBy(body, action) &&
+    action.effects.every((effect) => isMetBy(body, { ...action, effects: [effect] }))
+  );
 }
 
 function toFixedFields(body: RuleBody): RuleBody {

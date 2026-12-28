@@ -123,7 +123,7 @@ export function buildGrantRules(
             label: `Change ${String(index + 1)}`,
             value: renderGrantChange(change, reader, 'plain'),
           })),
-          { label: 'Asks you first', value: renderAsksFirst(grant.places) },
+          { label: 'Outside this grant', value: renderOtherPlaces(grant.places) },
           ...listed,
         ],
         approveLabel: `Let the ${toSubjectNoun(input.subject.type)} run without asking`,
@@ -197,12 +197,13 @@ function findRefusal(plan: GrantPlan | null): GrantRulesRefusal | null {
 }
 
 // A rule for a person says nothing of the sites that a mail passes, so the card says so.
-function renderAsksFirst(places: readonly string[]): string {
+function renderOtherPlaces(places: readonly string[]): string {
   if (places.length === 0) {
-    return 'Before it reaches any place outside nixie';
+    return 'Your other rules decide whether nixie asks before reaching a place outside nixie';
   }
 
-  const words = "Before it reaches any place outside nixie that isn't listed here";
+  const words =
+    "Your other rules decide whether nixie asks before reaching a place outside nixie that isn't listed here";
 
   // an allow leaves payment frames out, so one among the places opens no other site
   const isHeld = places
