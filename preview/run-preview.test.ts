@@ -43,12 +43,15 @@ test('it writes the persona of a new store', async () => {
   expect(read).toMatchObject({ kind: 'done', value: { version: 1, text: 'You are Wren.' } });
 });
 
-test('it keeps the persona that the user wrote when the program starts again', async () => {
+test.each([
+  { name: 'rewrote', body: 'You are Pip.' },
+  { name: 'cleared', body: '' },
+])('it keeps the persona that the user $name when the program starts again', async (row) => {
   const ctx = await setupTest();
   const first = await ctx.openApp();
 
   await first.writeFirstPersona('You are Wren.');
-  await ctx.user.act('instructions.edit', { prompt: 'persona', version: 1, body: 'You are Pip.' });
+  await ctx.user.act('instructions.edit', { prompt: 'persona', version: 1, body: row.body });
 
   const next = await ctx.openApp();
 
@@ -56,5 +59,5 @@ test('it keeps the persona that the user wrote when the program starts again', a
 
   const read = await ctx.user.act('instructions.read', { prompt: 'persona' });
 
-  expect(read).toMatchObject({ kind: 'done', value: { version: 2, text: 'You are Pip.' } });
+  expect(read).toMatchObject({ kind: 'done', value: { version: 2, text: row.body } });
 });

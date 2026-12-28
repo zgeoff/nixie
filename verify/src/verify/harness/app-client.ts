@@ -33,7 +33,7 @@ export interface AppClient {
   // sends the user's message to the conversation, and returns its ID
   readonly writeMessage: (text: string) => Promise<string>;
 
-  // writes the first persona, and leaves alone one that the store holds
+  // writes the first persona, and leaves alone one that the user has edited or cleared
   readonly writeFirstPersona: (text: string) => Promise<void>;
 }
 
@@ -149,13 +149,18 @@ export async function createAppClient(
       return requireDone(posted).messageID;
     },
     writeFirstPersona: async (text) => {
+      const read = await withSession((client) =>
+        client.act('instructions.read', { prompt: 'persona' }),
+      );
+
+      // a persona that the user cleared has a version too, and an edit alone would write over it
+      if (requireDone(read).version !== null) {
+        return;
+      }
+
       const written = await withSession((client) =>
         client.act('instructions.edit', { prompt: 'persona', version: null, body: text }),
       );
-
-      if (written.kind === 'refused' && written.refusal.kind === 'stale') {
-        return;
-      }
 
       requireDone(written);
     },
