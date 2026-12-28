@@ -263,10 +263,10 @@ had, sign in again when nixie asks for it, then check the time and resume nixie,
 
 ## Upgrade from a release with the backup job
 
-Up to release 0.191.0, nixie staged its own backups and a separate program, `nixie-backup`, sent
-them to two restic repositories. Later releases do neither. Do these steps in order, so you're never
-without a backup. For the commands in containers, see
-[Compose](../guides/compose.md#replace-the-backup-job-of-an-older-release) or
+A release that includes the backup job, such as 0.191.0, stages its own backups, and a separate
+program, `nixie-backup`, sends them to two restic repositories. After the upgrade, nixie does
+neither. Do these steps in order, so you're never without a backup. For the commands in containers,
+see [Compose](../guides/compose.md#replace-the-backup-job-of-an-older-release) or
 [Kubernetes](../guides/kubernetes.md#replace-the-backup-job-of-an-older-release).
 
 1. On the release you have, [set up your own schedule](#back-up-on-a-schedule) with a new
