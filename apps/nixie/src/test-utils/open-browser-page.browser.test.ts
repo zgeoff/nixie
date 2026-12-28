@@ -111,17 +111,17 @@ test('it leaves no click listener on the page after a button that never turns on
   expect({ status: clicked.status, heldCount }).toStrictEqual({ status: 'rejected', heldCount: 0 });
 });
 
-test('it clicks once a button that leaves for a page with a button of the same label', async () => {
+test('it clicks once a button that turns on late and leaves for a page with a button of the same label', async () => {
   const ctx = setupTest();
 
   const page = await ctx.openPage(
-    "<button onclick=\"if (location.search === '') { location.search = '?next'; } else { document.body.append('Sown'); }\">Sow</button>",
+    "<button onclick=\"if (location.search === '') { globalThis.isLeaving = true; location.search = '?next'; } else { document.body.append('Sown'); }\">Sow</button><script>const button = document.querySelector('button'); if (location.search === '') { let marks = 0; button.disabled = true; new MutationObserver(() => { marks += 1; button.disabled = marks < 2; }).observe(button, { attributes: true, attributeFilter: ['data-clicked-by-test'] }); }</script>",
   );
 
   const view = page.view;
   const click = view.click.bind(view);
 
-  // Each click returns once the next page has loaded, so the helper reads what the click left.
+  // A click that leaves returns once the next page has loaded, so the helper reads what it left.
   view.click = async (
     selector: number | string,
     options?: number | Bun.WebView.ClickSelectorOptions,
@@ -131,19 +131,21 @@ test('it clicks once a button that leaves for a page with a button of the same l
     await click(selector, options);
 
     await waitFor(async () => {
-      const isLeft: unknown = await view.evaluate(
-        "location.search === '?next' && document.readyState === 'complete'",
+      const isSettled: unknown = await view.evaluate(
+        "location.search === '?next' ? document.readyState === 'complete' : globalThis.isLeaving !== true",
       );
 
-      expect(isLeft).toBe(true);
+      expect(isSettled).toBe(true);
     });
   };
 
   await page.clickButton('Sow');
 
-  const shown = await page.view.evaluate<string>('document.body.innerText');
+  const shown = await view.evaluate<{ search: string; text: string }>(
+    '({ search: location.search, text: document.body.innerText })',
+  );
 
-  expect(shown).toBe('Sow');
+  expect(shown).toStrictEqual({ search: '?next', text: 'Sow' });
 });
 
 test('it clicks once a button whose own handler stops the click from going further', async () => {
