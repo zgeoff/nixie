@@ -1,9 +1,13 @@
 import type { GrantedOperation } from './build-grant-probe.ts';
+import type { GrantChangeInput } from './collect-grant-changes.ts';
 
 export function pickGrantable(
-  left: readonly string[],
+  consent: GrantChangeInput['consent'],
+  hasPlaces: boolean,
   operation: GrantedOperation,
 ): GrantedOperation | null {
+  const left = hasPlaces ? consent.alwaysAsk : [...consent.alwaysAsk, ...consent.neverStanding];
+
   if (left.includes(operation.operation)) {
     return null;
   }

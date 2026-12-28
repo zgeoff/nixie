@@ -165,7 +165,7 @@ export function buildGrantRules(
         return refuse(refusal ?? MISSING);
       }
 
-      const rules = await writeChanges(deps, tx, input.subject, plan.proposed);
+      const rules = await writeChanges(deps, tx, input.subject, plan);
 
       await deps.writeOffersClosed(tx, input.subject);
 
@@ -235,16 +235,17 @@ async function writeChanges(
   deps: Pick<GrantRulesDeps, 'writeChange'>,
   tx: ApplyTx<RulesScope, never>,
   subject: SubjectRef,
-  proposed: ReadGrantChanges,
+  plan: GrantPlan,
 ): Promise<string[]> {
   const rules = [];
 
-  for (const change of proposed.changes) {
+  for (const change of plan.proposed.changes) {
     const written = await deps.writeChange(tx, change);
 
     await tx.append({
       kind: TASK_RULE_WRITTEN_KIND,
       subject: { type: 'rules.rule', id: written.item.id },
+      payload: { operations: [...plan.grant.operations] },
       clear: {
         taskType: subject.type,
         taskID: subject.id,

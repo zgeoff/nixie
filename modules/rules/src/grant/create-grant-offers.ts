@@ -1,12 +1,11 @@
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
 import { pickGrantable } from '../propose/pick-grantable.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
-import type { MatchFields } from '../types.ts';
 import { collectWiderPlaces } from './collect-wider-places.ts';
 import { GRANT_OFFERED_KIND, GRANT_OFFER_CLOSED_KIND } from './constants.ts';
 import type { Grants, GrantsDeps } from './create-grants.ts';
 import { toOfferSubject } from './to-offer-subject.ts';
-import type { Grant, GrantProposal } from './types.ts';
+import type { Grant, GrantProposal, RestoredFields } from './types.ts';
 
 export interface GrantOffers {
   // Null when no card is due, because the subject was given no tool by name, runs only once, or may do
@@ -24,7 +23,7 @@ export interface GrantOffers {
     tx: WriteTx<RulesScope>,
     subject: SubjectRef,
     grant: Grant,
-    restored: readonly MatchFields[],
+    restored: readonly RestoredFields[],
   ) => Promise<void>;
 
   // Ends what is due for the subject, and closes its card.
@@ -33,7 +32,7 @@ export interface GrantOffers {
 
 interface Offer {
   readonly cause: readonly SubjectRef[];
-  readonly restored?: readonly MatchFields[];
+  readonly restored?: readonly RestoredFields[];
 }
 
 // The card for a subject's rules, from the commit that offers it until the card is open. A later offer
@@ -54,7 +53,7 @@ export function createGrantOffers(
     const grant =
       restored === undefined
         ? current
-        : readRestoredGrant(current, restored, deps.consent.alwaysAsk, (operation) =>
+        : readRestoredGrant(current, restored, deps.consent, (operation) =>
             deps.readEffects(tx.wired, operation),
           );
 
@@ -123,13 +122,42 @@ async function writeOffersClosed(tx: WriteTx<RulesScope>, subject: SubjectRef): 
 
 function readRestoredGrant(
   grant: Grant,
-  restored: readonly MatchFields[],
-  alwaysAsk: readonly string[],
+  restored: readonly RestoredFields[],
+  consent: GrantsDeps['consent'],
   readEffects: (operation: string) => readonly string[],
 ): Grant {
-  const effects = new Set(restored.flatMap((fields) => fields.effects ?? []));
+  const wider = new Set(collectWiderPlaces(grant.places, collectPlaces(restored)));
 
-  const places = restored.flatMap((fields) => {
+  const places = grant.places.filter((place) => !wider.has(place));
+
+  return {
+    ...grant,
+    operations: grant.operations.filter((operation) => {
+      const kept = pickGrantable(consent, places.length > 0, {
+        operation,
+        effects: readEffects(operation),
+      });
+
+      if (kept === null) {
+        return false;
+      }
+
+      const matching = restored.filter(
+        (fields) =>
+          fields.operations.includes(operation) &&
+          kept.effects.every((effect) => fields.effects?.includes(effect)),
+      );
+
+      return (
+        matching.length > 0 && collectWiderPlaces(places, collectPlaces(matching)).length === 0
+      );
+    }),
+    places,
+  };
+}
+
+function collectPlaces(restored: readonly RestoredFields[]): string[] {
+  return restored.flatMap((fields) => {
     const destinations = fields.impact?.destinations;
 
     return destinations === undefined || destinations === 'none'
@@ -138,16 +166,4 @@ function readRestoredGrant(
           entry.in === undefined ? [entry.kind] : entry.in.map((id) => `${entry.kind} ${id}`),
         );
   });
-
-  const wider = new Set(collectWiderPlaces(grant.places, places));
-
-  return {
-    ...grant,
-    operations: grant.operations.filter((operation) => {
-      const kept = pickGrantable(alwaysAsk, { operation, effects: readEffects(operation) });
-
-      return kept !== null && kept.effects.every((effect) => effects.has(effect));
-    }),
-    places: grant.places.filter((place) => !wider.has(place)),
-  };
 }

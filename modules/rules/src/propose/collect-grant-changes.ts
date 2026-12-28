@@ -169,13 +169,8 @@ interface GrantProbe {
 // The operations that a yes covers within the reach, each with the effects that a rule for it may name.
 // One that always asks is never among them, nor, inside nixie, one that no standing rule covers.
 function collectGrantable(input: GrantChangeInput, reach: PlaceReach): readonly GrantProbe[] {
-  const left =
-    reach === 'none'
-      ? [...input.consent.alwaysAsk, ...input.consent.neverStanding]
-      : input.consent.alwaysAsk;
-
   return input.operations.flatMap((operation) => {
-    const kept = pickGrantable(left, operation);
+    const kept = pickGrantable(input.consent, reach !== 'none', operation);
 
     return kept === null ? [] : [{ operation: kept, action: buildGrantProbe(input, kept) }];
   });
