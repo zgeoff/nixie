@@ -119,7 +119,6 @@ function parseBody(value: unknown): ModelRequest | null {
   }
 
   const cacheKey = value['cacheKey'];
-  const toolChoice = value['toolChoice'];
   const system = value['system'];
   const maxTokens = value['maxTokens'];
   const messageItems: readonly unknown[] = value['messages'];
@@ -128,7 +127,6 @@ function parseBody(value: unknown): ModelRequest | null {
 
   if (
     typeof cacheKey !== 'string' ||
-    (toolChoice !== undefined && toolChoice !== 'none') ||
     typeof system !== 'string' ||
     tools === null ||
     !messages.every((message) => message !== null) ||
@@ -139,7 +137,6 @@ function parseBody(value: unknown): ModelRequest | null {
 
   return {
     cacheKey,
-    ...(toolChoice === undefined ? {} : { toolChoice }),
     system,
     tools,
     messages,

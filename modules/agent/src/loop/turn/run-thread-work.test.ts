@@ -780,7 +780,7 @@ test('it rebuilds once for an empty capped answer, then reports a second cut', a
   });
 });
 
-test('it asks for text alone on the measured transcript before adding the new input', async () => {
+test('it keeps the tools and measured transcript for a summary before adding the new input', async () => {
   const ctx = await setupTest({ contextWindow: 1000 });
 
   const usage = { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
@@ -792,11 +792,12 @@ test('it asks for text alone on the measured transcript before adding the new in
   await ctx.say('How often should I water?');
   await ctx.settle();
 
-  const [, summary, next] = ctx.requests;
+  const [previous, summary, next] = ctx.requests;
   const measured = summary?.messages.find((message) => message.role === 'assistant');
 
   expect({
-    choice: summary?.toolChoice,
+    tools: summary?.tools,
+    changesToolChoice: summary !== undefined && 'toolChoice' in summary,
     tokens: measured?.contextTokens,
     inputs: [summary, next].map(
       (request) =>
@@ -805,7 +806,12 @@ test('it asks for text alone on the measured transcript before adding the new in
             message.role === 'user' && message.text.includes('How often should I water?'),
         ).length,
     ),
-  }).toStrictEqual({ choice: 'none', tokens: 890, inputs: [0, 1] });
+  }).toStrictEqual({
+    tools: previous?.tools,
+    changesToolChoice: false,
+    tokens: 890,
+    inputs: [0, 1],
+  });
 });
 
 test('it carries the previous summary into the next compaction', async () => {

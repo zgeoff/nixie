@@ -104,7 +104,7 @@ export function buildResponsesBody(lifetime: ProviderProfile['cacheLifetime']) {
     ...(lifetime === 'long' ? LONG_CACHE : {}),
     max_output_tokens: z.number().optional(),
     tools: z.array(tool).optional(),
-    tool_choice: z.enum(['auto', 'none']).optional(),
+    tool_choice: z.literal('auto').optional(),
     parallel_tool_calls: z.literal(true).optional(),
     reasoning: z.strictObject({ effort, summary: z.literal('auto').optional() }).optional(),
     include: z.tuple([z.literal('reasoning.encrypted_content')]).optional(),

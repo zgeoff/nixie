@@ -72,7 +72,9 @@ export async function writeAnswer(
         turnID,
         requestID,
         stop: event.stop,
-        ...(event.maxTokens === undefined ? {} : { maxTokens: event.maxTokens }),
+        ...(event.stop === 'output_cap' && event.maxTokens !== undefined
+          ? { maxTokens: event.maxTokens }
+          : {}),
         toolUses: toolUses.map((ref) => ({ id: ref.id, name: ref.name })),
         ...(reply === null ? {} : { reply }),
         ...(event.usage === undefined

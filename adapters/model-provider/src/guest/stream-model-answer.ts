@@ -88,7 +88,6 @@ export async function* streamModelAnswer(
 
   const stream = models.streamSimple(plan.model, toPackageContext(request), {
     ...buildStreamOptions(route, plan),
-    ...(request.toolChoice === undefined ? {} : { toolChoice: request.toolChoice }),
     onPayload: (payload) => {
       if (isRecord(payload)) {
         const limit = payload['max_output_tokens'] ?? payload['max_tokens'];
@@ -129,11 +128,7 @@ export async function* streamModelAnswer(
     sendIssue: refusal.sendIssue,
   });
 
-  yield result.kind === 'answer' &&
-  maxTokens !== undefined &&
-  (request.toolChoice === 'none' || result.stop === 'output_cap')
-    ? { ...result, maxTokens }
-    : result;
+  yield result.kind === 'answer' && maxTokens !== undefined ? { ...result, maxTokens } : result;
 }
 
 interface Recorded {

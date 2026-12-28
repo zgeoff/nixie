@@ -504,9 +504,6 @@ export interface ThreadFiles {
 }
 
 export interface ModelRequest {
-  // Keep the tool definitions for the prompt cache, but require an answer without calls.
-  readonly toolChoice?: 'none';
-
   // Stable for one transcript, so a provider can key its prompt cache on it, and the harness its
   // sandbox.
   readonly cacheKey: string;

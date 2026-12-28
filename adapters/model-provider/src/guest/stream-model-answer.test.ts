@@ -119,7 +119,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
   };
 }
 
-test('it keeps tool definitions but forbids calls for a Messages summary', async () => {
+test('it keeps the default tool choice on Messages requests', async () => {
   const ctx = setupTest([
     buildMessagesStream({
       blocks: [{ type: 'text', text: 'Sow in spring.' }],
@@ -127,20 +127,17 @@ test('it keeps tool definitions but forbids calls for a Messages summary', async
     }),
   ]);
 
-  await ctx.readRequestEvents(ctx.messagesProfile({ kind: 'api_key' }), {
-    ...ctx.request,
-    toolChoice: 'none',
-  });
+  await ctx.readEvents(ctx.messagesProfile({ kind: 'api_key' }));
 
   const body: unknown = JSON.parse(ctx.scripted.requests[0]?.body ?? 'null');
 
   expect(isRecord(body) && [body['tool_choice'], body['tools']]).toStrictEqual([
-    { type: 'none' },
+    undefined,
     expect.arrayContaining([expect.objectContaining({ name: 'notes_write' })]),
   ]);
 });
 
-test('it sizes a text-only plan summary from measured usage and reports its output limit', async () => {
+test('it sizes a plan request from measured usage and reports its output limit', async () => {
   const ctx = setupTest([
     buildResponsesStream({
       items: [],
@@ -149,7 +146,7 @@ test('it sizes a text-only plan summary from measured usage and reports its outp
     }),
   ]);
 
-  const request = { ...ctx.request, toolChoice: 'none' as const };
+  const request = ctx.request;
 
   const events = await ctx.readRequestEvents(
     {
@@ -186,7 +183,7 @@ test('it sizes a text-only plan summary from measured usage and reports its outp
     limit: isRecord(body) && body['max_output_tokens'],
     reported: answer?.kind === 'answer' && answer.maxTokens,
   }).toStrictEqual({
-    choice: 'none',
+    choice: 'auto',
     input: expect.arrayContaining([added]),
     limit: 7902,
     reported: 7902,
@@ -207,6 +204,7 @@ test('it streams a Messages answer as text deltas, then the answer with the repo
     { kind: 'text-delta', text: 'Peas and spinach.' },
     {
       kind: 'answer',
+      maxTokens: expect.any(Number),
       message: {
         role: 'assistant',
         content: [{ type: 'text', text: 'Peas and spinach.' }],
@@ -265,6 +263,7 @@ test('it returns a tool use with its JSON input when the model stops for tools',
 
   expect(events.at(-1)).toStrictEqual({
     kind: 'answer',
+    maxTokens: expect.any(Number),
     stop: 'tool_uses',
     message: {
       role: 'assistant',
@@ -424,6 +423,7 @@ test('it asks for Claude Opus 5.6 at the effort of the profile', async () => {
       { kind: 'text-delta', text: 'Kale.' },
       {
         kind: 'answer',
+        maxTokens: expect.any(Number),
         message: {
           role: 'assistant',
           content: [{ type: 'text', text: 'Kale.' }],
@@ -657,7 +657,7 @@ test.each([
       source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
     },
     stop: row.stop,
-    ...(row.stop === 'output_cap' ? { maxTokens: 128_000 } : {}),
+    maxTokens: 128_000,
     usage: { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 9 },
   });
 });
@@ -677,6 +677,7 @@ test('it answers Messages reasoning with its signature', async () => {
 
   expect(events.at(-1)).toStrictEqual({
     kind: 'answer',
+    maxTokens: expect.any(Number),
     message: {
       role: 'assistant',
       content: [
@@ -905,6 +906,7 @@ test.each([
 
   expect(events.at(-1)).toStrictEqual({
     kind: 'answer',
+    maxTokens: expect.any(Number),
     message: {
       role: 'assistant',
       content: [{ type: 'text', text: 'Kale grows in bed 3.', signature: expect.any(String) }],
@@ -1053,6 +1055,7 @@ test('it answers Responses reasoning with the item as its signature', async () =
 
   expect(events.at(-1)).toStrictEqual({
     kind: 'answer',
+    maxTokens: expect.any(Number),
     message: {
       role: 'assistant',
       content: [
@@ -1457,6 +1460,7 @@ test.each([
 
     expect(events.at(-1)).toStrictEqual({
       kind: 'answer',
+      maxTokens: expect.any(Number),
       message: {
         role: 'assistant',
         content: [{ type: 'text', text: 'Kale.', signature: expect.any(String) }],

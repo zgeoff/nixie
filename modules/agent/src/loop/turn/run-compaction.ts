@@ -54,7 +54,6 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
 
   const request: ModelRequest = {
     ...built.request,
-    toolChoice: 'none',
     messages: [...built.request.messages, { role: 'user', text: instruction }],
   };
 
