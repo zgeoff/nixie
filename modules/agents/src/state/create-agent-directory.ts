@@ -2,19 +2,27 @@ import { UnreadableEventError, parseStored } from '@heynixie/kernel';
 import type { MemoryProjection } from '@heynixie/kernel';
 import { z } from 'zod';
 import {
-  AGENT_SUBJECT_TYPE,
   EDITED_KIND,
+  LIFETIME_SUBJECT_TYPE,
+  RESTORED_KIND,
   RETIRED_KIND,
   UNREADABLE_LABEL,
   WRITTEN_KIND,
 } from '../constants.ts';
 import { agentBodySchema } from '../schema/agent-body-schema.ts';
-import { identityClearSchema } from '../schema/identity-clear-schema.ts';
+import { identityClearSchema, restoreClearSchema } from '../schema/identity-clear-schema.ts';
 import type { HeldDirectory, RegisteredActor } from '../types.ts';
 
 interface Held {
   readonly actorID: string;
+  readonly lifetimeID: string;
   readonly isRetired: boolean;
+
+  // the event that last registered, retired or restored the agent
+  readonly stateSeq: number;
+
+  // Only a forget erases an agent's words, and no restore follows it.
+  readonly isForgotten: boolean;
 
   // null once the words that hold it are erased or can't be read
   readonly name: string | null;
@@ -51,7 +59,7 @@ export function createAgentDirectory(): HeldDirectory {
 
     const clear = parseStored(event.kind, identityClearSchema, event.clear);
 
-    if (clear.isOriginal) {
+    if (clear.isOriginal || clear.lifetimeID === null) {
       return;
     }
 
@@ -59,26 +67,64 @@ export function createAgentDirectory(): HeldDirectory {
 
     held.set(agentID, {
       actorID: clear.actorID,
+      lifetimeID: clear.lifetimeID,
       isRetired: false,
+      stateSeq: event.seq,
+      isForgotten: false,
       name,
       nameSeq: event.seq,
       nameEventID: event.eventID,
     });
   };
 
-  // A retirement is final, so it holds whatever order it arrives in.
-  const applyRetirement = (event: Envelope) => {
+  // A retirement or a restore, of which the newer holds whatever order they arrive in.
+  const applyState = (event: Envelope) => {
     const before = held.get(event.subject.id);
 
-    if (before !== undefined) {
-      held.set(event.subject.id, { ...before, isRetired: true });
+    if (before === undefined || event.seq <= before.stateSeq) {
+      return;
+    }
+
+    if (event.kind === RETIRED_KIND) {
+      held.set(event.subject.id, { ...before, isRetired: true, stateSeq: event.seq });
+
+      return;
+    }
+
+    const clear = parseStored(event.kind, restoreClearSchema, event.clear);
+
+    held.set(event.subject.id, {
+      ...before,
+      lifetimeID: clear.lifetimeID,
+      isRetired: false,
+      stateSeq: event.seq,
+    });
+  };
+
+  const applyForget = (event: Envelope) => {
+    if (event.kind === RETIRED_KIND || event.kind === RESTORED_KIND) {
+      applyState(event);
+    } else {
+      const before = held.get(event.subject.id);
+
+      if (before !== undefined && before.nameEventID === event.eventID) {
+        held.set(event.subject.id, { ...before, name: null });
+      } else {
+        applyName(event, null);
+      }
+    }
+
+    const after = held.get(event.subject.id);
+
+    if (after !== undefined) {
+      held.set(event.subject.id, { ...after, isForgotten: true });
     }
   };
 
-  const toEntry = (agentID: string, entry: Held): RegisteredActor => ({
-    state: entry.isRetired ? 'retired' : 'active',
+  const toEntry = (entry: Held): RegisteredActor => ({
+    state: entry.isRetired || entry.isForgotten ? 'retired' : 'active',
     actor: { id: entry.actorID, label: entry.name ?? UNREADABLE_LABEL },
-    lifetime: { type: AGENT_SUBJECT_TYPE, id: agentID },
+    lifetime: { type: LIFETIME_SUBJECT_TYPE, id: entry.lifetimeID },
   });
 
   return {
@@ -86,44 +132,30 @@ export function createAgentDirectory(): HeldDirectory {
       const agentID = agentIDs.get(actorID);
       const entry = agentID === undefined ? undefined : held.get(agentID);
 
-      if (agentID === undefined || entry === undefined) {
+      if (entry === undefined) {
         return { state: 'missing' };
       }
 
-      const registered = toEntry(agentID, entry);
+      const registered = toEntry(entry);
 
       return registered.state === 'active'
         ? { state: 'active', actor: registered.actor, lifetime: registered.lifetime }
         : { state: 'retired', actor: registered.actor };
     },
-    listActors: () => [...held].map(([agentID, entry]) => toEntry(agentID, entry)),
+    listActors: () => [...held.values()].map((entry) => toEntry(entry)),
     projection: {
       name: 'agent-directory',
-      kinds: [WRITTEN_KIND, EDITED_KIND, RETIRED_KIND],
+      kinds: [WRITTEN_KIND, EDITED_KIND, RETIRED_KIND, RESTORED_KIND],
       apply: (event) => {
-        if (event.kind === RETIRED_KIND) {
-          applyRetirement(event);
+        if (event.kind === RETIRED_KIND || event.kind === RESTORED_KIND) {
+          applyState(event);
         } else {
           applyName(event, pickReadableName(event));
         }
       },
 
       // The replay feeds an erased event here alone, in its place among the others.
-      forget: (event) => {
-        if (event.kind === RETIRED_KIND) {
-          applyRetirement(event);
-
-          return;
-        }
-
-        const before = held.get(event.subject.id);
-
-        if (before !== undefined && before.nameEventID === event.eventID) {
-          held.set(event.subject.id, { ...before, name: null });
-        } else {
-          applyName(event, null);
-        }
-      },
+      forget: applyForget,
 
       clear: () => {
         held.clear();

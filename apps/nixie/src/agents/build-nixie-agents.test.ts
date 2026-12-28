@@ -353,6 +353,92 @@ test('it ends what a retired agent may do, with a capability it already holds an
   expect(() => nixie.host.capability(agent.actor, ['reminders.set'])).toThrow('is retired');
 });
 
+test('it gives a restored agent none of its tools, and its earlier capability nothing', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['reminders_set'] });
+
+  const nixie = ctx.readRunning().nixie;
+  const held = nixie.host.capability(agent.actor, ['reminders.set']);
+
+  await nixie.you.act('agents.retire', { agentID: agent.agentID });
+
+  const restored = await nixie.you.act('agents.restore', { agentID: agent.agentID });
+
+  invariant(restored.kind === 'done', () => `the restore ended ${JSON.stringify(restored)}`);
+
+  const byHeld = await held.act('reminders.set', {
+    name: 'Gate',
+    note: 'Oil the gate',
+    when: { at: systemClock.now() + 3_600_000 },
+  });
+
+  const byFresh = await ctx.setReminder(agent.actor);
+
+  expect({ byHeld: byHeld.kind, byFresh }).toMatchObject({
+    byHeld: 'revoked',
+    byFresh: { kind: 'denied', reason: { text: "it is not among the agent's tools" } },
+  });
+});
+
+test('it gives a forgotten agent no access at the next start', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['reminders_set'] });
+
+  const forgotten = await ctx
+    .readRunning()
+    .nixie.you.act('agents.forget', { agentID: agent.agentID });
+
+  invariant(forgotten.kind === 'done', () => `the forget ended ${JSON.stringify(forgotten)}`);
+
+  await stopTestNixie(ctx.readRunning().nixie);
+
+  await ctx.start();
+
+  const listed = await ctx.listAgents();
+
+  expect(listed.map((listedAgent) => listedAgent.name)).toStrictEqual(['the assistant']);
+
+  expect(() => ctx.readRunning().nixie.host.capability(agent.actor, ['reminders.set'])).toThrow(
+    'is retired',
+  );
+});
+
+test.each([
+  [[], 'active'],
+  [['agents.retire'], 'retired'],
+  [['agents.retire', 'agents.restore'], 'active'],
+] as const)('it names an added agent beside the roles after %j, as %s', async (changes, state) => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: [] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  for (const change of changes) {
+    await nixie.you.act(change, { agentID: agent.agentID });
+  }
+
+  const listed = await nixie.you.act('kernel.actors', {});
+
+  invariant(listed.kind === 'done', `the actors read ended ${listed.kind}`);
+
+  expect(listed.value).toContainEqual({ ...agent.actor, state });
+});
+
+test('it names a forgotten agent under no name, so what it did keeps an actor', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: [] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  await nixie.you.act('agents.forget', { agentID: agent.agentID });
+
+  const listed = await nixie.you.act('kernel.actors', {});
+
+  invariant(listed.kind === 'done', `the actors read ended ${listed.kind}`);
+
+  expect(listed.value).toContainEqual({ id: agent.actor.id, label: 'an agent', state: 'retired' });
+});
+
 test('it knows each agent and its actor again at the next start', async () => {
   const ctx = await setupTest();
   const agent = await ctx.createAgent({ tools: ['reminders_set'] });

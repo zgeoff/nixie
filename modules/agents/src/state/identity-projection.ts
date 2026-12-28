@@ -1,15 +1,16 @@
 import { parseStored } from '@heynixie/kernel';
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
-import { WRITTEN_KIND } from '../constants.ts';
-import { identityClearSchema } from '../schema/identity-clear-schema.ts';
+import { match } from 'ts-pattern';
+import { RESTORED_KIND, WRITTEN_KIND } from '../constants.ts';
+import { identityClearSchema, restoreClearSchema } from '../schema/identity-clear-schema.ts';
 import type { AgentsTables } from './types.ts';
 
 // Reads only the envelope, so a rebuild over erased words keeps every actor's agent.
 export const identityProjection: Projection<AgentsTables> = {
   name: 'agent-identities',
-  version: 1,
-  kinds: [WRITTEN_KIND],
+  version: 2,
+  kinds: [WRITTEN_KIND, RESTORED_KIND],
   reset: async (db) => {
     await db.deleteFrom('agents_identities').execute();
   },
@@ -21,11 +22,28 @@ export const identityProjection: Projection<AgentsTables> = {
   },
 };
 
-// A rebuild meets an erased registration only as a forget, so both paths write the row.
-async function writeIdentity(
-  db: Transaction<AgentsTables>,
-  event: Pick<EventEnvelope, 'kind' | 'clear' | 'seq' | 'subject'>,
-): Promise<void> {
+type Envelope = Pick<EventEnvelope, 'kind' | 'clear' | 'seq' | 'subject'>;
+
+// A rebuild meets an erased event only as a forget, so both paths write the same.
+function writeIdentity(db: Transaction<AgentsTables>, event: Envelope): Promise<void> {
+  return match(event.kind)
+    .with(RESTORED_KIND, () => writeLifetime(db, event))
+    .otherwise(() => writeRegistered(db, event));
+}
+
+// A forget meets old restores again, so only a newer event replaces the lifetime.
+async function writeLifetime(db: Transaction<AgentsTables>, event: Envelope): Promise<void> {
+  const clear = parseStored(event.kind, restoreClearSchema, event.clear);
+
+  await db
+    .updateTable('agents_identities')
+    .set({ lifetime_id: clear.lifetimeID, lifetime_seq: event.seq })
+    .where('agent_id', '=', event.subject.id)
+    .where('lifetime_seq', '<', event.seq)
+    .execute();
+}
+
+async function writeRegistered(db: Transaction<AgentsTables>, event: Envelope): Promise<void> {
   const clear = parseStored(event.kind, identityClearSchema, event.clear);
 
   await db
@@ -35,6 +53,8 @@ async function writeIdentity(
       actor_id: clear.actorID,
       is_original: clear.isOriginal ? 1 : 0,
       created_seq: event.seq,
+      lifetime_id: clear.lifetimeID,
+      lifetime_seq: event.seq,
     })
     .onConflict((conflict) => conflict.column('agent_id').doNothing())
     .execute();

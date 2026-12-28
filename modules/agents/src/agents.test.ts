@@ -86,7 +86,7 @@ test('it registers a new agent under an actor of its own, with no tools and no m
   const created = await ctx.owner.act('agents.create', { name: 'Slate' });
   const read = await ctx.readAgent(created.agentID);
 
-  invariant(read.kind === 'active', 'the new agent is active');
+  invariant(read.kind === 'active' && read.identity.lifetime, 'the new agent has a lifetime');
 
   expect({
     read,
@@ -99,7 +99,7 @@ test('it registers a new agent under an actor of its own, with no tools and no m
         agentID: created.agentID,
         actor: { id: expect.any(String), label: 'Slate' },
         isOriginal: false,
-        lifetime: { type: 'agents.agent', id: created.agentID },
+        lifetime: { type: 'agents.lifetime', id: expect.any(String) },
       },
       profile: {
         name: 'Slate',
@@ -115,7 +115,7 @@ test('it registers a new agent under an actor of its own, with no tools and no m
     entry: {
       state: 'active',
       actor: read.identity.actor,
-      lifetime: { type: 'agents.agent', id: created.agentID },
+      lifetime: read.identity.lifetime,
     },
   });
 });
@@ -335,10 +335,19 @@ test('it keeps the persona, instructions and access of the original agent out of
   });
 });
 
-test.each<['agents.read' | 'agents.edit' | 'agents.retire', object]>([
+type OwnerOperation =
+  | 'agents.read'
+  | 'agents.edit'
+  | 'agents.retire'
+  | 'agents.restore'
+  | 'agents.forget';
+
+test.each<[OwnerOperation, object]>([
   ['agents.read', {}],
   ['agents.edit', { version: 1, name: 'Flint' }],
   ['agents.retire', {}],
+  ['agents.restore', {}],
+  ['agents.forget', {}],
 ])('it keeps %s for the user alone', async (operation, input) => {
   const ctx = await setupTest();
   const created = await ctx.owner.act('agents.create', { name: 'Slate' });

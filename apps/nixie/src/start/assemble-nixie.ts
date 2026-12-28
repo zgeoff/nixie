@@ -25,7 +25,6 @@ export function assembleNixie(
 
   const plan: HostPlan<NixieTables['features'], typeof services> & {
     readonly services: typeof services;
-    readonly listActors: typeof built.assistant.agents.directory.listActors;
   } = {
     features: tables.features,
     services,

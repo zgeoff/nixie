@@ -1,4 +1,4 @@
-import type { ActionOrigin, Operation } from '@heynixie/kernel';
+import type { ActionOrigin, Operation, SubjectRef } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { AGENT_SUBJECT_TYPE } from '../constants.ts';
@@ -14,7 +14,7 @@ export function buildRetire(
 ): Operation<AgentsScope, AgentInput, z.infer<typeof retireOutputSchema>, AgentRefusal> {
   return {
     description:
-      'Retires an agent for good. Its work stops and it takes no more. Its name stays on what it did.',
+      'Retires an agent. Its work stops and it takes no more until you restore it. Its name stays on what it did.',
     input: agentInputSchema,
     output: retireOutputSchema,
     refusal: agentRefusalSchema,
@@ -56,7 +56,7 @@ export function buildRetire(
       }
 
       // In the same transaction, so no capability of the agent outlives its retirement.
-      await tx.stopCause(subject);
+      await tx.stopCause(plan.lifetime);
       await tx.withdrawQuestions(subject);
 
       return done(retireOutputSchema.parse({ agentID: input.agentID }));
@@ -65,7 +65,11 @@ export function buildRetire(
 }
 
 type RetirementPlan =
-  | { readonly kind: 'planned'; readonly version: number }
+  | {
+      readonly kind: 'planned';
+      readonly version: number;
+      readonly lifetime: SubjectRef & { readonly type: 'agents.lifetime' };
+    }
   | { readonly kind: 'refused'; readonly refusal: AgentRefusal };
 
 interface RetirementRequest {
@@ -84,11 +88,11 @@ async function readRetirement(
 
   const stored = await readAgent(tx, parts, { kind: 'agent', agentID: request.input.agentID });
 
-  if (stored === null) {
+  if (stored === null || stored.read.kind === 'forgotten') {
     return { kind: 'refused', refusal: { kind: 'missing' } };
   }
 
-  if (stored.row.is_original === 1) {
+  if (stored.row.lifetime_id === null) {
     return { kind: 'refused', refusal: { kind: 'keeps-original' } };
   }
 
@@ -98,5 +102,9 @@ async function readRetirement(
 
   return stored.version === null
     ? { kind: 'refused', refusal: { kind: 'unreadable' } }
-    : { kind: 'planned', version: stored.version };
+    : {
+        kind: 'planned',
+        version: stored.version,
+        lifetime: { type: 'agents.lifetime', id: stored.row.lifetime_id },
+      };
 }

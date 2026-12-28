@@ -227,13 +227,14 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'threads.stop-wait': ['you', ...threads],
 
     // The agents. A thread may ask for a new one, which asks you first, because it widens access. Only
-    // you read what one was given, and clone, change and retire it.
+    // you read what one was given, and clone, change, retire and restore it.
     'agents.list': ['you', ...threads],
     'agents.create': ['you', ...threads],
     'agents.read': ['you'],
     'agents.clone': ['you'],
     'agents.edit': ['you'],
     'agents.retire': ['you'],
+    'agents.restore': ['you'],
 
     // What a restore cut, for the page that shows it.
     'threads.read-restored': ['you', 'host'],
@@ -454,6 +455,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // No starter rule allows it, so a change that the conversation proposes asks you.
     'instructions.edit': ['you', 'conversation'],
     'reminders.forget': ['you'],
+    'agents.forget': ['you'],
     'code.forget': ['you'],
     'code.read-sent': ['you'],
     'tasks.forget': ['you'],

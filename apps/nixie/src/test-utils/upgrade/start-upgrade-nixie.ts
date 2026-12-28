@@ -31,7 +31,8 @@ export interface UpgradeNixie {
 
 const ORIGIN = 'http://nixie.test';
 
-// Starts nixie on an installed store, with its web contract and a model that answers from a script. The caller stops it.
+// Starts nixie on an installed store, with its web contract and a model that answers from a script.
+// The caller stops it.
 export async function startUpgradeNixie(plan: UpgradeNixiePlan): Promise<UpgradeNixie> {
   const io = { clock: plan.clock, ids: plan.ids, log: throwHookFailure };
   const wiring = plan.buildNixie === undefined ? {} : { buildNixie: plan.buildNixie };

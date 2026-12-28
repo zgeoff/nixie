@@ -27,7 +27,8 @@ export function describeAgentRefusal(refusal: AgentRefusal, ownerName: string): 
       (original) =>
         `The first agent's ${original.fields.join(', ')} can't be set here. Leave them out.`,
     )
-    .with({ kind: 'keeps-original' }, () => "The first agent can't be retired.")
+    .with({ kind: 'keeps-original' }, () => "The first agent can't be retired or forgotten.")
+    .with({ kind: 'not-retired' }, () => "The agent isn't retired.")
     .with(
       { kind: 'stale' },
       (stale) => `The agent is now at version ${String(stale.current)}. Read it again.`,

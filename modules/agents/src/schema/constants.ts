@@ -136,6 +136,7 @@ export const agentRefusalSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('unreadable') }),
   z.strictObject({ kind: z.literal('original-agent'), fields: namesSchema }),
   z.strictObject({ kind: z.literal('keeps-original') }),
+  z.strictObject({ kind: z.literal('not-retired') }),
   z.strictObject({ kind: z.literal('stale'), current: z.int() }),
   z.strictObject({ kind: z.literal('unchanged') }),
 ]);

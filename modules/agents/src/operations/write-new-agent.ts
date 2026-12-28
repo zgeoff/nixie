@@ -26,7 +26,7 @@ export async function writeNewAgent(
 
   const written = await writeRegistration(tx, parts.versions, {
     body: agent.body,
-    identity: { actorID, isOriginal: false, clonedFrom: agent.clonedFrom },
+    identity: { actorID, isOriginal: false, clonedFrom: agent.clonedFrom, lifetimeID: tx.newID() },
   });
 
   invariant(written.kind === 'applied', 'a planned agent has a body the schema takes');

@@ -389,14 +389,26 @@ test('it keeps a device that signed in since the restore, at a second start befo
   });
 });
 
-test('it keeps each agent under its ID through a restore, while the start is held', async () => {
+test('it keeps each agent under its ID and state through a restore, while the start is held', async () => {
   const ctx = await setupTest();
   const backedUp = await ctx.startNixie('live');
-  const created = await backedUp.you.act('agents.create', { name: 'Slate' });
+  const slate = await backedUp.you.act('agents.create', { name: 'Slate' });
+  const rowan = await backedUp.you.act('agents.create', { name: 'Rowan' });
+  const flint = await backedUp.you.act('agents.create', { name: 'Flint' });
 
-  invariant(created.kind === 'done', `the create ended ${created.kind}`);
+  invariant(
+    slate.kind === 'done' && rowan.kind === 'done' && flint.kind === 'done',
+    'the agents are created',
+  );
+
+  // one retired and restored, one left retired and one forgotten
+  await backedUp.you.act('agents.retire', { agentID: slate.value.agentID });
+  await backedUp.you.act('agents.restore', { agentID: slate.value.agentID });
+  await backedUp.you.act('agents.retire', { agentID: rowan.value.agentID });
+  await backedUp.you.act('agents.forget', { agentID: flint.value.agentID });
 
   const before = await backedUp.you.act('agents.list', {});
+  const actorsBefore = await backedUp.you.act('kernel.actors', {});
 
   await backedUp.stop({ graceMs: 0 });
   await ctx.backUp('live');
@@ -404,13 +416,26 @@ test('it keeps each agent under its ID through a restore, while the start is hel
 
   const restored = await ctx.startNixie('live');
   const after = await restored.you.act('agents.list', {});
+  const actorsAfter = await restored.you.act('kernel.actors', {});
 
   invariant(before.kind === 'done' && after.kind === 'done', 'both lists are read');
+  invariant(actorsBefore.kind === 'done' && actorsAfter.kind === 'done', 'both actor reads end');
 
-  expect({ after: after.value, isHeld: restored.host.restoredFrom !== null }).toStrictEqual({
+  expect({
+    after: after.value,
+    actors: actorsAfter.value,
+    isHeld: restored.host.restoredFrom !== null,
+  }).toStrictEqual({
     after: before.value,
+    actors: actorsBefore.value,
     isHeld: true,
   });
+
+  expect(after.value.agents.map((agent) => [agent.name, agent.state])).toStrictEqual([
+    ['the assistant', 'active'],
+    ['Slate', 'active'],
+    ['Rowan', 'retired'],
+  ]);
 });
 
 test('it ends the sessions again when the same backup is restored a second time', async () => {

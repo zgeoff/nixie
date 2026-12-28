@@ -28,7 +28,7 @@ export function buildList(
       const listed = agents.flatMap((agent) => {
         const state = agent.read.kind;
 
-        if (state === 'missing' || (!isOwner && state !== 'active')) {
+        if (state === 'missing' || state === 'forgotten' || (!isOwner && state !== 'active')) {
           return [];
         }
 

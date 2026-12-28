@@ -1,5 +1,5 @@
 import type { ItemRead } from '@heynixie/versions';
-import { AGENT_SUBJECT_TYPE, UNREADABLE_LABEL } from '../constants.ts';
+import { LIFETIME_SUBJECT_TYPE, UNREADABLE_LABEL } from '../constants.ts';
 import type { AgentBody } from '../schema/agent-body-schema.ts';
 import type { AgentAccess, AgentIdentity, AgentRead, AgentsOptions } from '../types.ts';
 import type { IdentityRow } from './types.ts';
@@ -21,8 +21,13 @@ export function toAgentRead(
       label: read.kind === 'found' ? read.item.body.name : UNREADABLE_LABEL,
     },
     isOriginal,
-    lifetime: isOriginal ? null : { type: AGENT_SUBJECT_TYPE, id: row.agent_id },
+    lifetime:
+      row.lifetime_id === null ? null : { type: LIFETIME_SUBJECT_TYPE, id: row.lifetime_id },
   };
+
+  if (read.kind === 'forgotten') {
+    return { kind: 'forgotten', identity };
+  }
 
   if (read.kind !== 'found') {
     return { kind: 'held', reason: 'unreadable', identity };

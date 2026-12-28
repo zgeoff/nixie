@@ -36,7 +36,12 @@ export async function writeOriginal(
       sharedMemory: true,
       operations: [],
     },
-    identity: { actorID: parts.originalActor.id, isOriginal: true, clonedFrom: null },
+    identity: {
+      actorID: parts.originalActor.id,
+      isOriginal: true,
+      clonedFrom: null,
+      lifetimeID: null,
+    },
   });
 
   invariant(written.kind === 'applied', 'the original agent has a body the schema takes');

@@ -153,6 +153,9 @@ declare module '@heynixie/contract' {
             readonly kind: 'keeps-original';
           }
         | {
+            readonly kind: 'not-retired';
+          }
+        | {
             readonly kind: 'stale';
             readonly current: number;
           }
@@ -214,6 +217,9 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'keeps-original';
+          }
+        | {
+            readonly kind: 'not-retired';
           }
         | {
             readonly kind: 'stale';
@@ -278,6 +284,70 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'keeps-original';
+          }
+        | {
+            readonly kind: 'not-retired';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
+    // Forgets an agent for good: its name, persona, instructions and settings are erased, and its work stops. What it did stays on record under no name. You can't undo this.
+    // effects: agents.forget
+    readonly 'agents.forget': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly agentID: string;
+      };
+      readonly output: {
+        // field: id of agents.agent
+        readonly agentID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'original-agent';
+            readonly fields: readonly string[];
+          }
+        | {
+            readonly kind: 'keeps-original';
+          }
+        | {
+            readonly kind: 'not-retired';
           }
         | {
             readonly kind: 'stale';
@@ -363,6 +433,9 @@ declare module '@heynixie/contract' {
             readonly kind: 'keeps-original';
           }
         | {
+            readonly kind: 'not-retired';
+          }
+        | {
             readonly kind: 'stale';
             readonly current: number;
           }
@@ -371,7 +444,69 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Retires an agent for good. Its work stops and it takes no more. Its name stays on what it did.
+    // Restores a retired agent with its name, persona, instructions and model. It gets no tools and no shared memory back, and what stopped when it retired stays stopped.
+    // effects: agents.restore
+    readonly 'agents.restore': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly agentID: string;
+      };
+      readonly output: {
+        // field: id of agents.agent
+        readonly agentID: string;
+        readonly version: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'original-agent';
+            readonly fields: readonly string[];
+          }
+        | {
+            readonly kind: 'keeps-original';
+          }
+        | {
+            readonly kind: 'not-retired';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
+    // Retires an agent. Its work stops and it takes no more until you restore it. Its name stays on what it did.
     // effects: agents.retire
     readonly 'agents.retire': {
       readonly input: {
@@ -419,6 +554,9 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'keeps-original';
+          }
+        | {
+            readonly kind: 'not-retired';
           }
         | {
             readonly kind: 'stale';

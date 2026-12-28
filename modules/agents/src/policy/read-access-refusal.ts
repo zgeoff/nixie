@@ -32,6 +32,7 @@ export async function readAccessRefusal(
   return match(read)
     .with({ identity: { isOriginal: true } }, () => null)
     .with({ kind: 'retired' }, () => 'the agent is retired')
+    .with({ kind: 'forgotten' }, () => 'the agent is forgotten')
     .with({ kind: 'held' }, () => "the agent's settings can't be read")
     .with({ kind: 'active' }, (active) =>
       pickProfileRefusal(active, asked.operation, parts.options),

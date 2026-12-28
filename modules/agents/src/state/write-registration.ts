@@ -9,6 +9,7 @@ export interface Registration {
     readonly actorID: string;
     readonly isOriginal: boolean;
     readonly clonedFrom: string | null;
+    readonly lifetimeID: string | null;
   };
 }
 

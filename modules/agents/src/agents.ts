@@ -3,8 +3,10 @@ import type { Policy } from '@heynixie/kernel';
 import { buildClone } from './operations/build-clone.ts';
 import { buildCreate } from './operations/build-create.ts';
 import { buildEdit } from './operations/build-edit.ts';
+import { buildForget } from './operations/build-forget.ts';
 import { buildList } from './operations/build-list.ts';
 import { buildRead } from './operations/build-read.ts';
+import { buildRestore } from './operations/build-restore.ts';
 import { buildRetire } from './operations/build-retire.ts';
 import type { AgentsParts } from './operations/types.ts';
 import { pickCreationRuling } from './policy/pick-creation-ruling.ts';
@@ -14,6 +16,7 @@ import { createAgentDirectory } from './state/create-agent-directory.ts';
 import { createAgentVersions } from './state/create-agent-versions.ts';
 import { IDENTITY_MIGRATION } from './state/identity-migration.ts';
 import { identityProjection } from './state/identity-projection.ts';
+import { LIFETIME_MIGRATION } from './state/lifetime-migration.ts';
 import { readAgent } from './state/read-agent.ts';
 import type { AgentsTables } from './state/types.ts';
 import { writeOriginal } from './state/write-original.ts';
@@ -29,9 +32,12 @@ export function agents(options: AgentsOptions) {
   const kit = defineFeature<AgentsTables>()({
     name: 'agents',
 
-    // A retired agent stays on what it did, so the user's forget can't take its identity.
-    subjects: { agent: { shortIDPrefix: 'agn', forget: 'never' } },
-    migrations: [...versions.migrations, IDENTITY_MIGRATION],
+    // A forget also stops the agent's work, so only the feature's own operation forgets one.
+    subjects: {
+      agent: { shortIDPrefix: 'agn', forget: 'never' },
+      lifetime: { shortIDPrefix: 'agl', forget: 'never' },
+    },
+    migrations: [...versions.migrations, IDENTITY_MIGRATION, LIFETIME_MIGRATION],
   });
 
   const feature = kit.feature({
@@ -43,6 +49,8 @@ export function agents(options: AgentsOptions) {
       'agents.clone': kit.operation(buildClone(parts)),
       'agents.edit': kit.operation(buildEdit(parts)),
       'agents.retire': kit.operation(buildRetire(parts)),
+      'agents.restore': kit.operation(buildRestore(parts)),
+      'agents.forget': kit.operation(buildForget(parts)),
     },
     projections: [versions.projection, kit.projection(identityProjection)],
     inMemory: [held.projection],

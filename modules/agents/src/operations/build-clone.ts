@@ -76,7 +76,7 @@ async function readClone(
 
   const source = await readAgent(tx, parts, { kind: 'agent', agentID: request.input.sourceID });
 
-  if (source === null) {
+  if (source === null || source.read.kind === 'forgotten') {
     return { kind: 'refused', refusal: { kind: 'missing' } };
   }
 

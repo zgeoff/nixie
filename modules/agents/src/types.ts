@@ -71,6 +71,9 @@ export type AgentRead =
       readonly access: AgentAccess;
     }
   | { readonly kind: 'retired'; readonly identity: AgentIdentity }
+
+  // Its words are erased for good. The identity stays, so history can still tell its actions apart.
+  | { readonly kind: 'forgotten'; readonly identity: AgentIdentity }
   | {
       readonly kind: 'held';
       readonly reason: 'unreadable' | 'mismatched-original';

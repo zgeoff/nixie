@@ -7,8 +7,8 @@ const edited = z.object({ version: z.int() });
 const listed = z.object({ agentID: z.string(), isOriginal: z.boolean() });
 const agentList = z.object({ agents: z.array(listed) });
 
-// The first agent renamed, one agent with every setting that is changed twice, a clone of it, and one
-// with only a name that is retired.
+// The first agent renamed, one agent with every setting that is changed twice, a clone of it that is
+// retired and restored, one with only a name that is retired, and one that is forgotten.
 export const AGENTS_STORY: StoryPart = {
   feature: 'agents',
   write: async (nixie) => {
@@ -23,8 +23,6 @@ export const AGENTS_STORY: StoryPart = {
       version: 1,
       name: 'The head gardener',
     });
-
-    nixie.addRead({ operation: 'agents.read', input: { agentID: first.agentID } });
 
     const keeperID = await writeAgent(nixie, 'agents.create', {
       name: 'The bee keeper',
@@ -43,7 +41,13 @@ export const AGENTS_STORY: StoryPart = {
       tools: ['notebook_read'],
     });
 
-    await writeAgent(nixie, 'agents.clone', { sourceID: keeperID, name: 'The wasp keeper' });
+    const cloneID = await writeAgent(nixie, 'agents.clone', {
+      sourceID: keeperID,
+      name: 'The wasp keeper',
+    });
+
+    await nixie.act('agents.retire', { agentID: cloneID });
+    await nixie.act('agents.restore', { agentID: cloneID });
 
     await nixie.act('agents.edit', {
       agentID: keeperID,
@@ -55,6 +59,15 @@ export const AGENTS_STORY: StoryPart = {
     const pickerID = await writeAgent(nixie, 'agents.create', { name: 'The plum picker' });
 
     await nixie.act('agents.retire', { agentID: pickerID });
+
+    const plannerID = await writeAgent(nixie, 'agents.create', { name: 'The party planner' });
+
+    await nixie.act('agents.forget', { agentID: plannerID });
+
+    // nixie reads no forgotten agent.
+    for (const agentID of [first.agentID, keeperID, cloneID, pickerID]) {
+      nixie.addRead({ operation: 'agents.read', input: { agentID } });
+    }
   },
   reads: [
     { operation: 'agents.list', input: {} },
@@ -64,7 +77,7 @@ export const AGENTS_STORY: StoryPart = {
 
 const written = z.object({ agentID: z.string() });
 
-// Adds an agent and a read of it, and returns its ID.
+// Adds an agent, and returns its ID.
 async function writeAgent(
   nixie: StoryNixie,
   operation: 'agents.create' | 'agents.clone',
@@ -72,9 +85,5 @@ async function writeAgent(
 ): Promise<string> {
   const answer = await nixie.act(operation, input);
 
-  const agentID = written.parse(answer).agentID;
-
-  nixie.addRead({ operation: 'agents.read', input: { agentID } });
-
-  return agentID;
+  return written.parse(answer).agentID;
 }

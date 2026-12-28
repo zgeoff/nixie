@@ -26,7 +26,7 @@ export function buildRead(
 
       const stored = await readAgent(tx, parts, { kind: 'agent', agentID: input.agentID });
 
-      if (stored === null) {
+      if (stored === null || stored.read.kind === 'forgotten') {
         return refuse({ kind: 'missing' });
       }
 
