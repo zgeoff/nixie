@@ -9,9 +9,8 @@ import { makeNixieReach } from '../../start/make-nixie-reach.ts';
 import { keepRows } from '../../start/test-utils/keep-rows.ts';
 import type { Actors, NixieParts, UntypedFeature } from '../../start/types.ts';
 
-// Today's standard distribution without the agents feature, its operations, its policy guard and the
-// first agent that a start records. It stands in for a release made before agents, whose own code a
-// test can't run.
+// Today's standard distribution without the agents feature and its operations. It stands in for a
+// release made before agents, whose own code a test can't run.
 export function buildNixieBeforeAgents(actors: Actors, parts: NixieParts): Nixie {
   const built = buildNixieFeatures(
     actors,
@@ -35,18 +34,7 @@ export function buildNixieBeforeAgents(actors: Actors, parts: NixieParts): Nixie
     grantable: keepRows(own.grantable, isNotAgents),
   };
 
-  const agents: NixieFeatures['assistant']['agents'] = {
-    ...built.assistant.agents,
-    guardPolicy: (policy) => policy,
-    registerOriginal: () => Promise.resolve({ kind: 'kept', agentID: 'none' }),
-  };
-
-  return assembleNixie(
-    actors,
-    parts,
-    { ...built, assistant: { ...built.assistant, agents } },
-    tables,
-  );
+  return assembleNixie(actors, parts, built, tables);
 }
 
 function isNotAgents(name: string): boolean {

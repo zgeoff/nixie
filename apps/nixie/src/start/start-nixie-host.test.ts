@@ -567,10 +567,31 @@ test.each([
   'reminders',
   'code',
   'tasks',
+  'agents',
 ])('it starts with the feature %s left out of the distribution', async (name) => {
   const ctx = setupTest();
 
   const started = await ctx.startLeavingOut(name);
 
   expect(started).toMatchObject({ kind: 'started' });
+});
+
+test("it decides the assistant's actions with the agents feature left out", async () => {
+  const ctx = setupTest();
+
+  const started = await ctx.startLeavingOut('agents');
+
+  invariant(started.kind === 'started', 'the host did not start');
+
+  const nixie = started.nixie;
+
+  const set = await nixie.host
+    .capability(nixie.actors.assistant, ['reminders.set'])
+    .act('reminders.set', {
+      name: 'Gate',
+      note: 'Oil the gate',
+      when: { at: systemClock.now() + 3_600_000 },
+    });
+
+  expect(set.kind).toBe('done');
 });

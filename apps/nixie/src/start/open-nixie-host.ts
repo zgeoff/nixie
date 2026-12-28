@@ -30,6 +30,7 @@ import type { ServedScreens } from '@heynixie/screens';
 import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
+import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
 import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
 import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
 import type { Nixie } from './assemble-nixie.ts';
@@ -331,10 +332,12 @@ async function startNixie(
     await nixie.built.assistant.openConversation(host);
 
     const original = await host.writePorts((wired) =>
-      nixie.built.assistant.agents.registerOriginal(wired),
+      readAgentsInstalled(wired)
+        ? nixie.built.assistant.agents.registerOriginal(wired)
+        : Promise.resolve(null),
     );
 
-    if (original.kind === 'mismatched') {
+    if (original?.kind === 'mismatched') {
       nixie.built.log('agents.original-mismatched', { agentID: original.agentID }, 'error');
     }
 

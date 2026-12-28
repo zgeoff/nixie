@@ -28,6 +28,7 @@ import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import { createWallet } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
+import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { makeSiteDeniedRead } from '../computer/make-site-denied-read.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
@@ -217,7 +218,7 @@ export function buildNixieFeatures(
     ),
     readZone,
     readCeiling: (wired, actorID) =>
-      wired.readInstalled().subjectTypes.has('agents.agent')
+      readAgentsInstalled(wired)
         ? assistant.agents.readCeiling(wired, actorID)
         : Promise.resolve(null),
     grants: {
