@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
-import { formatSetName } from '@heynixie/backup-set';
+import { SET_FILES, formatSetName } from '@heynixie/backup-set';
 import { clientHeaderName } from '@heynixie/contract';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
@@ -214,6 +214,13 @@ export async function startFirstHour(startMs: number) {
         await stop();
 
         current.run = await start();
+      },
+
+      writeReceipt: (set: number): void => {
+        writeFileSync(
+          join(backupDir, formatSetName(set), SET_FILES.receipt),
+          JSON.stringify({ format: 1, set, outcome: 'published', publish: set }),
+        );
       },
 
       // Takes the one staged backup out of the shared folder, restores it over the store, and starts.

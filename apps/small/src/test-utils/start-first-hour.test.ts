@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { BACKUP_EVERY_MS } from '../constants.ts';
 import { startFirstHour } from './start-first-hour.ts';
 
 async function setupTest() {
@@ -154,13 +155,17 @@ test('it reminds you, redirects a parcel, forgets, and comes back from a backup'
   await ctx.approve();
   await ctx.waitForText('The carrier takes it there.');
 
-  // Forget the message that asked. nixie then makes a backup that can't open it.
+  // Forget the request while the first backup still waits for the job.
   const asked = await ctx.waitForText('Have parcel GD48213 taken to 3 Fern Street.');
   const earlier = await ctx.waitForBackup(0);
 
   await ctx
     .openClient()
     .act('conversation.forget', { messageID: asked.messageID }, { clientActionID: 'forget' });
+
+  // The job accepts the original snapshot. The next scheduled copy reflects the forget.
+  ctx.writeReceipt(earlier);
+  ctx.clock.advance(BACKUP_EVERY_MS);
 
   const backup = await ctx.waitForBackup(earlier);
 
